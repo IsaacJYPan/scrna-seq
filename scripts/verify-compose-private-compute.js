@@ -32,6 +32,8 @@ fs.writeFileSync(envFile, [
   `POSTGRES_PASSWORD=${secret(24)}`,
   'POSTGRES_USER=cairn_accept',
   'POSTGRES_DB=cairn_accept',
+  `APP_DATABASE_PASSWORD=${secret(24)}`,
+  'APP_DATABASE_USER=cairn_accept_app',
   'APP_IMAGE=cairn:single-host',
   'OPS_IMAGE=cairn-operations:single-host',
   'R_IMAGE=cairn-r:single-host',
