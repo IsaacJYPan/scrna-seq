@@ -40,6 +40,7 @@ RUN groupadd --gid "${APP_GID}" appuser \
       /app/storage-volume/data /app/vault-volume/vault /work/input /work/output
 WORKDIR /app
 COPY plumber.R run.R generate-demo-template.R sample_data.csv /app/
+COPY lib/ /app/lib/
 COPY --from=demo-artifact /opt/cairn/demo /opt/cairn/demo
 ENV HOME=/home/appuser \
     CAIRN_R_PACKAGE_MANIFEST=/usr/local/share/cairn/r-packages.json \
