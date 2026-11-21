@@ -142,6 +142,16 @@ describe('owned R child environment isolation', () => {
     expect(STORAGE_PROBE_CONTENT).toBe('cairn-shared-storage-v1\n');
   });
 
+  it('passes only a well-formed runtime identity to the owned R service', () => {
+    const options = { token: 'r-token', port: 8123, storageRoot: process.cwd(), analysisRoot: process.cwd() };
+    const digest = `sha256:${'a'.repeat(64)}`;
+    expect(buildRChildEnv({ CAIRN_RUNTIME_IMAGE_DIGEST: digest, CAIRN_RUNTIME_LOCAL_INSTALL: '1' }, options))
+      .toMatchObject({ CAIRN_RUNTIME_IMAGE_DIGEST: digest, CAIRN_RUNTIME_LOCAL_INSTALL: '1' });
+    const odd = buildRChildEnv({ CAIRN_RUNTIME_IMAGE_DIGEST: 'latest; rm -rf', CAIRN_RUNTIME_LOCAL_INSTALL: 'yes' }, options);
+    expect(odd).not.toHaveProperty('CAIRN_RUNTIME_IMAGE_DIGEST');
+    expect(odd).not.toHaveProperty('CAIRN_RUNTIME_LOCAL_INSTALL');
+  });
+
   it('passes the controlled Seurat delay only with non-production test diagnostics', () => {
     const options = {
       token: 'r-token', port: 8123, storageRoot: process.cwd(), analysisRoot: process.cwd(),
