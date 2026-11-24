@@ -125,3 +125,4 @@ trusted-methods/dist/
 # Local agent runtime: sandbox broker work folder and R install pin
 /.expert-r-work/
 /.cairn-runtime.json
+.playwright-mcp/
