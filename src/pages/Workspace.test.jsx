@@ -166,7 +166,8 @@ describe('Workspace backend-backed project/object UI', () => {
 
     expect(screen.getAllByText('PBMC Project').length).toBeGreaterThan(0);
     expect(screen.getAllByText('PBMC 3k').length).toBeGreaterThan(0);
-    expect(screen.getByText(/2,700 cells/i)).toBeInTheDocument();
+    // The displayed dataset's size is shown once, in the summary above its card.
+    expect(screen.getByLabelText('Dataset summary')).toHaveTextContent('2,700');
     expect(screen.getByRole('region', { name: 'Current analysis' })).toBeInTheDocument();
     expect(screen.getByRole('heading', { name: 'Datasets 1' })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Reload PBMC demo' })).toBeEnabled();

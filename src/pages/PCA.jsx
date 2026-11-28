@@ -250,7 +250,7 @@ export default function PCA({ callApi, datasetInfo, currentProvId: _currentProvI
                   layout={{ ...elbowLayout,
                     xaxis: { ...elbowLayout.xaxis, title: { text: 'PC 1' } },
                     yaxis: { ...elbowLayout.yaxis, title: { text: 'PC 2' }, scaleanchor: 'x', scaleratio: 1 } }}
-                  config={{ displayModeBar: false, responsive: true }} />
+                  config={{ displayModeBar: 'hover', displaylogo: false, modeBarButtonsToRemove: ['select2d', 'lasso2d'], responsive: true }} />
               </div>
               {result.result.sampled && <p role="note" className="text-xs text-textMuted mt-3">
                 Preview shows {result.result.n_points?.toLocaleString()} of {result.result.n_cells?.toLocaleString()} cells.

@@ -238,12 +238,18 @@ export default function App() {
   const [theme, setTheme] = useState(() => localStorage.getItem('theme') || 'light');
   useEffect(() => {
     localStorage.setItem('theme', theme);
-    if (theme === 'dark') document.documentElement.setAttribute('data-theme', 'dark');
-    else document.documentElement.removeAttribute('data-theme');
+    // Colour transitions of different lengths would otherwise show a
+    // half-switched interface; switch every surface in the same frame.
+    const root = document.documentElement;
+    root.classList.add('theme-switching');
+    if (theme === 'dark') root.setAttribute('data-theme', 'dark');
+    else root.removeAttribute('data-theme');
+    let frame = requestAnimationFrame(() => { frame = requestAnimationFrame(() => root.classList.remove('theme-switching')); });
 
     if (window.electronAPI && window.electronAPI.setTheme) {
       window.electronAPI.setTheme(theme);
     }
+    return () => { cancelAnimationFrame(frame); root.classList.remove('theme-switching'); };
   }, [theme]);
 
   // Pipeline state tracking

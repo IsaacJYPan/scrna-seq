@@ -46,7 +46,8 @@ export default function FeaturePlot({ datasetInfo, pipelineState, sessionReady, 
   const [geneList, setGeneList] = useState([]);
   const [suggestions, setSuggestions] = useState([]);
   const [lightMode, setLightMode] = useState(theme !== 'dark');
-  const plotConfig = React.useMemo(() => ({ responsive: true, displayModeBar: true, displaylogo: false }), []);
+  // The toolbar appears while the pointer is over the plot so it never sits on data.
+  const plotConfig = React.useMemo(() => ({ responsive: true, displayModeBar: 'hover', displaylogo: false }), []);
 
   useEffect(() => { setLightMode(theme !== 'dark'); }, [theme]);
 
@@ -113,12 +114,13 @@ export default function FeaturePlot({ datasetInfo, pipelineState, sessionReady, 
       reversescale,
       showscale: true,
       colorbar: {
-        title: { text: gene, side: 'top' },
-        thickness: 14,
+        // Below the ticks, as on the dot plot; above or beside a horizontal bar
+        // the title overlapped the bar.
+        title: { text: gene, side: 'bottom', font: { color: palette.text } },
+        thickness: 14, outlinewidth: 0,
         orientation: 'h', yref: 'container', y: 0.015, xref: 'container', x: 0.5, xanchor: 'center', yanchor: 'bottom',
         len: 0.6,
         tickfont: { color: palette.mutedText },
-        titlefont: { color: palette.text },
       },
       opacity: 0.9,
     },
@@ -135,10 +137,9 @@ export default function FeaturePlot({ datasetInfo, pipelineState, sessionReady, 
       family: 'Inter, system-ui',
     },
     hoverlabel: getPlotHoverStyle(lightMode ? 'light' : 'dark'),
-    margin: { l: 44, r: 12, t: 24, b: 120 },
+    margin: { l: 44, r: 12, t: 36, b: 120 }, // top room for the hover toolbar
     xaxis: {
       title: { text: 'UMAP 1', font: { size: 12, color: palette.text } },
-      titlefont: { color: palette.text },
       tickfont: { color: palette.mutedText },
       gridcolor: palette.grid,
       linecolor: palette.line,
@@ -146,7 +147,6 @@ export default function FeaturePlot({ datasetInfo, pipelineState, sessionReady, 
     },
     yaxis: {
       title: { text: 'UMAP 2', font: { size: 12, color: palette.text } },
-      titlefont: { color: palette.text },
       tickfont: { color: palette.mutedText },
       gridcolor: palette.grid,
       linecolor: palette.line,
@@ -177,6 +177,13 @@ export default function FeaturePlot({ datasetInfo, pipelineState, sessionReady, 
     <div className="h-full w-full flex flex-col bg-background overflow-y-auto custom-scrollbar">
       <PageHeader title="Feature Plot" description="Visualize gene expression overlaid on UMAP coordinates." className="px-4 sm:px-8 pt-6 pb-4 border-b border-border" actions={
 <div className="relative flex flex-wrap min-w-0 items-center gap-2">
+          {/* Leftmost, so the input and Plot button stay put when it appears. */}
+          {plotData && (
+            <button onClick={() => setSavePanelOpen(true)} className="btn btn-ghost border border-border text-sm px-3 py-2 text-primary hover:bg-primary/10 flex items-center gap-1.5">
+              <ImageDown size={14} /> Save Figure
+            </button>
+          )}
+
           {/* Light / Dark toggle */}
           <button
             onClick={() => setLightMode(m => !m)}
@@ -184,8 +191,8 @@ export default function FeaturePlot({ datasetInfo, pipelineState, sessionReady, 
             className="flex items-center gap-1.5 px-3 py-2 rounded-lg border border-border text-textMuted hover:text-text hover:border-primary transition-colors text-sm"
           >
             {lightMode
-              ? <><Moon size={14} /> Dark</>
-              : <><Sun size={14} /> Light</>
+              ? <><Moon size={14} /> Dark plot</>
+              : <><Sun size={14} /> Light plot</>
             }
           </button>
 
@@ -220,11 +227,6 @@ export default function FeaturePlot({ datasetInfo, pipelineState, sessionReady, 
           >
             {loading ? <span className="animate-spin border-2 border-white border-t-transparent rounded-full w-4 h-4 inline-block" /> : 'Plot'}
           </button>
-          {plotData && (
-            <button onClick={() => setSavePanelOpen(true)} className="btn btn-ghost border border-border text-sm px-3 py-2 text-primary hover:bg-primary/10 flex items-center gap-1.5">
-              <ImageDown size={14} /> Save Figure
-            </button>
-          )}
         </div>
       } />
 

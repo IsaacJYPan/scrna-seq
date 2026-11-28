@@ -64,7 +64,7 @@ it('keeps the feature plot unchanged while typing or opening export, but redraws
   await settlePlot();
   expect(plotlyReact).toHaveBeenCalledTimes(initialDraws);
 
-  fireEvent.click(screen.getByRole('button', { name: 'Dark', exact: true }));
+  fireEvent.click(screen.getByRole('button', { name: 'Dark plot', exact: true }));
   await waitFor(() => expect(plotlyReact).toHaveBeenCalledTimes(initialDraws + 1));
   const darkFigure = plotlyReact.mock.calls.at(-1)[1];
   expect(darkFigure.data[0].marker.color).toBe(firstResult.expression);

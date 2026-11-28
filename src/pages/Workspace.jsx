@@ -347,7 +347,7 @@ export default function Workspace({
                 onClick={() => setShowLoadModal(true)}
                 disabled={!!loadingId || !activeProjectId || !canWriteProject}
                 title={!canWriteProject && activeProjectId ? 'Your project role is read-only.' : undefined}
-                className="btn btn-primary flex items-center gap-2 px-5 text-sm shadow-lg shadow-primary/20"
+                className="btn btn-secondary flex items-center gap-2 text-sm"
               >
                 <FileUp size={16} /> Add dataset
               </button>}
@@ -488,23 +488,18 @@ export default function Workspace({
                         )}
                       </div>
                       <div className="flex items-center gap-3 mt-0.5 flex-wrap">
-                        <span className="text-xs text-primary font-medium">
-                          {Number.isFinite(obj.cells) && Number.isFinite(obj.features)
-                            ? `${obj.cells.toLocaleString()} cells × ${obj.features.toLocaleString()} features`
-                            : 'Dimensions unavailable'}
-                        </span>
-                        <div className="w-1 h-1 rounded-full bg-slate-700"></div>
-                        <span className="text-xs text-slate-400">
+                        {/* The summary above already shows the displayed dataset's size. */}
+                        {obj.id !== displayObject?.id && <>
+                          <span className="text-xs text-primary font-medium">
+                            {Number.isFinite(obj.cells) && Number.isFinite(obj.features)
+                              ? `${obj.cells.toLocaleString()} cells × ${obj.features.toLocaleString()} features`
+                              : 'Dimensions unavailable'}
+                          </span>
+                          <div className="w-1 h-1 rounded-full bg-slate-700"></div>
+                        </>}
+                        <span className="text-xs text-textMuted">
                           {new Date(obj.timestamp).toLocaleDateString()}
                         </span>
-                        {obj.isBackendAnalysisObject && (
-                          <>
-                            <div className="w-1 h-1 rounded-full bg-slate-700"></div>
-                            <span className="text-xs font-semibold px-1.5 py-0.5 rounded border text-text bg-primary/10 border-primary/20">
-                              Saved
-                            </span>
-                          </>
-                        )}
                         <span className={`text-xs font-semibold px-1.5 py-0.5 rounded border ${
                           obj.liveState === 'attached'
                             ? 'text-success bg-success/10 border-success/30'
@@ -518,7 +513,7 @@ export default function Workspace({
                     {/* Right side: active badge + menu */}
                     <div className="flex items-center gap-3 flex-shrink-0 relative">
 
-                      {isSelected && (
+                      {isSelected && activeProjectObjects.length > 1 && (
                         <div className="hidden sm:flex items-center gap-1.5 px-2.5 py-1 bg-primary/10 border border-primary/20 rounded-full text-xs font-semibold text-text shadow-sm">
                           <CheckCircle size={10} /> Selected
                         </div>

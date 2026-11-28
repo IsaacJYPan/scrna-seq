@@ -30,7 +30,12 @@ export default function ExecutionTargetIndicator({ deploymentPolicy = {}, projec
         : <span className="block truncate text-sm font-semibold">{projectName || 'No project selected'}</span>}
     </div>
     <div className="min-w-0 text-right">
-      <span className="block truncate text-textMuted">{target?.name || 'Analysis server'}</span>
+      {/* A status, not a control: the dot keeps it from reading as a link
+          beside the Connection details button. */}
+      <span className="flex items-center justify-end gap-1.5 truncate text-textMuted">
+        <span aria-hidden="true" className={`h-1.5 w-1.5 shrink-0 rounded-full ${disconnected || error || connectionError || blocked ? 'bg-amber-500' : 'bg-success'}`} />
+        <span className="truncate">{target?.name || 'Analysis server'}</span>
+      </span>
       {target?.sshTunnel && <span role="status" className={`block truncate ${disconnected ? 'text-amber-800 dark:text-amber-200' : 'text-textMuted'}`}>
         {disconnected ? 'SSH tunnel disconnected' : 'SSH tunnel connected'}
       </span>}

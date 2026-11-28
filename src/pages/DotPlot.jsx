@@ -18,7 +18,8 @@ export default function DotPlot({ datasetInfo, pipelineState, sessionReady, user
   const [genes, setGenes] = useState([]);
   const [geneList, setGeneList] = useState([]);
   const [suggestions, setSuggestions] = useState([]);
-  const plotConfig = React.useMemo(() => ({ responsive: true, displayModeBar: true, displaylogo: false }), []);
+  // The toolbar appears while the pointer is over the plot so it never sits on data.
+  const plotConfig = React.useMemo(() => ({ responsive: true, displayModeBar: 'hover', displaylogo: false }), []);
 
   const hasClusters = pipelineState?.cluster;
 
@@ -123,7 +124,7 @@ export default function DotPlot({ datasetInfo, pipelineState, sessionReady, user
         showscale: true,
         colorbar: {
           title: { text: 'Average expression', side: 'bottom', font: { color: colorbarText } },
-          thickness: 15,
+          thickness: 15, outlinewidth: 0,
           orientation: 'h', yref: 'container', y: 0.015, xref: 'container', x: 0.5, xanchor: 'center', yanchor: 'bottom',
           len: 0.6,
           tickfont: { color: colorbarText }
@@ -146,7 +147,7 @@ export default function DotPlot({ datasetInfo, pipelineState, sessionReady, user
     plot_bgcolor: 'transparent',
     font: { color: plotText, size: 12, family: 'Inter, system-ui' },
     hoverlabel: getPlotHoverStyle(theme),
-    margin: { l: 58, r: 12, t: 24, b: 120 },
+    margin: { l: 58, r: 12, t: 36, b: 120 }, // top room for the hover toolbar
     xaxis: { 
       title: { text: 'Cluster ID', font: { size: 13, color: axisTitle }, standoff: 20 },
       type: 'category',
@@ -192,6 +193,13 @@ export default function DotPlot({ datasetInfo, pipelineState, sessionReady, user
       <PageHeader title="Dot Plot" description="Bubble size represents the percentage of cells expressing a gene; color represents average expression." className="px-4 sm:px-8 pt-6 pb-4 border-b border-border" actions={
 <div className="flex min-w-0 flex-col gap-2 items-start sm:items-end">
           <div className="relative flex flex-wrap items-center gap-2">
+          {/* Leftmost, so the input and Plot button stay put when it appears. */}
+          {dotData && (
+              <button onClick={() => setSavePanelOpen(true)} className="btn btn-ghost border border-border text-sm px-3 py-2 text-primary hover:bg-primary/10 flex items-center gap-1.5">
+                <ImageDown size={14} /> Save Figure
+              </button>
+            )}
+
             <div className="relative">
               <input
                 type="text"
@@ -218,11 +226,6 @@ export default function DotPlot({ datasetInfo, pipelineState, sessionReady, user
             <button onClick={fetchDotPlot} disabled={loading || genes.length === 0} className="btn btn-primary text-sm px-4 py-2">
               {loading ? <span className="animate-spin border-2 border-white border-t-transparent rounded-full w-4 h-4 inline-block" /> : 'Plot'}
             </button>
-            {dotData && (
-              <button onClick={() => setSavePanelOpen(true)} className="btn btn-ghost border border-border text-sm px-3 py-2 text-primary hover:bg-primary/10 flex items-center gap-1.5">
-                <ImageDown size={14} /> Save Figure
-              </button>
-            )}
           </div>
           {genes.length > 0 && (
             <div className="flex flex-wrap gap-1.5 justify-end max-w-xs">

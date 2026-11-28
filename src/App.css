@@ -429,6 +429,20 @@
   .plotly-notifier .notifier-close {
     color: var(--color-textMuted) !important;
   }
+  /* Plot frames clip their overflow. Plotly centres toolbar tips under each
+     button with an 18px offset, so the rightmost tip was cut off at the frame
+     edge. Anchor that one tip to its button's right side instead. */
+  .js-plotly-plot .plotly .modebar-group:last-child .modebar-btn:last-child[data-title]::after {
+    margin-right: -8px;
+  }
+  /* Plot toolbars follow the app theme. Plotly derives their colours from a
+     transparent paper, which drew a dark grey block on light cards. */
+  .js-plotly-plot .plotly .modebar-group {
+    background-color: color-mix(in srgb, var(--color-surface) 88%, transparent) !important;
+  }
+  .js-plotly-plot .plotly .modebar-btn .icon path { fill: var(--color-textMuted) !important; }
+  .js-plotly-plot .plotly .modebar-btn:hover .icon path { fill: var(--color-text) !important; }
+  .js-plotly-plot .plotly .modebar-btn.active .icon path { fill: var(--accent-text) !important; }
 
   /* Semantic accent TEXT (amber/cyan/emerald/rose/violet/sky) was authored at
      -300/-400 shades for dark surfaces; those are near-invisible on the light
@@ -499,7 +513,17 @@
 .nav-rail-button:hover { color: var(--rail-ink-strong); background-color: var(--rail-hover); }
 .nav-rail-button:focus-visible { outline: 2px solid var(--color-primary); outline-offset: -2px; }
 .nav-rail-button-active { color: var(--accent-text); background-color: var(--accent-soft); }
-.nav-rail-button-danger:hover { color: #ffffff; background-color: var(--color-danger); }
+/* Log out is quiet until pressed; a solid red square on hover outshouted every
+   other control on the screen. */
+.nav-rail-button-danger:hover { color: var(--color-danger); background-color: color-mix(in srgb, var(--color-danger) 12%, transparent); }
+.nav-rail-button-danger:active { color: #ffffff; background-color: var(--color-danger); }
+
+/* black/5 hover tints vanish on dark surfaces. Give them the equivalent light
+   tint so hovered rows and controls stay visible in both themes. */
+:root[data-theme="dark"] .hover\:bg-black\/5:hover { background-color: rgba(255, 255, 255, 0.06); }
+
+/* Applied for two frames while the theme changes. */
+.theme-switching, .theme-switching *, .theme-switching *::before, .theme-switching *::after { transition: none !important; }
 
 .nav-workspace-name { font-size: 0.875rem; font-weight: 600; }
 .nav-group-label { font-size: 0.75rem; font-weight: 500; }

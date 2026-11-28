@@ -22,25 +22,47 @@ const GENE_CATEGORIES = {
 
 const COLORS = ['#3b82f6', '#8b5cf6', '#ec4899', '#f97316', '#22c55e', '#eab308'];
 
+function median(sorted) {
+  if (!sorted.length) return 0;
+  const middle = Math.floor(sorted.length / 2);
+  return sorted.length % 2 ? sorted[middle] : (sorted[middle - 1] + sorted[middle]) / 2;
+}
+
 function formatViolinData(data) {
   if (!data) return [];
   const { expression, clusters } = data;
   const uniqueClusters = [...new Set(clusters)].sort();
-  
-  return uniqueClusters.map((cl, i) => {
+  const violins = [];
+  const summary = { type: 'scatter', mode: 'markers', x: [], y: [], customdata: [], showlegend: false,
+    marker: { size: 1, opacity: 0 },
+    hovertemplate: '<b>%{x}</b><br>Median %{customdata[0]:.2f} · mean %{customdata[1]:.2f}<br>%{customdata[2]:.0f}% of %{customdata[3]:,} cells express<extra></extra>' };
+
+  uniqueClusters.forEach((cl, i) => {
     const pts = expression.filter((_, idx) => clusters[idx] === cl);
-    return {
+    const name = `Cluster ${cl}`;
+    // Plotly's violin hover lists every statistic (min, q1, median, kde, ...)
+    // as separate overlapping labels. Skip it and give each cluster one
+    // concise summary label instead.
+    violins.push({
       type: 'violin',
+      x: pts.map(() => name),
       y: pts,
-      name: `Cluster ${cl}`,
+      name,
       box: { visible: true },
       meanline: { visible: true },
       line: { color: COLORS[i % COLORS.length] },
       fillcolor: COLORS[i % COLORS.length] + '40',
       points: false,
-      hovertemplate: `<b>Cluster ${cl}</b><br>Expression: %{y:.2f}<extra></extra>`
-    };
+      hoverinfo: 'skip',
+    });
+    const sorted = [...pts].sort((a, b) => a - b);
+    const mean = pts.length ? pts.reduce((sum, value) => sum + value, 0) / pts.length : 0;
+    const expressing = pts.length ? 100 * pts.filter(value => value > 0).length / pts.length : 0;
+    summary.x.push(name);
+    summary.y.push(median(sorted));
+    summary.customdata.push([median(sorted), mean, expressing, pts.length]);
   });
+  return [...violins, summary];
 }
 
 function formatFeaturePlot(data, theme) {
@@ -60,7 +82,7 @@ function formatFeaturePlot(data, theme) {
       color: expression,
       colorscale: [[0, '#1e293b'], [0.5, '#7c3aed'], [1, '#facc15']],
       showscale: true,
-      colorbar: { thickness: 15, tickfont: { color: colorbarText }, titlefont: { color: colorbarText } }
+      colorbar: { thickness: 15, tickfont: { color: colorbarText } }
     },
     hovertemplate: `<b>${data.gene}</b><br>Expression: %{marker.color:.2f}<extra></extra>`
   }];
@@ -287,7 +309,8 @@ export default function GeneViewer({ datasetInfo, pipelineState, userEmail, obje
                     margin: { l: 48, r: viewMode === 'feature' ? 64 : 12, t: 20, b: 64 },
                     hoverlabel: getPlotHoverStyle(theme),
                     ...(viewMode === 'violin' ? {
-                      xaxis: { gridcolor: plotGrid, title: { text: 'Cluster' }, automargin: true },
+                      hovermode: 'x',
+                      xaxis: { showgrid: false, title: { text: 'Cluster' }, automargin: true, showspikes: false },
                       yaxis: { title: { text: 'Expression' }, automargin: true, gridcolor: plotGrid },
                       showlegend: false
                     } : {

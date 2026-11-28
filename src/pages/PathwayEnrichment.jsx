@@ -203,6 +203,11 @@ export default function PathwayEnrichment({
       && geneSetSizesAreValid
       && !loading
   );
+  // Say which choices are still missing next to the disabled Start button.
+  const missingChoices = [
+    !(targetGroupIsValid && targetGroupIsAvailable) && 'a target cluster or group',
+    !safeParams.species && 'a species',
+  ].filter(Boolean);
   const summaryArtifact = artifacts.find(artifact => artifact.artifactType === 'enrichment_summary') || null;
   const resultsArtifact = artifacts.find(artifact => artifact.artifactType === 'enrichment_results') || null;
   const summary = summaryArtifact?.metadata?.summary || null;
@@ -333,10 +338,11 @@ export default function PathwayEnrichment({
           Ranks genes from one cluster versus all remaining cells, then tests which Gene Ontology biological processes are concentrated near the top or bottom of that ranked list.
         </>} actions={<>
 
-            <button onClick={launchJob} disabled={!canLaunch} className="btn btn-primary inline-flex items-center gap-2 text-sm disabled:opacity-50">
+            <button onClick={launchJob} disabled={!canLaunch} aria-describedby={!loading && missingChoices.length ? 'enrichment-start-requirements' : undefined} className="btn btn-primary inline-flex items-center gap-2 text-sm disabled:opacity-50">
               {loading ? <Loader2 size={16} className="animate-spin" /> : <Play size={16} />}
               Start Pathway Enrichment
             </button>
+            {!loading && missingChoices.length > 0 && <p id="enrichment-start-requirements" className="w-full text-right text-xs text-textMuted">Choose {missingChoices.join(' and ')} to start.</p>}
             {job?.id && (
               <button onClick={() => refreshJobState(job.id)} disabled={refreshing} className="btn btn-secondary inline-flex items-center gap-2 text-sm">
                 {refreshing ? <Loader2 size={16} className="animate-spin" /> : <RefreshCw size={16} />}

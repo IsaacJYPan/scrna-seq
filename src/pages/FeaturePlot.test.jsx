@@ -53,7 +53,7 @@ it('keeps the chart palette readable when its local dark mode is selected', asyn
   expect(plot).toHaveAttribute('data-hover-background', '#182236');
   expect(plot).toHaveAttribute('data-hover-template', '<b>CD3E</b><br>Expression: %{marker.color:.2f}<extra></extra>');
 
-  fireEvent.click(screen.getByRole('button', { name: 'Light' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Light plot' }));
   expect(plot).toHaveAttribute('data-paper-background', '#ffffff');
   expect(plot).toHaveAttribute('data-axis-text', '#475569');
 });

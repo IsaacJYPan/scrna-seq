@@ -9,11 +9,14 @@ import FigureSavePanel from '../components/FigureSavePanel';
 import { isTransientComputeBusy } from '../publicError';
 import { useRestoredReduction } from '../hooks/useRestoredReduction';
 
+const hiddenSceneAxis = { showgrid: false, zeroline: false, showticklabels: false, showspikes: false, showbackground: false, title: { text: '' } };
+
 const CLUSTER_COLORS = ['#f8766d', '#d89000', '#a3a500', '#39b600', '#00bf7d', '#00bfc4', '#00b0f6', '#9590ff', '#e76bf3', '#ff62bc', '#ff6a6a', '#c49a00'];
 
 export default function UMAPView({ callApi, datasetInfo, pcaProvId, clusterProvId, openProvenance, pipelineState, rSessionId, sessionReady, userEmail, objectId, currentWs, activeProjectSeed, theme, deploymentPolicy, liveUnavailable, liveReopening, setActiveTab }) {
 
   const [savePanelOpen, setSavePanelOpen] = useState(false);
+  const [settingsOpen, setSettingsOpen] = useState(false);
   const isPbmcTutorial = datasetInfo?.source === 'pbmc3k_demo' || datasetInfo?.metadata?.sourceType === 'pbmc3k_demo';
   const umapSeed = activeProjectSeed || (isPbmcTutorial ? 42 : '');
 
@@ -48,6 +51,8 @@ export default function UMAPView({ callApi, datasetInfo, pcaProvId, clusterProvI
       : !dimsValid
         ? 'Input dimensions must be a whole number from 1 to 100.'
         : null;
+  // An invalid value must stay visible so it can be corrected.
+  const showSettings = settingsOpen || Boolean(umapValidationError);
   const nNeighbors = nNeighborsValid ? parsedNNeighbors : storedNNeighbors;
   const minDist = minDistValid ? parsedMinDist : storedMinDist;
   const currentDims = dimsValid ? parsedDims : dims;
@@ -305,11 +310,14 @@ export default function UMAPView({ callApi, datasetInfo, pcaProvId, clusterProvI
     paper_bgcolor: 'transparent', plot_bgcolor: 'transparent',
     scene: {
       camera: initialCamera3D.current,
-      xaxis: { showgrid: false, zeroline: false, showticklabels: false, title: '' },
-      yaxis: { showgrid: false, zeroline: false, showticklabels: false, title: '' },
-      zaxis: { showgrid: false, zeroline: false, showticklabels: false, title: '' },
+      // Hidden axes: no titles, ticks or hover spike lines, which would
+      // otherwise appear as stray letters and lines across the empty scene.
+      xaxis: { ...hiddenSceneAxis },
+      yaxis: { ...hiddenSceneAxis },
+      zaxis: { ...hiddenSceneAxis },
       bgcolor: 'transparent'
     },
+    hovermode: 'closest',
     showlegend: false
   }), []); // intentionally empty deps — layout must be perfectly stable
 
@@ -383,34 +391,9 @@ export default function UMAPView({ callApi, datasetInfo, pcaProvId, clusterProvI
           Seurat calculates the embedding; the input is not measured patient data and these results are not biological evidence.
         </p>
       )}
-      {restored.loading && <p role="status" className="text-sm text-textMuted mb-4">Loading the existing UMAP result...</p>}
-      {!pipelineState?.pca && <p role="status" className="text-sm text-textMuted mb-4">
-        The existing UMAP can be inspected. PCA is required to compute another embedding.
-      </p>}
       {restored.error && <div role="alert" className="card p-4 mb-4 text-danger">
         {restored.error} <button onClick={restored.retry} className="underline">Retry loading result</button>
       </div>}
-      {displayedResult?.result?.restored && <p role="note" className="text-sm text-textMuted mb-4">
-        Showing the saved UMAP result.
-        {displayedResult.projectedFrom3D && ' Showing the first two coordinates of the saved 3D embedding.'}
-      </p>}
-      {displayedResult?.result?.restored && <details className="mb-4 text-sm text-textMuted">
-        <summary className="w-fit cursor-pointer rounded px-1 py-1 hover:text-text focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary">Original computation settings</summary>
-        <p className="mt-2 pl-1">
-          {Object.keys(displayedResult.result.settings || {}).length
-            ? <>{displayedResult.result.settings.dims != null && `Input PCs: ${displayedResult.result.settings.dims}. `}{displayedResult.result.settings.n_neighbors != null && `Neighbors: ${displayedResult.result.settings.n_neighbors}. `}{displayedResult.result.settings.min_dist != null && `Minimum distance: ${displayedResult.result.settings.min_dist}. `}{displayedResult.result.settings.seed != null && `Seed: ${displayedResult.result.settings.seed}.`}</>
-            : 'Settings were not recorded for this UMAP result.'}
-        </p>
-      </details>}
-      {displayedResult?.result?.sampled && <p role="note" className="text-sm text-textMuted mb-4">
-        Preview shows {displayedResult.result.n_points?.toLocaleString()} of {displayedResult.result.n_cells?.toLocaleString()} cells.
-        {displayedResult.result.clusters_truncated && ' Some cell groups are omitted by the preview limit.'}
-      </p>}
-      {settingsChanged && (
-        <p role="status" className="text-sm text-textMuted mb-4">
-          Showing a previous calculation. Settings or analysis state have changed; re-compute UMAP to apply them.
-        </p>
-      )}
       {error && (
         <div className="card p-4 mb-4 bg-danger/10 border-danger text-danger flex items-center gap-3">
           <AlertTriangle size={18} />
@@ -419,7 +402,7 @@ export default function UMAPView({ callApi, datasetInfo, pcaProvId, clusterProvI
       )}
 
       {/* Parameters */}
-      <div className="card shrink-0 p-5 mb-6 border-l-4 border-l-primary">
+      <div className="card shrink-0 p-5 mb-4 border-l-4 border-l-primary">
         <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-5">
           <div>
             <label className="block text-xs text-textMuted mb-1.5 font-medium">Dimensions</label>
@@ -433,7 +416,7 @@ export default function UMAPView({ callApi, datasetInfo, pcaProvId, clusterProvI
                 disabled={!canUse3D}
                 aria-describedby={!canUse3D ? 'umap-3d-unavailable' : undefined}
                 title={!canUse3D ? '3D UMAP requires WebGL, which is unavailable in this renderer.' : undefined}
-                className={`flex-1 py-2 rounded-md text-xs font-bold transition-all ${nComponents === 3 ? 'bg-blue-600 text-white shadow' : 'text-textMuted'} ${!canUse3D ? 'cursor-not-allowed opacity-50' : ''}`}
+                className={`flex-1 py-2 rounded-md text-xs font-bold transition-all ${nComponents === 3 ? 'bg-primary text-white shadow' : 'text-textMuted'} ${!canUse3D ? 'cursor-not-allowed opacity-50' : ''}`}
               >3D</button>
             </div>
             <p className="text-xs text-textMuted mt-1">2D for publications</p>
@@ -443,6 +426,14 @@ export default function UMAPView({ callApi, datasetInfo, pcaProvId, clusterProvI
               </p>
             )}
           </div>
+          {/* Phones: the numeric settings fold away so the embedding is near the
+              top of the page. Wider screens always show them inline. */}
+          <button type="button" className="flex items-center justify-between gap-3 rounded px-1 py-1 text-left text-sm text-textMuted hover:text-text focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary sm:hidden"
+            aria-expanded={showSettings} aria-controls="umap-settings" onClick={() => setSettingsOpen(open => !open)}>
+            <span className="disclosure-title shrink-0 whitespace-nowrap font-medium text-text">Settings</span>
+            <span className="min-w-0 truncate text-xs">{nNeighborsInput} neighbors · min. dist. {minDistInput} · {dimsInput} PCs</span>
+          </button>
+          <div id="umap-settings" className={`${showSettings ? 'grid' : 'hidden'} grid-cols-1 gap-5 sm:contents`}>
           <div>
             <label htmlFor="umap-neighbors" className="block text-xs text-textMuted mb-1.5 font-medium">Number of Neighbors</label>
             <input
@@ -476,19 +467,56 @@ export default function UMAPView({ callApi, datasetInfo, pcaProvId, clusterProvI
             />
             <p className="text-xs text-textMuted mt-1">From PCA</p>
           </div>
+          </div>
         </div>
         {umapValidationError && <p role="alert" className="mt-4 text-sm text-danger">{umapValidationError}</p>}
+      </div>
+
+      {/* Result status sits below the controls and keeps its height so the
+          2D/3D toggle and the plot never jump when the view changes. */}
+      <div className="mb-3 min-h-7 flex flex-wrap items-center gap-x-4 gap-y-1 text-sm text-textMuted">
+        {restored.loading && <p role="status">Loading the existing UMAP result...</p>}
+        {!pipelineState?.pca && <p role="status">
+          The existing UMAP can be inspected. PCA is required to compute another embedding.
+        </p>}
+        {displayedResult?.result?.restored && <p role="note">
+          Showing the saved UMAP result.
+          {displayedResult.projectedFrom3D && ' Showing the first two coordinates of the saved 3D embedding.'}
+        </p>}
+        {displayedResult?.result?.restored && <details className="group">
+          <summary className="w-fit cursor-pointer rounded px-1 py-0.5 transition-colors hover:text-text focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary">Original computation settings</summary>
+          <p className="mt-1 pl-1">
+            {Object.keys(displayedResult.result.settings || {}).length
+              ? <>{displayedResult.result.settings.dims != null && `Input PCs: ${displayedResult.result.settings.dims}. `}{displayedResult.result.settings.n_neighbors != null && `Neighbors: ${displayedResult.result.settings.n_neighbors}. `}{displayedResult.result.settings.min_dist != null && `Minimum distance: ${displayedResult.result.settings.min_dist}. `}{displayedResult.result.settings.seed != null && `Seed: ${displayedResult.result.settings.seed}.`}</>
+              : 'Settings were not recorded for this UMAP result.'}
+          </p>
+        </details>}
+        {displayedResult?.result?.sampled && <p role="note">
+          Preview shows {displayedResult.result.n_points?.toLocaleString()} of {displayedResult.result.n_cells?.toLocaleString()} cells.
+          {displayedResult.result.clusters_truncated && ' Some cell groups are omitted by the preview limit.'}
+        </p>}
+        {settingsChanged && (
+          <p role="status">
+            Showing a previous calculation. Settings or analysis state have changed; re-compute UMAP to apply them.
+          </p>
+        )}
       </div>
 
       {/* Plot area */}
       <div className="flex-1 flex flex-col xl:flex-row gap-5 min-h-0">
         <div className="flex-1 min-w-0 min-h-[320px] bg-surface border border-border rounded-lg relative overflow-hidden flex items-center justify-center">
           {!result && !running && !restored.loading && (
-            <div className="text-center p-8">
+            // Above the hidden plot layers: Plotly re-enables pointer events on
+            // its own children, so an invisible plot would swallow clicks here.
+            <div className="relative z-20 text-center p-8">
               <Layers size={48} className="mx-auto mb-4 text-slate-600" />
               <p className="text-textMuted">{restored.missing
-                ? 'No UMAP reduction is present in this analysis. Configure parameters and run UMAP to create one.'
-                : `No existing ${nComponents}D UMAP is available. Configure parameters and run UMAP to create one.`}</p>
+                ? 'No UMAP reduction is present in this analysis. Adjust the settings above if needed, then compute one.'
+                : `No ${nComponents}D UMAP has been computed for this analysis yet.`}</p>
+              {pipelineState?.pca && !restored.error && (
+                <button type="button" onClick={() => runUMAP()} disabled={Boolean(umapValidationError)}
+                  className="btn btn-secondary mt-4">Compute {nComponents}D UMAP</button>
+              )}
             </div>
           )}
 
@@ -539,6 +567,7 @@ export default function UMAPView({ callApi, datasetInfo, pcaProvId, clusterProvI
                   useResizeHandler
                   className="w-full h-full"
                   config={plotConfig}
+                  boundedSceneZoom
                   onRelayout={(e) => {
                     let updated = false;
                     let newCamera = cameraRef.current ? { ...cameraRef.current } : {};

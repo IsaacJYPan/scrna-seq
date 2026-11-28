@@ -25,7 +25,11 @@ async function request(path, { signal, method = 'GET', body } = {}) {
 export function listAnalyses(projectId, { status = 'active', limit = 50, cursor, signal } = {}) {
   const query = new URLSearchParams({ status, limit: String(limit) });
   if (cursor) query.set('cursor', cursor);
-  return request(`${projectPath(projectId)}?${query}`, { signal });
+  return request(`${projectPath(projectId)}?${query}`, { signal }).then(result => {
+    // A list without its array is unusable; report it instead of failing the page.
+    if (!Array.isArray(result.analyses)) throw new Error('The analysis service returned an unreadable response.');
+    return result;
+  });
 }
 
 export const getAnalysis = (projectId, analysisId, { signal } = {}) =>

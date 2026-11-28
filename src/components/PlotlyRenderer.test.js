@@ -1,6 +1,6 @@
 import { afterEach, expect, it, vi } from 'vitest';
 import Plotly from './plotlyRuntime';
-import { downloadPlotImage } from './PlotlyRenderer';
+import { downloadPlotImage, nextSceneEye } from './PlotlyRenderer';
 
 vi.mock('./plotlyRuntime', () => ({ default: { downloadImage: vi.fn(), toImage: vi.fn() } }));
 vi.mock('react-plotly.js/factory', () => ({ default: vi.fn(() => () => null) }));
@@ -38,4 +38,19 @@ it('downloads only the completed current retained image and removes its temporar
   expect(Plotly.toImage).toHaveBeenCalledExactlyOnceWith(graph, { format: 'png', width: 1000, height: 700 });
   expect(click).toHaveBeenCalledOnce(); expect(downloaded).toEqual({ href: 'data:image/png;base64,aGVsbG8=', name: 'retained-points.png', connected: true });
   expect(document.querySelector('a[download]')).toBeNull();
+});
+
+it('zooms a 3D camera by a constant step and stops at fixed distance bounds', () => {
+  const center = { x: 0, y: 0, z: 0 };
+  const eye = { x: 1.25, y: 1.25, z: 1.25 };
+  const distance = point => Math.hypot(point.x, point.y, point.z);
+  const out = nextSceneEye(eye, center, 120), back = nextSceneEye(out, center, -120);
+  expect(distance(out) / distance(eye)).toBeCloseTo(Math.exp(0.144), 5);
+  expect(distance(back)).toBeCloseTo(distance(eye), 5);
+  // One oversized wheel event is capped to a normal step.
+  expect(distance(nextSceneEye(eye, center, 5000))).toBeCloseTo(distance(nextSceneEye(eye, center, 240)), 5);
+  let far = eye; for (let i = 0; i < 50; i += 1) far = nextSceneEye(far, center, 120) || far;
+  expect(distance(far)).toBeCloseTo(4.5, 5);
+  // At a bound nothing changes, so the page may scroll instead.
+  expect(nextSceneEye(far, center, 120)).toBeNull();
 });

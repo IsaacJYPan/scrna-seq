@@ -432,6 +432,12 @@ export default function CellChat({
       && safeParams.analysisIntent
       && !loading
   );
+  const missingChoices = [
+    !safeParams.groupBy && 'group labels',
+    !safeParams.species && 'a species',
+    !safeParams.databaseCategory && 'a database category',
+    !safeParams.analysisIntent && 'the analysis intent',
+  ].filter(Boolean);
   const summaryArtifact = artifacts.find(artifact => artifact.artifactType === 'cellchat_summary') || null;
   const resultsArtifact = artifacts.find(artifact => artifact.artifactType === 'cellchat_results') || null;
   const summary = useMemo(
@@ -562,10 +568,13 @@ export default function CellChat({
           Find candidate signaling between cell groups using CellChat&apos;s ligand–receptor database.
         </>} actions={<>
 
-            <button onClick={launchJob} disabled={!canLaunch} className="btn btn-primary inline-flex items-center gap-2 text-sm disabled:opacity-50">
+            <button onClick={launchJob} disabled={!canLaunch} aria-describedby={!loading && missingChoices.length ? 'cellchat-start-requirements' : undefined} className="btn btn-primary inline-flex items-center gap-2 text-sm disabled:opacity-50">
               {loading ? <Loader2 size={16} className="animate-spin" /> : <Play size={16} />}
               Start CellChat Inference
             </button>
+            {!loading && missingChoices.length > 0 && <p id="cellchat-start-requirements" className="w-full text-right text-xs text-textMuted">
+              Choose {missingChoices.length > 1 ? `${missingChoices.slice(0, -1).join(', ')} and ${missingChoices.at(-1)}` : missingChoices[0]} to start.
+            </p>}
             {job?.id && (
               <button onClick={() => refreshJobState(job.id)} disabled={refreshing} className="btn btn-secondary inline-flex items-center gap-2 text-sm">
                 {refreshing ? <Loader2 size={16} className="animate-spin" /> : <RefreshCw size={16} />}

@@ -32,7 +32,7 @@ export default function AnalysisStatusBar({ datasetInfo, unsavedLiveChanges, che
         </> : <p>{liveAttached ? 'This is your private live workspace. Save after making changes to create a durable version for queued analyses.' : 'This saved version is available for review. Open it in your private workspace from Runs & Results to continue analysis.'}</p>}
         {(phase === 'pending' || phase === 'error' || !liveAttached) && <button type="button" data-close-popover className="btn btn-secondary mt-3" onClick={onOpenHistory}>Review saved versions</button>}
       </DetailsPopover>
-      {!savedButNotOpened && (liveAttached || unsavedLiveChanges) ? <button type="button" className="btn btn-primary" disabled={!unsavedLiveChanges || checkpointSaveBusy} onClick={onSave} aria-label="Save current analysis">{checkpointSaveBusy ? 'Saving…' : 'Save'}</button>
+      {!savedButNotOpened && (liveAttached || unsavedLiveChanges) ? <button type="button" className="btn btn-primary" disabled={!unsavedLiveChanges || checkpointSaveBusy} onClick={onSave} aria-label="Save current analysis" title={!unsavedLiveChanges && !checkpointSaveBusy ? 'No unsaved changes' : undefined}>{checkpointSaveBusy ? 'Saving…' : 'Save'}</button>
         : <button type="button" className="btn btn-secondary" aria-label="Open dataset from Runs & Results" onClick={onOpenHistory}>Open</button>}
     </div>
   </section>;

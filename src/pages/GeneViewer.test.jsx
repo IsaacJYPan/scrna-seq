@@ -55,7 +55,13 @@ it('uses concise expression tooltips for violin and UMAP feature views', async (
   fireEvent.click(screen.getByRole('button', { name: 'CD3E' }));
   await screen.findByRole('button', { name: /FeaturePlot/i });
 
-  expect(plotSpy.mock.calls.at(-1)[0].data[0].hovertemplate).toBe('<b>Cluster 0</b><br>Expression: %{y:.2f}<extra></extra>');
+  const violinData = plotSpy.mock.calls.at(-1)[0].data;
+  // Violin statistics are not hoverable; one summary label per cluster is.
+  expect(violinData.filter(trace => trace.type === 'violin').every(trace => trace.hoverinfo === 'skip')).toBe(true);
+  const summary = violinData.find(trace => trace.type === 'scatter');
+  expect(summary.x).toEqual(['Cluster 0', 'Cluster 1']);
+  expect(summary.customdata).toEqual([[1.25, 1.25, 100, 1], [2, 2, 100, 1]]);
+  expect(summary.hovertemplate).toBe('<b>%{x}</b><br>Median %{customdata[0]:.2f} · mean %{customdata[1]:.2f}<br>%{customdata[2]:.0f}% of %{customdata[3]:,} cells express<extra></extra>');
   expect(plotSpy.mock.calls.at(-1)[0].layout.hoverlabel).toEqual({ theme: 'dark' });
 
   fireEvent.click(screen.getByRole('button', { name: /FeaturePlot/i }));

@@ -14,7 +14,8 @@ export default function HeatmapPlot({ datasetInfo, pipelineState, sessionReady, 
   const [topN, setTopN] = useState(5);
   const chart = usePlotGeometry();
   const [savePanelOpen, setSavePanelOpen] = useState(false);
-  const plotConfig = React.useMemo(() => ({ responsive: true, displayModeBar: true, displaylogo: false }), []);
+  // The toolbar appears while the pointer is over the plot so it never sits on data.
+  const plotConfig = React.useMemo(() => ({ responsive: true, displayModeBar: 'hover', displaylogo: false }), []);
 
   const hasDeg = pipelineState?.cluster;
 
@@ -42,7 +43,7 @@ export default function HeatmapPlot({ datasetInfo, pipelineState, sessionReady, 
     y: heatmapData.genes,
     colorscale: 'Viridis',
     hovertemplate: '<b>%{y}</b><br>Cluster: %{x}<br>Average expression: %{z:.2f}<extra></extra>',
-    colorbar: { thickness: 14, orientation: 'h', yref: 'container', y: 0.015, xref: 'container', x: 0.5, xanchor: 'center', yanchor: 'bottom', len: 0.7, title: { text: 'Average expression', side: 'bottom' } },
+    colorbar: { thickness: 14, outlinewidth: 0, orientation: 'h', yref: 'container', y: 0.015, xref: 'container', x: 0.5, xanchor: 'center', yanchor: 'bottom', len: 0.7, title: { text: 'Average expression', side: 'bottom' } },
   }] : [], [heatmapData]);
 
   const isDark = theme === 'dark';
@@ -54,7 +55,7 @@ export default function HeatmapPlot({ datasetInfo, pipelineState, sessionReady, 
     plot_bgcolor: 'transparent',
     font: { color: plotText, size: 12, family: 'Inter, system-ui' },
     hoverlabel: getPlotHoverStyle(theme),
-    margin: { l: 58, r: 12, t: 24, b: 120 },
+    margin: { l: 58, r: 12, t: 36, b: 120 }, // top room for the hover toolbar
     xaxis: { title: { text: 'Cluster' }, automargin: true, type: 'category', tickangle: categoryTickAngle(heatmapData?.clusters || [], Math.max(chart.width, categoryPlotWidth(heatmapData?.genes, heatmapData?.clusters)) - 100), gridcolor: plotGrid },
     yaxis: { title: { text: 'Gene' }, automargin: true, gridcolor: plotGrid },
   }), [plotText, plotGrid, theme, heatmapData, chart.width]);

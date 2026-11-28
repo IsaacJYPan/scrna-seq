@@ -306,7 +306,7 @@ export default function QualityControl({ callApi, datasetInfo, currentProvId, op
         ...baseLayout,
         hovermode: 'closest',
         xaxis: { range: [-0.6, 0.6], fixedrange: true, showticklabels: false },
-        yaxis: { title: '% MT', autorange: true, zeroline: false },
+        yaxis: { title: { text: '% MT' }, autorange: true, zeroline: false },
         shapes: [{ type: 'line', x0: -0.5, x1: 0.5, y0: mtCutoff, y1: mtCutoff, line: { color: '#f43f5e', dash: 'dash', width: 2 } }]
       },
       title: 'Mitochondrial Content', color: '#22c55e', hint: 'Cells extending past the upper cutoff (red bounds) are removed.'
@@ -317,7 +317,7 @@ export default function QualityControl({ callApi, datasetInfo, currentProvId, op
         ...baseLayout,
         hovermode: 'closest',
         xaxis: { range: [-0.6, 0.6], fixedrange: true, showticklabels: false },
-        yaxis: { title: 'Genes detected per cell', autorange: true, zeroline: false },
+        yaxis: { title: { text: 'Genes detected per cell' }, autorange: true, zeroline: false },
         shapes: [
           { type: 'line', x0: -0.5, x1: 0.5, y0: minFeatures, y1: minFeatures, line: { color: '#f43f5e', dash: 'dash', width: 2 } },
           { type: 'line', x0: -0.5, x1: 0.5, y0: maxFeatures, y1: maxFeatures, line: { color: '#f43f5e', dash: 'dash', width: 2 } }
@@ -331,7 +331,7 @@ export default function QualityControl({ callApi, datasetInfo, currentProvId, op
         ...baseLayout,
         hovermode: 'closest',
         xaxis: { range: [-0.6, 0.6], fixedrange: true, showticklabels: false },
-        yaxis: { title: 'RNA counts per cell', autorange: true, zeroline: false },
+        yaxis: { title: { text: 'RNA counts per cell' }, autorange: true, zeroline: false },
         shapes: [{ type: 'line', x0: -0.5, x1: 0.5, y0: minCounts, y1: minCounts, line: { color: '#f43f5e', dash: 'dash', width: 2 } }]
       },
       title: 'RNA counts per cell', color: '#3b82f6', hint: 'Low count cells (left tail) are likely empty droplets or debris.'

@@ -173,9 +173,11 @@ export default function ClusterAnnotationPanel({
           : <p className="text-sm text-textMuted">No clusters found. Run clustering, then refresh.</p>
       ) : (
         <div className="space-y-4">
+          {/* On phones each cluster stacks into a row with a full-width label
+              field; a horizontally scrolling table hid the only editable column. */}
           <div className="overflow-x-auto rounded-lg border border-border">
-            <table className="w-full min-w-[560px] text-left text-sm">
-              <thead className="bg-background text-xs font-medium text-textMuted">
+            <table className="w-full text-left text-sm sm:min-w-[560px]">
+              <thead className="hidden bg-background text-xs font-medium text-textMuted sm:table-header-group">
                 <tr>
                   <th className="p-3">Cluster</th>
                   <th className="p-3">Cells</th>
@@ -183,13 +185,13 @@ export default function ClusterAnnotationPanel({
                   <th className="p-3">Label</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-border/40 bg-surface/70">
+              <tbody className="block divide-y divide-border/40 bg-surface/70 sm:table-row-group">
                 {clusters.map(row => (
-                  <tr key={row.value}>
-                    <td className="p-3 font-mono text-text">{row.value}</td>
-                    <td className="p-3 font-mono text-textMuted">{row.count.toLocaleString()}</td>
-                    <td className="p-3 text-xs text-textMuted">{(markerHints.get(row.value) || []).join(', ') || '—'}</td>
-                    <td className="p-3">
+                  <tr key={row.value} className="grid grid-cols-[1fr_auto] gap-x-3 gap-y-1 p-3 sm:table-row sm:p-0">
+                    <td className="font-mono text-text sm:p-3"><span className="font-sans text-textMuted sm:hidden">Cluster </span>{row.value}</td>
+                    <td className="text-right font-mono text-textMuted sm:p-3 sm:text-left">{row.count.toLocaleString()}<span className="font-sans sm:hidden"> cells</span></td>
+                    <td className={`col-span-2 text-xs text-textMuted sm:p-3 ${markerHints.get(row.value)?.length ? '' : 'hidden sm:table-cell'}`}>{(markerHints.get(row.value) || []).join(', ') || '—'}</td>
+                    <td className="col-span-2 pt-1 sm:p-3">
                       <input
                         type="text"
                         className="input w-full"
