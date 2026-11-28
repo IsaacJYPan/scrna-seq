@@ -80,6 +80,7 @@ describe('AgentAccess', () => {
 
   it('renders proposal content as inert text and records a non-approval review', async () => {
     const { container } = render(<AgentAccess currentWs={workspace} userId={7} />);
+    fireEvent.click(await screen.findByRole('tab', { name: /Proposals/ }));
     fireEvent.click(await screen.findByRole('button', { name: /Add QC metric/ }));
     expect(await screen.findByText(/<img src=x onerror=alert\(1\)>/)).toBeInTheDocument();
     expect(container.querySelector('img')).toBeNull();

@@ -1542,6 +1542,7 @@ async function main() {
 
       if (!crashed) {
         if (tab.id === 'pipeline-manager') {
+          await page.getByRole('tab', { name: 'Pipeline catalog', exact: true }).click();
           const trustedDefinition = page.getByText('Visual Inspection View', { exact: true });
           const trustedDefinitionCount = await trustedDefinition.count();
           assert('Pipelines: trusted registry definition visible after navigation',
@@ -1550,6 +1551,7 @@ async function main() {
             await page.getByRole('heading', { name: 'Publish Trusted Pipeline Manifest', exact: true }).count() === 0);
           const packageMetadata = JSON.parse(fs.readFileSync(path.join(WORKSPACE, 'examples/pipelines/cell-summary.json'), 'utf8'));
           const packageSource = fs.readFileSync(path.join(WORKSPACE, 'examples/pipelines/cell-summary.R'), 'utf8');
+          await page.getByRole('tab', { name: 'R pipelines', exact: true }).click();
           await page.getByLabel('Pipeline package file').setInputFiles({
             name: 'cell-summary.pipeline.json', mimeType: 'application/json',
             buffer: Buffer.from(JSON.stringify({ ...packageMetadata, script: packageSource })),

@@ -15,6 +15,7 @@ import {
 } from '../pipelines/pipelineRegistry';
 import PageHeader from '../components/PageHeader';
 import RefreshButton from '../components/RefreshButton';
+import { PageTabs, TabPanel } from '../components/PageTabs';
 import { parseErrorMessage } from '../components/analysisRunDisplay';
 
 function selectedObjectForProject(currentWs, activeProjectId, datasetInfo) {
@@ -102,6 +103,7 @@ export default function PipelineManager({
   const [selectingId, setSelectingId] = useState(null);
   const [error, setError] = useState(null);
   const [registryWarning, setRegistryWarning] = useState(null);
+  const [section, setSection] = useState('run');
 
   const mountedRef = useRef(true);
   const projectRef = useRef(activeProjectId);
@@ -237,9 +239,18 @@ export default function PipelineManager({
   };
 
 
+  const hasSeuratPanel = manifest.id === DEFAULT_PIPELINE_ID;
+  const sectionTabs = [
+    ...(hasSeuratPanel ? [{ id: 'run', label: 'Seurat workflow' }] : []),
+    { id: 'catalog', label: 'Pipeline catalog' },
+    { id: 'workflows', label: 'Workflow pipelines' },
+    { id: 'r-pipelines', label: 'R pipelines' },
+  ];
+  const activeSection = sectionTabs.some(tab => tab.id === section) ? section : sectionTabs[0].id;
+
   return (
     <div className="page-scroll custom-scrollbar">
-      <div className="page-column space-y-8">
+      <div className="page-column space-y-6">
         <PageHeader title="Pipelines" icon={Layers} titleAction={<RefreshButton onClick={refreshAll} disabled={loading || Boolean(selectingId)} loading={loading} />} />
 
         {!activeProjectId ? (
@@ -263,7 +274,11 @@ export default function PipelineManager({
               </div>
             )}
 
-            {manifest.id === DEFAULT_PIPELINE_ID && (
+            {/* One tool at a time: running the built-in workflow, choosing the
+                active pipeline, and installing workflow or R pipeline files were
+                one long scroll with the run action buried mid-page. */}
+            <PageTabs label="Pipeline tools" idPrefix="pipelines" selected={activeSection} onSelect={setSection} tabs={sectionTabs} />
+            {hasSeuratPanel && <TabPanel idPrefix="pipelines" id="run" selected={activeSection}>
               <SeuratPipelinePanel
                 key={`seurat:${activeProjectId}`}
                 activeProjectId={activeProjectId}
@@ -276,37 +291,41 @@ export default function PipelineManager({
                 canWriteProject={canWriteProject}
                 userId={userId}
               />
-            )}
-
-            <PipelineCatalog
-              key={activeProjectId}
-              definitions={definitions}
-              selectedId={selectedPipelineId}
-              selectingId={selectingId}
-              loading={loading}
-              onSelect={selectPipeline}
-              onOpen={() => manifest.id === DEFAULT_PIPELINE_ID
-                ? document.querySelector('[data-testid="seurat-pipeline-panel"]')?.scrollIntoView({ block: 'start' })
-                : setActiveTab(manifest.tabs[0]?.routeId || 'workspace')}
-            />
-
-            <WorkflowLibrary key={`workflow:${userEmail}:${activeProjectId}`}
-              userEmail={userEmail} projectId={activeProjectId} selectedObject={selectedObject}
-              runtimeProfileId={deploymentPolicy.expertRProfile?.id}
-              enabled={deploymentPolicy.expertREnabled === true && canWriteProject && Number(selectedObject?.ownerUserId) === Number(userId)}
-              unsavedLiveChanges={unsavedLiveChanges} onOpen={onOpenWorkflow} />
-            <ExecutablePipelines
-              key={`${userEmail}:${activeProjectId}`}
-              userEmail={userEmail}
-              userId={userId}
-              projectId={activeProjectId}
-              selectedObject={selectedObject}
-              canWriteProject={canWriteProject}
-              deploymentPolicy={deploymentPolicy}
-              unsavedLiveChanges={unsavedLiveChanges}
-              onSubmitted={onExpertRSubmitted}
-              setActiveTab={setActiveTab}
-            />
+            </TabPanel>}
+            <TabPanel idPrefix="pipelines" id="catalog" selected={activeSection}>
+              <PipelineCatalog
+                key={activeProjectId}
+                definitions={definitions}
+                selectedId={selectedPipelineId}
+                selectingId={selectingId}
+                loading={loading}
+                onSelect={selectPipeline}
+                onOpen={() => manifest.id === DEFAULT_PIPELINE_ID
+                  ? setSection('run')
+                  : setActiveTab(manifest.tabs[0]?.routeId || 'workspace')}
+              />
+            </TabPanel>
+            <TabPanel idPrefix="pipelines" id="workflows" selected={activeSection}>
+              <WorkflowLibrary key={`workflow:${userEmail}:${activeProjectId}`}
+                userEmail={userEmail} projectId={activeProjectId} selectedObject={selectedObject}
+                runtimeProfileId={deploymentPolicy.expertRProfile?.id}
+                enabled={deploymentPolicy.expertREnabled === true && canWriteProject && Number(selectedObject?.ownerUserId) === Number(userId)}
+                unsavedLiveChanges={unsavedLiveChanges} onOpen={onOpenWorkflow} />
+            </TabPanel>
+            <TabPanel idPrefix="pipelines" id="r-pipelines" selected={activeSection}>
+              <ExecutablePipelines
+                key={`${userEmail}:${activeProjectId}`}
+                userEmail={userEmail}
+                userId={userId}
+                projectId={activeProjectId}
+                selectedObject={selectedObject}
+                canWriteProject={canWriteProject}
+                deploymentPolicy={deploymentPolicy}
+                unsavedLiveChanges={unsavedLiveChanges}
+                onSubmitted={onExpertRSubmitted}
+                setActiveTab={setActiveTab}
+              />
+            </TabPanel>
           </>
         )}
 

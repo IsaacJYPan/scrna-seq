@@ -101,7 +101,7 @@ async function main({ artifactDirectory } = {}) {
     return job;
   }
   async function openLibrary(target, filename) {
-    await nav(target, 'Pipelines'); const library = target.getByRole('region', { name: 'Workflow pipelines', exact: true });
+    await nav(target, 'Pipelines'); await target.getByRole('tab', { name: 'Workflow pipelines', exact: true }).click(); const library = target.getByRole('region', { name: 'Workflow pipelines', exact: true });
     await library.getByLabel('Workflow package file', { exact: true }).setInputFiles(filename);
     await library.getByRole('button', { name: 'Install Retained round-trip method', exact: true }).click();
     const waiting = target.waitForResponse(response => new URL(response.url()).pathname === workflowPath() + '/open' && response.request().method() === 'POST' && response.ok());

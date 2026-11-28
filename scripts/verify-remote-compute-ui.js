@@ -454,6 +454,7 @@ async function main() {
     check('Guided execution history retains the actual server identity and observed R/Seurat versions without claiming a fully pinned environment.');
 
     await workspace.getByRole('button', { name: /^Pipelines,/ }).click();
+    await workspace.getByRole('tab', { name: 'Workflow pipelines', exact: true }).click();
     const recipe = remoteRecipe(capability.environment.profileId);
     await workspace.getByLabel('Workflow package file').setInputFiles({ name: 'remote-inspection.pipeline.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(recipe)) });
     await workspace.getByRole('button', { name: 'Install Remote inspection', exact: true }).click();

@@ -687,13 +687,15 @@ export function SeuratPipelinePanel({
   return (
     <section data-testid="seurat-pipeline-panel">
       <h3 className="sr-only">Seurat analysis</h3>
-      <div className="flex border-b border-border" role="tablist" aria-label="Analysis approach">
+      {/* A mode choice inside the page's Seurat tab: segmented, so it does not
+          read as a second row of page tabs. */}
+      <div className="segmented" role="tablist" aria-label="Analysis approach">
         {[['automatic', 'Run whole pipeline'], ['guided', 'Inspect step by step']].map(([mode, label]) => (
           <button key={mode} type="button" role="tab" id={`${approachId}-${mode}-tab`}
             aria-controls={`${approachId}-${mode}-panel`} aria-selected={analysisApproach === mode}
             tabIndex={analysisApproach === mode ? 0 : -1} onKeyDown={changeApproachWithKeys}
             onClick={() => setAnalysisApproach(mode)}
-            className={`min-h-12 border-b-2 px-3 py-3 text-sm font-semibold transition-colors sm:px-5 ${analysisApproach === mode ? 'border-primary text-primary' : 'border-transparent text-textMuted hover:text-text hover:border-border'}`}
+            className="segmented-option transition-colors"
           >{label}</button>
         ))}
       </div>

@@ -237,7 +237,7 @@ async function main() {
     check('An explicit safe full-size image tab retains exact verified Blob bytes and native mobile pixel zoom without another source read.');
     await page.setViewportSize({ width: 1366, height: 768 }); await setTheme('light');
     await nav(/^Projects,/); await page.getByRole('group', { name: 'Dataset Retained PBMC3k input. Press Enter or Space to select.', exact: true }).focus(); await page.keyboard.press('Enter');
-    await nav(/^Pipelines,/); const library = page.getByRole('region', { name: 'Workflow pipelines', exact: true });
+    await nav(/^Pipelines,/); await page.getByRole('tab', { name: 'Workflow pipelines', exact: true }).click(); const library = page.getByRole('region', { name: 'Workflow pipelines', exact: true });
     const recipeFile = path.join(directory, 'retained-review.pipeline.json'); fs.writeFileSync(recipeFile, JSON.stringify(material.recipe));
     await library.getByLabel('Workflow package file', { exact: true }).setInputFiles(recipeFile); await library.getByRole('button', { name: 'Install Retained PBMC3k review', exact: true }).click();
     await library.getByRole('button', { name: 'Open Retained PBMC3k review', exact: true }).click();

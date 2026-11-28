@@ -9,6 +9,7 @@ import AgentSandboxes from './AgentSandboxes';
 import AgentReports from './AgentReports';
 import { APP_NAME } from '../brand';
 import ExactDetails from '../components/ExactDetails';
+import { PageTabs, TabPanel } from '../components/PageTabs';
 
 // Human governance for delegated agents (docs/spec.md phases 0-1). This page
 // only displays and changes delegations; every rule is enforced server-side.
@@ -68,6 +69,7 @@ function AgentAccessProject({ currentWs, userId, projectId, refreshAnalysisObjec
   const [error, setError] = useState(null);
   const [issued, setIssued] = useState(null);
   const [copied, setCopied] = useState(false);
+  const [section, setSection] = useState('agents');
   const [expanded, setExpanded] = useState(null);
   const [proposalBody, setProposalBody] = useState({});
   const [reviewNote, setReviewNote] = useState('');
@@ -182,20 +184,27 @@ function AgentAccessProject({ currentWs, userId, projectId, refreshAnalysisObjec
 
   const delegations = data?.delegations || [];
   return (
-    <div className="h-full w-full overflow-y-auto bg-background p-4 sm:p-8 custom-scrollbar">
-      <div className="mx-auto max-w-5xl space-y-7">
+    <div className="page-scroll custom-scrollbar">
+      <div className="page-column space-y-6">
         <PageHeader title="Agent access" icon={Bot} className="border-b border-border pb-5"
           description={<>Delegate narrow, revocable authority in <span className="font-bold text-text">{project?.name || 'this project'}</span> to an AI agent.</>}
           actions={<button onClick={load} disabled={loading || Boolean(busy)} className="btn btn-secondary">
             {loading ? <Loader2 size={16} className="animate-spin" /> : <RefreshCw size={16} />} Refresh
           </button>} />
 
-        <div className="rounded-lg border border-primary/20 bg-primary/5 p-4 text-sm text-textMuted">
-          <div className="mb-1 flex items-center gap-2 font-bold text-text"><ShieldCheck size={17} className="text-primary" /> What an agent can do here</div>
+        {/* Reference text: open until the first agent exists, then one click away. */}
+        <details key={!data ? 'loading' : delegations.length ? 'has-agents' : 'no-agents'} open={(data && !delegations.length) || undefined}
+          className="group rounded-lg border border-primary/20 bg-primary/5 px-4 py-3 text-sm text-textMuted">
+          <summary className="list-none flex w-fit items-center gap-2 rounded font-bold text-text focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary">
+            <ShieldCheck size={17} className="text-primary" /> What an agent can do here
+            <ChevronDown size={15} aria-hidden="true" className="text-textMuted transition-transform group-open:rotate-180" />
+          </summary>
+          <div className="mt-2">
           <p>An agent acts with its own credential, never your session. Its authority is what you delegate, narrowed by your current project role and re-checked on every request.
             Agents can read bounded metadata, submit <span className="font-bold text-text">inert proposals</span>, and run <span className="font-bold text-text">approved workflows inside your studies</span>. If you allow it, they can also run their own R in sandboxes you set up; that code is flagged as AI-written and its outputs stay drafts until you review them. They cannot export data, approve workflows, or accept results.</p>
           <p className="mt-2">Run the agent under a separate account or isolated runtime that cannot reach your browser, SSH keys, or password. If an agent can use your own login, {APP_NAME} cannot tell it apart from you.</p>
-        </div>
+          </div>
+        </details>
 
         {error && (
           <div role="alert" className="rounded-lg border border-danger/30 bg-danger/10 p-4 text-danger">
@@ -216,198 +225,213 @@ function AgentAccessProject({ currentWs, userId, projectId, refreshAnalysisObjec
           </div>
         )}
 
-        <form onSubmit={create} className="rounded-lg border border-border bg-surface p-5 space-y-4" aria-label="Delegate to a new agent">
-          <div>
-            <h3 className="text-lg font-bold text-text">Delegate to a new agent</h3>
-            <p className="mt-1 text-sm text-textMuted">You remain the responsible sponsor. You can revoke it at any time.</p>
-          </div>
-          <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
-            <label className="space-y-1 text-xs font-bold text-textMuted">Agent name
-              <input required maxLength={120} value={form.agentName} onChange={e => setForm(f => ({ ...f, agentName: e.target.value }))}
-                className="w-full rounded border border-border bg-background px-3 py-2 text-sm font-normal text-text" placeholder="QC assistant" />
-            </label>
-            <label className="space-y-1 text-xs font-bold text-textMuted">Client label (optional, descriptive only)
-              <input maxLength={120} value={form.clientLabel} onChange={e => setForm(f => ({ ...f, clientLabel: e.target.value }))}
-                className="w-full rounded border border-border bg-background px-3 py-2 text-sm font-normal text-text" />
-            </label>
-          </div>
-          <fieldset className="space-y-2">
-            <legend className="text-xs font-bold text-textMuted">Capabilities</legend>
-            {catalog.map(cap => {
-              const allowed = !role || (cap.sponsorRoles || []).includes(role);
-              return (
-                <label key={cap.name} className={`flex items-center gap-2 text-sm ${allowed ? 'text-text' : 'text-textMuted'}`}>
-                  <input type="checkbox" disabled={!allowed} checked={form.capabilities.includes(cap.name)} onChange={() => toggleCapability(cap.name)} />
-                  {CAPABILITY_LABELS[cap.name] || cap.name} <code className="text-xs text-textMuted">{cap.name}</code>
-                  {!allowed && <span className="text-xs">(not in your role)</span>}
-                </label>
-              );
-            })}
-          </fieldset>
-          <div className="grid grid-cols-1 gap-3 md:grid-cols-3">
-            <label className="space-y-1 text-xs font-bold text-textMuted">Visible to the agent
-              <select value={form.disclosureProfile} onChange={e => setForm(f => ({ ...f, disclosureProfile: e.target.value }))}
-                className="w-full rounded border border-border bg-background px-3 py-2 text-sm font-normal text-text">
-                <option value="identifiers">Identifiers and status only</option>
-                <option value="labels">Also names and filenames</option>
-              </select>
-            </label>
-            <label className="space-y-1 text-xs font-bold text-textMuted">Expires after
-              <select value={form.lifetimeSeconds} onChange={e => setForm(f => ({ ...f, lifetimeSeconds: Number(e.target.value) }))}
-                className="w-full rounded border border-border bg-background px-3 py-2 text-sm font-normal text-text">
-                {LIFETIMES.map(l => <option key={l.seconds} value={l.seconds}>{l.label}</option>)}
-              </select>
-            </label>
-            <label className="space-y-1 text-xs font-bold text-textMuted">Max active runs
-              <input type="number" min={0} max={10} value={form.maxOutstandingRuns} onChange={e => setForm(f => ({ ...f, maxOutstandingRuns: e.target.value }))}
-                className="w-full rounded border border-border bg-background px-3 py-2 text-sm font-normal text-text" />
-            </label>
-            <label className="space-y-1 text-xs font-bold text-textMuted">Total compute budget (CPU-hours)
-              <input type="number" min={0} max={1000} value={form.maxCpuHours} onChange={e => setForm(f => ({ ...f, maxCpuHours: e.target.value }))}
-                className="w-full rounded border border-border bg-background px-3 py-2 text-sm font-normal text-text" />
-            </label>
-            <label className="space-y-1 text-xs font-bold text-textMuted">Max open proposals
-              <input type="number" min={0} max={50} value={form.maxOpenProposals} onChange={e => setForm(f => ({ ...f, maxOpenProposals: e.target.value }))}
-                className="w-full rounded border border-border bg-background px-3 py-2 text-sm font-normal text-text" />
-            </label>
-          </div>
-          <p className="text-xs text-textMuted">Never available to agents: data export, approving workflows, or accepting results. Their own R runs only in sandboxes you create.</p>
-          <button type="submit" disabled={Boolean(busy) || !form.agentName.trim() || form.capabilities.length === 0} className="btn btn-primary inline-flex items-center gap-2 text-sm">
-            {busy === 'create' ? <Loader2 size={16} className="animate-spin" /> : <Bot size={16} />} Create agent and credential
-          </button>
-        </form>
-
-        <section className="space-y-3" aria-label="Delegated agents">
-          <div className="flex flex-wrap items-center justify-between gap-3">
+        <PageTabs label="Agent access sections" idPrefix="agent-access" selected={section} onSelect={setSection} tabs={[
+          { id: 'agents', label: 'Agents', count: delegations.length },
+          { id: 'workflows', label: 'Workflows' },
+          { id: 'sandboxes', label: 'Sandboxes' },
+          { id: 'reports', label: 'Reports' },
+          { id: 'proposals', label: 'Proposals', count: proposals.filter(proposal => proposal.reviewState === 'open').length },
+          { id: 'activity', label: 'Activity' },
+        ]} />
+        <TabPanel idPrefix="agent-access" id="agents" selected={section} className="space-y-7">
+          <form onSubmit={create} className="rounded-lg border border-border bg-surface p-5 space-y-4" aria-label="Delegate to a new agent">
             <div>
-              <h3 className="text-lg font-bold text-text">Delegated agents</h3>
-              <p className="mt-1 text-sm text-textMuted">{data?.scope === 'project' ? 'All agents in this project.' : 'Agents you sponsor.'}</p>
+              <h3 className="text-lg font-bold text-text">Delegate to a new agent</h3>
+              <p className="mt-1 text-sm text-textMuted">You remain the responsible sponsor. You can revoke it at any time.</p>
             </div>
-            <div className="flex flex-wrap gap-2">
-              <button type="button" disabled={Boolean(busy)} onClick={() => mutateAndReload('kill:mine', () => api.revokeAllAgentDelegations(projectId, 'mine'))} className="btn btn-secondary text-sm">
-                <Power size={16} /> Revoke all my agents
-              </button>
-              {canManageProject && (
-                <button type="button" disabled={Boolean(busy)} onClick={() => mutateAndReload('kill:project', () => api.revokeAllAgentDelegations(projectId, 'project'))} className="btn btn-secondary text-sm text-danger">
-                  <Power size={16} /> Revoke every agent in project
+            <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
+              <label className="space-y-1 text-xs font-bold text-textMuted">Agent name
+                <input required maxLength={120} value={form.agentName} onChange={e => setForm(f => ({ ...f, agentName: e.target.value }))}
+                  className="w-full rounded border border-border bg-background px-3 py-2 text-sm font-normal text-text" placeholder="QC assistant" />
+              </label>
+              <label className="space-y-1 text-xs font-bold text-textMuted">Client label (optional, descriptive only)
+                <input maxLength={120} value={form.clientLabel} onChange={e => setForm(f => ({ ...f, clientLabel: e.target.value }))}
+                  className="w-full rounded border border-border bg-background px-3 py-2 text-sm font-normal text-text" />
+              </label>
+            </div>
+            <fieldset className="space-y-2">
+              <legend className="text-xs font-bold text-textMuted">Capabilities</legend>
+              {catalog.map(cap => {
+                const allowed = !role || (cap.sponsorRoles || []).includes(role);
+                return (
+                  <label key={cap.name} className={`flex items-center gap-2 text-sm ${allowed ? 'text-text' : 'text-textMuted'}`}>
+                    <input type="checkbox" disabled={!allowed} checked={form.capabilities.includes(cap.name)} onChange={() => toggleCapability(cap.name)} />
+                    {CAPABILITY_LABELS[cap.name] || cap.name} <code className="text-xs text-textMuted">{cap.name}</code>
+                    {!allowed && <span className="text-xs">(not in your role)</span>}
+                  </label>
+                );
+              })}
+            </fieldset>
+            <div className="grid grid-cols-1 gap-3 md:grid-cols-3">
+              <label className="space-y-1 text-xs font-bold text-textMuted">Visible to the agent
+                <select value={form.disclosureProfile} onChange={e => setForm(f => ({ ...f, disclosureProfile: e.target.value }))}
+                  className="w-full rounded border border-border bg-background px-3 py-2 text-sm font-normal text-text">
+                  <option value="identifiers">Identifiers and status only</option>
+                  <option value="labels">Also names and filenames</option>
+                </select>
+              </label>
+              <label className="space-y-1 text-xs font-bold text-textMuted">Expires after
+                <select value={form.lifetimeSeconds} onChange={e => setForm(f => ({ ...f, lifetimeSeconds: Number(e.target.value) }))}
+                  className="w-full rounded border border-border bg-background px-3 py-2 text-sm font-normal text-text">
+                  {LIFETIMES.map(l => <option key={l.seconds} value={l.seconds}>{l.label}</option>)}
+                </select>
+              </label>
+              <label className="space-y-1 text-xs font-bold text-textMuted">Max active runs
+                <input type="number" min={0} max={10} value={form.maxOutstandingRuns} onChange={e => setForm(f => ({ ...f, maxOutstandingRuns: e.target.value }))}
+                  className="w-full rounded border border-border bg-background px-3 py-2 text-sm font-normal text-text" />
+              </label>
+              <label className="space-y-1 text-xs font-bold text-textMuted">Total compute budget (CPU-hours)
+                <input type="number" min={0} max={1000} value={form.maxCpuHours} onChange={e => setForm(f => ({ ...f, maxCpuHours: e.target.value }))}
+                  className="w-full rounded border border-border bg-background px-3 py-2 text-sm font-normal text-text" />
+              </label>
+              <label className="space-y-1 text-xs font-bold text-textMuted">Max open proposals
+                <input type="number" min={0} max={50} value={form.maxOpenProposals} onChange={e => setForm(f => ({ ...f, maxOpenProposals: e.target.value }))}
+                  className="w-full rounded border border-border bg-background px-3 py-2 text-sm font-normal text-text" />
+              </label>
+            </div>
+            <p className="text-xs text-textMuted">Never available to agents: data export, approving workflows, or accepting results. Their own R runs only in sandboxes you create.</p>
+            <button type="submit" disabled={Boolean(busy) || !form.agentName.trim() || form.capabilities.length === 0} className="btn btn-primary inline-flex items-center gap-2 text-sm">
+              {busy === 'create' ? <Loader2 size={16} className="animate-spin" /> : <Bot size={16} />} Create agent and credential
+            </button>
+          </form>
+
+          <section className="space-y-3" aria-label="Delegated agents">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div>
+                <h3 className="text-lg font-bold text-text">Delegated agents</h3>
+                <p className="mt-1 text-sm text-textMuted">{data?.scope === 'project' ? 'All agents in this project.' : 'Agents you sponsor.'}</p>
+              </div>
+              <div className="flex flex-wrap gap-2">
+                <button type="button" disabled={Boolean(busy)} onClick={() => mutateAndReload('kill:mine', () => api.revokeAllAgentDelegations(projectId, 'mine'))} className="btn btn-secondary text-sm">
+                  <Power size={16} /> Revoke all my agents
                 </button>
-              )}
-            </div>
-          </div>
-          {delegations.length === 0 ? (
-            <div className="rounded-lg border border-dashed border-border p-6 text-center text-sm text-textMuted">No agents have been delegated.</div>
-          ) : delegations.map(d => (
-            <article key={d.id} className="rounded-lg border border-border bg-surface p-4 text-sm">
-              <div className="flex flex-wrap items-start justify-between gap-3">
-                <div className="min-w-0 space-y-1">
-                  <div className="flex flex-wrap items-center gap-2">
-                    <p className="font-bold text-text">{d.agent.displayName}</p>
-                    <span className="rounded border border-violet-500/30 bg-violet-500/10 px-2 py-0.5 text-xs font-medium text-violet-700 dark:text-violet-300">agent</span>
-                    <StatusBadge status={d.status} />
-                  </div>
-                  <p className="text-textMuted">Sponsor: {d.sponsor.displayName}{Number(d.sponsor.userId) === Number(userId) ? ' (you)' : ''}{d.agent.clientLabel ? ` · Client: ${d.agent.clientLabel}` : ''}</p>
-                  <p className="text-textMuted">Capabilities: {d.capabilities.join(', ')} · Visibility: {d.disclosureProfile}</p>
-                  <p className="text-textMuted">Limits: {d.policy.maxOpenProposals} open proposals · {d.policy.maxRequestsPerMinute} requests/min · {d.capabilities.includes('workflow.executeApproved') ? `${d.policy.maxOutstandingRuns ?? 0} active runs, ${Math.round((d.policy.maxReservedCpuSeconds ?? 0) / 360) / 10} CPU-hours total` : 'no runs'} · own code never</p>
-                  <p className="text-textMuted">Expires {formatDate(d.expiresAt)}{d.revokedAt ? ` · Revoked ${formatDate(d.revokedAt)} (${d.revocationReason})` : ''}</p>
-                </div>
-                {d.status === 'active' && (
-                  <div className="flex flex-wrap gap-2">
-                    {Number(d.sponsor.userId) === Number(userId) && (
-                      <button type="button" disabled={Boolean(busy)} onClick={() => issueCredential(d)} className="btn btn-secondary text-sm"><KeyRound size={16} /> New credential</button>
-                    )}
-                    <button type="button" disabled={Boolean(busy)} onClick={() => mutateAndReload(`revoke:${d.id}`, () => api.revokeAgentDelegation(projectId, d.id))} className="btn btn-secondary text-sm text-danger">Revoke</button>
-                  </div>
+                {canManageProject && (
+                  <button type="button" disabled={Boolean(busy)} onClick={() => mutateAndReload('kill:project', () => api.revokeAllAgentDelegations(projectId, 'project'))} className="btn btn-secondary text-sm text-danger">
+                    <Power size={16} /> Revoke every agent in project
+                  </button>
                 )}
               </div>
-              {d.credentials.length > 0 && (
-                <ul className="mt-3 space-y-1 border-t border-border pt-3">
-                  {d.credentials.map(c => (
-                    <li key={c.id} className="flex flex-wrap items-center justify-between gap-2 text-xs text-textMuted">
-                      <span><code>{c.hint}</code> · <StatusBadge status={c.status} /> · last used {formatDate(c.lastUsedAt)} · expires {formatDate(c.expiresAt)}</span>
-                      {c.status === 'active' && d.status === 'active' && (
-                        <button type="button" disabled={Boolean(busy)} onClick={() => mutateAndReload(`cred:${c.id}`, () => api.revokeAgentCredential(projectId, d.id, c.id))} className="text-danger underline">Revoke credential</button>
+            </div>
+            {delegations.length === 0 ? (
+              <div className="rounded-lg border border-dashed border-border p-6 text-center text-sm text-textMuted">No agents have been delegated.</div>
+            ) : delegations.map(d => (
+              <article key={d.id} className="rounded-lg border border-border bg-surface p-4 text-sm">
+                <div className="flex flex-wrap items-start justify-between gap-3">
+                  <div className="min-w-0 space-y-1">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <p className="font-bold text-text">{d.agent.displayName}</p>
+                      <span className="rounded border border-violet-500/30 bg-violet-500/10 px-2 py-0.5 text-xs font-medium text-violet-700 dark:text-violet-300">agent</span>
+                      <StatusBadge status={d.status} />
+                    </div>
+                    <p className="text-textMuted">Sponsor: {d.sponsor.displayName}{Number(d.sponsor.userId) === Number(userId) ? ' (you)' : ''}{d.agent.clientLabel ? ` · Client: ${d.agent.clientLabel}` : ''}</p>
+                    <p className="text-textMuted">Capabilities: {d.capabilities.join(', ')} · Visibility: {d.disclosureProfile}</p>
+                    <p className="text-textMuted">Limits: {d.policy.maxOpenProposals} open proposals · {d.policy.maxRequestsPerMinute} requests/min · {d.capabilities.includes('workflow.executeApproved') ? `${d.policy.maxOutstandingRuns ?? 0} active runs, ${Math.round((d.policy.maxReservedCpuSeconds ?? 0) / 360) / 10} CPU-hours total` : 'no runs'} · own code never</p>
+                    <p className="text-textMuted">Expires {formatDate(d.expiresAt)}{d.revokedAt ? ` · Revoked ${formatDate(d.revokedAt)} (${d.revocationReason})` : ''}</p>
+                  </div>
+                  {d.status === 'active' && (
+                    <div className="flex flex-wrap gap-2">
+                      {Number(d.sponsor.userId) === Number(userId) && (
+                        <button type="button" disabled={Boolean(busy)} onClick={() => issueCredential(d)} className="btn btn-secondary text-sm"><KeyRound size={16} /> New credential</button>
                       )}
-                    </li>
-                  ))}
-                </ul>
-              )}
-            </article>
-          ))}
-        </section>
-
-        <AgentWorkflows projectId={projectId} role={role} onChanged={load}
-          onOpenResult={onSelectAnalysisObject ? async (objectId) => {
-            if (typeof refreshAnalysisObjects === 'function') await refreshAnalysisObjects(projectId);
-            await onSelectAnalysisObject(projectId, objectId);
-            setActiveTab?.('workspace');
-          } : undefined} />
-
-        <AgentSandboxes projectId={projectId} role={role} userId={userId} theme={theme} onChanged={load}
-          onOpenResult={onSelectAnalysisObject ? async (objectId) => {
-            if (typeof refreshAnalysisObjects === 'function') await refreshAnalysisObjects(projectId);
-            await onSelectAnalysisObject(projectId, objectId);
-            setActiveTab?.('workspace');
-          } : undefined} />
-
-        <AgentReports projectId={projectId} role={role} />
-
-        <section className="space-y-3" aria-label="Agent proposals">
-          <div>
-            <h3 className="text-lg font-bold text-text">Proposals</h3>
-            <p className="mt-1 text-sm text-textMuted">Proposals are shown as plain text and never run. Noting a proposal is not an approval.</p>
-          </div>
-          {proposals.length === 0 ? (
-            <div className="rounded-lg border border-dashed border-border p-6 text-center text-sm text-textMuted">No proposals yet.</div>
-          ) : proposals.map(p => (
-            <article key={p.id} className="rounded-lg border border-border bg-surface p-4 text-sm">
-              <button type="button" onClick={() => toggleProposal(p)} aria-expanded={expanded === p.id} className="flex w-full items-start gap-2 text-left">
-                {expanded === p.id ? <ChevronDown size={16} className="mt-0.5" /> : <ChevronRight size={16} className="mt-0.5" />}
-                <span className="min-w-0 flex-1">
-                  <span className="font-bold text-text">{p.title}</span>
-                  <span className="ml-2 text-xs text-textMuted">{p.kind} · by {p.agent.displayName || 'agent'} · {formatDate(p.createdAt)}</span>
-                </span>
-                <StatusBadge status={p.reviewState} />
-              </button>
-              {expanded === p.id && (
-                <div className="mt-3 space-y-3">
-                  {p.summary && <p className="whitespace-pre-wrap text-textMuted">{p.summary}</p>}
-                  <pre className="max-h-96 overflow-auto rounded border border-border bg-background p-3 text-xs text-text">{proposalBody[p.id] ?? 'Loading…'}</pre>
-                  <p className="text-xs text-textMuted">{p.bodyBytes} bytes <ExactDetails label="Exact proposal" items={[{ label: 'Proposal SHA-256', value: p.bodySha256 }]} /></p>
-                  {p.reviewState === 'open' && role !== 'viewer' && (
-                    <div className="space-y-2">
-                      <textarea aria-label="Review note" maxLength={2000} value={reviewNote} onChange={e => setReviewNote(e.target.value)}
-                        className="w-full rounded border border-border bg-background px-3 py-2 text-sm text-text" placeholder="Optional note" />
-                      <div className="flex gap-2">
-                        <button type="button" disabled={Boolean(busy)} onClick={() => mutateAndReload(`review:${p.id}`, () => api.reviewAgentProposal(projectId, p.id, 'noted', reviewNote.trim()))} className="btn btn-secondary text-sm">Note for later</button>
-                        <button type="button" disabled={Boolean(busy)} onClick={() => mutateAndReload(`review:${p.id}`, () => api.reviewAgentProposal(projectId, p.id, 'declined', reviewNote.trim()))} className="btn btn-secondary text-sm text-danger">Decline</button>
-                      </div>
+                      <button type="button" disabled={Boolean(busy)} onClick={() => mutateAndReload(`revoke:${d.id}`, () => api.revokeAgentDelegation(projectId, d.id))} className="btn btn-secondary text-sm text-danger">Revoke</button>
                     </div>
                   )}
-                  {p.reviewNote && <p className="text-xs text-textMuted">Review note: {p.reviewNote}</p>}
                 </div>
-              )}
-            </article>
-          ))}
-        </section>
-
-        <section className="space-y-3" aria-label="Agent activity">
-          <h3 className="text-lg font-bold text-text">Activity</h3>
-          {audit.length === 0 ? (
-            <div className="rounded-lg border border-dashed border-border p-6 text-center text-sm text-textMuted">No agent activity recorded.</div>
-          ) : (
-            <ul className="divide-y divide-border rounded-lg border border-border bg-surface text-xs">
-              {audit.map(e => (
-                <li key={e.id} className="flex flex-wrap items-center gap-2 px-4 py-2 text-textMuted">
-                  <span className={`rounded border px-1.5 py-0.5 font-medium ${e.actor.kind === 'agent' ? 'border-violet-500/30 text-violet-700 dark:text-violet-300' : 'border-border'}`}>{e.actor.kind}</span>
-                  <span className="text-text">{e.actor.displayName || e.actor.principalId || e.actor.userId}</span>
-                  <code>{e.action}</code>
-                  <span className={e.decision === 'denied' ? 'text-danger' : ''}>{e.decision}{e.reasonCode ? ` (${e.reasonCode})` : ''}</span>
-                  <span className="ml-auto">{formatDate(e.createdAt)}</span>
-                </li>
-              ))}
-            </ul>
-          )}
-        </section>
+                {d.credentials.length > 0 && (
+                  <ul className="mt-3 space-y-1 border-t border-border pt-3">
+                    {d.credentials.map(c => (
+                      <li key={c.id} className="flex flex-wrap items-center justify-between gap-2 text-xs text-textMuted">
+                        <span><code>{c.hint}</code> · <StatusBadge status={c.status} /> · last used {formatDate(c.lastUsedAt)} · expires {formatDate(c.expiresAt)}</span>
+                        {c.status === 'active' && d.status === 'active' && (
+                          <button type="button" disabled={Boolean(busy)} onClick={() => mutateAndReload(`cred:${c.id}`, () => api.revokeAgentCredential(projectId, d.id, c.id))} className="text-danger underline">Revoke credential</button>
+                        )}
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </article>
+            ))}
+          </section>
+        </TabPanel>
+        <TabPanel idPrefix="agent-access" id="workflows" selected={section}>
+          <AgentWorkflows projectId={projectId} role={role} onChanged={load}
+            onOpenResult={onSelectAnalysisObject ? async (objectId) => {
+              if (typeof refreshAnalysisObjects === 'function') await refreshAnalysisObjects(projectId);
+              await onSelectAnalysisObject(projectId, objectId);
+              setActiveTab?.('workspace');
+            } : undefined} />
+        </TabPanel>
+        <TabPanel idPrefix="agent-access" id="sandboxes" selected={section}>
+          <AgentSandboxes projectId={projectId} role={role} userId={userId} theme={theme} onChanged={load}
+            onOpenResult={onSelectAnalysisObject ? async (objectId) => {
+              if (typeof refreshAnalysisObjects === 'function') await refreshAnalysisObjects(projectId);
+              await onSelectAnalysisObject(projectId, objectId);
+              setActiveTab?.('workspace');
+            } : undefined} />
+        </TabPanel>
+        <TabPanel idPrefix="agent-access" id="reports" selected={section}>
+          <AgentReports projectId={projectId} role={role} />
+        </TabPanel>
+        <TabPanel idPrefix="agent-access" id="proposals" selected={section}>
+          <section className="space-y-3" aria-label="Agent proposals">
+            <div>
+              <h3 className="text-lg font-bold text-text">Proposals</h3>
+              <p className="mt-1 text-sm text-textMuted">Proposals are shown as plain text and never run. Noting a proposal is not an approval.</p>
+            </div>
+            {proposals.length === 0 ? (
+              <div className="rounded-lg border border-dashed border-border p-6 text-center text-sm text-textMuted">No proposals yet.</div>
+            ) : proposals.map(p => (
+              <article key={p.id} className="rounded-lg border border-border bg-surface p-4 text-sm">
+                <button type="button" onClick={() => toggleProposal(p)} aria-expanded={expanded === p.id} className="flex w-full items-start gap-2 text-left">
+                  {expanded === p.id ? <ChevronDown size={16} className="mt-0.5" /> : <ChevronRight size={16} className="mt-0.5" />}
+                  <span className="min-w-0 flex-1">
+                    <span className="font-bold text-text">{p.title}</span>
+                    <span className="ml-2 text-xs text-textMuted">{p.kind} · by {p.agent.displayName || 'agent'} · {formatDate(p.createdAt)}</span>
+                  </span>
+                  <StatusBadge status={p.reviewState} />
+                </button>
+                {expanded === p.id && (
+                  <div className="mt-3 space-y-3">
+                    {p.summary && <p className="whitespace-pre-wrap text-textMuted">{p.summary}</p>}
+                    <pre className="max-h-96 overflow-auto rounded border border-border bg-background p-3 text-xs text-text">{proposalBody[p.id] ?? 'Loading…'}</pre>
+                    <p className="text-xs text-textMuted">{p.bodyBytes} bytes <ExactDetails label="Exact proposal" items={[{ label: 'Proposal SHA-256', value: p.bodySha256 }]} /></p>
+                    {p.reviewState === 'open' && role !== 'viewer' && (
+                      <div className="space-y-2">
+                        <textarea aria-label="Review note" maxLength={2000} value={reviewNote} onChange={e => setReviewNote(e.target.value)}
+                          className="w-full rounded border border-border bg-background px-3 py-2 text-sm text-text" placeholder="Optional note" />
+                        <div className="flex gap-2">
+                          <button type="button" disabled={Boolean(busy)} onClick={() => mutateAndReload(`review:${p.id}`, () => api.reviewAgentProposal(projectId, p.id, 'noted', reviewNote.trim()))} className="btn btn-secondary text-sm">Note for later</button>
+                          <button type="button" disabled={Boolean(busy)} onClick={() => mutateAndReload(`review:${p.id}`, () => api.reviewAgentProposal(projectId, p.id, 'declined', reviewNote.trim()))} className="btn btn-secondary text-sm text-danger">Decline</button>
+                        </div>
+                      </div>
+                    )}
+                    {p.reviewNote && <p className="text-xs text-textMuted">Review note: {p.reviewNote}</p>}
+                  </div>
+                )}
+              </article>
+            ))}
+          </section>
+        </TabPanel>
+        <TabPanel idPrefix="agent-access" id="activity" selected={section}>
+          <section className="space-y-3" aria-label="Agent activity">
+            <h3 className="text-lg font-bold text-text">Activity</h3>
+            {audit.length === 0 ? (
+              <div className="rounded-lg border border-dashed border-border p-6 text-center text-sm text-textMuted">No agent activity recorded.</div>
+            ) : (
+              <ul className="divide-y divide-border rounded-lg border border-border bg-surface text-xs">
+                {audit.map(e => (
+                  <li key={e.id} className="flex flex-wrap items-center gap-2 px-4 py-2 text-textMuted">
+                    <span className={`rounded border px-1.5 py-0.5 font-medium ${e.actor.kind === 'agent' ? 'border-violet-500/30 text-violet-700 dark:text-violet-300' : 'border-border'}`}>{e.actor.kind}</span>
+                    <span className="text-text">{e.actor.displayName || e.actor.principalId || e.actor.userId}</span>
+                    <code>{e.action}</code>
+                    <span className={e.decision === 'denied' ? 'text-danger' : ''}>{e.decision}{e.reasonCode ? ` (${e.reasonCode})` : ''}</span>
+                    <span className="ml-auto">{formatDate(e.createdAt)}</span>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </section>
+        </TabPanel>
       </div>
     </div>
   );
