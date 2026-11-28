@@ -244,7 +244,7 @@ export default function DifferentialExpression({
   }
 
   return (
-    <div className="h-full w-full overflow-y-auto bg-background p-4 sm:p-6 custom-scrollbar">
+    <div className="page-scroll custom-scrollbar">
       <div className="mx-auto flex max-w-6xl flex-col gap-4">
         <PageHeader title="Markers / Differential Expression" description={<>
           Run marker analysis with approved settings and review its saved scientific summary. Authorized result tables can be exported from Runs &amp; Results.

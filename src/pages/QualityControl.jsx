@@ -355,7 +355,7 @@ export default function QualityControl({ callApi, datasetInfo, currentProvId, op
   const currentPlot = plotConfigs[activePlot];
 
   return (
-    <div className="h-full w-full p-4 sm:p-6 lg:p-8 overflow-y-auto bg-background custom-scrollbar">
+    <div className="page-scroll custom-scrollbar">
       {/* Header */}
       <PageHeader title="Quality Control" description="Set filtering thresholds and inspect cell quality distributions." className="mb-6" actions={<>
           {result && (

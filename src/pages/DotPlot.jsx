@@ -190,7 +190,7 @@ export default function DotPlot({ datasetInfo, pipelineState, sessionReady, user
 
   return (
     <div className="h-full w-full flex flex-col bg-background overflow-y-auto custom-scrollbar">
-      <PageHeader title="Dot Plot" description="Bubble size represents the percentage of cells expressing a gene; color represents average expression." className="px-4 sm:px-8 pt-6 pb-4 border-b border-border" actions={
+      <PageHeader title="Dot Plot" description="Bubble size represents the percentage of cells expressing a gene; color represents average expression." className="px-4 sm:px-8 pt-6 sm:pt-8 pb-4 border-b border-border" actions={
 <div className="flex min-w-0 flex-col gap-2 items-start sm:items-end">
           <div className="relative flex flex-wrap items-center gap-2">
           {/* Leftmost, so the input and Plot button stay put when it appears. */}
@@ -250,7 +250,7 @@ export default function DotPlot({ datasetInfo, pipelineState, sessionReady, user
 
       {dotData && categoryPlotWidth(dotData.genes, dotData.clusters) > chart.width - 48 && <p role="note" className="mx-4 sm:mx-6 mt-3 text-xs text-textMuted">Scroll horizontally to inspect all clusters; hover a cell for its values.</p>}
 
-      <div ref={chart.ref} className="min-w-0 p-3 sm:p-6 overflow-x-auto" style={{ flex: '1 0 auto', minHeight: Math.max(380, Math.min(1000, (Array.isArray(dotData?.genes) ? dotData.genes.length : dotData?.genes ? 1 : 3) * 28 + (chart.compact ? 180 : 120))) }}>
+      <div ref={chart.ref} className="min-w-0 p-3 sm:px-8 sm:py-6 overflow-x-auto" style={{ flex: '1 0 auto', minHeight: Math.max(380, Math.min(1000, (Array.isArray(dotData?.genes) ? dotData.genes.length : dotData?.genes ? 1 : 3) * 28 + (chart.compact ? 180 : 120))) }}>
         {loading ? (
           <div className="h-full flex items-center justify-center">
             <div className="text-center text-slate-400">

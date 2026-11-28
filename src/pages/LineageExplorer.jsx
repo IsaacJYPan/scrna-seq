@@ -364,7 +364,7 @@ export default function LineageExplorer({ currentWs, datasetInfo, theme }) {
 
   return (
     <div className="flex h-full min-h-0 flex-col bg-background">
-      <PageHeader title="Lineage" icon={GitBranch} className="shrink-0 border-b border-border bg-surface/60 px-4 py-5 sm:px-6"
+      <PageHeader title="Lineage" icon={GitBranch} className="shrink-0 border-b border-border bg-surface/60 px-4 pt-6 pb-4 sm:px-8 sm:pt-8"
         description="Recorded relationships for the selected dataset. This view is read-only."
         actions={<button onClick={loadLineage} disabled={loading} className="btn btn-secondary inline-flex items-center gap-2 text-sm">
           {loading ? <Loader2 size={16} className="animate-spin" /> : <RefreshCw size={16} />} Refresh

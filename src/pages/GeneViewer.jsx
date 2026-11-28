@@ -231,7 +231,7 @@ export default function GeneViewer({ datasetInfo, pipelineState, userEmail, obje
       </div>
 
       {/* Main plot area */}
-      <div className="flex-1 min-w-0 flex flex-col p-4 sm:p-6 overflow-y-auto custom-scrollbar">
+      <div className="flex-1 min-w-0 flex flex-col px-4 py-6 sm:p-8 overflow-y-auto custom-scrollbar">
         <PageHeader title="Gene Expression Viewer" description="Compare expression across cell groups or inspect expression on UMAP." className="mb-6" actions={<>
           {activeGene && (
             <div className="flex flex-wrap shrink-0 items-center gap-2 sm:gap-3 max-w-full">

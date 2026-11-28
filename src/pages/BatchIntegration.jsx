@@ -150,7 +150,7 @@ export default function BatchIntegration({
   const isComplete = !!result;
 
   return (
-    <div className="h-full w-full flex flex-col bg-background p-4 sm:p-6 overflow-y-auto custom-scrollbar">
+    <div className="page-scroll flex flex-col custom-scrollbar">
       {/* Header */}
       <PageHeader title="Batch Integration" description="Correct technical variation across samples, donors, or sequencing runs." className="mb-6" actions={<>
           {result && (

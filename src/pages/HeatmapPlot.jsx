@@ -86,7 +86,7 @@ export default function HeatmapPlot({ datasetInfo, pipelineState, sessionReady, 
 
   return (
     <div className="h-full w-full flex flex-col bg-background overflow-y-auto custom-scrollbar">
-      <PageHeader title="Marker Heatmap" description="Average expression of top marker genes per cluster." className="px-4 sm:px-8 pt-6 pb-4 border-b border-border" actions={
+      <PageHeader title="Marker Heatmap" description="Average expression of top marker genes per cluster." className="px-4 sm:px-8 pt-6 sm:pt-8 pb-4 border-b border-border" actions={
 <div className="flex flex-wrap items-center gap-3">
           <label htmlFor="heatmap-top-n" className="text-xs text-textMuted font-medium">Top N per cluster</label>
           <input
@@ -116,7 +116,7 @@ export default function HeatmapPlot({ datasetInfo, pipelineState, sessionReady, 
 
       {heatmapData && categoryPlotWidth(heatmapData.genes, heatmapData.clusters) > chart.width - 48 && <p role="note" className="mx-4 sm:mx-6 mt-3 text-xs text-textMuted">Scroll horizontally to inspect all clusters; hover a cell for its values.</p>}
 
-      <div ref={chart.ref} className="min-w-0 p-3 sm:p-6 overflow-x-auto" style={{ flex: '1 0 auto', minHeight: Math.max(380, Math.min(1000, (Array.isArray(heatmapData?.genes) ? heatmapData.genes.length : heatmapData?.genes ? 1 : 3) * 28 + (chart.compact ? 180 : 120))) }}>
+      <div ref={chart.ref} className="min-w-0 p-3 sm:px-8 sm:py-6 overflow-x-auto" style={{ flex: '1 0 auto', minHeight: Math.max(380, Math.min(1000, (Array.isArray(heatmapData?.genes) ? heatmapData.genes.length : heatmapData?.genes ? 1 : 3) * 28 + (chart.compact ? 180 : 120))) }}>
         {loading ? (
           <div className="h-full flex items-center justify-center">
             <div className="text-center text-slate-400">

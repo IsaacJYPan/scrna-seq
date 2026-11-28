@@ -45,7 +45,7 @@ export default function Diagnostics({ apiStatus }) {
   const computeAvailable = /^(ok|ready|connected)$/i.test(runtimeStatus);
 
   return (
-    <div className="h-full flex flex-col bg-background p-6 overflow-y-auto">
+    <div className="page-scroll flex flex-col custom-scrollbar">
       <div className="max-w-3xl w-full mx-auto space-y-6">
         <header className="mb-4">
           <h1 className="text-3xl font-semibold text-text flex items-center gap-3">

@@ -332,7 +332,7 @@ export default function PathwayEnrichment({
   }
 
   return (
-    <div className="h-full w-full overflow-y-auto bg-background p-4 sm:p-6 custom-scrollbar">
+    <div className="page-scroll custom-scrollbar">
       <div className="mx-auto flex max-w-6xl flex-col gap-4">
         <PageHeader title="Pathway Enrichment" description={<>
           Ranks genes from one cluster versus all remaining cells, then tests which Gene Ontology biological processes are concentrated near the top or bottom of that ranked list.

@@ -165,8 +165,8 @@ export default function AnalysisBranches({ currentWs, datasetInfo, userId, setAc
   }
 
   return (
-    <div className="h-full overflow-y-auto bg-background p-4 sm:p-6">
-      <div className="max-w-6xl mx-auto space-y-5">
+    <div className="page-scroll custom-scrollbar">
+      <div className="page-column space-y-5">
         <PageHeader title="Analysis Branches" icon={GitBranch} description="Your private branches and project-shared branches appear here with their saved-analysis head and review state." actions={<button className="btn btn-secondary text-sm" onClick={refresh} disabled={loading || !!busy}>
             <RefreshCw size={15} className={loading ? 'animate-spin' : ''} /> Refresh
           </button>} />

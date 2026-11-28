@@ -511,7 +511,7 @@ export default function Publication({
 
   return (
     <div className="h-full w-full flex flex-col bg-background overflow-hidden">
-      <PageHeader title="Figure Gallery" icon={BookImage} description={description} className="px-4 sm:px-8 pt-6 pb-4 border-b border-border" actions={<>
+      <PageHeader title="Figure Gallery" icon={BookImage} description={description} className="px-4 sm:px-8 pt-6 sm:pt-8 pb-4 border-b border-border" actions={<>
         <button onClick={loadFigures} disabled={loading} className="btn btn-secondary" aria-label="Refresh gallery" title="Refresh gallery">
           <RefreshCw size={16} className={loading ? 'animate-spin' : ''} />
         </button>

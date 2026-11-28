@@ -121,7 +121,7 @@ export default function PCA({ callApi, datasetInfo, currentProvId: _currentProvI
   ];
 
   return (
-    <div className="h-full w-full p-4 sm:p-8 overflow-y-auto bg-background custom-scrollbar">
+    <div className="page-scroll custom-scrollbar">
       <PageHeader title="Principal Component Analysis" description="Scale data and compute PCA for dimensionality reduction." className="mb-6" actions={<>
           {result?.provenance?.id && (
             <button

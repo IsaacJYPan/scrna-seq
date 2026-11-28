@@ -186,8 +186,8 @@ export default function ExpertR({ currentWs, datasetInfo, deploymentPolicy = {},
     );
   }
   return (
-    <div className="h-full overflow-y-auto p-4 sm:p-6 bg-background text-text">
-      <form className="max-w-5xl mx-auto space-y-4" onSubmit={submit}>
+    <div className="page-scroll custom-scrollbar text-text">
+      <form className="page-column space-y-4" onSubmit={submit}>
       {blocked && <p role="status" className="rounded border border-amber-300 p-3 text-sm">{TARGET_DISCONNECTED_MESSAGE} Submitted work is not rerun automatically.</p>}
       <PageHeader title="R console" icon={Code2} description="Use R for custom exploratory analysis on a private dataset." actions={
         <button type="button" className="btn btn-secondary" onClick={() => {

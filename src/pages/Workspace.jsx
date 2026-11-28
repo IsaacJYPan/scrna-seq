@@ -267,7 +267,7 @@ export default function Workspace({
         <div className="page-column space-y-6">
           {/* Projects Navigation */}
           <div>
-            <div className="flex flex-wrap items-center justify-between gap-3 mb-4">
+            <div className="flex flex-wrap items-start justify-between gap-3 mb-4">
               <h2 className="page-title">Projects</h2>
               {isCreatingProject ? (
                 <div className="flex items-center gap-2">

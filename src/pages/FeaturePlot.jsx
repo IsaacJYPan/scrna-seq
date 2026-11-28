@@ -175,7 +175,7 @@ export default function FeaturePlot({ datasetInfo, pipelineState, sessionReady, 
 
   return (
     <div className="h-full w-full flex flex-col bg-background overflow-y-auto custom-scrollbar">
-      <PageHeader title="Feature Plot" description="Visualize gene expression overlaid on UMAP coordinates." className="px-4 sm:px-8 pt-6 pb-4 border-b border-border" actions={
+      <PageHeader title="Feature Plot" description="Visualize gene expression overlaid on UMAP coordinates." className="px-4 sm:px-8 pt-6 sm:pt-8 pb-4 border-b border-border" actions={
 <div className="relative flex flex-wrap min-w-0 items-center gap-2">
           {/* Leftmost, so the input and Plot button stay put when it appears. */}
           {plotData && (
@@ -236,7 +236,7 @@ export default function FeaturePlot({ datasetInfo, pipelineState, sessionReady, 
         </div>
       )}
 
-      <div ref={chart.ref} className="flex-1 min-h-[380px] min-w-0 p-3 sm:p-6 overflow-hidden">
+      <div ref={chart.ref} className="flex-1 min-h-[380px] min-w-0 p-3 sm:px-8 sm:py-6 overflow-hidden">
         {plotData ? (
           <Plot
             preferSvg

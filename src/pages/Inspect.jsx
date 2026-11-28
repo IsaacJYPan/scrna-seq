@@ -696,9 +696,9 @@ export default function Inspect({
   return (
     <div className="flex-1 w-full h-full flex flex-col bg-background overflow-hidden relative">
         {/* Header */}
-        <div className="flex flex-wrap items-center justify-between gap-4 border-b border-border bg-surface px-4 py-5 sm:px-8">
+        <div className="flex flex-wrap items-start justify-between gap-4 border-b border-border bg-surface px-4 pt-6 pb-4 sm:px-8 sm:pt-8">
           <div className="min-w-0">
-            <h2 className="break-words text-xl font-semibold text-text">
+            <h2 className="page-title break-words">
               {obj.name}
             </h2>
             <p className="mt-1 text-sm text-textMuted">

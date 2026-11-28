@@ -562,7 +562,7 @@ export default function CellChat({
   }
 
   return (
-    <div className="h-full w-full overflow-y-auto bg-background p-4 sm:p-6 custom-scrollbar">
+    <div className="page-scroll custom-scrollbar">
       <div className="mx-auto flex max-w-6xl flex-col gap-4">
         <PageHeader title="CellChat communication candidates" icon={MessageSquare} description={<>
           Find candidate signaling between cell groups using CellChat&apos;s ligand–receptor database.

@@ -58,7 +58,7 @@ export default function Normalization({ callApi, datasetInfo, currentProvId: _cu
   }
 
   return (
-    <div className="h-full w-full p-4 sm:p-6 lg:p-8 overflow-y-auto bg-background custom-scrollbar">
+    <div className="page-scroll custom-scrollbar">
       <PageHeader title="Normalization" description="Normalize counts and identify highly variable features." className="mb-6" actions={<>
           {result && (
             <button

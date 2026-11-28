@@ -46,7 +46,7 @@ export default function Validation({ callApi, datasetInfo, currentWs: _currentWs
   );
 
   return (
-    <div className="h-full w-full flex flex-col bg-background p-4 sm:p-6 lg:p-8 overflow-y-auto custom-scrollbar">
+    <div className="page-scroll flex flex-col custom-scrollbar">
       <PageHeader title="Validation" description="Review key measurements from the selected analysis." className="mb-6 border-b border-border pb-5" actions={<button
           onClick={performSanityCheck}
           disabled={loading}
