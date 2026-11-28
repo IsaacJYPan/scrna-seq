@@ -1,7 +1,7 @@
 import React from 'react';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { beforeEach, expect, it, vi } from 'vitest';
-vi.mock('../components/Plot', () => ({ default: () => <div /> }));
+vi.mock('../components/Plot', () => ({ default: () => <div />, getPlotHoverStyle: theme => ({ theme }) }));
 import Clustering from './Clustering';
 beforeEach(() => localStorage.clear());
 const props = { datasetInfo: { cells: 100 }, pipelineState: { pca: true }, userEmail: 'cluster@test.local', objectId: 'ao_cluster', sessionReady: false, openProvenance: vi.fn() };
@@ -28,4 +28,16 @@ it('blocks incomplete or out-of-range numeric parameters instead of submitting N
   fireEvent.change(screen.getByLabelText('Number of Starts'), { target: { value: '0' } });
   expect(screen.getByRole('button', { name: 'Run Clustering' })).toBeDisabled();
   expect(callApi).not.toHaveBeenCalled();
+});
+it('shows an existing clustering from the analysis without running it again', async () => {
+  const callApi = vi.fn(async (endpoint) => endpoint.startsWith('/meta-values')
+    ? { values: [{ value: '10', count: 5 }, { value: '1', count: 300 }, { value: '0', count: 400 }] }
+    : {});
+  render(<Clustering {...props} sessionReady pipelineState={{ pca: true, cluster: true }} callApi={callApi} />);
+  const saved = await screen.findByRole('region', { name: 'Saved clustering' });
+  await waitFor(() => expect(saved).toHaveTextContent('Showing the saved clustering.'));
+  expect(saved).toHaveTextContent('Clusters3');
+  expect(saved).toHaveTextContent('Cells705');
+  // Only a cached lookup may touch /cluster; nothing is recomputed.
+  expect(callApi.mock.calls.filter(([endpoint, , context]) => endpoint.startsWith('/cluster') && context?.onlyIfCached !== true)).toEqual([]);
 });

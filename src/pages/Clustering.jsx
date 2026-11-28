@@ -3,9 +3,10 @@ import PageHeader from '../components/PageHeader';
 import React from 'react';
 import { Network, AlertTriangle, FileText, ChevronRight } from 'lucide-react';
 import LiveUnavailable from '../components/LiveUnavailable';
-import Plot from '../components/Plot';
+import Plot, { getPlotHoverStyle } from '../components/Plot';
 import { useTabParams } from '../hooks/useTabParams';
 import { usePipelineStep } from '../hooks/usePipelineStep';
+import { isTransientComputeBusy } from '../publicError';
 
 export default function Clustering({ callApi, datasetInfo, currentProvId: _currentProvId, pcaProvId, openProvenance, pipelineState, rSessionId, sessionReady, userEmail, objectId, activeProjectSeed, theme, liveUnavailable, liveReopening, setActiveTab }) {
   const isPbmcTutorial = datasetInfo?.source === 'pbmc3k_demo' || datasetInfo?.metadata?.sourceType === 'pbmc3k_demo';
@@ -38,6 +39,37 @@ export default function Clustering({ callApi, datasetInfo, currentProvId: _curre
     sessionReady,
     rSessionId
   });
+
+  // A completed clustering is part of the analysis even when this page has no
+  // cached run of its own. Read its groups (read-only) so the page shows the
+  // result the sidebar marks as done instead of an empty area.
+  const hasSavedClusters = Boolean(datasetInfo && pipelineState?.cluster && sessionReady);
+  const [saved, setSaved] = React.useState({ status: 'idle', values: [], error: null });
+  const [savedReload, setSavedReload] = React.useState(0);
+  React.useEffect(() => {
+    if (!hasSavedClusters || result) return undefined;
+    let active = true;
+    setSaved(current => ({ ...current, status: 'loading', error: null }));
+    (async () => {
+      let data;
+      for (let attempt = 0; attempt < 4; attempt += 1) {
+        data = await callApi('/meta-values?column=seurat_clusters', {}, { useCache: false });
+        if (!isTransientComputeBusy(data?.error) || attempt === 3) break;
+        await new Promise(resolve => window.setTimeout(resolve, 400 * (attempt + 1)));
+      }
+      if (!active) return;
+      if (data?.error || !Array.isArray(data?.values)) {
+        setSaved({ status: 'error', values: [], error: 'The saved clusters could not be read.' });
+        return;
+      }
+      const values = data.values
+        .filter(row => row && row.value !== undefined && row.value !== null)
+        .map(row => ({ value: String(row.value), count: Number(row.count) || 0 }))
+        .sort((a, b) => (Number(a.value) - Number(b.value)) || a.value.localeCompare(b.value));
+      setSaved({ status: 'ready', values, error: null });
+    })().catch(() => { if (active) setSaved({ status: 'error', values: [], error: 'The saved clusters could not be read.' }); });
+    return () => { active = false; };
+  }, [hasSavedClusters, result, callApi, rSessionId, pipelineState?.clusterCount, savedReload]);
 
   if (!datasetInfo) {
     return (
@@ -72,18 +104,20 @@ export default function Clustering({ callApi, datasetInfo, currentProvId: _curre
                       (result?.result?.cluster_sizes ? [result.result.cluster_sizes] : []);
   const algoName = algorithm === 4 ? 'Leiden' : 'Louvain';
 
-  const barData = [{
+  const barTrace = (names, sizes) => [{
     type: 'bar',
-    x: clusterNames,
-    y: clusterSizes,
+    x: names,
+    y: sizes,
     marker: {
-      color: clusterSizes.map((_, i) => {
+      color: sizes.map((_, i) => {
         const colors = ['#6366f1', '#8b5cf6', '#a855f7', '#d946ef', '#ec4899', '#f43f5e', '#f97316', '#eab308', '#22c55e', '#14b8a6', '#06b6d4', '#3b82f6'];
         return colors[i % colors.length];
       })
     },
-    hovertemplate: '<b>%{x}</b><br>Cells: %{y}<extra></extra>'
+    hovertemplate: '<b>Cluster %{x}</b><br>Cells: %{y:,}<extra></extra>',
+    hoverlabel: getPlotHoverStyle(theme),
   }];
+  const barData = barTrace(clusterNames, clusterSizes);
 
   const isDark = theme === 'dark';
   const plotText = isDark ? '#94a3b8' : '#475569';
@@ -93,13 +127,13 @@ export default function Clustering({ callApi, datasetInfo, currentProvId: _curre
     margin: { l: 50, r: 20, t: 10, b: 60 },
     paper_bgcolor: 'transparent', plot_bgcolor: 'transparent',
     font: { color: plotText, size: 12 },
-    xaxis: { title: { text: 'Cluster' }, automargin: true, gridcolor: plotGrid, zeroline: false },
+    xaxis: { title: { text: 'Cluster' }, type: 'category', automargin: true, showgrid: false, zeroline: false },
     yaxis: { title: { text: 'Cell Count' }, automargin: true, gridcolor: plotGrid, zeroline: false },
     showlegend: false
   };
 
   return (
-    <div className="h-full w-full p-4 sm:p-8 overflow-y-auto bg-background custom-scrollbar">
+    <div className="page-scroll custom-scrollbar">
       <PageHeader title="Clustering" description="Build a nearest-neighbor graph and identify cell communities." className="mb-6" actions={<>
           {result && (
             <button
@@ -110,10 +144,10 @@ export default function Clustering({ callApi, datasetInfo, currentProvId: _curre
           <button
             onClick={() => runClustering()}
             disabled={running || Boolean(parameterError)}
-            className={`btn ${result ? 'btn-secondary border-primary text-primary' : 'btn-primary'} flex items-center gap-2`}
+            className={`btn ${result || hasSavedClusters ? 'btn-secondary border-primary text-primary' : 'btn-primary'} flex items-center gap-2`}
           >
             {running && <span className="animate-spin border-2 border-white border-t-transparent rounded-full w-4 h-4"></span>}
-            {result ? 'Re-Cluster' : 'Run Clustering'}
+            {result || hasSavedClusters ? 'Re-Cluster' : 'Run Clustering'}
           </button>
         </>} />
 
@@ -208,6 +242,48 @@ export default function Clustering({ callApi, datasetInfo, currentProvId: _curre
           </div>
           <p className="text-textMuted font-medium animate-pulse">FindNeighbors + FindClusters ({algoName}, res={resolution})...</p>
         </div>
+      )}
+
+      {!result && !running && hasSavedClusters && (
+        <section aria-label="Saved clustering" className="space-y-6">
+          {saved.status === 'loading' && <p role="status" className="text-sm text-textMuted">Loading the saved clustering…</p>}
+          {saved.status === 'error' && <p role="alert" className="text-sm text-danger">
+            {saved.error} <button type="button" className="underline" onClick={() => setSavedReload(count => count + 1)}>Try again</button>
+          </p>}
+          {saved.status === 'ready' && saved.values.length > 0 && <>
+            <p role="note" className="text-sm text-textMuted">Showing the saved clustering. Re-cluster to change it.</p>
+            <div className="analysis-metrics">
+              <div className="card p-4 bg-black/5 dark:bg-black/20 text-center shadow-inner">
+                <div className="text-xs text-textMuted font-medium mb-1">Clusters</div>
+                <div className="text-2xl font-semibold text-primary">{saved.values.length}</div>
+              </div>
+              <div className="card p-4 bg-black/5 dark:bg-black/20 text-center shadow-inner">
+                <div className="text-xs text-textMuted font-medium mb-1">Cells</div>
+                <div className="text-2xl font-semibold text-text">{saved.values.reduce((total, row) => total + row.count, 0).toLocaleString()}</div>
+              </div>
+              <div className="card p-4 bg-black/5 dark:bg-black/20 text-center shadow-inner">
+                <div className="text-xs text-textMuted font-medium mb-1">Largest cluster</div>
+                <div className="text-2xl font-semibold text-text">{Math.max(...saved.values.map(row => row.count)).toLocaleString()}</div>
+              </div>
+              <div className="card p-4 bg-black/5 dark:bg-black/20 text-center shadow-inner">
+                <div className="text-xs text-textMuted font-medium mb-1">Smallest cluster</div>
+                <div className="text-2xl font-semibold text-text">{Math.min(...saved.values.map(row => row.count)).toLocaleString()}</div>
+              </div>
+            </div>
+            <div className="card p-6">
+              <h3 className="font-semibold text-text mb-4">Cluster Size Distribution</h3>
+              <div className="h-[300px]">
+                <Plot
+                  data={barTrace(saved.values.map(row => row.value), saved.values.map(row => row.count))}
+                  layout={barLayout}
+                  config={{ displayModeBar: false, responsive: true }}
+                  className="w-full h-full"
+                  useResizeHandler
+                />
+              </div>
+            </div>
+          </>}
+        </section>
       )}
 
       {result && (
