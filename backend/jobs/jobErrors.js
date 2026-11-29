@@ -35,6 +35,14 @@ const SAFE_HANDLER_DOMAIN_MESSAGES = Object.freeze({
     'No eligible ligand-receptor pairs remain for this input and database. No communication result was calculated.',
   CELLCHAT_INPUT_INVALID:
     'CellChat could not construct a valid input. Review the grouping, assay, species, and saved analysis.',
+  SEURAT_QC_FILTER_EMPTY:
+    'The QC filter removed almost every cell (fewer than 3 were left). Loosen the QC thresholds or turn off QC filtering, then run again.',
+  SEURAT_MT_GENES_MISSING:
+    'The maximum mitochondrial percentage filter needs mitochondrial genes (MT- prefix), and none were found. Set it to 100 or turn off QC filtering, then run again.',
+  SEURAT_TOO_FEW_CELLS:
+    'Too few cells or genes remained to compute the reduction (PCA/UMAP). Loosen the filters or use a larger dataset, then run again.',
+  SEURAT_PIPELINE_FAILED:
+    'The analysis server stopped while running the pipeline. Check the settings and run it again; if it fails again, open Status details.',
   ENRICHMENT_PACKAGES_UNAVAILABLE:
     'Pathway enrichment is unavailable in the current compute profile. Ask an operator to install the approved enrichment package profile.',
 });

@@ -84,6 +84,7 @@ classify_seurat_pipeline_error <- function(e) {
   if (grepl("Dataset file not found", msg, fixed = TRUE)) return("dataset_not_found")
   if (grepl("Access denied", msg, fixed = TRUE)) return("storage_access_denied")
   if (grepl("QC filtering would leave fewer than 3 cells", msg, fixed = TRUE)) return("qc_filter_empty")
+  if (grepl("none matched the MT- prefix", msg, fixed = TRUE)) return("mt_genes_missing")
   if (grepl("Insufficient cells/features for PCA", msg, fixed = TRUE)) return("insufficient_pca_input")
   if (grepl("Insufficient cells for UMAP", msg, fixed = TRUE)) return("insufficient_umap_input")
   "pipeline_failed"

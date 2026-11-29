@@ -202,8 +202,14 @@ describe.skipIf(!CONFIGURED)('enforcement boundary', () => {
       method: 'POST', body: { requestId: 'req-00000001', kind: 'code', title: 'x' },
     });
     expect(proposal.data.code).toBe('SCOPE_DENIED');
+    // A camelCase capability must still produce a recordable audit action.
+    const run = await agentApi(`/projects/${project.id}/runs`, token, {
+      method: 'POST', body: { planId: 'plan_x', planDigest: 'x', requestId: 'req-00000002' },
+    });
+    expect(run.data.code).toBe('SCOPE_DENIED');
     const denials = await db.query(`SELECT action, decision, reason_code FROM automation_audit_events WHERE decision = 'denied'`);
-    expect(denials.rows.length).toBe(3);
+    expect(denials.rows.length).toBe(4);
+    expect(denials.rows.map((row) => row.action)).toContain('denied.workflow.execute-approved');
     expect(denials.rows.every((row) => row.reason_code === 'SCOPE_DENIED')).toBe(true);
   });
 

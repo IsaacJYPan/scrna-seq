@@ -3,6 +3,9 @@ import { CheckCircle2, Loader2, ShieldCheck } from 'lucide-react';
 import { publicErrorMessage } from '../publicError';
 import AgentRunNotebook from '../components/AgentRunNotebook';
 import ExactDetails from '../components/ExactDetails';
+import { SEURAT_PARAMETER_LABELS } from '../components/SeuratPipelineSettings';
+
+const paramLabel = (name, spec) => spec?.label || SEURAT_PARAMETER_LABELS[name] || name;
 
 // Human side of approved agent execution (docs/spec.md phase 2): approve exact
 // workflow releases, define studies agents may work in, and accept results.
@@ -170,7 +173,12 @@ export default function AgentWorkflows({ projectId, role, onChanged, onOpenResul
   const schemaEntries = Object.entries(selected?.parameterSchema || {});
   // Design choices (columns, gene lists, label maps) are fixed by a person.
   const designParams = schemaEntries.filter(([, spec]) => spec.role === 'design');
-  const variableParams = schemaEntries.filter(([, spec]) => spec.role !== 'design').map(([name]) => name);
+  const tunableParams = schemaEntries.filter(([, spec]) => spec.role !== 'design');
+  const variableParams = tunableParams.map(([name]) => name);
+  // Settings the person may pin for every trial instead of the release
+  // defaults (for example QC thresholds suited to their chemistry).
+  const pinnableParams = tunableParams.filter(([name, spec]) => name !== form.param && name !== 'seed'
+    && ['int', 'number', 'enum', 'bool'].includes(spec.type));
   // The release declares which summary metrics may rank trials; inferential
   // ones (significance counts) are never offered.
   const ruleMetrics = (selected?.selectableMetrics || [])
@@ -190,7 +198,7 @@ export default function AgentWorkflows({ projectId, role, onChanged, onOpenResul
       body.variations = { [form.param]: parseValues(form.values, selected?.parameterSchema?.[form.param]) };
     }
     const fixed = {};
-    for (const [name, spec] of designParams) {
+    for (const [name, spec] of [...designParams, ...tunableParams.filter(([n]) => n !== form.param)]) {
       if (spec.type === 'sampleSheet') {
         fixed[name] = form.datasetIds.map((id) => {
           const row = form.sheet[id] || {};
@@ -366,8 +374,8 @@ export default function AgentWorkflows({ projectId, role, onChanged, onOpenResul
           <div className="grid grid-cols-1 gap-3 md:grid-cols-3">
             <label className="space-y-1 text-xs font-bold text-textMuted">Parameter the agent may vary
               <select value={form.param} onChange={(e) => setForm((f) => ({ ...f, param: e.target.value }))} className="w-full rounded border border-border bg-background px-3 py-2 text-sm font-normal text-text">
-                <option value="">None (all fixed at defaults)</option>
-                {variableParams.map((name) => <option key={name} value={name}>{name}</option>)}
+                <option value="">None (every setting fixed)</option>
+                {variableParams.map((name) => <option key={name} value={name}>{paramLabel(name, selected?.parameterSchema?.[name])}</option>)}
               </select>
             </label>
             <label className="space-y-1 text-xs font-bold text-textMuted">Allowed values (comma-separated)
@@ -397,7 +405,30 @@ export default function AgentWorkflows({ projectId, role, onChanged, onOpenResul
               <input type="number" min={1} max={100} value={form.maxTrials} onChange={(e) => setForm((f) => ({ ...f, maxTrials: e.target.value }))} className="w-full rounded border border-border bg-background px-3 py-2 text-sm font-normal text-text" />
             </label>
           </div>
-          <p className="text-xs text-textMuted">Every other parameter is fixed. The agent cannot change the inputs, the method, or the study.</p>
+          {pinnableParams.length > 0 && (
+            <details className="group rounded border border-border">
+              <summary className="cursor-pointer px-3 py-2 text-xs font-bold text-textMuted">Fixed settings for every trial <span className="font-normal">(release defaults unless you change them)</span></summary>
+              <div className="grid grid-cols-1 gap-3 border-t border-border p-3 md:grid-cols-3">
+                {pinnableParams.map(([name, spec]) => {
+                  const value = form.fixed[name] ?? '';
+                  const set = (e) => setForm((f) => ({ ...f, fixed: { ...f.fixed, [name]: e.target.value } }));
+                  return (
+                    <label key={name} className="space-y-1 text-xs font-bold text-textMuted">{paramLabel(name, spec)}
+                      {spec.type === 'enum' || spec.type === 'bool' ? (
+                        <select value={value} onChange={set} className="w-full rounded border border-border bg-background px-3 py-2 text-sm font-normal text-text">
+                          <option value="">Default ({String(spec.default)})</option>
+                          {(spec.type === 'bool' ? [true, false] : spec.values).map((v) => <option key={String(v)} value={String(v)}>{String(v)}</option>)}
+                        </select>
+                      ) : (
+                        <input type="number" min={spec.min} max={spec.max} step={spec.type === 'int' ? 1 : 'any'} value={value} placeholder={String(spec.default ?? '')} onChange={set} className="w-full rounded border border-border bg-background px-3 py-2 text-sm font-normal text-text" />
+                      )}
+                    </label>
+                  );
+                })}
+              </div>
+            </details>
+          )}
+          <p className="text-xs text-textMuted">The agent cannot change the inputs, the method, the fixed settings, or the study.</p>
           <button type="submit" disabled={Boolean(busy) || !form.name.trim() || (composedFrom ? !form.sourceStudyId : form.datasetIds.length === 0)} className="btn btn-primary text-sm">
             {busy === 'study' ? <Loader2 size={16} className="animate-spin" /> : null} Create study
           </button>
@@ -412,7 +443,12 @@ export default function AgentWorkflows({ projectId, role, onChanged, onOpenResul
               <p className="font-bold text-text">{s.name} <span className="ml-1 text-xs text-textMuted">{s.status}</span></p>
               {s.status === 'open' && canWrite && <button type="button" disabled={Boolean(busy)} onClick={() => act(`close:${s.id}`, () => api.closeStudy(projectId, s.id))} className="btn btn-secondary text-sm">Close study</button>}
             </div>
-            <p className="mt-1 text-xs text-textMuted">Varies: {Object.entries(s.variations).map(([k, v]) => `${k} ∈ {${v.join(', ')}}`).join('; ') || 'nothing'} · Max {s.maxTrials} trials · {Math.round(s.maxCpuSeconds / 3600)} CPU-hours · Runs on {s.executionTarget === 'slurm' ? 'Slurm' : 'this installation'}{s.sourceStudyId ? ` · Builds on ${studyName(s.sourceStudyId)}` : s.inputs?.[0]?.sourceJobId ? ' · Builds on your saved result' : ''}</p>
+            {s.status === 'open' && !approved.some((r) => r.id === s.releaseId) && (
+              <p role="status" className="mt-2 rounded border border-amber-500/30 bg-amber-500/10 px-3 py-2 text-xs text-amber-900 dark:text-amber-200">
+                This study&apos;s workflow release is no longer approved (the workflow or its runtime changed), so agents cannot plan runs in it. Close it and create a new study on the current release.
+              </p>
+            )}
+            <p className="mt-1 text-xs text-textMuted">Varies: {Object.entries(s.variations).map(([k, v]) => `${paramLabel(k, releases.find((r) => r.id === s.releaseId)?.parameterSchema?.[k])} ∈ {${v.join(', ')}}`).join('; ') || 'nothing'}{Object.keys(s.fixedParameters || {}).length > 0 ? ` · Fixed: ${Object.entries(s.fixedParameters).filter(([, v]) => !Array.isArray(v)).map(([k, v]) => `${paramLabel(k)} ${v}`).join(', ')}` : ''} · Max {s.maxTrials} trials · {Math.round(s.maxCpuSeconds / 3600)} CPU-hours · Runs on {s.executionTarget === 'slurm' ? 'Slurm' : 'this installation'}{s.sourceStudyId ? ` · Builds on ${studyName(s.sourceStudyId)}` : s.inputs?.[0]?.sourceJobId ? ' · Builds on your saved result' : ''}</p>
           </article>
         ))}
       </div>

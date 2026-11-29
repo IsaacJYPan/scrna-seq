@@ -321,6 +321,10 @@ describe.skipIf(!CONFIGURED)('revocation, dispatch recheck, and cancellation', (
     await api(server, `${ctx.base}/workflow-approvals/${ctx.approval.id}/revoke`, { method: 'POST', token: ctx.sponsor.token, body: {} });
     expect((await submit(ctx, planned, 'run-req-0001')).data.code).toBe('RELEASE_NOT_APPROVED');
     expect((await agent(ctx, '/workflows')).data.releases).toEqual([]);
+    // The sponsor's activity log shows the refused attempt, not only successes.
+    const { rows } = await db.query(
+      "SELECT action, decision, reason_code FROM automation_audit_events WHERE actor_kind = 'agent' AND action LIKE 'refused.%'");
+    expect(rows).toEqual([{ action: 'refused.workflow.execute-approved', decision: 'denied', reason_code: 'RELEASE_NOT_APPROVED' }]);
   });
 
   it('blocks admission when the sponsor loses write access after planning', async () => {

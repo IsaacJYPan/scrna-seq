@@ -188,7 +188,7 @@ run_seurat_pipeline_core <- function(p, read_gene_expression, output_path,
     obj@misc$cairn_pipeline$qc <- TRUE
     obj@misc$cairn_pipeline$qc_thresholds <- list(
       maxPercentMt = max_percent_mt, minFeatures = min_features_filter,
-      maxFeatures = max_features_filter, minCounts = as_int(p$minCountsFilter, 0, 0, 10000000)
+      maxFeatures = max_features_filter, minCounts = effective$minCountsFilter
     )
   }
   post_filter_cells <- ncol(obj)

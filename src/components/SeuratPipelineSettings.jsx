@@ -9,13 +9,19 @@ const STEPS = [
   { title: 'UMAP', description: 'Create the cell embedding', keys: ['umapDims', 'umapNeighbors', 'umapMinDist'] },
 ];
 
-const LABELS = {
+// Plain-language names for the Seurat pipeline parameters, shared with the
+// agent study form so both describe a setting the same way.
+export const SEURAT_PARAMETER_LABELS = {
   minCells: 'Min cells per gene', minFeatures: 'Min genes per cell',
   minFeaturesFilter: 'Min detected genes', maxFeaturesFilter: 'Max detected genes',
   maxPercentMt: 'Max mitochondrial RNA (%)', pcaDims: 'PCA components',
   clusterDims: 'PCs for clustering', clusterResolution: 'Resolution',
   umapDims: 'PCs for UMAP', umapNeighbors: 'Neighbors', umapMinDist: 'Minimum distance',
+  stopAfter: 'Stop after step', applyQcFilter: 'Apply QC filter', minCountsFilter: 'Min UMI counts',
+  integrationMethod: 'Integration method', normalizationMethod: 'Normalization', scaleFactor: 'Scale factor',
+  variableFeatures: 'Variable features', umapComponents: 'UMAP components',
 };
+const LABELS = SEURAT_PARAMETER_LABELS;
 
 export default function SeuratPipelineSettings({ params, setParams, controls }) {
   const id = useId();

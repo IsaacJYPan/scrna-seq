@@ -115,6 +115,15 @@ function safeMessage(value) {
     .replace(/\buser-\d+:obj-[A-Za-z0-9_-]+/g, '[redacted state]');
 }
 
+const GENERIC_RUN_FAILURE_MESSAGE = 'The analysis server stopped while running the pipeline. Check the settings and run it again; if it fails again, open Status details.';
+
+// The worker records "Handler failed." when it has no specific, user-safe reason.
+export function runFailureMessage(error) {
+  const message = safeMessage(error?.message).trim();
+  if (!message || /^handler failed\.?$/i.test(message)) return GENERIC_RUN_FAILURE_MESSAGE;
+  return message;
+}
+
 function isSupportedTenxH5File(file) {
   return !!file?.name && /\.h5$/i.test(file.name);
 }
@@ -999,7 +1008,7 @@ export function SeuratPipelinePanel({
                   </div>
                   {job.error?.message && (
                     <div className="rounded border border-danger/30 bg-danger/10 px-3 py-2 text-danger">
-                      {safeMessage(job.error.message)}
+                      {runFailureMessage(job.error)}
                     </div>
                   )}
                 </div>

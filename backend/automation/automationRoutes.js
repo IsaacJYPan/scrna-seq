@@ -13,6 +13,11 @@ const { recordAutomationEvent } = require('./automationAudit');
 
 const API_VERSION = 'cairn.automation.v1';
 const MAX_RATE_LIMIT_KEYS = 10000;
+// Matches the audit table's reason_code constraint.
+const AUDIT_REASON = /^[A-Z][A-Z_]{2,63}$/;
+// Audit actions are lowercase (workflow.executeApproved -> workflow.execute-approved);
+// a camelCase action would fail the table's constraint and go unrecorded.
+const auditAction = (prefix, capability) => `${prefix}.${capability.replace(/[A-Z]/g, (c) => `-${c.toLowerCase()}`)}`;
 
 const RETRY = Object.freeze({
   AGENT_CREDENTIAL_REQUIRED: 'never',
@@ -106,7 +111,7 @@ function automationRoutes({
       if (denial) {
         try {
           await recordAutomationEvent(db, {
-            projectId: actor.delegation.projectId, actor, action: `denied.${capability}`, decision: 'denied',
+            projectId: actor.delegation.projectId, actor, action: auditAction('denied', capability), decision: 'denied',
             reasonCode: denial, targetType: 'project', targetId: projectId,
           });
         } catch {
@@ -124,6 +129,19 @@ function automationRoutes({
       if (status >= 500) {
         console.error(`[automation] ${req.method} request failed (${error.code || 'INTERNAL'}).`);
         return sendError(res, 500, 'INTERNAL', 'The request could not be completed.', actor);
+      }
+      // A refused attempt to change something (no pinned runtime, budget spent,
+      // superseded release, ...) belongs in the audit beside capability
+      // denials, so the sponsor sees what the agent tried, not only what worked.
+      if (capability && req.method !== 'GET' && status !== 404 && AUDIT_REASON.test(String(error.code || ''))) {
+        try {
+          await recordAutomationEvent(db, {
+            projectId: actor.delegation.projectId, actor, action: auditAction('refused', capability), decision: 'denied',
+            reasonCode: error.code, targetType: 'project', targetId: projectId,
+          });
+        } catch {
+          // The refusal stands even if it cannot be recorded.
+        }
       }
       return sendError(res, status, error.code || 'INVALID_REQUEST', error.message, actor, error.details);
     }

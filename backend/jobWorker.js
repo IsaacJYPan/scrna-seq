@@ -62,6 +62,17 @@ const R_RETRY_RECOVERY_PENDING = 'R_RETRY_RECOVERY_PENDING';
 const COMMITTED_OUTPUT_RECOVERY_PENDING = 'COMMITTED_OUTPUT_RECOVERY_PENDING';
 
 const R_TIMEOUT_RECOVERY_GRACE_SECONDS = 300;
+const SEURAT_PIPELINE_FAILURE_CODES = new Set([
+  'R_SEURAT_PIPELINE_FAILED',
+  'R_MULTI_SAMPLE_SEURAT_PIPELINE_FAILED',
+  'R_SPATIAL_PIPELINE_FAILED',
+]);
+const SEURAT_R_CODE_TO_DOMAIN_CODE = Object.freeze({
+  qc_filter_empty: 'SEURAT_QC_FILTER_EMPTY',
+  mt_genes_missing: 'SEURAT_MT_GENES_MISSING',
+  insufficient_pca_input: 'SEURAT_TOO_FEW_CELLS',
+  insufficient_umap_input: 'SEURAT_TOO_FEW_CELLS',
+});
 
 const JOB_WORKER_DEFAULTS = Object.freeze({ pollIntervalMs: 1000, leaseSeconds: 120 });
 
@@ -1364,12 +1375,18 @@ function createJobWorker(options = {}) {
     }
     // Record a sanitized message only — never a stack/path. Handlers are responsible
     // for not embedding secrets in their error messages.
+    // Seurat-style pipeline failures map R's coarse failure class to a fixed message;
+    // the raw R message is never forwarded.
+    const seuratCode = SEURAT_PIPELINE_FAILURE_CODES.has(handlerErr?.code)
+      ? SEURAT_R_CODE_TO_DOMAIN_CODE[handlerErr?.rCode] || 'SEURAT_PIPELINE_FAILED'
+      : null;
     const stableDomainCode =
-      handlerErr?.code === 'R_CELLCHAT_INFERENCE_FAILED' &&
+      seuratCode ||
+      (handlerErr?.code === 'R_CELLCHAT_INFERENCE_FAILED' &&
       typeof handlerErr?.rCode === 'string' &&
       SAFE_HANDLER_DOMAIN_MESSAGES[handlerErr.rCode]
         ? handlerErr.rCode
-        : handlerErr?.code;
+        : handlerErr?.code);
     const domainMessage =
       typeof stableDomainCode === 'string' ? SAFE_HANDLER_DOMAIN_MESSAGES[stableDomainCode] : null;
     const message =
