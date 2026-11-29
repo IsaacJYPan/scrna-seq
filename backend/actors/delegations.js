@@ -110,13 +110,17 @@ function publicDelegation(row, credentials = []) {
     revokedByUserId: row.revoked_by_user_id == null ? null : Number(row.revoked_by_user_id),
     revocationReason: row.revocation_reason,
     createdAt: row.created_at,
+    // Worst-case compute reserved by this delegation's runs so far; runs are
+    // refused once it would pass policy.maxReservedCpuSeconds.
+    usage: { reservedCpuSeconds: Number(row.reserved_cpu_seconds) || 0 },
     credentials: credentials.map(publicCredential),
   };
 }
 
 const DELEGATION_SELECT = `
   SELECT d.*, p.display_name AS agent_display_name, p.client_label AS agent_client_label,
-         p.status AS principal_status, u.display_name AS sponsor_display_name
+         p.status AS principal_status, u.display_name AS sponsor_display_name,
+         (SELECT COALESCE(SUM(ar.reserved_cpu_seconds), 0) FROM agent_runs ar WHERE ar.delegation_id = d.id) AS reserved_cpu_seconds
     FROM agent_delegations d
     JOIN agent_principals p ON p.id = d.agent_principal_id
     JOIN users u ON u.id = d.sponsor_user_id`;

@@ -576,6 +576,8 @@ Errors use `{ error, code, retry, correlationId }`; `retry` is `never`,
 | Create or read a plan | `POST …/plans`, `GET …/plans/:planId` | `workflow.plan` |
 | Submit a plan | `POST …/runs` with `{ planId, planDigest, requestId }` | `workflow.executeApproved` |
 | Run receipt and result summary | `GET …/runs/:runId`, `GET …/runs/:runId/results` | `results.read` |
+| Diagnostics of a finished run (cluster sizes, QC before/after, PCA variance), its inspectable artifacts, and follow-on steps | `GET …/runs/:runId/inspection` | `results.inspect`, `labels` profile |
+| One table page or figure (PNG/SVG/PDF) of a finished run | `GET …/runs/:runId/artifacts/:artifactId?offset=&limit=&table=&group=&format=` | `results.inspect`, `labels` profile |
 | Cancel own run | `POST …/runs/:runId/cancel` | `run.cancelOwn` |
 | Sponsor's open sandboxes, or one with this agent's runs | `GET …/sandboxes[/:sandboxId]` | `development.executeCandidate` |
 | Run an R script in a sandbox | `POST …/sandboxes/:sandboxId/runs` | `development.executeCandidate` |
@@ -641,8 +643,38 @@ node cli/cairn.mjs runs submit --project proj_example --plan plan_example --dige
 node cli/cairn.mjs runs results --project proj_example run_example
 ```
 
+```bash
+node cli/cairn.mjs runs inspect --project proj_example run_example
+node cli/cairn.mjs runs artifact --project proj_example run_example art_example --format png --out umap.png
+node cli/cairn.mjs notebook add --project proj_example --tab cluster --file note.md
+node cli/cairn.mjs reports write --project proj_example rep_example --key results --heading Results --file results.md
+```
+
 Other commands: `workflows list`, `studies list|show`, `plans show`,
-`runs list [--mine]`, `runs status`, `runs cancel`.
+`runs list [--mine]`, `runs status`, `runs cancel`, `notebook show`,
+`reports list|show|create`. `plans create|show --brief` prints only the plan
+id, digest and choices with the `runs submit` command to run next.
+
+### Seeing results
+
+1. `runs results` gives each trial's summary (cells kept, clusters).
+2. `runs inspect` (needs `results.inspect` and the `labels` profile) adds
+   per-cluster sizes, QC distributions before and after filtering, PCA
+   variance, the run's artifacts with `readable.tables` and `readable.figures`
+   (the ids `runs artifact` accepts), and `followOns`: the approved releases
+   that read this result.
+3. Marker tables and figures come from those follow-on releases
+   (`seurat-markers`, `standard-figures` with recipes such as `figure_umap`,
+   `figure_qc`, `figure_dot`). They run on a clustering a person accepted, in a
+   study the sponsor opens; `followOns[].openStudies` lists any that exist.
+   Then `runs artifact` reads a marker table page (`--group <cluster>`) or saves
+   a figure (`--format png --out file.png`); the MCP tool `preview_artifact`
+   returns the PNG as image content for multimodal agents.
+4. Each admitted run reserves its worst-case CPU time (CPUs x maximum wall
+   time, for example 1 CPU-hour for a clustering run) against the delegation's
+   budget. `context` reports `budget.remainingCpuSeconds`, and the sponsor sees
+   the reserved total on the agent's card, so a run that would not fit can be
+   planned around before it is refused with `BUDGET_EXCEEDED`.
 
 JSON goes to stdout and diagnostics to stderr. Exit codes: `0` ok, `2` usage,
 `3` credential, `4` denied, `5` not found, `6` conflict or limit,
@@ -661,7 +693,7 @@ a credential argument.
 
 Tools: `get_context`, `get_project`, `list_datasets`, `list_runs`,
 `list_verified_code`, `list_workflows`, `list_targets`, `list_studies`, `get_study`, `create_plan`,
-`get_plan`, `submit_run`, `get_run`, `get_run_results`, `cancel_run`,
+`get_plan`, `submit_run`, `get_run`, `get_run_results`, `inspect_run`, `preview_artifact`, `cancel_run`,
 `create_proposal`, `list_proposals`, `get_proposal`, `list_sandboxes`,
 `get_sandbox`, `run_r_script`, `get_sandbox_run`, `read_sandbox_file`,
 `cancel_sandbox_run`, `get_notebook`, `add_notebook_note`, `list_remote_files`, `read_remote_file`, `list_figures`,

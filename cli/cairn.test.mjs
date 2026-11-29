@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { parseArgs, buildRequest, run, EXIT, defaultRequestId, parseChoice } from './cairn.mjs';
+import { parseArgs, buildRequest, run, EXIT, defaultRequestId, parseChoice, briefPlan, saveFigure } from './cairn.mjs';
 
 const TOKEN = `tro_agent_${'A'.repeat(43)}`;
 
@@ -73,5 +73,44 @@ describe('cairn CLI', () => {
     expect(buildRequest(parseArgs(['runs', 'list', '--project', 'p', '--mine', '--limit', '5'])).path).toBe('/projects/p/runs?scope=mine&limit=5');
     expect(buildRequest(parseArgs(['targets', 'list', '--project', 'p'])).path).toBe('/projects/p/targets');
     expect(() => buildRequest(parseArgs(['runs', 'status', '--project', 'p', '../x']))).toThrow(/run id/);
+  });
+
+  it('reaches results, notebook notes and reports without hand-built HTTP', () => {
+    const runId = `run_${'c'.repeat(24)}`;
+    const reportId = `rep_${'d'.repeat(24)}`;
+    expect(buildRequest(parseArgs(['runs', 'inspect', '--project', 'p', runId])))
+      .toEqual({ method: 'GET', path: `/projects/p/runs/${runId}/inspection` });
+    expect(buildRequest(parseArgs(['runs', 'artifact', '--project', 'p', runId, 'art_ab12', '--table', 'markers', '--group', '3', '--limit', '20', '--out', 'u.png'])))
+      .toEqual({ method: 'GET', path: `/projects/p/runs/${runId}/artifacts/art_ab12?limit=20&table=markers&group=3`, out: 'u.png' });
+    expect(() => buildRequest(parseArgs(['runs', 'artifact', '--project', 'p', runId, 'art_1', '--format', 'gif']))).toThrow(/png, svg or pdf/);
+    expect(buildRequest(parseArgs(['notebook', 'show', '--project', 'p', '--tab', 'cluster'])).path).toBe('/projects/p/notebook?tab=cluster');
+    const note = buildRequest(parseArgs(['notebook', 'add', '--project', 'p', '--tab', 'qc', '--text', 'Kept 94%.']));
+    expect(note).toMatchObject({ method: 'POST', path: '/projects/p/notebook/notes', body: { tab: 'qc', markdown: 'Kept 94%.' } });
+    expect(note.body.requestId).toMatch(/^cli-[0-9a-f]{40}$/);
+    expect(() => buildRequest(parseArgs(['notebook', 'add', '--project', 'p', '--tab', 'qc']))).toThrow(/--text or --file/);
+    expect(buildRequest(parseArgs(['reports', 'show', '--project', 'p', reportId])).path).toBe(`/projects/p/reports/${reportId}`);
+    const section = buildRequest(parseArgs(['reports', 'write', '--project', 'p', reportId, '--key', 'methods', '--heading', 'Methods', '--file', 'm.md']),
+      { readFile: () => '| a | b |\n|---|---|' });
+    expect(section).toMatchObject({ method: 'POST', path: `/projects/p/reports/${reportId}/sections`,
+      body: { key: 'methods', heading: 'Methods', body: '| a | b |\n|---|---|' } });
+  });
+
+  it('prints a brief plan with the submit command, and saves figures to a file', async () => {
+    const plan = { schema: 's', id: `plan_${'e'.repeat(24)}`, digest: 'f'.repeat(64), plan: { study: { id: 'study_1' }, choices: { clusterResolution: 0.8 }, runtime: { packages: new Array(200).fill({}) } } };
+    const brief = briefPlan(plan, 'proj_1');
+    expect(brief).toMatchObject({ planId: plan.id, planDigest: plan.digest, studyId: 'study_1', choices: { clusterResolution: 0.8 } });
+    expect(brief.next).toBe(`runs submit --project proj_1 --plan ${plan.id} --digest ${plan.digest}`);
+    expect(JSON.stringify(brief)).not.toContain('packages');
+    const written = [];
+    const saved = saveFigure({ artifactId: 'art_1', format: 'png', imageBase64: Buffer.from('PNG').toString('base64') }, 'u.png', (file, bytes) => written.push([file, bytes.toString()]));
+    expect(written).toEqual([['u.png', 'PNG']]);
+    expect(saved).toEqual({ artifactId: 'art_1', format: 'png', savedTo: 'u.png', bytes: 3 });
+    const stdout = sink();
+    const code = await run(['plans', 'create', '--project', 'proj_1', '--study', 'study_1', '--dataset', 'ds_1', '--brief'], {
+      env: { CAIRN_AGENT_TOKEN: TOKEN }, stdout, stderr: sink(),
+      fetchImpl: async () => new Response(JSON.stringify(plan), { status: 201 }),
+    });
+    expect(code).toBe(EXIT.OK);
+    expect(JSON.parse(stdout.text()).next).toContain('runs submit --project proj_1');
   });
 });

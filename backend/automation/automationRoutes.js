@@ -64,6 +64,45 @@ function createRateLimiter() {
   };
 }
 
+// What can be run next on this result: approved follow-on releases (marker
+// genes, standard figures) and the sponsor's open studies of them. Figures
+// and marker tables come from those runs, so an agent learns how to see
+// more than summary numbers. Nothing here grants anything.
+async function followOnsForRun({ approvals, studies }, actor, run) {
+  const key = run?.release?.key;
+  if (!key) return [];
+  const releases = (await approvals.listApprovedForProject(actor.delegation.projectId))
+    .filter((r) => (r.inputs || []).some((input) => input.kind === 'analysis_object' && (input.fromReleases || []).includes(key)));
+  if (!releases.length) return [];
+  const canPlan = (actor.delegation.capabilities || []).includes('workflow.plan');
+  const open = canPlan ? await studies.listForAgent(actor) : [];
+  const accepted = run.acceptance === 'accepted';
+  return releases.map((r) => {
+    const recipes = r.parameterSchema?.recipe?.values;
+    const studiesOfRelease = open.filter((study) => study.releaseId === r.id)
+      .map((study) => ({ studyId: study.id, name: study.name, variations: study.variations }));
+    return {
+      releaseId: r.id, key: r.key, title: r.title,
+      ...(Array.isArray(recipes) ? { figureRecipes: recipes } : {}),
+      openStudies: studiesOfRelease,
+      next: studiesOfRelease.length
+        ? 'Plan a run in one of openStudies, then use runs inspect and runs artifact on it.'
+        : accepted
+          ? 'Ask your sponsor to open a study of this release on the accepted result.'
+          : 'Follow-on steps run on a clustering a person accepted. Recommend a trial, then ask your sponsor to accept it and open a study of this release.',
+    };
+  });
+}
+
+async function budgetFor(db, actor) {
+  const max = Number(actor.delegation.policy?.maxReservedCpuSeconds) || 0;
+  const { rows } = await db.query(
+    'SELECT COALESCE(SUM(reserved_cpu_seconds), 0)::bigint AS used FROM agent_runs WHERE delegation_id = $1', [actor.delegation.id]);
+  const used = Number(rows[0]?.used) || 0;
+  return { reservedCpuSeconds: used, maxReservedCpuSeconds: max, remainingCpuSeconds: Math.max(0, max - used),
+    note: 'Each run reserves its worst-case CPU time (CPUs x maximum wall time) when admitted.' };
+}
+
 function automationRoutes({
   db, delegations, proposals, readModels, studies, admission, approvals, targets, sandboxes, reports, notebook
 }) {
@@ -164,6 +203,9 @@ function automationRoutes({
       expiresAt: actor.delegation.expiresAt,
     },
     credential: { id: actor.credentialId, expiresAt: actor.credentialExpiresAt },
+    // How much of the compute budget is left, so an agent can plan within it
+    // instead of finding out at submission.
+    budget: await budgetFor(db, actor),
     catalog: publicCatalog(),
     correlationId: actor.correlationId,
   })));
@@ -230,10 +272,10 @@ function automationRoutes({
   })));
   router.get(
     '/projects/:projectId/runs/:runId/inspection',
-    route('results.inspect', async (req, actor) => ({
-      schema: 'cairn.automation.inspection.v1',
-      ...(await inspection.inspect(actor, req.params.runId))
-    }))
+    route('results.inspect', async (req, actor) => {
+      const result = await inspection.inspect(actor, req.params.runId);
+      return { schema: 'cairn.automation.inspection.v1', ...result, followOns: await followOnsForRun({ approvals, studies }, actor, result.run) };
+    })
   );
   router.get(
     '/projects/:projectId/runs/:runId/artifacts/:artifactId',
@@ -408,4 +450,4 @@ function agentCredentialGuard({ hasSessionCookie }) {
   };
 }
 
-module.exports = { automationRoutes, agentCredentialGuard, API_VERSION };
+module.exports = { automationRoutes, agentCredentialGuard, followOnsForRun, API_VERSION };

@@ -231,7 +231,7 @@ export const TOOLS = [
   ),
   tool(
     'inspect_run',
-    'Bounded QC/stage diagnostics and scientific artifact metadata for your completed run. Requires results.inspect and labels disclosure.',
+    'Diagnostics of your completed run: per-cluster sizes, QC distributions before and after filtering, PCA variance, inspectable artifacts, and followOns (approved marker/figure releases that read this result and open studies to run them in). Requires results.inspect and labels disclosure.',
     { ...projectProp, runId: { type: 'string' } },
     ['projectId', 'runId'],
     a => ({ method: 'GET', path: `${project(a)}/runs/${str(a, 'runId', ID.run)}/inspection` })

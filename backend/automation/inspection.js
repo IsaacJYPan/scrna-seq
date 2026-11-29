@@ -165,10 +165,7 @@ function createRunInspection({ db, admission }) {
     }
     const scientific = value =>
       bounded(Object.fromEntries(Object.entries(value || {}).filter(([k]) => SUMMARY_KEYS.has(k))));
-    return {
-      run,
-      summary: scientific(summary),
-      artifacts: rows.map(row => ({
+    const artifacts = rows.map(row => ({
         id: row.id,
         type: row.artifact_type,
         mimeType: row.mime_type,
@@ -176,7 +173,17 @@ function createRunInspection({ db, admission }) {
         tableAvailable: TABLES.has(row.artifact_type),
         figureAvailable: row.mime_type === 'application/vnd.cairn.figure+json',
         summary: scientific(parseMetadata(row.metadata_json).summary)
-      }))
+      }));
+    return {
+      run,
+      summary: scientific(summary),
+      artifacts,
+      // The artifact ids to pass to the artifact route, so a caller does not
+      // try the run's summary artifact (which has no table) by mistake.
+      readable: {
+        tables: artifacts.filter(a => a.tableAvailable).map(a => ({ artifactId: a.id, type: a.type })),
+        figures: artifacts.filter(a => a.figureAvailable).map(a => ({ artifactId: a.id, type: a.type, formats: ['png', 'svg', 'pdf'] }))
+      }
     };
   }
   async function artifact(actor, runId, artifactId, { offset = 0, limit = 50, format = 'png', table, group } = {}) {

@@ -311,6 +311,10 @@ describe.skipIf(!CONFIGURED)('budgets and concurrency', () => {
     const results = await Promise.all(Array.from({ length: 5 }, () => submit(ctx, planned, 'run-req-same')));
     expect(results.map((r) => r.status).sort()).toEqual([200, 200, 200, 200, 201]);
     expect((await db.query('SELECT COUNT(*)::int AS n FROM jobs')).rows[0].n).toBe(1);
+    // The admitted run's reservation is visible before the next submission.
+    const { budget } = (await api(server, '/api/automation/v1/context', { headers: { Authorization: `Bearer ${ctx.token}` } })).data;
+    expect(budget.reservedCpuSeconds).toBeGreaterThan(0);
+    expect(budget.remainingCpuSeconds).toBe(budget.maxReservedCpuSeconds - budget.reservedCpuSeconds);
   });
 });
 

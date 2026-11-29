@@ -7,7 +7,7 @@
 // diagnostics go to stderr. The command is always non-interactive.
 
 import { createHash } from 'node:crypto';
-import { readFileSync } from 'node:fs';
+import { readFileSync, writeFileSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
 
 export const EXIT = Object.freeze({
@@ -27,12 +27,24 @@ Commands:
   targets list     --project <id>           Compute targets (local, Slurm) and availability
   studies list     --project <id>
   studies show     --project <id> <study-id>
-  plans create     --project <id> --study <id> --dataset <id> [--choice name=value ...]
-  plans show       --project <id> <plan-id>
+  plans create     --project <id> --study <id> --dataset <id> [--choice name=value ...] [--brief]
+  plans show       --project <id> <plan-id> [--brief]
   runs submit      --project <id> --plan <plan-id> --digest <sha256> [--request-id <id>]
   runs status      --project <id> <run-id>
   runs results     --project <id> <run-id>
   runs cancel      --project <id> <run-id>
+  runs inspect     --project <id> <run-id>  Cluster sizes, QC and PCA diagnostics, inspectable
+                                            artifacts, and follow-on steps (results.inspect)
+  runs artifact    --project <id> <run-id> <artifact-id> [--offset N] [--limit N]
+                   [--table <name>] [--group <label>] [--format png|svg|pdf] [--out <file>]
+                                            One table page, or a figure (saved with --out)
+  notebook show    --project <id> [--tab <tab>]
+  notebook add     --project <id> --tab <tab> (--text <markdown> | --file <path>) [--request-id <id>]
+  reports list     --project <id>
+  reports show     --project <id> <report-id>   Sections, versions and reviewer comments
+  reports create   --project <id> --title <text> [--request-id <id>]
+  reports write    --project <id> <report-id> --key <key> --heading <text>
+                   (--text <markdown> | --file <path>) [--position N] [--request-id <id>]
   proposals create --project <id> --kind <code|method|workflow> --title <text>
                    [--summary <text>] [--patch <file>] [--request-id <id>]
   proposals list   --project <id> [--limit N]
@@ -50,7 +62,7 @@ export class UsageError extends Error {}
 export function parseArgs(argv) {
   const positional = [];
   const options = {};
-  const flags = new Set(['help', 'json', 'mine']);
+  const flags = new Set(['help', 'json', 'mine', 'brief']);
   for (let i = 0; i < argv.length; i += 1) {
     const arg = argv[i];
     if (arg === '--') { positional.push(...argv.slice(i + 1)); break; }
@@ -109,6 +121,44 @@ export function defaultRequestId(fields) {
   return `cli-${createHash('sha256').update(JSON.stringify(fields)).digest('hex').slice(0, 40)}`;
 }
 
+const RUN_ID = /^run_[0-9a-f]{24}$/;
+const REPORT_ID = /^rep_[0-9a-f]{24}$/;
+const MAX_TEXT_BYTES = 65536;
+
+// Markdown for notes and report sections, given inline or from a file.
+function textOrFile(options, readFile) {
+  if ((options.text === undefined) === (options.file === undefined)) throw new UsageError('Give exactly one of --text or --file.');
+  const text = options.text !== undefined ? options.text : readFile(options.file);
+  if (!text.trim()) throw new UsageError('The Markdown text is empty.');
+  if (Buffer.byteLength(text, 'utf8') > MAX_TEXT_BYTES) throw new UsageError(`The Markdown text must be at most ${MAX_TEXT_BYTES} bytes.`);
+  return text;
+}
+
+// A plan carries the full pinned runtime (every R package), which buries the
+// two values a submission needs. --brief prints those and the next command.
+export function briefPlan(data, projectId) {
+  const plan = data?.plan || {};
+  const planId = data?.id || data?.planId;
+  const planDigest = data?.digest || data?.planDigest;
+  return {
+    schema: data?.schema, planId, planDigest, studyId: plan.study?.id ?? plan.studyId ?? null,
+    release: plan.release ? { key: plan.release.key, version: plan.release.version, id: plan.release.id } : null,
+    choices: plan.choices ?? null, runId: data?.runId ?? null,
+    next: planId && planDigest ? `runs submit --project ${projectId} --plan ${planId} --digest ${planDigest}` : null,
+  };
+}
+
+// A figure comes back base64-encoded (PNG, SVG or PDF). With --out it
+// is written to that file and the printed JSON says where instead.
+export function saveFigure(data, out, writeFile = writeFileSync) {
+  if (!out || !data || (data.imageBase64 === undefined && data.blob === undefined)) return data;
+  // Every format arrives base64-encoded.
+  const bytes = Buffer.from(String(data.imageBase64 ?? data.blob), 'base64');
+  writeFile(out, bytes, { mode: 0o600 });
+  const { imageBase64: _image, blob: _blob, ...rest } = data;
+  return { ...rest, savedTo: out, bytes: bytes.length };
+}
+
 export function buildRequest({ positional, options }, { readFile = (p) => readFileSync(p, 'utf8') } = {}) {
   const [group, action, ...rest] = positional;
   if (!group || options.help) return { help: true };
@@ -123,7 +173,7 @@ export function buildRequest({ positional, options }, { readFile = (p) => readFi
   if (group === 'targets' && action === 'list') return { method: 'GET', path: `${projectPath(options)}/targets` };
   if (group === 'studies' && action === 'list') return { method: 'GET', path: `${projectPath(options)}/studies` };
   if (group === 'studies' && action === 'show') return { method: 'GET', path: `${projectPath(options)}/studies/${oneId(rest, /^study_[0-9a-f]{24}$/, 'study')}` };
-  if (group === 'plans' && action === 'show') return { method: 'GET', path: `${projectPath(options)}/plans/${oneId(rest, /^plan_[0-9a-f]{24}$/, 'plan')}` };
+  if (group === 'plans' && action === 'show') return { method: 'GET', path: `${projectPath(options)}/plans/${oneId(rest, /^plan_[0-9a-f]{24}$/, 'plan')}`, brief: !!options.brief };
   if (group === 'plans' && action === 'create') {
     const choices = {};
     for (const entry of options.choice || []) {
@@ -131,7 +181,7 @@ export function buildRequest({ positional, options }, { readFile = (p) => readFi
       if (eq < 1) throw new UsageError('--choice must be name=value.');
       choices[entry.slice(0, eq)] = parseChoice(entry.slice(eq + 1));
     }
-    return { method: 'POST', path: `${projectPath(options)}/plans`,
+    return { method: 'POST', path: `${projectPath(options)}/plans`, brief: !!options.brief,
       body: { studyId: requireOption(options, 'study'), datasetId: requireOption(options, 'dataset'), choices } };
   }
   if (group === 'runs' && action === 'submit') {
@@ -146,6 +196,55 @@ export function buildRequest({ positional, options }, { readFile = (p) => readFi
     if (action === 'status') return { method: 'GET', path: `${projectPath(options)}/runs/${id}` };
     if (action === 'results') return { method: 'GET', path: `${projectPath(options)}/runs/${id}/results` };
     return { method: 'POST', path: `${projectPath(options)}/runs/${id}/cancel`, body: {} };
+  }
+  if (group === 'runs' && action === 'inspect') {
+    return { method: 'GET', path: `${projectPath(options)}/runs/${oneId(rest, RUN_ID, 'run')}/inspection` };
+  }
+  if (group === 'runs' && action === 'artifact') {
+    if (rest.length !== 2 || !RUN_ID.test(rest[0]) || !/^art_[a-f0-9]+$/.test(rest[1])) throw new UsageError('runs artifact needs a run id and an artifact id.');
+    const query = new URLSearchParams();
+    for (const name of ['offset', 'limit']) {
+      if (options[name] === undefined) continue;
+      if (!/^[0-9]{1,5}$/.test(options[name])) throw new UsageError(`--${name} must be a whole number.`);
+      query.set(name, options[name]);
+    }
+    for (const name of ['table', 'group', 'format']) if (options[name] !== undefined) query.set(name, options[name]);
+    if (options.format !== undefined && !['png', 'svg', 'pdf'].includes(options.format)) throw new UsageError('--format must be png, svg or pdf.');
+    const qs = query.toString();
+    return { method: 'GET', path: `${projectPath(options)}/runs/${rest[0]}/artifacts/${rest[1]}${qs ? `?${qs}` : ''}`,
+      ...(options.out ? { out: options.out } : {}) };
+  }
+  if (group === 'notebook' && action === 'show') {
+    const tab = options.tab === undefined ? '' : `?tab=${encodeURIComponent(options.tab)}`;
+    return { method: 'GET', path: `${projectPath(options)}/notebook${tab}` };
+  }
+  if (group === 'notebook' && action === 'add') {
+    const base = projectPath(options);
+    const tab = requireOption(options, 'tab');
+    const markdown = textOrFile(options, readFile);
+    return { method: 'POST', path: `${base}/notebook/notes`,
+      body: { requestId: options.requestId || defaultRequestId([base, 'note', tab, markdown]), tab, markdown } };
+  }
+  if (group === 'reports' && action === 'list') return { method: 'GET', path: `${projectPath(options)}/reports` };
+  if (group === 'reports' && action === 'show') return { method: 'GET', path: `${projectPath(options)}/reports/${oneId(rest, REPORT_ID, 'report')}` };
+  if (group === 'reports' && action === 'create') {
+    const base = projectPath(options);
+    const title = requireOption(options, 'title');
+    return { method: 'POST', path: `${base}/reports`, body: { requestId: options.requestId || defaultRequestId([base, 'report', title]), title } };
+  }
+  if (group === 'reports' && action === 'write') {
+    const base = projectPath(options);
+    const reportId = oneId(rest, REPORT_ID, 'report');
+    const key = requireOption(options, 'key');
+    const heading = requireOption(options, 'heading');
+    const body = textOrFile(options, readFile);
+    const section = { key, heading, body };
+    if (options.position !== undefined) {
+      if (!/^[0-9]{1,3}$/.test(options.position)) throw new UsageError('--position must be a whole number.');
+      section.position = Number(options.position);
+    }
+    section.requestId = options.requestId || defaultRequestId([base, reportId, key, heading, body, section.position ?? '']);
+    return { method: 'POST', path: `${base}/reports/${reportId}/sections`, body: section };
   }
   if (group === 'proposals' && action === 'list') return { method: 'GET', path: `${projectPath(options)}/proposals${limitQuery(options)}` };
   if (group === 'proposals' && action === 'show') {
@@ -247,6 +346,10 @@ export async function sendRequest(request, { env = process.env, token, fetchImpl
   return { response, data };
 }
 
+function projectIdFromPath(path) {
+  return (path.match(/^\/projects\/([^/]+)/) || [])[1] || '<project>';
+}
+
 export async function run(argv, { env = process.env, stdout = process.stdout, stderr = process.stderr,
   fetchImpl = globalThis.fetch, readFile = (p) => readFileSync(p, 'utf8') } = {}) {
   let request;
@@ -263,7 +366,12 @@ export async function run(argv, { env = process.env, stdout = process.stdout, st
   }
   const reply = await sendRequest(request, { env, token, fetchImpl });
   if (reply.failure) { stderr.write(`cairn: ${reply.failure}\n`); return reply.exit; }
-  const { response, data } = reply;
+  const { response } = reply;
+  let { data } = reply;
+  if (response.ok && request.brief) data = briefPlan(data, projectIdFromPath(request.path));
+  if (response.ok && request.out) {
+    try { data = saveFigure(data, request.out); } catch { stderr.write('cairn: could not write --out file\n'); return EXIT.ERROR; }
+  }
   stdout.write(`${JSON.stringify(data, null, 2)}\n`);
   if (!response.ok) stderr.write(`cairn: ${data.code || `HTTP ${response.status}`}: ${data.error || 'request failed'}\n`);
   return exitCodeFor(response.status);
