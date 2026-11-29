@@ -69,6 +69,15 @@ function AgentAccessProject({ currentWs, userId, projectId, refreshAnalysisObjec
   const [error, setError] = useState(null);
   const [issued, setIssued] = useState(null);
   const [copied, setCopied] = useState(false);
+  const issuedRef = useRef(null);
+  const copyRef = useRef(null);
+  // A new credential is shown once, above the form that created it. Bring it
+  // into view and onto the Copy button, or it can go unnoticed below the fold.
+  useEffect(() => {
+    if (!issued?.token) return;
+    issuedRef.current?.scrollIntoView?.({ block: 'center' });
+    copyRef.current?.focus({ preventScroll: true });
+  }, [issued?.token]);
   const [section, setSection] = useState('agents');
   const [expanded, setExpanded] = useState(null);
   const [proposalBody, setProposalBody] = useState({});
@@ -78,6 +87,8 @@ function AgentAccessProject({ currentWs, userId, projectId, refreshAnalysisObjec
     lifetimeSeconds: 604800, maxOpenProposals: 10, maxOutstandingRuns: 1, maxCpuHours: 4,
   });
 
+  // Bumped by Refresh so the workflow panel reloads its studies and runs too.
+  const [refreshToken, setRefreshToken] = useState(0);
   const load = useCallback(async () => {
     if (!projectId || !api.listAgentDelegations) return;
     setLoading(true);
@@ -188,7 +199,7 @@ function AgentAccessProject({ currentWs, userId, projectId, refreshAnalysisObjec
       <div className="page-column space-y-6">
         <PageHeader title="Agent access" icon={Bot} className="border-b border-border pb-5"
           description={<>Delegate narrow, revocable authority in <span className="font-bold text-text">{project?.name || 'this project'}</span> to an AI agent.</>}
-          actions={<button onClick={load} disabled={loading || Boolean(busy)} className="btn btn-secondary">
+          actions={<button onClick={() => { setRefreshToken((n) => n + 1); load(); }} disabled={loading || Boolean(busy)} className="btn btn-secondary">
             {loading ? <Loader2 size={16} className="animate-spin" /> : <RefreshCw size={16} />} Refresh
           </button>} />
 
@@ -214,12 +225,12 @@ function AgentAccessProject({ currentWs, userId, projectId, refreshAnalysisObjec
         )}
 
         {issued && (
-          <div role="status" className="rounded-lg border border-warning/40 bg-warning/10 p-4 text-sm">
+          <div ref={issuedRef} role="status" className="rounded-lg border border-amber-500/40 bg-amber-500/10 p-4 text-sm">
             <div className="flex items-center gap-2 font-bold text-text"><KeyRound size={17} /> Credential for {issued.agentName}</div>
             <p className="mt-1 text-textMuted">Copy it now; it is not shown again. Give it to the agent as <code>CAIRN_AGENT_TOKEN</code>. Expires {formatDate(issued.expiresAt)}.</p>
             <div className="mt-3 flex flex-wrap items-center gap-2">
               <code data-testid="agent-token" className="min-w-0 flex-1 break-all rounded border border-border bg-background px-3 py-2 text-xs text-text">{issued.token}</code>
-              <button type="button" onClick={copyToken} className="btn btn-secondary text-sm">{copied ? <Check size={16} /> : <Copy size={16} />} {copied ? 'Copied' : 'Copy'}</button>
+              <button ref={copyRef} type="button" onClick={copyToken} className="btn btn-secondary text-sm">{copied ? <Check size={16} /> : <Copy size={16} />} {copied ? 'Copied' : 'Copy'}</button>
               <button type="button" onClick={() => setIssued(null)} className="btn btn-secondary text-sm">Done</button>
             </div>
           </div>
@@ -234,11 +245,18 @@ function AgentAccessProject({ currentWs, userId, projectId, refreshAnalysisObjec
           { id: 'activity', label: 'Activity' },
         ]} />
         <TabPanel idPrefix="agent-access" id="agents" selected={section} className="space-y-7">
-          <form onSubmit={create} className="rounded-lg border border-border bg-surface p-5 space-y-4" aria-label="Delegate to a new agent">
-            <div>
-              <h3 className="text-lg font-bold text-text">Delegate to a new agent</h3>
-              <p className="mt-1 text-sm text-textMuted">You remain the responsible sponsor. You can revoke it at any time.</p>
-            </div>
+          {/* Once an agent exists, the people on this page are mostly reviewing
+              it, so the long form for another one starts folded. */}
+          <details key={delegations.length ? 'has-agents' : 'no-agents'} open={!delegations.length || undefined}
+            className="group rounded-lg border border-border bg-surface">
+          <summary className="flex cursor-pointer list-none items-center justify-between gap-3 rounded-lg p-5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary">
+            <span>
+              <span className="block text-lg font-bold text-text">Delegate to a new agent</span>
+              <span className="mt-1 block text-sm text-textMuted">You remain the responsible sponsor. You can revoke it at any time.</span>
+            </span>
+            <ChevronDown size={18} aria-hidden="true" className="shrink-0 text-textMuted transition-transform group-open:rotate-180" />
+          </summary>
+          <form onSubmit={create} className="space-y-4 px-5 pb-5" aria-label="Delegate to a new agent">
             <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
               <label className="space-y-1 text-xs font-bold text-textMuted">Agent name
                 <input required maxLength={120} value={form.agentName} onChange={e => setForm(f => ({ ...f, agentName: e.target.value }))}
@@ -294,6 +312,7 @@ function AgentAccessProject({ currentWs, userId, projectId, refreshAnalysisObjec
               {busy === 'create' ? <Loader2 size={16} className="animate-spin" /> : <Bot size={16} />} Create agent and credential
             </button>
           </form>
+          </details>
 
           <section className="space-y-3" aria-label="Delegated agents">
             <div className="flex flex-wrap items-center justify-between gap-3">
@@ -354,7 +373,7 @@ function AgentAccessProject({ currentWs, userId, projectId, refreshAnalysisObjec
           </section>
         </TabPanel>
         <TabPanel idPrefix="agent-access" id="workflows" selected={section}>
-          <AgentWorkflows projectId={projectId} role={role} onChanged={load}
+          <AgentWorkflows projectId={projectId} role={role} onChanged={load} refreshToken={refreshToken}
             onOpenResult={onSelectAnalysisObject ? async (objectId) => {
               if (typeof refreshAnalysisObjects === 'function') await refreshAnalysisObjects(projectId);
               await onSelectAnalysisObject(projectId, objectId);
@@ -362,7 +381,7 @@ function AgentAccessProject({ currentWs, userId, projectId, refreshAnalysisObjec
             } : undefined} />
         </TabPanel>
         <TabPanel idPrefix="agent-access" id="sandboxes" selected={section}>
-          <AgentSandboxes projectId={projectId} role={role} userId={userId} theme={theme} onChanged={load}
+          <AgentSandboxes projectId={projectId} role={role} userId={userId} theme={theme} onChanged={load} refreshToken={refreshToken}
             onOpenResult={onSelectAnalysisObject ? async (objectId) => {
               if (typeof refreshAnalysisObjects === 'function') await refreshAnalysisObjects(projectId);
               await onSelectAnalysisObject(projectId, objectId);
@@ -370,7 +389,7 @@ function AgentAccessProject({ currentWs, userId, projectId, refreshAnalysisObjec
             } : undefined} />
         </TabPanel>
         <TabPanel idPrefix="agent-access" id="reports" selected={section}>
-          <AgentReports projectId={projectId} role={role} />
+          <AgentReports projectId={projectId} role={role} refreshToken={refreshToken} />
         </TabPanel>
         <TabPanel idPrefix="agent-access" id="proposals" selected={section}>
           <section className="space-y-3" aria-label="Agent proposals">

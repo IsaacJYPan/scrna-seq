@@ -5,6 +5,7 @@ import AgentRunNotebook from '../components/AgentRunNotebook';
 import ExactDetails from '../components/ExactDetails';
 import { SEURAT_PARAMETER_LABELS } from '../components/SeuratPipelineSettings';
 
+const RUN_POLL_MS = 10000;
 const paramLabel = (name, spec) => spec?.label || SEURAT_PARAMETER_LABELS[name] || name;
 
 // Human side of approved agent execution (docs/spec.md phase 2): approve exact
@@ -26,6 +27,8 @@ const METRIC_LABELS = {
   n_cells: 'Cells', n_features: 'Features', n_clusters: 'Clusters', cells: 'Cells', clusters: 'Clusters',
   resolution: 'Resolution', used_seed: 'Seed', normalization_method: 'Normalization',
 };
+// Summary fields that only repeat a parameter the trial chose.
+const SUMMARY_ECHOES = { resolution: 'clusterResolution' };
 const METRIC_ORDER = ['nCells', 'n_cells', 'cells', 'nFeatures', 'n_features', 'nClusters', 'n_clusters', 'clusters', 'nGroups', 'nMarkersTotal'];
 // Summary fields a selection rule can rank by, per workflow job type.
 // Mirrors the server's selection: best finished trial by the study's rule, earliest on ties.
@@ -80,7 +83,7 @@ function parseValues(text, spec) {
   });
 }
 
-export default function AgentWorkflows({ projectId, role, onChanged, onOpenResult }) {
+export default function AgentWorkflows({ projectId, role, onChanged, onOpenResult, refreshToken = 0 }) {
   const api = window.electronAPI || NO_API;
   const mounted = useRef(true);
   // Set on every mount: StrictMode mounts, unmounts and remounts in development.
@@ -132,7 +135,15 @@ export default function AgentWorkflows({ projectId, role, onChanged, onOpenResul
     }
   }, [api, projectId]);
 
-  useEffect(() => { load(); }, [load]);
+  useEffect(() => { load(); }, [load, refreshToken]);
+  // Agents submit runs from outside this page; keep their progress current
+  // while any run is still on its way.
+  const inFlight = runs.some((r) => ['queued', 'running', 'cancel_requested'].includes(r.state));
+  useEffect(() => {
+    if (!inFlight) return undefined;
+    const timer = setInterval(load, RUN_POLL_MS);
+    return () => clearInterval(timer);
+  }, [inFlight, load]);
 
   const act = async (key, action) => {
     setBusy(key);
@@ -458,10 +469,10 @@ export default function AgentWorkflows({ projectId, role, onChanged, onOpenResul
         {runs.length === 0 ? <p className="text-sm text-textMuted">No agent runs yet.</p> : groupByStudy(runs).map(([studyId, studyRuns]) => {
           const study = studies.find((x) => x.id === studyId);
           const rule = study?.selectionRule || null;
-          const metrics = metricColumns(studyRuns);
+          const choiceKeys = [...new Set(studyRuns.flatMap((r) => Object.keys(r.choices || {})))];
+          const metrics = metricColumns(studyRuns).filter((k) => !choiceKeys.includes(SUMMARY_ECHOES[k]));
           if (rule && !metrics.includes(rule.metric)) metrics.unshift(rule.metric);
           const recommended = pickByRule(rule, studyRuns);
-          const choiceKeys = [...new Set(studyRuns.flatMap((r) => Object.keys(r.choices || {})))];
           return (
             <article key={studyId} className="overflow-x-auto rounded-lg border border-border bg-surface p-4 text-sm">
               <p className="mb-2 font-bold text-text">{studyRuns[0].studyName} <span className="ml-1 text-xs font-normal text-textMuted">{studyRuns.length} trial{studyRuns.length === 1 ? '' : 's'}{rule ? ` · rule: ${rule.goal === 'min' ? 'fewest' : 'most'} ${METRIC_LABELS[rule.metric] || rule.metric}` : ''}</span></p>
@@ -469,7 +480,7 @@ export default function AgentWorkflows({ projectId, role, onChanged, onOpenResul
                 <thead className="text-textMuted">
                   <tr>
                     <th className="py-1 pr-3">Trial</th>
-                    {choiceKeys.map((k) => <th key={k} className="py-1 pr-3">{k}</th>)}
+                    {choiceKeys.map((k) => <th key={k} className="py-1 pr-3">{paramLabel(k, releases.find((r) => r.id === study?.releaseId)?.parameterSchema?.[k])}</th>)}
                     {metrics.map((k) => <th key={k} className="py-1 pr-3">{METRIC_LABELS[k] || k}</th>)}
                     <th className="py-1 pr-3">Agent</th>
                     <th className="py-1 pr-3">State</th>
@@ -483,13 +494,15 @@ export default function AgentWorkflows({ projectId, role, onChanged, onOpenResul
                       {choiceKeys.map((k) => <td key={k} className="py-2 pr-3 text-text">{r.choices?.[k] === undefined ? 'default' : String(r.choices[k])}</td>)}
                       {metrics.map((k) => <td key={k} className="py-2 pr-3 text-text">{formatMetric(r.summary?.[k])}</td>)}
                       <td className="py-2 pr-3 text-textMuted">{r.agent.displayName}</td>
-                      <td className="py-2 pr-3"><span className={`rounded border px-2 py-0.5 text-xs font-medium ${STATE_TONE[r.state] || STATE_TONE.queued}`}>{r.state.replace('_', ' ')}</span></td>
+                      {/* Acceptance is the decision a reviewer cares about, so it replaces "candidate ready". */}
+                      <td className="py-2 pr-3">{r.acceptance === 'accepted'
+                        ? <span className="inline-flex items-center gap-1 rounded border border-success/30 bg-success/10 px-2 py-0.5 text-xs font-bold text-success"><CheckCircle2 size={12} /> Accepted</span>
+                        : <span className={`rounded border px-2 py-0.5 text-xs font-medium ${STATE_TONE[r.state] || STATE_TONE.queued}`}>{r.state.replace('_', ' ')}</span>}</td>
                       <td className="space-x-2 whitespace-nowrap py-2 text-right">
                         {recommended === r.id && <span className="rounded border border-primary/30 bg-primary/10 px-2 py-0.5 text-xs font-medium text-primary">Best by rule</span>}
                         {r.resultAnalysisObjectId && onOpenResult && (
                           <button type="button" onClick={() => onOpenResult(r.resultAnalysisObjectId)} className="btn btn-secondary text-xs">Open in workspace</button>
                         )}
-                        {r.acceptance === 'accepted' && <span className="inline-flex items-center gap-1 font-bold text-success"><CheckCircle2 size={14} /> Accepted</span>}
                         {r.state === 'candidate_ready' && r.acceptance !== 'accepted' && canWrite && (
                           <button type="button" disabled={Boolean(busy)} onClick={() => act(`accept:${r.id}`, () => api.acceptAgentRun(projectId, r.id, acceptedFor(r.studyId)))} className="btn btn-primary text-xs">Accept this result</button>
                         )}

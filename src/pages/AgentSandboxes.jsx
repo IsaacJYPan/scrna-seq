@@ -104,7 +104,7 @@ function RunOutputs({ api, projectId, run }) {
   );
 }
 
-export default function AgentSandboxes({ projectId, role, userId, theme, onChanged, onOpenResult }) {
+export default function AgentSandboxes({ projectId, role, userId, theme, onChanged, onOpenResult, refreshToken = 0 }) {
   const api = window.electronAPI || NO_API;
   const mounted = useRef(true);
   // Set on every mount: StrictMode mounts, unmounts and remounts in development.
@@ -150,8 +150,8 @@ export default function AgentSandboxes({ projectId, role, userId, theme, onChang
     }
   }, [api, projectId]);
 
-  useEffect(() => { load(); }, [load]);
-  useEffect(() => { loadDetail(openId); }, [loadDetail, openId]);
+  useEffect(() => { load(); }, [load, refreshToken]);
+  useEffect(() => { loadDetail(openId); }, [loadDetail, openId, refreshToken]);
 
   const act = async (key, action) => {
     setBusy(key);

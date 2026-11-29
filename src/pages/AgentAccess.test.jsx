@@ -70,6 +70,8 @@ describe('AgentAccess', () => {
     fireEvent.click(screen.getByLabelText(/Submit code or method proposals/));
     fireEvent.click(screen.getByRole('button', { name: /create agent and credential/i }));
     expect(await screen.findByTestId('agent-token')).toHaveTextContent(TOKEN);
+    // The one-time token appears above the form, so focus moves to it.
+    await waitFor(() => expect(screen.getByRole('button', { name: /copy/i })).toHaveFocus());
     expect(window.electronAPI.createAgentDelegation).toHaveBeenCalledWith('proj_1', {
       agentName: 'New agent', capabilities: ['metadata.read', 'proposal.create'], disclosureProfile: 'identifiers',
       lifetimeSeconds: 604800, limits: { maxOpenProposals: 10, maxOutstandingRuns: 1, maxReservedCpuSeconds: 14400 },

@@ -54,3 +54,17 @@ describe('AgentReports', () => {
     await waitFor(() => expect(window.electronAPI.reviewAgentReportSection).toHaveBeenLastCalledWith('proj_1', 'rep_1', 'sec_2', 'approved', ''));
   });
 });
+
+describe('splitPipeTables', () => {
+  it('turns a pipe table into a table block and leaves the prose as Markdown', async () => {
+    const { splitPipeTables } = await import('./AgentReports');
+    const blocks = splitPipeTables('Intro **text**\n\n| Trial | Clusters |\n|---|---:|\n| 1 | 9 |\n| 2 | 11 |\n\nAfter.');
+    expect(blocks.map((b) => b.kind)).toEqual(['markdown', 'table', 'markdown']);
+    expect(blocks[1]).toEqual({ kind: 'table', head: ['Trial', 'Clusters'], rows: [['1', '9'], ['2', '11']] });
+  });
+
+  it('leaves a line with pipes but no separator row as text', async () => {
+    const { splitPipeTables } = await import('./AgentReports');
+    expect(splitPipeTables('a | b')).toEqual([{ kind: 'markdown', text: 'a | b' }]);
+  });
+});

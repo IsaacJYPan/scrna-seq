@@ -204,6 +204,50 @@ describe('AgentWorkflows', () => {
     expect(screen.queryByRole('button', { name: /^revoke$/i })).not.toBeInTheDocument();
   });
 
+  it('fixes chosen settings for every trial and leaves the rest at release defaults', async () => {
+    const qc = { ...release, approval: { id: 'wfa_1' }, parameterSchema: { ...release.parameterSchema,
+      maxPercentMt: { type: 'number', min: 0, max: 100, default: 5 } } };
+    window.electronAPI.listWorkflowReleases = vi.fn(async () => ({ canApprove: false, releases: [qc] }));
+    render(<AgentWorkflows projectId="proj_1" role="analyst" />);
+    fireEvent.change(await screen.findByLabelText('Study name'), { target: { value: 'v3 QC' } });
+    fireEvent.click(await screen.findByLabelText('pbmc.h5'));
+    expect(screen.getByRole('option', { name: 'Resolution' })).toHaveValue('clusterResolution');
+    fireEvent.change(screen.getByLabelText('Parameter the agent may vary'), { target: { value: 'clusterResolution' } });
+    fireEvent.change(screen.getByLabelText(/Allowed values/), { target: { value: '0.4, 0.8' } });
+    // The varied parameter is not offered as a fixed setting.
+    expect(screen.queryByRole('spinbutton', { name: 'Resolution' })).not.toBeInTheDocument();
+    fireEvent.change(screen.getByLabelText('Max mitochondrial RNA (%)'), { target: { value: '20' } });
+    fireEvent.click(screen.getByRole('button', { name: /create study/i }));
+    await waitFor(() => expect(window.electronAPI.createStudy).toHaveBeenCalledWith('proj_1', expect.objectContaining({
+      variations: { clusterResolution: [0.4, 0.8] }, fixedParameters: { maxPercentMt: 20 },
+    })));
+  });
+
+  it('reloads runs when the page refreshes and while a run is still going', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    try {
+      window.electronAPI.listAgentRuns = vi.fn(async () => ({ runs: [{ ...run, state: 'running' }] }));
+      const { rerender } = render(<AgentWorkflows projectId="proj_1" role="owner" refreshToken={0} />);
+      await screen.findByText('running');
+      const calls = window.electronAPI.listAgentRuns.mock.calls.length;
+      rerender(<AgentWorkflows projectId="proj_1" role="owner" refreshToken={1} />);
+      await waitFor(() => expect(window.electronAPI.listAgentRuns.mock.calls.length).toBeGreaterThan(calls));
+      window.electronAPI.listAgentRuns = vi.fn(async () => ({ runs: [run] }));
+      await vi.advanceTimersByTimeAsync(10000);
+      expect(await screen.findByText(/candidate ready/i)).toBeInTheDocument();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('warns that an open study cannot run once its release is no longer approved', async () => {
+    window.electronAPI.listStudies = vi.fn(async () => ({ studies: [
+      { id: 'study_old', name: 'Old sweep', releaseId: 'rel_superseded', status: 'open', variations: {}, maxTrials: 3, maxCpuSeconds: 10800 },
+    ] }));
+    render(<AgentWorkflows projectId="proj_1" role="owner" />);
+    expect(await screen.findByText(/no longer approved/i)).toBeInTheDocument();
+  });
+
   it('offers the Slurm target only when the cluster is available and sends it with the study', async () => {
     window.electronAPI.listWorkflowReleases = vi.fn(async () => ({ canApprove: false, releases: [{ ...release, approval: { id: 'wfa_1' } }] }));
     window.electronAPI.listComputeTargets = vi.fn(async () => ({ targets: [{ name: 'local', available: true }, { name: 'slurm', available: true, partition: 'normal' }] }));

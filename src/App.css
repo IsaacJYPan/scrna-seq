@@ -15,6 +15,8 @@
      the page background and on white panels. */
   --color-textMuted: #555c66;
   --color-success: #1f7a3d;
+  /* Caution states (stale studies, one-time credentials, requested changes). */
+  --color-warning: #b45309;
   --color-danger: #c0271d;
 
   /* Tailwind's blue scale is aligned to the accent so stray utility blues
@@ -105,6 +107,7 @@
     --color-text: #e7e9ec;
     --color-textMuted: #9aa1ab;
     --color-success: #5cc97e;
+    --color-warning: #f0a54a;
     --color-danger: #f2716a;
     /* The blue fill is legible behind white text, but too dark for small
        accent text and icons on the dark background. Accent text is lightened. */
