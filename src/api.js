@@ -60,12 +60,14 @@ const CELLCHAT_INFERENCE_PARAM_KEYS = new Set([
   'randomSeed',
 ]);
 const SEURAT_PIPELINE_PARAM_KEYS = new Set([
+  'stopAfter',
   'minCells',
   'minFeatures',
   'applyQcFilter',
   'minFeaturesFilter',
   'maxFeaturesFilter',
   'maxPercentMt',
+  'minCountsFilter',
   'normalizationMethod',
   'scaleFactor',
   'variableFeatures',

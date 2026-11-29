@@ -41,6 +41,8 @@ const SAFE_HANDLER_DOMAIN_MESSAGES = Object.freeze({
     'The maximum mitochondrial percentage filter needs mitochondrial genes (MT- prefix), and none were found. Set it to 100 or turn off QC filtering, then run again.',
   SEURAT_TOO_FEW_CELLS:
     'Too few cells or genes remained to compute the reduction (PCA/UMAP). Loosen the filters or use a larger dataset, then run again.',
+  R_PACKAGE_UNAVAILABLE:
+    'A package this analysis needs is not installed in the analysis runtime. Ask an operator to update the runtime image; retrying will fail the same way.',
   SEURAT_PIPELINE_FAILED:
     'The analysis server stopped while running the pipeline. Check the settings and run it again; if it fails again, open Status details.',
   ENRICHMENT_PACKAGES_UNAVAILABLE:

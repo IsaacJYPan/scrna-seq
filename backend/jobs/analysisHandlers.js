@@ -538,16 +538,24 @@ async function exploratoryAnalysisHandler(ctx) {
     }
   }
   const stateKey = await hydrateIsolatedAnalysisObject(ctx, objectId);
-  const descriptor = await ctx.runRBridgeOperation({
-    job,
-    operation: 'r.explore.summarize.v1',
-    actor: { userId: job.ownerUserId, projectId: job.projectId || null },
-    objectContext: { objectId, stateKey },
-    exploration: { params, ...(design ? { design } : {}) },
-    claimContext: { workerId: ctx.workerId },
-    logger: ctx.logger,
-    callR: ctx.callR,
-  });
+  let descriptor;
+  try {
+    descriptor = await ctx.runRBridgeOperation({
+      job,
+      operation: 'r.explore.summarize.v1',
+      actor: { userId: job.ownerUserId, projectId: job.projectId || null },
+      objectContext: { objectId, stateKey },
+      exploration: { params, ...(design ? { design } : {}) },
+      claimContext: { workerId: ctx.workerId },
+      logger: ctx.logger,
+      callR: ctx.callR,
+    });
+  } catch (error) {
+    if (error && error.rCode === 'R_PACKAGE_UNAVAILABLE') {
+      throw codedHandlerError('R_PACKAGE_UNAVAILABLE', SAFE_HANDLER_DOMAIN_MESSAGES.R_PACKAGE_UNAVAILABLE);
+    }
+    throw error;
+  }
   if (descriptor.figureBundle) {
     const fs = require('node:fs');
     const crypto = require('node:crypto');

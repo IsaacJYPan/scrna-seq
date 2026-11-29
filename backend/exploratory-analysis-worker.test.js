@@ -221,4 +221,24 @@ describe.skipIf(!CONFIGURED)('explore.summarize.v1 worker contract', () => {
     expect(JSON.stringify(db.toPublicJobArtifact(artifacts[0])))
       .not.toMatch(/checkpoint\.rds|runtime-0001|user-[0-9]+:obj-|storageUri/i);
   });
+
+  it('reports a missing R package with a fixed operator message', async () => {
+    const { user, project, object } = await seedCheckpoint();
+    const job = await db.createProjectJob(user.id, project.id, {
+      jobType: 'explore.summarize.v1',
+      analysisObjectId: object.id,
+      parameters: { recipe: 'feature_by_group', features: ['CD3D', 'MS4A1'] },
+    });
+    const result = await runOnce(async (request) => {
+      if (request.path === '/object/checkpoint-load') return { status: 200, body: hydrationBody() };
+      if (request.path === '/object/explore-summary') {
+        return { status: 400, body: { error: 'exploratory analysis failed', code: 'R_PACKAGE_UNAVAILABLE' } };
+      }
+      return { status: 404, body: {} };
+    });
+    expect(result.status).toBe('failed');
+    const stored = await db.getProjectJob(user.id, project.id, job.id);
+    expect(JSON.stringify(stored.error)).toContain('not installed in the analysis runtime');
+    expect(await db.getJobArtifactsByJobId(job.id)).toHaveLength(0);
+  });
 });

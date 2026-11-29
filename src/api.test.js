@@ -933,3 +933,13 @@ describe('API Client (electronAPI)', () => {
     });
   });
 });
+
+describe('buildSeuratPipelineJobPayload stage controls', () => {
+  it('keeps stopAfter and minCountsFilter so a QC preview stops after QC', () => {
+    const payload = buildSeuratPipelineJobPayload({
+      datasetId: 'ds_abc123',
+      params: { stopAfter: 'qc', applyQcFilter: false, minCountsFilter: 500 },
+    });
+    expect(payload.parameters).toEqual({ stopAfter: 'qc', applyQcFilter: false, minCountsFilter: 500 });
+  });
+});

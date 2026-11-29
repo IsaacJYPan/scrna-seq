@@ -325,6 +325,10 @@ describe.skipIf(!CONFIGURED)('revocation, dispatch recheck, and cancellation', (
     await api(server, `${ctx.base}/workflow-approvals/${ctx.approval.id}/revoke`, { method: 'POST', token: ctx.sponsor.token, body: {} });
     expect((await submit(ctx, planned, 'run-req-0001')).data.code).toBe('RELEASE_NOT_APPROVED');
     expect((await agent(ctx, '/workflows')).data.releases).toEqual([]);
+    expect((await agent(ctx, '/workflows')).data.note).toMatch(/No workflow release is approved/);
+    // The agent can tell the study cannot run before it tries to plan.
+    const [study] = (await agent(ctx, '/studies')).data.studies;
+    expect(study).toMatchObject({ runnable: false, notRunnableReason: expect.stringMatching(/no longer approved/) });
     // The sponsor's activity log shows the refused attempt, not only successes.
     const { rows } = await db.query(
       "SELECT action, decision, reason_code FROM automation_audit_events WHERE actor_kind = 'agent' AND action LIKE 'refused.%'");

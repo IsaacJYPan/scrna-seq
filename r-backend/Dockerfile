@@ -49,8 +49,10 @@ RUN install-r-packages RcppEigen \
 # Install CRAN dependencies. hdf5r is REQUIRED for Read10X_h5 (the tenx_h5 Seurat
 # pipeline input): it is only a Seurat *Suggests*, so it must be installed explicitly
 # or the seurat.pipeline.v1 endpoint fails. libhdf5-dev (above) provides its system lib.
+# svglite is how ggsave writes the SVG view of every standard figure; it is only
+# a ggplot2 Suggests, so without it each figure recipe fails at export.
 RUN install-r-packages seurat-cran-dependencies \
-    -e "install.packages(c('plumber', 'jsonlite', 'digest', 'Seurat', 'hdf5r', 'ggplot2', 'base64enc'), repos='https://cloud.r-project.org/')"
+    -e "install.packages(c('plumber', 'jsonlite', 'digest', 'Seurat', 'hdf5r', 'ggplot2', 'base64enc', 'svglite'), repos='https://cloud.r-project.org/')"
 
 # Install Bioconductor dependencies pinned to the R 4.5-compatible release.
 # Ranked pathway enrichment is a production worker operation, so its local GO
@@ -85,7 +87,7 @@ RUN install-r-packages cellchat-v2.1.2 \
 # install.packages() reports individual source-package failures as warnings and
 # can otherwise leave a successfully built but unusable image. Fail the image
 # build unless every runtime dependency is actually loadable.
-RUN Rscript -e "required <- c('plumber', 'jsonlite', 'digest', 'Seurat', 'hdf5r', 'ggplot2', 'base64enc', 'ComplexHeatmap', 'BiocGenerics', 'BiocNeighbors', 'clusterProfiler', 'fgsea', 'AnnotationDbi', 'org.Hs.eg.db', 'org.Mm.eg.db', 'GO.db', 'edgeR', 'limma', 'NMF', 'presto', 'CellChat'); missing <- required[!vapply(required, requireNamespace, logical(1), quietly=TRUE)]; if (length(missing)) stop('Missing required R packages: ', paste(missing, collapse=', ')); if (!identical(as.character(utils::packageVersion('CellChat')), '2.1.2')) stop('Unexpected CellChat version: ', as.character(utils::packageVersion('CellChat')))"
+RUN Rscript -e "required <- c('plumber', 'jsonlite', 'digest', 'Seurat', 'hdf5r', 'ggplot2', 'base64enc', 'svglite', 'ComplexHeatmap', 'BiocGenerics', 'BiocNeighbors', 'clusterProfiler', 'fgsea', 'AnnotationDbi', 'org.Hs.eg.db', 'org.Mm.eg.db', 'GO.db', 'edgeR', 'limma', 'NMF', 'presto', 'CellChat'); missing <- required[!vapply(required, requireNamespace, logical(1), quietly=TRUE)]; if (length(missing)) stop('Missing required R packages: ', paste(missing, collapse=', ')); if (!identical(as.character(utils::packageVersion('CellChat')), '2.1.2')) stop('Unexpected CellChat version: ', as.character(utils::packageVersion('CellChat')))"
 
 # Trusted method library (trusted-methods/catalog.json, "packages" fields).
 # Off by default until each addition is image-tested; methods whose package is

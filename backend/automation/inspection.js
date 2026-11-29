@@ -145,8 +145,17 @@ function createRunInspection({ db, admission }) {
     if (actor.delegation.disclosureProfile !== 'labels')
       throw codedError('DISCLOSURE_DENIED', 'Scientific inspection requires the labels disclosure profile.', 403);
     const run = await admission.getRunForAgent(actor, runId);
-    if (run.state !== 'candidate_ready')
-      throw codedError('RESULT_NOT_READY', 'Only completed, non-quarantined candidates can be inspected.', 409);
+    if (run.state !== 'candidate_ready') {
+      const why = {
+        queued: 'This run is still queued; inspect it once it completes.',
+        running: 'This run is still running; inspect it once it completes.',
+        cancel_requested: 'This run is being canceled and has no result to inspect.',
+        canceled: 'This run was canceled and has no result to inspect.',
+        quarantined: 'This run finished without a usable result (quarantined), so there is nothing to inspect.',
+        failed: `This run failed and has no result to inspect. ${run.failure ? run.failure.message : ''}`.trim(),
+      }[run.state] || 'Only completed, non-quarantined candidates can be inspected.';
+      throw codedError('RESULT_NOT_READY', why, 409);
+    }
     return run;
   }
   async function inspect(actor, runId) {

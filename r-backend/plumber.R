@@ -1666,6 +1666,9 @@ function(req, res) {
   }, error = function(e) {
     res$status <- 400
     message(sprintf("[object/explore-summary] analysis error: %s", conditionMessage(e)))
+    if (grepl("there is no package called", conditionMessage(e), fixed = TRUE)) {
+      return(list(error = "exploratory analysis failed", code = "R_PACKAGE_UNAVAILABLE"))
+    }
     list(error = "exploratory analysis failed")
   })
 }

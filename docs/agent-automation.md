@@ -670,11 +670,19 @@ id, digest and choices with the `runs submit` command to run next.
    Then `runs artifact` reads a marker table page (`--group <cluster>`) or saves
    a figure (`--format png --out file.png`); the MCP tool `preview_artifact`
    returns the PNG as image content for multimodal agents.
-4. Each admitted run reserves its worst-case CPU time (CPUs x maximum wall
+4. A study pins one exact release. When the workflow code or runtime changes,
+   releases are superseded and need approval again, and `studies list` marks
+   affected studies `runnable: false` with a reason. The sponsor uses
+   *Recreate on current release* on the study to carry its inputs, choices and
+   limits over to the newly approved release.
+5. Each admitted run reserves its worst-case CPU time (CPUs x maximum wall
    time, for example 1 CPU-hour for a clustering run) against the delegation's
    budget. `context` reports `budget.remainingCpuSeconds`, and the sponsor sees
    the reserved total on the agent's card, so a run that would not fit can be
    planned around before it is refused with `BUDGET_EXCEEDED`.
+   The reservation stays counted when a run fails or is canceled, so a
+   failed retry costs as much budget as a successful one; read
+   `failure.message` before retrying.
 
 JSON goes to stdout and diagnostics to stderr. Exit codes: `0` ok, `2` usage,
 `3` credential, `4` denied, `5` not found, `6` conflict or limit,

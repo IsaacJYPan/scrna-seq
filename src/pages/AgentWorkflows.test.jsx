@@ -276,6 +276,23 @@ describe('AgentWorkflows', () => {
     expect(screen.queryByText('Another agent.')).not.toBeInTheDocument();
   });
 
+  it('recreates a stale study on the current release with the same settings and closes the old one', async () => {
+    window.electronAPI.closeStudy = vi.fn(async () => ({}));
+    window.electronAPI.listWorkflowReleases = vi.fn(async () => ({ canApprove: true, releases: [{ ...release, approval: { id: 'wfa_1' } }] }));
+    window.electronAPI.listStudies = vi.fn(async () => ({ studies: [{
+      id: 'study_old', name: 'Sweep', releaseId: 'rel_old', releaseKey: 'seurat-qc-cluster', runnable: false, status: 'open',
+      inputs: [{ datasetId: 'ds_1', analysisObjectId: 'ao_in' }], variations: { clusterResolution: [0.4, 0.8] },
+      fixedParameters: { maxPercentMt: 20 }, maxTrials: 3, maxCpuSeconds: 10800,
+    }] }));
+    render(<AgentWorkflows projectId="proj_1" role="owner" />);
+    fireEvent.click(await screen.findByRole('button', { name: 'Recreate on current release' }));
+    await waitFor(() => expect(window.electronAPI.closeStudy).toHaveBeenCalledWith('proj_1', 'study_old'));
+    expect(window.electronAPI.createStudy).toHaveBeenCalledWith('proj_1', {
+      name: 'Sweep', releaseId: 'rel_1', maxTrials: 3, datasetIds: ['ds_1'],
+      variations: { clusterResolution: [0.4, 0.8] }, fixedParameters: { maxPercentMt: 20 },
+    });
+  });
+
   it('warns that an open study cannot run once its release is no longer approved', async () => {
     window.electronAPI.listStudies = vi.fn(async () => ({ studies: [
       { id: 'study_old', name: 'Old sweep', releaseId: 'rel_superseded', status: 'open', variations: {}, maxTrials: 3, maxCpuSeconds: 10800 },

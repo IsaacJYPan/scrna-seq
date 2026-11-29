@@ -21,6 +21,22 @@ export function studyNotes(cells, studyRuns) {
 }
 
 const RUN_POLL_MS = 10000;
+
+// The same study on the current release of its workflow: same inputs, choices,
+// fixed settings, limits and rule. Used after an update supersedes releases.
+export function recreateStudyBody(study, currentRelease) {
+  const body = { name: study.name, releaseId: currentRelease.id, maxTrials: study.maxTrials };
+  if (study.objective) body.objective = study.objective;
+  const input = study.inputs?.[0] || {};
+  if (study.sourceStudyId) body.sourceStudyId = study.sourceStudyId;
+  else if (input.sourceJobId && input.analysisObjectId) body.sourceAnalysisObjectId = input.analysisObjectId;
+  else body.datasetIds = (study.inputs || []).map((i) => i.datasetId).filter(Boolean);
+  if (Object.keys(study.variations || {}).length) body.variations = study.variations;
+  if (Object.keys(study.fixedParameters || {}).length) body.fixedParameters = study.fixedParameters;
+  if (study.selectionRule) body.selectionRule = study.selectionRule;
+  if (study.executionTarget === 'slurm') body.executionTarget = 'slurm';
+  return body;
+}
 // Where a trial's result is worth looking at first: a clustering opens on its
 // UMAP, a QC-only run on Quality control; anything else on Projects.
 const CLUSTERING_RELEASES = new Set(['seurat-qc-cluster', 'seurat-multisample', 'spatial-seurat']);
@@ -483,11 +499,27 @@ export default function AgentWorkflows({ projectId, role, onChanged, onOpenResul
               <p className="font-bold text-text">{s.name} <span className="ml-1 text-xs text-textMuted">{s.status}</span></p>
               {s.status === 'open' && canWrite && <button type="button" disabled={Boolean(busy)} onClick={() => act(`close:${s.id}`, () => api.closeStudy(projectId, s.id))} className="btn btn-secondary text-sm">Close study</button>}
             </div>
-            {s.status === 'open' && !approved.some((r) => r.id === s.releaseId) && (
-              <p role="status" className="mt-2 rounded border border-amber-500/30 bg-amber-500/10 px-3 py-2 text-xs text-amber-900 dark:text-amber-200">
-                This study&apos;s workflow release is no longer approved (the workflow or its runtime changed), so agents cannot plan runs in it. Close it and create a new study on the current release.
-              </p>
-            )}
+            {s.status === 'open' && (s.runnable === false || (s.runnable === undefined && !approved.some((r) => r.id === s.releaseId))) && (() => {
+              const current = approved.find((r) => r.key === (s.releaseKey || releaseKey(s.releaseId)));
+              return (
+                <div role="status" className="mt-2 flex flex-wrap items-center justify-between gap-2 rounded border border-amber-500/30 bg-amber-500/10 px-3 py-2 text-xs text-amber-900 dark:text-amber-200">
+                  <span>
+                    This study&apos;s workflow release is no longer approved (the workflow or its runtime changed), so agents cannot plan runs in it.
+                    {s.acceptedRunId ? ' Its accepted result stays usable for follow-on studies; close it if you are done, or recreate it to run more trials.' : ''}
+                    {!s.acceptedRunId && (current ? ' Recreate it on the current, approved release with the same settings.' : ' Approve the current release above, then recreate the study.')}
+                  </span>
+                  {current && canWrite && (
+                    <button type="button" disabled={Boolean(busy)} className="btn btn-secondary text-xs"
+                      onClick={() => act(`recreate:${s.id}`, async () => {
+                        await api.createStudy(projectId, recreateStudyBody(s, current));
+                        await api.closeStudy(projectId, s.id);
+                      })}>
+                      Recreate on current release
+                    </button>
+                  )}
+                </div>
+              );
+            })()}
             <p className="mt-1 text-xs text-textMuted">Varies: {Object.entries(s.variations).map(([k, v]) => `${paramLabel(k, releases.find((r) => r.id === s.releaseId)?.parameterSchema?.[k])} ∈ {${v.join(', ')}}`).join('; ') || 'nothing'}{Object.keys(s.fixedParameters || {}).length > 0 ? ` · Fixed: ${Object.entries(s.fixedParameters).filter(([, v]) => !Array.isArray(v)).map(([k, v]) => `${paramLabel(k)} ${v}`).join(', ')}` : ''} · Max {s.maxTrials} trials · {Math.round(s.maxCpuSeconds / 3600)} CPU-hours · Runs on {s.executionTarget === 'slurm' ? 'Slurm' : 'this installation'}{s.sourceStudyId ? ` · Builds on ${studyName(s.sourceStudyId)}` : s.inputs?.[0]?.sourceJobId ? ' · Builds on your saved result' : ''}</p>
           </article>
         ))}

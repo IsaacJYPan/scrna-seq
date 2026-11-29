@@ -44,6 +44,10 @@ function scalar(value) {
   return value === null || ['string', 'number', 'boolean'].includes(typeof value);
 }
 
+const RELEASE_JOIN = `LEFT JOIN workflow_releases wr ON wr.id = se.release_id
+  LEFT JOIN workflow_approvals wa ON wa.id = se.approval_id AND wa.revoked_at IS NULL`;
+const RELEASE_STATE = `wr.release_key, (wr.status = 'current' AND wa.id IS NOT NULL) AS release_runnable`;
+
 function publicStudy(row, trials = null) {
   return {
     id: row.id,
@@ -64,6 +68,14 @@ function publicStudy(row, trials = null) {
     // Kept when the release is later superseded, so follow-on studies can
     // still find the accepted result of an older study.
     releaseKey: row.release_key || null,
+    // Whether runs can be planned in it now: its exact release must still be
+    // current and approved. A code or runtime update supersedes releases.
+    ...(row.release_runnable == null ? {} : {
+      runnable: row.release_runnable === true,
+      ...(row.release_runnable === true ? {} : {
+        notRunnableReason: 'The release this study pins is no longer approved (the workflow or its runtime changed). Your sponsor can recreate the study on the current release.',
+      }),
+    }),
     selectionRule: row.selection_rule_json || null,
     status: row.status,
     closedAt: row.closed_at,
@@ -444,7 +456,7 @@ function createStudyService({ db, withTransaction, approvals }) {
     requireHuman(actor);
     await db.requireProjectRole(actor.userId, projectId, READ_ROLES);
     const { rows } = await db.query(
-      `SELECT se.*, wr.release_key FROM study_envelopes se LEFT JOIN workflow_releases wr ON wr.id = se.release_id
+      `SELECT se.*, ${RELEASE_STATE} FROM study_envelopes se ${RELEASE_JOIN}
         WHERE se.project_id = $1 ORDER BY se.created_at DESC, se.id DESC LIMIT 100`, [String(projectId)]);
     return { schema: 'cairn.studies.v1', studies: rows.map((row) => publicStudy(row)), ownResults: await ownResults(actor, projectId) };
   }
@@ -479,8 +491,9 @@ function createStudyService({ db, withTransaction, approvals }) {
   // Agents see only open studies their sponsor created in the delegated project.
   async function listForAgent(actor) {
     const { rows } = await db.query(
-      `SELECT * FROM study_envelopes WHERE project_id = $1 AND created_by_user_id = $2 AND status = 'open'
-        ORDER BY created_at DESC LIMIT 100`,
+      `SELECT se.*, ${RELEASE_STATE} FROM study_envelopes se ${RELEASE_JOIN}
+        WHERE se.project_id = $1 AND se.created_by_user_id = $2 AND se.status = 'open'
+        ORDER BY se.created_at DESC LIMIT 100`,
       [actor.delegation.projectId, actor.sponsorUserId]
     );
     return rows.map((row) => publicStudy(row));
@@ -489,7 +502,8 @@ function createStudyService({ db, withTransaction, approvals }) {
   async function getForAgent(actor, studyId) {
     if (!STUDY_ID.test(String(studyId))) throw codedError('NOT_FOUND', 'Study not found.', 404);
     const { rows } = await db.query(
-      'SELECT * FROM study_envelopes WHERE id = $1 AND project_id = $2 AND created_by_user_id = $3',
+      `SELECT se.*, ${RELEASE_STATE} FROM study_envelopes se ${RELEASE_JOIN}
+        WHERE se.id = $1 AND se.project_id = $2 AND se.created_by_user_id = $3`,
       [studyId, actor.delegation.projectId, actor.sponsorUserId]
     );
     if (!rows[0]) throw codedError('NOT_FOUND', 'Study not found.', 404);

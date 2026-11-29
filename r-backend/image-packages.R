@@ -2,7 +2,7 @@
 args <- commandArgs(trailingOnly=TRUE)
 action <- args[[1]]
 profile <- if (length(args) > 1) args[[2]] else "demo"
-roots <- c("plumber", "jsonlite", "digest", "Seurat", "dplyr", "Matrix", "ggplot2", "base64enc",
+roots <- c("plumber", "jsonlite", "digest", "Seurat", "dplyr", "Matrix", "ggplot2", "base64enc", "svglite",
            "clusterProfiler", "fgsea", "AnnotationDbi", "org.Hs.eg.db", "org.Mm.eg.db", "GO.db",
            "CellChat", "NMF", "presto", "ComplexHeatmap", "BiocGenerics", "BiocNeighbors", "edgeR", "limma")
 if (identical(profile, "private")) roots <- c(roots, "hdf5r")
