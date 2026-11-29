@@ -233,7 +233,11 @@ function createAdmissionService({ db, withTransaction, approvals }) {
       }
     }
     for (const [key, allowed] of Object.entries(variations)) {
-      const value = Object.prototype.hasOwnProperty.call(choices, key) ? choices[key] : allowed[0];
+      const chosen = Object.prototype.hasOwnProperty.call(choices, key);
+      // A gene panel the agent may choose is optional: leaving it out keeps the
+      // release default (top variable genes) rather than sending '*'.
+      if (!chosen && allowed.includes('*') && schema[key]?.type === 'geneList') continue;
+      const value = chosen ? choices[key] : allowed[0];
       // Defense in depth: a design parameter is never varied, even if a study
       // row says otherwise. Only display gene panels accept free text.
       if (schema[key]?.role === 'design') {

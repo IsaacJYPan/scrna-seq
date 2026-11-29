@@ -752,6 +752,14 @@ describe.skipIf(!CONFIGURED)('trusted method follow-on studies', () => {
     const panel = await create({ name: 'Gene panel', releaseId: workbench.id, sourceStudyId: ctx.study.id,
       fixedParameters: { recipe: 'study_expression' }, variations: { featureNames: ['*'] } });
     expect(panel.status, JSON.stringify(panel.data)).toBe(201);
+    // Leaving the panel out keeps the release default instead of failing on '*'.
+    const panelStudy = { ...ctx, study: panel.data };
+    const withoutGenes = await plan(panelStudy, {});
+    expect(withoutGenes.status, JSON.stringify(withoutGenes.data)).toBe(201);
+    expect(withoutGenes.data.plan.parameters).not.toHaveProperty('featureNames');
+    const withGenes = await plan(panelStudy, { featureNames: 'Atp4a,Muc6' });
+    expect(withGenes.status, JSON.stringify(withGenes.data)).toBe(201);
+    expect(withGenes.data.plan.parameters.featureNames).toBe('Atp4a,Muc6');
   });
 
   it('fixes design choices, runs the pinned method, records a loadable result, and chains', async () => {

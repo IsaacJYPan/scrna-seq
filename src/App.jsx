@@ -1336,7 +1336,7 @@ export default function App() {
         if (/^ao_/.test(objectId) && projectId && api.createProjectJob && api.getProjectJob && !liveReopenTriedRef.current.has(objectId)) {
           liveReopenTriedRef.current.add(objectId);
           setLiveReopening(true);
-          setLiveRecoveryNotice('The analysis server restarted. Reopening your saved version…');
+          setLiveRecoveryNotice('Loading this saved version into your live session…');
           reopenSavedVersion(api, projectId, objectId).then((ok) => {
             setLiveReopening(false);
             if (ok) {

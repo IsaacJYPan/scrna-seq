@@ -9,6 +9,7 @@ const TOKEN = `tro_agent_${'B'.repeat(43)}`;
 const catalog = [
   { name: 'metadata.read', availability: 'delegable', sponsorRoles: ['owner', 'admin', 'analyst', 'viewer'] },
   { name: 'proposal.create', availability: 'delegable', sponsorRoles: ['owner', 'admin', 'analyst'] },
+  { name: 'results.inspect', availability: 'delegable', sponsorRoles: ['owner', 'admin', 'analyst'] },
   { name: 'workflow.executeApproved', availability: 'planned' },
   { name: 'workflow.approve', availability: 'human-only' },
 ];
@@ -88,6 +89,29 @@ describe('AgentAccess', () => {
     expect(container.querySelector('img')).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: 'Note for later' }));
     await waitFor(() => expect(window.electronAPI.reviewAgentProposal).toHaveBeenCalledWith('proj_1', 'prop_1', 'noted', ''));
+  });
+
+  it('gives an inspecting agent the visibility inspection needs, and warns if it is taken away', async () => {
+    render(<AgentAccess currentWs={workspace} userId={7} />);
+    await screen.findByText('QC helper', { selector: 'p' });
+    const visibility = screen.getByLabelText('Visible to the agent');
+    expect(visibility.value).toBe('identifiers');
+    fireEvent.click(screen.getByRole('checkbox', { name: /inspect result tables/i }));
+    expect(visibility.value).toBe('labels');
+    fireEvent.change(visibility, { target: { value: 'identifiers' } });
+    expect(screen.getByRole('alert')).toHaveTextContent(/refused when it inspects results/);
+  });
+
+  it('asks before revoking an agent', async () => {
+    const confirm = vi.spyOn(window, 'confirm').mockReturnValueOnce(false).mockReturnValueOnce(true);
+    render(<AgentAccess currentWs={workspace} userId={7} />);
+    await screen.findByText('QC helper', { selector: 'p' });
+    const revoke = screen.getByRole('button', { name: /^revoke$/i });
+    fireEvent.click(revoke);
+    expect(window.electronAPI.revokeAgentDelegation).not.toHaveBeenCalled();
+    fireEvent.click(revoke);
+    await waitFor(() => expect(window.electronAPI.revokeAgentDelegation).toHaveBeenCalledWith('proj_1', 'dlg_1'));
+    expect(confirm.mock.calls[0][0]).toMatch(/Revoke QC helper\?.*cannot be undone/);
   });
 
   it('exposes the personal kill switch and hides the project-wide one from non-managers', async () => {

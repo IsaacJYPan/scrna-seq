@@ -3,12 +3,10 @@ import { CheckCircle2, Loader2, ShieldCheck } from 'lucide-react';
 import { publicErrorMessage } from '../publicError';
 import AgentRunNotebook from '../components/AgentRunNotebook';
 import ExactDetails from '../components/ExactDetails';
-import ReactMarkdown from 'react-markdown';
-import remarkGfm from 'remark-gfm';
+import AgentMarkdown from '../components/AgentMarkdown';
 import { SEURAT_PARAMETER_LABELS } from '../components/SeuratPipelineSettings';
+import { apiUrl } from '../api';
 
-const NOTE_PLUGINS = [remarkGfm];
-const safeNoteUrl = (url) => (/^(https?:|mailto:|#)/i.test(String(url || '')) ? url : '');
 
 // Notes the agents running a study wrote after its first trial: their
 // reasoning and recommendation, shown beside the trials they judged.
@@ -21,6 +19,15 @@ export function studyNotes(cells, studyRuns) {
 }
 
 const RUN_POLL_MS = 10000;
+// Agents start runs from outside this page; check for new ones while a study is open.
+const OPEN_STUDY_POLL_MS = 30000;
+
+export function runningFor(startedAt, now = Date.now()) {
+  const started = Date.parse(startedAt || '');
+  if (!Number.isFinite(started)) return '';
+  const minutes = Math.max(0, Math.floor((now - started) / 60000));
+  return minutes < 1 ? 'under a minute' : minutes < 60 ? `${minutes} min` : `${Math.floor(minutes / 60)} h ${minutes % 60} min`;
+}
 
 // The same study on the current release of its workflow: same inputs, choices,
 // fixed settings, limits and rule. Used after an update supersedes releases.
@@ -46,6 +53,14 @@ export function resultView(run) {
   return stage === 'qc' ? 'qc' : stage === 'normalize' || stage === 'pca' ? 'pca' : 'umap';
 }
 const OTHER_PARAMETER_LABELS = { recipe: 'Figure', featureNames: 'Genes' };
+// Readable names for enum choices a person ticks; unknown values show as-is.
+const ENUM_LABELS = {
+  recipe: {
+    figure_umap: 'UMAP', figure_dot: 'Dot plot', figure_feature: 'Feature plot', figure_heatmap: 'Heatmap',
+    figure_qc: 'QC violins', figure_pca: 'PCA elbow',
+  },
+};
+const enumLabel = (param, value) => ENUM_LABELS[param]?.[value] || String(value);
 // Gene lists are typed as 'CD3E, MS4A1' or one per line; the API takes 'CD3E,MS4A1'.
 export const normalizeGeneList = (text) => String(text || '').split(/[\s,;]+/).map((g) => g.trim()).filter(Boolean).join(',');
 const paramLabel = (name, spec) => spec?.label || SEURAT_PARAMETER_LABELS[name] || OTHER_PARAMETER_LABELS[name] || name;
@@ -70,7 +85,7 @@ const METRIC_LABELS = {
   resolution: 'Resolution', used_seed: 'Seed', normalization_method: 'Normalization',
 };
 // Summary fields that only repeat a parameter the trial chose.
-const SUMMARY_ECHOES = { resolution: 'clusterResolution' };
+const SUMMARY_ECHOES = { resolution: 'clusterResolution', recipe: 'recipe' };
 const METRIC_ORDER = ['nCells', 'n_cells', 'cells', 'nFeatures', 'n_features', 'nClusters', 'n_clusters', 'clusters', 'nGroups', 'nMarkersTotal'];
 // Summary fields a selection rule can rank by, per workflow job type.
 // Mirrors the server's selection: best finished trial by the study's rule, earliest on ties.
@@ -144,6 +159,7 @@ export default function AgentWorkflows({ projectId, role, onChanged, onOpenResul
   const [form, setForm] = useState({ name: '', releaseId: '', datasetIds: [], sourceStudyId: '', param: '', values: '', fixed: {}, genes: {}, sheet: {}, maxTrials: 4, executionTarget: 'local', ruleMetric: '', ruleGoal: 'max' });
   const [slurm, setSlurm] = useState(null);
   const [steps, setSteps] = useState({});
+  const [openFigure, setOpenFigure] = useState(null);
   const toggleSteps = async (releaseId) => {
     if (steps[releaseId]) { setSteps(({ [releaseId]: _gone, ...rest }) => rest); return; }
     try {
@@ -186,11 +202,12 @@ export default function AgentWorkflows({ projectId, role, onChanged, onOpenResul
   // Agents submit runs from outside this page; keep their progress current
   // while any run is still on its way.
   const inFlight = runs.some((r) => ['queued', 'running', 'cancel_requested'].includes(r.state));
+  const anyStudyOpen = studies.some((st) => st.status === 'open');
   useEffect(() => {
-    if (!inFlight) return undefined;
-    const timer = setInterval(load, RUN_POLL_MS);
+    if (!inFlight && !anyStudyOpen) return undefined;
+    const timer = setInterval(load, inFlight ? RUN_POLL_MS : OPEN_STUDY_POLL_MS);
     return () => clearInterval(timer);
-  }, [inFlight, load]);
+  }, [inFlight, anyStudyOpen, load]);
 
   const act = async (key, action) => {
     setBusy(key);
@@ -233,6 +250,7 @@ export default function AgentWorkflows({ projectId, role, onChanged, onOpenResul
   const designParams = schemaEntries.filter(([, spec]) => spec.role === 'design');
   const tunableParams = schemaEntries.filter(([, spec]) => spec.role !== 'design');
   // Gene panels are set with their own control: a fixed list, or the agent's choice.
+  const paramSpec = form.param ? selected?.parameterSchema?.[form.param] : null;
   const geneParams = tunableParams.filter(([, spec]) => spec.type === 'geneList');
   const variableParams = tunableParams.filter(([, spec]) => spec.type !== 'geneList').map(([name]) => name);
   // Settings the person may pin for every trial instead of the release
@@ -284,7 +302,7 @@ export default function AgentWorkflows({ projectId, role, onChanged, onOpenResul
     if (Object.keys(fixed).length) body.fixedParameters = fixed;
     act('study', async () => {
       await api.createStudy(projectId, body);
-      setForm((f) => ({ ...f, name: '', values: '', fixed: {}, genes: {}, sheet: {}, datasetIds: [], sourceStudyId: '' }));
+      setForm((f) => ({ ...f, name: '', param: '', values: '', fixed: {}, genes: {}, sheet: {}, datasetIds: [], sourceStudyId: '', maxTrials: 4 }));
     });
   };
 
@@ -438,14 +456,35 @@ export default function AgentWorkflows({ projectId, role, onChanged, onOpenResul
           )}
           <div className="grid grid-cols-1 gap-3 md:grid-cols-3">
             <label className="space-y-1 text-xs font-bold text-textMuted">Parameter the agent may vary
-              <select value={form.param} onChange={(e) => setForm((f) => ({ ...f, param: e.target.value }))} className="w-full rounded border border-border bg-background px-3 py-2 text-sm font-normal text-text">
+              <select value={form.param} onChange={(e) => setForm((f) => ({ ...f, param: e.target.value, values: '' }))} className="w-full rounded border border-border bg-background px-3 py-2 text-sm font-normal text-text">
                 <option value="">None (every setting fixed)</option>
                 {variableParams.map((name) => <option key={name} value={name}>{paramLabel(name, selected?.parameterSchema?.[name])}</option>)}
               </select>
             </label>
-            <label className="space-y-1 text-xs font-bold text-textMuted">Allowed values (comma-separated)
-              <input value={form.values} disabled={!form.param} onChange={(e) => setForm((f) => ({ ...f, values: e.target.value }))} placeholder="0.5, 0.8, 1.2" className="w-full rounded border border-border bg-background px-3 py-2 text-sm font-normal text-text" />
-            </label>
+            {paramSpec?.type === 'enum' ? (
+              <fieldset className="space-y-1 text-xs font-bold text-textMuted">
+                <legend>Allowed values</legend>
+                <div className="flex flex-wrap gap-x-4 gap-y-1">
+                  {paramSpec.values.map((v) => {
+                    const chosen = parseValues(form.values, paramSpec).some((c) => String(c) === String(v));
+                    const toggle = () => setForm((f) => {
+                      const current = parseValues(f.values, paramSpec).map(String);
+                      const next = chosen ? current.filter((c) => c !== String(v)) : [...current, String(v)];
+                      return { ...f, values: paramSpec.values.map(String).filter((c) => next.includes(c)).join(', ') };
+                    });
+                    return (
+                      <label key={String(v)} className="flex items-center gap-1.5 text-sm font-normal text-text">
+                        <input type="checkbox" checked={chosen} onChange={toggle} />{enumLabel(form.param, v)}
+                      </label>
+                    );
+                  })}
+                </div>
+              </fieldset>
+            ) : (
+              <label className="space-y-1 text-xs font-bold text-textMuted">Allowed values (comma-separated)
+                <input value={form.values} disabled={!form.param} onChange={(e) => setForm((f) => ({ ...f, values: e.target.value }))} placeholder="0.5, 0.8, 1.2" className="w-full rounded border border-border bg-background px-3 py-2 text-sm font-normal text-text" />
+              </label>
+            )}
             {slurmAllowed && (
               <label className="space-y-1 text-xs font-bold text-textMuted">Runs on
                 <select value={form.executionTarget} onChange={(e) => setForm((f) => ({ ...f, executionTarget: e.target.value }))} className="w-full rounded border border-border bg-background px-3 py-2 text-sm font-normal text-text">
@@ -552,7 +591,7 @@ export default function AgentWorkflows({ projectId, role, onChanged, onOpenResul
                 </div>
               );
             })()}
-            <p className="mt-1 text-xs text-textMuted">Varies: {Object.entries(s.variations).map(([k, v]) => (v.length === 1 && v[0] === '*' ? `${paramLabel(k, releases.find((r) => r.id === s.releaseId)?.parameterSchema?.[k])}: agent's choice` : `${paramLabel(k, releases.find((r) => r.id === s.releaseId)?.parameterSchema?.[k])} ∈ {${v.join(', ')}}`)).join('; ') || 'nothing'}{Object.keys(s.fixedParameters || {}).length > 0 ? ` · Fixed: ${Object.entries(s.fixedParameters).filter(([, v]) => !Array.isArray(v)).map(([k, v]) => `${paramLabel(k)} ${v}`).join(', ')}` : ''} · Max {s.maxTrials} trials · {Math.round(s.maxCpuSeconds / 3600)} CPU-hours · Runs on {s.executionTarget === 'slurm' ? 'Slurm' : 'this installation'}{s.sourceStudyId ? ` · Builds on ${studyName(s.sourceStudyId)}` : s.inputs?.[0]?.sourceJobId ? ' · Builds on your saved result' : ''}</p>
+            <p className="mt-1 text-xs text-textMuted">Varies: {Object.entries(s.variations).map(([k, v]) => (v.length === 1 && v[0] === '*' ? `${paramLabel(k, releases.find((r) => r.id === s.releaseId)?.parameterSchema?.[k])}: agent's choice` : `${paramLabel(k, releases.find((r) => r.id === s.releaseId)?.parameterSchema?.[k])} ∈ {${v.map((x) => enumLabel(k, x)).join(', ')}}`)).join('; ') || 'nothing'}{Object.keys(s.fixedParameters || {}).length > 0 ? ` · Fixed: ${Object.entries(s.fixedParameters).filter(([, v]) => !Array.isArray(v)).map(([k, v]) => `${paramLabel(k)} ${v}`).join(', ')}` : ''} · Max {s.maxTrials} trials · {Math.round(s.maxCpuSeconds / 3600)} CPU-hours · Runs on {s.executionTarget === 'slurm' ? 'Slurm' : 'this installation'}{s.sourceStudyId ? ` · Builds on ${studyName(s.sourceStudyId)}` : s.inputs?.[0]?.sourceJobId ? ' · Builds on your saved result' : ''}</p>
           </article>
         ))}
       </div>
@@ -582,17 +621,23 @@ export default function AgentWorkflows({ projectId, role, onChanged, onOpenResul
                 </thead>
                 <tbody>
                   {studyRuns.map((r) => (
-                    <tr key={r.id} className={`border-t border-border ${r.acceptance === 'accepted' ? 'bg-success/5' : ''}`}>
+                    <React.Fragment key={r.id}>
+                    <tr className={`border-t border-border ${r.acceptance === 'accepted' ? 'bg-success/5' : ''}`}>
                       <td className="py-2 pr-3 font-bold text-text">{r.trialNumber}<span className="ml-1 font-normal text-textMuted">{r.executionTarget === 'slurm' ? 'Slurm' : 'local'}</span></td>
-                      {choiceKeys.map((k) => <td key={k} className="py-2 pr-3 text-text">{r.choices?.[k] === undefined ? 'default' : String(r.choices[k]).split(',').join(', ')}</td>)}
+                      {choiceKeys.map((k) => <td key={k} className="py-2 pr-3 text-text">{r.choices?.[k] === undefined ? 'default' : enumLabel(k, r.choices[k]).split(',').join(', ')}</td>)}
                       {metrics.map((k) => <td key={k} className="py-2 pr-3 text-text">{formatMetric(r.summary?.[k])}</td>)}
                       <td className="py-2 pr-3 text-textMuted">{r.agent.displayName}</td>
                       {/* Acceptance is the decision a reviewer cares about, so it replaces "candidate ready". */}
                       <td className="py-2 pr-3">{r.acceptance === 'accepted'
                         ? <span className="inline-flex items-center gap-1 rounded border border-success/30 bg-success/10 px-2 py-0.5 text-xs font-bold text-success"><CheckCircle2 size={12} /> Accepted</span>
-                        : <span className={`rounded border px-2 py-0.5 text-xs font-medium ${STATE_TONE[r.state] || STATE_TONE.queued}`}>{r.state.replace('_', ' ')}</span>}</td>
+                        : <span className={`whitespace-nowrap rounded border px-2 py-0.5 text-xs font-medium ${STATE_TONE[r.state] || STATE_TONE.queued}`}>{r.state.replace('_', ' ')}</span>}
+                        {r.state === 'running' && r.startedAt && <span className="ml-2 text-xs text-textMuted">for {runningFor(r.startedAt)}</span>}
+                        {r.state === 'failed' && r.failure?.message && <p className="mt-1 max-w-xs text-xs text-textMuted">{r.failure.message}</p>}</td>
                       <td className="space-x-2 whitespace-nowrap py-2 text-right">
                         {recommended === r.id && <span className="rounded border border-primary/30 bg-primary/10 px-2 py-0.5 text-xs font-medium text-primary">Best by rule</span>}
+                        {r.state === 'candidate_ready' && r.release?.key === 'standard-figures' && (
+                          <button type="button" aria-expanded={openFigure === r.id} onClick={() => setOpenFigure((id) => (id === r.id ? null : r.id))} className="btn btn-secondary text-xs">{openFigure === r.id ? 'Hide figure' : 'View figure'}</button>
+                        )}
                         {r.resultAnalysisObjectId && onOpenResult && (
                           <button type="button" onClick={() => onOpenResult(r.resultAnalysisObjectId, resultView(r))} className="btn btn-secondary text-xs">Open in workspace</button>
                         )}
@@ -601,6 +646,14 @@ export default function AgentWorkflows({ projectId, role, onChanged, onOpenResul
                         )}
                       </td>
                     </tr>
+                    {openFigure === r.id && (
+                      <tr>
+                        <td colSpan={99} className="pb-3">
+                          <img src={apiUrl(`/api/projects/${encodeURIComponent(projectId)}/agent-runs/${encodeURIComponent(r.id)}/figure.png`)} alt={`Figure from trial ${r.trialNumber}`} className="max-h-[520px] max-w-full rounded border border-border bg-white" />
+                        </td>
+                      </tr>
+                    )}
+                    </React.Fragment>
                   ))}
                 </tbody>
               </table>
@@ -614,7 +667,7 @@ export default function AgentWorkflows({ projectId, role, onChanged, onOpenResul
                       {notes.slice(-5).map((note) => (
                         <div key={note.id} className="text-xs text-text">
                           <p className="mb-1 text-textMuted">{note.agent?.displayName || 'Agent'} · {note.tabLabel || note.tab} · {new Date(note.createdAt).toLocaleString()} · AI-written</p>
-                          <div className="prose prose-sm max-w-none text-text"><ReactMarkdown skipHtml urlTransform={safeNoteUrl} remarkPlugins={NOTE_PLUGINS}>{note.markdown}</ReactMarkdown></div>
+                          <div className="prose prose-sm max-w-none text-text"><AgentMarkdown>{note.markdown}</AgentMarkdown></div>
                         </div>
                       ))}
                     </div>

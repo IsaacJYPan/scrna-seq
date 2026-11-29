@@ -10,6 +10,7 @@ const express = require('express');
 const { humanActorContext } = require('../actors/actorContext');
 const { READ_ROLES, MANAGE_ROLES } = require('../policy/agentCapabilities');
 const { listAutomationEvents } = require('./automationAudit');
+const { readRunFigurePngForHuman } = require('./inspection');
 
 function agentGovernanceRoutes({ db, delegations, proposals, approvals, studies, admission, targets, sandboxes, reports, notebook }) {
   const router = express.Router({ mergeParams: true });
@@ -102,6 +103,22 @@ function agentGovernanceRoutes({ db, delegations, proposals, approvals, studies,
   router.get('/agent-runs', route((req, actor) => admission.listRunsForHuman(actor, req.params.projectId, {
     studyId: typeof req.query.studyId === 'string' ? req.query.studyId : undefined,
   })));
+  // PNG preview of a figure run's result, for the run row and report review.
+  router.get('/agent-runs/:runId/figure.png', async (req, res) => {
+    res.setHeader('Cache-Control', 'private, no-store');
+    try {
+      const actor = humanActorContext(req.user, { authVia: req.authVia });
+      const png = await readRunFigurePngForHuman(db, actor, req.params.projectId, req.params.runId);
+      res.setHeader('Content-Type', 'image/png');
+      res.setHeader('X-Content-Type-Options', 'nosniff');
+      res.end(png);
+    } catch (error) {
+      const status = Number(error.status) || (error.code === 'NOT_FOUND' ? 404 : error.code === 'FORBIDDEN' ? 403 : 500);
+      res.status(status).json(status >= 500
+        ? { error: 'The figure is unavailable.', code: 'INTERNAL' }
+        : { error: error.message, code: error.code });
+    }
+  });
   router.post('/agent-runs/:runId/accept', route(
     (req, actor) => admission.acceptByHuman(actor, req.params.projectId, req.params.runId, req.body || {})));
 

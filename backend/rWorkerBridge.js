@@ -54,7 +54,10 @@ const {
 
 const DEFAULT_R_BRIDGE_TIMEOUT_MS = 10000;
 
-const MAX_R_BRIDGE_TIMEOUT_MS = 600000;
+// Hard ceiling for one R call. Agent runs ask for their release's maximum wall
+// time (up to two hours for multi-sample workflows); the worker keeps renewing
+// its lease while the call runs.
+const MAX_R_BRIDGE_TIMEOUT_MS = 2 * 60 * 60 * 1000;
 
 // Fixed R design body for a server-resolved condition contrast. Only trusted
 // project rows reach R; models with batch or covariate terms are refused here.

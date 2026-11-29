@@ -818,9 +818,13 @@ describe('summaryDisplayEntries', () => {
     expect(summaryDisplayEntries({
       completedStage: 'umap', diagnostics: { qc: { kept: 1 } }, nCells: 2638, reductions: ['pca', 'umap'], warnings: [{ a: 1 }],
     })).toEqual([
-      ['completedStage', 'Completed stage', 'umap'],
+      ['completedStage', 'Completed stage', 'UMAP'],
       ['nCells', 'Cells', '2,638'],
       ['reductions', 'Reductions', 'pca, umap'],
+    ]);
+    expect(summaryDisplayEntries({ completedStage: 'qc', percentMtAvailable: true })).toEqual([
+      ['completedStage', 'Completed stage', 'Quality control'],
+      ['percentMtAvailable', 'Mitochondrial genes found', 'Yes'],
     ]);
     expect(summaryDisplayEntries(null)).toEqual([]);
   });

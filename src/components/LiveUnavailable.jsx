@@ -14,7 +14,7 @@ export default function LiveUnavailable({ reopening = false, onOpenHistory }) {
         <h2 className="text-xl font-bold text-text mb-2">{reopening ? 'Reopening your saved version' : 'Saved version not open'}</h2>
         <p className="text-textMuted">
           {reopening
-            ? 'The analysis server restarted. This takes a moment; the step appears when it is ready.'
+            ? 'Loading it into your live session. This takes a moment; the step appears when it is ready.'
             : 'This step needs the saved version loaded in your live session. Open it from Runs & Results.'}
         </p>
         {!reopening && onOpenHistory && (

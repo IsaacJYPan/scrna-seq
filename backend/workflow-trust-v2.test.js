@@ -58,3 +58,23 @@ describe('agent scientific inspection boundaries',()=>{
    await expect(trust.verifyJobTrust({query:async()=>({rows:[]})},{id:'job_h'},async()=>({status:200}))).resolves.toBeUndefined();
  });
 });
+
+describe('figure preview for project members', () => {
+  const { readRunFigurePngForHuman } = require('./automation/inspection');
+  const member = { userId: 7 };
+  const fakeDb = (rows, role = true) => ({
+    requireProjectRole: async () => { if (!role) throw Object.assign(new Error('Forbidden'), { code: 'FORBIDDEN', status: 403 }); },
+    query: async () => ({ rows }),
+  });
+  it('requires read access to the project before touching any artifact', async () => {
+    const db = fakeDb([], false);
+    db.query = async () => { throw new Error('must not read'); };
+    await expect(readRunFigurePngForHuman(db, member, 'proj_1', `run_${'a'.repeat(24)}`)).rejects.toMatchObject({ code: 'FORBIDDEN' });
+  });
+  it('answers not found for malformed ids, runs without a figure, and non-figure bundles', async () => {
+    await expect(readRunFigurePngForHuman(fakeDb([]), member, 'proj_1', '../etc')).rejects.toMatchObject({ code: 'NOT_FOUND' });
+    await expect(readRunFigurePngForHuman(fakeDb([]), member, 'proj_1', `run_${'a'.repeat(24)}`)).rejects.toMatchObject({ code: 'NOT_FOUND' });
+    const notFigure = [{ metadata_json: JSON.stringify({ kind: 'exploration' }), size_bytes: 10 }];
+    await expect(readRunFigurePngForHuman(fakeDb(notFigure), member, 'proj_1', `run_${'a'.repeat(24)}`)).rejects.toMatchObject({ code: 'NOT_FOUND' });
+  });
+});

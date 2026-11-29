@@ -1,6 +1,5 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import ReactMarkdown from 'react-markdown';
-import remarkGfm from 'remark-gfm';
+import AgentMarkdown from '../components/AgentMarkdown';
 import { CheckCircle2, Download, FileText, Loader2, MessageSquare } from 'lucide-react';
 import { publicErrorMessage } from '../publicError';
 
@@ -9,29 +8,15 @@ import { publicErrorMessage } from '../publicError';
 // review. Only a person can finalize, and only when every section is approved.
 
 const NO_API = Object.freeze({});
+const REPORT_POLL_MS = 30000;
 const STATUS = {
   approved: { label: 'Approved', tone: 'border-success/30 bg-success/10 text-success' },
   changes_requested: { label: 'Changes requested', tone: 'border-warning/40 bg-warning/10 text-text' },
   awaiting_review: { label: 'Awaiting review', tone: 'border-border text-textMuted' },
 };
 
-// Report text comes from an agent: render Markdown without raw HTML, and only
-// allow links and images that stay inside this page.
-function safeUrl(url) {
-  return /^(https?:|mailto:|#)/i.test(String(url || '')) ? url : '';
-}
-
-// Agents write results as GitHub-style tables; render them (and other GFM
-// such as strikethrough and task lists) while still skipping raw HTML.
-const REMARK_PLUGINS = [remarkGfm];
-const MARKDOWN_COMPONENTS = {
-  table: ({ node: _node, ...props }) => <div className="my-3 overflow-x-auto"><table className="min-w-[320px] border-collapse text-left text-xs" {...props} /></div>,
-  th: ({ node: _node, ...props }) => <th className="border-b border-border px-2 py-1 font-semibold text-textMuted" {...props} />,
-  td: ({ node: _node, ...props }) => <td className="border-b border-border/60 px-2 py-1 tabular-nums text-text" {...props} />,
-};
-
 export function ReportBody({ text }) {
-  return <ReactMarkdown skipHtml urlTransform={safeUrl} remarkPlugins={REMARK_PLUGINS} components={MARKDOWN_COMPONENTS}>{text}</ReactMarkdown>;
+  return <AgentMarkdown>{text}</AgentMarkdown>;
 }
 
 function Section({ api, projectId, report, section, canWrite, busy, onReview }) {
@@ -129,6 +114,11 @@ export default function AgentReports({ projectId, role, refreshToken = 0 }) {
   }, [api, projectId]);
   // Refresh on the page reloads the list and the open report: agents revise sections from outside.
   useEffect(() => { load(); }, [load, refreshToken]);
+  // Agents draft reports from outside this page; pick new ones up while it is open.
+  useEffect(() => {
+    const timer = setInterval(load, REPORT_POLL_MS);
+    return () => clearInterval(timer);
+  }, [load]);
   useEffect(() => { loadReport(openId); }, [loadReport, openId, refreshToken]);
 
   const act = async (key, action) => {

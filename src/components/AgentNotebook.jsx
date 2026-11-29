@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import ReactMarkdown from 'react-markdown';
+import AgentMarkdown from './AgentMarkdown';
 import { Bot, Loader2, NotebookPen, RefreshCw, ShieldCheck, StickyNote, X } from 'lucide-react';
 import ExactDetails from './ExactDetails';
 import AgentRunNotebook from './AgentRunNotebook';
@@ -18,7 +18,6 @@ import { AGENT_NOTEBOOK_TABS, agentNotebookTabLabel } from '../../shared/agentNo
 
 const NO_API = {};
 const REFRESH_MS = 60000;
-const safeUrl = (url) => (/^(https?:|mailto:|#)/i.test(String(url || '')) ? url : '');
 
 // App tabs that show the cells of a notebook tab. Plot tabs read the
 // exploratory cells, where figure-making methods are filed.
@@ -39,7 +38,7 @@ const STATE_LABEL = {
 
 
 function Markdown({ children }) {
-  return <div className="prose prose-sm max-w-none text-text"><ReactMarkdown skipHtml urlTransform={safeUrl}>{children}</ReactMarkdown></div>;
+  return <div className="prose prose-sm max-w-none text-text"><AgentMarkdown>{children}</AgentMarkdown></div>;
 }
 
 function CellFrame({ index, kind, children, label }) {

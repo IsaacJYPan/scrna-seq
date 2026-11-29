@@ -7,7 +7,6 @@ import { publicErrorMessage } from '../publicError';
 import AgentWorkflows from './AgentWorkflows';
 import AgentSandboxes from './AgentSandboxes';
 import AgentReports from './AgentReports';
-import { APP_NAME } from '../brand';
 import ExactDetails from '../components/ExactDetails';
 import { PageTabs, TabPanel } from '../components/PageTabs';
 
@@ -48,6 +47,13 @@ function StatusBadge({ status }) {
     : 'border-border bg-surface text-textMuted';
   return <span className={`rounded border px-2 py-0.5 text-xs font-medium ${tone}`}>{status}</span>;
 }
+
+// Small amounts read as minutes so a few short runs do not show as "0 of 4".
+export const cpuUsed = (seconds) => {
+  const s = Number(seconds) || 0;
+  if (s > 0 && s < 360) return `${Math.max(1, Math.round(s / 60))} CPU-min`;
+  return `${Math.round(s / 360) / 10}`;
+};
 
 export default function AgentAccess(props) {
   const projectId = props.currentWs?.selectedProjectId || props.currentWs?.projects?.[0]?.id || null;
@@ -129,10 +135,17 @@ function AgentAccessProject({ currentWs, userId, projectId, refreshAnalysisObjec
   const catalog = (data?.catalog || []).filter(c => c.availability === 'delegable');
   const canManageProject = role === 'owner' || role === 'admin';
 
-  const toggleCapability = (name) => setForm(f => ({
-    ...f,
-    capabilities: f.capabilities.includes(name) ? f.capabilities.filter(c => c !== name) : [...f.capabilities, name],
-  }));
+  // Inspecting results shows cluster labels, gene names and figure captions, so it
+  // needs the names-and-filenames visibility; choosing it switches that on.
+  const toggleCapability = (name) => setForm(f => {
+    const adding = !f.capabilities.includes(name);
+    return {
+      ...f,
+      capabilities: adding ? [...f.capabilities, name] : f.capabilities.filter(c => c !== name),
+      disclosureProfile: adding && name === 'results.inspect' ? 'labels' : f.disclosureProfile,
+    };
+  });
+  const inspectWithoutLabels = form.capabilities.includes('results.inspect') && form.disclosureProfile !== 'labels';
 
   const create = async (event) => {
     event.preventDefault();
@@ -213,7 +226,7 @@ function AgentAccessProject({ currentWs, userId, projectId, refreshAnalysisObjec
           <div className="mt-2">
           <p>An agent acts with its own credential, never your session. Its authority is what you delegate, narrowed by your current project role and re-checked on every request.
             Agents can read bounded metadata, submit <span className="font-bold text-text">inert proposals</span>, and run <span className="font-bold text-text">approved workflows inside your studies</span>. If you allow it, they can also run their own R in sandboxes you set up; that code is flagged as AI-written and its outputs stay drafts until you review them. They cannot export data, approve workflows, or accept results.</p>
-          <p className="mt-2">Run the agent under a separate account or isolated runtime that cannot reach your browser, SSH keys, or password. If an agent can use your own login, {APP_NAME} cannot tell it apart from you.</p>
+          <p className="mt-2">Run the agent under a separate account or isolated runtime that cannot reach your browser, SSH keys, or password. If an agent can use your own login, its actions cannot be told apart from yours.</p>
           </div>
         </details>
 
@@ -285,8 +298,11 @@ function AgentAccessProject({ currentWs, userId, projectId, refreshAnalysisObjec
                 <select value={form.disclosureProfile} onChange={e => setForm(f => ({ ...f, disclosureProfile: e.target.value }))}
                   className="w-full rounded border border-border bg-background px-3 py-2 text-sm font-normal text-text">
                   <option value="identifiers">Identifiers and status only</option>
-                  <option value="labels">Also names and filenames</option>
+                  <option value="labels">Also names (needed to inspect results)</option>
                 </select>
+                {inspectWithoutLabels && (
+                  <span role="alert" className="block font-normal text-warning">The agent will be refused when it inspects results unless it can see names and filenames.</span>
+                )}
               </label>
               <label className="space-y-1 text-xs font-bold text-textMuted">Expires after
                 <select value={form.lifetimeSeconds} onChange={e => setForm(f => ({ ...f, lifetimeSeconds: Number(e.target.value) }))}
@@ -344,7 +360,7 @@ function AgentAccessProject({ currentWs, userId, projectId, refreshAnalysisObjec
                     </div>
                     <p className="text-textMuted">Sponsor: {d.sponsor.displayName}{Number(d.sponsor.userId) === Number(userId) ? ' (you)' : ''}{d.agent.clientLabel ? ` · Client: ${d.agent.clientLabel}` : ''}</p>
                     <p className="text-textMuted">Capabilities: {d.capabilities.join(', ')} · Visibility: {d.disclosureProfile}</p>
-                    <p className="text-textMuted">Limits: {d.policy.maxOpenProposals} open proposals · {d.policy.maxRequestsPerMinute} requests/min · {d.capabilities.includes('workflow.executeApproved') ? `${d.policy.maxOutstandingRuns ?? 0} active runs, ${d.usage ? `${Math.round(d.usage.reservedCpuSeconds / 360) / 10} of ` : ''}${Math.round((d.policy.maxReservedCpuSeconds ?? 0) / 360) / 10} CPU-hours ${d.usage ? 'used' : 'budget'}` : 'no runs'} · own code never</p>
+                    <p className="text-textMuted">Limits: {d.policy.maxOpenProposals} open proposals · {d.policy.maxRequestsPerMinute} requests/min · {d.capabilities.includes('workflow.executeApproved') ? `${d.policy.maxOutstandingRuns ?? 0} active runs, ${d.usage ? `${cpuUsed(d.usage.reservedCpuSeconds)} of ` : ''}${Math.round((d.policy.maxReservedCpuSeconds ?? 0) / 360) / 10} CPU-hours ${d.usage ? 'used' : 'budget'}` : 'no runs'} · own code never</p>
                     <p className="text-textMuted">Expires {formatDate(d.expiresAt)}{d.revokedAt ? ` · Revoked ${formatDate(d.revokedAt)} (${d.revocationReason})` : ''}</p>
                   </div>
                   {d.status === 'active' && (
@@ -352,7 +368,7 @@ function AgentAccessProject({ currentWs, userId, projectId, refreshAnalysisObjec
                       {Number(d.sponsor.userId) === Number(userId) && (
                         <button type="button" disabled={Boolean(busy)} onClick={() => issueCredential(d)} className="btn btn-secondary text-sm"><KeyRound size={16} /> New credential</button>
                       )}
-                      <button type="button" disabled={Boolean(busy)} onClick={() => mutateAndReload(`revoke:${d.id}`, () => api.revokeAgentDelegation(projectId, d.id))} className="btn btn-secondary text-sm text-danger">Revoke</button>
+                      <button type="button" disabled={Boolean(busy)} onClick={() => { if (window.confirm(`Revoke ${d.agent.displayName}? Its credentials stop working immediately and this cannot be undone.`)) mutateAndReload(`revoke:${d.id}`, () => api.revokeAgentDelegation(projectId, d.id)); }} className="btn btn-secondary text-sm text-danger">Revoke</button>
                     </div>
                   )}
                 </div>

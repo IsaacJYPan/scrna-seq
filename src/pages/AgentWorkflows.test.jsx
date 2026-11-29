@@ -1,7 +1,7 @@
 import React from 'react';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import AgentWorkflows from './AgentWorkflows';
+import AgentWorkflows, { runningFor } from './AgentWorkflows';
 
 const release = {
   id: 'rel_1', key: 'seurat-qc-cluster', version: '1', title: 'Seurat QC', jobType: 'seurat.pipeline.v1', digest: 'a'.repeat(64),
@@ -110,6 +110,51 @@ describe('AgentWorkflows', () => {
     fireEvent.click(screen.getByRole('button', { name: /create study/i }));
     await waitFor(() => expect(window.electronAPI.createStudy).toHaveBeenCalledWith('proj_1', expect.objectContaining({
       releaseId: 'rel_w', sourceStudyId: 'study_2' })));
+  });
+
+  it('offers fixed-choice variations as named checkboxes', async () => {
+    const figures = { ...release, id: 'rel_f', key: 'standard-figures', title: 'Figures', jobType: 'explore.summarize.v1',
+      inputs: [{ name: 'clustering', kind: 'analysis_object', fromReleases: ['seurat-qc-cluster'] }],
+      parameterSchema: { recipe: { type: 'enum', values: ['figure_umap', 'figure_dot', 'figure_qc'], default: 'figure_umap' } },
+      approval: { id: 'wfa_f' } };
+    window.electronAPI.listWorkflowReleases = vi.fn(async () => ({ canApprove: false, releases: [{ ...release, approval: { id: 'wfa_1' } }, figures] }));
+    window.electronAPI.listStudies = vi.fn(async () => ({ studies: [
+      { id: 'study_1', name: 'Sweep', releaseId: 'rel_1', status: 'open', variations: {}, maxTrials: 3, maxCpuSeconds: 10800, acceptedRunId: 'run_1' },
+    ] }));
+    render(<AgentWorkflows projectId="proj_1" role="analyst" />);
+    fireEvent.change(await screen.findByLabelText('Study name'), { target: { value: 'Figures' } });
+    fireEvent.change(screen.getByLabelText('Approved release'), { target: { value: 'rel_f' } });
+    fireEvent.change(screen.getByLabelText(/^Builds on/), { target: { value: 'study_1' } });
+    fireEvent.change(screen.getByLabelText(/Parameter the agent may vary/), { target: { value: 'recipe' } });
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Dot plot' }));
+    fireEvent.click(screen.getByRole('checkbox', { name: 'UMAP' }));
+    fireEvent.click(screen.getByRole('button', { name: /create study/i }));
+    await waitFor(() => expect(window.electronAPI.createStudy).toHaveBeenCalledWith('proj_1', expect.objectContaining({
+      variations: { recipe: ['figure_umap', 'figure_dot'] } })));
+  });
+
+  it('shows the picture of a figure run on request', async () => {
+    window.electronAPI.listAgentRuns = vi.fn(async () => ({ runs: [
+      { ...run, id: 'run_f1', release: { key: 'standard-figures' }, choices: { recipe: 'figure_dot' }, summary: { recipe: 'figure_dot' } },
+    ] }));
+    render(<AgentWorkflows projectId="proj_1" role="viewer" />);
+    const table = await screen.findByRole('table', { name: /trials for sweep/i });
+    expect(table.textContent).toContain('Dot plot');
+    expect(table.textContent).not.toContain('figure_dot');
+    fireEvent.click(screen.getByRole('button', { name: 'View figure' }));
+    expect(screen.getByRole('img', { name: 'Figure from trial 1' }).getAttribute('src')).toMatch(/\/api\/projects\/proj_1\/agent-runs\/run_f1\/figure\.png$/);
+    fireEvent.click(screen.getByRole('button', { name: 'Hide figure' }));
+    expect(screen.queryByRole('img', { name: 'Figure from trial 1' })).not.toBeInTheDocument();
+  });
+
+  it('says how long a run has been going and why a run failed', async () => {
+    window.electronAPI.listAgentRuns = vi.fn(async () => ({ runs: [
+      { ...run, id: 'run_2', trialNumber: 2, state: 'running', startedAt: new Date(Date.now() - 7 * 60000).toISOString() },
+      { ...run, id: 'run_3', trialNumber: 3, state: 'failed', failure: { code: 'R_PACKAGE_UNAVAILABLE', message: 'A package this analysis needs is not installed.' } },
+    ] }));
+    render(<AgentWorkflows projectId="proj_1" role="viewer" />);
+    expect(await screen.findByText('for 7 min')).toBeInTheDocument();
+    expect(screen.getByText('A package this analysis needs is not installed.')).toBeInTheDocument();
   });
 
   it('lets the sponsor fix a gene panel or leave the genes to the agent', async () => {
@@ -349,5 +394,15 @@ describe('AgentWorkflows', () => {
     await screen.findByLabelText('Study name');
     await waitFor(() => expect(window.electronAPI.listComputeTargets).toHaveBeenCalled());
     expect(screen.queryByLabelText('Runs on')).not.toBeInTheDocument();
+  });
+});
+
+describe('runningFor', () => {
+  it('reads as minutes or hours', () => {
+    const now = Date.parse('2030-01-01T02:00:00Z');
+    expect(runningFor('2030-01-01T01:59:30Z', now)).toBe('under a minute');
+    expect(runningFor('2030-01-01T01:48:00Z', now)).toBe('12 min');
+    expect(runningFor('2030-01-01T00:35:00Z', now)).toBe('1 h 25 min');
+    expect(runningFor(null, now)).toBe('');
   });
 });

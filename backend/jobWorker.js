@@ -421,6 +421,13 @@ function createJobWorker(options = {}) {
         return receipt;
       }
       async function runClaimedRBridge(bridgeArgs) {
+        // An agent run may use its release's whole wall time, not just the
+        // operation's default, before the R call is treated as timed out.
+        if (!Number.isInteger(bridgeArgs.timeoutMs)) {
+          const reserved = await slurmResourcesForJob(jobId).catch(() => null);
+          const wallMs = Number(reserved?.maxWallSeconds) * 1000;
+          if (Number.isInteger(wallMs) && wallMs > 0) bridgeArgs = { ...bridgeArgs, timeoutMs: wallMs };
+        }
         const recordedCallR = async (request) => {
           await recordExecutionDispatch(bridgeArgs.operation, 'guided-r');
           return resolvedCallR(request);

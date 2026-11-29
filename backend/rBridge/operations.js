@@ -117,9 +117,10 @@ const R_BRIDGE_OPERATIONS = Object.freeze({
     // explicit and asserted in tests.
     mutating: false,
     readOnly: false,
-    // FindAllMarkers over many clusters can run long; explicit but bounded so a hung run can
-    // never wedge a worker indefinitely.
-    defaultTimeoutMs: 600000,
+    // FindAllMarkers over many clusters can run long (about 20 minutes for 21 clusters of
+    // 5.7k cells without presto); bounded to the marker release's 30-minute wall time so a
+    // hung run can never wedge a worker indefinitely.
+    defaultTimeoutMs: 1800000,
   }),
   // Snapshot the owner-verified current live object without accepting code,
   // paths, or transformation parameters. The worker allocates the exact output

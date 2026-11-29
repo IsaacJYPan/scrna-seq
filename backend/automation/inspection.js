@@ -283,4 +283,36 @@ function createRunInspection({ db, admission }) {
   }
   return { inspect, artifact };
 }
-module.exports = { createRunInspection, bounded, tableCell, tableGroupFilter };
+// The PNG of an approved agent run's standard figure, for a person who can read
+// the project (the run row and report review show it). Same storage checks as
+// agent inspection; the bundle's other formats and provenance stay server-side.
+async function readRunFigurePngForHuman(db, actor, projectId, runId) {
+  const { READ_ROLES } = require('../policy/agentCapabilities');
+  await db.requireProjectRole(actor.userId, projectId, READ_ROLES);
+  if (!/^run_[a-f0-9]{24}$/.test(String(runId))) throw codedError('NOT_FOUND', 'Figure not found.', 404);
+  const { rows } = await db.query(
+    `SELECT a.* FROM job_artifacts a JOIN agent_runs ar ON ar.job_id = a.job_id JOIN jobs j ON j.id = ar.job_id
+      WHERE ar.id = $1 AND ar.project_id = $2 AND j.status = 'completed'
+        AND a.mime_type = 'application/vnd.cairn.figure+json'
+      ORDER BY a.created_at, a.id LIMIT 1`,
+    [runId, projectId]
+  );
+  const row = rows[0];
+  if (!row || parseMetadata(row.metadata_json).kind !== 'standard_figure') throw codedError('NOT_FOUND', 'Figure not found.', 404);
+  if (Number(row.size_bytes) > 12 * 1024 * 1024 || Number(row.size_bytes) < 1)
+    throw codedError('INSPECTION_LIMIT', 'Figure exceeds the preview budget.', 413);
+  const opened = await storage.createLocalStorageProvider().openVerifiedRead(row.storage_uri, {
+    checksumSha256: row.checksum_sha256,
+    sizeBytes: Number(row.size_bytes),
+  });
+  try {
+    const bundle = JSON.parse((await opened.handle.readFile()).toString('utf8'));
+    if (bundle.schema !== 'cairn.standard-figure.v1' || typeof bundle.png !== 'string')
+      throw codedError('INVALID_ARTIFACT', 'Invalid figure bundle.', 409);
+    return Buffer.from(bundle.png, 'base64');
+  } finally {
+    await opened.handle.close();
+  }
+}
+
+module.exports = { createRunInspection, readRunFigurePngForHuman, bounded, tableCell, tableGroupFilter };

@@ -538,6 +538,21 @@ describe.skipIf(!CONFIGURED)('r.deg.find_markers.v1 — bridge allowlist & input
     expect(descriptor.metadata.downloadable).toBe(false);
   });
 
+  it('gives marker finding its release wall time, honours an agent run limit, and caps every call', async () => {
+    const timeouts = [];
+    const call = (extra) => runRBridgeOperation({
+      job, operation: 'r.deg.find_markers.v1',
+      objectContext: { objectId: 'ao_1', stateKey: 'user-1:obj-ao_1' },
+      deg: { params: { topMarkersPerCluster: 10 }, resultStorageKey: 'deg/job_abc/tok.csv' },
+      callR: async (r) => { timeouts.push(r.timeoutMs); return { status: 200, body: degBody() }; },
+      ...extra,
+    });
+    await call({});
+    await call({ timeoutMs: 3600 * 1000 });
+    await call({ timeoutMs: 24 * 3600 * 1000 });
+    expect(timeouts).toEqual([30 * 60 * 1000, 60 * 60 * 1000, 2 * 60 * 60 * 1000]);
+  });
+
   it('re-whitelists params: a stray field on the params object cannot reach R', async () => {
     const calls = [];
     await runRBridgeOperation({

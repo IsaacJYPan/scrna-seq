@@ -1,4 +1,5 @@
 import PageHeader from '../components/PageHeader';
+import { clusterPalette } from '../clusterColors';
 import React, { useState, useCallback, useEffect } from 'react';
 import { Layers, AlertTriangle, ImageDown, FileText } from 'lucide-react';
 import LiveUnavailable from '../components/LiveUnavailable';
@@ -18,7 +19,6 @@ export function orderedGroupTraces(traces) {
   return [...(traces || [])].sort((a, b) => String(a?.name ?? '').localeCompare(String(b?.name ?? ''), undefined, { numeric: true }));
 }
 
-const CLUSTER_COLORS = ['#f8766d', '#d89000', '#a3a500', '#39b600', '#00bf7d', '#00bfc4', '#00b0f6', '#9590ff', '#e76bf3', '#ff62bc', '#ff6a6a', '#c49a00'];
 
 export default function UMAPView({ callApi, datasetInfo, pcaProvId, clusterProvId, openProvenance, pipelineState, rSessionId, sessionReady, userEmail, objectId, currentWs, activeProjectSeed, theme, deploymentPolicy, liveUnavailable, liveReopening, setActiveTab }) {
 
@@ -231,8 +231,10 @@ export default function UMAPView({ callApi, datasetInfo, pcaProvId, clusterProvI
 
   const traces2D = React.useMemo(() => {
     const dataObj = cachedDims[2];
-    return dataObj?.result?.trace_data
-      ? orderedGroupTraces(dataObj.result.trace_data).map((trace, i) => {
+    const groups = dataObj?.result?.trace_data ? orderedGroupTraces(dataObj.result.trace_data) : [];
+    const colours = clusterPalette(groups.length);
+    return groups.length
+      ? groups.map((trace, i) => {
         const safeName = String(trace.name || '');
         const originalId = safeName.replace('Cluster ', '');
         const newName = activeAnnotations[originalId] || trace.name;
@@ -242,7 +244,7 @@ export default function UMAPView({ callApi, datasetInfo, pcaProvId, clusterProvI
           mode: 'markers',
           type: useSvg2D ? 'scatter' : 'scattergl',
           name: newName,
-          marker: { size: 4, color: CLUSTER_COLORS[i % CLUSTER_COLORS.length], opacity: 1 },
+          marker: { size: 4, color: colours[i], opacity: 1 },
           hovertemplate: '<b>%{fullData.name}</b><extra></extra>',
           hoverlabel: getPlotHoverStyle(theme),
         };
@@ -252,8 +254,10 @@ export default function UMAPView({ callApi, datasetInfo, pcaProvId, clusterProvI
 
   const traces3D = React.useMemo(() => {
     const dataObj = cachedDims[3];
-    return dataObj?.result?.trace_data
-      ? orderedGroupTraces(dataObj.result.trace_data).map((trace, i) => {
+    const groups = dataObj?.result?.trace_data ? orderedGroupTraces(dataObj.result.trace_data) : [];
+    const colours = clusterPalette(groups.length);
+    return groups.length
+      ? groups.map((trace, i) => {
         const safeName = String(trace.name || '');
         const originalId = safeName.replace('Cluster ', '');
         const newName = activeAnnotations[originalId] || trace.name;
@@ -264,7 +268,7 @@ export default function UMAPView({ callApi, datasetInfo, pcaProvId, clusterProvI
           mode: 'markers',
           type: 'scatter3d',
           name: newName,
-          marker: { size: 3, color: CLUSTER_COLORS[i % CLUSTER_COLORS.length], opacity: 1 },
+          marker: { size: 3, color: colours[i], opacity: 1 },
           hovertemplate: '<b>%{fullData.name}</b><extra></extra>',
           hoverlabel: getPlotHoverStyle(theme),
         };
@@ -641,7 +645,7 @@ export default function UMAPView({ callApi, datasetInfo, pcaProvId, clusterProvI
               <div role="region" aria-label="Cell group counts" tabIndex={0} className="space-y-1.5 overflow-y-auto flex-1 custom-scrollbar rounded focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary">
                 {activeTraces.map((trace, i) => (
                   <div key={i} className="flex items-center gap-2 text-xs p-1.5 rounded hover:bg-white/5">
-                    <div className="w-3 h-3 rounded-full flex-shrink-0" style={{ backgroundColor: trace.marker?.color || CLUSTER_COLORS[i] }}></div>
+                    <div className="w-3 h-3 rounded-full flex-shrink-0" style={{ backgroundColor: trace.marker?.color }}></div>
                     <span className="text-text">{trace.name}</span>
                     <span className="ml-auto text-textMuted font-mono">{trace.x?.length}</span>
                   </div>

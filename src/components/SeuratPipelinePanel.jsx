@@ -27,6 +27,7 @@ function datasetResearchStatus(dataset) {
 
 const SUMMARY_LABELS = {
   completedStage: 'Completed stage',
+  percentMtAvailable: 'Mitochondrial genes found',
   nCells: 'Cells',
   nFeatures: 'Genes',
   preFilterCells: 'Cells before QC',
@@ -38,6 +39,8 @@ const SUMMARY_LABELS = {
   reductions: 'Reductions',
 };
 
+const STAGE_LABELS = { qc: 'Quality control', normalize: 'Normalization', pca: 'PCA', cluster: 'Clustering', umap: 'UMAP' };
+
 // Run summaries can contain nested diagnostics objects; show only readable
 // scalar values (or short lists of scalars) with researcher-facing labels.
 export function summaryDisplayEntries(summary) {
@@ -45,7 +48,9 @@ export function summaryDisplayEntries(summary) {
   const scalar = value => ['string', 'number', 'boolean'].includes(typeof value);
   return Object.entries(summary).flatMap(([key, value]) => {
     let text = null;
-    if (scalar(value)) text = typeof value === 'number' ? value.toLocaleString() : String(value);
+    if (typeof value === 'boolean') text = value ? 'Yes' : 'No';
+    else if (key === 'completedStage') text = STAGE_LABELS[value] || String(value);
+    else if (scalar(value)) text = typeof value === 'number' ? value.toLocaleString() : String(value);
     else if (Array.isArray(value) && value.length && value.every(scalar)) text = value.join(', ');
     if (text === null) return [];
     const label = SUMMARY_LABELS[key] || key.replace(/([a-z])([A-Z])/g, '$1 $2').replace(/^./, c => c.toUpperCase());
@@ -323,6 +328,7 @@ export function SeuratPipelinePanel({
     ? publicErrorMessage(loadJob.error, 'Opening this saved version needs attention.')
     : null;
   const canContinueToDeg = Boolean(resultObjectId && checkpointAttached);
+  const qcPreviewRun = (job?.parameters?.params?.stopAfter || job?.parameters?.stopAfter) === 'qc';
   const guidedReady = selectedObject?.projectId === activeProjectId && selectedObject?.liveState === 'attached';
   const hasRunActivity = Boolean(job || loadJob || jobStatus.launching || jobStatus.error || loadStatus.error);
   const changeApproachWithKeys = event => {
@@ -1009,7 +1015,7 @@ export function SeuratPipelinePanel({
               ) : (
                 <div className="space-y-3 text-sm">
                   <div className="flex flex-wrap items-center gap-2">
-                    <span className="font-bold text-text">{spatialMode ? 'Spatial Seurat preprocessing' : multiSampleMode ? 'Multi-condition Seurat preparation' : (job?.parameters?.params?.stopAfter || job?.parameters?.stopAfter) === 'qc' ? 'QC preview (no filtering)' : 'Seurat preprocessing'}</span>
+                    <span className="font-bold text-text">{spatialMode ? 'Spatial Seurat preprocessing' : multiSampleMode ? 'Multi-condition Seurat preparation' : qcPreviewRun ? 'QC preview (no filtering)' : 'Seurat preprocessing'}</span>
                     <StatusPill label={displayRunStatus(job.status)} tone={job.status === 'completed' ? 'green' : job.status === 'failed' ? 'amber' : 'blue'} />
                   </div>
                   <div className="text-xs text-textMuted">Created: {formatDate(job.createdAt)}</div>
@@ -1083,18 +1089,29 @@ export function SeuratPipelinePanel({
                     Refresh
                   </button>
                 )}
-                <button
-                  onClick={inspectPipelineResult}
-                  disabled={!canContinueToDeg}
-                  className="btn btn-secondary text-sm disabled:opacity-50"
-                >Inspect this result step by step</button>
-                <button
-                  onClick={continueToDeg}
-                  disabled={!canContinueToDeg}
-                  className="btn btn-primary inline-flex items-center gap-2 text-sm disabled:opacity-50"
-                >
-                  Continue to marker analysis
-                </button>
+                {qcPreviewRun ? (
+                  // A QC preview has no clusters yet: the next step is choosing thresholds.
+                  <button
+                    onClick={inspectPipelineResult}
+                    disabled={!canContinueToDeg}
+                    className="btn btn-primary text-sm disabled:opacity-50"
+                  >Review QC distributions</button>
+                ) : (
+                  <>
+                    <button
+                      onClick={inspectPipelineResult}
+                      disabled={!canContinueToDeg}
+                      className="btn btn-secondary text-sm disabled:opacity-50"
+                    >Inspect this result step by step</button>
+                    <button
+                      onClick={continueToDeg}
+                      disabled={!canContinueToDeg}
+                      className="btn btn-primary inline-flex items-center gap-2 text-sm disabled:opacity-50"
+                    >
+                      Continue to marker analysis
+                    </button>
+                  </>
+                )}
                 {multiSampleMode && (
                   <button
                     onClick={continueToStudyDesign}

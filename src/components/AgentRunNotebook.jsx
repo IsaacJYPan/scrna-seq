@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import ReactMarkdown from 'react-markdown';
+import AgentMarkdown from './AgentMarkdown';
 import { ChevronDown, ChevronRight, Download, Loader2 } from 'lucide-react';
 import CodeEditor from '../notebooks/CodeEditor';
 import ExactDetails from './ExactDetails';
@@ -13,7 +13,6 @@ import { publicErrorMessage } from '../publicError';
 // files that step wrote. "Readable" hides error handling; "Exact code" is what ran. A
 // person with write access can save the run as a notebook in an analysis.
 
-const safeUrl = (url) => (/^(https?:|mailto:|#)/i.test(String(url || '')) ? url : '');
 
 function TextOutput({ load }) {
   const [text, setText] = useState(null);
@@ -87,7 +86,7 @@ function StepCell({ step, theme, fileUrl, readText }) {
       </div>
       {collapsed ? <p className="mt-1 text-xs text-textMuted">Hidden · {lines} line{lines === 1 ? '' : 's'} of R</p> : (
         <>
-          {step.text && <div className="prose prose-sm mt-2 max-w-none text-text"><ReactMarkdown skipHtml urlTransform={safeUrl}>{step.text}</ReactMarkdown></div>}
+          {step.text && <div className="prose prose-sm mt-2 max-w-none text-text"><AgentMarkdown>{step.text}</AgentMarkdown></div>}
           {step.code && <div className="mt-3"><CodeEditor key={step.code.source} value={step.code.source} language="R" theme={theme} readOnly label={`R code of ${label}`} /></div>}
           <CellOutputs outputs={step.code?.outputs} fileUrl={fileUrl} readText={readText} />
         </>
