@@ -210,6 +210,20 @@ describe('PipelineManager', () => {
     expect(window.electronAPI.createProjectAnalysisObject).not.toHaveBeenCalled();
   });
 
+  it('previews QC by stopping after quality control without filtering', async () => {
+    window.electronAPI.listDatasets.mockResolvedValue([{ id: 'ds_numeric', fileType: 'tenx_h5', originalFilename: 'PBMC.h5', uploadStatus: 'uploaded', validationStatus: 'valid' }]);
+    window.electronAPI.createSeuratPipelineJob.mockResolvedValue({ id: 'job_qc', status: 'queued' });
+    window.electronAPI.getProjectJob.mockResolvedValue({ id: 'job_qc', status: 'queued' });
+    const object = { ...currentWs.objects[0], datasetId: 'ds_numeric' };
+    renderPipelineManager({ currentWs: { ...currentWs, objects: [object] } });
+    const ui = within(await screen.findByTestId('seurat-pipeline-panel'));
+    await ui.findByText('PBMC.h5');
+    fireEvent.click(ui.getByRole('button', { name: 'Preview QC first' }));
+    await waitFor(() => expect(window.electronAPI.createSeuratPipelineJob).toHaveBeenCalledTimes(1));
+    expect(window.electronAPI.createSeuratPipelineJob.mock.calls[0][1].params)
+      .toEqual(expect.objectContaining({ stopAfter: 'qc', applyQcFilter: false }));
+  });
+
   it('uses the workspace-selected project for user-project pipeline selection', async () => {
     renderPipelineManager({
       currentWs: {

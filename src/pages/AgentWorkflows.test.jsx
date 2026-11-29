@@ -112,6 +112,19 @@ describe('AgentWorkflows', () => {
       releaseId: 'rel_w', sourceStudyId: 'study_2' })));
   });
 
+  it('still offers an accepted study whose release was later superseded', async () => {
+    const markers = { ...release, id: 'rel_2', key: 'seurat-markers', title: 'Markers', jobType: 'deg.find_markers.v1',
+      inputs: [{ name: 'clustering', kind: 'analysis_object', fromReleases: ['seurat-qc-cluster'] }],
+      parameterSchema: {}, approval: { id: 'wfa_2' } };
+    window.electronAPI.listWorkflowReleases = vi.fn(async () => ({ canApprove: false, releases: [markers] }));
+    window.electronAPI.listStudies = vi.fn(async () => ({ studies: [
+      { id: 'study_old', name: 'Old sweep', releaseId: 'rel_superseded', releaseKey: 'seurat-qc-cluster', status: 'open', variations: {}, maxTrials: 3, maxCpuSeconds: 10800, acceptedRunId: 'run_1' },
+    ] }));
+    render(<AgentWorkflows projectId="proj_1" role="analyst" />);
+    const source = await screen.findByLabelText(/^Builds on/);
+    expect([...source.options].map((o) => o.textContent)).toContain('Old sweep');
+  });
+
   it('offers only declared non-inferential metrics as selection rules', async () => {
     const de = { ...release, id: 'rel_de', key: 'condition-pseudobulk', title: 'Condition DE', jobType: 'condition.pseudobulk_de.v1',
       selectableMetrics: [
@@ -170,7 +183,14 @@ describe('AgentWorkflows', () => {
     const onOpenResult = vi.fn();
     render(<AgentWorkflows projectId="proj_1" role="viewer" onOpenResult={onOpenResult} />);
     fireEvent.click(await screen.findByRole('button', { name: /open in workspace/i }));
-    expect(onOpenResult).toHaveBeenCalledWith('ao_1');
+    expect(onOpenResult).toHaveBeenCalledWith('ao_1', undefined);
+  });
+
+  it('opens a clustering trial on its UMAP and a QC-only trial on Quality control', async () => {
+    const { resultView } = await import('./AgentWorkflows');
+    expect(resultView({ release: { key: 'seurat-qc-cluster' }, summary: { completedStage: 'umap' } })).toBe('umap');
+    expect(resultView({ release: { key: 'seurat-qc-cluster' }, choices: { stopAfter: 'qc' } })).toBe('qc');
+    expect(resultView({ release: { key: 'seurat-markers' } })).toBeUndefined();
   });
 
   it('marks the trial the study rule recommends and sends a chosen rule', async () => {
@@ -238,6 +258,22 @@ describe('AgentWorkflows', () => {
     } finally {
       vi.useRealTimers();
     }
+  });
+
+  it('shows the notes the study agent wrote after its trials began', async () => {
+    const agent = { principalId: 'agt_1', displayName: 'Runner' };
+    window.electronAPI.listAgentRuns = vi.fn(async () => ({ runs: [{ ...run, agent, createdAt: '2026-01-02T00:00:00Z' }] }));
+    window.electronAPI.getAgentNotebook = vi.fn(async () => ({ cells: [
+      { kind: 'note', id: 'n_old', agent, createdAt: '2026-01-01T00:00:00Z', tab: 'cluster', markdown: 'Before the study.' },
+      { kind: 'note', id: 'n_1', agent, createdAt: '2026-01-02T01:00:00Z', tab: 'cluster', tabLabel: 'Cluster', markdown: '**Recommend trial 2.**\n\n| Trial | Clusters |\n|---|---|\n| 2 | 11 |' },
+      { kind: 'note', id: 'n_other', agent: { principalId: 'agt_2' }, createdAt: '2026-01-02T02:00:00Z', tab: 'cluster', markdown: 'Another agent.' },
+    ] }));
+    render(<AgentWorkflows projectId="proj_1" role="owner" />);
+    const summary = await screen.findByText('Agent notes on these trials (1)');
+    fireEvent.click(summary);
+    expect(screen.getByText('Recommend trial 2.')).toBeInTheDocument();
+    expect(screen.queryByText('Before the study.')).not.toBeInTheDocument();
+    expect(screen.queryByText('Another agent.')).not.toBeInTheDocument();
   });
 
   it('warns that an open study cannot run once its release is no longer approved', async () => {

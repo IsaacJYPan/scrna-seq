@@ -123,6 +123,19 @@ describe('Workspace backend-backed project/object UI', () => {
     expect(screen.queryByRole('button', { name: /Add dataset/i })).not.toBeInTheDocument();
   });
 
+  it('offers one create button when there are no projects', () => {
+    renderWorkspace();
+    expect(screen.getAllByRole('button', { name: /project/i }).map((b) => b.textContent)).toEqual(['Create project']);
+  });
+
+  it('names an uploaded file that has not been analysed and offers the workflow', async () => {
+    window.electronAPI.listDatasets = vi.fn(async () => [{ id: 'ds_1', fileType: 'tenx_h5', originalFilename: 'pbmc_1k_v3.h5' }]);
+    const { props } = renderWorkspace({ currentWs: { ...baseWorkspace, projects: [{ id: 'proj_1', name: 'PBMC', role: 'owner' }], selectedProjectId: 'proj_1' } });
+    expect(await screen.findByText('pbmc_1k_v3.h5')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Run Seurat workflow' }));
+    expect(props.setActiveTab).toHaveBeenCalledWith('pipeline-manager');
+  });
+
   it('keeps analysis creation controls read-only for project viewers', () => {
     renderWorkspace({
       currentWs: {

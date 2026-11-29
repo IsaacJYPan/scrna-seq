@@ -2601,3 +2601,21 @@ CREATE TABLE IF NOT EXISTS hpc_qualifications (
   created_at          TIMESTAMPTZ NOT NULL DEFAULT now()
 );
 CREATE INDEX IF NOT EXISTS idx_hpc_qualifications_target ON hpc_qualifications(target, created_at DESC);
+
+-- Readable names for objects created before agent trial results and study
+-- inputs were named after their study, trial and file. Only rows that still
+-- carry the old generic names change, so this is safe to re-run.
+UPDATE analysis_objects ao
+   SET display_name = left(left(se.name, 120) || ' · trial ' || ar.trial_number || coalesce(' (' || (
+         SELECT string_agg(c.key || ' ' || c.value, ', ' ORDER BY c.key)
+           FROM jsonb_each_text(ep.canonical_json::jsonb -> 'choices') c) || ')', ''), 200)
+  FROM jobs j
+  JOIN agent_runs ar ON ar.job_id = j.id
+  JOIN study_envelopes se ON se.id = ar.study_id
+  JOIN execution_plans ep ON ep.id = ar.plan_id
+ WHERE j.result_analysis_object_id = ao.id
+   AND ao.display_name IN ('Seurat pipeline result', 'Multi-condition Seurat result', 'Spatial Seurat pipeline result');
+UPDATE analysis_objects ao
+   SET display_name = left(d.original_filename, 120) || ' (study input)'
+  FROM datasets d
+ WHERE ao.dataset_id = d.id AND d.original_filename IS NOT NULL AND ao.display_name = 'Study input ' || d.id;

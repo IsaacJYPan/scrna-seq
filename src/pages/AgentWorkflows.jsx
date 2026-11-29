@@ -3,10 +3,34 @@ import { CheckCircle2, Loader2, ShieldCheck } from 'lucide-react';
 import { publicErrorMessage } from '../publicError';
 import AgentRunNotebook from '../components/AgentRunNotebook';
 import ExactDetails from '../components/ExactDetails';
+import ReactMarkdown from 'react-markdown';
+import remarkGfm from 'remark-gfm';
 import { SEURAT_PARAMETER_LABELS } from '../components/SeuratPipelineSettings';
 
+const NOTE_PLUGINS = [remarkGfm];
+const safeNoteUrl = (url) => (/^(https?:|mailto:|#)/i.test(String(url || '')) ? url : '');
+
+// Notes the agents running a study wrote after its first trial: their
+// reasoning and recommendation, shown beside the trials they judged.
+export function studyNotes(cells, studyRuns) {
+  const agents = new Set(studyRuns.map((r) => r.agent?.principalId).filter(Boolean));
+  const start = Math.min(...studyRuns.map((r) => Date.parse(r.createdAt)).filter(Number.isFinite));
+  if (!agents.size || !Number.isFinite(start)) return [];
+  return (cells || []).filter((cell) => cell.kind === 'note' && agents.has(cell.agent?.principalId)
+    && Date.parse(cell.createdAt) >= start);
+}
+
 const RUN_POLL_MS = 10000;
-const paramLabel = (name, spec) => spec?.label || SEURAT_PARAMETER_LABELS[name] || name;
+// Where a trial's result is worth looking at first: a clustering opens on its
+// UMAP, a QC-only run on Quality control; anything else on Projects.
+const CLUSTERING_RELEASES = new Set(['seurat-qc-cluster', 'seurat-multisample', 'spatial-seurat']);
+export function resultView(run) {
+  if (!CLUSTERING_RELEASES.has(run?.release?.key)) return undefined;
+  const stage = run?.summary?.completedStage || run?.choices?.stopAfter;
+  return stage === 'qc' ? 'qc' : stage === 'normalize' || stage === 'pca' ? 'pca' : 'umap';
+}
+const OTHER_PARAMETER_LABELS = { recipe: 'Figure' };
+const paramLabel = (name, spec) => spec?.label || SEURAT_PARAMETER_LABELS[name] || OTHER_PARAMETER_LABELS[name] || name;
 
 // Human side of approved agent execution (docs/spec.md phase 2): approve exact
 // workflow releases, define studies agents may work in, and accept results.
@@ -95,6 +119,7 @@ export default function AgentWorkflows({ projectId, role, onChanged, onOpenResul
   const [query, setQuery] = useState('');
   const [show, setShow] = useState('all');
   const [runs, setRuns] = useState([]);
+  const [notebookCells, setNotebookCells] = useState([]);
   const [datasets, setDatasets] = useState([]);
   const [busy, setBusy] = useState(null);
   const [error, setError] = useState(null);
@@ -125,6 +150,10 @@ export default function AgentWorkflows({ projectId, role, onChanged, onOpenResul
       setStudies(st?.studies || []);
       setOwnResults(st?.ownResults || []);
       setRuns(rn?.runs || []);
+      if (api.getAgentNotebook) {
+        const book = await api.getAgentNotebook(projectId).catch(() => null);
+        if (mounted.current) setNotebookCells(book?.cells || []);
+      }
       setDatasets(Array.isArray(ds) ? ds.filter((d) => d.uploadStatus === 'uploaded') : []);
       if (api.listComputeTargets) {
         const targets = await api.listComputeTargets(projectId).catch(() => null);
@@ -166,12 +195,12 @@ export default function AgentWorkflows({ projectId, role, onChanged, onOpenResul
   const composedInput = selected?.inputs?.[0]?.kind === 'analysis_object' ? selected.inputs[0] : null;
   const composedFrom = composedInput ? (Array.isArray(composedInput.fromReleases) ? composedInput.fromReleases : []) : null;
   const releaseKey = (id) => releases.find((r) => r.id === id)?.key;
-  const sourceStudies = composedFrom ? studies.filter((s) => s.acceptedRunId && composedFrom.includes(releaseKey(s.releaseId))) : [];
+  const sourceStudies = composedFrom ? studies.filter((s) => s.acceptedRunId && composedFrom.includes(s.releaseKey || releaseKey(s.releaseId))) : [];
   // Results the person saved from pipelines they ran themselves.
   const composedJobTypes = composedFrom ? composedFrom.map((key) => releases.find((r) => r.key === key)?.jobType).filter(Boolean) : [];
   const sourceOwn = composedFrom ? ownResults.filter((o) => composedJobTypes.includes(o.jobType)
     && (!composedInput.requiresStage || ['cluster', 'umap'].includes(o.stopAfter))) : [];
-  const ownName = (o) => `${o.name || 'Saved result'}${o.datasetName ? ` · ${o.datasetName}` : ''}${o.createdAt ? ` · ${new Date(o.createdAt).toLocaleDateString()}` : ''}`;
+  const ownName = (o) => `${o.name || 'Saved result'}${o.datasetName ? ` · ${o.datasetName}` : ''}${o.resolution != null ? ` · resolution ${o.resolution}` : ''}${o.createdAt ? ` · ${new Date(o.createdAt).toLocaleString()}` : ''}`;
   const needle = query.trim().toLowerCase();
   const shownReleases = releases
     .filter((r) => show === 'all' || (show === 'approved' ? r.approval : !r.approval))
@@ -501,7 +530,7 @@ export default function AgentWorkflows({ projectId, role, onChanged, onOpenResul
                       <td className="space-x-2 whitespace-nowrap py-2 text-right">
                         {recommended === r.id && <span className="rounded border border-primary/30 bg-primary/10 px-2 py-0.5 text-xs font-medium text-primary">Best by rule</span>}
                         {r.resultAnalysisObjectId && onOpenResult && (
-                          <button type="button" onClick={() => onOpenResult(r.resultAnalysisObjectId)} className="btn btn-secondary text-xs">Open in workspace</button>
+                          <button type="button" onClick={() => onOpenResult(r.resultAnalysisObjectId, resultView(r))} className="btn btn-secondary text-xs">Open in workspace</button>
                         )}
                         {r.state === 'candidate_ready' && r.acceptance !== 'accepted' && canWrite && (
                           <button type="button" disabled={Boolean(busy)} onClick={() => act(`accept:${r.id}`, () => api.acceptAgentRun(projectId, r.id, acceptedFor(r.studyId)))} className="btn btn-primary text-xs">Accept this result</button>
@@ -511,6 +540,23 @@ export default function AgentWorkflows({ projectId, role, onChanged, onOpenResul
                   ))}
                 </tbody>
               </table>
+              {(() => {
+                const notes = studyNotes(notebookCells, studyRuns);
+                if (!notes.length) return null;
+                return (
+                  <details className="mt-3 rounded border border-border bg-background">
+                    <summary className="cursor-pointer px-3 py-2 text-xs font-bold text-textMuted">Agent notes on these trials ({notes.length})</summary>
+                    <div className="space-y-3 border-t border-border p-3">
+                      {notes.slice(-5).map((note) => (
+                        <div key={note.id} className="text-xs text-text">
+                          <p className="mb-1 text-textMuted">{note.agent?.displayName || 'Agent'} · {note.tabLabel || note.tab} · {new Date(note.createdAt).toLocaleString()} · AI-written</p>
+                          <div className="prose prose-sm max-w-none text-text"><ReactMarkdown skipHtml urlTransform={safeNoteUrl} remarkPlugins={NOTE_PLUGINS}>{note.markdown}</ReactMarkdown></div>
+                        </div>
+                      ))}
+                    </div>
+                  </details>
+                );
+              })()}
             </article>
           );
         })}

@@ -344,7 +344,7 @@ function AgentAccessProject({ currentWs, userId, projectId, refreshAnalysisObjec
                     </div>
                     <p className="text-textMuted">Sponsor: {d.sponsor.displayName}{Number(d.sponsor.userId) === Number(userId) ? ' (you)' : ''}{d.agent.clientLabel ? ` · Client: ${d.agent.clientLabel}` : ''}</p>
                     <p className="text-textMuted">Capabilities: {d.capabilities.join(', ')} · Visibility: {d.disclosureProfile}</p>
-                    <p className="text-textMuted">Limits: {d.policy.maxOpenProposals} open proposals · {d.policy.maxRequestsPerMinute} requests/min · {d.capabilities.includes('workflow.executeApproved') ? `${d.policy.maxOutstandingRuns ?? 0} active runs, ${Math.round((d.policy.maxReservedCpuSeconds ?? 0) / 360) / 10} CPU-hours total` : 'no runs'} · own code never</p>
+                    <p className="text-textMuted">Limits: {d.policy.maxOpenProposals} open proposals · {d.policy.maxRequestsPerMinute} requests/min · {d.capabilities.includes('workflow.executeApproved') ? `${d.policy.maxOutstandingRuns ?? 0} active runs, ${d.usage ? `${Math.round(d.usage.reservedCpuSeconds / 360) / 10} of ` : ''}${Math.round((d.policy.maxReservedCpuSeconds ?? 0) / 360) / 10} CPU-hours reserved` : 'no runs'} · own code never</p>
                     <p className="text-textMuted">Expires {formatDate(d.expiresAt)}{d.revokedAt ? ` · Revoked ${formatDate(d.revokedAt)} (${d.revocationReason})` : ''}</p>
                   </div>
                   {d.status === 'active' && (
@@ -374,10 +374,10 @@ function AgentAccessProject({ currentWs, userId, projectId, refreshAnalysisObjec
         </TabPanel>
         <TabPanel idPrefix="agent-access" id="workflows" selected={section}>
           <AgentWorkflows projectId={projectId} role={role} onChanged={load} refreshToken={refreshToken}
-            onOpenResult={onSelectAnalysisObject ? async (objectId) => {
+            onOpenResult={onSelectAnalysisObject ? async (objectId, view) => {
               if (typeof refreshAnalysisObjects === 'function') await refreshAnalysisObjects(projectId);
               await onSelectAnalysisObject(projectId, objectId);
-              setActiveTab?.('workspace');
+              setActiveTab?.(view || 'workspace');
             } : undefined} />
         </TabPanel>
         <TabPanel idPrefix="agent-access" id="sandboxes" selected={section}>

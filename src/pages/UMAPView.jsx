@@ -276,6 +276,8 @@ export default function UMAPView({ callApi, datasetInfo, pcaProvId, clusterProvI
   const activeTraces = is2D ? traces2D : traces3D;
   const displayedResult = cachedDims[nComponents]?.contextKey === contextKey ? cachedDims[nComponents] : null;
   const result = displayedResult;
+  // The empty plot offers its own compute button; the header one would repeat it.
+  const showEmptyCompute = !result && !running && !restored.loading && !!pipelineState?.pca && !restored.error;
   const resultNComponents = result ? nComponents : null;
   const settingsChanged = !!displayedResult && displayedResult.settingsKey !== settingsKey;
   const [colorOptions, setColorOptions] = useState([]);
@@ -374,7 +376,9 @@ export default function UMAPView({ callApi, datasetInfo, pcaProvId, clusterProvI
   return (
     <div className="page-scroll flex flex-col custom-scrollbar">
       <PageHeader title="UMAP Embedding" description="Uniform Manifold Approximation and Projection for visualization." className="mb-6" actions={<>
-{result && !settingsChanged && currentReductionComponents.current === nComponents && activeTraces.length > 0 && <button
+{/* Saved figures render the 2D embedding on the server; a 3D view is
+            exported from the plot's own camera button instead. */}
+{nComponents === 2 && displayedResult && !settingsChanged && activeTraces.length > 0 && <button
               className="text-blue-500 dark:text-blue-400 border border-blue-500/50 hover:bg-blue-500/10 px-3 py-2 rounded text-sm flex items-center gap-2 transition"
               onClick={() => setSavePanelOpen(true)}
             ><ImageDown size={15} /> Save Figure</button>}
@@ -384,7 +388,7 @@ export default function UMAPView({ callApi, datasetInfo, pcaProvId, clusterProvI
               onClick={() => openProvenance(displayedResult.provenance.id)}
             ><FileText size={15} /> View recorded analysis</button>
           )}
-          <button
+          {!showEmptyCompute && <button
             onClick={() => runUMAP()}
             disabled={running || restored.loading || !pipelineState?.pca || Boolean(umapValidationError)}
             className={`btn ${result && resultNComponents === nComponents
@@ -396,7 +400,7 @@ export default function UMAPView({ callApi, datasetInfo, pcaProvId, clusterProvI
             {result && resultNComponents === nComponents
               ? 'Re-compute UMAP'
               : `Run ${nComponents}D UMAP`}
-          </button>
+          </button>}
         </>} />
 
       {deploymentPolicy?.demoMode && isPbmcTutorial && (
@@ -440,7 +444,7 @@ export default function UMAPView({ callApi, datasetInfo, pcaProvId, clusterProvI
                 className={`flex-1 py-2 rounded-md text-xs font-bold transition-all ${nComponents === 3 ? 'bg-primary text-white shadow' : 'text-textMuted'} ${!canUse3D ? 'cursor-not-allowed opacity-50' : ''}`}
               >3D</button>
             </div>
-            <p className="text-xs text-textMuted mt-1">2D for publications</p>
+            <p className="text-xs text-textMuted mt-1">{nComponents === 3 ? '3D for exploring structure' : '2D for publications'}</p>
             {!canUse3D && (
               <p id="umap-3d-unavailable" role="status" className="text-xs text-textMuted mt-1.5">
                 3D UMAP requires WebGL. This renderer supports the 2D view only.
@@ -534,9 +538,9 @@ export default function UMAPView({ callApi, datasetInfo, pcaProvId, clusterProvI
               <p className="text-textMuted">{restored.missing
                 ? 'No UMAP reduction is present in this analysis. Adjust the settings above if needed, then compute one.'
                 : `No ${nComponents}D UMAP has been computed for this analysis yet.`}</p>
-              {pipelineState?.pca && !restored.error && (
+              {showEmptyCompute && (
                 <button type="button" onClick={() => runUMAP()} disabled={Boolean(umapValidationError)}
-                  className="btn btn-secondary mt-4">Compute {nComponents}D UMAP</button>
+                  className="btn btn-primary mt-4">Run {nComponents}D UMAP</button>
               )}
             </div>
           )}

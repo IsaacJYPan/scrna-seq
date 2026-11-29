@@ -541,7 +541,9 @@ export function SeuratPipelinePanel({
     }
   };
 
-  const launchPipeline = async () => {
+  // preview: stop after QC without filtering, so the thresholds can be chosen
+  // from this dataset's distributions before the full run.
+  const launchPipeline = async ({ preview = false } = {}) => {
     if (!canWriteProject) {
       setJobStatus(prev => ({ ...prev, error: 'Your project role is read-only and cannot start analysis jobs.' }));
       return;
@@ -568,7 +570,7 @@ export function SeuratPipelinePanel({
         datasetId: selectedDatasetId,
         ...(multiSampleMode ? { samples: multiSampleRows } : {}),
         analysisObjectId: input.id,
-        params: scrubEmptyParams(params),
+        params: scrubEmptyParams(preview ? { ...params, stopAfter: 'qc', applyQcFilter: false } : params),
         ...(!spatialMode && runTarget === 'slurm' ? { executionTarget: 'slurm' } : {}),
       });
       setJob(created);
@@ -931,16 +933,26 @@ export function SeuratPipelinePanel({
                   </select>
                 </label>
               )}
+              <div className="mt-4 flex flex-wrap items-center gap-2">
               <button
-                onClick={launchPipeline}
+                onClick={() => launchPipeline()}
                 disabled={!canLaunch}
-                className="btn btn-primary mt-4 inline-flex items-center gap-2 text-sm disabled:opacity-50"
+                className="btn btn-primary inline-flex items-center gap-2 text-sm disabled:opacity-50"
               >
                 {jobStatus.launching ? <Loader2 size={16} className="animate-spin" /> : <Zap size={16} />}
                 {spatialMode
                   ? 'Run spatial Seurat preprocessing'
                   : multiSampleMode ? 'Prepare multi-condition analysis' : 'Run Seurat preprocessing'}
               </button>
+              {!spatialMode && (
+                <button type="button" onClick={() => launchPipeline({ preview: true })} disabled={!canLaunch}
+                  title="Stop after quality control, without filtering, to see this dataset's distributions first"
+                  className="btn btn-secondary text-sm disabled:opacity-50">
+                  Preview QC first
+                </button>
+              )}
+              </div>
+              {!spatialMode && <p className="mt-2 text-xs text-textMuted">Not sure about the thresholds? Preview QC runs only the quality-control step and keeps every cell. When it finishes, open the result to see its distributions on Quality control.</p>}
               </div>
             </div>
           </div>

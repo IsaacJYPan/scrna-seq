@@ -61,6 +61,9 @@ function publicStudy(row, trials = null) {
     maxCpuSeconds: Number(row.max_cpu_seconds),
     executionTarget: row.execution_target || 'local',
     sourceStudyId: row.source_study_id || null,
+    // Kept when the release is later superseded, so follow-on studies can
+    // still find the accepted result of an older study.
+    releaseKey: row.release_key || null,
     selectionRule: row.selection_rule_json || null,
     status: row.status,
     closedAt: row.closed_at,
@@ -243,8 +246,11 @@ function createStudyService({ db, withTransaction, approvals }) {
       if (!/^[0-9a-f]{64}$/.test(String(dataset.sha256 || ''))) {
         throw codedError('INPUT_NOT_PINNED', `Dataset ${datasetId} has no recorded checksum, so its exact version cannot be pinned.`, 400);
       }
+      const fileName = dataset.original_filename;
       const object = await db.createProjectAnalysisObject(actor.userId, projectId, {
-        datasetId, objectType: 'matrix', displayName: `Study input ${datasetId}`,
+        datasetId, objectType: 'matrix',
+        // People recognise the file they uploaded, not its id.
+        displayName: `${String(fileName || '').trim().slice(0, 120) || datasetId} (input to ${name.slice(0, 80) || 'study'})`,
         metadata: { source: 'dataset', datasetId, fileType: dataset.file_type, scientific_output: false, studyInput: true },
       });
       inputs.push({ datasetId, datasetSha256: dataset.sha256, analysisObjectId: object.id });
@@ -379,6 +385,8 @@ function createStudyService({ db, withTransaction, approvals }) {
          JOIN jobs j ON j.result_analysis_object_id = ao.id AND j.project_id = ao.project_id AND j.status = 'completed'
          LEFT JOIN datasets d ON d.id = j.dataset_id AND d.project_id = ao.project_id
         WHERE ao.project_id = $1 AND ao.owner_user_id = $2 AND j.job_type = ANY($3::text[])
+          -- Agent trial outputs are offered through their study once a person accepts one.
+          AND NOT EXISTS (SELECT 1 FROM agent_runs ar WHERE ar.job_id = j.id)
         ORDER BY ao.id, j.completed_at DESC`,
       [String(projectId), actor.userId, OWN_SOURCE_JOB_TYPES]
     );
@@ -388,6 +396,8 @@ function createStudyService({ db, withTransaction, approvals }) {
       datasetName: row.original_filename || null,
       jobType: row.job_type,
       stopAfter: (parseMetadata(row.parameters_json) || {}).stopAfter || 'umap',
+      resolution: Number.isFinite((parseMetadata(row.parameters_json) || {}).clusterResolution)
+        ? parseMetadata(row.parameters_json).clusterResolution : null,
       createdAt: row.created_at,
     })).sort((a, b) => String(b.createdAt).localeCompare(String(a.createdAt))).slice(0, 50);
   }
@@ -434,7 +444,8 @@ function createStudyService({ db, withTransaction, approvals }) {
     requireHuman(actor);
     await db.requireProjectRole(actor.userId, projectId, READ_ROLES);
     const { rows } = await db.query(
-      'SELECT * FROM study_envelopes WHERE project_id = $1 ORDER BY created_at DESC, id DESC LIMIT 100', [String(projectId)]);
+      `SELECT se.*, wr.release_key FROM study_envelopes se LEFT JOIN workflow_releases wr ON wr.id = se.release_id
+        WHERE se.project_id = $1 ORDER BY se.created_at DESC, se.id DESC LIMIT 100`, [String(projectId)]);
     return { schema: 'cairn.studies.v1', studies: rows.map((row) => publicStudy(row)), ownResults: await ownResults(actor, projectId) };
   }
 

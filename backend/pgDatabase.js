@@ -6197,6 +6197,17 @@ async function completePbmcPipelineResultByWorker(jobId, workerId, claimToken, i
   };
 }
 
+// Agent trials of one study all produce "Seurat pipeline result"; name each
+// after its study, trial number and the choice that varied, so the project
+// list says which is which.
+function agentTrialDisplayName(row) {
+  if (!row) return null;
+  let choices = {};
+  try { choices = JSON.parse(row.canonical_json || '{}').choices || {}; } catch { choices = {}; }
+  const varied = Object.entries(choices).map(([key, value]) => `${key} ${value}`).join(', ');
+  return `${String(row.study_name || 'Study').slice(0, 120)} · trial ${row.trial_number}${varied ? ` (${varied})` : ''}`.slice(0, 200);
+}
+
 async function completeSeuratPipelineResultByWorker(jobId, workerId, claimToken, input = {}, opts = {}) {
   const wid = requireWorkerId(workerId);
   const token = requireClaimToken(claimToken);
@@ -6237,6 +6248,12 @@ async function completeSeuratPipelineResultByWorker(jobId, workerId, claimToken,
   const client = await p.connect();
   try {
     await client.query('BEGIN');
+    const trial = await client.query(
+      `SELECT ar.trial_number, se.name AS study_name, ep.canonical_json
+         FROM agent_runs ar JOIN study_envelopes se ON se.id = ar.study_id JOIN execution_plans ep ON ep.id = ar.plan_id
+        WHERE ar.job_id = $1`,
+      [String(jobId)]
+    );
     await client.query(
       `INSERT INTO analysis_objects
          (id, owner_user_id, project_id, dataset_id, parent_object_id, lineage_root_id, object_type,
@@ -6249,7 +6266,7 @@ async function completeSeuratPipelineResultByWorker(jobId, workerId, claimToken,
         datasetId,
         sourceId,
         sourceObject.lineageRootId || sourceId,
-        result.displayName != null ? String(result.displayName) : 'Seurat pipeline result',
+        agentTrialDisplayName(trial.rows[0]) || (result.displayName != null ? String(result.displayName) : 'Seurat pipeline result'),
         JSON.stringify(resultMetadata)
       ]
     );
@@ -7236,6 +7253,7 @@ async function getAgentRunTrustForJob(jobId) {
 }
 
 module.exports = {
+  agentTrialDisplayName,
   isDisposableTestDatabase,
   getAgentRunTrustForJob,
   // lifecycle
