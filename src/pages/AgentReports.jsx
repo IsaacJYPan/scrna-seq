@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import ReactMarkdown from 'react-markdown';
+import remarkGfm from 'remark-gfm';
 import { CheckCircle2, Download, FileText, Loader2, MessageSquare } from 'lucide-react';
 import { publicErrorMessage } from '../publicError';
 
@@ -20,43 +21,17 @@ function safeUrl(url) {
   return /^(https?:|mailto:|#)/i.test(String(url || '')) ? url : '';
 }
 
-// Agents write results as GitHub-style pipe tables, which plain Markdown
-// leaves as one run-on line of pipes. Split those blocks out and render them
-// as tables of plain text; everything else stays Markdown without raw HTML.
-const TABLE_RULE = /^\s*\|?\s*:?-{3,}:?\s*(\|\s*:?-{3,}:?\s*)*\|?\s*$/;
-const tableCells = (line) => line.trim().replace(/^\|/, '').replace(/\|$/, '').split('|').map((cell) => cell.trim());
+// Agents write results as GitHub-style tables; render them (and other GFM
+// such as strikethrough and task lists) while still skipping raw HTML.
+const REMARK_PLUGINS = [remarkGfm];
+const MARKDOWN_COMPONENTS = {
+  table: ({ node: _node, ...props }) => <div className="my-3 overflow-x-auto"><table className="min-w-[320px] border-collapse text-left text-xs" {...props} /></div>,
+  th: ({ node: _node, ...props }) => <th className="border-b border-border px-2 py-1 font-semibold text-textMuted" {...props} />,
+  td: ({ node: _node, ...props }) => <td className="border-b border-border/60 px-2 py-1 tabular-nums text-text" {...props} />,
+};
 
-export function splitPipeTables(text) {
-  const lines = String(text || '').split('\n');
-  const blocks = [];
-  let prose = [];
-  const flush = () => { if (prose.length) blocks.push({ kind: 'markdown', text: prose.join('\n') }); prose = []; };
-  for (let i = 0; i < lines.length; i += 1) {
-    if (lines[i].includes('|') && TABLE_RULE.test(lines[i + 1] || '')) {
-      const head = tableCells(lines[i]);
-      const rows = [];
-      i += 2;
-      while (i < lines.length && lines[i].includes('|') && lines[i].trim()) { rows.push(tableCells(lines[i])); i += 1; }
-      i -= 1;
-      flush();
-      blocks.push({ kind: 'table', head, rows });
-    } else {
-      prose.push(lines[i]);
-    }
-  }
-  flush();
-  return blocks;
-}
-
-function ReportBody({ text }) {
-  return splitPipeTables(text).map((block, index) => (block.kind === 'table' ? (
-    <div key={index} className="my-3 overflow-x-auto">
-      <table className="min-w-[320px] border-collapse text-left text-xs">
-        <thead><tr>{block.head.map((cell, c) => <th key={c} className="border-b border-border px-2 py-1 font-semibold text-textMuted">{cell}</th>)}</tr></thead>
-        <tbody>{block.rows.map((row, r) => <tr key={r}>{block.head.map((_, c) => <td key={c} className="border-b border-border/60 px-2 py-1 tabular-nums text-text">{row[c] ?? ''}</td>)}</tr>)}</tbody>
-      </table>
-    </div>
-  ) : <ReactMarkdown key={index} skipHtml urlTransform={safeUrl}>{block.text}</ReactMarkdown>));
+export function ReportBody({ text }) {
+  return <ReactMarkdown skipHtml urlTransform={safeUrl} remarkPlugins={REMARK_PLUGINS} components={MARKDOWN_COMPONENTS}>{text}</ReactMarkdown>;
 }
 
 function Section({ api, projectId, report, section, canWrite, busy, onReview }) {

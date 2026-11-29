@@ -1,7 +1,7 @@
 import React from 'react';
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import AgentReports from './AgentReports';
+import AgentReports, { ReportBody as ReportBodyProbe } from './AgentReports';
 
 const section = (over) => ({
   id: 'sec_1', key: 'methods', version: 1, heading: 'Methods', body: 'We used **Seurat**. <script>alert(1)</script>',
@@ -55,16 +55,11 @@ describe('AgentReports', () => {
   });
 });
 
-describe('splitPipeTables', () => {
-  it('turns a pipe table into a table block and leaves the prose as Markdown', async () => {
-    const { splitPipeTables } = await import('./AgentReports');
-    const blocks = splitPipeTables('Intro **text**\n\n| Trial | Clusters |\n|---|---:|\n| 1 | 9 |\n| 2 | 11 |\n\nAfter.');
-    expect(blocks.map((b) => b.kind)).toEqual(['markdown', 'table', 'markdown']);
-    expect(blocks[1]).toEqual({ kind: 'table', head: ['Trial', 'Clusters'], rows: [['1', '9'], ['2', '11']] });
-  });
-
-  it('leaves a line with pipes but no separator row as text', async () => {
-    const { splitPipeTables } = await import('./AgentReports');
-    expect(splitPipeTables('a | b')).toEqual([{ kind: 'markdown', text: 'a | b' }]);
+describe('report Markdown', () => {
+  it('renders an agent pipe table as a table, without raw HTML', async () => {
+    const { container } = render(<ReportBodyProbe text={'Intro\n\n| Trial | Clusters |\n|---|---:|\n| 1 | 9 |\n\n<b>x</b>'} />);
+    expect(container.querySelector('table')).not.toBeNull();
+    expect([...container.querySelectorAll('td')].map((td) => td.textContent)).toEqual(['1', '9']);
+    expect(container.querySelector('b')).toBeNull();
   });
 });
