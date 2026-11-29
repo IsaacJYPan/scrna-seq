@@ -250,7 +250,11 @@ DEFINITIONS.push(
         type: 'enum',
         values: ['figure_qc', 'figure_pca', 'figure_umap', 'figure_heatmap', 'figure_dot', 'figure_feature'],
         default: 'figure_umap'
-      }
+      },
+      // Genes for the dot, heatmap and feature figures (up to 12). A study may
+      // fix the panel or let the agent choose it; without one the figure shows
+      // the top variable genes.
+      featureNames: { type: 'geneList' }
     },
     resources: { cpus: 1, memoryMiB: 8192, maxWallSeconds: 3600 },
     validation: ['job.completed', 'result.artifact.present'],

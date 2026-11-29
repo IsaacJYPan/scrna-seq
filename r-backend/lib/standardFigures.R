@@ -1,9 +1,19 @@
-standard_study_figure <- function(obj, recipe) {
+standard_study_figure <- function(obj, recipe, feature_names = NULL) {
   raster_points <- ncol(obj) > 20000L
-  features <- head(
-    VariableFeatures(obj),
-    if (recipe == "figure_heatmap") 20L else if (recipe == "figure_feature") 4L else 8L
-  )
+  requested <- if (is.null(feature_names) || !nzchar(feature_names)) character() else
+    unique(strsplit(as.character(feature_names)[1], ",", fixed = TRUE)[[1]])
+  missing_features <- setdiff(requested, rownames(obj))
+  if (length(requested)) {
+    features <- intersect(requested, rownames(obj))
+    if (!length(features) && recipe %in% c("figure_heatmap", "figure_dot", "figure_feature")) {
+      stop("None of the requested genes are in this dataset")
+    }
+  } else {
+    features <- head(
+      VariableFeatures(obj),
+      if (recipe == "figure_heatmap") 20L else if (recipe == "figure_feature") 4L else 8L
+    )
+  }
   p <- switch(recipe,
     figure_qc = VlnPlot(
       obj,
@@ -33,7 +43,9 @@ standard_study_figure <- function(obj, recipe) {
         "all_cells_raster_points_vector_axes"
       else
         "recipe_native",
-      renderedCells = ncol(obj)
+      renderedCells = ncol(obj),
+      geneSource = if (length(requested)) "requested" else "top_variable",
+      missingFeatures = as.list(missing_features)
     )
   )
 }

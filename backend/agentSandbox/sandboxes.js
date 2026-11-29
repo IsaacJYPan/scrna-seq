@@ -11,6 +11,7 @@
 // and promotes or discards it.
 
 const crypto = require('crypto');
+const { chargedSandboxRunCpuSql, delegationChargedCpuSql } = require('../resourceAdmission/cpuCharge');
 const { READ_ROLES, WRITE_ROLES, MANAGE_ROLES, codedError } = require('../policy/agentCapabilities');
 const { recordAutomationEvent } = require('../automation/automationAudit');
 const { validateExpertRParams, expertRSandboxEnabled, EXPERT_R_PROFILE } = require('../expertR');
@@ -632,11 +633,10 @@ function createSandboxService({ db, withTransaction, provider, getEnvironment, c
              + (SELECT COUNT(*)::int FROM agent_sandbox_runs WHERE sponsor_user_id = $3 AND ${outstandingJob}) AS sponsor_outstanding,
            (SELECT COUNT(*)::int FROM agent_runs WHERE delegation_id = $1 AND ${outstandingJob})
              + (SELECT COUNT(*)::int FROM agent_sandbox_runs WHERE delegation_id = $1 AND ${outstandingJob}) AS delegation_outstanding,
-           (SELECT COALESCE(SUM(reserved_cpu_seconds), 0)::bigint FROM agent_runs WHERE delegation_id = $1)
-             + (SELECT COALESCE(SUM(reserved_cpu_seconds), 0)::bigint FROM agent_sandbox_runs WHERE delegation_id = $1) AS delegation_cpu,
+           ${delegationChargedCpuSql('$1')} AS delegation_cpu,
            (SELECT COUNT(*)::int FROM agent_sandbox_runs WHERE sandbox_id = $4) AS sandbox_runs,
            (SELECT COUNT(*)::int FROM agent_sandbox_runs WHERE sandbox_id = $4 AND ${outstandingJob}) AS sandbox_outstanding,
-           (SELECT COALESCE(SUM(reserved_cpu_seconds), 0)::bigint FROM agent_sandbox_runs WHERE sandbox_id = $4) AS sandbox_cpu`,
+           (SELECT COALESCE(SUM(${chargedSandboxRunCpuSql('ssr')}), 0)::bigint FROM agent_sandbox_runs ssr WHERE ssr.sandbox_id = $4) AS sandbox_cpu`,
         [actor.delegation.id, NON_TERMINAL, actor.sponsorUserId, sandbox.id]);
       const over = (scope, message) => {
         const error = codedError('BUDGET_EXCEEDED', message, 429);

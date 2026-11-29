@@ -43,6 +43,8 @@ const SAFE_HANDLER_DOMAIN_MESSAGES = Object.freeze({
     'Too few cells or genes remained to compute the reduction (PCA/UMAP). Loosen the filters or use a larger dataset, then run again.',
   R_PACKAGE_UNAVAILABLE:
     'A package this analysis needs is not installed in the analysis runtime. Ask an operator to update the runtime image; retrying will fail the same way.',
+  FEATURES_NOT_FOUND:
+    'None of the requested genes are in this dataset. Check the gene symbols (for example CD3E for human, Cd3e for mouse) and try again.',
   SEURAT_PIPELINE_FAILED:
     'The analysis server stopped while running the pipeline. Check the settings and run it again; if it fails again, open Status details.',
   ENRICHMENT_PACKAGES_UNAVAILABLE:

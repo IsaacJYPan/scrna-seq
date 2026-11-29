@@ -6,6 +6,7 @@
 // accepts an agent context for a write.
 
 const crypto = require('crypto');
+const { delegationChargedCpuSql } = require('../resourceAdmission/cpuCharge');
 const {
   READ_ROLES, MANAGE_ROLES, normalizeCapabilities, normalizePolicy, normalizeDisclosure,
   normalizeLifetimeSeconds, sponsorRolesFor, publicCatalog, codedError,
@@ -120,7 +121,7 @@ function publicDelegation(row, credentials = []) {
 const DELEGATION_SELECT = `
   SELECT d.*, p.display_name AS agent_display_name, p.client_label AS agent_client_label,
          p.status AS principal_status, u.display_name AS sponsor_display_name,
-         (SELECT COALESCE(SUM(ar.reserved_cpu_seconds), 0) FROM agent_runs ar WHERE ar.delegation_id = d.id) AS reserved_cpu_seconds
+         ${delegationChargedCpuSql('d.id')} AS reserved_cpu_seconds
     FROM agent_delegations d
     JOIN agent_principals p ON p.id = d.agent_principal_id
     JOIN users u ON u.id = d.sponsor_user_id`;

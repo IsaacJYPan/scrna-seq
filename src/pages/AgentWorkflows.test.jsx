@@ -112,6 +112,36 @@ describe('AgentWorkflows', () => {
       releaseId: 'rel_w', sourceStudyId: 'study_2' })));
   });
 
+  it('lets the sponsor fix a gene panel or leave the genes to the agent', async () => {
+    const figures = { ...release, id: 'rel_f', key: 'standard-figures', title: 'Figures', jobType: 'explore.summarize.v1',
+      inputs: [{ name: 'clustering', kind: 'analysis_object', fromReleases: ['seurat-qc-cluster'] }],
+      parameterSchema: { recipe: { type: 'enum', values: ['figure_umap', 'figure_dot'], default: 'figure_umap' }, featureNames: { type: 'geneList' } },
+      approval: { id: 'wfa_f' } };
+    window.electronAPI.listWorkflowReleases = vi.fn(async () => ({ canApprove: false, releases: [{ ...release, approval: { id: 'wfa_1' } }, figures] }));
+    window.electronAPI.listStudies = vi.fn(async () => ({ studies: [
+      { id: 'study_1', name: 'Sweep', releaseId: 'rel_1', status: 'open', variations: {}, maxTrials: 3, maxCpuSeconds: 10800, acceptedRunId: 'run_1' },
+    ] }));
+    render(<AgentWorkflows projectId="proj_1" role="analyst" />);
+    fireEvent.change(await screen.findByLabelText('Study name'), { target: { value: 'Figures' } });
+    fireEvent.change(screen.getByLabelText('Approved release'), { target: { value: 'rel_f' } });
+    fireEvent.change(screen.getByLabelText(/^Builds on/), { target: { value: 'study_1' } });
+    // Gene lists are not offered as a comma-separated variation.
+    expect([...screen.getByLabelText(/Parameter the agent may vary/).options].map((o) => o.textContent)).not.toContain('Genes');
+    const genes = screen.getByLabelText(/Genes in dot plot/);
+    fireEvent.change(genes, { target: { value: 'fixed' } });
+    fireEvent.change(screen.getByLabelText(/Gene symbols/), { target: { value: 'CD3E, MS4A1 CD14' } });
+    fireEvent.click(screen.getByRole('button', { name: /create study/i }));
+    await waitFor(() => expect(window.electronAPI.createStudy).toHaveBeenCalledWith('proj_1', expect.objectContaining({
+      fixedParameters: { featureNames: 'CD3E,MS4A1,CD14' } })));
+
+    fireEvent.change(screen.getByLabelText('Study name'), { target: { value: 'Figures 2' } });
+    fireEvent.change(screen.getByLabelText(/^Builds on/), { target: { value: 'study_1' } });
+    fireEvent.change(screen.getByLabelText(/Genes in dot plot/), { target: { value: 'agent' } });
+    fireEvent.click(screen.getByRole('button', { name: /create study/i }));
+    await waitFor(() => expect(window.electronAPI.createStudy).toHaveBeenLastCalledWith('proj_1', expect.objectContaining({
+      variations: { featureNames: ['*'] } })));
+  });
+
   it('still offers an accepted study whose release was later superseded', async () => {
     const markers = { ...release, id: 'rel_2', key: 'seurat-markers', title: 'Markers', jobType: 'deg.find_markers.v1',
       inputs: [{ name: 'clustering', kind: 'analysis_object', fromReleases: ['seurat-qc-cluster'] }],

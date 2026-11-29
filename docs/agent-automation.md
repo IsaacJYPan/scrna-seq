@@ -670,6 +670,12 @@ id, digest and choices with the `runs submit` command to run next.
    Then `runs artifact` reads a marker table page (`--group <cluster>`) or saves
    a figure (`--format png --out file.png`); the MCP tool `preview_artifact`
    returns the PNG as image content for multimodal agents.
+   The dot plot, heatmap and feature figures draw up to 12 genes from
+   `featureNames` (`"CD3E,MS4A1,CD14"`). The sponsor either fixes the list for
+   the study or lets the agent choose it per trial (the study's variations show
+   `featureNames: ["*"]`; pass it in the plan's `choices`). Without a list the
+   figure shows the top variable genes. The figure's summary records
+   `geneSource` and any `missingFeatures` the dataset lacks.
 4. A study pins one exact release. When the workflow code or runtime changes,
    releases are superseded and need approval again, and `studies list` marks
    affected studies `runnable: false` with a reason. The sponsor uses
@@ -677,12 +683,12 @@ id, digest and choices with the `runs submit` command to run next.
    limits over to the newly approved release.
 5. Each admitted run reserves its worst-case CPU time (CPUs x maximum wall
    time, for example 1 CPU-hour for a clustering run) against the delegation's
-   budget. `context` reports `budget.remainingCpuSeconds`, and the sponsor sees
-   the reserved total on the agent's card, so a run that would not fit can be
-   planned around before it is refused with `BUDGET_EXCEEDED`.
-   The reservation stays counted when a run fails or is canceled, so a
-   failed retry costs as much budget as a successful one; read
-   `failure.message` before retrying.
+   budget while it is queued or running. When the run ends, whether it
+   completed, failed or was canceled, only the CPU time it actually held is
+   charged and the rest is given back. `context` reports
+   `budget.remainingCpuSeconds`, and the sponsor sees the CPU-hours used on the
+   agent's card, so a run that would not fit can be planned around before it
+   is refused with `BUDGET_EXCEEDED`.
 
 JSON goes to stdout and diagnostics to stderr. Exit codes: `0` ok, `2` usage,
 `3` credential, `4` denied, `5` not found, `6` conflict or limit,

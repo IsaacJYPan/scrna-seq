@@ -1565,7 +1565,7 @@ function(req, res) {
   }
   tryCatch({
     if (!inherits(global_obj, "Seurat")) stop("Seurat object required")
-    if(startsWith(recipe,"figure_"))return(standard_study_figure(global_obj,recipe))
+    if(startsWith(recipe,"figure_"))return(standard_study_figure(global_obj,recipe,params$featureNames))
     if (startsWith(recipe, "study_")) {
       return(condition_study_analysis(global_obj, params, design = body$design, contrast_labels = body$contrast_labels))
     }
@@ -1668,6 +1668,9 @@ function(req, res) {
     message(sprintf("[object/explore-summary] analysis error: %s", conditionMessage(e)))
     if (grepl("there is no package called", conditionMessage(e), fixed = TRUE)) {
       return(list(error = "exploratory analysis failed", code = "R_PACKAGE_UNAVAILABLE"))
+    }
+    if (grepl("None of the requested genes are in this dataset", conditionMessage(e), fixed = TRUE)) {
+      return(list(error = "exploratory analysis failed", code = "FEATURES_NOT_FOUND"))
     }
     list(error = "exploratory analysis failed")
   })

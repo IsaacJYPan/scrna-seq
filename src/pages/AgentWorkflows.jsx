@@ -45,7 +45,9 @@ export function resultView(run) {
   const stage = run?.summary?.completedStage || run?.choices?.stopAfter;
   return stage === 'qc' ? 'qc' : stage === 'normalize' || stage === 'pca' ? 'pca' : 'umap';
 }
-const OTHER_PARAMETER_LABELS = { recipe: 'Figure' };
+const OTHER_PARAMETER_LABELS = { recipe: 'Figure', featureNames: 'Genes' };
+// Gene lists are typed as 'CD3E, MS4A1' or one per line; the API takes 'CD3E,MS4A1'.
+export const normalizeGeneList = (text) => String(text || '').split(/[\s,;]+/).map((g) => g.trim()).filter(Boolean).join(',');
 const paramLabel = (name, spec) => spec?.label || SEURAT_PARAMETER_LABELS[name] || OTHER_PARAMETER_LABELS[name] || name;
 
 // Human side of approved agent execution (docs/spec.md phase 2): approve exact
@@ -139,7 +141,7 @@ export default function AgentWorkflows({ projectId, role, onChanged, onOpenResul
   const [datasets, setDatasets] = useState([]);
   const [busy, setBusy] = useState(null);
   const [error, setError] = useState(null);
-  const [form, setForm] = useState({ name: '', releaseId: '', datasetIds: [], sourceStudyId: '', param: '', values: '', fixed: {}, sheet: {}, maxTrials: 4, executionTarget: 'local', ruleMetric: '', ruleGoal: 'max' });
+  const [form, setForm] = useState({ name: '', releaseId: '', datasetIds: [], sourceStudyId: '', param: '', values: '', fixed: {}, genes: {}, sheet: {}, maxTrials: 4, executionTarget: 'local', ruleMetric: '', ruleGoal: 'max' });
   const [slurm, setSlurm] = useState(null);
   const [steps, setSteps] = useState({});
   const toggleSteps = async (releaseId) => {
@@ -230,7 +232,9 @@ export default function AgentWorkflows({ projectId, role, onChanged, onOpenResul
   // Design choices (columns, gene lists, label maps) are fixed by a person.
   const designParams = schemaEntries.filter(([, spec]) => spec.role === 'design');
   const tunableParams = schemaEntries.filter(([, spec]) => spec.role !== 'design');
-  const variableParams = tunableParams.map(([name]) => name);
+  // Gene panels are set with their own control: a fixed list, or the agent's choice.
+  const geneParams = tunableParams.filter(([, spec]) => spec.type === 'geneList');
+  const variableParams = tunableParams.filter(([, spec]) => spec.type !== 'geneList').map(([name]) => name);
   // Settings the person may pin for every trial instead of the release
   // defaults (for example QC thresholds suited to their chemistry).
   const pinnableParams = tunableParams.filter(([name, spec]) => name !== form.param && name !== 'seed'
@@ -254,7 +258,12 @@ export default function AgentWorkflows({ projectId, role, onChanged, onOpenResul
       body.variations = { [form.param]: parseValues(form.values, selected?.parameterSchema?.[form.param]) };
     }
     const fixed = {};
-    for (const [name, spec] of [...designParams, ...tunableParams.filter(([n]) => n !== form.param)]) {
+    for (const [name] of geneParams) {
+      const choice = form.genes?.[name] || {};
+      if (choice.mode === 'agent') body.variations = { ...(body.variations || {}), [name]: ['*'] };
+      else if (choice.mode === 'fixed' && normalizeGeneList(choice.text)) fixed[name] = normalizeGeneList(choice.text);
+    }
+    for (const [name, spec] of [...designParams, ...tunableParams.filter(([n, sp]) => n !== form.param && sp.type !== 'geneList')]) {
       if (spec.type === 'sampleSheet') {
         fixed[name] = form.datasetIds.map((id) => {
           const row = form.sheet[id] || {};
@@ -275,7 +284,7 @@ export default function AgentWorkflows({ projectId, role, onChanged, onOpenResul
     if (Object.keys(fixed).length) body.fixedParameters = fixed;
     act('study', async () => {
       await api.createStudy(projectId, body);
-      setForm((f) => ({ ...f, name: '', values: '', fixed: {}, sheet: {}, datasetIds: [], sourceStudyId: '' }));
+      setForm((f) => ({ ...f, name: '', values: '', fixed: {}, genes: {}, sheet: {}, datasetIds: [], sourceStudyId: '' }));
     });
   };
 
@@ -347,7 +356,7 @@ export default function AgentWorkflows({ projectId, role, onChanged, onOpenResul
               <input required maxLength={200} value={form.name} onChange={(e) => setForm((f) => ({ ...f, name: e.target.value }))} className="w-full rounded border border-border bg-background px-3 py-2 text-sm font-normal text-text" />
             </label>
             <label className="space-y-1 text-xs font-bold text-textMuted">Approved release
-              <select value={selected?.id || ''} onChange={(e) => setForm((f) => ({ ...f, releaseId: e.target.value, param: '', fixed: {}, ruleMetric: '' }))} className="w-full rounded border border-border bg-background px-3 py-2 text-sm font-normal text-text">
+              <select value={selected?.id || ''} onChange={(e) => setForm((f) => ({ ...f, releaseId: e.target.value, param: '', fixed: {}, genes: {}, ruleMetric: '' }))} className="w-full rounded border border-border bg-background px-3 py-2 text-sm font-normal text-text">
                 {approved.map((r) => <option key={r.id} value={r.id}>{r.title}</option>)}
               </select>
             </label>
@@ -461,6 +470,29 @@ export default function AgentWorkflows({ projectId, role, onChanged, onOpenResul
               <input type="number" min={1} max={100} value={form.maxTrials} onChange={(e) => setForm((f) => ({ ...f, maxTrials: e.target.value }))} className="w-full rounded border border-border bg-background px-3 py-2 text-sm font-normal text-text" />
             </label>
           </div>
+          {geneParams.map(([name]) => {
+            const choice = form.genes?.[name] || { mode: '', text: '' };
+            const setChoice = (patch) => setForm((f) => ({ ...f, genes: { ...f.genes, [name]: { ...choice, ...patch } } }));
+            return (
+              <div key={name} className="grid grid-cols-1 gap-3 md:grid-cols-3">
+                <label className="space-y-1 text-xs font-bold text-textMuted">Genes in dot plot, heatmap and feature figures
+                  <select value={choice.mode} onChange={(e) => setChoice({ mode: e.target.value })} className="w-full rounded border border-border bg-background px-3 py-2 text-sm font-normal text-text">
+                    <option value="">Top variable genes (default)</option>
+                    <option value="fixed">These genes, for every trial</option>
+                    <option value="agent">The agent chooses (up to 12 per trial)</option>
+                  </select>
+                </label>
+                {choice.mode === 'fixed' && (
+                  <label className="space-y-1 text-xs font-bold text-textMuted md:col-span-2">Gene symbols (up to 12)
+                    <input value={choice.text} onChange={(e) => setChoice({ text: e.target.value })} placeholder="CD3E, MS4A1, CD14, NKG7" className="w-full rounded border border-border bg-background px-3 py-2 text-sm font-normal text-text" />
+                  </label>
+                )}
+                {choice.mode === 'agent' && (
+                  <p className="self-end pb-2 text-xs text-textMuted md:col-span-2">Each trial records the genes the agent picked, so you can see why it chose them.</p>
+                )}
+              </div>
+            );
+          })}
           {pinnableParams.length > 0 && (
             <details className="group rounded border border-border">
               <summary className="cursor-pointer px-3 py-2 text-xs font-bold text-textMuted">Fixed settings for every trial <span className="font-normal">(release defaults unless you change them)</span></summary>
@@ -520,7 +552,7 @@ export default function AgentWorkflows({ projectId, role, onChanged, onOpenResul
                 </div>
               );
             })()}
-            <p className="mt-1 text-xs text-textMuted">Varies: {Object.entries(s.variations).map(([k, v]) => `${paramLabel(k, releases.find((r) => r.id === s.releaseId)?.parameterSchema?.[k])} ∈ {${v.join(', ')}}`).join('; ') || 'nothing'}{Object.keys(s.fixedParameters || {}).length > 0 ? ` · Fixed: ${Object.entries(s.fixedParameters).filter(([, v]) => !Array.isArray(v)).map(([k, v]) => `${paramLabel(k)} ${v}`).join(', ')}` : ''} · Max {s.maxTrials} trials · {Math.round(s.maxCpuSeconds / 3600)} CPU-hours · Runs on {s.executionTarget === 'slurm' ? 'Slurm' : 'this installation'}{s.sourceStudyId ? ` · Builds on ${studyName(s.sourceStudyId)}` : s.inputs?.[0]?.sourceJobId ? ' · Builds on your saved result' : ''}</p>
+            <p className="mt-1 text-xs text-textMuted">Varies: {Object.entries(s.variations).map(([k, v]) => (v.length === 1 && v[0] === '*' ? `${paramLabel(k, releases.find((r) => r.id === s.releaseId)?.parameterSchema?.[k])}: agent's choice` : `${paramLabel(k, releases.find((r) => r.id === s.releaseId)?.parameterSchema?.[k])} ∈ {${v.join(', ')}}`)).join('; ') || 'nothing'}{Object.keys(s.fixedParameters || {}).length > 0 ? ` · Fixed: ${Object.entries(s.fixedParameters).filter(([, v]) => !Array.isArray(v)).map(([k, v]) => `${paramLabel(k)} ${v}`).join(', ')}` : ''} · Max {s.maxTrials} trials · {Math.round(s.maxCpuSeconds / 3600)} CPU-hours · Runs on {s.executionTarget === 'slurm' ? 'Slurm' : 'this installation'}{s.sourceStudyId ? ` · Builds on ${studyName(s.sourceStudyId)}` : s.inputs?.[0]?.sourceJobId ? ' · Builds on your saved result' : ''}</p>
           </article>
         ))}
       </div>
@@ -552,7 +584,7 @@ export default function AgentWorkflows({ projectId, role, onChanged, onOpenResul
                   {studyRuns.map((r) => (
                     <tr key={r.id} className={`border-t border-border ${r.acceptance === 'accepted' ? 'bg-success/5' : ''}`}>
                       <td className="py-2 pr-3 font-bold text-text">{r.trialNumber}<span className="ml-1 font-normal text-textMuted">{r.executionTarget === 'slurm' ? 'Slurm' : 'local'}</span></td>
-                      {choiceKeys.map((k) => <td key={k} className="py-2 pr-3 text-text">{r.choices?.[k] === undefined ? 'default' : String(r.choices[k])}</td>)}
+                      {choiceKeys.map((k) => <td key={k} className="py-2 pr-3 text-text">{r.choices?.[k] === undefined ? 'default' : String(r.choices[k]).split(',').join(', ')}</td>)}
                       {metrics.map((k) => <td key={k} className="py-2 pr-3 text-text">{formatMetric(r.summary?.[k])}</td>)}
                       <td className="py-2 pr-3 text-textMuted">{r.agent.displayName}</td>
                       {/* Acceptance is the decision a reviewer cares about, so it replaces "candidate ready". */}

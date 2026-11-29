@@ -316,6 +316,22 @@ describe.skipIf(!CONFIGURED)('budgets and concurrency', () => {
     expect(budget.reservedCpuSeconds).toBeGreaterThan(0);
     expect(budget.remainingCpuSeconds).toBe(budget.maxReservedCpuSeconds - budget.reservedCpuSeconds);
   });
+
+  it('gives back the unused reservation once a run ends, failed or not', async () => {
+    const ctx = await setup({ limits: { maxOutstandingRuns: 2 } });
+    const admitted = await submit(ctx, (await plan(ctx)).data, 'run-req-0001');
+    const budgetNow = async () =>
+      (await api(server, '/api/automation/v1/context', { headers: { Authorization: `Bearer ${ctx.token}` } })).data.budget;
+    const held = await budgetNow();
+    expect(held.reservedCpuSeconds).toBe(admitted.data.run.reservation.cpuSeconds);
+    // The run held 1 CPU for 42 seconds, then failed.
+    await db.query(
+      `UPDATE jobs SET status = 'failed', started_at = now() - interval '42 seconds', completed_at = now()
+        WHERE id = (SELECT job_id FROM agent_runs WHERE id = $1)`, [admitted.data.run.id]);
+    const after = await budgetNow();
+    expect(after.reservedCpuSeconds).toBe(42);
+    expect(after.remainingCpuSeconds).toBe(after.maxReservedCpuSeconds - 42);
+  });
 });
 
 describe.skipIf(!CONFIGURED)('revocation, dispatch recheck, and cancellation', () => {

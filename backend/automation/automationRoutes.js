@@ -6,6 +6,7 @@
 // authorizeAgentOperation before reading or writing anything.
 
 const express = require('express');
+const { delegationChargedCpuSql } = require('../resourceAdmission/cpuCharge');
 const { readAgentCredential } = require('../actors/agentCredentials');
 const { authorizeAgentOperation } = require('../actors/delegations');
 const { publicCatalog } = require('../policy/agentCapabilities');
@@ -97,10 +98,10 @@ async function followOnsForRun({ approvals, studies }, actor, run) {
 async function budgetFor(db, actor) {
   const max = Number(actor.delegation.policy?.maxReservedCpuSeconds) || 0;
   const { rows } = await db.query(
-    'SELECT COALESCE(SUM(reserved_cpu_seconds), 0)::bigint AS used FROM agent_runs WHERE delegation_id = $1', [actor.delegation.id]);
+    `SELECT ${delegationChargedCpuSql('$1')} AS used`, [actor.delegation.id]);
   const used = Number(rows[0]?.used) || 0;
   return { reservedCpuSeconds: used, maxReservedCpuSeconds: max, remainingCpuSeconds: Math.max(0, max - used),
-    note: 'Each run reserves its worst-case CPU time (CPUs x maximum wall time) when admitted.' };
+    note: 'A queued or running run holds its worst-case CPU time (CPUs x maximum wall time); when it ends, only the CPU time it used is charged.' };
 }
 
 function automationRoutes({

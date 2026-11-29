@@ -9,6 +9,7 @@
 // unit of any shared budget. Reservations are never refunded.
 
 const crypto = require('crypto');
+const { chargedAgentRunCpuSql, delegationChargedCpuSql } = require('./cpuCharge');
 const { WRITE_ROLES, READ_ROLES, codedError } = require('../policy/agentCapabilities');
 const { recordAutomationEvent } = require('../automation/automationAudit');
 const { canonicalJson, sha256, RESULT_ARTIFACT_TYPES } = require('../workflowTrust/catalog');
@@ -458,10 +459,10 @@ function createAdmissionService({ db, withTransaction, approvals }) {
            (SELECT COUNT(*)::int FROM agent_runs ar WHERE ${outstanding}) AS installation_outstanding,
            (SELECT COUNT(*)::int FROM agent_runs ar WHERE ar.sponsor_user_id = $3 AND ${outstanding}) AS sponsor_outstanding,
            (SELECT COUNT(*)::int FROM agent_runs ar WHERE ar.delegation_id = $1 AND ${outstanding}) AS delegation_outstanding,
-           (SELECT COALESCE(SUM(reserved_cpu_seconds), 0)::bigint FROM agent_runs WHERE delegation_id = $1) AS delegation_cpu,
+           ${delegationChargedCpuSql('$1')} AS delegation_cpu,
            (SELECT COUNT(*)::int FROM agent_runs WHERE study_id = $4) AS study_trials,
            (SELECT COUNT(*)::int FROM agent_runs ar WHERE ar.study_id = $4 AND ${outstanding}) AS study_outstanding,
-           (SELECT COALESCE(SUM(reserved_cpu_seconds), 0)::bigint FROM agent_runs WHERE study_id = $4) AS study_cpu`,
+           (SELECT COALESCE(SUM(${chargedAgentRunCpuSql('sr')}), 0)::bigint FROM agent_runs sr WHERE sr.study_id = $4) AS study_cpu`,
         [actor.delegation.id, NON_TERMINAL, actor.sponsorUserId, study.id]
       );
       if (counts.installation_outstanding >= limits.maxOutstandingRuns) {

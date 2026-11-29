@@ -551,8 +551,8 @@ async function exploratoryAnalysisHandler(ctx) {
       callR: ctx.callR,
     });
   } catch (error) {
-    if (error && error.rCode === 'R_PACKAGE_UNAVAILABLE') {
-      throw codedHandlerError('R_PACKAGE_UNAVAILABLE', SAFE_HANDLER_DOMAIN_MESSAGES.R_PACKAGE_UNAVAILABLE);
+    if (error && ['R_PACKAGE_UNAVAILABLE', 'FEATURES_NOT_FOUND'].includes(error.rCode)) {
+      throw codedHandlerError(error.rCode, SAFE_HANDLER_DOMAIN_MESSAGES[error.rCode]);
     }
     throw error;
   }
