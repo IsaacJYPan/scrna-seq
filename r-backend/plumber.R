@@ -3054,6 +3054,14 @@ function(res, npcs = 50, seed = "") {
 restored_reduction_settings <- function(object, reduction) {
   prefix <- if (identical(reduction, "pca")) "^RunPCA\\." else "^RunUMAP\\."
   commands <- grep(prefix, names(object@commands), value = TRUE)
+  if (!identical(reduction, "pca")) {
+    # 2D and 3D UMAP runs log under one command name; report settings only
+    # from a run that wrote this reduction.
+    commands <- Filter(function(name) {
+      written <- tryCatch(object@commands[[name]]@params$reduction.name, error = function(e) NULL)
+      identical(if (is.null(written)) "umap" else as.character(written), reduction)
+    }, commands)
+  }
   if (!length(commands)) return(list())
   params <- tryCatch(object@commands[[tail(commands, 1L)]]@params, error = function(e) list())
   scalar <- function(name) {
@@ -3079,7 +3087,7 @@ restored_reduction_settings <- function(object, reduction) {
 #* @get /reduction-results
 function(res, reduction = "umap", group_by = "") {
   if (!is.character(reduction) || length(reduction) != 1L ||
-      !reduction %in% c("pca", "umap")) {
+      !reduction %in% c("pca", "umap", "umap3d")) {
     res$status <- 400L
     return(list(error = "Choose an existing PCA or UMAP reduction."))
   }
@@ -3095,7 +3103,7 @@ function(res, reduction = "umap", group_by = "") {
       res$status <- 413L
       return(list(error = "This reduction exceeds the supported live preview limits."))
     }
-    dimensions <- min(ncol(emb), if (identical(reduction, "umap")) 3L else 2L)
+    dimensions <- min(ncol(emb), if (reduction %in% c("umap", "umap3d")) 3L else 2L)
     # Optional colouring by a categorical metadata column (sample, condition,
     # donor, a label column, ...) so batch structure can be inspected. The
     # current identities remain the default.
@@ -3337,16 +3345,22 @@ function(res, dims = 15, n_components = 2, n_neighbors = 30, min_dist = 0.3, see
       "set.seed(", used_seed, ")\n",
       "# Run UMAP\n",
       "obj <- RunUMAP(obj, reduction = '", use_reduction, "', dims = 1:", dims, ", n.components = ", n_components, "L",
-      ", n.neighbors = ", n_neighbors, ", min.dist = ", min_dist, ", seed.use = ", used_seed, ")\n"
+      ", n.neighbors = ", n_neighbors, ", min.dist = ", min_dist, ", seed.use = ", used_seed,
+      if (n_components >= 3) ", reduction.name = 'umap3d', reduction.key = 'UMAP3D_'" else "", ")\n"
     )
 
     set.seed(used_seed)
     mark_live_session_changed()
+    # A 3D view is kept beside the 2D embedding instead of replacing it: the
+    # feature, gene and figure views read "umap" and expect the 2D layout the
+    # person has been looking at.
+    umap_name <- if (n_components >= 3) "umap3d" else "umap"
     global_obj <<- RunUMAP(global_obj, reduction = use_reduction, dims = 1:dims,
                            n.components = n_components,
-                           n.neighbors = n_neighbors, min.dist = min_dist, seed.use = used_seed)
+                           n.neighbors = n_neighbors, min.dist = min_dist, seed.use = used_seed,
+                           reduction.name = umap_name, reduction.key = if (n_components >= 3) "UMAP3D_" else "UMAP_")
 
-    emb <- Embeddings(global_obj, "umap")
+    emb <- Embeddings(global_obj, umap_name)
     clusts <- Idents(global_obj)[rownames(emb)]
     all_cluster_levels <- public_identity_levels(clusts)
     returned_cluster_levels <- head(all_cluster_levels, MAX_PUBLIC_CLUSTERS)

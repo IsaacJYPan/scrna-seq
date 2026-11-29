@@ -39,9 +39,10 @@ export default function DotPlot({ datasetInfo, pipelineState, sessionReady, user
     }
   };
 
+  // A pasted marker list ("CD3E, MS4A1 CD14") adds one chip per gene.
   const addGene = (g) => {
-    const target = (g || geneInput).trim();
-    if (target && !genes.includes(target)) setGenes(prev => [...prev, target]);
+    const targets = String(g || geneInput).split(/[\s,;]+/).map(x => x.trim()).filter(Boolean);
+    if (targets.length) setGenes(prev => [...new Set([...prev, ...targets])]);
     setGeneInput('');
     setSuggestions([]);
   };

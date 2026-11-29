@@ -60,6 +60,21 @@ main <- function() {
   stopifnot(identical(pca$result$stdevs, c(4, 2)), length(pca$result$gene_loadings) == 2L)
   stopifnot(pca$result$n_points == runtime$MAX_PUBLIC_CELL_VALUES)
 
+  # A 3D view stored beside the 2D embedding is read on its own, and the 2D
+  # read does not report the 3D run's settings.
+  umap3d_coordinates <- cbind(UMAP3D_1 = seq_len(cells), UMAP3D_2 = seq_len(cells), UMAP3D_3 = rep(2, cells))
+  rownames(umap3d_coordinates) <- cell_names
+  runtime$global_obj[["umap3d"]] <- SeuratObject::CreateDimReducObject(embeddings = umap3d_coordinates,
+    key = "UMAP3D_", assay = "RNA")
+  runtime$global_obj@commands[["RunUMAP.RNA.pca"]]@params$reduction.name <- "umap3d"
+  view3d <- preview(response(), "umap3d")
+  stopifnot(identical(view3d$result$n_components, 3L) || identical(as.integer(view3d$result$n_components), 3L))
+  stopifnot(all(vapply(view3d$result$trace_data, function(x) all(x$z == 2), logical(1))))
+  stopifnot(identical(view3d$result$settings$n_components, 3))
+  stopifnot(length(preview(response(), "umap")$result$settings) == 0L)
+  runtime$global_obj[["umap3d"]] <- NULL
+  runtime$global_obj@commands[["RunUMAP.RNA.pca"]]@params$reduction.name <- NULL
+
   # Colouring by a categorical metadata column (e.g. sample) for batch checks.
   runtime$global_obj$sample_id <- rep(c("S1", "S2", "S3"), length.out = cells)
   by_sample <- preview(response(), "umap", "sample_id")

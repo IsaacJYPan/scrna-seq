@@ -27,3 +27,14 @@ it('handles a single-gene response and exports the plotted data even when the pe
   expect(saveSpy.mock.calls.at(-1)[0].baseParams.features).toEqual(['CD3E']);
   expect(callApi).toHaveBeenCalledTimes(1);
 });
+
+it('splits a pasted marker list into one gene per chip', async () => {
+  const callApi = vi.fn(async () => ({ genes: ['CD3E', 'MS4A1', 'CD14'], clusters: ['0'], avg_expr: [[1], [1], [1]], pct_expr: [[1], [1], [1]] }));
+  render(<DotPlot datasetInfo={{ id: 'ao_dot' }} pipelineState={{ cluster: true }} callApi={callApi} theme="light" />);
+  const input = screen.getByRole('textbox', { name: 'Add gene to dot plot' });
+  fireEvent.change(input, { target: { value: 'CD3E, MS4A1  CD14,CD3E' } });
+  fireEvent.click(screen.getByRole('button', { name: 'Add', exact: true }));
+  fireEvent.click(screen.getByRole('button', { name: 'Plot', exact: true }));
+  await screen.findByTestId('dot-result');
+  expect(callApi.mock.calls[0][0]).toBe('/dot-plot?genes=CD3E%2CMS4A1%2CCD14');
+});

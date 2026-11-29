@@ -131,7 +131,9 @@ export default function Login({ onLogin, notice = '', theme = 'light', setTheme,
         {isDark ? <Sun size={18} /> : <Moon size={18} />}
       </button>
 
-      <div className="w-full max-w-sm relative z-10 my-auto shrink-0">
+      {/* A fixed top offset, not vertical centering, so switching between the
+          shorter log-in and taller sign-up forms does not move the tabs. */}
+      <div className="w-full max-w-sm relative z-10 mt-[max(1rem,12vh)] mb-6 shrink-0">
         <div className="login-panel overflow-hidden border border-border bg-surface">
         <div className="border-b border-border px-6 py-5 sm:px-7">
           <div className="flex items-center gap-2.5">

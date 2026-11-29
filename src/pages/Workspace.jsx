@@ -93,6 +93,21 @@ export default function Workspace({
     ? currentWs.objects.filter(o => o.projectId === activeProjectId)
     : [];
 
+  // Uploaded 10x files are not datasets until a workflow runs on them. Name
+  // them in the empty state so an upload does not look lost.
+  const [pendingUploads, setPendingUploads] = useState([]);
+  const hasProjectObjects = activeProjectObjects.length > 0;
+  React.useEffect(() => {
+    setPendingUploads([]);
+    const listDatasets = window.electronAPI?.listDatasets;
+    if (!activeProjectId || hasProjectObjects || !listDatasets) return undefined;
+    let current = true;
+    Promise.resolve(listDatasets(activeProjectId)).then(rows => {
+      if (current && Array.isArray(rows)) setPendingUploads(rows.filter(row => row?.fileType === 'tenx_h5'));
+    }).catch(() => {});
+    return () => { current = false; };
+  }, [activeProjectId, hasProjectObjects]);
+
   // Called when any load option completes successfully
   const handleLoaded = (data, suggestedName, analysisObject) => {
     if (!analysisObject?.id) {
@@ -275,7 +290,8 @@ export default function Workspace({
                     type="text"
                     value={newProjectName}
                     onChange={e => setNewProjectName(e.target.value)}
-                    placeholder="Project Name"
+                    placeholder="Project name"
+                    aria-label="Project name"
                     maxLength={100}
                     onKeyDown={e => {
                       if (e.key === 'Enter' && newProjectName.trim()) handleCreateProject();
@@ -287,7 +303,8 @@ export default function Workspace({
                   <button onClick={handleCreateProject} disabled={!newProjectName.trim() || isSubmittingProject} className="btn btn-primary text-xs px-3 py-1.5">{isSubmittingProject ? 'Saving…' : 'Save'}</button>
                   <button onClick={() => setIsCreatingProject(false)} disabled={isSubmittingProject} aria-label="Cancel project creation" className="text-textMuted hover:text-text px-2"><X size={14} /></button>
                 </div>
-              ) : (
+              ) : currentWs.projects?.length > 0 && (
+                // With no projects, the empty state below holds the one create button.
                 <button
                   onClick={() => setIsCreatingProject(true)}
                   className="btn btn-secondary"
@@ -309,7 +326,7 @@ export default function Workspace({
               ) : currentWs.projects?.length === 0 ? (
                 <div className="flex w-full flex-wrap items-center justify-between gap-3">
                   <p className="text-sm text-textMuted">No projects yet. Create one to start adding datasets.</p>
-                  <button onClick={() => setIsCreatingProject(true)} className="btn btn-primary">Create project</button>
+                  {!isCreatingProject && <button onClick={() => setIsCreatingProject(true)} className="btn btn-primary">Create project</button>}
                 </div>
               ) : currentWs.projects?.map(proj => {
                 const isActive = activeProjectId === proj.id;
@@ -336,8 +353,8 @@ export default function Workspace({
             </div>
           </div>
 
-          {/* Objects List */}
-          <div className="pt-2">
+          {/* Objects List: nothing to list until a project exists. */}
+          <div className="pt-2" hidden={!backendModelStatus?.projectsLoading && currentWs.projects?.length === 0}>
             <div className="flex flex-wrap justify-between items-center gap-3 mb-4">
               <h3 ref={analysisHeadingRef} tabIndex={-1} className="text-lg font-bold text-text flex items-center gap-3">
                 Datasets
@@ -409,18 +426,25 @@ export default function Workspace({
               ) : activeProjectObjects.length === 0 ? (
                 <div className="flex flex-wrap items-center justify-between gap-3">
                   <p className="text-sm text-textMuted">
-                    {canWriteProject
-                      ? 'No datasets yet. Start from the PBMC demo dataset or an approved workflow.'
-                      : 'No datasets yet. Your project role is read-only; an owner, administrator, or analyst can add one.'}
+                    {pendingUploads.length > 0
+                      ? <>Uploaded but not analyzed yet: <span className="font-medium text-text">{pendingUploads.map(row => row.originalFilename || row.id).join(', ')}</span>. Run the Seurat workflow on {pendingUploads.length === 1 ? 'it' : 'them'} to create a dataset you can open.</>
+                      : canWriteProject
+                        ? 'No datasets yet. Start from the PBMC demo dataset or an approved workflow.'
+                        : 'No datasets yet. Your project role is read-only; an owner, administrator, or analyst can add one.'}
                   </p>
-                  <button
-                    onClick={() => setShowLoadModal(true)}
-                    disabled={!canWriteProject}
-                    title={!canWriteProject ? 'Your project role is read-only.' : undefined}
-                    className="btn btn-primary"
-                  >
-                    Add dataset
-                  </button>
+                  <div className="flex flex-wrap gap-2">
+                    {pendingUploads.length > 0 && canWriteProject && setActiveTab && (
+                      <button onClick={() => setActiveTab('pipeline-manager')} className="btn btn-primary">Run Seurat workflow</button>
+                    )}
+                    <button
+                      onClick={() => setShowLoadModal(true)}
+                      disabled={!canWriteProject}
+                      title={!canWriteProject ? 'Your project role is read-only.' : undefined}
+                      className={`btn ${pendingUploads.length > 0 ? 'btn-secondary' : 'btn-primary'}`}
+                    >
+                      Add dataset
+                    </button>
+                  </div>
                 </div>
               ) : activeProjectObjects.map(obj => {
                 const isSelected = currentWs.selectedObjectIds?.includes(obj.id);

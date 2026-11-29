@@ -11,6 +11,13 @@ import { useRestoredReduction } from '../hooks/useRestoredReduction';
 
 const hiddenSceneAxis = { showgrid: false, zeroline: false, showticklabels: false, showspikes: false, showbackground: false, title: { text: '' } };
 
+// Colour follows the group name, not the order a result happened to list its
+// groups in, so a cluster keeps its colour across 2D, 3D and saved results and
+// the legend reads 0, 1, 2 ... 10.
+export function orderedGroupTraces(traces) {
+  return [...(traces || [])].sort((a, b) => String(a?.name ?? '').localeCompare(String(b?.name ?? ''), undefined, { numeric: true }));
+}
+
 const CLUSTER_COLORS = ['#f8766d', '#d89000', '#a3a500', '#39b600', '#00bf7d', '#00bfc4', '#00b0f6', '#9590ff', '#e76bf3', '#ff62bc', '#ff6a6a', '#c49a00'];
 
 export default function UMAPView({ callApi, datasetInfo, pcaProvId, clusterProvId, openProvenance, pipelineState, rSessionId, sessionReady, userEmail, objectId, currentWs, activeProjectSeed, theme, deploymentPolicy, liveUnavailable, liveReopening, setActiveTab }) {
@@ -161,10 +168,24 @@ export default function UMAPView({ callApi, datasetInfo, pcaProvId, clusterProvI
       setParams(previous => ({ ...previous, nComponents: viewComponents,
         nNeighbors: restoredNeighbors, minDist: restoredMinDist }));
       const restoredKey = settingsKeyFor({ dims: restoredDims, nNeighbors: restoredNeighbors, minDist: restoredMinDist });
-      setCachedDims({ [viewComponents]: { ...data, contextKey, settingsKey: restoredKey,
-        projectedFrom3D: actualComponents === 3 && !canUse3D } });
+      setCachedDims(previous => ({ ...previous, [viewComponents]: { ...data, contextKey, settingsKey: restoredKey,
+        projectedFrom3D: actualComponents === 3 && !canUse3D } }));
       setResult(data);
     }
+  });
+  // A 3D view computed beside the 2D embedding is stored separately; restore
+  // it too so switching to 3D does not ask for a recompute.
+  useRestoredReduction({
+    callApi, reduction: 'umap3d', contextKey, groupBy: colorBy,
+    enabled: !!(canUse3D && datasetInfo && pipelineState?.umap && sessionReady),
+    onResult: (data) => {
+      if (Number(data.result?.n_components) !== 3) return;
+      const settings = data.result.settings || {};
+      const restoredKey = settingsKeyFor({ dims: Number(settings.dims) || dims,
+        nNeighbors: Number(settings.n_neighbors) || nNeighbors,
+        minDist: Number.isFinite(settings.min_dist) ? settings.min_dist : minDist });
+      setCachedDims(previous => (previous[3] ? previous : { ...previous, 3: { ...data, contextKey, settingsKey: restoredKey } }));
+    },
   });
 
   const runUMAP = useCallback(async () => {
@@ -211,7 +232,7 @@ export default function UMAPView({ callApi, datasetInfo, pcaProvId, clusterProvI
   const traces2D = React.useMemo(() => {
     const dataObj = cachedDims[2];
     return dataObj?.result?.trace_data
-      ? dataObj.result.trace_data.map((trace, i) => {
+      ? orderedGroupTraces(dataObj.result.trace_data).map((trace, i) => {
         const safeName = String(trace.name || '');
         const originalId = safeName.replace('Cluster ', '');
         const newName = activeAnnotations[originalId] || trace.name;
@@ -232,7 +253,7 @@ export default function UMAPView({ callApi, datasetInfo, pcaProvId, clusterProvI
   const traces3D = React.useMemo(() => {
     const dataObj = cachedDims[3];
     return dataObj?.result?.trace_data
-      ? dataObj.result.trace_data.map((trace, i) => {
+      ? orderedGroupTraces(dataObj.result.trace_data).map((trace, i) => {
         const safeName = String(trace.name || '');
         const originalId = safeName.replace('Cluster ', '');
         const newName = activeAnnotations[originalId] || trace.name;

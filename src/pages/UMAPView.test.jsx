@@ -341,7 +341,17 @@ describe('UMAPView', () => {
     render(<UMAPView {...baseProps({ callApi, pipelineState: { pca: false, umap: true } })} />);
     await screen.findByText(/Showing the saved UMAP result/);
     expect(screen.getByRole('button', { name: /Re-compute UMAP/ })).toBeDisabled();
-    expect(callApi).toHaveBeenCalledTimes(1);
+    // Only read-only reads of the saved 2D and 3D embeddings; nothing is recomputed.
+    expect(callApi.mock.calls.map(([path]) => path.split('&')[0]).sort())
+      .toEqual(['/reduction-results?reduction=umap', '/reduction-results?reduction=umap3d']);
   });
 
+});
+
+describe('orderedGroupTraces', () => {
+  it('orders groups by name with numeric collation so colours match across views', async () => {
+    const { orderedGroupTraces } = await import('./UMAPView');
+    const names = orderedGroupTraces([{ name: 'Cluster 10' }, { name: 'Cluster 3' }, { name: 'Cluster 0' }, { name: 'Cluster 1' }]).map(t => t.name);
+    expect(names).toEqual(['Cluster 0', 'Cluster 1', 'Cluster 3', 'Cluster 10']);
+  });
 });
