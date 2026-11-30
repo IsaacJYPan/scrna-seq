@@ -36,7 +36,7 @@ Commands:
   runs inspect     --project <id> <run-id>  Cluster sizes, QC and PCA diagnostics, inspectable
                                             artifacts, and follow-on steps (results.inspect)
   runs artifact    --project <id> <run-id> <artifact-id> [--offset N] [--limit N]
-                   [--table <name>] [--group <label>] [--format png|svg|pdf] [--out <file>]
+                   [--table <name>] [--group <label>] [--sort <column>[:asc]] [--format png|svg|pdf] [--out <file>]
                                             One table page, or a figure (saved with --out)
   notebook show    --project <id> [--tab <tab>]
   notebook add     --project <id> --tab <tab> (--text <markdown> | --file <path>) [--request-id <id>]
@@ -45,6 +45,8 @@ Commands:
   reports create   --project <id> --title <text> [--request-id <id>]
   reports write    --project <id> <report-id> --key <key> --heading <text>
                    (--text <markdown> | --file <path>) [--position N] [--request-id <id>]
+                   [--figure <run-id>[=caption]]...  A figure run's plot (UMAP, dot plot, …)
+                   [--figure <sandbox-run-id>/<file>[=caption]]...  A sandbox output file
   proposals create --project <id> --kind <code|method|workflow> --title <text>
                    [--summary <text>] [--patch <file>] [--request-id <id>]
   proposals list   --project <id> [--limit N]
@@ -58,6 +60,20 @@ Output is JSON on stdout. Exit codes: 0 ok, 2 usage, 3 credential, 4 denied,
 5 not found, 6 conflict or limit, 7 unavailable, 1 other.`;
 
 export class UsageError extends Error {}
+
+// --figure run_<id>[=caption] or --figure sbr_<id>/<file>[=caption].
+export function parseFigureOption(value) {
+  const eq = value.indexOf('=');
+  const ref = (eq === -1 ? value : value.slice(0, eq)).trim();
+  const caption = eq === -1 ? undefined : value.slice(eq + 1).trim();
+  const withCaption = (figure) => (caption ? { ...figure, caption } : figure);
+  if (/^run_[0-9a-f]{24}$/.test(ref)) return withCaption({ agentRunId: ref });
+  const slash = ref.indexOf('/');
+  if (slash > 0 && /^sbr_[0-9a-f]{24}$/.test(ref.slice(0, slash)) && ref.slice(slash + 1)) {
+    return withCaption({ sandboxRunId: ref.slice(0, slash), file: ref.slice(slash + 1) });
+  }
+  throw new UsageError('--figure takes run_<id>[=caption] or sbr_<id>/<file>[=caption].');
+}
 
 export function parseArgs(argv) {
   const positional = [];
@@ -74,7 +90,7 @@ export function parseArgs(argv) {
       const value = eq === -1 ? argv[i + 1] : arg.slice(eq + 1);
       if (value === undefined || (eq === -1 && value.startsWith('--'))) throw new UsageError(`--${arg.slice(2)} needs a value.`);
       if (eq === -1) i += 1;
-      if (name === 'choice') (options.choice ||= []).push(value);
+      if (name === 'choice' || name === 'figure') (options[name] ||= []).push(value);
       else options[name] = value;
     } else {
       positional.push(arg);
@@ -208,7 +224,7 @@ export function buildRequest({ positional, options }, { readFile = (p) => readFi
       if (!/^[0-9]{1,5}$/.test(options[name])) throw new UsageError(`--${name} must be a whole number.`);
       query.set(name, options[name]);
     }
-    for (const name of ['table', 'group', 'format']) if (options[name] !== undefined) query.set(name, options[name]);
+    for (const name of ['table', 'group', 'format', 'sort']) if (options[name] !== undefined) query.set(name, options[name]);
     if (options.format !== undefined && !['png', 'svg', 'pdf'].includes(options.format)) throw new UsageError('--format must be png, svg or pdf.');
     const qs = query.toString();
     return { method: 'GET', path: `${projectPath(options)}/runs/${rest[0]}/artifacts/${rest[1]}${qs ? `?${qs}` : ''}`,
@@ -239,11 +255,12 @@ export function buildRequest({ positional, options }, { readFile = (p) => readFi
     const heading = requireOption(options, 'heading');
     const body = textOrFile(options, readFile);
     const section = { key, heading, body };
+    if (options.figure) section.figures = options.figure.map(parseFigureOption);
     if (options.position !== undefined) {
       if (!/^[0-9]{1,3}$/.test(options.position)) throw new UsageError('--position must be a whole number.');
       section.position = Number(options.position);
     }
-    section.requestId = options.requestId || defaultRequestId([base, reportId, key, heading, body, section.position ?? '']);
+    section.requestId = options.requestId || defaultRequestId([base, reportId, key, heading, body, section.position ?? '', JSON.stringify(section.figures || [])]);
     return { method: 'POST', path: `${base}/reports/${reportId}/sections`, body: section };
   }
   if (group === 'proposals' && action === 'list') return { method: 'GET', path: `${projectPath(options)}/proposals${limitQuery(options)}` };
@@ -305,7 +322,22 @@ async function readBounded(response, maximum = MAX_RESPONSE_BYTES) {
 
 // Sends one automation API request. Returns { response, data } for any JSON
 // reply, or { failure, exit } when there is no usable reply.
-export async function sendRequest(request, { env = process.env, token, fetchImpl = globalThis.fetch }) {
+// A rate-limited request was not processed, so it is safe to send again: wait
+// for the server's Retry-After (at most a minute) and retry, twice at most.
+export async function sendRequest(request, options) {
+  const wait = options.sleepImpl || ((ms) => new Promise((resolve) => setTimeout(resolve, ms)));
+  let reply = await sendOnce(request, options);
+  for (let attempt = 0; attempt < 2 && reply.response?.status === 429; attempt += 1) {
+    const seconds = Number(reply.response.headers?.get?.('retry-after'));
+    if (!Number.isFinite(seconds) || seconds < 0 || seconds > 60) break;
+    (options.stderr || process.stderr).write(`cairn: rate limited; retrying in ${seconds}s\n`);
+    await wait(Math.max(1, seconds) * 1000);
+    reply = await sendOnce(request, options);
+  }
+  return reply;
+}
+
+async function sendOnce(request, { env = process.env, token, fetchImpl = globalThis.fetch }) {
   let origin;
   try {
     origin = new URL(env.CAIRN_URL || 'http://127.0.0.1:3000');
@@ -351,7 +383,7 @@ function projectIdFromPath(path) {
 }
 
 export async function run(argv, { env = process.env, stdout = process.stdout, stderr = process.stderr,
-  fetchImpl = globalThis.fetch, readFile = (p) => readFileSync(p, 'utf8') } = {}) {
+  fetchImpl = globalThis.fetch, readFile = (p) => readFileSync(p, 'utf8'), sleepImpl } = {}) {
   let request;
   let token;
   try {
@@ -364,7 +396,7 @@ export async function run(argv, { env = process.env, stdout = process.stdout, st
     stderr.write(`cairn: ${error.code === 'ENOENT' ? 'file not found' : 'could not read input'}\n`);
     return EXIT.USAGE;
   }
-  const reply = await sendRequest(request, { env, token, fetchImpl });
+  const reply = await sendRequest(request, { env, token, fetchImpl, stderr, sleepImpl });
   if (reply.failure) { stderr.write(`cairn: ${reply.failure}\n`); return reply.exit; }
   const { response } = reply;
   let { data } = reply;

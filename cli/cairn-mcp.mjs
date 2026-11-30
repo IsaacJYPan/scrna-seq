@@ -238,15 +238,16 @@ export const TOOLS = [
   ),
   tool(
     'preview_artifact',
-    'Verified bounded table page or standard PNG/SVG/PDF figure from your completed run. Set table to a named investigation table from inspect_run, or group to a cluster/cell-type label for marker/condition-DE CSV pages. Never accepts a path or source code.',
+    'Verified bounded table page or standard PNG/SVG/PDF figure from your completed run. Set table to a named investigation table from inspect_run, or group to a cluster/cell-type label for marker/condition-DE CSV pages. sort orders a CSV by a column, largest first ("avg_log2FC") or with ":asc" smallest first ("p_val_adj:asc"). Pages hold up to 500 rows. Never accepts a path or source code.',
     {
       ...projectProp,
       runId: { type: 'string' },
       artifactId: { type: 'string' },
       table: { type: 'string' },
       group: { type: 'string' },
+      sort: { type: 'string', description: 'Column to sort a CSV by, e.g. "avg_log2FC" or "p_val_adj:asc".' },
       offset: { type: 'integer', minimum: 0, maximum: 10000 },
-      limit: { type: 'integer', minimum: 1, maximum: 100 },
+      limit: { type: 'integer', minimum: 1, maximum: 500 },
       format: { type: 'string', enum: ['png', 'svg', 'pdf'] }
     },
     ['projectId', 'runId', 'artifactId'],
@@ -259,9 +260,11 @@ export const TOOLS = [
         offset > 10000 ||
         !Number.isInteger(limit) ||
         limit < 1 ||
-        limit > 100
+        limit > 500
       )
         throw new ToolInputError('Invalid artifact page.');
+      if (a.sort !== undefined && (typeof a.sort !== 'string' || !/^[A-Za-z0-9_.]{1,64}(:(asc|desc))?$/.test(a.sort)))
+        throw new ToolInputError('Invalid sort column.');
       const format = a.format || 'png';
       if (!['png', 'svg', 'pdf'].includes(format)) throw new ToolInputError('Invalid figure format.');
       if (a.group !== undefined && (typeof a.group !== 'string' || !/^[A-Za-z0-9 ._+()-]{1,80}$/.test(a.group)))
@@ -270,7 +273,7 @@ export const TOOLS = [
         throw new ToolInputError('Invalid investigation table.');
       return {
         method: 'GET',
-        path: `${project(a)}/runs/${str(a, 'runId', ID.run)}/artifacts/${str(a, 'artifactId', /^art_[a-f0-9]+$/)}?offset=${offset}&limit=${limit}&format=${format}${a.table === undefined ? '' : `&table=${encodeURIComponent(a.table)}`}${a.group === undefined ? '' : `&group=${encodeURIComponent(a.group)}`}`
+        path: `${project(a)}/runs/${str(a, 'runId', ID.run)}/artifacts/${str(a, 'artifactId', /^art_[a-f0-9]+$/)}?offset=${offset}&limit=${limit}&format=${format}${a.table === undefined ? '' : `&table=${encodeURIComponent(a.table)}`}${a.group === undefined ? '' : `&group=${encodeURIComponent(a.group)}`}${a.sort === undefined ? '' : `&sort=${encodeURIComponent(a.sort)}`}`
       };
     }
   ),
@@ -504,7 +507,7 @@ export const TOOLS = [
   ),
   tool(
     'write_report_section',
-    'Write or revise one section (Markdown). Writing the same key again creates a new version that needs a fresh review. Figures cite output files of your sandbox runs.',
+    'Write or revise one section (Markdown). Writing the same key again creates a new version that needs a fresh review. Figures cite a finished figure run ({ agentRunId }) or an output file of your sandbox runs ({ sandboxRunId, file }); reviewers see them inline.',
     {
       ...projectProp,
       reportId: { type: 'string' },
@@ -522,11 +525,11 @@ export const TOOLS = [
         items: {
           type: 'object',
           properties: {
+            agentRunId: { type: 'string', description: 'A finished figure run (run_…), e.g. a UMAP or dot plot.' },
             sandboxRunId: { type: 'string' },
-            file: { type: 'string' },
+            file: { type: 'string', description: 'With sandboxRunId: the output file name.' },
             caption: { type: 'string' }
           },
-          required: ['sandboxRunId', 'file'],
           additionalProperties: false
         }
       },

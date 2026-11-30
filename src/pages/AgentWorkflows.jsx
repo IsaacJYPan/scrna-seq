@@ -4,6 +4,7 @@ import { publicErrorMessage } from '../publicError';
 import AgentRunNotebook from '../components/AgentRunNotebook';
 import ExactDetails from '../components/ExactDetails';
 import AgentMarkdown from '../components/AgentMarkdown';
+import AgentRunTable from '../components/AgentRunTable';
 import { SEURAT_PARAMETER_LABELS } from '../components/SeuratPipelineSettings';
 import { apiUrl } from '../api';
 
@@ -52,6 +53,8 @@ export function resultView(run) {
   const stage = run?.summary?.completedStage || run?.choices?.stopAfter;
   return stage === 'qc' ? 'qc' : stage === 'normalize' || stage === 'pca' ? 'pca' : 'umap';
 }
+// Releases whose result is a table a person can page through on the run row.
+const TABLE_RELEASES = new Set(['seurat-markers', 'pathway-gsea', 'cellchat-single-context', 'condition-pseudobulk']);
 const OTHER_PARAMETER_LABELS = { recipe: 'Figure', featureNames: 'Genes' };
 // Readable names for enum choices a person ticks; unknown values show as-is.
 const ENUM_LABELS = {
@@ -330,6 +333,22 @@ export default function AgentWorkflows({ projectId, role, onChanged, onOpenResul
             </span>
           </div>
         </div>
+        {canApprove && (() => {
+          const updated = releases.filter((r) => !r.approval && r.previousApproval);
+          if (!updated.length) return null;
+          const reapprove = () => {
+            if (!window.confirm(`Approve the updated version of ${updated.length} release${updated.length === 1 ? '' : 's'} (${updated.map((r) => r.title).join(', ')})? Read their analysis steps first if you have not.`)) return;
+            act('reapprove', async () => {
+              for (const r of updated) await api.approveWorkflowRelease(projectId, r.id, r.digest);
+            });
+          };
+          return (
+            <div role="status" className="flex flex-wrap items-center justify-between gap-2 rounded border border-warning/40 bg-warning/10 px-3 py-2 text-xs text-text">
+              <span>{updated.length} release{updated.length === 1 ? '' : 's'} this project approved changed in a server update: {updated.map((r) => r.title).join(', ')}. Approvals do not carry over to changed code.</span>
+              <button type="button" disabled={Boolean(busy)} onClick={reapprove} className="btn btn-secondary text-xs">Re-approve {updated.length === 1 ? 'it' : `all ${updated.length}`}</button>
+            </div>
+          );
+        })()}
         {shownReleases.length === 0 && <p className="text-sm text-textMuted">No release matches.</p>}
         {shownReleases.map((r) => (
           <article key={r.id} className="rounded-lg border border-border bg-surface px-4 py-3 text-sm">
@@ -339,6 +358,7 @@ export default function AgentWorkflows({ projectId, role, onChanged, onOpenResul
                   <ExactDetails label={`Exact release of ${r.title}`} items={[{ label: 'Release digest', value: r.digest }, { label: 'Pinned files', value: r.handler.map((h) => h.path).join(', ') }]} /></p>
                 <p className="mt-0.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-textMuted">
                   <span>{r.resources.cpus} CPU · {Math.round(r.resources.memoryMiB / 1024)} GiB · {r.resources.maxWallSeconds / 60} min per run</span>
+                  {!r.approval && r.previousApproval && <span className="font-medium text-text">Updated since you approved v{r.previousApproval.version}</span>}
                   {r.readableSource && api.getWorkflowReleaseSteps && (
                     <button type="button" onClick={() => toggleSteps(r.id)} aria-expanded={Boolean(steps[r.id])} className="text-primary underline">
                       {steps[r.id] ? 'Hide the analysis steps' : 'Read the analysis steps'}
@@ -638,6 +658,9 @@ export default function AgentWorkflows({ projectId, role, onChanged, onOpenResul
                         {r.state === 'candidate_ready' && r.release?.key === 'standard-figures' && (
                           <button type="button" aria-expanded={openFigure === r.id} onClick={() => setOpenFigure((id) => (id === r.id ? null : r.id))} className="btn btn-secondary text-xs">{openFigure === r.id ? 'Hide figure' : 'View figure'}</button>
                         )}
+                        {r.state === 'candidate_ready' && TABLE_RELEASES.has(r.release?.key) && api.agentRunTable && (
+                          <button type="button" aria-expanded={openFigure === `table:${r.id}`} onClick={() => setOpenFigure((id) => (id === `table:${r.id}` ? null : `table:${r.id}`))} className="btn btn-secondary text-xs">{openFigure === `table:${r.id}` ? 'Hide table' : r.release.key === 'seurat-markers' ? 'View markers' : 'View table'}</button>
+                        )}
                         {r.resultAnalysisObjectId && onOpenResult && (
                           <button type="button" onClick={() => onOpenResult(r.resultAnalysisObjectId, resultView(r))} className="btn btn-secondary text-xs">Open in workspace</button>
                         )}
@@ -646,6 +669,13 @@ export default function AgentWorkflows({ projectId, role, onChanged, onOpenResul
                         )}
                       </td>
                     </tr>
+                    {openFigure === `table:${r.id}` && (
+                      <tr>
+                        <td colSpan={99} className="pb-3">
+                          <AgentRunTable api={api} projectId={projectId} runId={r.id} />
+                        </td>
+                      </tr>
+                    )}
                     {openFigure === r.id && (
                       <tr>
                         <td colSpan={99} className="pb-3">

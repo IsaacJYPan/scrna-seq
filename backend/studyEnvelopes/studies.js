@@ -258,13 +258,7 @@ function createStudyService({ db, withTransaction, approvals }) {
       if (!/^[0-9a-f]{64}$/.test(String(dataset.sha256 || ''))) {
         throw codedError('INPUT_NOT_PINNED', `Dataset ${datasetId} has no recorded checksum, so its exact version cannot be pinned.`, 400);
       }
-      const fileName = dataset.original_filename;
-      const object = await db.createProjectAnalysisObject(actor.userId, projectId, {
-        datasetId, objectType: 'matrix',
-        // People recognise the file they uploaded, not its id.
-        displayName: `${String(fileName || '').trim().slice(0, 120) || datasetId} (input to ${name.slice(0, 80) || 'study'})`,
-        metadata: { source: 'dataset', datasetId, fileType: dataset.file_type, scientific_output: false, studyInput: true },
-      });
+      const object = await rawInputObject(actor, projectId, dataset);
       inputs.push({ datasetId, datasetSha256: dataset.sha256, analysisObjectId: object.id });
     }
 
@@ -300,6 +294,28 @@ function createStudyService({ db, withTransaction, approvals }) {
   // accepted in a source study of the release this one declares as its input.
   // The binding is fixed at creation; accepting a different result later does
   // not change what this study runs on.
+  // The unanalysed file as an analysis object. One per dataset and person is
+  // enough: reuse an existing one (from the pipeline page or an earlier study)
+  // so the project list does not fill with copies of the same file.
+  async function rawInputObject(actor, projectId, dataset) {
+    const { rows } = await db.query(
+      `SELECT id, metadata_json FROM analysis_objects
+        WHERE project_id = $1 AND dataset_id = $2 AND owner_user_id = $3 AND parent_object_id IS NULL AND object_type = 'matrix'
+        ORDER BY created_at, id LIMIT 20`,
+      [String(projectId), dataset.id, actor.userId]);
+    const existing = rows.find((row) => {
+      const metadata = parseMetadata(row.metadata_json) || {};
+      return metadata.source === 'dataset' && metadata.scientific_output === false && metadata.datasetId === dataset.id;
+    });
+    if (existing) return { id: existing.id };
+    return db.createProjectAnalysisObject(actor.userId, projectId, {
+      datasetId: dataset.id, objectType: 'matrix',
+      // People recognise the file they uploaded, not its id.
+      displayName: String(dataset.original_filename || '').trim().slice(0, 120) || dataset.id,
+      metadata: { source: 'dataset', datasetId: dataset.id, fileType: dataset.file_type, scientific_output: false, studyInput: true },
+    });
+  }
+
   async function acceptedSource(actor, projectId, sourceStudyId, inputSpec, releases) {
     if (typeof sourceStudyId !== 'string' || !STUDY_ID.test(sourceStudyId)) {
       throw codedError('INVALID_INPUT', 'sourceStudyId must name a study.', 400);

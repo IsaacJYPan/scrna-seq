@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { parseArgs, buildRequest, run, EXIT, defaultRequestId, parseChoice, briefPlan, saveFigure } from './cairn.mjs';
+import { parseArgs, buildRequest, run, EXIT, defaultRequestId, parseChoice, briefPlan, saveFigure, parseFigureOption } from './cairn.mjs';
 
 const TOKEN = `tro_agent_${'A'.repeat(43)}`;
 
@@ -112,5 +112,32 @@ describe('cairn CLI', () => {
     });
     expect(code).toBe(EXIT.OK);
     expect(JSON.parse(stdout.text()).next).toContain('runs submit --project proj_1');
+  });
+
+  it('attaches figure runs and sandbox files to a report section', () => {
+    const runId = `run_${'a'.repeat(24)}`;
+    const sbr = `sbr_${'b'.repeat(24)}`;
+    const reportId = `rep_${'c'.repeat(24)}`;
+    expect(parseFigureOption(`${runId}=UMAP = 21 clusters`)).toEqual({ agentRunId: runId, caption: 'UMAP = 21 clusters' });
+    expect(parseFigureOption(`${sbr}/plots/dot.png`)).toEqual({ sandboxRunId: sbr, file: 'plots/dot.png' });
+    expect(() => parseFigureOption('umap.png')).toThrow(/--figure takes/);
+    const section = buildRequest(parseArgs(['reports', 'write', '--project', 'p', reportId, '--key', 'figs', '--heading', 'Figures',
+      '--text', 'See below.', '--figure', `${runId}=UMAP`, '--figure', `${sbr}/dot.png`]));
+    expect(section.body.figures).toEqual([{ agentRunId: runId, caption: 'UMAP' }, { sandboxRunId: sbr, file: 'dot.png' }]);
+  });
+
+  it('waits out a rate limit and retries', async () => {
+    let calls = 0;
+    const waits = [];
+    const stdout = sink();
+    const code = await run(['context'], {
+      env: { CAIRN_AGENT_TOKEN: TOKEN }, stdout, stderr: sink(), sleepImpl: async (ms) => { waits.push(ms); },
+      fetchImpl: async () => (++calls === 1
+        ? new Response(JSON.stringify({ code: 'RATE_LIMITED' }), { status: 429, headers: { 'Retry-After': '7' } })
+        : new Response(JSON.stringify({ schema: 'ok' }), { status: 200 })),
+    });
+    expect(code).toBe(EXIT.OK);
+    expect(calls).toBe(2);
+    expect(waits).toEqual([7000]);
   });
 });

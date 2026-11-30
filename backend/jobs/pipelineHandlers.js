@@ -20,6 +20,22 @@ const { codedHandlerError, publicationIndeterminateError } = require('./jobError
 const { seuratPipelineDescriptor } = require('../rWorkerBridge');
 const { removeRetryOrphanOutput, discardUnrecordedProjectOutput } = require('./completionRecovery');
 
+// Names a single-sample result after its file and how far it ran, so a QC
+// preview and a clustered result of the same file are told apart in lists.
+function seuratResultDisplayName(dataset, params = {}) {
+  const file = typeof dataset?.originalFilename === 'string' && dataset.originalFilename.trim()
+    ? dataset.originalFilename.trim().slice(0, 120) : null;
+  const stage = {
+    qc: 'QC preview',
+    normalize: 'normalized',
+    pca: 'PCA',
+    cluster: `clusters (resolution ${params.clusterResolution})`,
+    umap: `clusters (resolution ${params.clusterResolution})`,
+  }[params.stopAfter || 'umap'];
+  if (!file) return stage === 'QC preview' ? 'Seurat QC preview' : 'Seurat pipeline result';
+  return `${file} · ${stage}`;
+}
+
 async function pbmcPipelineHandler(ctx) {
   await ctx.heartbeat();
   await ctx.log({
@@ -365,7 +381,7 @@ async function seuratPipelineHandler(ctx) {
       },
       result: {
         objectType: descriptor.resultObjectType || 'seurat',
-        displayName: multiSample ? 'Multi-condition Seurat result' : 'Seurat pipeline result',
+        displayName: multiSample ? 'Multi-condition Seurat result' : seuratResultDisplayName(dataset, params),
         metadata: {
           source: handlerName,
           operation,

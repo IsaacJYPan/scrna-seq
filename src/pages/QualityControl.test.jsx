@@ -54,10 +54,12 @@ describe('QualityControl', () => {
     expect(screen.getByText(/filtered at: mitochondrial RNA ≤ 10% · genes 200–6000/)).toBeInTheDocument();
   });
 
-  it('uses the reference QC thresholds only for the PBMC3k tutorial', async () => {
-    render(<QualityControl {...baseProps({ objectId:'ao_reference', datasetInfo:{...datasetInfo,source:'pbmc3k_demo'} })} />);
+  it('starts from the same thresholds as the pipeline form', async () => {
+    localStorage.clear();
+    render(<QualityControl {...baseProps({ objectId: 'ao_defaults' })} />);
     expect(await screen.findByLabelText('Max Features')).toHaveValue(2500);
     expect(screen.getByLabelText('Min Features')).toHaveValue(200);
+    expect(screen.getByLabelText('Max MT %')).toHaveValue(5);
   });
 
   // Regression: hooks (usePipelineStep + the jitter useMemo calls) must run on

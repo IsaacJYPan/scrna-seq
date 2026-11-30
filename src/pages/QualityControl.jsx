@@ -55,7 +55,6 @@ function qcUnavailableMessage(rawError, { datasetInfo, sessionReady } = {}) {
 }
 
 export default function QualityControl({ callApi, datasetInfo, currentProvId, openProvenance, pipelineState, theme, rSessionId, userEmail, userId, objectId, sessionReady, currentWs }) {
-  const isPbmcTutorial = datasetInfo?.source === 'pbmc3k_demo' || datasetInfo?.metadata?.sourceType === 'pbmc3k_demo';
   const [activePlot, setActivePlot] = useState('mt');
   const projectId = datasetInfo?.projectId || currentWs?.selectedProjectId || null;
   const projectRole = currentWs?.projects?.find((project) => project.id === projectId)?.role;
@@ -68,12 +67,14 @@ export default function QualityControl({ callApi, datasetInfo, currentProvId, op
   const [distributions, setDistributions] = useState(null);
   const [loadingDist, setLoadingDist] = useState(false);
 
-  // Persisted threshold state
+  // Persisted threshold state. Start from the pipeline's own defaults (the
+  // Seurat tutorial values), so the QC page and the pipeline form agree; the
+  // live counts below show when a tissue needs other cutoffs.
   const genericQcDefaults = {
     mtCutoff: 5,
     minFeatures: 200,
-    maxFeatures: isPbmcTutorial ? 2500 : 5000,
-    minCounts: isPbmcTutorial ? 0 : 500,
+    maxFeatures: 2500,
+    minCounts: 0,
   };
   const [params, setParam, setParams] = useTabParams('qc', userEmail, objectId, genericQcDefaults);
   const { mtCutoff, minFeatures, maxFeatures, minCounts, removeDoublets, filterFeatures } = params;
@@ -231,6 +232,7 @@ export default function QualityControl({ callApi, datasetInfo, currentProvId, op
     );
   }
 
+  const quantile = (arr, q) => { const s = [...arr].sort((a, b) => a - b); return s[Math.min(s.length - 1, Math.floor(q * s.length))]; };
   const median = arr => { if (!arr.length) return 0; const s = [...arr].sort((a, b) => a - b); const m = Math.floor(s.length / 2); return s.length % 2 ? s[m] : (s[m - 1] + s[m]) / 2; };
   const mean = arr => arr.length ? arr.reduce((a, b) => a + b, 0) / arr.length : 0;
 
@@ -266,7 +268,16 @@ export default function QualityControl({ callApi, datasetInfo, currentProvId, op
     hovermode: 'closest',
     hoverdistance: 30,
     spikedistance: 30,
-    uirevision: activePlot // Preserves user zoom across state changes!
+    uirevision: `${activePlot}:${zoomY}` // Preserves user zoom across state changes, resets when zoom toggles.
+  };
+
+  // "Zoom" fits the axis to the bulk of cells (95th percentile) and the
+  // cutoffs, so a long tail (mito up to 100%) does not flatten the violin.
+  const yAxis = (title, values, cutoffs) => {
+    if (!zoomY || values.length < 20) return { title: { text: title }, autorange: true, zeroline: false };
+    const top = Math.max(quantile(values, 0.95), ...cutoffs.filter(Number.isFinite));
+    const max = values.reduce((a, b) => (b > a ? b : a), -Infinity);
+    return { title: { text: title }, range: [0, Math.min(max, top) * 1.08 || 1], zeroline: false };
   };
 
   const seuratViolin = (id, yvals, color, hover, jitteredX) => {
@@ -306,7 +317,7 @@ export default function QualityControl({ callApi, datasetInfo, currentProvId, op
         ...baseLayout,
         hovermode: 'closest',
         xaxis: { range: [-0.6, 0.6], fixedrange: true, showticklabels: false },
-        yaxis: { title: { text: '% MT' }, autorange: true, zeroline: false },
+        yaxis: yAxis('% MT', mtValues, [Number(mtCutoff)]),
         shapes: [{ type: 'line', x0: -0.5, x1: 0.5, y0: mtCutoff, y1: mtCutoff, line: { color: '#f43f5e', dash: 'dash', width: 2 } }]
       },
       title: 'Mitochondrial Content', color: '#22c55e', hint: 'Cells extending past the upper cutoff (red bounds) are removed.'
@@ -317,7 +328,7 @@ export default function QualityControl({ callApi, datasetInfo, currentProvId, op
         ...baseLayout,
         hovermode: 'closest',
         xaxis: { range: [-0.6, 0.6], fixedrange: true, showticklabels: false },
-        yaxis: { title: { text: 'Genes detected per cell' }, autorange: true, zeroline: false },
+        yaxis: yAxis('Genes detected per cell', featureValues, [Number(maxFeatures)]),
         shapes: [
           { type: 'line', x0: -0.5, x1: 0.5, y0: minFeatures, y1: minFeatures, line: { color: '#f43f5e', dash: 'dash', width: 2 } },
           { type: 'line', x0: -0.5, x1: 0.5, y0: maxFeatures, y1: maxFeatures, line: { color: '#f43f5e', dash: 'dash', width: 2 } }
@@ -331,7 +342,7 @@ export default function QualityControl({ callApi, datasetInfo, currentProvId, op
         ...baseLayout,
         hovermode: 'closest',
         xaxis: { range: [-0.6, 0.6], fixedrange: true, showticklabels: false },
-        yaxis: { title: { text: 'RNA counts per cell' }, autorange: true, zeroline: false },
+        yaxis: yAxis('RNA counts per cell', countValues, [Number(minCounts)]),
         shapes: [{ type: 'line', x0: -0.5, x1: 0.5, y0: minCounts, y1: minCounts, line: { color: '#f43f5e', dash: 'dash', width: 2 } }]
       },
       title: 'RNA counts per cell', color: '#3b82f6', hint: 'Low count cells (left tail) are likely empty droplets or debris.'
@@ -634,8 +645,8 @@ export default function QualityControl({ callApi, datasetInfo, currentProvId, op
                   {['mt', 'features', 'counts'].includes(activePlot) && (
                     <div className="flex flex-wrap items-center gap-3">
                       <label className="flex items-center gap-2 text-xs text-textMuted cursor-pointer hover:text-text transition-colors">
-                        <input type="checkbox" checked={zoomY} onChange={e => setZoomY(e.target.checked)} title="Stretch the Y-axis to ignore extreme upper outliers" className="rounded border-slate-600 bg-slate-800 text-primary focus:ring-primary focus:ring-offset-slate-900" />
-                        Stretch Vertical (Zoom)
+                        <input type="checkbox" checked={zoomY} onChange={e => setZoomY(e.target.checked)} title="Fit the vertical axis to 95% of cells and the cutoffs, so long tails do not flatten the violin" className="rounded border-slate-600 bg-slate-800 text-primary focus:ring-primary focus:ring-offset-slate-900" />
+                        Fit axis to most cells
                       </label>
                       <div className="flex items-center gap-3 bg-black/5 dark:bg-black/10 px-3 py-1 rounded-full border border-border/50">
                         <label className="flex items-center gap-2 text-xs text-textMuted cursor-pointer hover:text-text transition-colors">

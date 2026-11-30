@@ -10,7 +10,8 @@ const section = (over) => ({
 const report = {
   id: 'rep_1', title: 'PBMC paper', status: 'draft', agent: { displayName: 'Writer' },
   sections: [section(), section({ id: 'sec_2', key: 'results', heading: 'Results', body: 'Two clusters.', status: 'changes_requested',
-    figures: [{ sandboxRunId: 'sbr_1', file: 'umap.png', caption: 'UMAP' }],
+    figures: [{ sandboxRunId: 'sbr_1', file: 'umap.png', caption: 'UMAP' },
+      { agentRunId: 'run_1', file: 'figure.png', caption: 'Dot plot of markers', release: { key: 'standard-figures', version: '1' } }],
     reviews: [{ id: 'rvw_1', decision: 'changes_requested', comment: 'Add sizes', reviewer: { displayName: 'Ada' } }],
     version: 2, history: [{ id: 'sec_0', version: 1, body: 'Old text', reviews: [] }] })],
 };
@@ -23,6 +24,7 @@ describe('AgentReports', () => {
       reviewAgentReportSection: vi.fn(async () => ({ report })),
       finalizeAgentReport: vi.fn(async () => ({ report: { ...report, status: 'finalized' } })),
       agentSandboxFileUrl: (p, r, n) => `/files/${r}/${n}`,
+      agentRunFigureUrl: (p, r) => `/runs/${r}/figure.png`,
       agentReportExportUrl: () => '/export',
     };
   });
@@ -36,6 +38,8 @@ describe('AgentReports', () => {
     expect(document.querySelector('script')).toBeNull();
     const results = screen.getByRole('article', { name: 'Section Results' });
     expect(within(results).getByRole('img', { name: 'UMAP' })).toHaveAttribute('src', '/files/sbr_1/umap.png');
+    expect(within(results).getByRole('img', { name: 'Dot plot of markers' })).toHaveAttribute('src', '/runs/run_1/figure.png');
+    expect(within(results).getByText(/approved run run_1 \(standard-figures v1\)/)).toBeInTheDocument();
     expect(within(results).getByText(/Add sizes/)).toBeInTheDocument();
     fireEvent.click(within(results).getByRole('button', { name: /earlier version/ }));
     expect(within(results).getByText('Old text')).toBeInTheDocument();

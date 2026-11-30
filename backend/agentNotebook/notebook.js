@@ -187,14 +187,15 @@ function createAgentNotebookService({ db, withTransaction, admission, sandboxes 
     ], { tab, hiddenSandboxRuns: sandbox.hiddenRuns });
   }
 
-  // An agent reads back its own cells, to continue where it left off.
+  // An agent reads back its cells, and those of earlier agents the same sponsor
+  // delegated in this project, to continue where the work left off.
   async function readForAgent(actor, { tab } = {}) {
     const projectId = actor.delegation.projectId;
     const verified = admission ? await admission.listRunsForAgent(actor, { limit: 100 }) : [];
     const sandbox = sandboxes ? await sandboxes.notebookRunsForAgent(actor) : { runs: [] };
     const { rows: notes } = await db.query(
-      `${NOTE_SELECT} WHERE n.project_id = $1 AND n.delegation_id = $2 ORDER BY n.created_at DESC, n.id DESC LIMIT 1000`,
-      [projectId, actor.delegation.id]);
+      `${NOTE_SELECT} WHERE n.project_id = $1 AND n.sponsor_user_id = $2 ORDER BY n.created_at DESC, n.id DESC LIMIT 1000`,
+      [projectId, actor.sponsorUserId]);
     const objectives = await objectivesFor(projectId, verified);
     return notebook([
       ...verified.map((run) => verifiedCell(run, objectives)),

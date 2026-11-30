@@ -494,6 +494,11 @@ export default function Workspace({
                           <>
                             <div className="text-sm font-bold text-text break-words" title={obj.name}>{obj.name}</div>
                             <AiAuthorshipBadge authorship={obj.aiAuthorship} />
+                            {obj.agentTrial?.accepted && (
+                              <span title={`You accepted trial ${obj.agentTrial.trialNumber} as the result of ${obj.agentTrial.studyName}`} className="text-xs font-semibold px-1.5 py-0.5 rounded border text-success bg-success/10 border-success/30">
+                                Accepted result
+                              </span>
+                            )}
                             {obj.isSubset && (
                               <span className="text-xs font-semibold px-1.5 py-0.5 rounded border text-amber-400 bg-amber-500/10 border-amber-500/20">
                                 subset
@@ -517,7 +522,9 @@ export default function Workspace({
                           <span className="text-xs text-primary font-medium">
                             {Number.isFinite(obj.cells) && Number.isFinite(obj.features)
                               ? `${obj.cells.toLocaleString()} cells × ${obj.features.toLocaleString()} features`
-                              : 'Dimensions unavailable'}
+                              : obj.metadata?.source === 'dataset' && obj.metadata?.scientific_output === false
+                                ? 'Uploaded file · not analyzed yet'
+                                : 'Dimensions unavailable'}
                           </span>
                           <div className="w-1 h-1 rounded-full bg-slate-700"></div>
                         </>}

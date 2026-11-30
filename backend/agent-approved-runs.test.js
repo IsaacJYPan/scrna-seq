@@ -258,6 +258,23 @@ describe.skipIf(!CONFIGURED)('scientific scope', () => {
     expect((await api(server, `${ctx.base}/workflow-releases/rel_${'d'.repeat(24)}/steps`, { token: ctx.sponsor.token })).status).toBe(404);
   });
 
+  it('says which unapproved releases replaced one the project had approved', async () => {
+    const ctx = await setup();
+    const row = (await db.query('SELECT * FROM workflow_releases WHERE id = $1', [ctx.rel.id])).rows[0];
+    const oldId = `rel_${'e'.repeat(24)}`;
+    await db.query(`INSERT INTO workflow_releases (id, release_key, version, job_type, digest, definition_json, status, superseded_at)
+      VALUES ($1, $2, '0.9', $3, $4, $5, 'superseded', now())`,
+    [oldId, row.release_key, row.job_type, 'e'.repeat(64), JSON.stringify(row.definition_json)]);
+    await api(server, `${ctx.base}/workflow-approvals/${ctx.approval.id}/revoke`, { method: 'POST', token: ctx.sponsor.token, body: {} });
+    await db.query(`INSERT INTO workflow_approvals (id, project_id, release_id, release_digest, approved_by_user_id)
+      VALUES ($1, $2, $3, $4, $5)`, [`wfa_${'e'.repeat(24)}`, ctx.project.id, oldId, 'e'.repeat(64), ctx.sponsor.user.id]);
+    const list = await api(server, `${ctx.base}/workflow-releases`, { token: ctx.sponsor.token });
+    const current = list.data.releases.find((r) => r.id === ctx.rel.id);
+    expect(current.approval).toBeNull();
+    expect(current.previousApproval).toMatchObject({ version: '0.9', digest: 'e'.repeat(64) });
+    expect(list.data.releases.filter((r) => r.previousApproval)).toHaveLength(1);
+  });
+
   it('treats changed workflow bytes as a different, unapproved release', () => {
     const real = release();
     const changed = buildRelease({
@@ -401,15 +418,45 @@ describe.skipIf(!CONFIGURED)('revocation, dispatch recheck, and cancellation', (
     expect(study.data.trials.map((t) => t.chosenParameters.clusterResolution)).toEqual([0.5, 0.8]);
   });
 
-  it("does not let an agent see or cancel another agent's run", async () => {
+  it("lets a re-delegated agent of the same sponsor read, but not cancel, an earlier agent's run", async () => {
     const ctx = await setup();
     const run = (await submit(ctx, (await plan(ctx)).data, 'run-req-0001')).data.run;
+    await db.query(
+      `INSERT INTO agent_notebook_notes (id, project_id, delegation_id, agent_principal_id, sponsor_user_id, request_id,
+         request_sha256, analysis_tab, body_markdown)
+       SELECT 'nbn_' || repeat('c', 24), project_id, id, agent_principal_id, sponsor_user_id, 'note-req-0001', repeat('b', 64),
+              'cluster', 'Resolution 0.5 looks right.'
+         FROM agent_delegations WHERE id = $1`, [ctx.delegation.id]);
+    await api(server, `${ctx.base}/agent-delegations/${ctx.delegation.id}/revoke`, { method: 'POST', token: ctx.sponsor.token, body: {} });
     const other = await api(server, `${ctx.base}/agent-delegations`, {
-      method: 'POST', token: ctx.sponsor.token, body: { agentName: 'Other', capabilities: ALL_CAPS },
+      method: 'POST', token: ctx.sponsor.token, body: { agentName: 'Successor', capabilities: ALL_CAPS },
     });
     const token = other.data.credential.token;
     expect((await agent(ctx, `/runs/${run.id}/cancel`, { method: 'POST', body: {} }, token)).status).toBe(404);
+    const read = await agent(ctx, `/runs/${run.id}`, {}, token);
+    expect(read.status).toBe(200);
+    expect(read.data.run.madeByThisDelegation).toBe(false);
+    const mine = await agent(ctx, '/runs?scope=mine', {}, token);
+    expect(mine.data.runs.map((r) => r.id)).toContain(run.id);
+    const context = await api(server, '/api/automation/v1/context', { headers: { Authorization: `Bearer ${token}` } });
+    expect(context.data.earlierAgents).toEqual([expect.objectContaining({ displayName: 'Runner', runs: 1, notes: 1 })]);
+    expect(context.data.rateLimit.requestsPerMinute).toBe(60);
+    const notebook = await agent(ctx, '/notebook', {}, token);
+    expect(JSON.stringify(notebook.data)).toContain('Resolution 0.5 looks right.');
+  });
+
+  it("does not let another sponsor's agent see a run", async () => {
+    const ctx = await setup();
+    const run = (await submit(ctx, (await plan(ctx)).data, 'run-req-0001')).data.run;
+    const admin = await createUserWithToken({ email: 'other-sponsor@example.com' });
+    await db.addProjectMember(ctx.project.id, admin.user.id, 'admin');
+    const other = await api(server, `${ctx.base}/agent-delegations`, {
+      method: 'POST', token: admin.token, body: { agentName: 'Other', capabilities: ALL_CAPS },
+    });
+    expect(other.status).toBe(201);
+    const token = other.data.credential.token;
     expect((await agent(ctx, `/runs/${run.id}`, {}, token)).status).toBe(404);
+    expect((await agent(ctx, `/runs/${run.id}/cancel`, { method: 'POST', body: {} }, token)).status).toBe(404);
   });
 });
 
@@ -877,5 +924,79 @@ describe.skipIf(!CONFIGURED)('multi-sample studies', () => {
     await db.query("UPDATE datasets SET sha256 = $2 WHERE id = $1", [second, 'f'.repeat(64)]);
     expect((await plan(study, { clusterResolution: 0.5 })).data.code).toBe('INPUT_CHANGED');
     expect((await submit(study, pending.data, 'run-req-0402')).data.code).toBe('INPUT_CHANGED');
+  });
+});
+
+describe.skipIf(!CONFIGURED)('run figures and tables for people and reports', () => {
+  const crypto = require('crypto');
+  const fs = require('fs');
+  const sha = (value) => crypto.createHash('sha256').update(value).digest('hex');
+
+  async function finishedRunWithArtifact(ctx, { artifactType, mimeType, metadata, body }) {
+    const run = (await submit(ctx, (await plan(ctx)).data, 'run-req-0001')).data.run;
+    const { rows: [job] } = await db.query('SELECT job_id FROM agent_runs WHERE id = $1', [run.id]);
+    await completeJob(job.job_id, ctx.project.id, ctx.sponsor.user.id);
+    const key = storage.projectStorageFileKey(ctx.project.id, 'artifacts', job.job_id, 'result.bin');
+    fs.writeFileSync(storage.createLocalStorageProvider().prepareWrite(key), body);
+    await db.query(
+      `INSERT INTO job_artifacts (id, project_id, job_id, created_by_user_id, artifact_type, mime_type, storage_kind, storage_uri,
+         checksum_sha256, size_bytes, status, metadata_json)
+       VALUES ('art_result1', $1, $2, $3, $4, $5, 'local_internal', $6, $7, $8, 'available', $9)`,
+      [ctx.project.id, job.job_id, ctx.sponsor.user.id, artifactType, mimeType, key, sha(body), Buffer.byteLength(body),
+        JSON.stringify(metadata)]);
+    return run;
+  }
+
+  it('lets a later agent of the same sponsor cite a figure run in a report, and shows it to the reviewer', async () => {
+    const ctx = await setup();
+    const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+a7xkAAAAASUVORK5CYII=', 'base64');
+    const bundle = JSON.stringify({ schema: 'cairn.standard-figure.v1', png: png.toString('base64'), svg: '<svg/>', pdf: '' });
+    const run = await finishedRunWithArtifact(ctx, {
+      artifactType: 'exploration_summary', mimeType: 'application/vnd.cairn.figure+json',
+      metadata: { kind: 'standard_figure' }, body: bundle,
+    });
+    const writer = await api(server, `${ctx.base}/agent-delegations`, {
+      method: 'POST', token: ctx.sponsor.token, body: { agentName: 'Writer', capabilities: ['metadata.read', 'results.read', 'report.write'] },
+    });
+    const token = writer.data.credential.token;
+    const report = await agent(ctx, '/reports', { method: 'POST', body: { requestId: 'req-report-0001', title: 'Stomach atlas' } }, token);
+    expect(report.status, JSON.stringify(report.data)).toBe(201);
+    const section = await agent(ctx, `/reports/${report.data.report.id}/sections`, { method: 'POST', body: {
+      requestId: 'req-section-0001', key: 'figures', heading: 'Figures', body: 'The UMAP.',
+      figures: [{ agentRunId: run.id, caption: 'UMAP of 21 clusters' }],
+    } }, token);
+    expect(section.status, JSON.stringify(section.data)).toBe(201);
+    expect(section.data.section.figures).toEqual([expect.objectContaining({
+      agentRunId: run.id, caption: 'UMAP of 21 clusters', checksumSha256: sha(bundle),
+      release: expect.objectContaining({ key: ctx.rel.key }),
+    })]);
+    const notFigure = await agent(ctx, `/reports/${report.data.report.id}/sections`, { method: 'POST', body: {
+      requestId: 'req-section-0002', key: 'bad', heading: 'Bad', body: 'x', figures: [{ agentRunId: `run_${'0'.repeat(24)}` }],
+    } }, token);
+    expect(notFigure.status).toBe(404);
+
+    const human = await api(server, `${ctx.base}/agent-reports/${report.data.report.id}`, { token: ctx.sponsor.token });
+    expect(human.data.report.sections[0].figures[0].agentRunId).toBe(run.id);
+    const image = await fetch(`http://127.0.0.1:${server.address().port}${ctx.base}/agent-runs/${run.id}/figure.png`, {
+      headers: { Cookie: `${config.sessionCookieName()}=${encodeURIComponent(ctx.sponsor.token)}` },
+    });
+    expect(image.status).toBe(200);
+    expect(Buffer.from(await image.arrayBuffer()).equals(png)).toBe(true);
+    const exported = await api(server, `${ctx.base}/agent-reports/${report.data.report.id}/export`, { token: ctx.sponsor.token });
+    expect(JSON.stringify(exported.data)).toContain(`approved run ${run.id}`);
+  });
+
+  it('pages, filters and sorts a run table for a person and for an agent', async () => {
+    const ctx = await setup();
+    const csv = 'gene,cluster,avg_log2FC,p_val_adj\nA,0,1.5,0.01\nB,0,3.2,0.0001\nC,1,2.0,0.5\nD,1,0.4,1e-10\n';
+    const run = await finishedRunWithArtifact(ctx, { artifactType: 'deg_markers', mimeType: 'text/csv', metadata: {}, body: csv });
+    const page = await api(server, `${ctx.base}/agent-runs/${run.id}/table?group=1&sort=p_val_adj:asc`, { token: ctx.sponsor.token });
+    expect(page.status, JSON.stringify(page.data)).toBe(200);
+    expect(page.data).toMatchObject({ type: 'deg_markers', groups: ['0', '1'], totalRows: 2 });
+    expect(page.data.rows.map((r) => r[0])).toEqual(['D', 'C']);
+    const sorted = await api(server, `${ctx.base}/agent-runs/${run.id}/table?sort=avg_log2FC`, { token: ctx.sponsor.token });
+    expect(sorted.data.rows.map((r) => r[0])).toEqual(['B', 'C', 'A', 'D']);
+    const bad = await api(server, `${ctx.base}/agent-runs/${run.id}/table?sort=nope`, { token: ctx.sponsor.token });
+    expect(bad.status).toBe(400);
   });
 });

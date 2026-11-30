@@ -19,6 +19,28 @@ export function ReportBody({ text }) {
   return <AgentMarkdown>{text}</AgentMarkdown>;
 }
 
+// A figure is either an approved-release run's figure (agentRunId) or an
+// output file of a sandbox run.
+export function ReportFigure({ api, projectId, figure }) {
+  if (figure.agentRunId) {
+    const url = api.agentRunFigureUrl?.(projectId, figure.agentRunId);
+    return (
+      <figure className="rounded border border-border bg-background p-2">
+        <a href={url} target="_blank" rel="noreferrer"><img src={url} alt={figure.caption || 'Figure'} className="max-h-80 w-full bg-white object-contain" /></a>
+        <figcaption className="mt-1 text-[11px] text-textMuted">{figure.caption || 'Figure'} · approved run {figure.agentRunId}{figure.release?.key ? ` (${figure.release.key} v${figure.release.version})` : ''}</figcaption>
+      </figure>
+    );
+  }
+  return (
+    <figure className="rounded border border-border bg-background p-2">
+      {/\.(png|svg)$/i.test(figure.file)
+        ? <img src={api.agentSandboxFileUrl?.(projectId, figure.sandboxRunId, figure.file)} alt={figure.caption || figure.file} className="max-h-80 w-full object-contain" />
+        : <a href={api.agentSandboxFileUrl?.(projectId, figure.sandboxRunId, figure.file, { download: true })} className="text-primary underline">{figure.file}</a>}
+      <figcaption className="mt-1 text-[11px] text-textMuted">{figure.caption || figure.file} · sandbox run {figure.sandboxRunId}</figcaption>
+    </figure>
+  );
+}
+
 function Section({ api, projectId, report, section, canWrite, busy, onReview }) {
   const [comment, setComment] = useState('');
   const [showHistory, setShowHistory] = useState(false);
@@ -36,12 +58,7 @@ function Section({ api, projectId, report, section, canWrite, busy, onReview }) 
       {section.figures.length > 0 && (
         <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
           {section.figures.map((figure) => (
-            <figure key={`${figure.sandboxRunId}:${figure.file}`} className="rounded border border-border bg-background p-2">
-              {/\.(png|svg)$/i.test(figure.file)
-                ? <img src={api.agentSandboxFileUrl?.(projectId, figure.sandboxRunId, figure.file)} alt={figure.caption || figure.file} className="max-h-80 w-full object-contain" />
-                : <a href={api.agentSandboxFileUrl?.(projectId, figure.sandboxRunId, figure.file, { download: true })} className="text-primary underline">{figure.file}</a>}
-              <figcaption className="mt-1 text-[11px] text-textMuted">{figure.caption || figure.file} · sandbox run {figure.sandboxRunId}</figcaption>
-            </figure>
+            <ReportFigure key={`${figure.agentRunId || figure.sandboxRunId}:${figure.file}`} api={api} projectId={projectId} figure={figure} />
           ))}
         </div>
       )}

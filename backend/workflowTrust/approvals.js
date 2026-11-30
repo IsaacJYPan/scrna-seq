@@ -13,7 +13,7 @@ function requireHuman(actor) {
   if (actor?.kind !== 'human') throw codedError('HUMAN_ACTOR_REQUIRED', 'This operation requires a signed-in person.', 403);
 }
 
-function publicRelease(release, approval = null) {
+function publicRelease(release, approval = null, previous = null) {
   return {
     id: release.id,
     key: release.key,
@@ -36,6 +36,14 @@ function publicRelease(release, approval = null) {
       approvedByUserId: Number(approval.approved_by_user_id),
       approvedAt: approval.created_at,
       note: approval.note,
+    } : null,
+    // This release replaced an older one of the same workflow that the project
+    // had approved: the approval does not carry over, but a reviewer can see
+    // it was approved before.
+    previousApproval: !approval && previous ? {
+      version: previous.version,
+      digest: previous.release_digest,
+      approvedAt: previous.created_at,
     } : null,
   };
 }
@@ -74,10 +82,18 @@ function createApprovalService({ db, withTransaction }) {
     const membership = await db.requireProjectRole(actor.userId, projectId, READ_ROLES);
     const releases = await ensureCatalog();
     const approvals = await activeApprovals(db, projectId);
+    const { rows: earlier } = await db.query(
+      `SELECT DISTINCT ON (wr.release_key) wr.release_key, wr.version, wa.release_digest, wa.created_at
+         FROM workflow_approvals wa JOIN workflow_releases wr ON wr.id = wa.release_id
+        WHERE wa.project_id = $1 AND wa.revoked_at IS NULL AND wr.status <> 'current'
+        ORDER BY wr.release_key, wa.created_at DESC`,
+      [String(projectId)]
+    );
+    const previous = new Map(earlier.map((row) => [row.release_key, row]));
     return {
       schema: 'cairn.workflow-releases.v1',
       canApprove: MANAGE_ROLES.includes(membership.role),
-      releases: releases.map((release) => publicRelease(release, approvals.get(release.id))),
+      releases: releases.map((release) => publicRelease(release, approvals.get(release.id), previous.get(release.key))),
     };
   }
 

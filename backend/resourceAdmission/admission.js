@@ -97,6 +97,11 @@ const RUN_SELECT = `
     JOIN agent_principals ap ON ap.id = ar.agent_principal_id
     JOIN study_envelopes se ON se.id = ar.study_id`;
 
+// Marks runs an earlier delegation of the same sponsor made.
+function forAgent(actor, run) {
+  return { ...run, madeByThisDelegation: run.delegationId === actor.delegation.id };
+}
+
 function publicRun(row) {
   const plan = JSON.parse(row.canonical_json);
   const state = runState(row);
@@ -528,18 +533,22 @@ function createAdmissionService({ db, withTransaction, approvals }) {
 
   async function getRunForAgent(actor, runId) {
     if (!RUN_ID.test(String(runId))) throw codedError('NOT_FOUND', 'Run not found.', 404);
-    const row = await runRow(db, runId, 'AND ar.delegation_id = $2', [actor.delegation.id]);
+    // Readable: any run the same sponsor's agents made in this project, so an
+    // agent delegated again (a new identity) still sees the work it builds on.
+    // Changing a run (cancel) stays limited to the delegation that made it.
+    const row = await runRow(db, runId, 'AND ar.project_id = $2 AND ar.sponsor_user_id = $3',
+      [actor.delegation.projectId, actor.sponsorUserId]);
     if (!row) throw codedError('NOT_FOUND', 'Run not found.', 404);
-    return publicRun(row);
+    return forAgent(actor, publicRun(row));
   }
 
   async function listRunsForAgent(actor, { limit } = {}) {
     const bounded = Math.min(100, Math.max(1, Number(limit) || 50));
     const { rows } = await db.query(
-      `${RUN_SELECT} WHERE ar.delegation_id = $1 ORDER BY ar.created_at DESC, ar.id DESC LIMIT $2`,
-      [actor.delegation.id, bounded]
+      `${RUN_SELECT} WHERE ar.project_id = $1 AND ar.sponsor_user_id = $2 ORDER BY ar.created_at DESC, ar.id DESC LIMIT $3`,
+      [actor.delegation.projectId, actor.sponsorUserId, bounded]
     );
-    return rows.map(publicRun);
+    return rows.map((row) => forAgent(actor, publicRun(row)));
   }
 
   async function resultsForAgent(actor, runId) {

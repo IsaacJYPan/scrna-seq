@@ -130,6 +130,8 @@ export function mapBackendAnalysisObject(object, liveResult = {}) {
     // Set when an agent's own sandbox script produced this object; it carries
     // the run's review state (see AiAuthorshipBadge).
     aiAuthorship: object.aiAuthorship && typeof object.aiAuthorship === 'object' ? object.aiAuthorship : null,
+    // Set when an agent's approved-release trial produced this object.
+    agentTrial: object.agentTrial && typeof object.agentTrial === 'object' ? object.agentTrial : null,
     // Project metadata is durable and shared; it cannot establish whether this
     // browser user's private R key is currently attached. Only a live response
     // from the current session may mark the object attached.

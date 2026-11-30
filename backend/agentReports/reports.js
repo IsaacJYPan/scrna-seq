@@ -4,7 +4,8 @@
 //
 // An agent writes a report one section at a time. Each write stores a new
 // immutable version of that section; figures point at output files of the
-// agent's own sandbox runs. People review each section version (approve,
+// agent's own sandbox runs, or at the figure an approved-release run made
+// (a run of this sponsor's agents in the project). People review each section version (approve,
 // request changes, or comment). The agent reads the reviews and revises.
 // Only a person can finalize a report, and only when the latest version of
 // every section is approved.
@@ -17,6 +18,8 @@ const { fileKind } = require('../agentSandbox/bundleFiles');
 const REPORT_ID = /^rep_[0-9a-f]{24}$/;
 const SECTION_ID = /^sec_[0-9a-f]{24}$/;
 const SANDBOX_RUN_ID = /^sbr_[0-9a-f]{24}$/;
+const AGENT_RUN_ID = /^run_[0-9a-f]{24}$/;
+const FIGURE_MIME = 'application/vnd.cairn.figure+json';
 const REQUEST_ID = /^[A-Za-z0-9_-]{8,80}$/;
 const SECTION_KEY = /^[a-z0-9][a-z0-9-]{0,63}$/;
 const MAX_SECTIONS = 100;
@@ -73,7 +76,7 @@ function publicReview(row) {
   };
 }
 
-function createReportService({ db, withTransaction, sandboxes }) {
+function createReportService({ db, withTransaction, sandboxes, admission }) {
   async function loadReport(runner, reportId) {
     const { rows } = await runner.query(
       `SELECT r.*, ap.display_name AS agent_display_name FROM agent_reports r
@@ -180,6 +183,10 @@ function createReportService({ db, withTransaction, sandboxes }) {
     }
     const result = [];
     for (const figure of figures) {
+      if (figure && typeof figure === 'object' && figure.agentRunId !== undefined) {
+        result.push(await agentRunFigure(actor, figure));
+        continue;
+      }
       rejectUnknown(figure, ['sandboxRunId', 'file', 'caption']);
       if (!SANDBOX_RUN_ID.test(String(figure.sandboxRunId))) throw codedError('INVALID_INPUT', 'Each figure needs a sandboxRunId.', 400);
       const file = text(figure.file, 'file', 160);
@@ -198,6 +205,29 @@ function createReportService({ db, withTransaction, sandboxes }) {
     return result;
   }
 
+  // A figure made by an approved release (UMAP, dot plot, …): cite the run.
+  async function agentRunFigure(actor, figure) {
+    rejectUnknown(figure, ['agentRunId', 'caption']);
+    if (!AGENT_RUN_ID.test(String(figure.agentRunId))) throw codedError('INVALID_INPUT', 'agentRunId must be a run_… id.', 400);
+    const caption = text(figure.caption ?? '', 'caption', 2000, { allowEmpty: true });
+    if (!admission) throw codedError('NOT_FOUND', `Run ${figure.agentRunId} not found.`, 404);
+    const run = await admission.getRunForAgent(actor, figure.agentRunId).catch(() => null);
+    if (!run) throw codedError('NOT_FOUND', `Run ${figure.agentRunId} not found.`, 404);
+    if (run.state !== 'candidate_ready') throw codedError('INVALID_INPUT', `Run ${run.id} has no result (${run.state}).`, 409);
+    const { rows } = await db.query(
+      `SELECT a.checksum_sha256, a.metadata_json FROM job_artifacts a JOIN agent_runs ar ON ar.job_id = a.job_id
+        WHERE ar.id = $1 AND a.project_id = $2 AND a.mime_type = $3 ORDER BY a.created_at, a.id LIMIT 1`,
+      [run.id, actor.delegation.projectId, FIGURE_MIME]);
+    const metadata = rows[0] ? (typeof rows[0].metadata_json === 'string' ? JSON.parse(rows[0].metadata_json) : rows[0].metadata_json) : null;
+    if (!rows[0] || metadata?.kind !== 'standard_figure') {
+      throw codedError('INVALID_INPUT', `Run ${run.id} did not make a figure. Cite figure runs (UMAP, dot plot, …) or sandbox outputs.`, 409);
+    }
+    return {
+      agentRunId: run.id, caption, file: 'figure.png', checksumSha256: rows[0].checksum_sha256,
+      release: { key: run.release?.key || null, version: run.release?.version || null, digest: run.release?.digest || null },
+    };
+  }
+
   async function writeSectionForAgent(actor, reportId, body = {}) {
     rejectUnknown(body, ['requestId', 'key', 'heading', 'body', 'position', 'figures']);
     if (!REQUEST_ID.test(String(body.requestId))) throw codedError('INVALID_REQUEST_ID', 'requestId must be 8-80 letters, digits, "-" or "_".', 400);
@@ -213,7 +243,7 @@ function createReportService({ db, withTransaction, sandboxes }) {
       throw codedError('INVALID_INPUT', 'position must be an integer from 0 to 999.', 400);
     }
     const figures = await validateFigures(actor, body.figures);
-    const requestSha256 = sha([reportId, key, heading, markdown, position, figures.map((f) => [f.sandboxRunId, f.file, f.caption])]);
+    const requestSha256 = sha([reportId, key, heading, markdown, position, figures.map((f) => [f.sandboxRunId || f.agentRunId, f.file, f.caption])]);
     return withTransaction(async (client) => {
       const { rows: prior } = await client.query(
         'SELECT id, request_sha256 FROM agent_report_sections WHERE delegation_id = $1 AND request_id = $2',
@@ -354,11 +384,13 @@ function createReportService({ db, withTransaction, sandboxes }) {
     for (const section of report.sections) {
       lines.push(`## ${section.heading}`, '', section.body.trim(), '');
       section.figures.forEach((figure) => {
-        const path = `figures/${figure.sandboxRunId}/${figure.file}`;
+        const path = `figures/${figure.sandboxRunId || figure.agentRunId}/${figure.file}`;
         lines.push(/\.(png|svg)$/i.test(figure.file) ? `![${figure.caption.replace(/[[\]]/g, '')}](${path})` : `[${figure.file}](${path})`);
         if (figure.caption) lines.push('', `*${figure.caption}*`);
         lines.push('');
-        provenance.push(`- \`${path}\`: sandbox run ${figure.sandboxRunId}, script SHA-256 ${figure.scriptSha256}, file SHA-256 ${figure.checksumSha256}`);
+        provenance.push(figure.agentRunId
+          ? `- \`${path}\`: approved run ${figure.agentRunId}, release ${figure.release?.key || '?'} v${figure.release?.version || '?'} (digest ${figure.release?.digest || '?'}), figure bundle SHA-256 ${figure.checksumSha256}`
+          : `- \`${path}\`: sandbox run ${figure.sandboxRunId}, script SHA-256 ${figure.scriptSha256}, file SHA-256 ${figure.checksumSha256}`);
       });
     }
     if (provenance.length) lines.push('## Figure provenance', '', ...provenance, '');

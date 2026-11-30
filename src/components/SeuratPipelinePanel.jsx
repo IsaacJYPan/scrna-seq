@@ -312,7 +312,11 @@ export function SeuratPipelinePanel({
   const selectedInputObject = selectedObject?.projectId === activeProjectId && selectedObject?.datasetId === selectedDatasetId
     ? selectedObject
     : null;
-  const inputObject = selectedInputObject || inputObjects[0] || null;
+  // Start from the raw file object when there is one, so a full run after a
+  // QC preview hangs off the file, not off the preview.
+  const isRawInput = object => object?.metadata?.source === 'dataset' && object?.metadata?.scientific_output === false;
+  const inputObject = (isRawInput(selectedInputObject) ? selectedInputObject : null)
+    || inputObjects.find(isRawInput) || selectedInputObject || inputObjects[0] || null;
   const resultObjectId = job?.resultAnalysisObjectId || artifacts.find(a => a.resultAnalysisObjectId)?.resultAnalysisObjectId || null;
   const resultObject = (currentWs.objects || []).find(object => object.id === resultObjectId) || null;
   const checkpointArtifact = artifacts.find(artifact => /checkpoint/i.test(artifact.artifactType || artifact.type || '')) || null;

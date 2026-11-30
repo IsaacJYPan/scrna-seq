@@ -140,6 +140,49 @@ function tableGroupFilter(type, group) {
     return row[index] === group;
   };
 }
+// One page of a result CSV, optionally for one group (cluster) and sorted by a
+// column: "avg_log2FC" sorts largest first, "p_val_adj:asc" smallest first.
+// Numbers sort numerically; rows without a number go last.
+const MAX_TABLE_PAGE = 500;
+function tablePage(textValue, type, { offset = 0, limit = 50, group, sort } = {}) {
+  const rowFilter = tableGroupFilter(type, group);
+  if (sort === undefined) {
+    return parseDelimited(textValue, ',', { offset, limit, rowFilter });
+  }
+  const match = typeof sort === 'string' && /^([A-Za-z0-9_.]{1,64})(?::(asc|desc))?$/.exec(sort);
+  if (!match) throw codedError('INVALID_INPUT', 'sort is a column name, optionally with :asc or :desc.', 400);
+  const all = parseDelimited(textValue, ',', { offset: 0, limit: 200000, rowFilter });
+  const index = all.columns.indexOf(match[1]);
+  if (index < 0) throw codedError('INVALID_INPUT', `No column named ${match[1]}. Columns: ${all.columns.join(', ')}.`, 400);
+  const direction = match[2] === 'asc' ? 1 : -1;
+  const key = (row) => {
+    const n = Number(row[index]);
+    return row[index] === '' || !Number.isFinite(n) ? null : n;
+  };
+  const rows = all.rows.slice().sort((a, b) => {
+    const x = key(a); const y = key(b);
+    if (x === null || y === null) return x === null ? (y === null ? 0 : 1) : -1;
+    return (x - y) * direction;
+  });
+  return {
+    ...all, rows: rows.slice(offset, offset + limit), offset, limit,
+    hasMore: offset + limit < rows.length, totalRows: rows.length, sort,
+  };
+}
+
+// Distinct values of a table's group column (clusters), in first-seen order.
+function tableGroups(textValue, type) {
+  const column = { deg_markers: 'cluster', condition_de_results: 'cell_type' }[type];
+  if (!column) return [];
+  const seen = new Set();
+  parseDelimited(textValue, ',', { offset: 0, limit: 0, rowFilter: (columns, row) => {
+    const index = columns.indexOf(column);
+    if (index >= 0 && seen.size < 500) seen.add(row[index]);
+    return false;
+  } });
+  return [...seen];
+}
+
 function createRunInspection({ db, admission }) {
   async function scope(actor, runId) {
     if (actor.delegation.disclosureProfile !== 'labels')
@@ -161,8 +204,8 @@ function createRunInspection({ db, admission }) {
   async function inspect(actor, runId) {
     const run = await scope(actor, runId);
     const { rows } = await db.query(
-      'SELECT a.id,a.artifact_type,a.metadata_json,a.mime_type,a.size_bytes FROM job_artifacts a JOIN agent_runs ar ON ar.job_id=a.job_id WHERE ar.id=$1 AND ar.delegation_id=$2 AND a.project_id=$3 ORDER BY a.created_at,a.id',
-      [runId, actor.delegation.id, actor.delegation.projectId]
+      'SELECT a.id,a.artifact_type,a.metadata_json,a.mime_type,a.size_bytes FROM job_artifacts a JOIN agent_runs ar ON ar.job_id=a.job_id WHERE ar.id=$1 AND ar.sponsor_user_id=$2 AND ar.project_id=$3 AND a.project_id=$3 ORDER BY a.created_at,a.id',
+      [runId, actor.sponsorUserId, actor.delegation.projectId]
     );
     let summary = {};
     if (run.resultAnalysisObjectId) {
@@ -195,7 +238,7 @@ function createRunInspection({ db, admission }) {
       }
     };
   }
-  async function artifact(actor, runId, artifactId, { offset = 0, limit = 50, format = 'png', table, group } = {}) {
+  async function artifact(actor, runId, artifactId, { offset = 0, limit = 50, format = 'png', table, group, sort } = {}) {
     await scope(actor, runId);
     if (
       !/^art_[a-f0-9]+$/.test(artifactId) ||
@@ -204,12 +247,12 @@ function createRunInspection({ db, admission }) {
       offset > 10000 ||
       !Number.isInteger(limit) ||
       limit < 1 ||
-      limit > 100
+      limit > MAX_TABLE_PAGE
     )
       throw codedError('INVALID_INPUT', 'Invalid artifact page.', 400);
     const { rows } = await db.query(
-      'SELECT a.* FROM job_artifacts a JOIN agent_runs ar ON ar.job_id=a.job_id WHERE ar.id=$1 AND ar.delegation_id=$2 AND a.id=$3 AND a.project_id=$4',
-      [runId, actor.delegation.id, artifactId, actor.delegation.projectId]
+      'SELECT a.* FROM job_artifacts a JOIN agent_runs ar ON ar.job_id=a.job_id WHERE ar.id=$1 AND ar.sponsor_user_id=$2 AND a.id=$3 AND a.project_id=$4 AND ar.project_id=$4',
+      [runId, actor.sponsorUserId, artifactId, actor.delegation.projectId]
     );
     const row = rows[0];
     const figure =
@@ -266,11 +309,7 @@ function createRunInspection({ db, admission }) {
           ...(format === 'png' ? { imageBase64: bundle.png } : { blob: bundle[format] })
         };
       }
-      const page = parseDelimited(bytes.toString('utf8'), ',', {
-        offset,
-        limit,
-        rowFilter: tableGroupFilter(row.artifact_type, group)
-      });
+      const page = tablePage(bytes.toString('utf8'), row.artifact_type, { offset, limit, group, sort });
       return {
         artifactId,
         ...page,
@@ -315,4 +354,42 @@ async function readRunFigurePngForHuman(db, actor, projectId, runId) {
   }
 }
 
-module.exports = { createRunInspection, readRunFigurePngForHuman, bounded, tableCell, tableGroupFilter };
+// A page of an approved agent run's result table (marker genes, enrichment,
+// …) for a person who can read the project: the run row's "View table".
+async function readRunTableForHuman(db, actor, projectId, runId, { offset = 0, limit = 50, group, sort } = {}) {
+  const { READ_ROLES } = require('../policy/agentCapabilities');
+  await db.requireProjectRole(actor.userId, projectId, READ_ROLES);
+  if (!/^run_[a-f0-9]{24}$/.test(String(runId))) throw codedError('NOT_FOUND', 'Table not found.', 404);
+  if (!Number.isInteger(offset) || offset < 0 || offset > 100000 || !Number.isInteger(limit) || limit < 1 || limit > MAX_TABLE_PAGE)
+    throw codedError('INVALID_INPUT', 'Invalid table page.', 400);
+  const { rows } = await db.query(
+    `SELECT a.* FROM job_artifacts a JOIN agent_runs ar ON ar.job_id = a.job_id JOIN jobs j ON j.id = ar.job_id
+      WHERE ar.id = $1 AND ar.project_id = $2 AND j.status = 'completed' AND a.artifact_type = ANY($3::text[])
+      ORDER BY a.created_at, a.id LIMIT 1`,
+    [runId, projectId, [...TABLES]]
+  );
+  const row = rows[0];
+  if (!row) throw codedError('NOT_FOUND', 'Table not found.', 404);
+  if (Number(row.size_bytes) > 64 * 1024 * 1024 || Number(row.size_bytes) < 1)
+    throw codedError('INSPECTION_LIMIT', 'The table exceeds the preview budget.', 413);
+  const opened = await storage.createLocalStorageProvider().openVerifiedRead(row.storage_uri, {
+    checksumSha256: row.checksum_sha256,
+    sizeBytes: Number(row.size_bytes),
+  });
+  try {
+    const source = (await opened.handle.readFile()).toString('utf8');
+    const page = tablePage(source, row.artifact_type, { offset, limit, group, sort });
+    return {
+      schema: 'cairn.agent-run-table.v1',
+      runId,
+      type: row.artifact_type,
+      groups: tableGroups(source, row.artifact_type),
+      ...page,
+      rows: page.rows.map(r => r.map(tableCell)),
+    };
+  } finally {
+    await opened.handle.close();
+  }
+}
+
+module.exports = { createRunInspection, readRunFigurePngForHuman, readRunTableForHuman, tablePage, bounded, tableCell, tableGroupFilter };

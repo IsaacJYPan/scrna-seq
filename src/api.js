@@ -968,12 +968,19 @@ export const electronAPI = {
   closeStudy: async (id, studyId) => req(`/api/projects/${encodeURIComponent(id)}/studies/${encodeURIComponent(studyId)}/close`, { method: 'POST', body: '{}' }),
   listAgentRuns: async (id) => req(`/api/projects/${encodeURIComponent(id)}/agent-runs`),
   getAgentNotebook: async (id, { tab } = {}) => req(`/api/projects/${encodeURIComponent(id)}/agent-notebook${tab ? `?tab=${encodeURIComponent(tab)}` : ''}`),
+  agentRunTable: async (id, runId, { offset = 0, limit = 50, group, sort } = {}) => {
+    const query = new URLSearchParams({ offset: String(offset), limit: String(limit) });
+    if (group) query.set('group', group);
+    if (sort) query.set('sort', sort);
+    return req(`/api/projects/${encodeURIComponent(id)}/agent-runs/${encodeURIComponent(runId)}/table?${query}`);
+  },
   acceptAgentRun: async (id, runId, expectedAcceptedRunId) => req(`/api/projects/${encodeURIComponent(id)}/agent-runs/${encodeURIComponent(runId)}/accept`, { method: 'POST', body: JSON.stringify({ expectedAcceptedRunId }) }),
   listAgentSandboxes: async (id) => req(`/api/projects/${encodeURIComponent(id)}/agent-sandboxes`),
   createAgentSandbox: async (id, body) => req(`/api/projects/${encodeURIComponent(id)}/agent-sandboxes`, { method: 'POST', body: JSON.stringify(body) }),
   getAgentSandbox: async (id, sandboxId) => req(`/api/projects/${encodeURIComponent(id)}/agent-sandboxes/${encodeURIComponent(sandboxId)}`),
   closeAgentSandbox: async (id, sandboxId) => req(`/api/projects/${encodeURIComponent(id)}/agent-sandboxes/${encodeURIComponent(sandboxId)}/close`, { method: 'POST', body: '{}' }),
   reviewAgentSandboxRun: async (id, runId, decision, note) => req(`/api/projects/${encodeURIComponent(id)}/agent-sandbox-runs/${encodeURIComponent(runId)}/review`, { method: 'POST', body: JSON.stringify(note ? { decision, note } : { decision }) }),
+  agentRunFigureUrl: (id, runId) => apiUrl(`/api/projects/${encodeURIComponent(id)}/agent-runs/${encodeURIComponent(runId)}/figure.png`),
   agentSandboxFileUrl: (id, runId, name, { download = false } = {}) => apiUrl(`/api/projects/${encodeURIComponent(id)}/agent-sandbox-runs/${encodeURIComponent(runId)}/files/${String(name).split('/').map(encodeURIComponent).join('/')}${download ? '?download=1' : ''}`),
   readAgentSandboxText: async (id, runId, name) => {
     const res = await fetch(apiUrl(`/api/projects/${encodeURIComponent(id)}/agent-sandbox-runs/${encodeURIComponent(runId)}/files/${String(name).split('/').map(encodeURIComponent).join('/')}`), { credentials: 'include' });

@@ -147,6 +147,37 @@ describe('AgentWorkflows', () => {
     expect(screen.queryByRole('img', { name: 'Figure from trial 1' })).not.toBeInTheDocument();
   });
 
+  it('pages through a marker table by cluster', async () => {
+    window.electronAPI.listAgentRuns = vi.fn(async () => ({ runs: [{ ...run, id: 'run_m1', release: { key: 'seurat-markers' }, choices: {} }] }));
+    window.electronAPI.agentRunTable = vi.fn(async (p, r, { group }) => ({
+      type: 'deg_markers', groups: ['0', '1'], columns: ['gene', 'cluster', 'avg_log2FC'],
+      rows: group === '1' ? [['Cd3e', '1', '2.5']] : [['Ptf1a', '0', '4.25'], ['Cd3e', '1', '2.5']], totalRows: group === '1' ? 1 : 2, hasMore: false,
+    }));
+    render(<AgentWorkflows projectId="proj_1" role="viewer" />);
+    fireEvent.click(await screen.findByRole('button', { name: 'View markers' }));
+    expect(await screen.findByText('Ptf1a')).toBeInTheDocument();
+    expect(screen.getByText('4.250')).toBeInTheDocument();
+    fireEvent.change(screen.getByLabelText('Cluster'), { target: { value: '1' } });
+    await waitFor(() => expect(screen.queryByText('Ptf1a')).not.toBeInTheDocument());
+    expect(window.electronAPI.agentRunTable).toHaveBeenLastCalledWith('proj_1', 'run_m1', expect.objectContaining({ group: '1', offset: 0 }));
+    fireEvent.change(screen.getByLabelText('Sort'), { target: { value: 'p_val_adj:asc' } });
+    await waitFor(() => expect(window.electronAPI.agentRunTable).toHaveBeenLastCalledWith('proj_1', 'run_m1', expect.objectContaining({ sort: 'p_val_adj:asc' })));
+  });
+
+  it('offers to re-approve releases a server update changed', async () => {
+    window.electronAPI.listWorkflowReleases = vi.fn(async () => ({ canApprove: true, releases: [
+      { ...release, previousApproval: { version: '0.9', digest: 'c'.repeat(64) } },
+      { ...release, id: 'rel_2', key: 'standard-figures', title: 'Figures', previousApproval: { version: '1' } },
+    ] }));
+    vi.spyOn(window, 'confirm').mockReturnValue(true);
+    render(<AgentWorkflows projectId="proj_1" role="owner" />);
+    expect(await screen.findByText(/2 releases this project approved changed in a server update/)).toBeInTheDocument();
+    expect(screen.getByText('Updated since you approved v0.9')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Re-approve all 2' }));
+    await waitFor(() => expect(window.electronAPI.approveWorkflowRelease).toHaveBeenCalledTimes(2));
+    expect(window.electronAPI.approveWorkflowRelease).toHaveBeenCalledWith('proj_1', 'rel_2', release.digest);
+  });
+
   it('says how long a run has been going and why a run failed', async () => {
     window.electronAPI.listAgentRuns = vi.fn(async () => ({ runs: [
       { ...run, id: 'run_2', trialNumber: 2, state: 'running', startedAt: new Date(Date.now() - 7 * 60000).toISOString() },

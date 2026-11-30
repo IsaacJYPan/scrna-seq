@@ -10,7 +10,7 @@ const express = require('express');
 const { humanActorContext } = require('../actors/actorContext');
 const { READ_ROLES, MANAGE_ROLES } = require('../policy/agentCapabilities');
 const { listAutomationEvents } = require('./automationAudit');
-const { readRunFigurePngForHuman } = require('./inspection');
+const { readRunFigurePngForHuman, readRunTableForHuman } = require('./inspection');
 
 function agentGovernanceRoutes({ db, delegations, proposals, approvals, studies, admission, targets, sandboxes, reports, notebook }) {
   const router = express.Router({ mergeParams: true });
@@ -119,6 +119,13 @@ function agentGovernanceRoutes({ db, delegations, proposals, approvals, studies,
         : { error: error.message, code: error.code });
     }
   });
+  // A page of a run's result table (marker genes and the like) for the run row.
+  router.get('/agent-runs/:runId/table', route((req, actor) => readRunTableForHuman(db, actor, req.params.projectId, req.params.runId, {
+    offset: req.query.offset === undefined ? 0 : Number(req.query.offset),
+    limit: req.query.limit === undefined ? 50 : Number(req.query.limit),
+    group: typeof req.query.group === 'string' && req.query.group ? req.query.group : undefined,
+    sort: typeof req.query.sort === 'string' && req.query.sort ? req.query.sort : undefined,
+  })));
   router.post('/agent-runs/:runId/accept', route(
     (req, actor) => admission.acceptByHuman(actor, req.params.projectId, req.params.runId, req.body || {})));
 

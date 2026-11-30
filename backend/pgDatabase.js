@@ -2504,6 +2504,29 @@ function rowToAnalysisObject(row) {
     createdAt: row.created_at,
     // Present only on reads that join it (AI_AUTHORSHIP_SELECT).
     ...(row.ai_authorship ? { aiAuthorship: aiAuthorshipFromRow(row.ai_authorship) } : {}),
+    ...(row.agent_trial ? { agentTrial: agentTrialFromRow(row.agent_trial) } : {}),
+  };
+}
+
+// An object an agent's approved-release trial produced: which study and
+// trial, and whether a person accepted it as the study's result.
+const AGENT_TRIAL_SELECT = `(
+  SELECT jsonb_build_object('runId', ar.id, 'studyId', se.id, 'studyName', se.name, 'trialNumber', ar.trial_number,
+           'accepted', se.accepted_run_id = ar.id)
+    FROM agent_runs ar
+    JOIN jobs j ON j.id = ar.job_id
+    JOIN study_envelopes se ON se.id = ar.study_id
+   WHERE j.result_analysis_object_id = ao.id
+   ORDER BY ar.created_at DESC LIMIT 1) AS agent_trial`;
+
+function agentTrialFromRow(value) {
+  const data = typeof value === 'string' ? JSON.parse(value) : value;
+  return {
+    runId: data.runId,
+    studyId: data.studyId,
+    studyName: data.studyName,
+    trialNumber: Number(data.trialNumber),
+    accepted: data.accepted === true,
   };
 }
 
@@ -2809,7 +2832,7 @@ async function listProjectAnalysisObjects(userId, projectId, filters = {}) {
     if (filters[field]) { params.push(String(filters[field])); clauses.push(`${column} = $${params.length}`); }
   }
   const { rows } = await query(
-    `SELECT ao.*, ${AI_AUTHORSHIP_SELECT} FROM analysis_objects ao WHERE ${clauses.join(' AND ')} ORDER BY ao.created_at DESC, ao.id DESC`,
+    `SELECT ao.*, ${AI_AUTHORSHIP_SELECT}, ${AGENT_TRIAL_SELECT} FROM analysis_objects ao WHERE ${clauses.join(' AND ')} ORDER BY ao.created_at DESC, ao.id DESC`,
     params
   );
   return rows.map(rowToAnalysisObject);
@@ -2819,7 +2842,7 @@ async function getProjectAnalysisObject(userId, projectId, objectId) {
   const membership = await requireProjectRole(userId, projectId, ANALYSIS_READ_ROLES);
   if (typeof objectId !== 'string' || objectId === '') return null;
   const { rows } = await query(
-    `SELECT ao.*, ${AI_AUTHORSHIP_SELECT} FROM analysis_objects ao
+    `SELECT ao.*, ${AI_AUTHORSHIP_SELECT}, ${AGENT_TRIAL_SELECT} FROM analysis_objects ao
       WHERE ao.id = $1 AND ao.project_id = $2
         AND ${expertRAnalysisObjectVisibilitySql('ao', '$3')}`,
     [objectId, String(projectId), Number(membership.userId)]

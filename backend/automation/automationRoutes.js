@@ -60,8 +60,9 @@ function createRateLimiter() {
       windows.set(key, entry);
     }
     entry.count += 1;
-    if (entry.count > maxPerMinute) return { allowed: false, retryAfter: Math.ceil((entry.resetAt - now) / 1000) };
-    return { allowed: true };
+    const resetIn = Math.ceil((entry.resetAt - now) / 1000);
+    if (entry.count > maxPerMinute) return { allowed: false, retryAfter: resetIn, remaining: 0, resetIn };
+    return { allowed: true, remaining: maxPerMinute - entry.count, resetIn };
   };
 }
 
@@ -130,7 +131,12 @@ function automationRoutes({
       return sendError(res, 503, 'SERVICE_UNAVAILABLE', 'Agent authorization is temporarily unavailable.');
     }
     if (!resolved.actor) return sendError(res, 401, resolved.failure, 'The agent credential is not valid.');
-    const limit = rateLimit(resolved.actor.credentialId, resolved.actor.delegation.policy.maxRequestsPerMinute || 60);
+    const perMinute = resolved.actor.delegation.policy.maxRequestsPerMinute || 60;
+    const limit = rateLimit(resolved.actor.credentialId, perMinute);
+    // Advertise the budget on every response so a client can pace itself.
+    res.setHeader('RateLimit-Limit', String(perMinute));
+    if (limit.remaining !== undefined) res.setHeader('RateLimit-Remaining', String(limit.remaining));
+    if (limit.resetIn !== undefined) res.setHeader('RateLimit-Reset', String(limit.resetIn));
     if (!limit.allowed) {
       res.setHeader('Retry-After', String(limit.retryAfter));
       return sendError(res, 429, 'RATE_LIMITED', 'Too many requests for this agent credential.', resolved.actor);
@@ -187,6 +193,27 @@ function automationRoutes({
     }
   };
 
+  // Earlier agents the same sponsor delegated in this project (for example
+  // before a revoke and re-delegation), so a new agent knows there is work to
+  // read: their runs (runs list --mine) and notes (notebook show).
+  async function earlierAgentsFor(database, actor) {
+    const { rows } = await database.query(
+      `SELECT d.id, p.display_name, d.created_at, d.revoked_at, d.expires_at,
+              (SELECT COUNT(*)::int FROM agent_runs ar WHERE ar.delegation_id = d.id) AS runs,
+              (SELECT COUNT(*)::int FROM agent_notebook_notes n WHERE n.delegation_id = d.id) AS notes
+         FROM agent_delegations d JOIN agent_principals p ON p.id = d.agent_principal_id
+        WHERE d.project_id = $1 AND d.sponsor_user_id = $2 AND d.id <> $3
+        ORDER BY d.created_at DESC LIMIT 20`,
+      [actor.delegation.projectId, actor.sponsorUserId, actor.delegation.id]);
+    return rows.filter((row) => row.runs > 0 || row.notes > 0).map((row) => ({
+      displayName: row.display_name,
+      delegatedAt: row.created_at,
+      endedAt: row.revoked_at || (new Date(row.expires_at) < new Date() ? row.expires_at : null),
+      runs: row.runs,
+      notes: row.notes,
+    }));
+  }
+
   router.get('/context', route(null, async (req, actor) => ({
     schema: 'cairn.automation.context.v1',
     apiVersion: API_VERSION,
@@ -207,6 +234,8 @@ function automationRoutes({
     // How much of the compute budget is left, so an agent can plan within it
     // instead of finding out at submission.
     budget: await budgetFor(db, actor),
+    earlierAgents: await earlierAgentsFor(db, actor),
+    rateLimit: { requestsPerMinute: actor.delegation.policy.maxRequestsPerMinute || 60, headers: ['RateLimit-Remaining', 'RateLimit-Reset', 'Retry-After'] },
     catalog: publicCatalog(),
     correlationId: actor.correlationId,
   })));
@@ -214,7 +243,8 @@ function automationRoutes({
   router.get('/projects/:projectId', route('metadata.read', (req, actor) => readModels.projectSummary(actor)));
   router.get('/projects/:projectId/datasets', route('metadata.read',
     (req, actor) => readModels.listDatasets(actor, { limit: req.query.limit })));
-  // ?scope=mine lists this agent's own runs; otherwise bounded project history.
+  // ?scope=mine lists runs by this sponsor's agents (each marked madeByThisDelegation);
+  // otherwise bounded project history.
   router.get('/projects/:projectId/runs', route('results.read', async (req, actor) => (req.query.scope === 'mine'
     ? { schema: 'cairn.automation.agent-runs.v1', runs: await admission.listRunsForAgent(actor, { limit: req.query.limit }) }
     : readModels.listRuns(actor, { limit: req.query.limit }))));
@@ -293,7 +323,8 @@ function automationRoutes({
         limit: req.query.limit === undefined ? 50 : Number(req.query.limit),
         format: req.query.format || 'png',
         table: req.query.table,
-        group: req.query.group
+        group: req.query.group,
+        sort: req.query.sort
       }))
     }))
   );

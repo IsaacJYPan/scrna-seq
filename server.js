@@ -1728,7 +1728,7 @@ const agentServices = {
   }),
 };
 agentServices.reports = require('./backend/agentReports/reports').createReportService({
-  db, withTransaction: agentDelegations.withTransaction, sandboxes: agentServices.sandboxes,
+  db, withTransaction: agentDelegations.withTransaction, sandboxes: agentServices.sandboxes, admission: agentAdmission,
 });
 agentServices.notebook = require('./backend/agentNotebook/notebook').createAgentNotebookService({
   db, withTransaction: agentDelegations.withTransaction, admission: agentAdmission, sandboxes: agentServices.sandboxes,

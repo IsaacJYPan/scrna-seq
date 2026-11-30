@@ -61,7 +61,10 @@ Agent code runs only through `development.executeCandidate`, inside a sandbox a
 person defined (see *Isolated development* below); no other route runs it.
 Delegation limits: `maxOpenProposals`, `maxProposalBytes`,
 `maxRequestsPerMinute`, `maxOutstandingRuns` (default 1), and
-`maxReservedCpuSeconds` (default 14,400).
+`maxReservedCpuSeconds` (default 14,400). Requests are limited per credential
+(`maxRequestsPerMinute`, default 60). `GET /context` reports the limit, and every
+response carries `RateLimit-Limit`, `RateLimit-Remaining` and `RateLimit-Reset`
+(seconds); a 429 carries `Retry-After`, and the CLI waits and retries it.
 
 ### Disclosure profiles
 
@@ -186,6 +189,14 @@ means the job completed and produced its declared result object; it is not
 scientific acceptance. Output that completes after a cancellation request or
 after the delegation was revoked is `quarantined`. Agents read a bounded result
 summary (numbers, booleans, and short strings only).
+
+**Earlier agents of the same sponsor.** Revoking an agent and delegating again
+creates a new agent identity. So that the new agent can carry on, it can read
+(not change) the runs and notebook notes every agent of the same sponsor made in
+the project: run receipts, results, inspection, and citing those runs' figures
+in reports, all within its own capabilities and disclosure profile. Each run
+says `madeByThisDelegation`. Cancelling stays limited to the delegation that
+submitted the run, and sandbox runs stay with the agent that ran them.
 
 **Acceptance.** A person accepts one candidate per study with
 `expectedAcceptedRunId` set to the study's current accepted run (or `null`). If
@@ -507,8 +518,8 @@ Cells are records: agents only append, and nothing edits or reorders a cell
 once written. People read the notebook at `GET /api/projects/:projectId/agent-notebook`
 (`?tab=` for one tab) on the **Agent notebook** page, and each analysis tab
 shows its own cells in an **Agent work in this step** side panel. An agent
-reads back its own cells with `GET …/projects/:projectId/notebook`
-(`metadata.read`).
+reads back its cells, and those of earlier agents of the same sponsor, with
+`GET …/projects/:projectId/notebook` (`metadata.read`).
 
 ## Agent reports (phase 5)
 
@@ -524,9 +535,13 @@ section for people to review.
 
 A section is Markdown (at most 64 KiB) identified by a stable `key` such as
 `methods`. Writing the same key again stores a new immutable version; earlier
-versions and their reviews are kept. Figures reference output files of the
-agent's own finished sandbox runs (`{ sandboxRunId, file, caption }`), and record
-the file's and the script's SHA-256.
+versions and their reviews are kept. A figure is either the plot a finished
+figure run of an approved release made (`{ agentRunId, caption }`, recording the
+release and the figure bundle's SHA-256), or an output file of the agent's own
+finished sandbox run (`{ sandboxRunId, file, caption }`, recording the file's
+and the script's SHA-256). With the CLI, pass `--figure run_<id>=Caption` or
+`--figure sbr_<id>/umap.png=Caption` to `reports write`, once per figure.
+Reviewers see the figures inline in the section.
 
 Under *Agent access → Reports* the sponsor, or a project owner or admin, reads
 each section rendered (raw HTML is not rendered) with its figures, and approves
@@ -565,7 +580,7 @@ Errors use `{ error, code, retry, correlationId }`; `retry` is `never`,
 | Identity, sponsor, effective capabilities, limits | `GET /api/automation/v1/context` | — |
 | Project summary | `GET /api/automation/v1/projects/:projectId` | `metadata.read` |
 | Datasets | `GET /api/automation/v1/projects/:projectId/datasets?limit=` | `metadata.read` |
-| Completed project runs, or `?scope=mine` for this agent's runs | `GET /api/automation/v1/projects/:projectId/runs` | `results.read` |
+| Completed project runs, or `?scope=mine` for runs by this sponsor's agents | `GET /api/automation/v1/projects/:projectId/runs` | `results.read` |
 | Submit a proposal | `POST /api/automation/v1/projects/:projectId/proposals` | `proposal.create` |
 | This agent's proposals | `GET /api/automation/v1/projects/:projectId/proposals[/:proposalId]` | `proposal.create` |
 | Verified code: every reviewed release and library method, approved here or not | `GET …/projects/:projectId/verified-code` | `metadata.read` |
@@ -577,7 +592,7 @@ Errors use `{ error, code, retry, correlationId }`; `retry` is `never`,
 | Submit a plan | `POST …/runs` with `{ planId, planDigest, requestId }` | `workflow.executeApproved` |
 | Run receipt and result summary | `GET …/runs/:runId`, `GET …/runs/:runId/results` | `results.read` |
 | Diagnostics of a finished run (cluster sizes, QC before/after, PCA variance), its inspectable artifacts, and follow-on steps | `GET …/runs/:runId/inspection` | `results.inspect`, `labels` profile |
-| One table page or figure (PNG/SVG/PDF) of a finished run | `GET …/runs/:runId/artifacts/:artifactId?offset=&limit=&table=&group=&format=` | `results.inspect`, `labels` profile |
+| One table page (up to 500 rows, optionally `sort=avg_log2FC` or `sort=p_val_adj:asc`) or figure (PNG/SVG/PDF) of a finished run | `GET …/runs/:runId/artifacts/:artifactId?offset=&limit=&table=&group=&sort=&format=` | `results.inspect`, `labels` profile |
 | Cancel own run | `POST …/runs/:runId/cancel` | `run.cancelOwn` |
 | Sponsor's open sandboxes, or one with this agent's runs | `GET …/sandboxes[/:sandboxId]` | `development.executeCandidate` |
 | Run an R script in a sandbox | `POST …/sandboxes/:sandboxId/runs` | `development.executeCandidate` |
