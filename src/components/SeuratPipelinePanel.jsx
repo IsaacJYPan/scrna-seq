@@ -1,4 +1,5 @@
 import SeuratPipelineSettings from './SeuratPipelineSettings';
+import { applySampleSheet, sampleSheetTemplate } from '../sampleSheet';
 import React, { useState } from 'react';
 import { FileUp, Zap, Loader2, RefreshCw, Archive, FolderOpen } from 'lucide-react';
 import ServerDataFilePicker from './ServerDataFilePicker';
@@ -182,6 +183,59 @@ function rawDatasetObjectName(dataset) {
   return `${base} raw input`;
 }
 
+// The sample sheet a researcher typed survives leaving the page (for example to
+// review a QC preview). This is a per-browser convenience; the recorded design
+// on a prepared result is the fallback that works anywhere.
+function panelDraftKey(userId, projectId) {
+  return projectId ? `seurat-panel-draft:${userId || 'anon'}:${projectId}` : '';
+}
+
+function readPanelDraft(userId, projectId) {
+  const draftKey = panelDraftKey(userId, projectId);
+  if (!draftKey) return null;
+  try {
+    const draft = JSON.parse(window.localStorage.getItem(draftKey) || 'null');
+    return draft && typeof draft === 'object' && Array.isArray(draft.multiSampleRows) ? draft : null;
+  } catch {
+    return null;
+  }
+}
+
+function writePanelDraft(userId, projectId, draft) {
+  const draftKey = panelDraftKey(userId, projectId);
+  if (!draftKey) return;
+  try { window.localStorage.setItem(draftKey, JSON.stringify(draft)); } catch { /* storage unavailable */ }
+}
+
+export function recordedSampleRows(objects = [], projectId) {
+  const prepared = objects
+    .filter(object => object?.projectId === projectId && Array.isArray(object?.metadata?.sampleDesign) && object.metadata.sampleDesign.length)
+    .sort((a, b) => String(b.timestamp || b.createdAt || '').localeCompare(String(a.timestamp || a.createdAt || '')))[0];
+  return prepared ? prepared.metadata.sampleDesign
+    .filter(row => row && typeof row.datasetId === 'string')
+    .map(row => ({
+      datasetId: row.datasetId,
+      sampleName: String(row.sampleName || ''),
+      conditionName: String(row.conditionName || ''),
+      donorCode: String(row.donorCode || ''),
+      batch: String(row.batch || ''),
+    })) : [];
+}
+
+function sampleSetObjectName(rows) {
+  const conditions = new Set(rows.map(row => String(row.conditionName || '').trim().toLocaleLowerCase('en-US')).filter(Boolean));
+  return `${rows.length} samples${conditions.size ? `, ${conditions.size} ${conditions.size === 1 ? 'condition' : 'conditions'}` : ''} · uploaded files`;
+}
+
+// Integration needs several samples and LogNormalize; never send it otherwise.
+export function runParams(params, { preview = false, multiSample = false } = {}) {
+  const next = preview ? { ...params, stopAfter: 'qc', applyQcFilter: false } : { ...params };
+  if (!multiSample || next.normalizationMethod !== 'LogNormalize' || !next.integrationMethod || next.integrationMethod === 'none' || preview) {
+    delete next.integrationMethod;
+  }
+  return next;
+}
+
 function scrubEmptyParams(params) {
   const out = {};
   for (const [key, value] of Object.entries(params || {})) {
@@ -220,10 +274,22 @@ export function SeuratPipelinePanel({
 }) {
   const [analysisApproach, setAnalysisApproach] = useState('automatic');
   const approachId = React.useId();
-  const [workflowMode, setWorkflowMode] = useState('scrna');
+  const [workflowMode, setWorkflowMode] = useState(() => readPanelDraft(userId, activeProjectId)?.workflowMode || 'scrna');
   const [datasets, setDatasets] = useState([]);
   const [selectedDatasetId, setSelectedDatasetId] = useState('');
-  const [multiSampleRows, setMultiSampleRows] = useState([]);
+  const [multiSampleRows, setMultiSampleRows] = useState(() => readPanelDraft(userId, activeProjectId)?.multiSampleRows || []);
+  const draftProjectRef = React.useRef(activeProjectId);
+  React.useEffect(() => {
+    if (draftProjectRef.current === activeProjectId) return;
+    draftProjectRef.current = activeProjectId;
+    const draft = readPanelDraft(userId, activeProjectId);
+    setWorkflowMode(draft?.workflowMode || 'scrna');
+    setMultiSampleRows(draft?.multiSampleRows || []);
+  }, [userId, activeProjectId]);
+  React.useEffect(() => {
+    if (draftProjectRef.current !== activeProjectId) return;
+    writePanelDraft(userId, activeProjectId, { workflowMode, multiSampleRows });
+  }, [userId, activeProjectId, workflowMode, multiSampleRows]);
   const [datasetStatus, setDatasetStatus] = useState({ loading: false, uploading: false, error: null });
   const [serverPickerOpen, setServerPickerOpen] = useState(false);
   const [serverChoice, setServerChoice] = useState(null);
@@ -315,8 +381,19 @@ export function SeuratPipelinePanel({
   // Start from the raw file object when there is one, so a full run after a
   // QC preview hangs off the file, not off the preview.
   const isRawInput = object => object?.metadata?.source === 'dataset' && object?.metadata?.scientific_output === false;
-  const inputObject = (isRawInput(selectedInputObject) ? selectedInputObject : null)
-    || inputObjects.find(isRawInput) || selectedInputObject || inputObjects[0] || null;
+  // A multi-condition run starts from the set of uploaded samples, recorded as
+  // one object, never from whichever sample happens to be listed first.
+  const sampleSetIds = multiSampleMode ? multiSampleRows.map(row => row.datasetId).sort() : [];
+  const isSampleSet = object => Array.isArray(object?.metadata?.sampleDatasetIds);
+  const sameSampleSet = object => isSampleSet(object)
+    && object.metadata.sampleDatasetIds.length === sampleSetIds.length
+    && [...object.metadata.sampleDatasetIds].sort().every((id, index) => id === sampleSetIds[index]);
+  const inputObject = multiSampleMode
+    ? (currentWs.objects || []).find(object => object.projectId === activeProjectId && isRawInput(object) && sameSampleSet(object)) || null
+    : (isRawInput(selectedInputObject) && !isSampleSet(selectedInputObject) ? selectedInputObject : null)
+      || inputObjects.find(object => isRawInput(object) && !isSampleSet(object))
+      || (isSampleSet(selectedInputObject) ? null : selectedInputObject)
+      || inputObjects.find(object => !isSampleSet(object)) || null;
   const resultObjectId = job?.resultAnalysisObjectId || artifacts.find(a => a.resultAnalysisObjectId)?.resultAnalysisObjectId || null;
   const resultObject = (currentWs.objects || []).find(object => object.id === resultObjectId) || null;
   const checkpointArtifact = artifacts.find(artifact => /checkpoint/i.test(artifact.artifactType || artifact.type || '')) || null;
@@ -407,7 +484,7 @@ export function SeuratPipelinePanel({
     const created = await api.createProjectAnalysisObject(activeProjectId, {
       datasetId: selectedDatasetId,
       objectType: 'matrix',
-      displayName: rawDatasetObjectName(activeDataset),
+      displayName: multiSampleMode ? sampleSetObjectName(multiSampleRows) : rawDatasetObjectName(activeDataset),
       metadata: {
         source: 'dataset',
         sourceType: workflow.sourceType,
@@ -415,6 +492,7 @@ export function SeuratPipelinePanel({
         fileType: activeDataset?.fileType || workflow.datasetFileType,
         supportedWorkflow: workflow.jobType,
         scientific_output: false,
+        ...(multiSampleMode ? { sampleDatasetIds: sampleSetIds } : {}),
       },
     });
     return upsertWorkspaceObject(created) || mapBackendAnalysisObject(created);
@@ -580,7 +658,7 @@ export function SeuratPipelinePanel({
         datasetId: selectedDatasetId,
         ...(multiSampleMode ? { samples: multiSampleRows } : {}),
         analysisObjectId: input.id,
-        params: scrubEmptyParams(preview ? { ...params, stopAfter: 'qc', applyQcFilter: false } : params),
+        params: scrubEmptyParams(runParams(params, { preview, multiSample: multiSampleMode })),
         ...(!spatialMode && runTarget === 'slurm' ? { executionTarget: 'slurm' } : {}),
       });
       setJob(created);
@@ -655,7 +733,7 @@ export function SeuratPipelinePanel({
     setWorkflowMode(nextMode);
     setDatasets([]);
     setSelectedDatasetId('');
-    setMultiSampleRows([]);
+    setMultiSampleRows(nextMode === 'multisample' ? recordedSampleRows(currentWs.objects, activeProjectId) : []);
     setJob(null);
     setLoadJob(null);
     setLogs([]);
@@ -694,6 +772,12 @@ export function SeuratPipelinePanel({
     });
   };
 
+  const [sampleSheet, setSampleSheet] = useState({ text: '', result: null });
+  const applyPastedSampleSheet = () => {
+    const result = applySampleSheet(sampleSheet.text, multiSampleRows, datasets);
+    setMultiSampleRows(result.rows);
+    setSampleSheet(prev => ({ ...prev, result }));
+  };
   const updateMultiSampleRow = (datasetId, field, value) => {
     setMultiSampleRows(prev => prev.map(row => (
       row.datasetId === datasetId ? { ...row, [field]: value } : row
@@ -829,6 +913,34 @@ export function SeuratPipelinePanel({
                 </p>
               ) : (
                 <div className="space-y-2">
+                  {multiSampleMode && multiSampleRows.length > 1 && (
+                    <details className="rounded border border-border bg-surface p-3 text-sm">
+                      <summary className="cursor-pointer font-semibold text-text">Paste a sample sheet</summary>
+                      <p className="mt-2 text-xs text-textMuted">
+                        One line per file: file name, condition, donor, batch (donor and batch optional), separated by tabs or commas.
+                        Copy the lines below into a spreadsheet, fill them in, and paste them back.
+                      </p>
+                      <textarea
+                        className="input mt-2 h-40 w-full font-mono text-xs"
+                        aria-label="Sample sheet"
+                        spellCheck={false}
+                        placeholder={'file\tcondition\tdonor\tbatch\nsample_A.h5\tcontrol\tD1\nsample_B.h5\ttreated\tD1'}
+                        value={sampleSheet.text}
+                        onChange={event => setSampleSheet({ text: event.target.value, result: null })}
+                      />
+                      <div className="mt-2 flex flex-wrap items-center gap-2">
+                        <button type="button" className="btn btn-secondary text-sm" disabled={!sampleSheet.text.trim()} onClick={applyPastedSampleSheet}>Fill samples</button>
+                        <button type="button" className="btn btn-secondary text-sm" onClick={() => setSampleSheet({ text: sampleSheetTemplate(multiSampleRows, datasets), result: null })}>Start from current values</button>
+                        {sampleSheet.result && (
+                          <span className="text-xs text-textMuted" role="status">
+                            Filled {sampleSheet.result.filled} of {multiSampleRows.length} samples.
+                            {sampleSheet.result.unmatched.length > 0 && ` No selected file matches: ${sampleSheet.result.unmatched.join(', ')}.`}
+                            {sampleSheet.result.missingCondition.length > 0 && ` No condition given for: ${sampleSheet.result.missingCondition.join(', ')}.`}
+                          </span>
+                        )}
+                      </div>
+                    </details>
+                  )}
                   {datasets.map(dataset => {
                     const designRow = multiSampleRows.find(row => row.datasetId === dataset.id);
                     const selected = multiSampleMode ? Boolean(designRow) : selectedDatasetId === dataset.id;
@@ -887,7 +999,7 @@ export function SeuratPipelinePanel({
 
             <div className="overflow-hidden rounded border border-border bg-surface">
               <h4 className="border-b border-border px-4 py-3 font-semibold text-text sm:px-5">Pipeline settings</h4>
-              <SeuratPipelineSettings params={params} setParams={setParams} controls={SEURAT_NUMERIC_CONTROLS} />
+              <SeuratPipelineSettings params={params} setParams={setParams} controls={SEURAT_NUMERIC_CONTROLS} multiSample={multiSampleMode} />
               <div className="border-t border-border p-4 sm:p-5">
               {multiSampleMode && (
                 <div className="mt-3 rounded border border-primary/20 bg-primary/5 px-3 py-3 text-xs text-textMuted" role="status">

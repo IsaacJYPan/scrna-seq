@@ -29,8 +29,8 @@ function researcherLabel(value) {
 // off until it runs as a recorded job. Say so, and what the researcher already
 // has, rather than leaving the step greyed out without a reason.
 export const INTEGRATION_UNAVAILABLE_REASON = 'Batch integration runs inside the shared R session, where a long run cannot be stopped, so this installation turns it off. '
-  + 'Multi-condition preparation merges samples without batch correction and keeps sample_id, condition and batch for each cell; '
-  + 'Study Design pseudobulk tests use each donor as the unit.';
+  + 'To integrate samples, choose Sample integration → Seurat RPCA in the multi-condition preparation on Pipelines; it runs as a background job. '
+  + 'Study Design pseudobulk tests use each donor as the unit either way.';
 
 function NavButton({ item, disabled = false, activeTab, onSelect, figuresCount }) {
   const Icon = item.icon;

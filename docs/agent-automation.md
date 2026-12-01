@@ -573,7 +573,12 @@ Agent-governance routes (`/api/projects/:projectId/agent-delegations`,
 
 All responses are JSON with a `schema` field and `Cache-Control: no-store`.
 Errors use `{ error, code, retry, correlationId }`; `retry` is `never`,
-`after-delay`, `after-review`, or `same-request-id`.
+`after-delay`, `after-review`, `after-operator-restart`, or `same-request-id`.
+`same-request-id` means: repeat the same call; for a `POST`, reuse its `requestId`.
+`WORKFLOW_SOURCE_CHANGED` (503) means the server was updated while running;
+stop and ask your sponsor to have it restarted. A run the worker refused before
+the analysis started (`WORKFLOW_RUNTIME_MISMATCH`, `WORKFLOW_SOURCE_CHANGED`,
+`WORKFLOW_RUNTIME_UNAVAILABLE`) does not use up one of the study's trials.
 
 | Operation | Route | Capability |
 | --- | --- | --- |
@@ -677,7 +682,14 @@ id, digest and choices with the `runs submit` command to run next.
    per-cluster sizes, QC distributions before and after filtering, PCA
    variance, the run's artifacts with `readable.tables` and `readable.figures`
    (the ids `runs artifact` accepts), and `followOns`: the approved releases
-   that read this result.
+   that read this result. A follow-on run (markers, figures) has no clustering
+   of its own; its `input` names the saved clustering it read, with that
+   clustering's cluster sizes and, for a multi-sample result, samples per
+   condition. Cells per sample in each population come from the
+   `study_composition` recipe of the condition study release. Its composition
+   and expression recipes group cells by the `cell_type` labels a person
+   applied (unlabeled cells keep their cluster number), or by clusters when the
+   study fixes a `groupMap`; the run summary's `populations` says which.
 3. Marker tables and figures come from those follow-on releases
    (`seurat-markers`, `standard-figures` with recipes such as `figure_umap`,
    `figure_qc`, `figure_dot`). They run on a clustering a person accepted, in a

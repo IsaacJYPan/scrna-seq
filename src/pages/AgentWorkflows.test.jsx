@@ -38,6 +38,49 @@ describe('AgentWorkflows', () => {
     expect(await screen.findByRole('button', { name: /approve this exact release/i })).toBeInTheDocument();
   });
 
+  it('warns when the running R differs from the pinned runtime, and stays quiet when it matches', async () => {
+    window.electronAPI.getWorkflowRuntime = vi.fn(async () => ({ status: 'differs', rVersion: null, added: ['presto 1.0.0'], removed: [], changed: [] }));
+    const { unmount } = render(<AgentWorkflows projectId="proj_1" role="owner" />);
+    expect(await screen.findByText(/analysis R has changed since its runtime was pinned/i)).toBeInTheDocument();
+    expect(screen.getByText(/installed presto 1\.0\.0/)).toBeInTheDocument();
+    unmount();
+    window.electronAPI.getWorkflowRuntime = vi.fn(async () => ({ status: 'match' }));
+    render(<AgentWorkflows projectId="proj_1" role="owner" />);
+    await screen.findByRole('button', { name: /approve this exact release/i });
+    expect(screen.queryByText(/runtime was pinned/i)).not.toBeInTheDocument();
+  });
+
+  it('keeps a release in place when it is approved, so the next row does not move under the pointer', async () => {
+    const second = { ...release, id: 'rel_2', key: 'markers', title: 'Markers', digest: 'c'.repeat(64) };
+    let approvedIds = [];
+    window.electronAPI.listWorkflowReleases = vi.fn(async () => ({ canApprove: true,
+      releases: [release, second].map(r => ({ ...r, approval: approvedIds.includes(r.id) ? { approvedAt: 'now' } : null })) }));
+    window.electronAPI.approveWorkflowRelease = vi.fn(async (_p, id) => { approvedIds = [...approvedIds, id]; return {}; });
+    render(<AgentWorkflows projectId="proj_1" role="owner" />);
+    const titles = () => screen.getAllByText(/^(Seurat QC|Markers)$/).filter(el => el.tagName !== 'OPTION').map(el => el.textContent.split(' v1')[0]);
+    await screen.findByText('Markers');
+    expect(titles()).toEqual(['Seurat QC', 'Markers']);
+    fireEvent.click(screen.getAllByRole('button', { name: /approve this exact release/i })[1]);
+    await waitFor(() => expect(window.electronAPI.listWorkflowReleases).toHaveBeenCalledTimes(2));
+    await waitFor(() => expect(screen.getAllByRole('button', { name: /approve this exact release/i })).toHaveLength(1));
+    expect(titles()).toEqual(['Seurat QC', 'Markers']);
+  });
+
+  it('opens on the approved releases when some are approved, and keeps closed studies folded away', async () => {
+    const second = { ...release, id: 'rel_2', key: 'markers', title: 'Markers', digest: 'c'.repeat(64) };
+    window.electronAPI.listWorkflowReleases = vi.fn(async () => ({ canApprove: true,
+      releases: [{ ...release, approval: { id: 'wfa_1', approvedAt: 'now' } }, { ...second, approval: null }] }));
+    const listed = await window.electronAPI.listStudies('proj_1');
+    const open = listed.studies[0];
+    window.electronAPI.listStudies = vi.fn(async () => ({ ...listed, studies: [{ ...open, id: 'study_old', name: 'Old study', status: 'closed' }, open] }));
+    render(<AgentWorkflows projectId="proj_1" role="owner" />);
+    await screen.findByText(/Closed studies \(1\)/);
+    expect(screen.queryByRole('button', { name: /approve this exact release/i })).toBeNull();
+    expect(screen.getByRole('button', { name: 'Approved' })).toHaveAttribute('aria-pressed', 'true');
+    fireEvent.click(screen.getByRole('button', { name: 'All' }));
+    expect(screen.getAllByRole('button', { name: /approve this exact release/i })).toHaveLength(1);
+  });
+
   it('approves the exact reviewed digest', async () => {
     render(<AgentWorkflows projectId="proj_1" role="owner" />);
     fireEvent.click(await screen.findByRole('button', { name: /approve this exact release/i }));
@@ -87,6 +130,47 @@ describe('AgentWorkflows', () => {
     await waitFor(() => expect(window.electronAPI.createStudy).toHaveBeenCalledWith('proj_1', expect.objectContaining({
       name: 'Markers', releaseId: 'rel_2', sourceStudyId: 'study_1' })));
     expect(window.electronAPI.createStudy.mock.calls[0][1].datasetIds).toBeUndefined();
+  });
+
+  it('offers the contrasts registered on the chosen saved result, and points to Study design when there are none', async () => {
+    const de = { ...release, id: 'rel_de', key: 'condition-de', title: 'Condition DE', jobType: 'deg.condition.v1',
+      inputs: [{ name: 'clustering', kind: 'analysis_object', fromReleases: ['seurat-qc-cluster'] }],
+      parameterSchema: { contrastId: { type: 'contrastId', required: true, role: 'design' } }, approval: { id: 'wfa_de' } };
+    window.electronAPI.listWorkflowReleases = vi.fn(async () => ({ canApprove: false, releases: [{ ...release, approval: { id: 'wfa_1' } }, de] }));
+    window.electronAPI.listStudies = vi.fn(async () => ({ studies: [], ownResults: [
+      { analysisObjectId: 'ao_labeled', jobType: 'seurat.pipeline.v1', name: 'Labeled' },
+      { analysisObjectId: 'ao_bare', jobType: 'seurat.pipeline.v1', name: 'Bare' },
+    ] }));
+    window.electronAPI.listConditionContrasts = vi.fn(async () => [
+      { id: 'cc_1', analysisObjectId: 'ao_labeled', name: 'IFN vs control', numeratorConditionName: 'IFN', denominatorConditionName: 'control', cellTypeColumn: 'cell_type', status: 'valid' },
+      { id: 'cc_bad', analysisObjectId: 'ao_labeled', name: 'Broken', numeratorConditionName: 'IFN', denominatorConditionName: 'IFN', cellTypeColumn: 'cell_type', status: 'invalid' },
+    ]);
+    render(<AgentWorkflows projectId="proj_1" role="analyst" />);
+    fireEvent.change(await screen.findByLabelText('Study name'), { target: { value: 'IFN response' } });
+    fireEvent.change(screen.getByLabelText('Approved release'), { target: { value: 'rel_de' } });
+    fireEvent.change(screen.getByLabelText(/^Builds on/), { target: { value: 'ao_bare' } });
+    expect(screen.getByText(/No usable contrast on this result yet/)).toBeInTheDocument();
+    fireEvent.change(screen.getByLabelText(/^Builds on/), { target: { value: 'ao_labeled' } });
+    const contrast = screen.getByLabelText('Contrast');
+    expect([...contrast.options].map((o) => o.textContent)).toEqual(['Choose a contrast…', 'IFN vs control (by cell_type)']);
+    fireEvent.change(contrast, { target: { value: 'cc_1' } });
+    fireEvent.click(screen.getByRole('button', { name: /create study/i }));
+    await waitFor(() => expect(window.electronAPI.createStudy).toHaveBeenCalledWith('proj_1', expect.objectContaining({
+      sourceAnalysisObjectId: 'ao_labeled', fixedParameters: { contrastId: 'cc_1' } })));
+  });
+
+  it('says why a study was refused, next to the button that asked', async () => {
+    window.electronAPI.createStudy = vi.fn(async () => {
+      throw Object.assign(new Error('The dataset behind this result has no recorded checksum, so its exact version cannot be pinned.'), { code: 'INPUT_NOT_PINNED' });
+    });
+    window.electronAPI.listWorkflowReleases = vi.fn(async () => ({ canApprove: false, releases: [{ ...release, approval: { id: 'wfa_1' } }] }));
+    render(<AgentWorkflows projectId="proj_1" role="analyst" />);
+    fireEvent.change(await screen.findByLabelText('Study name'), { target: { value: 'Sweep 2' } });
+    fireEvent.click(await screen.findByText('pbmc.h5'));
+    fireEvent.click(screen.getByRole('button', { name: /create study/i }));
+    const alert = await screen.findByRole('alert');
+    expect(alert).toHaveTextContent('exact version cannot be pinned');
+    expect(screen.getByRole('button', { name: /create study/i }).nextElementSibling).toBe(alert);
   });
 
   it('offers accepted studies of every source release of a multi-source follow-on release', async () => {
@@ -145,6 +229,28 @@ describe('AgentWorkflows', () => {
     expect(screen.getByRole('img', { name: 'Figure from trial 1' }).getAttribute('src')).toMatch(/\/api\/projects\/proj_1\/agent-runs\/run_f1\/figure\.png$/);
     fireEvent.click(screen.getByRole('button', { name: 'Hide figure' }));
     expect(screen.queryByRole('img', { name: 'Figure from trial 1' })).not.toBeInTheDocument();
+  });
+
+  it('shows the figure of a multi-condition investigation run before it is accepted', async () => {
+    window.electronAPI.listAgentRuns = vi.fn(async () => ({ runs: [
+      { ...run, id: 'run_c1', release: { key: 'study-workbench' }, choices: { recipe: 'study_composition' }, summary: {} },
+    ] }));
+    render(<AgentWorkflows projectId="proj_1" role="viewer" />);
+    fireEvent.click(await screen.findByRole('button', { name: 'View figure' }));
+    expect(screen.getByRole('img', { name: 'Figure from trial 1' }).getAttribute('src')).toMatch(/agent-runs\/run_c1\/figure\.png$/);
+  });
+
+  it('marks the runs of a closed study and puts the figure column first', async () => {
+    window.electronAPI.listStudies = vi.fn(async () => ({ studies: [
+      { id: 'study_1', name: 'Sweep', releaseId: 'rel_1', status: 'closed', variations: {}, maxTrials: 3, maxCpuSeconds: 10800 },
+    ] }));
+    window.electronAPI.listAgentRuns = vi.fn(async () => ({ runs: [
+      { ...run, id: 'run_c1', release: { key: 'study-workbench' }, choices: { featureNames: 'ISG15', recipe: 'study_expression' }, summary: {} },
+    ] }));
+    render(<AgentWorkflows projectId="proj_1" role="viewer" />);
+    const table = await screen.findByRole('table', { name: /trials for sweep/i });
+    expect(table.closest('article')).toHaveTextContent(/closed · 1 trial/);
+    expect([...table.querySelectorAll('thead th')].map((th) => th.textContent).slice(1, 3)).toEqual(['Figure', 'Genes']);
   });
 
   it('pages through a marker table by cluster', async () => {
@@ -397,6 +503,24 @@ describe('AgentWorkflows', () => {
       name: 'Sweep', releaseId: 'rel_1', maxTrials: 3, datasetIds: ['ds_1'],
       variations: { clusterResolution: [0.4, 0.8] }, fixedParameters: { maxPercentMt: 20 },
     });
+  });
+
+  it('says inside the stale study why recreating it was refused, and keeps it open', async () => {
+    window.electronAPI.closeStudy = vi.fn(async () => ({}));
+    window.electronAPI.createStudy = vi.fn(async () => {
+      throw Object.assign(new Error("recipe 'study_composition' can never run with the fixed settings: contrastId applies only to study_de and study_pathways."), { code: 'INVALID_INPUT' });
+    });
+    window.electronAPI.listWorkflowReleases = vi.fn(async () => ({ canApprove: true, releases: [{ ...release, approval: { id: 'wfa_1' } }] }));
+    window.electronAPI.listStudies = vi.fn(async () => ({ studies: [{
+      id: 'study_old', name: 'Figures', releaseId: 'rel_old', releaseKey: 'seurat-qc-cluster', runnable: false, status: 'open',
+      inputs: [{ datasetId: 'ds_1' }], variations: {}, fixedParameters: {}, maxTrials: 3, maxCpuSeconds: 10800,
+    }] }));
+    render(<AgentWorkflows projectId="proj_1" role="owner" />);
+    fireEvent.click(await screen.findByRole('button', { name: 'Recreate on current release' }));
+    const alert = await screen.findByRole('alert');
+    expect(alert).toHaveTextContent('can never run with the fixed settings');
+    expect(alert.closest('article')).toHaveTextContent('Figures');
+    expect(window.electronAPI.closeStudy).not.toHaveBeenCalled();
   });
 
   it('warns that an open study cannot run once its release is no longer approved', async () => {

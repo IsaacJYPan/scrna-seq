@@ -196,8 +196,11 @@ describe.skipIf(!CONFIGURED)('enforcement boundary', () => {
     const crossProject = await agentApi(`/projects/${other.id}/datasets`, token);
     expect(crossProject.status).toBe(403);
     expect(crossProject.data.code).toBe('SCOPE_DENIED');
+    expect(crossProject.data.details).toEqual({ reason: 'other-project' });
     const notGranted = await agentApi(`/projects/${project.id}/runs`, token);
     expect(notGranted.data.code).toBe('SCOPE_DENIED');
+    expect(notGranted.data.details).toEqual({ reason: 'missing-capability' });
+    expect(notGranted.data.error).toMatch(/results\.read/);
     const proposal = await agentApi(`/projects/${project.id}/proposals`, token, {
       method: 'POST', body: { requestId: 'req-00000001', kind: 'code', title: 'x' },
     });

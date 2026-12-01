@@ -79,6 +79,7 @@ const SEURAT_PIPELINE_PARAM_KEYS = new Set([
   'umapNeighbors',
   'umapMinDist',
   'seed',
+  'integrationMethod',
 ]);
 
 export function apiUrl(path) {
@@ -728,6 +729,8 @@ export const electronAPI = {
   // Persist a small, safe display summary (cells/features/density) so the Workspace
   // card keeps accurate counts after a refresh. Metadata-only; server rejects any
   // storage/state/owner/project field. R execution/state is unchanged.
+  renameProjectAnalysisObject: async (projectId, objectId, displayName) =>
+    req(`/api/projects/${projectId}/analysis-objects/${objectId}/name`, { method: 'PATCH', body: JSON.stringify({ displayName }) }),
   updateProjectAnalysisObjectSummary: async (projectId, objectId, summary) =>
     req(`/api/projects/${projectId}/analysis-objects/${objectId}/summary`, { method: 'PATCH', body: JSON.stringify(summary || {}) }),
   // Read-only analysis-object lineage (DAG). The edge table is the graph source;
@@ -960,6 +963,7 @@ export const electronAPI = {
   listAutomationAudit: async (id) => req(`/api/projects/${encodeURIComponent(id)}/automation-audit?limit=50`),
   listComputeTargets: async (id) => req(`/api/projects/${encodeURIComponent(id)}/compute-targets`),
   listWorkflowReleases: async (id) => req(`/api/projects/${encodeURIComponent(id)}/workflow-releases`),
+  getWorkflowRuntime: async (id) => req(`/api/projects/${encodeURIComponent(id)}/workflow-runtime`),
   approveWorkflowRelease: async (id, releaseId, digest) => req(`/api/projects/${encodeURIComponent(id)}/workflow-releases/${encodeURIComponent(releaseId)}/approve`, { method: 'POST', body: JSON.stringify({ digest }) }),
   getWorkflowReleaseSteps: async (id, releaseId) => req(`/api/projects/${encodeURIComponent(id)}/workflow-releases/${encodeURIComponent(releaseId)}/steps`),
   revokeWorkflowApproval: async (id, approvalId) => req(`/api/projects/${encodeURIComponent(id)}/workflow-approvals/${encodeURIComponent(approvalId)}/revoke`, { method: 'POST', body: '{}' }),

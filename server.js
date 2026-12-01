@@ -1720,6 +1720,9 @@ const agentAdmission = require('./backend/resourceAdmission/admission').createAd
   db, withTransaction: agentDelegations.withTransaction, approvals: agentApprovals,
 });
 const agentServices = {
+  workflowRuntimeStatus: () => require('./backend/workflowTrust/manifest').runtimeDriftStatus(
+    () => rRuntime.requestRJson(R_RUNTIME_CONFIG, '/runtime/workflow-trust', { timeoutMs: 30000, maxResponseBytes: 2 * 1024 * 1024 })
+  ),
   db, delegations: agentDelegations, proposals: agentProposals,
   approvals: agentApprovals, studies: agentStudies, admission: agentAdmission,
   targets: require('./backend/executors/targets').createTargetDirectory({ db }),
@@ -2582,6 +2585,24 @@ app.patch('/api/projects/:projectId/analysis-objects/:objectId/summary', async (
     );
     res.json(db.toPublicAnalysisObject(updated));
   } catch (e) {
+    sendProjectResourceError(res, e, 'ProjectAnalysisObjects');
+  }
+});
+
+app.patch('/api/projects/:projectId/analysis-objects/:objectId/name', async (req, res) => {
+  if (!isValidAnalysisObjectIdFormat(req.params.objectId)) {
+    return res.status(400).json({ error: 'Malformed analysis object ID.' });
+  }
+  const body = req.body && typeof req.body === 'object' ? req.body : {};
+  if (rejectProjectResourceFields(req, res)) return;
+  if (rejectAnalysisObjectStorageFields(body, res)) return;
+  try {
+    const updated = await db.renameProjectAnalysisObject(
+      req.user.id, req.params.projectId, req.params.objectId, body.displayName
+    );
+    res.json(db.toPublicAnalysisObject(updated));
+  } catch (e) {
+    if (e && e.code === 'INVALID_DISPLAY_NAME') return res.status(400).json({ error: e.message, code: e.code });
     sendProjectResourceError(res, e, 'ProjectAnalysisObjects');
   }
 });

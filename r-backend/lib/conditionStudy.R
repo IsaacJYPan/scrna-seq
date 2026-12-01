@@ -81,7 +81,17 @@ condition_study_analysis <- function(input_obj, params, design = NULL, contrast_
     obj <- subset(obj, cells = keep)
   }
   meta <- obj[[]]
-  meta$group <- as.character(obj$seurat_clusters)
+  clusters <- as.character(obj$seurat_clusters)
+  # Populations are the cell-type labels a person applied, unless the study
+  # merges clusters itself; unlabeled cells keep their cluster number.
+  labelled <- (is.null(params$groupMap) || params$groupMap == "") && "cell_type" %in% colnames(meta) &&
+    any(!is.na(meta$cell_type) & nzchar(as.character(meta$cell_type)))
+  if (labelled) {
+    labels <- as.character(meta$cell_type)
+    meta$group <- ifelse(is.na(labels) | !nzchar(labels), clusters, labels)
+  } else {
+    meta$group <- clusters
+  }
   features <- if (is.null(params$featureNames) || params$featureNames == "") character() else
     strsplit(params$featureNames, ",", fixed = TRUE)[[1]]
   if (length(features) > 12L || any(!grepl("^[A-Za-z0-9][A-Za-z0-9_.-]{0,127}$", features))) stop("Invalid gene list")
@@ -106,7 +116,7 @@ condition_study_analysis <- function(input_obj, params, design = NULL, contrast_
       facet_grid(~condition, scales = "free_x", space = "free_x") +
       theme_classic(11) +
       theme(axis.text.x = element_text(angle = 90, hjust = 1)) +
-      labs(x = "Independent donor sample", y = "Fraction of retained cells", fill = "Population")
+      labs(x = "Sample", y = "Fraction of retained cells", fill = "Population")
   } else if (recipe == "study_qc") {
     rows <- do.call(rbind, lapply(split(meta, meta$sample_id), function(m) data.frame(
       sample = m$sample_id[1],
@@ -137,7 +147,8 @@ condition_study_analysis <- function(input_obj, params, design = NULL, contrast_
       pct_detected = as.numeric(Matrix::rowMeans(counts[, idx, drop = FALSE] > 0) * 100),
       cells = length(idx)
     )))
-    if (nrow(frame) > 3000L) stop("Expression table exceeds budget; request fewer genes")
+    # 12 genes (the study limit) x 48 samples x up to ~85 populations.
+    if (nrow(frame) > 50000L) stop("Expression table exceeds budget; request fewer genes")
     tables$expression <- study_frame(frame)
     # Each point is one donor-population aggregate, not an independent cell.
     p <- ggplot(frame, aes(x = condition, y = mean_log_expression, color = group)) +
@@ -246,8 +257,8 @@ condition_study_analysis <- function(input_obj, params, design = NULL, contrast_
     if (!nrow(frame)) stop("No communication candidates")
     tables$interactions <- study_frame(head(frame, 100))
     tables$group_mapping <- study_frame(data.frame(
-      native_group = paste("Group", seq_along(sort(unique(meta$group)))),
-      population = sort(unique(meta$group))
+      native_group = paste("Group", seq_along(sort(unique(clusters)))),
+      population = sort(unique(clusters))
     ))
     tables$communication_summary <- study_frame(data.frame(
       input_cells = ncol(obj),
@@ -277,6 +288,7 @@ condition_study_analysis <- function(input_obj, params, design = NULL, contrast_
     nCells = ncol(obj),
     species = params$species,
     groupMap = params$groupMap,
+    populations = if (labelled) "cell_type" else "seurat_clusters",
     pointRendering = if (recipe == "study_de") "all_tested_genes_raster_points_vector_axes" else "recipe_native",
     warnings = as.list(c(
       warnings,

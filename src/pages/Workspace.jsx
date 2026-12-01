@@ -56,6 +56,7 @@ export default function Workspace({
   const [showLoadModal, setShowLoadModal] = useState(false);
   const [loadingId, setLoadingId] = useState(null);
   const [editingId, setEditingId] = useState(null);
+  const [renameError, setRenameError] = useState('');
   const [editName, setEditName] = useState('');
   const [confirmDeleteId, setConfirmDeleteId] = useState(null);
   const [loadError, setLoadError] = useState(null);
@@ -151,8 +152,21 @@ export default function Workspace({
   const saveRename = (e, objId) => {
     e.stopPropagation();
     const trimmed = editName.trim();
+    const target = currentWs.objects.find(o => o.id === objId);
+    if (target?.isBackendAnalysisObject) {
+      setEditingId(null);
+      if (!trimmed || trimmed === target.name) return;
+      const api = window.electronAPI || {};
+      if (!api.renameProjectAnalysisObject) return;
+      api.renameProjectAnalysisObject(target.projectId, objId, trimmed)
+        .then(() => updateActiveWorkspace({
+          objects: currentWs.objects.map(o => o.id === objId ? { ...o, name: trimmed } : o),
+        }))
+        .catch(error => setRenameError(error?.message || 'The name could not be saved.'));
+      return;
+    }
     if (trimmed) {
-      const obj = currentWs.objects.find(o => o.id === objId);
+      const obj = target;
       if (obj) {
         const existingNames = currentWs.objects.filter(o => o.projectId === obj.projectId && o.id !== objId).map(o => o.name);
         if (existingNames.includes(trimmed)) {
@@ -410,6 +424,7 @@ export default function Workspace({
               )}
             </div>
 
+            {renameError && <p className="mb-2 text-sm text-danger" role="alert">{renameError}</p>}
             <div className="grid grid-cols-1 gap-3">
               {!activeProjectId ? (
                 <div className="empty-note">
@@ -482,10 +497,11 @@ export default function Workspace({
                         {editingId === obj.id ? (
                           <input
                             type="text" autoFocus
-                            className="bg-background text-text px-2 py-0.5 rounded border border-primary text-sm font-bold w-48 focus:outline-none"
+                            className="bg-background text-text px-2 py-0.5 rounded border border-primary text-sm font-bold w-full max-w-lg focus:outline-none"
                             value={editName}
                             onChange={e => setEditName(e.target.value)}
-                            maxLength={100}
+                            maxLength={obj.isBackendAnalysisObject ? 160 : 100}
+                            aria-label="Name"
                             onBlur={e => saveRename(e, obj.id)}
                             onKeyDown={e => { if (e.key === 'Enter') e.target.blur(); }}
                             onClick={e => e.stopPropagation()}
@@ -523,7 +539,7 @@ export default function Workspace({
                             {Number.isFinite(obj.cells) && Number.isFinite(obj.features)
                               ? `${obj.cells.toLocaleString()} cells × ${obj.features.toLocaleString()} features`
                               : obj.metadata?.source === 'dataset' && obj.metadata?.scientific_output === false
-                                ? 'Uploaded file · not analyzed yet'
+                                ? `${Array.isArray(obj.metadata?.sampleDatasetIds) ? 'Uploaded files' : 'Uploaded file'} · not analyzed yet`
                                 : 'Dimensions unavailable'}
                           </span>
                           <div className="w-1 h-1 rounded-full bg-slate-700"></div>
@@ -531,13 +547,13 @@ export default function Workspace({
                         <span className="text-xs text-textMuted">
                           {new Date(obj.timestamp).toLocaleDateString()}
                         </span>
-                        <span className={`text-xs font-semibold px-1.5 py-0.5 rounded border ${
+                        {!(obj.metadata?.source === 'dataset' && obj.metadata?.scientific_output === false) && <span className={`text-xs font-semibold px-1.5 py-0.5 rounded border ${
                           obj.liveState === 'attached'
                             ? 'text-success bg-success/10 border-success/30'
                             : 'text-amber-400 bg-amber-500/10 border-amber-500/30'
                         }`}>
                           {obj.liveState === 'attached' ? 'Ready in your workspace' : 'Open saved version'}
-                        </span>
+                        </span>}
                       </div>
                     </div>
 
@@ -569,6 +585,15 @@ export default function Workspace({
                             >
                               <Search size={14} /> Inspect Data
                             </button>
+                            {obj.isBackendAnalysisObject && canWriteProject && (
+                              <button
+                                data-close-popover
+                                onClick={() => { setRenameError(''); setEditingId(obj.id); setEditName(obj.name); }}
+                                className="min-h-11 w-full rounded-lg text-left px-3 py-2 text-sm text-text hover:bg-black/5 flex items-center gap-2"
+                              >
+                                <Edit2 size={14} /> Rename
+                              </button>
+                            )}
                             
                             {!obj.isBackendAnalysisObject && currentWs.projects?.length > 1 && (
                               <>

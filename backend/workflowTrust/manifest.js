@@ -186,4 +186,40 @@ async function verifyJobTrust(db, job, callR, slurm) {
       code: 'WORKFLOW_SOURCE_CHANGED'
     });
 }
-module.exports = { trustManifest, configuredRuntime, runtimeIdentity, assertRuntime, verifyJobTrust, isAgentJob };
+// Whether the running R matches the pinned runtime, for the person approving
+// releases. Approvals are made against the pin; if R has changed since (a
+// package installed or upgraded), every approved run would be refused, so say
+// so before anyone approves or plans.
+async function runtimeDriftStatus(readRuntime, { pinned = configuredRuntime } = {}) {
+  let expected;
+  try {
+    const raw = pinned();
+    expected = raw ? runtimeIdentity(raw) : null;
+  } catch {
+    return { status: 'invalid_pin' };
+  }
+  if (!expected) return { status: 'unpinned' };
+  let actual;
+  try {
+    actual = runtimeIdentity(await readRuntime());
+  } catch {
+    return { status: 'unavailable' };
+  }
+  if (JSON.stringify(canonical(expected)) === JSON.stringify(canonical(actual))) return { status: 'match' };
+  const before = new Map(expected.packages.map(p => [p.name, p.version]));
+  const after = new Map(actual.packages.map(p => [p.name, p.version]));
+  const added = actual.packages.filter(p => !before.has(p.name)).map(p => `${p.name} ${p.version}`);
+  const removed = expected.packages.filter(p => !after.has(p.name)).map(p => `${p.name} ${p.version}`);
+  const changed = actual.packages
+    .filter(p => before.has(p.name) && before.get(p.name) !== p.version)
+    .map(p => `${p.name} ${before.get(p.name)} → ${p.version}`);
+  return {
+    status: 'differs',
+    rVersion: expected.rVersion === actual.rVersion ? null : { pinned: expected.rVersion, running: actual.rVersion },
+    added: added.slice(0, 20),
+    removed: removed.slice(0, 20),
+    changed: changed.slice(0, 20),
+  };
+}
+
+module.exports = { trustManifest, configuredRuntime, runtimeIdentity, assertRuntime, verifyJobTrust, isAgentJob, runtimeDriftStatus };

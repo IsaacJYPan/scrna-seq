@@ -119,6 +119,46 @@ function resolveRRuntimeConfig(env = process.env, options = {}) {
   });
 }
 
+const DEFAULT_R_COMPUTE_PORT = 8100;
+
+// Background jobs may run in their own R process so a long analysis never
+// queues the interactive R that serves the browser. Jobs that read a durable
+// checkpoint or a dataset file run there; jobs that act on a user's live
+// interactive session (reattach, save, inspect) stay on the interactive R.
+//   R_COMPUTE_BACKEND_URL      an R service the worker uses for jobs
+//   R_COMPUTE_RUNTIME_MODE     "owned": each worker slot starts its own R
+//                              "shared" (default): jobs use the interactive R
+// Both R services authenticate with the same R_API_TOKEN.
+function resolveRComputeConfig(env = process.env, options = {}) {
+  const url = trimmed(env.R_COMPUTE_BACKEND_URL);
+  const modeRaw = trimmed(env.R_COMPUTE_RUNTIME_MODE).toLowerCase();
+  const mode = url ? 'external' : (modeRaw || 'shared');
+  if (!['shared', 'owned', 'external'].includes(mode)) {
+    throw new Error('R_COMPUTE_RUNTIME_MODE must be "shared", "owned", or "external".');
+  }
+  if (mode === 'shared') return null;
+  const token = trimmed(options.token || env.R_API_TOKEN);
+  if (!token) throw new Error('R_API_TOKEN is required for a separate compute R runtime.');
+  if (mode === 'external') {
+    const parsed = parseRBackendUrl(url, env);
+    if (trimmed(env.NODE_ENV).toLowerCase() === 'production' && parsed.protocol !== 'https:'
+        && !isLoopbackHost(parsed.hostname) && env.R_BACKEND_ALLOW_INSECURE_PRIVATE_HTTP !== 'true') {
+      throw new Error('Production R_COMPUTE_BACKEND_URL must use HTTPS outside loopback.');
+    }
+    const port = parsed.port ? Number(parsed.port) : (parsed.protocol === 'https:' ? 443 : 80);
+    return Object.freeze({ mode, baseUrl: parsed.origin, protocol: parsed.protocol, hostname: parsed.hostname, port, token });
+  }
+  const basePort = Number(trimmed(env.R_COMPUTE_PORT) || DEFAULT_R_COMPUTE_PORT);
+  const slot = Number.isInteger(options.slot) && options.slot > 0 ? options.slot : 1;
+  const port = basePort + slot - 1;
+  if (!Number.isInteger(basePort) || basePort <= 0 || port > 65535) {
+    throw new Error('R_COMPUTE_PORT must be an integer between 1 and 65535.');
+  }
+  return Object.freeze({
+    mode, baseUrl: `http://127.0.0.1:${port}`, protocol: 'http:', hostname: '127.0.0.1', port, token,
+  });
+}
+
 // Explicit environment boundary for a locally-owned R child. In particular, this
 // excludes SESSION_SECRET, DATABASE_URL/PG*, cloud credentials, and unrelated
 // operator secrets from the scientific runtime.
@@ -301,6 +341,8 @@ async function probeWorkerRReadiness(runtime, options = {}) {
 
 module.exports = {
   DEFAULT_R_PORT,
+  DEFAULT_R_COMPUTE_PORT,
+  resolveRComputeConfig,
   MIN_EXTERNAL_TOKEN_LENGTH,
   STORAGE_PROBE_PREFIX,
   STORAGE_PROBE_CONTENT,

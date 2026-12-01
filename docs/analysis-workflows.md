@@ -9,10 +9,17 @@ the saved version.
 1. **Create a project**, then choose **Add dataset → 10X H5 analysis workflow →
    Multiple conditions**. Upload one Cell Ranger `filtered_feature_bc_matrix.h5`
    per biological sample. Enter each sample's condition, and its donor code and
-   batch if known. The files are checked when the run starts.
+   batch if known, or open **Paste a sample sheet** and paste one line per file
+   (file name, condition, donor, batch) from a spreadsheet. The sheet is kept if
+   you leave the page, and is restored from the last preparation otherwise. The
+   files are checked when the run starts.
 2. Set QC, normalization, PCA, clustering, and UMAP settings and choose
-   **Prepare multi-condition analysis**. When it completes, choose
-   **Open saved version**.
+   **Prepare multi-condition analysis**. If cells separate by sample or
+   condition rather than by cell type (colour the UMAP by `condition`), set
+   **Sample integration → Seurat RPCA across samples** and run it again: RPCA
+   aligns the same cell types across samples for clustering and UMAP only, and
+   expression values and condition tests are unchanged. When it completes, choose
+   **Open saved version**. Rename a result from its **⋮** menu on Projects.
 3. Inspect **Quality control**, **PCA**, **Cluster**, and **UMAP**. Re-run a step
    with different settings if needed.
 4. Open **Markers / DEG** and choose **Run marker analysis**.
@@ -436,7 +443,8 @@ labels. The allowlisted `seurat.multisample.v1` worker resolves every dataset fr
 the claimed project job, merges the count matrices with unique cell identifiers,
 adds `sample_id`, `condition`, `donor_code`, and `batch` metadata, runs the bounded
 Seurat preprocessing recipe, and saves one reusable checkpoint-backed result. It
-does not perform automatic batch correction or make a biological condition claim.
+does not perform batch correction unless Seurat RPCA integration is chosen, and it
+never makes a biological condition claim.
 The UI reports when fewer than two samples are present in a condition because the
 downstream pseudobulk gate will reject that comparison.
 
@@ -448,10 +456,11 @@ runs edgeR quasi-likelihood pseudobulk separately per cell type. Unpaired runs
 use exactly `~ condition`; paired runs use exactly `~ donor + condition`.
 Blocking-factor or covariate requests fail before queueing and again at the worker
 boundary, so no accepted design term is silently discarded. Multi-arm omnibus
-models, general covariate formulas, and automatic batch correction/integration of
-multiple raw condition datasets are not implemented. The approved multi-condition
-workflow can now ingest and merge separate raw 10x HDF5 samples into one saved
-analysis with explicit sample/condition metadata. The existing Batch Integration tab can
+models, general covariate formulas, and automatic batch correction are not
+implemented. The approved multi-condition workflow ingests and merges separate raw
+10x HDF5 samples into one saved analysis with explicit sample/condition metadata,
+and can optionally integrate them across `sample_id` with Seurat RPCA as part of
+the same background run. The interactive Batch Integration tab can
 apply Harmony or Seurat CCA to 2-100 technical-batch labels already present in one
 loaded Seurat object; it is not a multi-file importer or a substitute for a
 biological condition contrast.

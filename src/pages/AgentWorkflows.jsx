@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { CheckCircle2, Loader2, ShieldCheck } from 'lucide-react';
-import { publicErrorMessage } from '../publicError';
+import { publicErrorMessage, studyDecisionMessage } from '../publicError';
 import AgentRunNotebook from '../components/AgentRunNotebook';
 import ExactDetails from '../components/ExactDetails';
 import AgentMarkdown from '../components/AgentMarkdown';
@@ -54,13 +54,32 @@ export function resultView(run) {
   return stage === 'qc' ? 'qc' : stage === 'normalize' || stage === 'pca' ? 'pca' : 'umap';
 }
 // Releases whose result is a table a person can page through on the run row.
+// Releases whose result carries a rendered figure a person can look at first.
+const FIGURE_RELEASES = new Set(['standard-figures', 'study-workbench']);
 const TABLE_RELEASES = new Set(['seurat-markers', 'pathway-gsea', 'cellchat-single-context', 'condition-pseudobulk']);
-const OTHER_PARAMETER_LABELS = { recipe: 'Figure', featureNames: 'Genes' };
+const OTHER_PARAMETER_LABELS = {
+  recipe: 'Figure', featureNames: 'Genes', contrastId: 'Contrast', species: 'Species',
+  groupMap: 'Cluster groups (optional)', conditionName: 'Condition (optional)', targetGroup: 'Target population (optional)',
+};
+// What a free-text design field expects, shown under it.
+const DESIGN_HINTS = {
+  groupMap: 'Merge clusters into named groups: cluster=group pairs separated by semicolons, e.g. 0=T cells;1=T cells;2=B cells. Leave empty to use the clusters or labels as they are.',
+  conditionName: 'One condition by its name on Study design; Cell communication needs it. Leave empty for all conditions.',
+  targetGroup: 'One population as named in the cell-type labels; Pathways needs it. Leave empty for all populations.',
+};
+// On a release that offers several figures, these settings belong to only
+// some of them; setting one rules out the figures that do not take it.
+const FIGURE_SETTING_HINTS = {
+  contrastId: 'Only Condition DE figures and Pathways use a contrast. Leave it unset to allow the other figures; a study cannot offer both.',
+  species: 'Only Pathways and Cell communication use it. Leave it unset to allow the other figures.',
+};
 // Readable names for enum choices a person ticks; unknown values show as-is.
 const ENUM_LABELS = {
   recipe: {
     figure_umap: 'UMAP', figure_dot: 'Dot plot', figure_feature: 'Feature plot', figure_heatmap: 'Heatmap',
     figure_qc: 'QC violins', figure_pca: 'PCA elbow',
+    study_composition: 'Cell-type composition', study_expression: 'Expression by condition', study_qc: 'QC by sample',
+    study_de: 'Condition DE figures', study_pathways: 'Pathways', study_communication: 'Cell communication',
   },
 };
 const enumLabel = (param, value) => ENUM_LABELS[param]?.[value] || String(value);
@@ -143,6 +162,25 @@ function parseValues(text, spec) {
   });
 }
 
+function RuntimeDriftNotice({ runtime }) {
+  const changes = [
+    ...(runtime.rVersion ? [`R ${runtime.rVersion.pinned} → ${runtime.rVersion.running}`] : []),
+    ...(runtime.added || []).map((p) => `installed ${p}`),
+    ...(runtime.removed || []).map((p) => `removed ${p}`),
+    ...(runtime.changed || []),
+  ];
+  return (
+    <div role="alert" className="rounded border border-warning/40 bg-warning/10 p-3 text-sm text-text">
+      <p className="font-semibold">The analysis R has changed since its runtime was pinned</p>
+      <p className="mt-1 text-textMuted">
+        Approved workflows will be refused until an administrator pins the current runtime
+        (<code>node scripts/pin-local-runtime.js</code>) and restarts; approve releases after that.
+      </p>
+      {changes.length > 0 && <p className="mt-1 text-xs text-textMuted">Changes: {changes.join(', ')}.</p>}
+    </div>
+  );
+}
+
 export default function AgentWorkflows({ projectId, role, onChanged, onOpenResult, refreshToken = 0 }) {
   const api = window.electronAPI || NO_API;
   const mounted = useRef(true);
@@ -154,22 +192,27 @@ export default function AgentWorkflows({ projectId, role, onChanged, onOpenResul
   const [ownResults, setOwnResults] = useState([]);
   const [query, setQuery] = useState('');
   const [show, setShow] = useState('all');
+  // The project whose release filter is settled (by its first load or by the person).
+  const showChosen = useRef(null);
   const [runs, setRuns] = useState([]);
   const [notebookCells, setNotebookCells] = useState([]);
   const [datasets, setDatasets] = useState([]);
   const [busy, setBusy] = useState(null);
   const [error, setError] = useState(null);
+  // Which action the error belongs to, so it shows next to that action.
+  const [errorAt, setErrorAt] = useState(null);
   const [form, setForm] = useState({ name: '', releaseId: '', datasetIds: [], sourceStudyId: '', param: '', values: '', fixed: {}, genes: {}, sheet: {}, maxTrials: 4, executionTarget: 'local', ruleMetric: '', ruleGoal: 'max' });
   const [slurm, setSlurm] = useState(null);
   const [steps, setSteps] = useState({});
   const [openFigure, setOpenFigure] = useState(null);
+  const [contrasts, setContrasts] = useState([]);
   const toggleSteps = async (releaseId) => {
     if (steps[releaseId]) { setSteps(({ [releaseId]: _gone, ...rest }) => rest); return; }
     try {
       const res = await api.getWorkflowReleaseSteps(projectId, releaseId);
       if (mounted.current) setSteps((s) => ({ ...s, [releaseId]: res }));
     } catch (err) {
-      if (mounted.current) setError(publicErrorMessage(err?.message, 'The analysis steps could not be loaded.'));
+      if (mounted.current) { setErrorAt(null); setError(publicErrorMessage(err?.message, 'The analysis steps could not be loaded.')); }
     }
   };
   const canWrite = role === 'owner' || role === 'admin' || role === 'analyst';
@@ -183,6 +226,14 @@ export default function AgentWorkflows({ projectId, role, onChanged, onOpenResul
       ]);
       if (!mounted.current) return;
       setReleases(rel?.releases || []);
+      // With some releases approved, those are what a sponsor works with; the
+      // full catalogue stays one click away and the person's choice sticks.
+      // Decided once, on the first load: approving a release later must not
+      // hide the rest of the list.
+      if (showChosen.current !== projectId) {
+        showChosen.current = projectId;
+        setShow((rel?.releases || []).some((r) => r.approval) ? 'approved' : 'all');
+      }
       setCanApprove(Boolean(rel?.canApprove));
       setStudies(st?.studies || []);
       setOwnResults(st?.ownResults || []);
@@ -192,16 +243,29 @@ export default function AgentWorkflows({ projectId, role, onChanged, onOpenResul
         if (mounted.current) setNotebookCells(book?.cells || []);
       }
       setDatasets(Array.isArray(ds) ? ds.filter((d) => d.uploadStatus === 'uploaded') : []);
+      if (api.listConditionContrasts) {
+        const found = await api.listConditionContrasts(projectId).catch(() => []);
+        if (mounted.current) setContrasts(Array.isArray(found) ? found : []);
+      }
       if (api.listComputeTargets) {
         const targets = await api.listComputeTargets(projectId).catch(() => null);
         if (mounted.current) setSlurm((targets?.targets || []).find((t) => t.name === 'slurm' && t.available) || null);
       }
     } catch (err) {
-      if (mounted.current) setError(publicErrorMessage(err?.message, 'Approved workflows are unavailable.'));
+      if (mounted.current) { setErrorAt(null); setError(publicErrorMessage(err?.message, 'Approved workflows are unavailable.')); }
     }
   }, [api, projectId]);
 
   useEffect(() => { load(); }, [load, refreshToken]);
+  // Approvals are made against the pinned runtime. If the running R has since
+  // changed, every approved run would be refused, so say so up front.
+  const [runtime, setRuntime] = useState(null);
+  useEffect(() => {
+    if (!projectId || !api.getWorkflowRuntime) return undefined;
+    let active = true;
+    api.getWorkflowRuntime(projectId).then((status) => { if (active) setRuntime(status || null); }).catch(() => {});
+    return () => { active = false; };
+  }, [api, projectId, refreshToken]);
   // Agents submit runs from outside this page; keep their progress current
   // while any run is still on its way.
   const inFlight = runs.some((r) => ['queued', 'running', 'cancel_requested'].includes(r.state));
@@ -220,12 +284,14 @@ export default function AgentWorkflows({ projectId, role, onChanged, onOpenResul
       await load();
       if (onChanged) onChanged();
     } catch (err) {
-      setError(publicErrorMessage(err?.message, 'The request was rejected.'));
+      setErrorAt(key);
+      setError(studyDecisionMessage(err, 'The request was rejected.'));
     } finally {
       if (mounted.current) setBusy(null);
     }
   };
 
+  const releaseOrder = React.useRef({ ids: '', rank: new Map() });
   const approved = releases.filter((r) => r.approval);
   const selected = releases.find((r) => r.id === (form.releaseId || approved[0]?.id));
   // A follow-on release runs on an earlier result: the accepted result of a study
@@ -239,11 +305,18 @@ export default function AgentWorkflows({ projectId, role, onChanged, onOpenResul
   const sourceOwn = composedFrom ? ownResults.filter((o) => composedJobTypes.includes(o.jobType)
     && (!composedInput.requiresStage || ['cluster', 'umap'].includes(o.stopAfter))) : [];
   const ownName = (o) => `${o.name || 'Saved result'}${o.datasetName ? ` · ${o.datasetName}` : ''}${o.resolution != null ? ` · resolution ${o.resolution}` : ''}${o.createdAt ? ` · ${new Date(o.createdAt).toLocaleString()}` : ''}`;
+  // Approved releases come first, ranked once per list of releases: approving or
+  // revoking one in place must not move the row under the pointer.
+  const idsKey = releases.map((r) => r.id).join(',');
+  if (releaseOrder.current.ids !== idsKey) {
+    const ranked = [...releases].sort((a, b) => Number(Boolean(b.approval)) - Number(Boolean(a.approval)));
+    releaseOrder.current = { ids: idsKey, rank: new Map(ranked.map((r, index) => [r.id, index])) };
+  }
   const needle = query.trim().toLowerCase();
   const shownReleases = releases
     .filter((r) => show === 'all' || (show === 'approved' ? r.approval : !r.approval))
     .filter((r) => !needle || [r.title, r.key, r.jobType, r.method?.category].some((v) => String(v || '').toLowerCase().includes(needle)))
-    .sort((a, b) => Number(Boolean(b.approval)) - Number(Boolean(a.approval)));
+    .sort((a, b) => releaseOrder.current.rank.get(a.id) - releaseOrder.current.rank.get(b.id));
   const studyName = (id) => studies.find((s) => s.id === id)?.name || id;
   const slurmAllowed = slurm && selected?.jobType === 'seurat.pipeline.v1';
   const inputFileTypes = selected?.inputs?.[0]?.fileTypes || ['tenx_h5'];
@@ -310,6 +383,40 @@ export default function AgentWorkflows({ projectId, role, onChanged, onOpenResul
   };
 
   const acceptedFor = (studyId) => studies.find((s) => s.id === studyId)?.acceptedRunId ?? null;
+  // Open studies are what a person acts on; closed ones are history.
+  const openStudies = studies.filter((s) => s.status !== 'closed');
+  const closedStudies = studies.filter((s) => s.status === 'closed');
+  const renderStudy = (s) => (
+          <article key={s.id} className="rounded-lg border border-border bg-surface p-4 text-sm">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <p className="font-bold text-text">{s.name} <span className="ml-1 text-xs text-textMuted">{s.status}</span></p>
+              {s.status === 'open' && canWrite && <button type="button" disabled={Boolean(busy)} onClick={() => act(`close:${s.id}`, () => api.closeStudy(projectId, s.id))} className="btn btn-secondary text-sm">Close study</button>}
+            </div>
+            {s.status === 'open' && (s.runnable === false || (s.runnable === undefined && !approved.some((r) => r.id === s.releaseId))) && (() => {
+              const current = approved.find((r) => r.key === (s.releaseKey || releaseKey(s.releaseId)));
+              return (
+                <div role="status" className="mt-2 flex flex-wrap items-center justify-between gap-2 rounded border border-amber-500/30 bg-amber-500/10 px-3 py-2 text-xs text-amber-900 dark:text-amber-200">
+                  <span>
+                    This study&apos;s workflow release is no longer approved (the workflow or its runtime changed), so agents cannot plan runs in it.
+                    {s.acceptedRunId ? ' Its accepted result stays usable for follow-on studies; close it if you are done, or recreate it to run more trials.' : ''}
+                    {!s.acceptedRunId && (current ? ' Recreate it on the current, approved release with the same settings.' : ' Approve the current release above, then recreate the study.')}
+                  </span>
+                  {current && canWrite && (
+                    <button type="button" disabled={Boolean(busy)} className="btn btn-secondary text-xs"
+                      onClick={() => act(`recreate:${s.id}`, async () => {
+                        await api.createStudy(projectId, recreateStudyBody(s, current));
+                        await api.closeStudy(projectId, s.id);
+                      })}>
+                      Recreate on current release
+                    </button>
+                  )}
+                </div>
+              );
+            })()}
+            {error && (errorAt === `recreate:${s.id}` || errorAt === `close:${s.id}`) && <p role="alert" className="mt-2 rounded border border-danger/30 bg-danger/10 p-2 text-xs text-danger">{error}</p>}
+            <p className="mt-1 text-xs text-textMuted">Varies: {Object.entries(s.variations).map(([k, v]) => (v.length === 1 && v[0] === '*' ? `${paramLabel(k, releases.find((r) => r.id === s.releaseId)?.parameterSchema?.[k])}: agent's choice` : `${paramLabel(k, releases.find((r) => r.id === s.releaseId)?.parameterSchema?.[k])} ∈ {${v.map((x) => enumLabel(k, x)).join(', ')}}`)).join('; ') || 'nothing'}{Object.keys(s.fixedParameters || {}).length > 0 ? ` · Fixed: ${Object.entries(s.fixedParameters).filter(([, v]) => !Array.isArray(v)).map(([k, v]) => (k === 'contrastId' ? `contrast ${contrasts.find((c) => c.id === v)?.name || v}` : `${paramLabel(k)} ${v}`)).join(', ')}` : ''} · Max {s.maxTrials} trials · {Math.round(s.maxCpuSeconds / 3600)} CPU-hours · Runs on {s.executionTarget === 'slurm' ? 'Slurm' : 'this installation'}{s.sourceStudyId ? ` · Builds on ${studyName(s.sourceStudyId)}` : s.inputs?.[0]?.sourceJobId ? ' · Builds on your saved result' : ''}</p>
+          </article>
+  );
 
   return (
     <section className="space-y-5" aria-label="Approved workflows">
@@ -317,7 +424,8 @@ export default function AgentWorkflows({ projectId, role, onChanged, onOpenResul
         <h3 className="flex items-center gap-2 text-lg font-bold text-text">Approved workflows and studies</h3>
         <p className="mt-1 text-sm text-textMuted">Agents can only run approved releases inside a study you define: exact inputs, the parameter options they may choose, a trial limit, and a compute budget. Results stay candidates until a person accepts one.</p>
       </div>
-      {error && <p role="alert" className="rounded border border-danger/30 bg-danger/10 p-3 text-sm text-danger">{error}</p>}
+      {error && errorAt !== 'study' && !/^(recreate|close):/.test(errorAt || '') && <p role="alert" className="rounded border border-danger/30 bg-danger/10 p-3 text-sm text-danger">{error}</p>}
+      {runtime?.status === 'differs' && <RuntimeDriftNotice runtime={runtime} />}
 
       <div className="space-y-2">
         <div className="flex flex-wrap items-center justify-between gap-2">
@@ -327,7 +435,7 @@ export default function AgentWorkflows({ projectId, role, onChanged, onOpenResul
               className="w-56 rounded border border-border bg-background px-3 py-1.5 text-sm text-text" />
             <span role="group" aria-label="Show releases" className="inline-flex overflow-hidden rounded border border-border text-xs">
               {[['all', 'All'], ['approved', 'Approved'], ['pending', 'Not approved']].map(([value, text], i) => (
-                <button key={value} type="button" aria-pressed={show === value} onClick={() => setShow(value)}
+                <button key={value} type="button" aria-pressed={show === value} onClick={() => { showChosen.current = projectId; setShow(value); }}
                   className={`px-2 py-1.5 ${i ? 'border-l border-border' : ''} ${show === value ? 'bg-primary/10 font-bold text-primary' : 'text-textMuted'}`}>{text}</button>
               ))}
             </span>
@@ -461,8 +569,21 @@ export default function AgentWorkflows({ projectId, role, onChanged, onOpenResul
                 </div>
               ))}
               {designParams.filter(([, spec]) => spec.type !== 'sampleSheet').map(([name, spec]) => (
-                <label key={name} className="space-y-1 text-xs font-bold text-textMuted">{spec.label || name}
-                  {spec.type === 'enum' ? (
+                <label key={name} className="space-y-1 text-xs font-bold text-textMuted">{paramLabel(name, spec)}
+                  {spec.type === 'contrastId' ? (() => {
+                    // A contrast belongs to one saved result; when the study builds on a
+                    // saved result directly, only that result's contrasts can be pinned.
+                    const onInput = form.sourceStudyId.startsWith('ao_') ? contrasts.filter((c) => c.analysisObjectId === form.sourceStudyId) : contrasts;
+                    const usable = onInput.filter((c) => c.status !== 'invalid');
+                    return usable.length === 0 ? (
+                      <p className="text-xs font-normal text-textMuted">No usable contrast on {form.sourceStudyId ? 'this result' : 'your results'} yet. Define one on the Study design page (conditions, samples, then a contrast), then come back.</p>
+                    ) : (
+                      <select aria-label="Contrast" value={form.fixed[name] ?? ''} onChange={(e) => setForm((f) => ({ ...f, fixed: { ...f.fixed, [name]: e.target.value } }))} className="w-full rounded border border-border bg-background px-3 py-2 text-sm font-normal text-text">
+                        <option value="">Choose a contrast…</option>
+                        {usable.map((c) => <option key={c.id} value={c.id}>{c.name} ({c.name === `${c.numeratorConditionName} vs ${c.denominatorConditionName}` ? '' : `${c.numeratorConditionName} vs ${c.denominatorConditionName}, `}by {c.cellTypeColumn}){c.status === 'warning' ? ' · has warnings' : ''}</option>)}
+                      </select>
+                    );
+                  })() : spec.type === 'enum' ? (
                     <select value={form.fixed[name] ?? (spec.default === undefined ? '' : String(spec.default))} onChange={(e) => setForm((f) => ({ ...f, fixed: { ...f.fixed, [name]: e.target.value } }))} className="w-full rounded border border-border bg-background px-3 py-2 text-sm font-normal text-text">
                       {spec.default === undefined && <option value="">Choose…</option>}
                       {spec.values.map((v) => <option key={String(v)} value={String(v)}>{String(v)}</option>)}
@@ -470,6 +591,7 @@ export default function AgentWorkflows({ projectId, role, onChanged, onOpenResul
                   ) : (
                     <input value={form.fixed[name] ?? ''} maxLength={spec.maxLength || 200} placeholder={String(spec.default ?? '')} onChange={(e) => setForm((f) => ({ ...f, fixed: { ...f.fixed, [name]: e.target.value } }))} className="w-full rounded border border-border bg-background px-3 py-2 text-sm font-normal text-text" />
                   )}
+                  {((selected?.parameterSchema?.recipe && FIGURE_SETTING_HINTS[name]) || DESIGN_HINTS[name]) && <span className="block text-xs font-normal text-textMuted">{(selected?.parameterSchema?.recipe && FIGURE_SETTING_HINTS[name]) || DESIGN_HINTS[name]}</span>}
                 </label>
               ))}
             </fieldset>
@@ -579,41 +701,20 @@ export default function AgentWorkflows({ projectId, role, onChanged, onOpenResul
           <button type="submit" disabled={Boolean(busy) || !form.name.trim() || (composedFrom ? !form.sourceStudyId : form.datasetIds.length === 0)} className="btn btn-primary text-sm">
             {busy === 'study' ? <Loader2 size={16} className="animate-spin" /> : null} Create study
           </button>
+          {error && errorAt === 'study' && <p role="alert" className="rounded border border-danger/30 bg-danger/10 p-3 text-sm text-danger">{error}</p>}
         </form>
       )}
 
       <div className="space-y-2">
         <h4 className="text-sm font-bold text-text">Studies</h4>
-        {studies.length === 0 ? <p className="text-sm text-textMuted">No studies yet.</p> : studies.map((s) => (
-          <article key={s.id} className="rounded-lg border border-border bg-surface p-4 text-sm">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <p className="font-bold text-text">{s.name} <span className="ml-1 text-xs text-textMuted">{s.status}</span></p>
-              {s.status === 'open' && canWrite && <button type="button" disabled={Boolean(busy)} onClick={() => act(`close:${s.id}`, () => api.closeStudy(projectId, s.id))} className="btn btn-secondary text-sm">Close study</button>}
-            </div>
-            {s.status === 'open' && (s.runnable === false || (s.runnable === undefined && !approved.some((r) => r.id === s.releaseId))) && (() => {
-              const current = approved.find((r) => r.key === (s.releaseKey || releaseKey(s.releaseId)));
-              return (
-                <div role="status" className="mt-2 flex flex-wrap items-center justify-between gap-2 rounded border border-amber-500/30 bg-amber-500/10 px-3 py-2 text-xs text-amber-900 dark:text-amber-200">
-                  <span>
-                    This study&apos;s workflow release is no longer approved (the workflow or its runtime changed), so agents cannot plan runs in it.
-                    {s.acceptedRunId ? ' Its accepted result stays usable for follow-on studies; close it if you are done, or recreate it to run more trials.' : ''}
-                    {!s.acceptedRunId && (current ? ' Recreate it on the current, approved release with the same settings.' : ' Approve the current release above, then recreate the study.')}
-                  </span>
-                  {current && canWrite && (
-                    <button type="button" disabled={Boolean(busy)} className="btn btn-secondary text-xs"
-                      onClick={() => act(`recreate:${s.id}`, async () => {
-                        await api.createStudy(projectId, recreateStudyBody(s, current));
-                        await api.closeStudy(projectId, s.id);
-                      })}>
-                      Recreate on current release
-                    </button>
-                  )}
-                </div>
-              );
-            })()}
-            <p className="mt-1 text-xs text-textMuted">Varies: {Object.entries(s.variations).map(([k, v]) => (v.length === 1 && v[0] === '*' ? `${paramLabel(k, releases.find((r) => r.id === s.releaseId)?.parameterSchema?.[k])}: agent's choice` : `${paramLabel(k, releases.find((r) => r.id === s.releaseId)?.parameterSchema?.[k])} ∈ {${v.map((x) => enumLabel(k, x)).join(', ')}}`)).join('; ') || 'nothing'}{Object.keys(s.fixedParameters || {}).length > 0 ? ` · Fixed: ${Object.entries(s.fixedParameters).filter(([, v]) => !Array.isArray(v)).map(([k, v]) => `${paramLabel(k)} ${v}`).join(', ')}` : ''} · Max {s.maxTrials} trials · {Math.round(s.maxCpuSeconds / 3600)} CPU-hours · Runs on {s.executionTarget === 'slurm' ? 'Slurm' : 'this installation'}{s.sourceStudyId ? ` · Builds on ${studyName(s.sourceStudyId)}` : s.inputs?.[0]?.sourceJobId ? ' · Builds on your saved result' : ''}</p>
-          </article>
-        ))}
+        {studies.length === 0 && <p className="text-sm text-textMuted">No studies yet.</p>}
+        {openStudies.map(renderStudy)}
+        {closedStudies.length > 0 && (
+          <details className="rounded-lg border border-border bg-surface/50 px-4 py-2 text-sm">
+            <summary className="cursor-pointer text-textMuted">Closed studies ({closedStudies.length})</summary>
+            <div className="mt-2 space-y-2">{closedStudies.map(renderStudy)}</div>
+          </details>
+        )}
       </div>
 
       <div className="space-y-2">
@@ -621,13 +722,15 @@ export default function AgentWorkflows({ projectId, role, onChanged, onOpenResul
         {runs.length === 0 ? <p className="text-sm text-textMuted">No agent runs yet.</p> : groupByStudy(runs).map(([studyId, studyRuns]) => {
           const study = studies.find((x) => x.id === studyId);
           const rule = study?.selectionRule || null;
-          const choiceKeys = [...new Set(studyRuns.flatMap((r) => Object.keys(r.choices || {})))];
+          // The figure (recipe) leads, whatever order the trials chose things in.
+          const choiceKeys = [...new Set(studyRuns.flatMap((r) => Object.keys(r.choices || {})))]
+            .sort((a, b) => (b === 'recipe') - (a === 'recipe'));
           const metrics = metricColumns(studyRuns).filter((k) => !choiceKeys.includes(SUMMARY_ECHOES[k]));
           if (rule && !metrics.includes(rule.metric)) metrics.unshift(rule.metric);
           const recommended = pickByRule(rule, studyRuns);
           return (
             <article key={studyId} className="overflow-x-auto rounded-lg border border-border bg-surface p-4 text-sm">
-              <p className="mb-2 font-bold text-text">{studyRuns[0].studyName} <span className="ml-1 text-xs font-normal text-textMuted">{studyRuns.length} trial{studyRuns.length === 1 ? '' : 's'}{rule ? ` · rule: ${rule.goal === 'min' ? 'fewest' : 'most'} ${METRIC_LABELS[rule.metric] || rule.metric}` : ''}</span></p>
+              <p className="mb-2 font-bold text-text">{studyRuns[0].studyName} <span className="ml-1 text-xs font-normal text-textMuted">{study?.status === 'closed' ? 'closed · ' : ''}{studyRuns.length} trial{studyRuns.length === 1 ? '' : 's'}{rule ? ` · rule: ${rule.goal === 'min' ? 'fewest' : 'most'} ${METRIC_LABELS[rule.metric] || rule.metric}` : ''}</span></p>
               <table className="w-full min-w-[480px] text-left text-xs" aria-label={`Trials for ${studyRuns[0].studyName}`}>
                 <thead className="text-textMuted">
                   <tr>
@@ -655,7 +758,7 @@ export default function AgentWorkflows({ projectId, role, onChanged, onOpenResul
                         {r.state === 'failed' && r.failure?.message && <p className="mt-1 max-w-xs text-xs text-textMuted">{r.failure.message}</p>}</td>
                       <td className="space-x-2 whitespace-nowrap py-2 text-right">
                         {recommended === r.id && <span className="rounded border border-primary/30 bg-primary/10 px-2 py-0.5 text-xs font-medium text-primary">Best by rule</span>}
-                        {r.state === 'candidate_ready' && r.release?.key === 'standard-figures' && (
+                        {r.state === 'candidate_ready' && FIGURE_RELEASES.has(r.release?.key) && (
                           <button type="button" aria-expanded={openFigure === r.id} onClick={() => setOpenFigure((id) => (id === r.id ? null : r.id))} className="btn btn-secondary text-xs">{openFigure === r.id ? 'Hide figure' : 'View figure'}</button>
                         )}
                         {r.state === 'candidate_ready' && TABLE_RELEASES.has(r.release?.key) && api.agentRunTable && (

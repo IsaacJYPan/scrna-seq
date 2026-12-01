@@ -2878,6 +2878,25 @@ async function updateProjectAnalysisObjectSummary(userId, projectId, objectId, s
   return getProjectAnalysisObjectRow(objectId, pid);
 }
 
+// A researcher may rename a saved result so similar runs are told apart. The
+// name is a label only: identity, lineage, provenance and files are unchanged.
+async function renameProjectAnalysisObject(userId, projectId, objectId, displayName) {
+  await requireProjectRole(userId, projectId, ANALYSIS_WRITE_ROLES);
+  const pid = String(projectId);
+  const existing = await getProjectAnalysisObjectRow(objectId, pid);
+  if (!existing) throw codedError('ANALYSIS_OBJECT_NOT_FOUND', 'Analysis object not found.');
+  const name = typeof displayName === 'string' ? displayName.trim() : '';
+  // eslint-disable-next-line no-control-regex
+  if (!name || name.length > 160 || /[\u0000-\u001f\u007f]/.test(name)) {
+    throw codedError('INVALID_DISPLAY_NAME', 'Enter a name of 1 to 160 characters.');
+  }
+  await query(
+    'UPDATE analysis_objects SET display_name = $1, updated_at = now() WHERE id = $2 AND project_id = $3',
+    [name, String(objectId), pid]
+  );
+  return getProjectAnalysisObjectRow(objectId, pid);
+}
+
 async function createJob(ownerUserId, input = {}) {
   const owner = Number(ownerUserId);
   if (!Number.isInteger(owner) || owner <= 0) {
@@ -7427,6 +7446,7 @@ module.exports = {
   listProjectAnalysisObjects,
   getProjectAnalysisObject,
   updateProjectAnalysisObjectSummary,
+  renameProjectAnalysisObject,
   rowToAnalysisObject,
   toPublicAnalysisObject,
   // jobs

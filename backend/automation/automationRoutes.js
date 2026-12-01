@@ -26,6 +26,7 @@ const RETRY = Object.freeze({
   SCOPE_DENIED: 'never',
   CAPABILITY_UNAVAILABLE: 'never',
   RATE_LIMITED: 'after-delay',
+  WORKFLOW_SOURCE_CHANGED: 'after-operator-restart',
   PROPOSAL_LIMIT: 'after-review',
   BUDGET_EXCEEDED: 'after-review',
   STUDY_AMENDMENT_REQUIRED: 'never',
@@ -163,7 +164,15 @@ function automationRoutes({
         } catch {
           // A denial that cannot be recorded is still a denial.
         }
-        return sendError(res, 403, denial, 'This agent is not permitted to perform that operation.', actor);
+        // Say which rule applied; all three facts are already in `context`.
+        const reason = projectId !== actor.delegation?.projectId ? 'other-project'
+          : !actor.delegation?.capabilities?.includes(capability) ? 'missing-capability' : 'sponsor-role';
+        const message = {
+          'other-project': 'This agent works only in its own project; use the project id from `context`.',
+          'missing-capability': `This agent was not delegated the ${capability} capability.`,
+          'sponsor-role': "The sponsor's project role does not allow this operation.",
+        }[reason];
+        return sendError(res, 403, denial, message, actor, { reason });
       }
     }
     try {
@@ -171,9 +180,17 @@ function automationRoutes({
       if (result === null || result === undefined) return sendError(res, 404, 'NOT_FOUND', 'Not found.', actor);
       return res.status(result.__status || 200).json(result.__status ? result.body : result);
     } catch (error) {
+      // The server's code changed after it started (an update in progress):
+      // nothing can be trusted until an operator restarts it. Say so, rather
+      // than leaving the agent to retry an internal error.
+      if (error.code === 'WORKFLOW_SOURCE_CHANGED') {
+        console.error(`[automation] ${req.method} refused: server code changed since startup; restart required (${actor?.correlationId || '-'}).`);
+        return sendError(res, 503, 'WORKFLOW_SOURCE_CHANGED',
+          'The server was updated while running. Ask the operator to restart it, then repeat this request.', actor);
+      }
       const status = Number(error.status) || (error.code === 'NOT_FOUND' ? 404 : 500);
       if (status >= 500) {
-        console.error(`[automation] ${req.method} request failed (${error.code || 'INTERNAL'}).`);
+        console.error(`[automation] ${req.method} request failed (${error.code || 'INTERNAL'}) (${actor?.correlationId || '-'}).`);
         return sendError(res, 500, 'INTERNAL', 'The request could not be completed.', actor);
       }
       // A refused attempt to change something (no pinned runtime, budget spent,

@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { electronAPI } from './api';
 import * as privateR from './executions/privateKernelApi';
 import { workflowRequest } from './pipelines/workflowApi';
@@ -32,4 +32,14 @@ it('marks a dispatched private R command unconfirmed on connection loss without 
   await Promise.resolve();
   expect(fetch).toHaveBeenCalledOnce();
   expect(JSON.parse(fetch.mock.calls[0][1].body)).toEqual({ requestId: 'exact-request', source: 'cat(42)' });
+});
+
+describe('Seurat pipeline parameters sent by the browser', () => {
+  it('passes every parameter the server accepts, so none is dropped silently', async () => {
+    const { SEURAT_PIPELINE_PARAM_NAMES } = await import('../backend/seuratPipeline.js');
+    const { buildMultiSampleSeuratPipelineJobPayload } = await import('./api');
+    const params = Object.fromEntries(SEURAT_PIPELINE_PARAM_NAMES.map(name => [name, 'x']));
+    const payload = buildMultiSampleSeuratPipelineJobPayload({ samples: [{ datasetId: 'ds_1' }], params });
+    expect(Object.keys(payload.parameters).filter(key => key !== 'samples').sort()).toEqual([...SEURAT_PIPELINE_PARAM_NAMES].sort());
+  });
 });

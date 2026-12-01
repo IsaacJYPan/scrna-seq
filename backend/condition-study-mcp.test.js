@@ -15,6 +15,15 @@ describe('bounded multi-condition scientific configuration',()=>{
    expect(work.definition.inputs[0].fromReleases).toContain('seurat-multisample');
    expect(()=>work.validateParameters({recipe:'study_expression',featureNames:'system(x)'})).toThrow();
  });
+ it('refuses a study whose fixed settings rule out a figure it allows',()=>{
+   const {checkCombinations}=require('./studyEnvelopes/studies');
+   const work=currentReleases().find(r=>r.key==='study-workbench'),fixed={contrastId:'contrast_ab12'};
+   expect(()=>checkCombinations(work,fixed,{recipe:['study_de','study_composition'],featureNames:['*']}))
+     .toThrow(/recipe 'study_composition' can never run with the fixed settings: contrastId applies only/);
+   expect(()=>checkCombinations(work,{species:'human'},{recipe:['study_composition']})).toThrow(/can never run: species applies only/);
+   expect(()=>checkCombinations(work,fixed,{recipe:['study_de'],featureNames:['*']})).not.toThrow();
+   expect(()=>checkCombinations(work,{},{recipe:['study_composition','study_expression']})).not.toThrow();
+ });
  it('derives private memory profiles from the trusted job type, preserving interactive/heatmap state',async()=>{
    const {runRBridgeOperation}=require('./rWorkerBridge');
    for(const [operation,jobType,recipe,expected] of [['r.checkpoint.hydrate.v1','deg.find_markers.v1',null,true],['r.checkpoint.hydrate.v1','explore.summarize.v1','figure_heatmap',false],['r.checkpoint.hydrate.v1','explore.summarize.v1','study_de',true]]){

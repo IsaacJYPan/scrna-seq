@@ -44,6 +44,7 @@ const SUMMARY_KEYS = new Set([
   'recipe'
 ]);
 SUMMARY_KEYS.add('investigation');
+for (const key of ['nSamples', 'conditions', 'samplesPerCondition']) SUMMARY_KEYS.add(key);
 for (const key of [
   'method',
   'comparison',
@@ -217,6 +218,23 @@ function createRunInspection({ db, admission }) {
     }
     const scientific = value =>
       bounded(Object.fromEntries(Object.entries(value || {}).filter(([k]) => SUMMARY_KEYS.has(k))));
+    // A follow-on run (markers, figures) builds on a saved clustering; its
+    // cluster sizes and sample design are what the agent reads the result against.
+    let input = null;
+    const inputObjectId = run.inputs?.analysisObjectId;
+    if (inputObjectId) {
+      const source = await db.query('SELECT id, display_name, metadata_json FROM analysis_objects WHERE id=$1 AND project_id=$2', [
+        inputObjectId,
+        actor.delegation.projectId
+      ]);
+      if (source.rows[0]) {
+        input = {
+          analysisObjectId: source.rows[0].id,
+          name: source.rows[0].display_name || null,
+          summary: scientific(parseMetadata(source.rows[0].metadata_json).summary)
+        };
+      }
+    }
     const artifacts = rows.map(row => ({
         id: row.id,
         type: row.artifact_type,
@@ -229,6 +247,7 @@ function createRunInspection({ db, admission }) {
     return {
       run,
       summary: scientific(summary),
+      ...(input ? { input } : {}),
       artifacts,
       // The artifact ids to pass to the artifact route, so a caller does not
       // try the run's summary artifact (which has no table) by mistake.
@@ -259,8 +278,21 @@ function createRunInspection({ db, admission }) {
       ['exploration_summary', 'study_inference_summary'].includes(row?.artifact_type) &&
       row.mime_type === 'application/vnd.cairn.figure+json' &&
       parseMetadata(row.metadata_json).kind === 'standard_figure';
-    if (!row || (!TABLES.has(row.artifact_type) && !figure))
-      throw codedError('NOT_FOUND', 'Inspectable artifact not found.', 404);
+    if (!row || (!TABLES.has(row.artifact_type) && !figure)) {
+      // Name the readable files of this run, so an agent holding the summary
+      // artifact id from `results` knows which id to ask for instead.
+      const { rows: readable } = row ? await db.query(
+        `SELECT a.id, a.artifact_type, a.mime_type, a.metadata_json FROM job_artifacts a JOIN agent_runs ar ON ar.job_id=a.job_id
+          WHERE ar.id=$1 AND ar.sponsor_user_id=$2 AND a.project_id=$3 ORDER BY a.created_at, a.id`,
+        [runId, actor.sponsorUserId, actor.delegation.projectId]
+      ) : { rows: [] };
+      const ids = readable.filter(a => TABLES.has(a.artifact_type) || (
+        a.mime_type === 'application/vnd.cairn.figure+json' && parseMetadata(a.metadata_json).kind === 'standard_figure'
+      )).map(a => a.id);
+      throw codedError('NOT_FOUND', row
+        ? `This artifact is the run's summary, not a readable table or figure.${ids.length ? ` Readable: ${ids.join(', ')}.` : ''} See \`runs inspect\`.`
+        : 'Inspectable artifact not found.', 404);
+    }
     const maximum = figure ? 12 * 1024 * 1024 : 64 * 1024 * 1024;
     if (Number(row.size_bytes) > maximum || Number(row.size_bytes) < 1)
       throw codedError('INSPECTION_LIMIT', 'Artifact exceeds the bounded inspection budget.', 413);

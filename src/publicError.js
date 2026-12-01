@@ -68,6 +68,22 @@ export function publicErrorMessage(value, fallback = DEFAULT_PUBLIC_ERROR) {
   return fallback;
 }
 
+// Study and workflow decisions a person can act on: the server writes these
+// for the sponsor (which result, which setting, why it cannot be pinned).
+const STUDY_DECISION_CODES = new Set([
+  'INVALID_INPUT', 'INVALID_PARAMETER', 'UNKNOWN_PARAMETER', 'PROTECTED_PARAMETER', 'INPUT_NOT_APPLICABLE',
+  'INPUT_NOT_PINNED', 'INPUT_CHANGED', 'RELEASE_NOT_APPROVED', 'RELEASE_CHANGED', 'STUDY_CLOSED',
+  'STUDY_AMENDMENT_REQUIRED', 'SOURCE_NOT_ACCEPTED', 'RESULT_NOT_ACCEPTABLE', 'BASELINE_CHANGED', 'TARGET_UNAVAILABLE',
+]);
+
+export function studyDecisionMessage(error, fallback = DEFAULT_PUBLIC_ERROR) {
+  const message = unpackError(error).replace(/\s+/g, ' ').trim();
+  if (STUDY_DECISION_CODES.has(error?.code) && message && message.length <= 240 && !UNSAFE_ERROR_DETAIL.test(message)) {
+    return message;
+  }
+  return publicErrorMessage(error, fallback);
+}
+
 export function isTransientComputeBusy(value) {
   return publicErrorMessage(value) === 'Analysis compute is busy. Wait a moment and try again.';
 }

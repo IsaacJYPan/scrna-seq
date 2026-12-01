@@ -1672,6 +1672,9 @@ function(req, res) {
     if (grepl("None of the requested genes are in this dataset", conditionMessage(e), fixed = TRUE)) {
       return(list(error = "exploratory analysis failed", code = "FEATURES_NOT_FOUND"))
     }
+    if (grepl("Expression table exceeds budget", conditionMessage(e), fixed = TRUE)) {
+      return(list(error = "exploratory analysis failed", code = "EXPLORATION_TABLE_TOO_LARGE"))
+    }
     list(error = "exploratory analysis failed")
   })
 }

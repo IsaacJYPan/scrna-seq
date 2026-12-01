@@ -82,7 +82,9 @@ export default function ClusterAnnotationPanel({
   const [applied, setApplied] = useState(null);
 
   const loadClusters = useCallback(async () => {
-    if (!liveObjectAttached || typeof callApi !== 'function') return;
+    // The app's own save holds R for the checkpoint; asking for clusters then
+    // only reports R as busy. They load again once the save has finished.
+    if (!liveObjectAttached || checkpointSaveBusy || typeof callApi !== 'function') return;
     setLoading(true);
     setError(null);
     try {
@@ -106,7 +108,7 @@ export default function ClusterAnnotationPanel({
     } finally {
       setLoading(false);
     }
-  }, [callApi, liveObjectAttached]);
+  }, [callApi, liveObjectAttached, checkpointSaveBusy]);
 
   useEffect(() => { loadClusters(); }, [loadClusters]);
 

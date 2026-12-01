@@ -195,11 +195,24 @@ describe.skipIf(!CONFIGURED)('scientific scope', () => {
   });
 
   it('rejects individually valid values that violate a joint constraint', async () => {
-    const ctx = await setup({ study: { variations: { minFeaturesFilter: [200, 3000] }, fixedParameters: { maxFeaturesFilter: 2500 } } });
-    expect((await plan(ctx, { minFeaturesFilter: 200 })).status).toBe(201);
-    const bad = await plan(ctx, { minFeaturesFilter: 3000 });
+    // Every value runs in some combination, so the study is accepted; the
+    // one pairing that breaks the joint rule is refused when planned.
+    const ctx = await setup({ study: { variations: { minFeaturesFilter: [200, 3000], maxFeaturesFilter: [2500, 5000] } } });
+    expect((await plan(ctx, { minFeaturesFilter: 200, maxFeaturesFilter: 2500 })).status).toBe(201);
+    const bad = await plan(ctx, { minFeaturesFilter: 3000, maxFeaturesFilter: 2500 });
     expect(bad.status).toBe(409);
     expect(bad.data.code).toBe('STUDY_CONSTRAINT_VIOLATION');
+  });
+
+  it('refuses a study in which an allowed value can never run with the fixed settings', async () => {
+    const ctx = await setup();
+    const refused = await api(server, `${ctx.base}/studies`, {
+      method: 'POST', token: ctx.sponsor.token,
+      body: { name: 'Impossible', releaseId: ctx.rel.id, datasetIds: [ctx.datasetId],
+        fixedParameters: { maxFeaturesFilter: 2500 }, variations: { minFeaturesFilter: [200, 3000] }, maxTrials: 2 },
+    });
+    expect(refused.status).toBe(400);
+    expect(refused.data.error).toMatch(/minFeaturesFilter '3000' can never run with the fixed settings/);
   });
 
   it('refuses inputs whose pinned version changed', async () => {
@@ -293,6 +306,24 @@ describe.skipIf(!CONFIGURED)('budgets and concurrency', () => {
     const second = await submit(ctx, (await plan(ctx, { clusterResolution: 0.8 })).data, 'run-req-0002');
     expect(second.status).toBe(429);
     expect(second.data).toMatchObject({ code: 'BUDGET_EXCEEDED', details: { budget: 'study-trials' } });
+  });
+
+  it('does not count a trial the worker refused before the analysis started', async () => {
+    const ctx = await setup({ study: { maxTrials: 1 } });
+    const first = await submit(ctx, (await plan(ctx)).data, 'run-req-0001');
+    expect(first.status).toBe(201);
+    const fail = (code) => db.query(
+      `UPDATE jobs SET status = 'failed', error_json = $2 WHERE id = (SELECT job_id FROM agent_runs WHERE id = $1)`,
+      [first.data.run.id, JSON.stringify({ code, message: 'refused' })]);
+    await fail('WORKFLOW_RUNTIME_MISMATCH');
+    const retry = await submit(ctx, (await plan(ctx, { clusterResolution: 0.8 })).data, 'run-req-0002');
+    expect(retry.status).toBe(201);
+    // A failure of the analysis itself is a real trial.
+    await db.query(`UPDATE jobs SET status = 'failed', error_json = $2 WHERE id = (SELECT job_id FROM agent_runs WHERE id = $1)`,
+      [retry.data.run.id, JSON.stringify({ code: 'R_SEURAT_PIPELINE_FAILED', message: 'failed' })]);
+    const third = await submit(ctx, (await plan(ctx, { clusterResolution: 1.2 })).data, 'run-req-0003');
+    expect(third.status).toBe(429);
+    expect(third.data).toMatchObject({ details: { budget: 'study-trials' } });
   });
 
   it('applies delegation outstanding and compute budgets', async () => {
@@ -645,6 +676,37 @@ describe.skipIf(!CONFIGURED)('composed follow-on studies', () => {
     const notMine = await api(server, `${ctx.base}/studies`, { method: 'POST', token: other.token,
       body: { name: 'Mine', releaseId: rel.id, sourceAnalysisObjectId: ownId } });
     expect(notMine.status).toBe(403);
+  });
+
+  it('builds on a version the person saved from the live session, as the pipeline result it came from', async () => {
+    const ctx = await setup();
+    const rel = await approveMarkers(ctx);
+    const pipelineId = `ao_${'e'.repeat(24)}`;
+    const savedId = `ao_${'f'.repeat(24)}`;
+    const strayId = `ao_${'c'.repeat(24)}`;
+    await db.query(`INSERT INTO analysis_objects (id, owner_user_id, project_id, dataset_id, object_type, display_name, metadata_json)
+      VALUES ($1, $2, $3, $4, 'seurat', 'Pipeline result', '{}')`, [pipelineId, ctx.sponsor.user.id, ctx.project.id, ctx.datasetId]);
+    await db.query(`INSERT INTO jobs (id, owner_user_id, project_id, dataset_id, job_type, status, parameters_json, result_analysis_object_id, completed_at)
+      VALUES ('job_pipe1', $1, $2, $3, 'seurat.pipeline.v1', 'completed', '{"clusterResolution":0.6}', $4, now() - interval '1 hour')`,
+    [ctx.sponsor.user.id, ctx.project.id, ctx.datasetId, pipelineId]);
+    // Labelled in the live session, then saved; and a save with no pipeline behind it.
+    for (const [id, parent, job] of [[savedId, pipelineId, 'job_save1'], [strayId, null, 'job_save2']]) {
+      await db.query(`INSERT INTO analysis_objects (id, owner_user_id, project_id, dataset_id, parent_object_id, object_type, display_name, metadata_json)
+        VALUES ($1, $2, $3, $4, $5, 'seurat', 'Saved version', '{}')`, [id, ctx.sponsor.user.id, ctx.project.id, ctx.datasetId, parent]);
+      // Like the real save job, it names no dataset; the saved version does.
+      await db.query(`INSERT INTO jobs (id, owner_user_id, project_id, job_type, status, parameters_json, result_analysis_object_id, completed_at)
+        VALUES ($1, $2, $3, 'checkpoint.save.v1', 'completed', '{}', $4, now())`,
+      [job, ctx.sponsor.user.id, ctx.project.id, id]);
+    }
+
+    const listed = await api(server, `${ctx.base}/studies`, { token: ctx.sponsor.token });
+    expect(listed.data.ownResults.map((o) => o.analysisObjectId)).toEqual([savedId, pipelineId]);
+    expect(listed.data.ownResults[0]).toMatchObject({ jobType: 'seurat.pipeline.v1', savedVersion: true, resolution: 0.6 });
+
+    const created = await createFollowOn(ctx, { name: 'Markers on labels', releaseId: rel.id, sourceAnalysisObjectId: savedId });
+    expect(created.status, JSON.stringify(created.data)).toBe(201);
+    expect(created.data.inputs).toEqual([expect.objectContaining({ analysisObjectId: savedId, sourceJobId: 'job_save1', datasetId: ctx.datasetId })]);
+    expect((await createFollowOn(ctx, { name: 'Stray', releaseId: rel.id, sourceAnalysisObjectId: strayId })).data.code).toBe('INPUT_NOT_APPLICABLE');
   });
 });
 

@@ -111,3 +111,25 @@ describe('local development sandbox broker', () => {
     }
   });
 });
+
+describe('local development background-job R', () => {
+  const workers = (env) => startRuntime(env).launches.filter((l) => l.args[0].endsWith('worker.js')).map((l) => l.options.env);
+
+  it('runs an interactive lane on the browser R and a compute lane on its own R', () => {
+    const [interactive, compute] = workers({});
+    expect(interactive).toMatchObject({ JOB_WORKER_LANE: 'interactive', JOB_WORKER_POOL_SLOT: '1', JOB_WORKER_POOL_SIZE: '2', R_COMPUTE_RUNTIME_MODE: 'shared' });
+    expect(compute).toMatchObject({ JOB_WORKER_LANE: 'compute', JOB_WORKER_POOL_SLOT: '2', JOB_WORKER_POOL_SIZE: '2', R_COMPUTE_RUNTIME_MODE: 'owned', JOB_WORKER_HEALTH_PORT: '3102' });
+    expect(compute.R_BACKEND_URL).toBe(interactive.R_BACKEND_URL);
+  });
+
+  it('keeps one worker on one R when asked to share', () => {
+    const shared = workers({ R_COMPUTE_RUNTIME_MODE: 'shared' });
+    expect(shared).toHaveLength(1);
+    expect(shared[0].JOB_WORKER_LANE).toBeUndefined();
+    expect(shared[0].R_COMPUTE_RUNTIME_MODE).toBe('shared');
+  });
+
+  it('uses a configured external job R instead of starting one', () => {
+    expect(workers({ R_COMPUTE_BACKEND_URL: 'http://127.0.0.1:9100' })[1].R_COMPUTE_RUNTIME_MODE).toBe('');
+  });
+});

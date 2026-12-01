@@ -237,6 +237,26 @@ function createDefaultRCaller(config = {}) {
   return callR;
 }
 
+// A request that names no live object, or only a job-scoped copy hydrated from
+// a durable checkpoint, needs nothing from the interactive R session.
+const JOB_SCOPED_STATE_KEY = /-job-job_[0-9a-f]{24}$/;
+function isComputeRoutedRequest({ objectStateKey } = {}) {
+  return typeof objectStateKey !== 'string' || objectStateKey === '' || JOB_SCOPED_STATE_KEY.test(objectStateKey);
+}
+
+// Sends background work to its own R process and live-session work to the
+// interactive R. Both must share one API token: completion receipts are
+// verified with it whichever process wrote them.
+function createRoutedRCaller({ interactive, compute }) {
+  if (!compute) return interactive;
+  const callR = (request) => (isComputeRoutedRequest(request) ? compute : interactive)(request);
+  Object.defineProperty(callR, 'verifyCompletionReceipt', {
+    value: interactive.verifyCompletionReceipt,
+    enumerable: false, configurable: false, writable: false,
+  });
+  return callR;
+}
+
 // Builds the sanitized Seurat pipeline descriptor from an R response body. Shared
 // by the R service bridge and the Slurm executor, which reads the same body from
 // the cluster runner's output.
@@ -1101,6 +1121,8 @@ async function runRBridgeOperation(args = {}) {
 }
 
 module.exports = {
+  isComputeRoutedRequest,
+  createRoutedRCaller,
   seuratPipelineDescriptor,
   DEFAULT_R_BRIDGE_TIMEOUT_MS,
   MAX_R_BRIDGE_TIMEOUT_MS,

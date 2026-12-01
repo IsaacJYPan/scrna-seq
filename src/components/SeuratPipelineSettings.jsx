@@ -23,7 +23,7 @@ export const SEURAT_PARAMETER_LABELS = {
 };
 const LABELS = SEURAT_PARAMETER_LABELS;
 
-export default function SeuratPipelineSettings({ params, setParams, controls }) {
+export default function SeuratPipelineSettings({ params, setParams, controls, multiSample = false }) {
   const id = useId();
   const set = (key, value) => setParams(previous => ({ ...previous, [key]: value }));
   const field = key => {
@@ -58,6 +58,23 @@ export default function SeuratPipelineSettings({ params, setParams, controls }) 
                   <select className="input" value={params.normalizationMethod} onChange={event => set('normalizationMethod', event.target.value)}>
                     <option value="LogNormalize">LogNormalize</option><option value="SCTransform">SCTransform</option>
                   </select>
+                </label>}
+                {step.title === 'Clustering' && multiSample && <label className="pipeline-parameter">
+                  <span>Sample integration</span>
+                  <select
+                    className="input"
+                    value={params.normalizationMethod === 'LogNormalize' ? (params.integrationMethod || 'none') : 'none'}
+                    disabled={params.normalizationMethod !== 'LogNormalize'}
+                    onChange={event => set('integrationMethod', event.target.value)}
+                  >
+                    <option value="none">None (merge samples)</option>
+                    <option value="rpca">Seurat RPCA across samples</option>
+                  </select>
+                  <span className="mt-1 block text-xs font-normal text-textMuted">
+                    {params.normalizationMethod === 'LogNormalize'
+                      ? 'Aligns cell types across samples for clustering and UMAP only.'
+                      : 'Available with LogNormalize.'}
+                  </span>
                 </label>}
                 {step.title === 'UMAP' && <label className="pipeline-parameter">
                   <span>UMAP components</span>

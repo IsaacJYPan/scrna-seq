@@ -498,6 +498,16 @@ worker-pool slot. A transaction admission gate caps the shipped topology at
 three total claims, of which capability routing reserves two lanes for heavy
 compute. Do not add replicas outside these declared slots.
 
+Each worker selects its job types with `JOB_WORKER_LANE` (`interactive` or
+`compute`). The lists live in `JOB_LANES` in `backend/workerRuntime.js`, and a test
+checks that every registered job type belongs to exactly one lane, so a new job
+type cannot be left without a worker.
+
+`npm run dev` runs the same two lanes on one machine. The compute lane starts its
+own R (port 8101: `R_COMPUTE_PORT` plus the slot number minus one) and restarts it if it exits, while the interactive lane and the
+browser share the web's R. Expect roughly 1–2 GB more memory than a single R. Set
+`R_COMPUTE_RUNTIME_MODE=shared` to go back to one worker and one R.
+
 This topology preserves the current private, process-local R semantics. A
 collaborator may see durable project metadata and artifacts allowed by RBAC, but
 never another user's live R object. Durable jobs use Postgres leases and shared

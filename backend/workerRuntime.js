@@ -11,6 +11,7 @@ const database = require('./pgDatabase');
 const storage = require('./storage');
 const rBridge = require('./rWorkerBridge');
 const rRuntime = require('./rRuntime');
+const { startOwnedComputeR } = require('./rComputeProcess');
 const { expertRSandboxEnabled } = require('./expertR');
 const { createExpertSandboxClient } = require('./expertSandboxClient');
 const { deriveRObjectStateKey } = require('./rStateKeys');
@@ -46,6 +47,30 @@ function strictInteger(raw, name, options = {}) {
   return value;
 }
 
+// Job lanes. The interactive lane acts on a user's live R session (attach,
+// fork, save, inspect) and must use the web's R; the compute lane runs
+// pipelines and analyses from durable files, each worker on its own R, so a
+// long analysis never delays opening a result. Every registered job type
+// belongs to exactly one lane (asserted in tests).
+const INTERACTIVE_LANE_JOB_TYPES = Object.freeze([
+  'generic', 'checkpoint.noop', 'r.runtime.check', 'r.object.inspect',
+  'checkpoint.save.v1', 'checkpoint.load.v1', 'checkpoint.fork.v1',
+]);
+const JOB_LANES = Object.freeze({
+  interactive: INTERACTIVE_LANE_JOB_TYPES,
+  compute: Object.freeze(Object.keys(DEFAULT_HANDLERS).filter((type) => !INTERACTIVE_LANE_JOB_TYPES.includes(type))),
+});
+
+function parseJobLane(raw, allowedRaw) {
+  const lane = String(raw || '').trim().toLowerCase();
+  if (!lane) return null;
+  if (!Object.hasOwn(JOB_LANES, lane)) throw new Error('JOB_WORKER_LANE must be "interactive" or "compute".');
+  if (String(allowedRaw || '').trim()) {
+    throw new Error('Set JOB_WORKER_LANE or JOB_WORKER_ALLOWED_JOB_TYPES, not both.');
+  }
+  return lane;
+}
+
 function parseAllowedJobTypes(raw, handlers = DEFAULT_HANDLERS) {
   if (raw === undefined || raw === null || String(raw).trim() === '') {
     return null;
@@ -62,6 +87,7 @@ function parseAllowedJobTypes(raw, handlers = DEFAULT_HANDLERS) {
 function parseStandaloneWorkerConfig(env = process.env, options = {}) {
   const logger = options.logger || console;
   const loop = parseJobWorkerConfig(env, { logger });
+  const lane = parseJobLane(env.JOB_WORKER_LANE, env.JOB_WORKER_ALLOWED_JOB_TYPES);
   const concurrency = strictInteger(env.JOB_WORKER_CONCURRENCY, 'JOB_WORKER_CONCURRENCY', {
     defaultValue: STANDALONE_WORKER_DEFAULTS.concurrency,
     min: 1,
@@ -118,7 +144,10 @@ function parseStandaloneWorkerConfig(env = process.env, options = {}) {
     healthHost,
     healthPort,
     reportReadiness,
-    allowedJobTypes: parseAllowedJobTypes(env.JOB_WORKER_ALLOWED_JOB_TYPES, options.handlers),
+    lane,
+    allowedJobTypes: lane
+      ? [...JOB_LANES[lane]]
+      : parseAllowedJobTypes(env.JOB_WORKER_ALLOWED_JOB_TYPES, options.handlers),
   });
 }
 
@@ -206,6 +235,13 @@ function createStandaloneWorkerRuntime(options = {}) {
   const handlers = options.handlers || DEFAULT_HANDLERS;
   const runtimeConfig = options.workerConfig || parseStandaloneWorkerConfig(env, { logger, handlers });
   const rConfig = options.rConfig || rRuntime.resolveRRuntimeConfig(env, { role: 'worker' });
+  // Background jobs that do not touch a live interactive session may run in an
+  // R process of their own, so a long analysis never queues the browser's R.
+  const computeConfig = options.rComputeConfig !== undefined
+    ? options.rComputeConfig
+    : rRuntime.resolveRComputeConfig(env, { slot: runtimeConfig.poolSlot, token: rConfig.token });
+  const startComputeR = options.startOwnedComputeR || startOwnedComputeR;
+  let computeProcess = null;
   const db = options.db || database;
   const storageProvider = options.storageProvider || storage.createLocalStorageProvider({ root: config.storageRoot() });
   const memoryProbe = options.availableMemoryBytes || availableMemoryBytes;
@@ -295,8 +331,13 @@ function createStandaloneWorkerRuntime(options = {}) {
       }
       if (typeof db.checkHealth === 'function') await db.checkHealth();
       const rReady = await probeR(rConfig, { storageProbeNonce: storageProbe && storageProbe.nonce });
-      state.capabilities = rReady && rReady.capabilities && typeof rReady.capabilities === 'object'
-        ? rReady.capabilities
+      // Probing both processes before every claim keeps the recovery proof: a
+      // synchronous R that answers is not still running an earlier request.
+      const computeReady = computeConfig
+        ? await probeR(computeConfig, { storageProbeNonce: storageProbe && storageProbe.nonce })
+        : rReady;
+      state.capabilities = computeReady && computeReady.capabilities && typeof computeReady.capabilities === 'object'
+        ? computeReady.capabilities
         : {};
       state.ready = true;
       state.lastReadinessCode = 'READY';
@@ -323,7 +364,11 @@ function createStandaloneWorkerRuntime(options = {}) {
   }
 
   async function waitUntilReady() {
-    const deadline = Date.now() + runtimeConfig.startupTimeoutMs;
+    // A freshly started job R loads Seurat before it answers; allow for that.
+    const startupTimeoutMs = computeProcess
+      ? Math.max(runtimeConfig.startupTimeoutMs, 120000)
+      : runtimeConfig.startupTimeoutMs;
+    const deadline = Date.now() + startupTimeoutMs;
     do {
       const result = await checkDependencies();
       if (result.ready) return;
@@ -370,8 +415,19 @@ function createStandaloneWorkerRuntime(options = {}) {
         slot: runtimeConfig.poolSlot,
         poolSize: runtimeConfig.poolSize,
       });
+      if (computeConfig && computeConfig.mode === 'owned') {
+        computeProcess = startComputeR({
+          env, logger, token: computeConfig.token, port: computeConfig.port,
+          storageRoot: storageProvider.root, label: `R:compute-${runtimeConfig.poolSlot}`,
+        });
+      }
       await waitUntilReady();
-      const callR = rBridge.createDefaultRCaller({ baseUrl: rConfig.baseUrl, token: rConfig.token });
+      const callR = rBridge.createRoutedRCaller({
+        interactive: rBridge.createDefaultRCaller({ baseUrl: rConfig.baseUrl, token: rConfig.token }),
+        compute: computeConfig
+          ? rBridge.createDefaultRCaller({ baseUrl: computeConfig.baseUrl, token: computeConfig.token })
+          : null,
+      });
       const runExpertSandbox = expertRSandboxEnabled()
         ? createExpertSandboxClient({
           baseUrl: process.env.EXPERT_R_SANDBOX_URL,
@@ -399,7 +455,8 @@ function createStandaloneWorkerRuntime(options = {}) {
       startRuntimeStatusHeartbeat();
       if (startOptions.autoStart !== false) worker.start();
       if (typeof logger.info === 'function') {
-        logger.info(`[worker] Worker-pool slot ${runtimeConfig.poolSlot}/${runtimeConfig.poolSize} ready (id=${worker.workerId}, concurrency=1).`);
+        logger.info(`[worker] Worker-pool slot ${runtimeConfig.poolSlot}/${runtimeConfig.poolSize} ready (id=${worker.workerId}, concurrency=1, `
+          + `${computeConfig ? `background jobs on ${computeConfig.mode} R at ${computeConfig.baseUrl}` : 'background jobs share the interactive R'}).`);
       }
       return snapshot();
     } catch (error) {
@@ -415,6 +472,7 @@ function createStandaloneWorkerRuntime(options = {}) {
         try { await topologyLock.release(); } catch { /* startup is already failing */ }
         topologyLock = null;
       }
+      if (computeProcess) { await computeProcess.stop().catch(() => {}); computeProcess = null; }
       if (typeof db.close === 'function') await Promise.resolve(db.close()).catch(() => {});
       healthServer = null;
       started = false;
@@ -475,6 +533,11 @@ function createStandaloneWorkerRuntime(options = {}) {
         try { await topologyLock.release(); } catch { exitCode = 1; }
         topologyLock = null;
       }
+      // Stop the job R only after the drain, so a running request can finish.
+      if (computeProcess) {
+        try { await computeProcess.stop(); } catch { exitCode = 1; }
+        computeProcess = null;
+      }
       if (typeof db.close === 'function') {
         try { await db.close(); } catch { exitCode = 1; }
       }
@@ -495,6 +558,7 @@ function createStandaloneWorkerRuntime(options = {}) {
 }
 
 module.exports = {
+  JOB_LANES,
   STANDALONE_WORKER_DEFAULTS,
   RUNTIME_STATUS_INTERVAL_MS,
   strictInteger,

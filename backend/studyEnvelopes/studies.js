@@ -22,6 +22,9 @@ const STUDY_ID = /^study_[0-9a-f]{24}$/;
 const ANALYSIS_OBJECT_ID = /^ao_[0-9a-f]{24}$/;
 // Built-in pipelines a person runs themselves whose results can feed a study.
 const OWN_SOURCE_JOB_TYPES = ['seurat.pipeline.v1', 'seurat.multisample.v1', 'spatial.seurat.v1'];
+// A version a person saved from the live session (after labelling clusters, say)
+// builds on like the pipeline result it descends from.
+const SAVED_VERSION_JOB_TYPE = 'checkpoint.save.v1';
 
 function ownSourceJobTypes(inputSpec, releases) {
   const keys = inputSpec.fromReleases || (Array.isArray(inputSpec.fromRelease) ? inputSpec.fromRelease : [inputSpec.fromRelease]);
@@ -102,6 +105,52 @@ function selectByRule(rule, trials) {
   return best ? { rule, ...best } : { rule, runId: null, reason: 'No finished trial reports this metric yet.' };
 }
 
+const MAX_CHECKED_COMBINATIONS = 200;
+
+// Each value a study allows must run in at least one combination with the
+// fixed settings; otherwise an agent can choose it and every plan is refused.
+// A gene panel the agent chooses ('*') is left to the release default here.
+function checkCombinations(release, fixed, variations) {
+  if (typeof release.validateParameters !== 'function') return;
+  const schema = release.definition.parameterSchema;
+  const axes = Object.entries(variations).map(([key, values]) => [key,
+    values.filter((v) => !(v === '*' && schema[key]?.type === 'geneList'))]);
+  const total = axes.reduce((n, [, values]) => n * Math.max(values.length, 1), 1);
+  if (total > MAX_CHECKED_COMBINATIONS) return;
+  let combos = [{}];
+  for (const [key, values] of axes) {
+    if (!values.length) continue;
+    combos = combos.flatMap((combo) => values.map((value) => ({ ...combo, [key]: value })));
+  }
+  const works = new Set();
+  let firstError = null;
+  for (const combo of combos) {
+    try {
+      release.validateParameters({ ...fixed, ...combo });
+      for (const [key, value] of Object.entries(combo)) works.add(`${key}=${JSON.stringify(value)}`);
+      works.add('');
+    } catch (error) {
+      if (!firstError) firstError = { combo, message: error.message };
+    }
+  }
+  if (!firstError) return;
+  if (!works.has('')) {
+    throw codedError('INVALID_INPUT', `These settings can never run: ${String(firstError.message).slice(0, 200)}`, 400);
+  }
+  for (const [key, values] of axes) {
+    for (const value of values) {
+      if (works.has(`${key}=${JSON.stringify(value)}`)) continue;
+      let reason = '';
+      for (const combo of combos) {
+        if (combo[key] !== value) continue;
+        try { release.validateParameters({ ...fixed, ...combo }); } catch (error) { reason = error.message; break; }
+      }
+      throw codedError('INVALID_INPUT',
+        `${key} '${String(value).slice(0, 64)}' can never run with the fixed settings: ${String(reason).slice(0, 200)} Remove it or change what is fixed.`, 400);
+    }
+  }
+}
+
 function createStudyService({ db, withTransaction, approvals }) {
   async function create(actor, projectId, body = {}) {
     requireHuman(actor);
@@ -166,6 +215,7 @@ function createStudyService({ db, withTransaction, approvals }) {
     } catch (error) {
       throw codedError('INVALID_PARAMETER', error.message, 400);
     }
+    checkCombinations(release, fixed, variations);
 
     const inputSpec = release.definition.inputs[0];
     const composed = inputSpec.kind === 'analysis_object';
@@ -377,10 +427,12 @@ function createStudyService({ db, withTransaction, approvals }) {
     }
     const allowedJobTypes = ownSourceJobTypes(inputSpec, releases);
     const { rows } = await db.query(
-      `SELECT ao.id, ao.owner_user_id, j.id AS job_id, j.job_type, j.parameters_json, j.dataset_id, d.sha256
+      `SELECT ao.id, ao.owner_user_id, j.id AS job_id, j.job_type, j.parameters_json,
+              COALESCE(j.dataset_id, ao.dataset_id) AS dataset_id, d.sha256
          FROM analysis_objects ao
          JOIN jobs j ON j.result_analysis_object_id = ao.id AND j.project_id = ao.project_id AND j.status = 'completed'
-         LEFT JOIN datasets d ON d.id = j.dataset_id AND d.project_id = ao.project_id
+         -- A save job names no dataset; the version it saved does.
+         LEFT JOIN datasets d ON d.id = COALESCE(j.dataset_id, ao.dataset_id) AND d.project_id = ao.project_id
         WHERE ao.id = $1 AND ao.project_id = $2
         ORDER BY j.completed_at DESC LIMIT 1`,
       [objectId, String(projectId)]
@@ -390,10 +442,13 @@ function createStudyService({ db, withTransaction, approvals }) {
     if (String(row.owner_user_id) !== String(actor.userId)) {
       throw codedError('INPUT_NOT_APPLICABLE', 'You can only build on saved results you own.', 403);
     }
-    if (!allowedJobTypes.includes(row.job_type)) {
+    // The saved version itself is what gets pinned; its kind and stage are
+    // those of the pipeline result it was saved from.
+    const origin = row.job_type === SAVED_VERSION_JOB_TYPE ? await pipelineOrigin(projectId, row.id) : row;
+    if (!origin || !allowedJobTypes.includes(origin.job_type)) {
       throw codedError('INPUT_NOT_APPLICABLE', 'This workflow cannot build on that kind of result.', 400);
     }
-    const parameters = parseMetadata(row.parameters_json) || {};
+    const parameters = parseMetadata(origin.parameters_json) || {};
     if (inputSpec.requiresStage && ['qc', 'normalize', 'pca', 'cluster', 'umap'].indexOf(parameters.stopAfter || 'umap') < 3) {
       throw codedError('INPUT_NOT_APPLICABLE', 'This workflow requires a completed clustering checkpoint.', 400);
     }
@@ -403,8 +458,30 @@ function createStudyService({ db, withTransaction, approvals }) {
     return { datasetId: row.dataset_id, datasetSha256: row.sha256, analysisObjectId: row.id, sourceJobId: row.job_id };
   }
 
+  // The nearest result up a saved version's parent chain that one of the
+  // built-in pipelines produced.
+  async function pipelineOrigin(projectId, objectId) {
+    const { rows } = await db.query(
+      `WITH RECURSIVE chain(id, parent_object_id, depth) AS (
+         SELECT id, parent_object_id, 0 FROM analysis_objects WHERE id = $1 AND project_id = $2
+         UNION ALL
+         SELECT ao.id, ao.parent_object_id, chain.depth + 1
+           FROM analysis_objects ao JOIN chain ON ao.id = chain.parent_object_id
+          WHERE ao.project_id = $2 AND chain.depth < 64
+       )
+       SELECT j.job_type, j.parameters_json
+         FROM chain
+         JOIN jobs j ON j.result_analysis_object_id = chain.id AND j.project_id = $2 AND j.status = 'completed'
+        WHERE j.job_type = ANY($3::text[])
+        ORDER BY chain.depth, j.completed_at DESC LIMIT 1`,
+      [objectId, String(projectId), OWN_SOURCE_JOB_TYPES]
+    );
+    return rows[0] || null;
+  }
+
   // Results a person may build a follow-on study on without an agent study:
-  // their own completed runs of the built-in pipelines.
+  // their own completed runs of the built-in pipelines, and versions they saved
+  // from the live session on top of one.
   async function ownResults(actor, projectId) {
     const { rows } = await db.query(
       `SELECT DISTINCT ON (ao.id) ao.id, ao.display_name, ao.created_at, j.job_type, j.parameters_json,
@@ -416,18 +493,29 @@ function createStudyService({ db, withTransaction, approvals }) {
           -- Agent trial outputs are offered through their study once a person accepts one.
           AND NOT EXISTS (SELECT 1 FROM agent_runs ar WHERE ar.job_id = j.id)
         ORDER BY ao.id, j.completed_at DESC`,
-      [String(projectId), actor.userId, OWN_SOURCE_JOB_TYPES]
+      [String(projectId), actor.userId, [...OWN_SOURCE_JOB_TYPES, SAVED_VERSION_JOB_TYPE]]
     );
-    return rows.map((row) => ({
-      analysisObjectId: row.id,
-      name: row.display_name,
-      datasetName: row.original_filename || null,
-      jobType: row.job_type,
-      stopAfter: (parseMetadata(row.parameters_json) || {}).stopAfter || 'umap',
-      resolution: Number.isFinite((parseMetadata(row.parameters_json) || {}).clusterResolution)
-        ? parseMetadata(row.parameters_json).clusterResolution : null,
-      createdAt: row.created_at,
-    })).sort((a, b) => String(b.createdAt).localeCompare(String(a.createdAt))).slice(0, 50);
+    const recent = rows.sort((a, b) => new Date(b.created_at) - new Date(a.created_at)).slice(0, 50);
+    const results = [];
+    for (const row of recent) {
+      const saved = row.job_type === SAVED_VERSION_JOB_TYPE;
+      const origin = saved ? await pipelineOrigin(projectId, row.id) : row;
+      if (!origin) continue;
+      const parameters = parseMetadata(origin.parameters_json) || {};
+      results.push({
+        analysisObjectId: row.id,
+        name: row.display_name,
+        // A multi-sample result's name already says how many samples it has;
+        // its first sample's file name would mislabel it.
+        datasetName: origin.job_type === 'seurat.multisample.v1' ? null : (row.original_filename || null),
+        jobType: origin.job_type,
+        savedVersion: saved,
+        stopAfter: parameters.stopAfter || 'umap',
+        resolution: Number.isFinite(parameters.clusterResolution) ? parameters.clusterResolution : null,
+        createdAt: row.created_at,
+      });
+    }
+    return results;
   }
 
   async function trialsFor(studyId) {
@@ -535,4 +623,4 @@ function createStudyService({ db, withTransaction, approvals }) {
   return { create, listForHuman, getForHuman, close, listForAgent, getForAgent, trialsFor };
 }
 
-module.exports = { createStudyService, publicStudy, selectByRule, STUDY_ID };
+module.exports = { createStudyService, publicStudy, selectByRule, checkCombinations, STUDY_ID };

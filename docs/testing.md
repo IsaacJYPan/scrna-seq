@@ -28,6 +28,11 @@ If `scrna_test` already exists, skip `createdb`. On macOS or Linux, use
 `export DATABASE_URL=postgres://scrna:scrna@127.0.0.1:5432/scrna_test` instead.
 Use a separate shell for the development app so it keeps its own database setting.
 
+The test user must be a PostgreSQL superuser. A few tests create roles or bypass
+triggers to simulate storage faults. The Compose `scrna` user and the CI `postgres`
+user already are. For a test database you set up yourself, run
+`ALTER ROLE <user> SUPERUSER` on that server only.
+
 ## Browser checks
 
 Install Chromium with `npx playwright install chromium` (`--with-deps` on Linux).

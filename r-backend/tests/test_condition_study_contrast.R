@@ -82,6 +82,20 @@ check(
 check("the summary records the contrast id", identical(bundle$scientificSummary$contrastId, "contrast_ab"))
 check("numerator/denominator are no longer free parameters", is.null(bundle$scientificSummary$numerator))
 
+# Composition and expression group by the cell-type labels a person applied;
+# unlabeled cells keep their cluster number; a group map overrides labels.
+labelled_obj <- obj
+labelled_obj$condition <- ifelse(labelled_obj$sample_id %in% sample_ids[1:4], "control", "stim")
+labelled_obj$cell_type <- ifelse(labelled_obj$seurat_clusters == "0", "T cells", NA)
+composition <- condition_study_analysis(labelled_obj, list(recipe = "study_composition"))$figureBundle
+populations <- unique(vapply(composition$tables$composition$rows, function(row) as.character(row[[2]]), character(1)))
+check("composition uses the cell-type labels", setequal(populations, c("T cells", "1")))
+check("the summary says which populations were used", identical(composition$scientificSummary$populations, "cell_type"))
+mapped <- condition_study_analysis(labelled_obj, list(recipe = "study_composition", groupMap = "0=Lymphoid;1=Myeloid"))$figureBundle
+mapped_groups <- unique(vapply(mapped$tables$composition$rows, function(row) as.character(row[[2]]), character(1)))
+check("a group map overrides the labels", setequal(mapped_groups, c("Lymphoid", "Myeloid")))
+check("a group map is reported as cluster-based", identical(mapped$scientificSummary$populations, "seurat_clusters"))
+
 # Organism: pathway and communication recipes never assume human.
 mouse_symbols <- sort(AnnotationDbi::keys(org.Mm.eg.db::org.Mm.eg.db, keytype = "SYMBOL"))
 mouse_symbols <- mouse_symbols[grepl("^[A-Z][a-z][a-z0-9]+$", mouse_symbols)]

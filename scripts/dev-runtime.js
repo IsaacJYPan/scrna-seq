@@ -97,6 +97,9 @@ function createDevRuntime(options = {}) {
     || String(configuredWorkerMinFreeMemoryMb).trim() === ''
     ? String(DEFAULT_DEV_WORKER_MIN_FREE_MEMORY_MB)
     : String(configuredWorkerMinFreeMemoryMb).trim();
+  // Set R_COMPUTE_RUNTIME_MODE=shared to run one worker on one R, which needs
+  // less memory but lets a long analysis hold up everything else.
+  const separateComputeLane = String(env.R_COMPUTE_RUNTIME_MODE || '').trim().toLowerCase() !== 'shared';
   const children = new Map();
   let stopping = false;
   let stopPromise = null;
@@ -140,12 +143,29 @@ function createDevRuntime(options = {}) {
       R_RUNTIME_MODE: explicitExternalR ? 'external' : 'owned',
       R_BACKEND_URL: explicitExternalR ? rBaseUrl : '',
     }, true);
-    launch('worker', path.join(root, 'worker.js'), [], {
+    const workerEnv = {
       ...common,
       ENABLE_JOB_WORKER: 'true',
       R_RUNTIME_MODE: 'external',
       R_BACKEND_URL: rBaseUrl,
       JOB_WORKER_MIN_FREE_MEMORY_MB: devWorkerMinFreeMemoryMb,
+    };
+    if (!separateComputeLane) {
+      launch('worker', path.join(root, 'worker.js'), [], { ...workerEnv, R_COMPUTE_RUNTIME_MODE: 'shared' }, true);
+      return api;
+    }
+    // Two lanes, as in the production topology. The interactive lane opens,
+    // forks and saves results on the browser's R; the compute lane runs
+    // pipelines and analyses on an R of its own, so a long marker run never
+    // delays opening a result or the browser's own R calls.
+    const lane = { JOB_WORKER_POOL_SIZE: '2', JOB_WORKER_ALLOWED_JOB_TYPES: '' };
+    launch('worker', path.join(root, 'worker.js'), [], {
+      ...workerEnv, ...lane, JOB_WORKER_LANE: 'interactive', JOB_WORKER_POOL_SLOT: '1', R_COMPUTE_RUNTIME_MODE: 'shared',
+    }, true);
+    launch('worker-compute', path.join(root, 'worker.js'), [], {
+      ...workerEnv, ...lane, JOB_WORKER_LANE: 'compute', JOB_WORKER_POOL_SLOT: '2',
+      JOB_WORKER_HEALTH_PORT: String(positiveInt(env.JOB_WORKER_HEALTH_PORT, 3101) + 1),
+      R_COMPUTE_RUNTIME_MODE: env.R_COMPUTE_BACKEND_URL ? '' : 'owned',
     }, true);
     return api;
   }
@@ -159,8 +179,8 @@ function createDevRuntime(options = {}) {
       }
       let exitCode = code;
       const workerDrainMs = positiveInt(env.JOB_WORKER_DRAIN_TIMEOUT_MS, DEFAULT_WORKER_DRAIN_MS) + 10000;
-      try { await stopChild(children.get('worker'), { graceful: true, timeoutMs: workerDrainMs }); }
-      catch { exitCode = 1; }
+      const drains = ['worker', 'worker-compute'].map((label) => stopChild(children.get(label), { graceful: true, timeoutMs: workerDrainMs }));
+      for (const outcome of await Promise.allSettled(drains)) if (outcome.status === 'rejected') exitCode = 1;
       // The web process owns local R, so it must remain alive until the worker's
       // current R request has drained. Only then stop web/R and finally Vite.
       try { await stopChild(children.get('web'), { graceful: true, timeoutMs: DEFAULT_CHILD_STOP_MS }); }

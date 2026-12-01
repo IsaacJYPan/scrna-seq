@@ -8,11 +8,13 @@ const {
   STANDALONE_WORKER_DEFAULTS,
   parseAllowedJobTypes,
   parseStandaloneWorkerConfig,
+  JOB_LANES,
   ensureStorageProbe,
   removeStorageProbe,
   createStandaloneWorkerRuntime,
 } = require('./workerRuntime');
-const { STORAGE_PROBE_PREFIX, STORAGE_PROBE_CONTENT } = require('./rRuntime');
+const { STORAGE_PROBE_PREFIX, STORAGE_PROBE_CONTENT, resolveRComputeConfig } = require('./rRuntime');
+const { createRoutedRCaller, isComputeRoutedRequest } = require('./rWorkerBridge');
 const workerEntry = require('../worker.js');
 const { silentLogger } = require('./_test-helpers');
 
@@ -106,6 +108,8 @@ function makeRuntime(overrides = {}) {
       capabilities: { pathwayEnrichment: true, cellChat: true },
     })),
     createJobWorker: overrides.createJobWorker || (() => worker),
+    rComputeConfig: overrides.rComputeConfig === undefined ? null : overrides.rComputeConfig,
+    startOwnedComputeR: overrides.startOwnedComputeR,
     logger: silentLogger(),
   });
   return { runtime, db, worker, root };
@@ -298,5 +302,87 @@ describe('standalone worker readiness and drain lifecycle', () => {
     await runtime.start();
     expect(await runtime.shutdown({ timeoutMs: 5 })).toBe(1);
     expect(worker.stop).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('background jobs on their own R process', () => {
+  const token = 'x'.repeat(32);
+
+  it('puts every registered job type in exactly one lane', () => {
+    const { DEFAULT_HANDLERS } = require('./jobWorker');
+    const all = [...JOB_LANES.interactive, ...JOB_LANES.compute];
+    expect(new Set(all).size).toBe(all.length);
+    expect(all.sort()).toEqual(Object.keys(DEFAULT_HANDLERS).sort());
+    expect(JOB_LANES.compute).toEqual(expect.arrayContaining(['seurat.multisample.v1', 'trusted.method.v1', 'deg.find_markers.v1']));
+    const config = parseStandaloneWorkerConfig({ ENABLE_JOB_WORKER: 'true', JOB_WORKER_LANE: 'compute' }, { logger: silentLogger() });
+    expect(config.allowedJobTypes).toEqual([...JOB_LANES.compute]);
+    expect(() => parseStandaloneWorkerConfig({ ENABLE_JOB_WORKER: 'true', JOB_WORKER_LANE: 'gpu' }, { logger: silentLogger() })).toThrow(/JOB_WORKER_LANE/);
+    expect(() => parseStandaloneWorkerConfig({ ENABLE_JOB_WORKER: 'true', JOB_WORKER_LANE: 'compute', JOB_WORKER_ALLOWED_JOB_TYPES: 'generic' }, { logger: silentLogger() })).toThrow(/not both/);
+  });
+
+  it('keeps one shared R unless a separate one is configured', () => {
+    expect(resolveRComputeConfig({ R_API_TOKEN: token })).toBeNull();
+    expect(resolveRComputeConfig({ R_API_TOKEN: token, R_COMPUTE_RUNTIME_MODE: 'owned' }, { slot: 3 }))
+      .toMatchObject({ mode: 'owned', baseUrl: 'http://127.0.0.1:8102', port: 8102, token });
+    expect(resolveRComputeConfig({ R_API_TOKEN: token, R_COMPUTE_BACKEND_URL: 'http://10.0.0.5:8001' }))
+      .toMatchObject({ mode: 'external', baseUrl: 'http://10.0.0.5:8001' });
+    expect(() => resolveRComputeConfig({ R_API_TOKEN: token, R_COMPUTE_RUNTIME_MODE: 'both' })).toThrow(/R_COMPUTE_RUNTIME_MODE/);
+    expect(() => resolveRComputeConfig({ R_API_TOKEN: token, R_COMPUTE_BACKEND_URL: 'http://example.com:8001' })).toThrow(/allowlisted/);
+  });
+
+  it('sends checkpoint and dataset work to the job R and live-session work to the interactive R', async () => {
+    const jobKey = `user-7:obj-ao_${'a'.repeat(24)}-job-job_${'b'.repeat(24)}`;
+    const liveKey = `user-7:obj-ao_${'a'.repeat(24)}`;
+    expect(isComputeRoutedRequest({ objectStateKey: jobKey })).toBe(true);
+    expect(isComputeRoutedRequest({})).toBe(true);
+    expect(isComputeRoutedRequest({ objectStateKey: liveKey })).toBe(false);
+    const interactive = vi.fn(async () => ({ status: 200, body: 'interactive' }));
+    Object.defineProperty(interactive, 'verifyCompletionReceipt', { value: () => 'verified' });
+    const compute = vi.fn(async () => ({ status: 200, body: 'compute' }));
+    const callR = createRoutedRCaller({ interactive, compute });
+    expect((await callR({ path: '/object/deg-find-markers', objectStateKey: jobKey })).body).toBe('compute');
+    expect((await callR({ path: '/object/seurat-pipeline' })).body).toBe('compute');
+    expect((await callR({ path: '/object/checkpoint-save', objectStateKey: liveKey })).body).toBe('interactive');
+    expect(callR.verifyCompletionReceipt()).toBe('verified');
+    expect(createRoutedRCaller({ interactive, compute: null })).toBe(interactive);
+  });
+
+  it('starts, probes before every claim, and stops its own job R after the drain', async () => {
+    const order = [];
+    const owned = { stop: vi.fn(async () => { order.push('r-stopped'); }) };
+    const startOwnedComputeR = vi.fn(() => owned);
+    const probed = [];
+    const worker = fakeWorker({ stop: vi.fn(async () => { order.push('drained'); }) });
+    const { runtime } = makeRuntime({
+      worker,
+      rComputeConfig: { mode: 'owned', baseUrl: 'http://127.0.0.1:8100', protocol: 'http:', hostname: '127.0.0.1', port: 8100, token },
+      startOwnedComputeR,
+      probeRReadiness: async (config) => {
+        probed.push(config.port);
+        return { status: 'ok', storage_shared: true, runtime_session_id: `session-${config.port}`,
+          capabilities: config.port === 8100 ? { pathwayEnrichment: true, cellChat: false } : {} };
+      },
+    });
+    await runtime.start({ autoStart: false });
+    expect(startOwnedComputeR).toHaveBeenCalledWith(expect.objectContaining({ port: 8100, token }));
+    probed.length = 0;
+    const admission = await runtime.checkDependencies();
+    expect(probed).toEqual([8000, 8100]);
+    expect(admission.capabilities).toEqual({ pathwayEnrichment: true, cellChat: false });
+    // Live-state recovery stays bound to the interactive R's identity.
+    expect(admission.rRuntimeInstanceHash).toBe(require('crypto').createHash('sha256').update('session-8000').digest('hex'));
+    await runtime.shutdown();
+    expect(order).toEqual(['drained', 'r-stopped']);
+  });
+
+  it('is not ready while the job R is down', async () => {
+    const { runtime } = makeRuntime({
+      rComputeConfig: { mode: 'external', baseUrl: 'http://127.0.0.1:8100', protocol: 'http:', hostname: '127.0.0.1', port: 8100, token },
+      probeRReadiness: async (config) => {
+        if (config.port === 8100) throw Object.assign(new Error('down'), { code: 'R_UNREACHABLE' });
+        return { status: 'ok', storage_shared: true };
+      },
+    });
+    await expect(runtime.start({ autoStart: false })).rejects.toMatchObject({ code: 'R_UNREACHABLE' });
   });
 });

@@ -545,6 +545,13 @@ export default function App() {
     };
   }, [refreshAnalysisObjects]);
 
+  // Runs can finish while no page is watching them (for example after leaving
+  // Pipelines). Opening the project list re-reads it so new results appear.
+  const workspaceTabOpen = activeTab === 'workspace';
+  useEffect(() => {
+    if (workspaceTabOpen && selectedProjectIdRef.current) refreshAnalysisObjects(selectedProjectIdRef.current);
+  }, [workspaceTabOpen, refreshAnalysisObjects]);
+
   const refreshProjects = useCallback(async () => {
     if (!user?.email) return;
     setBackendModelStatus(prev => ({ ...prev, projectsLoading: true, error: null, projectCacheCleared: false }));
@@ -1249,8 +1256,11 @@ export default function App() {
       setUnsavedLiveChanges(false);
       setCheckpointSaveState({ phase: 'idle', message: '', durableSaved: false });
     }
-    resetPipelineState();
-    if (datasetInfo?.id) {
+    // A version the save just opened in this R session continues the same
+    // analysis: keep its steps and attachment while the probe confirms it,
+    // instead of flashing "not open" and clearing every step mark.
+    if (!savedSelection.preserve) resetPipelineState();
+    if (datasetInfo?.id && !savedSelection.preserve) {
       const objectId = datasetInfo.id;
       patchActiveWorkspace(ws => ({
         objects: ws.objects.map(object => object.id === objectId
@@ -1279,6 +1289,7 @@ export default function App() {
     return () => { active = false; };
   }, [user?.email, datasetInfo?.id, resetPipelineState, patchActiveWorkspace]);
 
+  const datasetUploadedOnly = datasetInfo?.metadata?.source === 'dataset' && datasetInfo?.metadata?.scientific_output === false;
   const pipelineProbeKeyRef = React.useRef(null);
   const pipelineProbeAttachedRef = React.useRef(false);
   const pipelineProbeAttemptsRef = React.useRef(0);
@@ -1333,7 +1344,11 @@ export default function App() {
         resetPipelineState();
         const projectId = activeProjectIdForPipeline;
         const api = window.electronAPI || {};
-        if (/^ao_/.test(objectId) && projectId && api.createProjectJob && api.getProjectJob && !liveReopenTriedRef.current.has(objectId)) {
+        // An uploaded file that has not been analyzed has no saved version to
+        // reopen; its card already says so, so there is nothing to warn about.
+        if (datasetUploadedOnly) {
+          setLiveRecoveryNotice('');
+        } else if (/^ao_/.test(objectId) && projectId && api.createProjectJob && api.getProjectJob && !liveReopenTriedRef.current.has(objectId)) {
           liveReopenTriedRef.current.add(objectId);
           setLiveReopening(true);
           setLiveRecoveryNotice('Loading this saved version into your live session…');
@@ -1403,7 +1418,7 @@ export default function App() {
         pipelineProbeRetryTimeoutRef.current = null;
       }
     };
-  }, [user?.email, datasetInfo?.id, datasetInfo?.liveState, rSessionId, sessionCheckDone, pipelineProbeRetry, resetPipelineState, patchActiveWorkspace, activeProjectIdForPipeline]);
+  }, [user?.email, datasetInfo?.id, datasetInfo?.liveState, rSessionId, sessionCheckDone, pipelineProbeRetry, resetPipelineState, patchActiveWorkspace, activeProjectIdForPipeline, datasetUploadedOnly]);
 
 
 

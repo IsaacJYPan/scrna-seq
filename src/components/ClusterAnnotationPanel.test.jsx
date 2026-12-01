@@ -95,6 +95,20 @@ describe('ClusterAnnotationPanel', () => {
     expect(await screen.findByRole('alert')).toHaveTextContent(CLUSTERS_MISSING_MESSAGE);
   });
 
+  it('waits for the app\'s own save before asking R for clusters, and keeps typed labels', async () => {
+    const callApi = vi.fn(async () => clusterValues);
+    const props = { callApi, liveObjectAttached: true, markers: [] };
+    const { rerender } = render(<ClusterAnnotationPanel {...props} />);
+    fireEvent.change(await screen.findByLabelText('Label for cluster 0'), { target: { value: 'T cells' } });
+    const calls = callApi.mock.calls.length;
+    rerender(<ClusterAnnotationPanel {...props} checkpointSaveBusy />);
+    expect(callApi.mock.calls.length).toBe(calls);
+    expect(screen.queryByRole('alert')).toBeNull();
+    rerender(<ClusterAnnotationPanel {...props} checkpointSaveBusy={false} />);
+    await waitFor(() => expect(callApi.mock.calls.length).toBe(calls + 1));
+    expect(await screen.findByDisplayValue('T cells')).toBeInTheDocument();
+  });
+
   it('does not contact R until the private analysis is open', () => {
     const callApi = vi.fn();
     render(<ClusterAnnotationPanel callApi={callApi} liveObjectAttached={false} />);

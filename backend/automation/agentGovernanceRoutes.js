@@ -12,7 +12,9 @@ const { READ_ROLES, MANAGE_ROLES } = require('../policy/agentCapabilities');
 const { listAutomationEvents } = require('./automationAudit');
 const { readRunFigurePngForHuman, readRunTableForHuman } = require('./inspection');
 
-function agentGovernanceRoutes({ db, delegations, proposals, approvals, studies, admission, targets, sandboxes, reports, notebook }) {
+function agentGovernanceRoutes({
+  db, delegations, proposals, approvals, studies, admission, targets, sandboxes, reports, notebook, workflowRuntimeStatus,
+}) {
   const router = express.Router({ mergeParams: true });
 
   const route = (handler, { status = 200 } = {}) => async (req, res) => {
@@ -67,6 +69,10 @@ function agentGovernanceRoutes({ db, delegations, proposals, approvals, studies,
     return targets.list();
   }));
   router.get('/workflow-releases', route((req, actor) => approvals.listForHuman(actor, req.params.projectId)));
+  router.get('/workflow-runtime', route(async (req, actor) => {
+    await db.requireProjectRole(actor.userId, req.params.projectId, READ_ROLES);
+    return workflowRuntimeStatus ? workflowRuntimeStatus() : { status: 'unavailable' };
+  }));
   router.post('/workflow-releases/:releaseId/approve', route(
     (req, actor) => approvals.approve(actor, req.params.projectId, req.params.releaseId, req.body || {}), { status: 201 }));
   // The analysis steps of a release, for reading: each step's exact code and a

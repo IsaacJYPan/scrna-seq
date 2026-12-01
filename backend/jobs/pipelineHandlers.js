@@ -22,15 +22,17 @@ const { removeRetryOrphanOutput, discardUnrecordedProjectOutput } = require('./c
 
 // Names a single-sample result after its file and how far it ran, so a QC
 // preview and a clustered result of the same file are told apart in lists.
-function seuratResultDisplayName(dataset, params = {}) {
-  const file = typeof dataset?.originalFilename === 'string' && dataset.originalFilename.trim()
-    ? dataset.originalFilename.trim().slice(0, 120) : null;
+function seuratResultDisplayName(dataset, params = {}, samples = null) {
+  const file = Array.isArray(samples) && samples.length
+    ? `${samples.length} samples, ${new Set(samples.map((sample) => String(sample.conditionName || '').toLowerCase())).size} conditions`
+    : typeof dataset?.originalFilename === 'string' && dataset.originalFilename.trim()
+      ? dataset.originalFilename.trim().slice(0, 120) : null;
   const stage = {
     qc: 'QC preview',
     normalize: 'normalized',
     pca: 'PCA',
-    cluster: `clusters (resolution ${params.clusterResolution})`,
-    umap: `clusters (resolution ${params.clusterResolution})`,
+    cluster: `clusters (resolution ${params.clusterResolution}${params.integrationMethod === 'rpca' ? ', RPCA-integrated' : ''})`,
+    umap: `clusters (resolution ${params.clusterResolution}${params.integrationMethod === 'rpca' ? ', RPCA-integrated' : ''})`,
   }[params.stopAfter || 'umap'];
   if (!file) return stage === 'QC preview' ? 'Seurat QC preview' : 'Seurat pipeline result';
   return `${file} · ${stage}`;
@@ -381,7 +383,7 @@ async function seuratPipelineHandler(ctx) {
       },
       result: {
         objectType: descriptor.resultObjectType || 'seurat',
-        displayName: multiSample ? 'Multi-condition Seurat result' : seuratResultDisplayName(dataset, params),
+        displayName: seuratResultDisplayName(dataset, params, multiSample ? samples : null),
         metadata: {
           source: handlerName,
           operation,
@@ -631,4 +633,5 @@ module.exports = {
   pbmcPipelineHandler,
   seuratPipelineHandler,
   spatialSeuratPipelineHandler,
+  seuratResultDisplayName,
 };

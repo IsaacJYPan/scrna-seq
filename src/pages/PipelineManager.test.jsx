@@ -98,6 +98,8 @@ describe('PipelineManager', () => {
   });
 
   afterEach(() => {
+    // The Seurat panel remembers its sample sheet per project between visits.
+    window.localStorage.clear();
     delete window.electronAPI;
     vi.restoreAllMocks();
   });
