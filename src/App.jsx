@@ -15,7 +15,6 @@ import {
   PIPELINE_PROBE_MAX_RETRIES,
   pipelineProbeAction,
   pipelineProbeRetryDelay,
-  reconcileRestoredSession,
   recordedQcThresholds,
   serverUnsavedLiveChanges,
 } from './liveRState';
@@ -28,6 +27,11 @@ import { validateWorkflowRestoration } from './analyses/workflowSnapshotClient';
 import { buildProjectProvenancePayload } from './projectProvenance';
 import { FigureProjectProvider, FIGURE_WRITE_ROLES } from './figures/FigureProjectContext';
 import { carryTabParams } from './hooks/useTabParams';
+import { useDeploymentPolicy } from './hooks/useDeploymentPolicy';
+import { useTheme } from './hooks/useTheme';
+import { useComputeStatus } from './hooks/useComputeStatus';
+import { useFigureGallerySummary } from './hooks/useFigureGallerySummary';
+import { useSessionAuth } from './hooks/useSessionAuth';
 
 import {
   saveProvenance,
@@ -220,19 +224,6 @@ export const TabContent = ({ id, activeTab, contextKey = 'workspace', children }
   );
 };
 
-const CLOSED_DEPLOYMENT_POLICY = Object.freeze({
-  registrationEnabled: false,
-  legacyLocalImportsEnabled: false,
-  legacyLiveMutationToolsEnabled: false,
-  serverFigureExportEnabled: false,
-  expertREnabled: false,
-  expertRProfile: null,
-  expertRStatus: null,
-  demoMode: false,
-  datasetUploadsEnabled: false,
-  demoGuestTtlSeconds: null,
-});
-
 // Reopens a saved analysis version in the person's R session after the
 // server lost it (a restart). Resolves true once the load job completes.
 async function reopenSavedVersion(api, projectId, objectId, { intervalMs = 2500, maxPolls = 120 } = {}) {
@@ -255,54 +246,7 @@ export default function App() {
   const workflowNavigation = React.useRef(null);
   const [savedWorkflowNotice, setSavedWorkflowNotice] = useState('');
   const [historyRefreshToken, setHistoryRefreshToken] = useState(0);
-  const [deploymentPolicy, setDeploymentPolicy] = useState(CLOSED_DEPLOYMENT_POLICY);
-
-  useEffect(() => {
-    let active = true;
-    if (!window.electronAPI?.registrationPolicy) return undefined;
-    window.electronAPI.registrationPolicy().then((policy) => {
-      if (!active) return;
-      setDeploymentPolicy((current) => ({
-        registrationEnabled: policy?.registrationEnabled === true,
-        legacyLocalImportsEnabled: policy?.legacyLocalImportsEnabled === true,
-        legacyLiveMutationToolsEnabled: policy?.legacyLiveMutationToolsEnabled === true,
-        serverFigureExportEnabled: policy?.serverFigureExportEnabled === true,
-        expertREnabled: current.expertREnabled,
-        expertRProfile: current.expertRProfile,
-        expertRStatus: current.expertRStatus,
-        demoMode: policy?.demoMode === true,
-        datasetUploadsEnabled: policy?.datasetUploadsEnabled === true,
-        demoGuestTtlSeconds: policy?.demoGuestTtlSeconds || null,
-      }));
-    }).catch(() => {
-      if (active) {
-        setDeploymentPolicy((current) => ({
-          ...CLOSED_DEPLOYMENT_POLICY,
-          expertREnabled: current.expertREnabled,
-          expertRProfile: current.expertRProfile,
-          expertRStatus: current.expertRStatus,
-        }));
-      }
-    });
-    return () => { active = false; };
-  }, []);
-
-  const [theme, setTheme] = useState(() => localStorage.getItem('theme') || 'light');
-  useEffect(() => {
-    localStorage.setItem('theme', theme);
-    // Colour transitions of different lengths would otherwise show a
-    // half-switched interface; switch every surface in the same frame.
-    const root = document.documentElement;
-    root.classList.add('theme-switching');
-    if (theme === 'dark') root.setAttribute('data-theme', 'dark');
-    else root.removeAttribute('data-theme');
-    let frame = requestAnimationFrame(() => { frame = requestAnimationFrame(() => root.classList.remove('theme-switching')); });
-
-    if (window.electronAPI && window.electronAPI.setTheme) {
-      window.electronAPI.setTheme(theme);
-    }
-    return () => { cancelAnimationFrame(frame); root.classList.remove('theme-switching'); };
-  }, [theme]);
+  const [theme, setTheme] = useTheme();
 
   // Pipeline state tracking
 
@@ -334,95 +278,24 @@ export default function App() {
   // and miss the saved result cache.
   const [sessionCheckDone, setSessionCheckDone] = useState(false);
 
-  const [user, setUser] = useState(null);
-  const [authResolution, setAuthResolution] = useState(() => (
-    typeof window.electronAPI?.restoreSession === 'function' ? 'checking' : 'resolved'
-  ));
-  const [authRetry, setAuthRetry] = useState(0);
-  const [loggedOutNotice, setLoggedOutNotice] = useState('');
+  const {
+    user, setUser, authResolution, setAuthResolution, retryAuth, loggedOutNotice, setLoggedOutNotice,
+  } = useSessionAuth();
   const isLoggedIn = !!user;
 
-  useEffect(() => {
-    let active = true;
-    if (!user?.id || typeof window.electronAPI?.getExpertRCapabilities !== 'function') {
-      setDeploymentPolicy((current) => ({
-        ...current,
-        expertREnabled: false,
-        expertRProfile: null,
-        expertRStatus: null,
-      }));
-      return undefined;
-    }
-    window.electronAPI.getExpertRCapabilities().then((capability) => {
-      if (!active) return;
-      setDeploymentPolicy((current) => ({
-        ...current,
-        expertREnabled: capability?.expertREnabled === true,
-        expertRProfile: capability?.expertRProfile || null,
-        expertRStatus: capability?.expertRStatus || null,
-      }));
-    }).catch(() => {
-      if (active) {
-        setDeploymentPolicy((current) => ({
-          ...current,
-          expertREnabled: false,
-          expertRProfile: null,
-          expertRStatus: null,
-        }));
-      }
-    });
-    return () => { active = false; };
-  }, [user?.id]);
+  const deploymentPolicy = useDeploymentPolicy(user?.id);
 
-  // Restore auth state from the HttpOnly session cookie (source of truth) on
-  // mount, rather than trusting cached local user metadata. Keep the login form
-  // out of the initial render until the server resolves that session; an outage
-  // is retryable and does not mean the user has been signed out.
-  useEffect(() => {
-    let cancelled = false;
-    if (!window.electronAPI?.restoreSession) {
-      setAuthResolution('resolved');
-      return undefined;
-    }
-    setAuthResolution('checking');
-    window.electronAPI.restoreSession().then((restored) => {
-      if (cancelled) return;
-      setUser((currentUser) => reconcileRestoredSession(currentUser, restored));
-      setAuthResolution('resolved');
-    }).catch(() => {
-      if (!cancelled) setAuthResolution('error');
-    });
-    return () => { cancelled = true; };
-  }, [authRetry]);
-
-  const [figuresCount, setFiguresCount] = useState(0);
-  const [figureCollections, setFigureCollections] = useState([]);
   const [figureRefreshToken, setFigureRefreshToken] = useState(0);
   const [figureProjectId, setFigureProjectId] = useState(null);
 
   // Refresh the gallery badge on login, when entering/leaving the Figure
   // Gallery, and after a save, rather than on every unrelated tab navigation.
-  // Within a project the badge and collection suggestions come from the
-  // project's shared gallery; otherwise from the private gallery.
   const onPublicationTab = activeTab === 'publication';
-  useEffect(() => {
-    if (!user?.email) return undefined;
-    let cancelled = false;
-    const api = window.electronAPI;
-    const load = figureProjectId && api?.listProjectFigures
-      ? api.listProjectFigures(figureProjectId)
-      : api?.getFigures?.(user.email);
-    if (!load) return undefined;
-    load.then((figures) => {
-      if (cancelled) return;
-      const list = Array.isArray(figures) ? figures : [];
-      setFiguresCount(list.length);
-      setFigureCollections([...new Set(list.map((figure) => figure.collection).filter(Boolean))].sort());
-    }).catch(err => {
-      if (!cancelled && err.status !== 401) console.error('[App] Failed to load figures count:', err);
-    });
-    return () => { cancelled = true; };
-  }, [onPublicationTab, user?.email, figureProjectId, figureRefreshToken]);
+  const { figuresCount, figureCollections } = useFigureGallerySummary({
+    userEmail: user?.email,
+    projectId: figureProjectId,
+    refreshKey: `${onPublicationTab}:${figureRefreshToken}`,
+  });
 
   // Local workspace shell. Backend projects/analysis objects are loaded after
   // login; localStorage is no longer a durable project/object source.
@@ -469,7 +342,7 @@ export default function App() {
   });
 
   const [apiStatus, setApiStatus] = useState('Checking backend');
-  const [computeStatus, setComputeStatus] = useState({ status: 'unknown', updatedAt: null });
+  const computeStatus = useComputeStatus(user?.email);
   const [provenanceRecords, setProvenanceRecords] = useState([]);
   const [drawerProvId, setDrawerProvId] = useState(null);
   // Session provenance id -> project provenance id, so the project history
@@ -496,28 +369,6 @@ export default function App() {
     window.electronAPI.apiRequest('/health')
       .then(data => setApiStatus(data?.error ? 'Backend disconnected' : (data?.mode || 'R/Seurat runtime connected')))
       .catch(() => setApiStatus('Backend disconnected'));
-  }, [user?.email]);
-
-  useEffect(() => {
-    if (!user?.email || typeof window.electronAPI?.getComputeRuntimeStatus !== 'function') {
-      setComputeStatus({ status: 'unknown', updatedAt: null });
-      return undefined;
-    }
-    let active = true;
-    const refreshComputeStatus = async () => {
-      try {
-        const next = await window.electronAPI.getComputeRuntimeStatus();
-        if (active) setComputeStatus(next);
-      } catch {
-        if (active) setComputeStatus({ status: 'unknown', updatedAt: null });
-      }
-    };
-    void refreshComputeStatus();
-    const intervalId = window.setInterval(refreshComputeStatus, 5000);
-    return () => {
-      active = false;
-      window.clearInterval(intervalId);
-    };
   }, [user?.email]);
 
   const updateActiveWorkspace = useCallback((updates) => {
@@ -1513,7 +1364,7 @@ export default function App() {
         ) : (
           <div className="mt-4">
             <p role="alert" className="text-sm text-textMuted">We couldn’t check your session. Check your connection and try again.</p>
-            <button type="button" className="btn btn-primary mt-5" onClick={() => setAuthRetry(value => value + 1)}>Retry</button>
+            <button type="button" className="btn btn-primary mt-5" onClick={retryAuth}>Retry</button>
           </div>
         )}
       </div>
