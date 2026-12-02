@@ -1,7 +1,7 @@
 import React from 'react';
 import { fireEvent, render, screen } from '@testing-library/react';
 import { describe, it, expect, vi } from 'vitest';
-import Sidebar, { INTEGRATION_UNAVAILABLE_REASON } from './Sidebar';
+import Sidebar from './Sidebar';
 
 describe('Sidebar component', () => {
   const mockWorkspaces = [{
@@ -174,7 +174,7 @@ describe('Sidebar component', () => {
     expect(project).toHaveAttribute('aria-expanded', 'true');
   });
 
-  it('disables the legacy live integration action under the production policy and says why', () => {
+  it('opens integration as a background job under the production policy', () => {
     const setActiveTab = vi.fn();
     render(
       <Sidebar
@@ -186,11 +186,10 @@ describe('Sidebar component', () => {
       />
     );
 
-    const integration = screen.getByRole('button', { name: /Integration, Unavailable in this workspace/i });
-    expect(integration).toHaveAttribute('aria-disabled', 'true');
-    expect(integration).toHaveAccessibleDescription(INTEGRATION_UNAVAILABLE_REASON);
+    const integration = screen.getByRole('button', { name: /Integration, Runs as a background job/i });
+    expect(integration).not.toHaveAttribute('aria-disabled', 'true');
     fireEvent.click(integration);
-    expect(setActiveTab).not.toHaveBeenCalledWith('integrate');
+    expect(setActiveTab).toHaveBeenCalledWith('integrate');
   });
 
   it('lets a private project open R setup when its runtime is not configured', () => {

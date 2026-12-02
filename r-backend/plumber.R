@@ -286,13 +286,20 @@ function(res) {
     total_cells <- length(mt_vals)
     sample_idx <- bounded_sample_indices(total_cells)
     
-    list(
-      percent_mt = round(mt_vals[sample_idx], 3),
-      nFeature_RNA = feature_vals[sample_idx],
-      nCount_RNA = count_vals[sample_idx],
-      n_cells = total_cells,
-      n_values = length(sample_idx),
-      sampled = total_cells > length(sample_idx)
+    # A multi-sample object also reports each value's sample, so QC can be
+    # split by sample (bounded to 48 samples, the study limit).
+    samples <- if ("sample_id" %in% colnames(global_obj@meta.data)) as.character(global_obj$sample_id) else NULL
+    split_ok <- !is.null(samples) && !anyNA(samples) && length(unique(samples)) >= 2L && length(unique(samples)) <= 48L
+    c(
+      list(
+        percent_mt = round(mt_vals[sample_idx], 3),
+        nFeature_RNA = feature_vals[sample_idx],
+        nCount_RNA = count_vals[sample_idx],
+        n_cells = total_cells,
+        n_values = length(sample_idx),
+        sampled = total_cells > length(sample_idx)
+      ),
+      if (split_ok) list(sample_id = samples[sample_idx]) else list()
     )
   }, error = function(e) { res$status <- 500; list(error = paste("Failed to compute QC distributions:", e$message))
   })
@@ -2148,8 +2155,11 @@ function(res, group_by = "", preflight = "false", min_cells_per_group = "10") {
 }
 
 #* Get all unique values (with counts) for a metadata column
+#* `by` (optional): another metadata column; each value then carries the most
+#* common non-missing `by` value among its cells, so labels already applied to
+#* clusters can be shown again. An unknown `by` column is ignored.
 #* @get /meta-values
-function(res, column) {
+function(res, column, by = NULL) {
   if (is.null(global_obj)) return(list(error = "No object loaded"))
   admission <- tryCatch(
     public_compute_admission(global_obj, "Metadata values"),
@@ -2167,15 +2177,32 @@ function(res, column) {
   vals <- as.character(global_obj@meta.data[[column]])
   counts_tbl <- sort(table(vals), decreasing = TRUE)
   returned_names <- head(names(counts_tbl), MAX_PUBLIC_METADATA_VALUES)
+  by_labels <- NULL
+  if (!is.null(by) && length(by) == 1L && nzchar(by) && !identical(by, column)) {
+    by_column <- tryCatch(public_metadata_column(global_obj, by, "by"), error = function(e) NULL)
+    if (!is.null(by_column)) {
+      by_vals <- as.character(global_obj@meta.data[[by_column]])
+      by_labels <- vapply(returned_names, function(name) {
+        labelled <- by_vals[!is.na(vals) & vals == name & !is.na(by_vals) & nzchar(by_vals)]
+        if (!length(labelled)) return(NA_character_)
+        names(sort(table(labelled), decreasing = TRUE))[[1]]
+      }, character(1))
+    }
+  }
   list(
     column = column,
+    by = if (is.null(by_labels)) NULL else by,
     n_unique = length(counts_tbl),
     returned_count = length(returned_names),
     truncated = length(counts_tbl) > length(returned_names),
-    values = lapply(seq_along(returned_names), function(index) list(
-      value = bounded_public_labels(returned_names[[index]]),
-      count = as.integer(counts_tbl[[returned_names[[index]]]])
-    ))
+    values = lapply(seq_along(returned_names), function(index) {
+      row <- list(
+        value = bounded_public_labels(returned_names[[index]]),
+        count = as.integer(counts_tbl[[returned_names[[index]]]])
+      )
+      if (!is.null(by_labels) && !is.na(by_labels[[index]])) row$label <- bounded_public_labels(by_labels[[index]])
+      row
+    })
   )
 }
 

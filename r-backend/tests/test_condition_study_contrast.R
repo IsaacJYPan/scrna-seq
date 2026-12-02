@@ -96,6 +96,18 @@ mapped_groups <- unique(vapply(mapped$tables$composition$rows, function(row) as.
 check("a group map overrides the labels", setequal(mapped_groups, c("Lymphoid", "Myeloid")))
 check("a group map is reported as cluster-based", identical(mapped$scientificSummary$populations, "seurat_clusters"))
 
+# Expression: requested genes absent from the data are reported, and the
+# figure colours points by condition (a few colours), not by population.
+present <- rownames(labelled_obj)[1:2]
+expression <- condition_study_analysis(
+  labelled_obj, list(recipe = "study_expression", featureNames = paste(c(present, "NOTAGENE1"), collapse = ","))
+)$figureBundle
+check("absent requested genes are reported", identical(unlist(expression$scientificSummary$missingFeatures), "NOTAGENE1"))
+check("present genes are kept", setequal(unlist(expression$features), present))
+check("the expression table names its rows", expression$scientificSummary$tables$expression$rows > 0)
+none <- condition_study_analysis(labelled_obj, list(recipe = "study_expression", featureNames = present[1]))$figureBundle
+check("no missing genes is an empty list", length(none$scientificSummary$missingFeatures) == 0L)
+
 # Organism: pathway and communication recipes never assume human.
 mouse_symbols <- sort(AnnotationDbi::keys(org.Mm.eg.db::org.Mm.eg.db, keytype = "SYMBOL"))
 mouse_symbols <- mouse_symbols[grepl("^[A-Z][a-z][a-z0-9]+$", mouse_symbols)]

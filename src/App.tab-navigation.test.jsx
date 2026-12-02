@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from 'react';
-import { fireEvent, render, screen } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { expect, it, vi } from 'vitest';
-import { TabContent } from './App';
+import { TabContent, rememberTabScroll } from './App';
 
 it('preserves a visited analysis tab, but defers hidden probes for a different analysis until it opens', () => {
   const probe = vi.fn();
@@ -26,4 +26,16 @@ it('preserves a visited analysis tab, but defers hidden probes for a different a
   expect(screen.getByLabelText('Review draft')).toHaveValue('');
   expect(probe).toHaveBeenLastCalledWith('analysis-b');
   expect(probe).toHaveBeenCalledTimes(2);
+});
+
+it('keeps the scroll position when a save reopens the page under a new object id', async () => {
+  const view = objectId => <TabContent id="qc" activeTab="qc" contextKey={objectId}>
+    <div key={objectId} className="page-scroll" data-testid="scroller">content for {objectId}</div>
+  </TabContent>;
+  const rendered = render(view('analysis-a'));
+  screen.getByTestId('scroller').scrollTop = 420;
+  rememberTabScroll();
+  rendered.rerender(view('analysis-b'));
+  expect(screen.getByText('content for analysis-b')).toBeInTheDocument();
+  await waitFor(() => expect(screen.getByTestId('scroller').scrollTop).toBe(420));
 });

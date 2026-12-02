@@ -97,17 +97,12 @@ const RUN_SELECT = `
     JOIN agent_principals ap ON ap.id = ar.agent_principal_id
     JOIN study_envelopes se ON se.id = ar.study_id`;
 
-// Marks runs an earlier delegation of the same sponsor made.
-// A run the worker refused before the analysis started, because the runtime or
-// code no longer matched the approved release, says nothing about the study's
-// question. It must not use up one of the study's trials.
-const REFUSED_BEFORE_ANALYSIS = Object.freeze([
-  'WORKFLOW_RUNTIME_MISMATCH', 'WORKFLOW_SOURCE_CHANGED', 'WORKFLOW_RUNTIME_UNAVAILABLE',
-  'WORKFLOW_RUNTIME_REQUIRED', 'WORKFLOW_TARGET_UNQUALIFIED',
-]);
-function refusedBeforeAnalysisSql(run) {
-  return `EXISTS (SELECT 1 FROM jobs rj WHERE rj.id = ${run}.job_id AND rj.status = 'failed'
-    AND rj.error_json IS NOT NULL AND (rj.error_json::jsonb ->> 'code') IN (${REFUSED_BEFORE_ANALYSIS.map(code => `'${code}'`).join(', ')}))`;
+// A run that failed produced no result, so nothing could be selected from it:
+// it does not use up one of the study's trials. Failed runs are still charged
+// the CPU they used, and a study allows at most as many failures as trials, so
+// an agent cannot retry a failing analysis without bound.
+function failedRunSql(run) {
+  return `EXISTS (SELECT 1 FROM jobs rj WHERE rj.id = ${run}.job_id AND rj.status = 'failed')`;
 }
 
 function forAgent(actor, run) {
@@ -481,7 +476,8 @@ function createAdmissionService({ db, withTransaction, approvals }) {
            (SELECT COUNT(*)::int FROM agent_runs ar WHERE ar.sponsor_user_id = $3 AND ${outstanding}) AS sponsor_outstanding,
            (SELECT COUNT(*)::int FROM agent_runs ar WHERE ar.delegation_id = $1 AND ${outstanding}) AS delegation_outstanding,
            ${delegationChargedCpuSql('$1')} AS delegation_cpu,
-           (SELECT COUNT(*)::int FROM agent_runs tr WHERE tr.study_id = $4 AND NOT ${refusedBeforeAnalysisSql('tr')}) AS study_trials,
+           (SELECT COUNT(*)::int FROM agent_runs tr WHERE tr.study_id = $4 AND NOT ${failedRunSql('tr')}) AS study_trials,
+           (SELECT COUNT(*)::int FROM agent_runs fr WHERE fr.study_id = $4 AND ${failedRunSql('fr')}) AS study_failures,
            (SELECT COALESCE(MAX(trial_number), 0)::int FROM agent_runs WHERE study_id = $4) AS last_trial_number,
            (SELECT COUNT(*)::int FROM agent_runs ar WHERE ar.study_id = $4 AND ${outstanding}) AS study_outstanding,
            (SELECT COALESCE(SUM(${chargedAgentRunCpuSql('sr')}), 0)::bigint FROM agent_runs sr WHERE sr.study_id = $4) AS study_cpu`,
@@ -501,6 +497,10 @@ function createAdmissionService({ db, withTransaction, approvals }) {
       }
       if (counts.study_trials >= study.max_trials) {
         throw budgetError('study-trials', 'This study has used all of its trials.');
+      }
+      if (counts.study_failures >= study.max_trials) {
+        throw budgetError('study-failures',
+          'This study has had as many failed runs as it has trials. Read the failures with `runs status`, then ask your sponsor to adjust the study.');
       }
       if (counts.study_outstanding >= study.max_outstanding_runs) {
         throw budgetError('study-outstanding', 'This study is at its limit of active runs.');

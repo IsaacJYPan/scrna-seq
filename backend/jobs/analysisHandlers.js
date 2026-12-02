@@ -589,6 +589,9 @@ async function exploratoryAnalysisHandler(ctx) {
             recipe: params.recipe,
             nCells: descriptor.figureBundle.nCells,
             features: descriptor.figureBundle.features || [],
+            missingFeatures: Array.isArray(descriptor.figureBundle.scientificSummary?.missingFeatures)
+              ? descriptor.figureBundle.scientificSummary.missingFeatures.filter((g) => typeof g === 'string').slice(0, 12)
+              : [],
             investigation: descriptor.figureBundle.scientificSummary || null,
             ...(design ? { contrastId: design.contrast.id, inferential: true } : {}),
           },

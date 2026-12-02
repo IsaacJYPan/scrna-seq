@@ -24,14 +24,6 @@ function researcherLabel(value) {
   return value;
 }
 
-// Synchronous batch integration runs inside the shared R session, and a run
-// that times out cannot be stopped there, so the installation policy turns it
-// off until it runs as a recorded job. Say so, and what the researcher already
-// has, rather than leaving the step greyed out without a reason.
-export const INTEGRATION_UNAVAILABLE_REASON = 'Batch integration runs inside the shared R session, where a long run cannot be stopped, so this installation turns it off. '
-  + 'To integrate samples, choose Sample integration → Seurat RPCA in the multi-condition preparation on Pipelines; it runs as a background job. '
-  + 'Study Design pseudobulk tests use each donor as the unit either way.';
-
 function NavButton({ item, disabled = false, activeTab, onSelect, figuresCount }) {
   const Icon = item.icon;
   const isActive = activeTab === item.id;
@@ -325,12 +317,13 @@ export default function Sidebar({
           {pipelineSections.map(section => (
             <NavSection key={section.id} id={section.id} label={researcherLabel(section.label)} active={groupActive(section.items)} open={!closedGroups.has(section.id) || groupActive(section.items)} onToggle={() => toggleGroup(section.id, groupActive(section.items))}>
               {section.items.map(item => {
-                const blockedLegacyMutation = deploymentPolicy.legacyLiveMutationToolsEnabled !== true
+                // Without live mutation tools, integration runs as a background job.
+                const jobIntegration = deploymentPolicy.legacyLiveMutationToolsEnabled !== true
                   && item.id === 'integrate';
                 const blockedExpertR = (deploymentPolicy.demoMode === true || deploymentPolicy.expertRStatus?.state === 'demo-disabled')
                   && item.id === 'expert-r';
-                const visibleItem = blockedLegacyMutation
-                  ? { ...item, status: 'Unavailable in this workspace', lockReason: INTEGRATION_UNAVAILABLE_REASON }
+                const visibleItem = jobIntegration
+                  ? { ...item, status: 'Runs as a background job' }
                   : blockedExpertR
                     ? { ...item, status: 'Not configured' }
                     : item;
@@ -338,8 +331,7 @@ export default function Sidebar({
                   <NavButton {...navProps}
                     key={item.id}
                     item={visibleItem}
-                    disabled={blockedLegacyMutation
-                      || blockedExpertR
+                    disabled={blockedExpertR
                       || (item.requiresObject && !hasData)
                       || (item.requiresProject && !hasProject)}
                   />

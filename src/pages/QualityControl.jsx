@@ -94,6 +94,7 @@ export default function QualityControl({ callApi, datasetInfo, currentProvId, op
   const [showPoints, setShowPoints] = useState({ mt: true, features: true, counts: true });
   const [pointOpacity, setPointOpacity] = useState({ mt: 1.0, features: 1.0, counts: 1.0, scatter: 1.0 });
   const [zoomY, setZoomY] = useState(true);
+  const [splitBySample, setSplitBySample] = useState(false);
   const [scatterX, setScatterX] = useState('nCount_RNA');
   const [scatterY, setScatterY] = useState('percent.mt');
 
@@ -215,6 +216,15 @@ export default function QualityControl({ callApi, datasetInfo, currentProvId, op
   const mtJitter = React.useMemo(() => mtValues.map(() => (Math.random() - 0.5) * 0.4), [mtValues]);
   const featureJitter = React.useMemo(() => featureValues.map(() => (Math.random() - 0.5) * 0.4), [featureValues]);
   const countJitter = React.useMemo(() => countValues.map(() => (Math.random() - 0.5) * 0.4), [countValues]);
+  // A multi-sample object reports each value's sample; QC can then be read per sample.
+  const sampleIds = React.useMemo(() => (
+    Array.isArray(distributions?.sample_id) && distributions.sample_id.length === mtValues.length ? distributions.sample_id.map(String) : null
+  ), [distributions, mtValues]);
+  const sampleNames = React.useMemo(() => (sampleIds
+    ? [...new Set(sampleIds)].sort((a, b) => a.localeCompare(b, undefined, { numeric: true }))
+    : []), [sampleIds]);
+  const split = splitBySample && sampleNames.length > 1;
+  const sampleIndex = React.useMemo(() => new Map(sampleNames.map((name, i) => [name, i])), [sampleNames]);
 
   // Guard rendering AFTER all hooks so the hook call order stays stable across
   // renders (React rules-of-hooks). Returning before usePipelineStep / the useMemo
@@ -268,7 +278,7 @@ export default function QualityControl({ callApi, datasetInfo, currentProvId, op
     hovermode: 'closest',
     hoverdistance: 30,
     spikedistance: 30,
-    uirevision: `${activePlot}:${zoomY}` // Preserves user zoom across state changes, resets when zoom toggles.
+    uirevision: `${activePlot}:${zoomY}:${split}` // Preserves user zoom across state changes, resets when zoom toggles.
   };
 
   // "Zoom" fits the axis to the bulk of cells (95th percentile) and the
@@ -281,32 +291,46 @@ export default function QualityControl({ callApi, datasetInfo, currentProvId, op
   };
 
   const seuratViolin = (id, yvals, color, hover, jitteredX) => {
+    const points = showPoints[id] ? [{
+      type: 'scattergl',
+      x: split ? jitteredX.map((j, i) => sampleIndex.get(sampleIds[i]) + j) : jitteredX,
+      y: yvals,
+      ...(split ? { text: sampleIds } : {}),
+      mode: 'markers',
+      marker: { size: 2, opacity: pointOpacity[id], color: theme === 'light' ? '#000000' : '#ffffff' },
+      hovertemplate: split ? hover.replace('<extra>', '<br>%{text}<extra>') : hover,
+      hoverlabel: getPlotHoverStyle(theme),
+      showlegend: false
+    }] : [];
+    const violin = (values, position, name) => ({
+      type: 'violin',
+      x: Array(values.length).fill(position),
+      y: values,
+      name,
+      points: false,
+      spanmode: 'hard',
+      fillcolor: color,
+      line: { color: color, width: split ? 1 : 2 },
+      box: { visible: false },
+      meanline: { visible: false },
+      hoverinfo: 'skip',
+      showlegend: false
+    });
+    if (!split) return [violin(yvals, 0), ...points];
     return [
-      {
-        type: 'violin',
-        x: Array(yvals.length).fill(0),
-        y: yvals,
-        points: false,
-        spanmode: 'hard',
-        fillcolor: color,
-        line: { color: color, width: 2 },
-        box: { visible: false },
-        meanline: { visible: false },
-        hoverinfo: 'skip',
-        showlegend: false
-      },
-      ...(showPoints[id] ? [{
-        type: 'scattergl',
-        x: jitteredX,
-        y: yvals,
-        mode: 'markers',
-        marker: { size: 2, opacity: pointOpacity[id], color: theme === 'light' ? '#000000' : '#ffffff' },
-        hovertemplate: hover,
-        hoverlabel: getPlotHoverStyle(theme),
-        showlegend: false
-      }] : [])
+      ...sampleNames.map((name, k) => violin(yvals.filter((_, i) => sampleIds[i] === name), k, name)),
+      ...points,
     ];
   };
+  // One violin, or one per sample along the x-axis; cutoff lines span them all.
+  const violinXAxis = split
+    ? { range: [-0.6, sampleNames.length - 0.4], fixedrange: true, tickvals: sampleNames.map((_, i) => i), ticktext: sampleNames, tickangle: -45, automargin: true }
+    : { range: [-0.6, 0.6], fixedrange: true, showticklabels: false };
+  const cutoffLine = (y) => ({ type: 'line', x0: -0.5, x1: split ? sampleNames.length - 0.5 : 0.5, y0: y, y1: y, line: { color: '#f43f5e', dash: 'dash', width: 2 } });
+  const perSample = (values, test) => sampleNames.map((name) => {
+    const subset = values.filter((_, i) => sampleIds[i] === name);
+    return { name, median: median(subset), outside: subset.filter(test).length, total: subset.length };
+  });
 
   const getValues = (metric) => metric === 'nCount_RNA' ? countValues : (metric === 'nFeature_RNA' ? featureValues : mtValues);
 
@@ -316,9 +340,9 @@ export default function QualityControl({ callApi, datasetInfo, currentProvId, op
       layout: {
         ...baseLayout,
         hovermode: 'closest',
-        xaxis: { range: [-0.6, 0.6], fixedrange: true, showticklabels: false },
+        xaxis: violinXAxis,
         yaxis: yAxis('% MT', mtValues, [Number(mtCutoff)]),
-        shapes: [{ type: 'line', x0: -0.5, x1: 0.5, y0: mtCutoff, y1: mtCutoff, line: { color: '#f43f5e', dash: 'dash', width: 2 } }]
+        shapes: [cutoffLine(mtCutoff)]
       },
       title: 'Mitochondrial Content', color: '#22c55e', hint: 'Cells extending past the upper cutoff (red bounds) are removed.'
     },
@@ -327,12 +351,9 @@ export default function QualityControl({ callApi, datasetInfo, currentProvId, op
       layout: {
         ...baseLayout,
         hovermode: 'closest',
-        xaxis: { range: [-0.6, 0.6], fixedrange: true, showticklabels: false },
+        xaxis: violinXAxis,
         yaxis: yAxis('Genes detected per cell', featureValues, [Number(maxFeatures)]),
-        shapes: [
-          { type: 'line', x0: -0.5, x1: 0.5, y0: minFeatures, y1: minFeatures, line: { color: '#f43f5e', dash: 'dash', width: 2 } },
-          { type: 'line', x0: -0.5, x1: 0.5, y0: maxFeatures, y1: maxFeatures, line: { color: '#f43f5e', dash: 'dash', width: 2 } }
-        ]
+        shapes: [cutoffLine(minFeatures), cutoffLine(maxFeatures)]
       },
       title: 'Genes detected per cell', color: '#a855f7', hint: 'Cells falling outside the min/max bounds are removed.'
     },
@@ -341,9 +362,9 @@ export default function QualityControl({ callApi, datasetInfo, currentProvId, op
       layout: {
         ...baseLayout,
         hovermode: 'closest',
-        xaxis: { range: [-0.6, 0.6], fixedrange: true, showticklabels: false },
+        xaxis: violinXAxis,
         yaxis: yAxis('RNA counts per cell', countValues, [Number(minCounts)]),
-        shapes: [{ type: 'line', x0: -0.5, x1: 0.5, y0: minCounts, y1: minCounts, line: { color: '#f43f5e', dash: 'dash', width: 2 } }]
+        shapes: [cutoffLine(minCounts)]
       },
       title: 'RNA counts per cell', color: '#3b82f6', hint: 'Low count cells (left tail) are likely empty droplets or debris.'
     },
@@ -364,6 +385,11 @@ export default function QualityControl({ callApi, datasetInfo, currentProvId, op
   } : {};
 
   const currentPlot = plotConfigs[activePlot];
+  const sampleStats = split && distributions ? {
+    mt: { unit: '%', digits: 2, rows: perSample(mtValues, v => v > mtCutoffNum), outsideLabel: 'above cutoff' },
+    features: { unit: '', digits: 0, rows: perSample(featureValues, v => v < minFeatNum || v > maxFeatNum), outsideLabel: 'outside bounds' },
+    counts: { unit: '', digits: 0, rows: perSample(countValues, v => v < minCountsNum), outsideLabel: 'low counts' },
+  }[activePlot] : null;
 
   return (
     <div className="page-scroll custom-scrollbar">
@@ -644,6 +670,12 @@ export default function QualityControl({ callApi, datasetInfo, currentProvId, op
                   </div>
                   {['mt', 'features', 'counts'].includes(activePlot) && (
                     <div className="flex flex-wrap items-center gap-3">
+                      {sampleNames.length > 1 && (
+                        <label className="flex items-center gap-2 text-xs text-textMuted cursor-pointer hover:text-text transition-colors">
+                          <input type="checkbox" checked={splitBySample} onChange={e => setSplitBySample(e.target.checked)} className="rounded border-slate-600 bg-slate-800 text-primary focus:ring-primary focus:ring-offset-slate-900" />
+                          Split by sample ({sampleNames.length})
+                        </label>
+                      )}
                       <label className="flex items-center gap-2 text-xs text-textMuted cursor-pointer hover:text-text transition-colors">
                         <input type="checkbox" checked={zoomY} onChange={e => setZoomY(e.target.checked)} title="Fit the vertical axis to 95% of cells and the cutoffs, so long tails do not flatten the violin" className="rounded border-slate-600 bg-slate-800 text-primary focus:ring-primary focus:ring-offset-slate-900" />
                         Fit axis to most cells
@@ -702,7 +734,7 @@ export default function QualityControl({ callApi, datasetInfo, currentProvId, op
               {/* Side Panel for Individual Violin Plots */}
               {['mt', 'features', 'counts'].includes(activePlot) && (
                 <div className="w-full lg:w-64 lg:flex-shrink-0 flex flex-col gap-3">
-                  <h3 className="text-sm font-bold text-white mb-2 flex items-center gap-2">
+                  <h3 className="text-sm font-bold text-text mb-2 flex items-center gap-2">
                     Related Statistics
                   </h3>
                   <dl className="divide-y divide-border/70 text-xs">
@@ -713,6 +745,29 @@ export default function QualityControl({ callApi, datasetInfo, currentProvId, op
                       </div>
                     ))}
                   </dl>
+                  {sampleStats && (
+                    <div>
+                      <h4 className="mt-2 mb-1 text-xs font-semibold text-text">By sample</h4>
+                      <table className="w-full text-xs">
+                        <thead>
+                          <tr className="text-left text-textMuted">
+                            <th className="py-1 pr-2 font-medium">Sample</th>
+                            <th className="py-1 pr-2 text-right font-medium">Median</th>
+                            <th className="py-1 text-right font-medium" title={`Cells ${sampleStats.outsideLabel} with the current thresholds`}>Removed</th>
+                          </tr>
+                        </thead>
+                        <tbody className="divide-y divide-border/70">
+                          {sampleStats.rows.map(row => (
+                            <tr key={row.name}>
+                              <td className="py-1 pr-2 text-text">{row.name}</td>
+                              <td className="py-1 pr-2 text-right font-mono text-text">{row.median.toFixed(sampleStats.digits)}{sampleStats.unit}</td>
+                              <td className="py-1 text-right font-mono text-textMuted">{row.total ? Math.round((100 * row.outside) / row.total) : 0}%</td>
+                            </tr>
+                          ))}
+                        </tbody>
+                      </table>
+                    </div>
+                  )}
                 </div>
               )}
             </div>

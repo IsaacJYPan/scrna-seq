@@ -32,6 +32,16 @@ describe('ClusterAnnotationPanel', () => {
     expect(screen.getByText('MS4A1')).toBeInTheDocument();
   });
 
+  it('fills in labels already applied to the clusters', async () => {
+    const callApi = renderPanel({
+      callApi: vi.fn(async () => ({ by: 'cell_type', values: [{ value: '0', count: 30, label: 'T cells' }, { value: '1', count: 20 }] })),
+    });
+    expect(await screen.findByLabelText('Label for cluster 0')).toHaveValue('T cells');
+    expect(screen.getByLabelText('Label for cluster 1')).toHaveValue('');
+    expect(screen.getByText(/are filled in/)).toBeInTheDocument();
+    expect(callApi.mock.calls[0][0]).toBe('/meta-values?column=seurat_clusters&by=cell_type');
+  });
+
   it('requires every cluster to be labeled before applying', async () => {
     renderPanel();
     fireEvent.change(await screen.findByLabelText('Label for cluster 0'), { target: { value: 'T cells' } });

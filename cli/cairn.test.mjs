@@ -140,4 +140,36 @@ describe('cairn CLI', () => {
     expect(calls).toBe(2);
     expect(waits).toEqual([7000]);
   });
+
+  it('reads every page of a table with --all', async () => {
+    const urls = [];
+    const fetchImpl = async (url) => {
+      urls.push(String(url));
+      const offset = Number(new URL(String(url)).searchParams.get('offset') || 0);
+      const rows = offset === 0 ? [[1], [2]] : [[3]];
+      return new Response(JSON.stringify({ artifactId: 'art_1', table: 'expression', columns: ['x'], rows,
+        offset, limit: 2, totalRows: 3, hasMore: offset === 0 }), { status: 200 });
+    };
+    const stdout = sink();
+    const code = await run(['runs', 'artifact', '--project', 'proj_1', `run_${'a'.repeat(24)}`, 'art_1', '--table', 'expression', '--all', '--limit', '2'], {
+      env: { CAIRN_AGENT_TOKEN: TOKEN, CAIRN_URL: 'http://127.0.0.1:9' }, stdout, stderr: sink(), fetchImpl,
+    });
+    expect(code).toBe(EXIT.OK);
+    const out = JSON.parse(stdout.text());
+    expect(out.rows).toEqual([[1], [2], [3]]);
+    expect(out).toMatchObject({ returnedRows: 3, complete: true, totalRows: 3 });
+    expect(urls[1]).toContain('offset=2');
+    expect(() => buildRequest(parseArgs(['runs', 'artifact', '--project', 'p', `run_${'a'.repeat(24)}`, 'art_1', '--all', '--format', 'png'])))
+      .toThrow(/--all reads tables/);
+  });
+
+  it('says on stderr when a run failed', async () => {
+    const stderr = sink();
+    const fetchImpl = async () => new Response(JSON.stringify({ state: 'failed',
+      failure: { code: 'EXPLORATION_TABLE_TOO_LARGE', message: 'Request fewer genes.' }, run: {} }), { status: 200 });
+    await run(['runs', 'status', '--project', 'proj_1', `run_${'a'.repeat(24)}`], {
+      env: { CAIRN_AGENT_TOKEN: TOKEN, CAIRN_URL: 'http://127.0.0.1:9' }, stdout: sink(), stderr, fetchImpl,
+    });
+    expect(stderr.text()).toContain('run failed: EXPLORATION_TABLE_TOO_LARGE: Request fewer genes.');
+  });
 });

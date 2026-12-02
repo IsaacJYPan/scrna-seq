@@ -50,31 +50,63 @@ function configuredRuntime(target = 'local') {
   const profile = raw.targets ? raw.targets[target] : raw;
   return profile ? runtimeIdentity(profile) : null;
 }
-// Broad invalidation is deliberate: newly added production helpers cannot
-// silently escape a manually maintained dependency list. Tests/data are excluded.
+// The code that can change what an approved run computes: everything the job
+// worker loads (followed through require() from worker.js, so a new helper
+// cannot escape by being left off a list), all R, the shared contracts, the
+// trusted methods, the in-process worker wiring in server.js, and the package
+// and image definitions. HTTP routes, the agent CLI and admin screens are not
+// part of it: editing them no longer makes every approved study stale.
+// Tests and data are excluded.
+const WORKER_ROOTS = ['worker.js', 'backend/jobWorker.js', 'backend/workerRuntime.js'];
+const LOCAL_REQUIRE = /require\(\s*(['"])(\.{1,2}\/[^'"]+)\1\s*\)/g;
+function resolveLocal(fromFile, spec) {
+  const base = path.resolve(path.dirname(fromFile), spec);
+  for (const candidate of [base, `${base}.js`, `${base}.json`, path.join(base, 'index.js')]) {
+    try {
+      if (fs.statSync(candidate).isFile()) return candidate;
+    } catch {
+      // try the next form
+    }
+  }
+  throw new Error(`Workflow source cannot resolve ${spec} from ${path.relative(ROOT, fromFile)}.`);
+}
+function workerClosure() {
+  const seen = new Set();
+  const visit = file => {
+    if (seen.has(file)) return;
+    if (fs.lstatSync(file).isSymbolicLink()) throw new Error('Workflow source cannot contain symlinks.');
+    seen.add(file);
+    if (!file.endsWith('.js')) return;
+    for (const match of fs.readFileSync(file, 'utf8').matchAll(LOCAL_REQUIRE)) visit(resolveLocal(file, match[2]));
+  };
+  for (const root of WORKER_ROOTS) visit(path.join(ROOT, root));
+  return [...seen].map(file => path.relative(ROOT, file).split(path.sep).join('/'));
+}
 function sourceManifest() {
   const files = [
     'server.js',
-    'worker.js',
     'package.json',
     'package-lock.json',
     'Dockerfile',
     'r-backend/Dockerfile',
     'trusted-methods/catalog.json',
-    'trusted-methods/workflows.json'
+    'trusted-methods/workflows.json',
+    ...workerClosure()
   ];
-  function walk(dir) {
+  function walk(dir, pattern) {
     for (const e of fs.readdirSync(path.join(ROOT, dir), { withFileTypes: true })) {
       const name = dir + '/' + e.name;
       if (e.isSymbolicLink()) throw new Error('Workflow source cannot contain symlinks.');
       if (e.isDirectory()) {
-        if (!['tests', 'node_modules'].includes(e.name)) walk(name);
-      } else if (/\.(js|mjs|cjs|R)$/.test(e.name) && !e.name.includes('.test.') && !e.name.startsWith('_'))
+        if (!['tests', 'node_modules'].includes(e.name)) walk(name, pattern);
+      } else if (pattern.test(e.name) && !e.name.includes('.test.') && !e.name.startsWith('_'))
         files.push(name);
     }
   }
-  for (const dir of ['backend', 'r-backend', 'shared', 'cli']) walk(dir);
-  walk('trusted-methods/methods');
+  walk('r-backend', /\.R$/);
+  // Loaded by the worker through import(), which the require() walk does not follow.
+  walk('shared', /\.(js|mjs|cjs|json)$/);
+  walk('trusted-methods/methods', /\.(js|mjs|cjs|R)$/);
   return [...new Set(files)].sort().map(file => ({
     path: file,
     sha256: crypto

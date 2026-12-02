@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useEffect, useCallback, useRef } from 'react';
 import ExecutionTargetIndicator from './components/ExecutionTargetIndicator';
 import AnalysisStatusBar from './components/AnalysisStatusBar';
 import { SubmissionRecoveryNotice } from './components/SubmissionRecovery';
@@ -148,13 +148,65 @@ class ErrorBoundary extends React.Component {
 // tab fires its own live-R probes on mount (e.g. /genes, /meta-values), and the
 // R proxy admits only one in-flight analytical request per user — mounting all
 // tabs at once produced a burst of "R service is busy" (429) responses on load.
+// Saving opens the saved version under a new object id, which remounts each
+// page. Remember where the pages were scrolled so the save does not send the
+// researcher back to the top.
+const SCROLLER_SELECTOR = '.page-scroll, .overflow-auto, .overflow-y-auto';
+const pendingTabScroll = new Map();
+export function rememberTabScroll() {
+  pendingTabScroll.clear();
+  if (typeof document === 'undefined') return;
+  document.querySelectorAll('[data-tab-content]').forEach(container => {
+    const offsets = [...container.querySelectorAll(SCROLLER_SELECTOR)].map(el => el.scrollTop);
+    if (offsets.some(top => top > 0)) pendingTabScroll.set(container.getAttribute('data-tab-content'), offsets);
+  });
+}
+
+function useRestoredScroll(id, contextKey, ref) {
+  useEffect(() => {
+    const offsets = pendingTabScroll.get(id);
+    if (!offsets || !ref.current) return undefined;
+    pendingTabScroll.delete(id);
+    let frame = 0;
+    let stopped = false;
+    const started = Date.now();
+    const stop = () => { stopped = true; };
+    const container = ref.current;
+    container.addEventListener('wheel', stop, { passive: true, once: true });
+    container.addEventListener('touchstart', stop, { passive: true, once: true });
+    container.addEventListener('keydown', stop, { once: true });
+    // Content arrives asynchronously; keep applying the offset until the page
+    // is tall enough to hold it, or for three seconds.
+    const step = () => {
+      if (stopped || !ref.current) return;
+      const scrollers = [...ref.current.querySelectorAll(SCROLLER_SELECTOR)];
+      let done = scrollers.length >= offsets.length;
+      offsets.forEach((top, index) => {
+        const el = scrollers[index];
+        if (!el || top <= 0) return;
+        if (Math.abs(el.scrollTop - top) > 1) { el.scrollTop = top; if (Math.abs(el.scrollTop - top) > 1) done = false; }
+      });
+      if (!done && Date.now() - started < 3000) frame = window.requestAnimationFrame(step);
+    };
+    frame = window.requestAnimationFrame(step);
+    return () => {
+      window.cancelAnimationFrame(frame);
+      container.removeEventListener('wheel', stop);
+      container.removeEventListener('touchstart', stop);
+      container.removeEventListener('keydown', stop);
+    };
+  }, [id, contextKey, ref]);
+}
+
 export const TabContent = ({ id, activeTab, contextKey = 'workspace', children }) => {
   const [visitedContext, setVisitedContext] = useState(activeTab === id ? contextKey : null);
+  const containerRef = useRef(null);
   useEffect(() => {
     if (activeTab === id) setVisitedContext(contextKey);
   }, [activeTab, id, contextKey]);
+  useRestoredScroll(id, contextKey, containerRef);
   return (
-    <div className={`absolute inset-0 ${activeTab === id ? 'block' : 'hidden'}`}>
+    <div ref={containerRef} data-tab-content={id} className={`absolute inset-0 ${activeTab === id ? 'block' : 'hidden'}`}>
       {visitedContext === contextKey || activeTab === id ? (
         <React.Suspense fallback={(
           <div role="status" className="flex h-full items-center justify-center text-sm text-textMuted">
@@ -798,6 +850,7 @@ export default function App() {
       checkpointSaveOpenedObjectRef.current = saved.resultAnalysisObjectId;
       // The saved version continues this analysis: keep its step settings.
       carryTabParams(user?.email, objectId, saved.resultAnalysisObjectId);
+      rememberTabScroll();
       handleSelectAnalysisObject(projectId, saved.resultAnalysisObjectId);
       handleLiveObjectAttached(projectId, saved.resultAnalysisObjectId);
       setUnsavedLiveChanges(false);
@@ -1522,6 +1575,7 @@ export default function App() {
       userId: user?.id ?? null,
       objectId: datasetInfo?.id ?? null,
       deploymentPolicy,
+      activeProjectId,
       setActiveTab,
       onNavigateToUmap: () => setActiveTab('umap'),
       historyRefreshToken,
@@ -1661,26 +1715,30 @@ export default function App() {
       <main className="flex-1 flex flex-col relative overflow-hidden min-h-0 min-w-0">
         <h1 className="sr-only">{APP_NAME} Workbench — {TAB_TITLES[activeTab] || 'Current view'}</h1>
         <ExecutionTargetIndicator deploymentPolicy={deploymentPolicy} userId={user?.id} projectId={activeProjectIdForPipeline} projectName={currentWs?.projects?.find(project => project.id === activeProjectIdForPipeline)?.name || ''} onOpenProjects={returnToWorkspace} />
-        <SubmissionRecoveryNotice userId={user?.id} projectId={activeProjectIdForPipeline} onOpen={() => setActiveTab('history')} />
-        {savedWorkflowNotice && activeTab.startsWith('workflow:') && <div role="status" className="shrink-0 border-b border-border bg-surface px-4 py-2 text-xs text-text">
-          {savedWorkflowNotice}<button type="button" className="ml-2 underline" onClick={() => setSavedWorkflowNotice('')}>Dismiss workflow notice</button>
-        </div>}
-        {historyPersistenceNotice && (
-          <div role="alert" className="mx-4 mt-2 rounded border border-amber-500/30 bg-amber-500/10 px-3 py-2 text-sm text-text">
-            {historyPersistenceNotice}
-            <button type="button" onClick={() => setHistoryPersistenceNotice('')} className="btn btn-secondary ml-2 text-xs">Dismiss history notice</button>
-          </div>
-        )}
-        {liveRecoveryNotice && !['analyses', 'pipeline-manager'].includes(activeTab) && !activeTab.startsWith('workflow:') && (
-          <div role="status" className="shrink-0 border-b border-border bg-surface px-4 py-2 text-xs text-text">
-            {liveReopening && <Loader2 size={12} className="mr-1 inline animate-spin" aria-hidden="true" />}
-            {liveRecoveryNotice}
-            {!liveReopening && <button type="button" className="ml-2 font-bold underline" onClick={() => setActiveTab('history')}>Open Runs &amp; Results</button>}
-          </div>
-        )}
-        {(activeTab !== 'analyses' || unsavedLiveChanges || ['saving', 'opening', 'pending', 'error'].includes(checkpointSaveState.phase)) && <AnalysisStatusBar datasetInfo={datasetInfo} unsavedLiveChanges={unsavedLiveChanges}
+        {/* Notices float over the page so they never push its content around. */}
+        <div className="pointer-events-none absolute bottom-4 right-4 z-40 flex w-[min(28rem,calc(100%-2rem))] flex-col gap-2">
+          <div className="pointer-events-auto overflow-hidden rounded-lg shadow-lg empty:hidden"><SubmissionRecoveryNotice userId={user?.id} projectId={activeProjectIdForPipeline} onOpen={() => setActiveTab('history')} /></div>
+          {savedWorkflowNotice && activeTab.startsWith('workflow:') && <div role="status" className="pointer-events-auto rounded-lg border border-border bg-surface px-4 py-2 text-xs text-text shadow-lg">
+            {savedWorkflowNotice}<button type="button" className="ml-2 underline" onClick={() => setSavedWorkflowNotice('')}>Dismiss workflow notice</button>
+          </div>}
+          {historyPersistenceNotice && (
+            <div role="alert" className="pointer-events-auto rounded-lg border border-amber-500/40 bg-surface px-3 py-2 text-sm text-text shadow-lg">
+              {historyPersistenceNotice}
+              <button type="button" onClick={() => setHistoryPersistenceNotice('')} className="btn btn-secondary ml-2 text-xs">Dismiss history notice</button>
+            </div>
+          )}
+          {liveRecoveryNotice && !['analyses', 'pipeline-manager'].includes(activeTab) && !activeTab.startsWith('workflow:') && (
+            <div role="status" className="pointer-events-auto rounded-lg border border-border bg-surface px-4 py-2 text-xs text-text shadow-lg">
+              {liveReopening && <Loader2 size={12} className="mr-1 inline animate-spin" aria-hidden="true" />}
+              {liveRecoveryNotice}
+              {!liveReopening && <button type="button" className="ml-2 font-bold underline" onClick={() => setActiveTab('history')}>Open Runs &amp; Results</button>}
+            </div>
+          )}
+        </div>
+        {/* Always shown while an object is selected, so pages keep one top edge. */}
+        <AnalysisStatusBar datasetInfo={datasetInfo} unsavedLiveChanges={unsavedLiveChanges}
           checkpointSaveState={checkpointSaveState} checkpointSaveBusy={checkpointSaveBusy}
-          onSave={() => void handleSaveLiveAnalysis()} onOpenHistory={() => setActiveTab('history')} />}
+          onSave={() => void handleSaveLiveAnalysis()} onOpenHistory={() => setActiveTab('history')} />
         <FigureProjectProvider value={figureProjectValue}>
           <div className="min-h-0 flex-1">{renderContent()}</div>
         </FigureProjectProvider>

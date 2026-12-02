@@ -238,7 +238,7 @@ export const TOOLS = [
   ),
   tool(
     'preview_artifact',
-    'Verified bounded table page or standard PNG/SVG/PDF figure from your completed run. Set table to a named investigation table from inspect_run, or group to a cluster/cell-type label for marker/condition-DE CSV pages. sort orders a CSV by a column, largest first ("avg_log2FC") or with ":asc" smallest first ("p_val_adj:asc"). Pages hold up to 500 rows. Never accepts a path or source code.',
+    'Verified bounded table page or standard PNG/SVG/PDF figure from your completed run. Set table to a named investigation table from inspect_run, or group to a cluster/cell-type label for marker/condition-DE CSV pages. sort orders a CSV by a column, largest first ("avg_log2FC") or with ":asc" smallest first ("p_val_adj:asc"). Pages hold up to 2000 rows; follow hasMore with offset for the rest. Never accepts a path or source code.',
     {
       ...projectProp,
       runId: { type: 'string' },
@@ -246,8 +246,8 @@ export const TOOLS = [
       table: { type: 'string' },
       group: { type: 'string' },
       sort: { type: 'string', description: 'Column to sort a CSV by, e.g. "avg_log2FC" or "p_val_adj:asc".' },
-      offset: { type: 'integer', minimum: 0, maximum: 10000 },
-      limit: { type: 'integer', minimum: 1, maximum: 500 },
+      offset: { type: 'integer', minimum: 0, maximum: 100000 },
+      limit: { type: 'integer', minimum: 1, maximum: 2000 },
       format: { type: 'string', enum: ['png', 'svg', 'pdf'] }
     },
     ['projectId', 'runId', 'artifactId'],
@@ -257,10 +257,10 @@ export const TOOLS = [
       if (
         !Number.isInteger(offset) ||
         offset < 0 ||
-        offset > 10000 ||
+        offset > 100000 ||
         !Number.isInteger(limit) ||
         limit < 1 ||
-        limit > 500
+        limit > 2000
       )
         throw new ToolInputError('Invalid artifact page.');
       if (a.sort !== undefined && (typeof a.sort !== 'string' || !/^[A-Za-z0-9_.]{1,64}(:(asc|desc))?$/.test(a.sort)))

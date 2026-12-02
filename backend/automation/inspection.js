@@ -96,6 +96,16 @@ for (const key of [
   'topResults'
 ])
   SUMMARY_KEYS.add(key);
+for (const key of ['contrastId', 'inferential', 'missingFeatures', 'populations']) SUMMARY_KEYS.add(key);
+// The named tables a standard-figure bundle carries (read with --table <name>).
+function figureTables(row, metadata) {
+  if (row.mime_type !== 'application/vnd.cairn.figure+json' || metadata.kind !== 'standard_figure') return [];
+  const tables = metadata.summary?.investigation?.tables;
+  if (!tables || typeof tables !== 'object') return [];
+  return Object.entries(tables)
+    .filter(([name]) => /^[a-z_]{1,40}$/.test(name))
+    .map(([name, info]) => ({ name, rows: Number(info?.rows) || 0 }));
+}
 function bounded(value, depth = 0, budget = { left: 10000 }) {
   if (--budget.left < 0 || depth > 8) return null;
   if (value === null || typeof value === 'boolean') return value;
@@ -144,7 +154,7 @@ function tableGroupFilter(type, group) {
 // One page of a result CSV, optionally for one group (cluster) and sorted by a
 // column: "avg_log2FC" sorts largest first, "p_val_adj:asc" smallest first.
 // Numbers sort numerically; rows without a number go last.
-const MAX_TABLE_PAGE = 500;
+const MAX_TABLE_PAGE = 2000;
 function tablePage(textValue, type, { offset = 0, limit = 50, group, sort } = {}) {
   const rowFilter = tableGroupFilter(type, group);
   if (sort === undefined) {
@@ -235,24 +245,39 @@ function createRunInspection({ db, admission }) {
         };
       }
     }
-    const artifacts = rows.map(row => ({
+    const artifacts = rows.map(row => {
+      const metadata = parseMetadata(row.metadata_json);
+      const named = figureTables(row, metadata);
+      return {
         id: row.id,
         type: row.artifact_type,
         mimeType: row.mime_type,
         sizeBytes: Number(row.size_bytes) || null,
-        tableAvailable: TABLES.has(row.artifact_type),
+        tableAvailable: TABLES.has(row.artifact_type) || named.length > 0,
+        ...(named.length ? { tables: named } : {}),
         figureAvailable: row.mime_type === 'application/vnd.cairn.figure+json',
-        summary: scientific(parseMetadata(row.metadata_json).summary)
-      }));
+        summary: scientific(metadata.summary)
+      };
+    });
+    // A run whose result is an artifact (figures, tables) has no result object
+    // summary: its summary is the result artifact's.
+    summary = scientific(summary);
+    if (!Object.keys(summary).length) {
+      const primary = artifacts.find(a => a.id === run.resultArtifactId && Object.keys(a.summary || {}).length)
+        || artifacts.find(a => Object.keys(a.summary || {}).length);
+      summary = primary?.summary || {};
+    }
     return {
       run,
-      summary: scientific(summary),
+      summary,
       ...(input ? { input } : {}),
       artifacts,
       // The artifact ids to pass to the artifact route, so a caller does not
       // try the run's summary artifact (which has no table) by mistake.
       readable: {
-        tables: artifacts.filter(a => a.tableAvailable).map(a => ({ artifactId: a.id, type: a.type })),
+        tables: artifacts.flatMap(a => a.tables
+          ? a.tables.map(t => ({ artifactId: a.id, type: a.type, table: t.name, rows: t.rows }))
+          : a.tableAvailable ? [{ artifactId: a.id, type: a.type }] : []),
         figures: artifacts.filter(a => a.figureAvailable).map(a => ({ artifactId: a.id, type: a.type, formats: ['png', 'svg', 'pdf'] }))
       }
     };
@@ -263,7 +288,7 @@ function createRunInspection({ db, admission }) {
       !/^art_[a-f0-9]+$/.test(artifactId) ||
       !Number.isInteger(offset) ||
       offset < 0 ||
-      offset > 10000 ||
+      offset > 100000 ||
       !Number.isInteger(limit) ||
       limit < 1 ||
       limit > MAX_TABLE_PAGE
@@ -318,7 +343,7 @@ function createRunInspection({ db, admission }) {
           if (typeof table !== 'string' || !/^[a-z_]{1,40}$/.test(table) || !bundle.tables?.[table])
             throw codedError('INVALID_INPUT', 'Choose a named investigation table from the artifact summary.', 400);
           const data = bundle.tables[table];
-          if (!Array.isArray(data.columns) || !Array.isArray(data.rows) || data.rows.length > 3000)
+          if (!Array.isArray(data.columns) || !Array.isArray(data.rows) || data.rows.length > 50000)
             throw codedError('INVALID_ARTIFACT', 'Invalid investigation table.', 409);
           return {
             artifactId,

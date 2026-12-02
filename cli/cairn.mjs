@@ -36,7 +36,8 @@ Commands:
   runs inspect     --project <id> <run-id>  Cluster sizes, QC and PCA diagnostics, inspectable
                                             artifacts, and follow-on steps (results.inspect)
   runs artifact    --project <id> <run-id> <artifact-id> [--offset N] [--limit N]
-                   [--table <name>] [--group <label>] [--sort <column>[:asc]] [--format png|svg|pdf] [--out <file>]
+                   [--table <name>] [--group <label>] [--sort <column>[:asc]] [--all] [--format png|svg|pdf] [--out <file>]
+                   --all reads every page of a table (up to 50000 rows); --limit is at most 2000
                                             One table page, or a figure (saved with --out)
   notebook show    --project <id> [--tab <tab>]
   notebook add     --project <id> --tab <tab> (--text <markdown> | --file <path>) [--request-id <id>]
@@ -78,7 +79,7 @@ export function parseFigureOption(value) {
 export function parseArgs(argv) {
   const positional = [];
   const options = {};
-  const flags = new Set(['help', 'json', 'mine', 'brief']);
+  const flags = new Set(['help', 'json', 'mine', 'brief', 'all']);
   for (let i = 0; i < argv.length; i += 1) {
     const arg = argv[i];
     if (arg === '--') { positional.push(...argv.slice(i + 1)); break; }
@@ -226,9 +227,14 @@ export function buildRequest({ positional, options }, { readFile = (p) => readFi
     }
     for (const name of ['table', 'group', 'format', 'sort']) if (options[name] !== undefined) query.set(name, options[name]);
     if (options.format !== undefined && !['png', 'svg', 'pdf'].includes(options.format)) throw new UsageError('--format must be png, svg or pdf.');
+    if (options.all) {
+      if (options.format !== undefined || options.out !== undefined) throw new UsageError('--all reads tables; it cannot be used with --format or --out.');
+      if (options.offset !== undefined) throw new UsageError('--all starts at the first row; drop --offset.');
+      query.set('limit', options.limit || '2000');
+    }
     const qs = query.toString();
     return { method: 'GET', path: `${projectPath(options)}/runs/${rest[0]}/artifacts/${rest[1]}${qs ? `?${qs}` : ''}`,
-      ...(options.out ? { out: options.out } : {}) };
+      ...(options.out ? { out: options.out } : {}), ...(options.all ? { all: true } : {}) };
   }
   if (group === 'notebook' && action === 'show') {
     const tab = options.tab === undefined ? '' : `?tab=${encodeURIComponent(options.tab)}`;
@@ -378,6 +384,25 @@ async function sendOnce(request, { env = process.env, token, fetchImpl = globalT
   return { response, data };
 }
 
+// Follows a table's pages from the first reply until hasMore is false.
+const MAX_ALL_ROWS = 50000;
+async function readAllPages(request, first, context) {
+  const rows = [...(first.rows || [])];
+  let page = first;
+  while (page.hasMore && rows.length < MAX_ALL_ROWS) {
+    const url = new URL(request.path, 'http://x');
+    url.searchParams.set('offset', String((page.offset || 0) + (page.limit || page.rows.length)));
+    const reply = await sendRequest({ ...request, path: `${url.pathname}${url.search}` }, context);
+    if (reply.failure) return reply;
+    if (!reply.response.ok) return { failure: `${reply.data.code || reply.response.status}: ${reply.data.error || 'page request failed'}`, exit: exitCodeFor(reply.response.status) };
+    page = reply.data;
+    rows.push(...(page.rows || []));
+  }
+  const { offset: _o, limit: _l, hasMore: _h, ...rest } = first;
+  return { data: { ...rest, rows: rows.slice(0, MAX_ALL_ROWS), returnedRows: Math.min(rows.length, MAX_ALL_ROWS),
+    complete: !page.hasMore && rows.length <= MAX_ALL_ROWS } };
+}
+
 function projectIdFromPath(path) {
   return (path.match(/^\/projects\/([^/]+)/) || [])[1] || '<project>';
 }
@@ -400,11 +425,19 @@ export async function run(argv, { env = process.env, stdout = process.stdout, st
   if (reply.failure) { stderr.write(`cairn: ${reply.failure}\n`); return reply.exit; }
   const { response } = reply;
   let { data } = reply;
+  if (response.ok && request.all) {
+    const all = await readAllPages(request, data, { env, token, fetchImpl, stderr, sleepImpl });
+    if (all.failure) { stderr.write(`cairn: ${all.failure}\n`); return all.exit; }
+    data = all.data;
+  }
   if (response.ok && request.brief) data = briefPlan(data, projectIdFromPath(request.path));
   if (response.ok && request.out) {
     try { data = saveFigure(data, request.out); } catch { stderr.write('cairn: could not write --out file\n'); return EXIT.ERROR; }
   }
   stdout.write(`${JSON.stringify(data, null, 2)}\n`);
+  if (response.ok && data && data.failure && data.failure.code) {
+    stderr.write(`cairn: run failed: ${data.failure.code}: ${data.failure.message || ''}\n`);
+  }
   if (!response.ok) stderr.write(`cairn: ${data.code || `HTTP ${response.status}`}: ${data.error || 'request failed'}\n`);
   return exitCodeFor(response.status);
 }

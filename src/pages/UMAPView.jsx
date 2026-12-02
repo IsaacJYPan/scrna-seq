@@ -19,6 +19,54 @@ export function orderedGroupTraces(traces) {
   return [...(traces || [])].sort((a, b) => String(a?.name ?? '').localeCompare(String(b?.name ?? ''), undefined, { numeric: true }));
 }
 
+const MUTED_POINT = '#cbd5e1';
+
+// One scatter for all groups, drawn in a fixed shuffled order. Drawing each
+// group as its own trace puts the last group on top, so with conditions or
+// samples (which overlap in the embedding) one of them hides the others.
+// A highlighted group is drawn last, in colour, over the rest in grey.
+export function interleavedScatter(groups, { colours, names, highlight = null, three = false, svg = false, size = 4, hoverStyle } = {}) {
+  const legend = groups.map((group, i) => ({ name: names[i], color: colours[i], count: group.x?.length || 0 }));
+  const points = [];
+  groups.forEach((group, g) => {
+    const n = group.x?.length || 0;
+    for (let i = 0; i < n; i += 1) points.push([g, i]);
+  });
+  // Deterministic Fisher-Yates (mulberry32), so a redraw never reshuffles.
+  let seed = 0x9e3779b9;
+  const random = () => {
+    seed = (seed + 0x6d2b79f5) | 0;
+    let t = Math.imul(seed ^ (seed >>> 15), 1 | seed);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+  for (let i = points.length - 1; i > 0; i -= 1) {
+    const j = Math.floor(random() * (i + 1));
+    [points[i], points[j]] = [points[j], points[i]];
+  }
+  const build = (subset, colourOf, name) => {
+    const trace = {
+      x: subset.map(([g, i]) => groups[g].x[i]),
+      y: subset.map(([g, i]) => groups[g].y[i]),
+      ...(three ? { z: subset.map(([g, i]) => groups[g].z[i]) } : {}),
+      text: subset.map(([g]) => names[g]),
+      mode: 'markers',
+      type: three ? 'scatter3d' : svg ? 'scatter' : 'scattergl',
+      name,
+      marker: { size, color: subset.map(([g]) => colourOf(g)), opacity: 1 },
+      hovertemplate: '<b>%{text}</b><extra></extra>',
+      ...(hoverStyle ? { hoverlabel: hoverStyle } : {}),
+    };
+    return trace;
+  };
+  if (highlight === null || highlight < 0 || highlight >= groups.length) {
+    return { legend, traces: points.length ? [build(points, (g) => colours[g], 'cells')] : [] };
+  }
+  const rest = points.filter(([g]) => g !== highlight);
+  const chosen = points.filter(([g]) => g === highlight);
+  return { legend, traces: [build(rest, () => MUTED_POINT, 'other cells'), build(chosen, () => colours[highlight], names[highlight])] };
+}
+
 
 export default function UMAPView({ callApi, datasetInfo, pcaProvId, clusterProvId, openProvenance, pipelineState, rSessionId, sessionReady, userEmail, objectId, currentWs, activeProjectSeed, theme, deploymentPolicy, liveUnavailable, liveReopening, setActiveTab }) {
 
@@ -229,55 +277,29 @@ export default function UMAPView({ callApi, datasetInfo, pcaProvId, clusterProvI
   const annotationsStr = JSON.stringify(currentWs?.annotations || {});
   const activeAnnotations = React.useMemo(() => JSON.parse(annotationsStr), [annotationsStr]);
 
-  const traces2D = React.useMemo(() => {
-    const dataObj = cachedDims[2];
+  // Clicking a group in the side list highlights it over the rest.
+  const [highlight, setHighlight] = useState(null);
+  useEffect(() => { setHighlight(null); }, [colorBy]);
+  const scatterFor = React.useCallback((dataObj, three) => {
     const groups = dataObj?.result?.trace_data ? orderedGroupTraces(dataObj.result.trace_data) : [];
-    const colours = clusterPalette(groups.length);
-    return groups.length
-      ? groups.map((trace, i) => {
-        const safeName = String(trace.name || '');
-        const originalId = safeName.replace('Cluster ', '');
-        const newName = activeAnnotations[originalId] || trace.name;
-        return {
-          x: trace.x,
-          y: trace.y,
-          mode: 'markers',
-          type: useSvg2D ? 'scatter' : 'scattergl',
-          name: newName,
-          marker: { size: 4, color: colours[i], opacity: 1 },
-          hovertemplate: '<b>%{fullData.name}</b><extra></extra>',
-          hoverlabel: getPlotHoverStyle(theme),
-        };
-      })
-      : [];
-  }, [cachedDims, activeAnnotations, useSvg2D, theme]);
-
-  const traces3D = React.useMemo(() => {
-    const dataObj = cachedDims[3];
-    const groups = dataObj?.result?.trace_data ? orderedGroupTraces(dataObj.result.trace_data) : [];
-    const colours = clusterPalette(groups.length);
-    return groups.length
-      ? groups.map((trace, i) => {
-        const safeName = String(trace.name || '');
-        const originalId = safeName.replace('Cluster ', '');
-        const newName = activeAnnotations[originalId] || trace.name;
-        return {
-          x: trace.x,
-          y: trace.y,
-          z: trace.z,
-          mode: 'markers',
-          type: 'scatter3d',
-          name: newName,
-          marker: { size: 3, color: colours[i], opacity: 1 },
-          hovertemplate: '<b>%{fullData.name}</b><extra></extra>',
-          hoverlabel: getPlotHoverStyle(theme),
-        };
-      })
-      : [];
-  }, [cachedDims, activeAnnotations, theme]);
+    const names = groups.map((trace) => {
+      const safeName = String(trace.name || '');
+      const originalId = safeName.replace('Cluster ', '');
+      return activeAnnotations[originalId] || trace.name;
+    });
+    return interleavedScatter(groups, {
+      colours: clusterPalette(groups.length), names, highlight, three, svg: useSvg2D,
+      size: three ? 3 : 4, hoverStyle: getPlotHoverStyle(theme),
+    });
+  }, [activeAnnotations, highlight, useSvg2D, theme]);
+  const scatter2D = React.useMemo(() => scatterFor(cachedDims[2], false), [cachedDims, scatterFor]);
+  const scatter3D = React.useMemo(() => scatterFor(cachedDims[3], true), [cachedDims, scatterFor]);
+  const traces2D = scatter2D.traces;
+  const traces3D = scatter3D.traces;
 
   // Traces corresponding to the actively viewed dimension
   const activeTraces = is2D ? traces2D : traces3D;
+  const activeLegend = is2D ? scatter2D.legend : scatter3D.legend;
   const displayedResult = cachedDims[nComponents]?.contextKey === contextKey ? cachedDims[nComponents] : null;
   const result = displayedResult;
   // The empty plot offers its own compute button; the header one would repeat it.
@@ -642,13 +664,21 @@ export default function UMAPView({ callApi, datasetInfo, pcaProvId, clusterProvI
                   </select>
                 </label>
               )}
+              <p className="mb-2 text-xs text-textMuted">Click a group to show it over the others.</p>
               <div role="region" aria-label="Cell group counts" tabIndex={0} className="space-y-1.5 overflow-y-auto flex-1 custom-scrollbar rounded focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary">
-                {activeTraces.map((trace, i) => (
-                  <div key={i} className="flex items-center gap-2 text-xs p-1.5 rounded hover:bg-white/5">
-                    <div className="w-3 h-3 rounded-full flex-shrink-0" style={{ backgroundColor: trace.marker?.color }}></div>
-                    <span className="text-text">{trace.name}</span>
-                    <span className="ml-auto text-textMuted font-mono">{trace.x?.length}</span>
-                  </div>
+                {activeLegend.map((group, i) => (
+                  <button
+                    key={i}
+                    type="button"
+                    aria-pressed={highlight === i}
+                    title={highlight === i ? 'Show all groups' : `Highlight ${group.name}`}
+                    onClick={() => setHighlight(current => (current === i ? null : i))}
+                    className={`flex w-full items-center gap-2 text-left text-xs p-1.5 rounded hover:bg-white/5 ${highlight === i ? 'bg-primary/10 ring-1 ring-primary' : ''} ${highlight !== null && highlight !== i ? 'opacity-50' : ''}`}
+                  >
+                    <span className="w-3 h-3 rounded-full flex-shrink-0" style={{ backgroundColor: group.color }}></span>
+                    <span className="text-text">{group.name}</span>
+                    <span className="ml-auto text-textMuted font-mono">{group.count}</span>
+                  </button>
                 ))}
               </div>
             </div>

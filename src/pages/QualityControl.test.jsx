@@ -144,6 +144,27 @@ describe('QualityControl', () => {
     expect(plot.data[0].hovertemplate).toBe('RNA counts: %{x:,.0f}<br>Mitochondrial RNA: %{y:.2f}%<extra></extra>');
   });
 
+  it('splits the QC violins by sample when the object has samples', async () => {
+    const callApi = vi.fn(async () => ({
+      percent_mt: [1, 2, 3, 12], nFeature_RNA: [300, 400, 500, 600], nCount_RNA: [900, 800, 700, 600],
+      sample_id: ['ctrl_2', 'ctrl_10', 'ctrl_2', 'ctrl_10'], n_cells: 4,
+    }));
+    render(<QualityControl {...baseProps({ callApi, theme: 'light' })} />);
+    await screen.findByTestId('plot-stub');
+    expect(plotSpy.mock.calls.at(-1)[0].data).toHaveLength(2);
+    fireEvent.click(await screen.findByLabelText('Split by sample (2)'));
+    const plot = plotSpy.mock.calls.at(-1)[0];
+    const violins = plot.data.filter(trace => trace.type === 'violin');
+    expect(violins.map(trace => trace.name)).toEqual(['ctrl_2', 'ctrl_10']);
+    expect(violins[0].y).toEqual([1, 3]);
+    expect(plot.layout.xaxis.ticktext).toEqual(['ctrl_2', 'ctrl_10']);
+    expect(plot.layout.shapes[0].x1).toBe(1.5);
+    // The default 5% cutoff removes one of ctrl_10's two cells.
+    expect(screen.getByRole('columnheader', { name: 'Sample' })).toBeInTheDocument();
+    const row = screen.getByRole('cell', { name: 'ctrl_10' }).closest('tr');
+    expect(row).toHaveTextContent('50%');
+  });
+
   it('keeps the QC summary compact and explains thresholds in user-facing terms', async () => {
     const callApi = vi.fn(async () => ({ percent_mt: [4.1], nFeature_RNA: [1500], nCount_RNA: [4700] }));
     render(<QualityControl {...baseProps({

@@ -20,7 +20,7 @@ vi.mock('../components/FigureSavePanel', () => ({
   default: () => null,
 }));
 
-import UMAPView from './UMAPView';
+import UMAPView, { interleavedScatter } from './UMAPView';
 
 function resultPayload() {
   return {
@@ -65,7 +65,7 @@ describe('UMAPView', () => {
     await screen.findByRole('button', { name: /Re-compute UMAP/i });
 
     const [trace] = plotRenderSpy.mock.calls.at(-1)[0];
-    expect(trace.hovertemplate).toBe('<b>%{fullData.name}</b><extra></extra>');
+    expect(trace.hovertemplate).toBe('<b>%{text}</b><extra></extra>');
     expect(trace.hovertemplate).not.toMatch(/%\{[xyz]\}/i);
     expect(trace.hoverlabel).toEqual({ theme: 'light' });
   });
@@ -245,9 +245,12 @@ describe('UMAPView', () => {
   it('preserves returned coordinates and uses equal axis units', async () => {
     render(<UMAPView {...baseProps()} />);
     await waitFor(() => expect(plotRenderSpy).toHaveBeenCalledWith(
-      [expect.objectContaining({ x: [1, 2], y: [3, 4] })],
+      [expect.objectContaining({ x: expect.any(Array), y: expect.any(Array) })],
       expect.objectContaining({ yaxis: expect.objectContaining({ scaleanchor: 'x', scaleratio: 1 }) }),
     ));
+    // Points may be drawn in a shuffled order, but each keeps its own (x, y).
+    const [trace] = plotRenderSpy.mock.calls.at(-1)[0];
+    expect(trace.x.map((x, i) => [x, trace.y[i]]).sort()).toEqual([[1, 3], [2, 4]]);
     expect(screen.getByText('Cell groups')).toBeInTheDocument();
   });
 
@@ -286,7 +289,7 @@ describe('UMAPView', () => {
     expect(screen.getByLabelText(/Number of Neighbors/)).toHaveValue(20);
     expect(screen.getByLabelText(/Minimum Distance/)).toHaveValue(0.25);
     expect(screen.queryByRole('button', { name: /View recorded analysis/ })).not.toBeInTheDocument();
-    expect(plotRenderSpy.mock.calls.flatMap(([data]) => data).some(trace => trace.x?.[0] === 1)).toBe(true);
+    expect(plotRenderSpy.mock.calls.flatMap(([data]) => data).some(trace => trace.x?.includes(1))).toBe(true);
     expect(screen.queryByText(/Showing a previous calculation/)).not.toBeInTheDocument();
   });
 
@@ -354,4 +357,33 @@ describe('orderedGroupTraces', () => {
     const names = orderedGroupTraces([{ name: 'Cluster 10' }, { name: 'Cluster 3' }, { name: 'Cluster 0' }, { name: 'Cluster 1' }]).map(t => t.name);
     expect(names).toEqual(['Cluster 0', 'Cluster 1', 'Cluster 3', 'Cluster 10']);
   });
+
+describe('interleavedScatter', () => {
+  const groups = [
+    { name: 'CTRL', x: Array.from({ length: 50 }, (_, i) => i), y: Array.from({ length: 50 }, () => 0) },
+    { name: 'STIM', x: Array.from({ length: 50 }, (_, i) => i), y: Array.from({ length: 50 }, () => 1) },
+  ];
+  const options = { colours: ['#111111', '#222222'], names: ['CTRL', 'STIM'] };
+
+  it('draws every group in one shuffled trace so no group sits wholly on top', () => {
+    const { traces, legend } = interleavedScatter(groups, options);
+    expect(traces).toHaveLength(1);
+    expect(legend).toEqual([{ name: 'CTRL', color: '#111111', count: 50 }, { name: 'STIM', color: '#222222', count: 50 }]);
+    const lastHalf = traces[0].text.slice(50);
+    expect(lastHalf).toContain('CTRL');
+    expect(lastHalf).toContain('STIM');
+    // Colours and hover names travel with their points, and the order is stable.
+    traces[0].text.forEach((name, i) => expect(traces[0].marker.color[i]).toBe(name === 'CTRL' ? '#111111' : '#222222'));
+    expect(interleavedScatter(groups, options).traces[0].x).toEqual(traces[0].x);
+  });
+
+  it('draws a highlighted group last, in colour, over the rest in grey', () => {
+    const { traces } = interleavedScatter(groups, { ...options, highlight: 0 });
+    expect(traces).toHaveLength(2);
+    expect(new Set(traces[0].marker.color)).toEqual(new Set(['#cbd5e1']));
+    expect(new Set(traces[1].text)).toEqual(new Set(['CTRL']));
+    expect(traces[1].x).toHaveLength(50);
+  });
+});
+
 });

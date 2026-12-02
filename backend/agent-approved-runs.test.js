@@ -308,22 +308,22 @@ describe.skipIf(!CONFIGURED)('budgets and concurrency', () => {
     expect(second.data).toMatchObject({ code: 'BUDGET_EXCEEDED', details: { budget: 'study-trials' } });
   });
 
-  it('does not count a trial the worker refused before the analysis started', async () => {
-    const ctx = await setup({ study: { maxTrials: 1 } });
+  it('does not count a failed run as a trial, but bounds failures per study', async () => {
+    const ctx = await setup({ study: { maxTrials: 2, maxOutstandingRuns: 1 } });
+    const fail = (runId, code) => db.query(
+      `UPDATE jobs SET status = 'failed', error_json = $2 WHERE id = (SELECT job_id FROM agent_runs WHERE id = $1)`,
+      [runId, JSON.stringify({ code, message: 'failed' })]);
     const first = await submit(ctx, (await plan(ctx)).data, 'run-req-0001');
     expect(first.status).toBe(201);
-    const fail = (code) => db.query(
-      `UPDATE jobs SET status = 'failed', error_json = $2 WHERE id = (SELECT job_id FROM agent_runs WHERE id = $1)`,
-      [first.data.run.id, JSON.stringify({ code, message: 'refused' })]);
-    await fail('WORKFLOW_RUNTIME_MISMATCH');
-    const retry = await submit(ctx, (await plan(ctx, { clusterResolution: 0.8 })).data, 'run-req-0002');
-    expect(retry.status).toBe(201);
-    // A failure of the analysis itself is a real trial.
-    await db.query(`UPDATE jobs SET status = 'failed', error_json = $2 WHERE id = (SELECT job_id FROM agent_runs WHERE id = $1)`,
-      [retry.data.run.id, JSON.stringify({ code: 'R_SEURAT_PIPELINE_FAILED', message: 'failed' })]);
+    await fail(first.data.run.id, 'WORKFLOW_RUNTIME_MISMATCH');
+    // An analysis failure has no result to select from either.
+    const second = await submit(ctx, (await plan(ctx, { clusterResolution: 0.8 })).data, 'run-req-0002');
+    expect(second.status).toBe(201);
+    await fail(second.data.run.id, 'R_SEURAT_PIPELINE_FAILED');
+    // Two failures in a two-trial study: no more attempts.
     const third = await submit(ctx, (await plan(ctx, { clusterResolution: 1.2 })).data, 'run-req-0003');
     expect(third.status).toBe(429);
-    expect(third.data).toMatchObject({ details: { budget: 'study-trials' } });
+    expect(third.data).toMatchObject({ details: { budget: 'study-failures' } });
   });
 
   it('applies delegation outstanding and compute budgets', async () => {
@@ -1003,7 +1003,7 @@ describe.skipIf(!CONFIGURED)('run figures and tables for people and reports', ()
     await db.query(
       `INSERT INTO job_artifacts (id, project_id, job_id, created_by_user_id, artifact_type, mime_type, storage_kind, storage_uri,
          checksum_sha256, size_bytes, status, metadata_json)
-       VALUES ('art_result1', $1, $2, $3, $4, $5, 'local_internal', $6, $7, $8, 'available', $9)`,
+       VALUES ('art_0123abcd', $1, $2, $3, $4, $5, 'local_internal', $6, $7, $8, 'available', $9)`,
       [ctx.project.id, job.job_id, ctx.sponsor.user.id, artifactType, mimeType, key, sha(body), Buffer.byteLength(body),
         JSON.stringify(metadata)]);
     return run;
@@ -1046,6 +1046,40 @@ describe.skipIf(!CONFIGURED)('run figures and tables for people and reports', ()
     expect(Buffer.from(await image.arrayBuffer()).equals(png)).toBe(true);
     const exported = await api(server, `${ctx.base}/agent-reports/${report.data.report.id}/export`, { token: ctx.sponsor.token });
     expect(JSON.stringify(exported.data)).toContain(`approved run ${run.id}`);
+  });
+
+  it('gives an agent the summary and named tables of a figure run, and puts a failure first', async () => {
+    const ctx = await setup();
+    const rows = Array.from({ length: 2500 }, (_, i) => [`s${i % 16}`, 'CTRL', `pop${i % 17}`, 'ISG15', i / 100]);
+    const bundle = JSON.stringify({ schema: 'cairn.standard-figure.v1', png: '', svg: '<svg/>', pdf: '',
+      tables: { expression: { columns: ['sample', 'condition', 'group', 'gene', 'mean_log_expression'], rows } } });
+    const run = await finishedRunWithArtifact(ctx, {
+      artifactType: 'exploration_summary', mimeType: 'application/vnd.cairn.figure+json', body: bundle,
+      metadata: { kind: 'standard_figure', summary: { recipe: 'study_expression', features: ['ISG15'], missingFeatures: ['NOPE'],
+        investigation: { populations: 'cell_type', tables: { expression: { rows: 2500, columns: ['sample'] } } } } },
+    });
+    // A figure run's result is its artifact; it saves no analysis object.
+    await db.query('UPDATE jobs SET result_analysis_object_id = NULL WHERE id = (SELECT job_id FROM agent_runs WHERE id = $1)', [run.id]);
+    const reader = await api(server, `${ctx.base}/agent-delegations`, {
+      method: 'POST', token: ctx.sponsor.token, body: { agentName: 'Reader', capabilities: [...ALL_CAPS, 'results.inspect'], disclosureProfile: 'labels' },
+    });
+    const token = reader.data.credential.token;
+    const inspected = await agent(ctx, `/runs/${run.id}/inspection`, {}, token);
+    expect(inspected.status, JSON.stringify(inspected.data)).toBe(200);
+    expect(inspected.data.summary).toMatchObject({ recipe: 'study_expression', missingFeatures: ['NOPE'] });
+    expect(inspected.data.artifacts[0]).toMatchObject({ tableAvailable: true, tables: [{ name: 'expression', rows: 2500 }] });
+    expect(inspected.data.readable.tables).toEqual([{ artifactId: 'art_0123abcd', type: 'exploration_summary', table: 'expression', rows: 2500 }]);
+    // Pages of up to 2000 rows, past the old 3000-row bundle ceiling.
+    const page = await agent(ctx, `/runs/${run.id}/artifacts/art_0123abcd?table=expression&offset=2000&limit=2000`, {}, token);
+    expect(page.status, JSON.stringify(page.data)).toBe(200);
+    expect(page.data).toMatchObject({ totalRows: 2500, hasMore: false });
+    expect(page.data.rows).toHaveLength(500);
+
+    await db.query(`UPDATE jobs SET status = 'failed', error_json = $2 WHERE id = (SELECT job_id FROM agent_runs WHERE id = $1)`,
+      [run.id, JSON.stringify({ code: 'EXPLORATION_TABLE_TOO_LARGE', message: 'x' })]);
+    const status = await agent(ctx, `/runs/${run.id}`);
+    expect(status.data).toMatchObject({ state: 'failed', failure: { code: 'EXPLORATION_TABLE_TOO_LARGE' } });
+    expect(status.data.next).toMatch(/does not use up a trial/);
   });
 
   it('pages, filters and sorts a run table for a person and for an agent', async () => {

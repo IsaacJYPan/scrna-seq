@@ -181,6 +181,20 @@ function RuntimeDriftNotice({ runtime }) {
   );
 }
 
+// Saved-result names usually carry their date already; add the time only when
+// two options would otherwise read the same.
+const NAME_HAS_DATE = /\d{4}-\d{2}-\d{2}|\d{1,2}\/\d{1,2}\/\d{2,4}|\b(Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]* \d{1,2}\b/;
+function savedResultBase(o) {
+  return `${o.name || 'Saved result'}${o.datasetName && !String(o.name || '').includes(o.datasetName) ? ` · ${o.datasetName}` : ''}${o.resolution != null && !String(o.name || '').includes(`resolution ${o.resolution}`) ? ` · resolution ${o.resolution}` : ''}`;
+}
+export function savedResultLabel(o, all = []) {
+  const base = savedResultBase(o);
+  const clashes = all.filter((other) => savedResultBase(other) === base).length > 1;
+  if (!o.createdAt) return base;
+  if (!clashes) return NAME_HAS_DATE.test(base) ? base : `${base} · ${new Date(o.createdAt).toLocaleDateString()}`;
+  return `${base} · ${new Date(o.createdAt).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' })}`;
+}
+
 export default function AgentWorkflows({ projectId, role, onChanged, onOpenResult, refreshToken = 0 }) {
   const api = window.electronAPI || NO_API;
   const mounted = useRef(true);
@@ -304,7 +318,7 @@ export default function AgentWorkflows({ projectId, role, onChanged, onOpenResul
   const composedJobTypes = composedFrom ? composedFrom.map((key) => releases.find((r) => r.key === key)?.jobType).filter(Boolean) : [];
   const sourceOwn = composedFrom ? ownResults.filter((o) => composedJobTypes.includes(o.jobType)
     && (!composedInput.requiresStage || ['cluster', 'umap'].includes(o.stopAfter))) : [];
-  const ownName = (o) => `${o.name || 'Saved result'}${o.datasetName ? ` · ${o.datasetName}` : ''}${o.resolution != null ? ` · resolution ${o.resolution}` : ''}${o.createdAt ? ` · ${new Date(o.createdAt).toLocaleString()}` : ''}`;
+  const ownName = (o) => savedResultLabel(o, sourceOwn);
   // Approved releases come first, ranked once per list of releases: approving or
   // revoking one in place must not move the row under the pointer.
   const idsKey = releases.map((r) => r.id).join(',');

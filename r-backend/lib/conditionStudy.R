@@ -149,14 +149,27 @@ condition_study_analysis <- function(input_obj, params, design = NULL, contrast_
     )))
     # 12 genes (the study limit) x 48 samples x up to ~85 populations.
     if (nrow(frame) > 50000L) stop("Expression table exceeds budget; request fewer genes")
-    tables$expression <- study_frame(frame)
+    tables$expression <- study_frame(frame, limit = 50000L)
+    # Genes in the order requested; numbered clusters in numeric order.
+    frame$gene <- factor(frame$gene, levels = features)
+    population_order <- unique(frame$group)
+    numeric_order <- suppressWarnings(as.numeric(population_order))
+    population_order <- population_order[order(is.na(numeric_order), numeric_order, population_order)]
+    frame$group <- factor(frame$group, levels = population_order)
     # Each point is one donor-population aggregate, not an independent cell.
-    p <- ggplot(frame, aes(x = condition, y = mean_log_expression, color = group)) +
-      geom_point(position = position_jitter(width = .12, height = 0, seed = 42), size = 1.4) +
-      facet_wrap(~gene, scales = "free_y", ncol = 4) +
-      theme_classic(11) +
-      theme(axis.text.x = element_text(angle = 45, hjust = 1)) +
-      labs(x = "Condition", y = "Mean log-normalized expression per donor", color = "Population")
+    # Populations run along the x-axis and conditions are two distinct colours
+    # (Okabe-Ito), so many populations never share one hard-to-read palette.
+    condition_colours <- c("#0072B2", "#D55E00", "#009E73", "#CC79A7", "#E69F00", "#56B4E9")
+    p <- ggplot(frame, aes(x = group, y = mean_log_expression, color = condition)) +
+      geom_point(
+        position = position_jitterdodge(jitter.width = .15, jitter.height = 0, dodge.width = .7, seed = 42),
+        size = 1.1, alpha = .85
+      ) +
+      facet_wrap(~gene, scales = "free_y", ncol = if (length(features) > 4L) 3L else 2L) +
+      scale_color_manual(values = rep_len(condition_colours, length(unique(frame$condition)))) +
+      theme_classic(9) +
+      theme(axis.text.x = element_text(angle = 60, hjust = 1, size = 6), legend.position = "top") +
+      labs(x = "Population", y = "Mean log-normalized expression per donor", color = "Condition")
   } else if (recipe %in% c("study_de", "study_pathways")) {
     contrast <- study_contrast_design(design, contrast_labels)
     design <- contrast$design
@@ -289,6 +302,7 @@ condition_study_analysis <- function(input_obj, params, design = NULL, contrast_
     species = params$species,
     groupMap = params$groupMap,
     populations = if (labelled) "cell_type" else "seurat_clusters",
+    missingFeatures = as.list(missing_features),
     pointRendering = if (recipe == "study_de") "all_tested_genes_raster_points_vector_axes" else "recipe_native",
     warnings = as.list(c(
       warnings,

@@ -184,7 +184,7 @@ describe('cairn MCP server', () => {
   it('rejects code, paths and oversized inspection pages before sending a request', async () => {
     const {calls,fetchImpl}=recordingFetch();const server=createMcpServer({env:ENV,fetchImpl});
     const args={projectId:'proj_1',runId:`run_${'a'.repeat(24)}`,artifactId:`art_${'b'.repeat(24)}`};
-    for(const extra of [{limit:501},{sort:'a;b'},{offset:10001},{path:'/private'},{code:'system(1)'},{format:'html'}])expect((await server.callTool('preview_artifact',{...args,...extra})).result.isError).toBe(true);
+    for(const extra of [{limit:2001},{sort:'a;b'},{offset:100001},{path:'/private'},{code:'system(1)'},{format:'html'}])expect((await server.callTool('preview_artifact',{...args,...extra})).result.isError).toBe(true);
     expect(calls).toHaveLength(0);
   });
 

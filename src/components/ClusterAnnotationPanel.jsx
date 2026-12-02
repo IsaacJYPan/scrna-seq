@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { CheckCircle2, Loader2, RefreshCw, Tags } from 'lucide-react';
 import { isTransientComputeBusy, publicErrorMessage } from '../publicError';
 
@@ -80,6 +80,9 @@ export default function ClusterAnnotationPanel({
   const [applying, setApplying] = useState(false);
   const [error, setError] = useState(null);
   const [applied, setApplied] = useState(null);
+  const [prefilledFrom, setPrefilledFrom] = useState(null);
+  const columnRef = useRef(columnName);
+  columnRef.current = columnName;
 
   const loadClusters = useCallback(async () => {
     // The app's own save holds R for the checkpoint; asking for clusters then
@@ -91,17 +94,22 @@ export default function ClusterAnnotationPanel({
       let data;
       // Other views on the page can briefly hold this user's shared R slot.
       for (let attempt = 0; attempt < 6; attempt += 1) {
-        data = await callApi(`/meta-values?column=${encodeURIComponent(SOURCE_COLUMN)}`, {}, { useCache: false });
+        // Ask for the labels already in the target column, so applied labels
+        // show again instead of an empty form.
+        const by = String(columnRef.current || '').trim();
+        const byQuery = COLUMN_NAME_PATTERN.test(by) ? `&by=${encodeURIComponent(by)}` : '';
+        data = await callApi(`/meta-values?column=${encodeURIComponent(SOURCE_COLUMN)}${byQuery}`, {}, { useCache: false });
         if (!isTransientComputeBusy(data?.error) || attempt === 5) break;
         await new Promise(resolve => window.setTimeout(resolve, 400 * (attempt + 1)));
       }
       if (data?.error) throw new Error(data.error);
       const values = (Array.isArray(data?.values) ? data.values : [])
         .filter(row => row && row.value !== undefined && row.value !== null)
-        .map(row => ({ value: String(row.value), count: Number(row.count) || 0 }))
+        .map(row => ({ value: String(row.value), count: Number(row.count) || 0, label: typeof row.label === 'string' ? row.label : '' }))
         .sort((a, b) => clusterSortKey(a.value) - clusterSortKey(b.value) || a.value.localeCompare(b.value));
       setClusters(values);
-      setLabels(current => Object.fromEntries(values.map(row => [row.value, current[row.value] || ''])));
+      setLabels(current => Object.fromEntries(values.map(row => [row.value, current[row.value] || row.label || ''])));
+      setPrefilledFrom(values.some(row => row.label) && typeof data?.by === 'string' ? data.by : null);
       if (data?.truncated) setError('This object has more clusters than can be labeled here. Use the Inspect step to map them.');
     } catch (loadError) {
       setError(clusterLoadErrorMessage(loadError));
@@ -175,6 +183,11 @@ export default function ClusterAnnotationPanel({
           : <p className="text-sm text-textMuted">No clusters found. Run clustering, then refresh.</p>
       ) : (
         <div className="space-y-4">
+          {prefilledFrom && (
+            <p className="text-xs text-textMuted" role="status">
+              Labels already in <code className="font-mono">{prefilledFrom}</code> are filled in. Edit them and apply again to update the column.
+            </p>
+          )}
           {/* On phones each cluster stacks into a row with a full-width label
               field; a horizontally scrolling table hid the only editable column. */}
           <div className="overflow-x-auto rounded-lg border border-border">
@@ -212,7 +225,7 @@ export default function ClusterAnnotationPanel({
 
           <div className="grid gap-4 md:grid-cols-2">
             <label className="text-sm text-text">
-              New column name
+              Column name
               <input
                 type="text"
                 className="input mt-1 block w-full font-mono"

@@ -84,10 +84,14 @@ choose the profile with that in mind.
 is generated from it and lists every release with its design parameters and
 selectable metrics. A release digest covers its handler files, parameter schema,
 resources, inputs, outputs and selectable metrics, plus the trust manifest: the
-hash of every production source file under `backend/`, `r-backend/`, `shared/`,
-`cli/` and `trusted-methods/methods/`, the lockfiles and Dockerfiles, and the
-pinned runtime image. When any of those bytes change, every release gets a new
-id, the old ones are marked superseded, and they must be approved again. The first release,
+hash of every file the job worker loads (followed through `require()` from
+`worker.js`, so a new helper is covered without being listed), every R file
+under `r-backend/`, `shared/`, `trusted-methods/methods/`, `server.js`, the
+lockfiles and Dockerfiles, and the pinned runtime image. When any of those
+bytes change, every release gets a new id, the old ones are marked superseded,
+and they must be approved again. Code that cannot change what a run computes,
+such as the HTTP routes, the agent CLI and the approval screens, is outside the
+manifest, so editing it leaves approvals and studies valid. The first release,
 `seurat-qc-cluster` v1, runs the existing `seurat.pipeline.v1` job on an
 uploaded 10x HDF5 dataset.
 
@@ -576,9 +580,10 @@ Errors use `{ error, code, retry, correlationId }`; `retry` is `never`,
 `after-delay`, `after-review`, `after-operator-restart`, or `same-request-id`.
 `same-request-id` means: repeat the same call; for a `POST`, reuse its `requestId`.
 `WORKFLOW_SOURCE_CHANGED` (503) means the server was updated while running;
-stop and ask your sponsor to have it restarted. A run the worker refused before
-the analysis started (`WORKFLOW_RUNTIME_MISMATCH`, `WORKFLOW_SOURCE_CHANGED`,
-`WORKFLOW_RUNTIME_UNAVAILABLE`) does not use up one of the study's trials.
+stop and ask your sponsor to have it restarted. A failed run has no result, so
+it does not use up one of the study's trials; it is still charged the CPU it
+used. A study allows at most as many failed runs as it has trials
+(`BUDGET_EXCEEDED` with budget `study-failures`).
 
 | Operation | Route | Capability |
 | --- | --- | --- |
@@ -597,7 +602,7 @@ the analysis started (`WORKFLOW_RUNTIME_MISMATCH`, `WORKFLOW_SOURCE_CHANGED`,
 | Submit a plan | `POST …/runs` with `{ planId, planDigest, requestId }` | `workflow.executeApproved` |
 | Run receipt and result summary | `GET …/runs/:runId`, `GET …/runs/:runId/results` | `results.read` |
 | Diagnostics of a finished run (cluster sizes, QC before/after, PCA variance), its inspectable artifacts, and follow-on steps | `GET …/runs/:runId/inspection` | `results.inspect`, `labels` profile |
-| One table page (up to 500 rows, optionally `sort=avg_log2FC` or `sort=p_val_adj:asc`) or figure (PNG/SVG/PDF) of a finished run | `GET …/runs/:runId/artifacts/:artifactId?offset=&limit=&table=&group=&sort=&format=` | `results.inspect`, `labels` profile |
+| One table page (up to 2000 rows; the CLI's `--all` follows every page, optionally `sort=avg_log2FC` or `sort=p_val_adj:asc`) or figure (PNG/SVG/PDF) of a finished run | `GET …/runs/:runId/artifacts/:artifactId?offset=&limit=&table=&group=&sort=&format=` | `results.inspect`, `labels` profile |
 | Cancel own run | `POST …/runs/:runId/cancel` | `run.cancelOwn` |
 | Sponsor's open sandboxes, or one with this agent's runs | `GET …/sandboxes[/:sandboxId]` | `development.executeCandidate` |
 | Run an R script in a sandbox | `POST …/sandboxes/:sandboxId/runs` | `development.executeCandidate` |
@@ -671,7 +676,8 @@ node cli/cairn.mjs reports write --project proj_example rep_example --key result
 ```
 
 Other commands: `workflows list`, `studies list|show`, `plans show`,
-`runs list [--mine]`, `runs status`, `runs cancel`, `notebook show`,
+`runs list [--mine]`, `runs status` (state, `failure` and the next step
+first), `runs cancel`, `notebook show`,
 `reports list|show|create`. `plans create|show --brief` prints only the plan
 id, digest and choices with the `runs submit` command to run next.
 
@@ -690,6 +696,11 @@ id, digest and choices with the `runs submit` command to run next.
    and expression recipes group cells by the `cell_type` labels a person
    applied (unlabeled cells keep their cluster number), or by clusters when the
    study fixes a `groupMap`; the run summary's `populations` says which.
+   A figure run's `summary` is its figure artifact's summary, including
+   `missingFeatures` (requested genes absent from the data). Named tables in a
+   figure bundle are listed in `readable.tables` with their `table` name and
+   row count; read them with `runs artifact … --table <name>`, and add `--all`
+   to fetch every page.
 3. Marker tables and figures come from those follow-on releases
    (`seurat-markers`, `standard-figures` with recipes such as `figure_umap`,
    `figure_qc`, `figure_dot`). They run on a clustering a person accepted, in a

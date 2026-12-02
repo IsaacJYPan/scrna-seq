@@ -59,9 +59,13 @@ encode_study_figure <- function(p, recipe, obj, features = character(), summary 
     c("png", "svg", "pdf")
   )
   on.exit(unlink(files), add = TRUE)
+  # An expression panel grows a row of facets for every three genes.
+  height <- if (identical(recipe, "study_expression") && length(features) > 4L) {
+    min(11, 1.5 + 2.4 * ceiling(length(features) / 3))
+  } else 5.5
   for (format in names(files)) ggsave(
     files[[format]], p,
-    width = 8, height = 5.5, dpi = 300, bg = "white", device = format, limitsize = TRUE
+    width = 8, height = height, dpi = 300, bg = "white", device = format, limitsize = TRUE
   )
   if (any(file.info(files)$size > 4 * 1024^2)) stop("Figure exceeds the preview/export budget.")
   list(figureBundle = c(

@@ -349,15 +349,23 @@ export function ComparisonForm({
           <option value="donor">Independent donors</option>
         </select>
       </div>
-      <label className="flex items-center gap-2 text-sm">
-        <input
-          type="checkbox"
-          checked={contrast.paired}
-          disabled={contrast.unitOfReplication !== 'donor'}
-          onChange={(event) => setContrast({ ...contrast, paired: event.target.checked })}
-        />
-        Paired by donor
-      </label>
+      <div className="text-sm">
+        <label className={`flex items-center gap-2 ${contrast.unitOfReplication !== 'donor' ? 'text-textMuted' : ''}`}>
+          <input
+            type="checkbox"
+            checked={contrast.paired}
+            disabled={contrast.unitOfReplication !== 'donor'}
+            aria-describedby="study-paired-help"
+            onChange={(event) => setContrast({ ...contrast, paired: event.target.checked })}
+          />
+          Paired by donor
+        </label>
+        <p id="study-paired-help" className="mt-1 text-xs text-textMuted">
+          {contrast.unitOfReplication === 'donor'
+            ? 'Tick when each donor gave a sample in every condition; the model then compares conditions within each donor.'
+            : 'Pairing compares conditions within each donor, so it needs Independent donors as the replication unit.'}
+        </p>
+      </div>
       <p className="sm:col-span-2 rounded border border-border bg-background p-2 text-xs text-textMuted">
         Model: <code>{contrast.paired ? '~ donor + condition' : '~ condition'}</code>. Batch values
         are retained as metadata but are not included in this model.

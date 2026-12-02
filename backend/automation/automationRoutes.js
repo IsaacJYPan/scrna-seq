@@ -315,9 +315,14 @@ function automationRoutes({
     const { run, replayed } = await admission.submitRun(actor, req.body);
     return { __status: replayed ? 200 : 201, body: { schema: 'cairn.automation.run.v1', replayed, run } };
   }));
-  router.get('/projects/:projectId/runs/:runId', route('results.read', async (req, actor) => ({
-    schema: 'cairn.automation.run.v1', run: await admission.getRunForAgent(actor, req.params.runId),
-  })));
+  router.get('/projects/:projectId/runs/:runId', route('results.read', async (req, actor) => {
+    const run = await admission.getRunForAgent(actor, req.params.runId);
+    // The state and any failure first, so a caller does not dig through the record.
+    return {
+      schema: 'cairn.automation.run.v1', state: run.state, ...(run.failure ? { failure: run.failure } : {}),
+      next: RUN_NEXT_STEP[run.state] || null, run,
+    };
+  }));
   router.get('/projects/:projectId/runs/:runId/results', route('results.read', async (req, actor) => ({
     schema: 'cairn.automation.run-results.v1', ...(await admission.resultsForAgent(actor, req.params.runId)),
   })));
@@ -504,5 +509,14 @@ function agentCredentialGuard({ hasSessionCookie }) {
     return next();
   };
 }
+
+const RUN_NEXT_STEP = Object.freeze({
+  queued: 'Wait, then check `runs status` again.',
+  running: 'Wait, then check `runs status` again.',
+  candidate_ready: 'Read the result with `runs inspect`.',
+  failed: 'Read `failure`. A failed run does not use up a trial; change the plan and submit again.',
+  canceled: 'The run was canceled and has no result.',
+  quarantined: 'The run finished without a usable result.',
+});
 
 module.exports = { automationRoutes, agentCredentialGuard, followOnsForRun, API_VERSION };

@@ -4,6 +4,7 @@ import { Layers, AlertTriangle, CheckCircle2, RefreshCw, GitMerge, FileText } fr
 import { useTabParams } from '../hooks/useTabParams';
 import { usePipelineStep } from '../hooks/usePipelineStep';
 import { publicErrorMessage } from '../publicError';
+import IntegrationJobPanel from '../components/IntegrationJobPanel';
 
 const METHOD_INFO = {
   harmony: {
@@ -32,7 +33,16 @@ const METHOD_INFO = {
   },
 };
 
-export default function BatchIntegration({
+// Live integration runs inside the shared R session, where a long run cannot
+// be stopped; where the installation turns that off, integrate as a job.
+export default function BatchIntegration(props) {
+  if (props.deploymentPolicy && props.deploymentPolicy.legacyLiveMutationToolsEnabled !== true) {
+    return <IntegrationJobPanel {...props} />;
+  }
+  return <LiveBatchIntegration {...props} />;
+}
+
+function LiveBatchIntegration({
   callApi, datasetInfo, pipelineState, normProvId, integrateProvId: _integrateProvId,
   openProvenance, rSessionId, sessionReady, userEmail, objectId, activeProjectSeed
 }) {
