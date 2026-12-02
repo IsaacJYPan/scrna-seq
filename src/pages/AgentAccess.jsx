@@ -360,7 +360,7 @@ function AgentAccessProject({ currentWs, userId, projectId, refreshAnalysisObjec
                     </div>
                     <p className="text-textMuted">Sponsor: {d.sponsor.displayName}{Number(d.sponsor.userId) === Number(userId) ? ' (you)' : ''}{d.agent.clientLabel ? ` · Client: ${d.agent.clientLabel}` : ''}</p>
                     <p className="text-textMuted">Capabilities: {d.capabilities.join(', ')} · Visibility: {d.disclosureProfile}</p>
-                    <p className="text-textMuted">Limits: {d.policy.maxOpenProposals} open proposals · {d.policy.maxRequestsPerMinute} requests/min · {d.capabilities.includes('workflow.executeApproved') ? `${d.policy.maxOutstandingRuns ?? 0} active runs, ${d.usage ? `${cpuUsed(d.usage.reservedCpuSeconds)} of ` : ''}${Math.round((d.policy.maxReservedCpuSeconds ?? 0) / 360) / 10} CPU-hours ${d.usage ? 'used' : 'budget'}` : 'no runs'} · own code never</p>
+                    <p className="text-textMuted">Limits: {d.policy.maxOpenProposals} open proposal{d.policy.maxOpenProposals === 1 ? '' : 's'} · {d.policy.maxRequestsPerMinute} requests/min · {d.capabilities.includes('workflow.executeApproved') ? `${d.policy.maxOutstandingRuns ?? 0} active run${(d.policy.maxOutstandingRuns ?? 0) === 1 ? '' : 's'}, ${d.usage ? `${cpuUsed(d.usage.reservedCpuSeconds)} of ` : ''}${Math.round((d.policy.maxReservedCpuSeconds ?? 0) / 360) / 10} CPU-hours ${d.usage ? 'used' : 'budget'}` : 'no runs'} · own code never</p>
                     <p className="text-textMuted">Expires {formatDate(d.expiresAt)}{d.revokedAt ? ` · Revoked ${formatDate(d.revokedAt)} (${d.revocationReason})` : ''}</p>
                   </div>
                   {d.status === 'active' && (

@@ -171,7 +171,15 @@ async function verifyJobTrust(db, job, callR, slurm) {
     throw Object.assign(new Error('Approved workflow source changed before execution.'), {
       code: 'WORKFLOW_SOURCE_CHANGED'
     });
-  assertRuntime(plan.trust?.runtime, configuredRuntime(job.executionTarget || 'local'));
+  const runnerPinned = plan.trust?.runtimeSource?.kind === 'runner';
+  if (runnerPinned) {
+    // The plan pinned the runtime its owner's computer reported; the job must
+    // run on that same computer, which is attested again below.
+    if (!job.runnerId || job.runnerId !== plan.trust.runtimeSource.runnerId)
+      throw Object.assign(new Error('This run was planned for a different computer.'), { code: 'WORKFLOW_RUNTIME_MISMATCH' });
+  } else {
+    assertRuntime(plan.trust?.runtime, configuredRuntime(job.executionTarget || 'local'));
+  }
   if (plan.design) await require('./design').verifyDesign(db, plan);
   for (const input of plan.inputs?.samples || []) {
     const { rows } = await db.query('SELECT sha256 FROM datasets WHERE id=$1 AND project_id=$2', [
@@ -198,25 +206,44 @@ async function verifyJobTrust(db, job, callR, slurm) {
       code: 'WORKFLOW_RUNTIME_UNAVAILABLE'
     });
   assertRuntime(plan.trust.runtime, response.body);
-  // Root build/demo/HPC scripts are pinned by the release but are not shipped
-  // in the service image. HPC verifies its staged runner independently.
-  const serviceRoots = new Set([
-    'plumber.R',
-    'run.R',
-    'expert-runner.R',
-    'private-kernel-init.R',
-    'generate-demo-template.R'
-  ]);
-  const expected = plan.trust.source.filter(
+  assertServiceSource(plan.trust.source, response.body);
+}
+// The R files the R service actually loads must match the approved source.
+// Root build/demo/HPC scripts are pinned by the release but are not shipped
+// in the service image. HPC verifies its staged runner independently.
+const SERVICE_ROOTS = new Set(['plumber.R', 'run.R', 'expert-runner.R', 'private-kernel-init.R', 'generate-demo-template.R']);
+function assertServiceSource(approvedSource, attested) {
+  const expected = (approvedSource || []).filter(
     f =>
       (f.path.startsWith('r-backend/lib/') && f.path.endsWith('.R')) ||
-      serviceRoots.has(f.path.replace(/^r-backend\//, ''))
+      SERVICE_ROOTS.has(f.path.replace(/^r-backend\//, ''))
   );
-  const actual = new Map((response.body.source || []).map(f => [f.path, f.sha256]));
+  const actual = new Map(((attested && attested.source) || []).map(f => [f.path, f.sha256]));
   if (expected.some(f => actual.get(f.path) !== f.sha256))
     throw Object.assign(new Error('R service code differs from the approved source manifest.'), {
       code: 'WORKFLOW_SOURCE_CHANGED'
     });
+}
+// The runtime a connected computer reports, checked as a plan pin: a valid
+// identity, and the approved R analysis code. A computer running an older or
+// edited copy of the analysis code is refused before anything is planned.
+function runnerRuntimePin(release, attestation) {
+  let runtime;
+  try {
+    runtime = runtimeIdentity(attestation.manifest);
+  } catch {
+    throw Object.assign(new Error('The connected computer reported an R installation that cannot be pinned. Ask its owner to update the runner.'), {
+      code: 'WORKFLOW_RUNTIME_REQUIRED'
+    });
+  }
+  try {
+    assertServiceSource(release.definition.trust.source, attestation.manifest);
+  } catch {
+    throw Object.assign(new Error('The connected computer runs a different version of the analysis code than this server approved. Ask its owner to update the runner.'), {
+      code: 'WORKFLOW_SOURCE_CHANGED'
+    });
+  }
+  return { runtime, runtimeSource: { kind: 'runner', runnerId: attestation.runnerId } };
 }
 // Whether the running R matches the pinned runtime, for the person approving
 // releases. Approvals are made against the pin; if R has changed since (a
@@ -254,4 +281,7 @@ async function runtimeDriftStatus(readRuntime, { pinned = configuredRuntime } = 
   };
 }
 
-module.exports = { trustManifest, configuredRuntime, runtimeIdentity, assertRuntime, verifyJobTrust, isAgentJob, runtimeDriftStatus };
+module.exports = {
+  trustManifest, configuredRuntime, runtimeIdentity, assertRuntime, assertServiceSource,
+  runnerRuntimePin, verifyJobTrust, isAgentJob, runtimeDriftStatus,
+};

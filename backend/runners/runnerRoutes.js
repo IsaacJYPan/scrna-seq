@@ -1,5 +1,7 @@
 'use strict';
 
+const crypto = require('crypto');
+
 const express = require('express');
 const fs = require('fs');
 const storage = require('../storage');
@@ -34,16 +36,19 @@ function createWindowLimiter({ limit, windowMs }) {
 // needs the runner's bearer token.
 function runnerApiRoutes({ store, localProvider }) {
   const router = express.Router();
-  const pairLimiter = createWindowLimiter({ limit: 30, windowMs: 60 * 1000 });
+  // Starting a pairing is rare; polling runs every few seconds while a person
+  // enters the code, and several computers in one lab can share an address.
+  const pairStartLimiter = createWindowLimiter({ limit: 20, windowMs: 60 * 1000 });
+  const pairPollLimiter = createWindowLimiter({ limit: 120, windowMs: 60 * 1000 });
 
-  router.post('/pair/start', pairLimiter, express.json({ limit: '4kb' }), async (req, res) => {
+  router.post('/pair/start', pairStartLimiter, express.json({ limit: '4kb' }), async (req, res) => {
     try {
       const body = req.body || {};
       res.status(201).json(await store.startPairing({ name: body.name, platform: body.platform }));
     } catch (error) { sendError(res, error); }
   });
 
-  router.post('/pair/poll', pairLimiter, express.json({ limit: '4kb' }), async (req, res) => {
+  router.post('/pair/poll', pairPollLimiter, express.json({ limit: '4kb' }), async (req, res) => {
     try {
       res.set('Cache-Control', 'no-store');
       res.json(await store.pollPairing(req.body && req.body.deviceCode));
@@ -111,10 +116,95 @@ function runnerApiRoutes({ store, localProvider }) {
     } catch (error) { return sendError(res, error); }
   });
 
+  // A result file R wrote on the runner (a marker table, a figure), copied to
+  // the server so people and agents can read it while the runner is offline.
+  // Accepted only for the exact key of an open upload task the server created.
+  router.put('/files/upload', async (req, res) => {
+    let partial = null;
+    try {
+      const task = await store.getOpenUploadTask(req.runner.id, String(req.query.taskId || ''));
+      if (!task || task.key !== String(req.query.key || '')) {
+        return res.status(404).json({ error: 'No upload was requested for that file.', code: 'UPLOAD_NOT_REQUESTED' });
+      }
+      const maxBytes = Number(task.maxBytes) || 0;
+      const declared = Number(req.headers['content-length']);
+      if (!Number.isFinite(declared) || declared <= 0 || declared > maxBytes) {
+        return res.status(413).json({ error: 'File exceeds the upload limit.', code: 'UPLOAD_TOO_LARGE' });
+      }
+      const destination = localProvider.prepareWrite(task.key);
+      partial = `${destination}.upload-${crypto.randomBytes(8).toString('hex')}`;
+      const out = fs.createWriteStream(partial, { flags: 'wx', mode: 0o600 });
+      let received = 0;
+      await new Promise((resolve, reject) => {
+        req.on('data', (chunk) => {
+          received += chunk.length;
+          if (received > maxBytes) { req.destroy(); reject(Object.assign(new Error('File exceeds the upload limit.'), { code: 'UPLOAD_TOO_LARGE', status: 413 })); }
+        });
+        req.on('error', reject);
+        out.on('error', reject);
+        out.on('finish', resolve);
+        req.pipe(out);
+      });
+      if (received !== declared) throw Object.assign(new Error('The upload was incomplete.'), { code: 'UPLOAD_INCOMPLETE', status: 400 });
+      await localProvider.putFileFromPath(partial, task.key).catch((error) => {
+        if (error && error.code === 'STORAGE_OBJECT_EXISTS') return null;
+        throw error;
+      });
+      return res.status(204).end();
+    } catch (error) {
+      return sendError(res, error);
+    } finally {
+      if (partial) fs.promises.unlink(partial).catch(() => {});
+    }
+  });
+
   return router;
 }
 
 // Signed-in user's view of their runners.
+const ROOT = require('path').resolve(__dirname, '..', '..');
+let archivePromise = null;
+function runnerArchive() {
+  if (!archivePromise) {
+    archivePromise = buildRunnerArchive().catch((error) => { archivePromise = null; throw error; });
+  }
+  return archivePromise;
+}
+
+async function buildRunnerArchive() {
+  const path = require('path');
+  const os = require('os');
+  const { execFile } = require('child_process');
+  const staging = await fs.promises.mkdtemp(path.join(os.tmpdir(), 'cairn-runner-'));
+  const top = path.join(staging, 'cairn-runner');
+  await fs.promises.mkdir(path.join(top, 'r-backend'), { recursive: true });
+  await fs.promises.copyFile(path.join(ROOT, 'runner', 'cairn-runner.cjs'), path.join(top, 'cairn-runner.cjs'));
+  await fs.promises.cp(path.join(ROOT, 'r-backend'), path.join(top, 'r-backend'), {
+    recursive: true,
+    filter: (source) => {
+      const name = path.basename(source);
+      return name !== 'tests' && !name.startsWith('Dockerfile') && !name.startsWith('.');
+    },
+  });
+  await fs.promises.writeFile(path.join(top, 'README.txt'), [
+    'Cairn runner',
+    '',
+    'Runs your Cairn analyses on this computer. Needs Node.js 20 or later and',
+    'R with the Seurat packages (see r-backend/install-r-packages.sh).',
+    '',
+    '  node cairn-runner.cjs pair --server <app address>   connect this computer',
+    '  node cairn-runner.cjs start                          run analyses (leave it running)',
+    '  node cairn-runner.cjs status | unpair',
+    '',
+  ].join('\n'));
+  const archive = path.join(staging, 'cairn-runner.tar.gz');
+  await new Promise((resolve, reject) => {
+    execFile('tar', ['-czf', archive, '-C', staging, 'cairn-runner'], { timeout: 120000 },
+      (error) => (error ? reject(error) : resolve()));
+  });
+  return archive;
+}
+
 function runnerAccountRoutes({ store, computeMode }) {
   const router = express.Router();
   router.use(express.json({ limit: '4kb' }));
@@ -130,6 +220,20 @@ function runnerAccountRoutes({ store, computeMode }) {
       const body = req.body || {};
       res.status(201).json({ runner: await store.approvePairing(req.user.id, body.code, { name: body.name }) });
     } catch (error) { sendError(res, error); }
+  });
+
+  // The runner for a user's own computer: the runner script and the R service
+  // files it starts, as one archive (cairn-runner/). Built once per server
+  // start from this server's own files, so the runner's R code matches the
+  // release the server approves.
+  router.get('/download', async (req, res) => {
+    try {
+      const archive = await runnerArchive();
+      res.setHeader('Cache-Control', 'private, no-store');
+      res.download(archive, 'cairn-runner.tar.gz');
+    } catch {
+      sendError(res, Object.assign(new Error('The runner download is unavailable on this server.'), { code: 'RUNNER_DOWNLOAD_UNAVAILABLE', status: 503 }));
+    }
   });
 
   router.put('/default', async (req, res) => {

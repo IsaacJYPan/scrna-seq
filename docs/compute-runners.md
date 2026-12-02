@@ -28,14 +28,22 @@ Browser ──HTTPS──> App server (auth, projects, metadata, job queue)
 - Files uploaded through the app (for example a 10x `.h5`) are copied to the
   runner the first time an analysis needs them. Checkpoints written by R stay on
   the runner.
+- Result files of runner jobs (tables, summaries, plots up to 64 MB) are copied
+  back to the server when the job records them, so previews, downloads and
+  agents can read them while the runner is offline. If a copy fails, the server
+  retries while the runner is online. Reading a result that has not been copied
+  yet while its runner is offline returns `503 RESULT_FILE_UNAVAILABLE`.
 
 ## Connecting a computer
 
-1. On the computer that will run analyses, with R and the Seurat packages
-   installed:
+1. On the computer that will run analyses, with Node.js 20+, R and the Seurat
+   packages installed, download the runner from the **Compute** page
+   (`/api/runners/download`, a `cairn-runner.tar.gz` holding the runner
+   script and its `r-backend`), unpack it and, in the `cairn-runner`
+   folder, run:
 
    ```sh
-   node runner/cairn-runner.cjs pair --server https://your-app.example
+   node cairn-runner.cjs pair --server https://your-app.example
    ```
 
    It prints an 8-character code and a link.
@@ -44,7 +52,7 @@ Browser ──HTTPS──> App server (auth, projects, metadata, job queue)
 3. Start the runner and leave it running:
 
    ```sh
-   node runner/cairn-runner.cjs start
+   node cairn-runner.cjs start
    ```
 
    It starts R on a free local port and shows **Online** on the Compute page
@@ -72,6 +80,49 @@ Options and environment:
 | `runner` | The server does not start R. Users must connect a runner; until they do, analysis requests return `409 RUNNER_REQUIRED`. Use this for free or very small hosting. |
 | `server` | The original deployment: all R runs on the app server and runners are disabled. |
 
+In `runner` mode the server needs no R at all: `R_API_TOKEN` and the R
+runtime settings can be left unset, and the configuration summary printed at
+startup reports `"computeMode":"runner","rRuntimeMode":"none"`.
+
+The header of the app shows where the signed-in user's analyses run (the
+connected computer's name, or **No computer connected**) and links to the
+Compute page.
+
+## Agent runs on a runner
+
+Approved workflows normally run against an R runtime the operator pins with
+`CAIRN_WORKFLOW_RUNTIME_FILE`. A runner is the user's own computer, so its
+runtime is pinned per plan instead:
+
+1. When an agent creates a plan, the server asks the sponsor's default runner
+   for its R identity (`/runtime/workflow-trust`; the runner starts R with
+   `CAIRN_RUNTIME_LOCAL_INSTALL=1`, so the identity is a digest of its R
+   installation and packages) and checks that its analysis R code matches the
+   approved release. A runner running edited or outdated analysis code is
+   refused (`WORKFLOW_SOURCE_CHANGED`).
+2. The plan records that runtime and the runner's id. The job is created on that
+   runner, even if the sponsor later picks another default.
+3. Before the job runs, the worker checks that it is on the planned runner and
+   that the runner still reports the same runtime and code
+   (`WORKFLOW_RUNTIME_MISMATCH` otherwise; make a new plan after installing or
+   upgrading packages).
+
+With no runner connected in `runner` mode, planning returns `RUNNER_REQUIRED`;
+an offline runner returns `RUNNER_OFFLINE`. Agents see the runner as the `local`
+target in `list_targets`.
+
+### Approved methods on a runner
+
+Approved methods and workflow steps (for example differential expression) run
+in a fresh `Rscript` process on the runner (`sandbox.run`), not in its
+long-running R service. The runner gives the process a private copy of the
+input checkpoint and a private temporary folder, and no API token. Only the
+declared outputs are accepted; the server checks their names and total size
+(200 MB), copies each back and verifies it. The run is recorded with resource
+policy `runner-sandbox-policy.v1` and the runner's attested runtime digest.
+This is process isolation on the user's own computer, not the container
+sandbox the server uses.
+
 ## Security model
 
 - Pairing uses a device code: the runner never sees the user's password, and the
@@ -90,17 +141,27 @@ Options and environment:
 With `CAIRN_COMPUTE_MODE=runner` the app server only serves the web app,
 the API and PostgreSQL, so it fits free tiers:
 
-- **One VM:** an Oracle Cloud Always Free ARM VM running the app and PostgreSQL
-  (see "Free-tier ARM64 deployment candidate" in `deployment.md`).
+- **One small VM (recommended):** a Google Cloud `e2-micro` in an Always Free
+  region (us-west1, us-central1 or us-east1) with a 30 GB standard disk, running
+  the app and PostgreSQL. Publish it with a Cloudflare Tunnel (`cloudflared`),
+  which gives HTTPS on your domain without opening a port or paying for a
+  static IP. Add 1–2 GB of swap; the app and PostgreSQL fit in the 1 GB of RAM
+  when R runs on runners.
+- **One ARM VM:** an Oracle Cloud Always Free ARM VM, when capacity is
+  available (see "Free-tier ARM64 deployment candidate" in `deployment.md`).
 - **Managed services:** a free web service (e.g. Render or Fly.io) for the app
   plus a free PostgreSQL (e.g. Neon or Supabase). Uploaded inputs need durable
   storage; an S3-compatible bucket such as Cloudflare R2 (free egress) is the
   intended target.
 
+On shutdown (`SIGTERM`) the server ends runner long-polls and idle keep-alive
+connections at once and lets in-flight requests finish, so a restart takes a few
+seconds rather than waiting out open connections.
+
 ## Current limitations
 
-- Expert R sessions and Slurm submission are not offered on runners yet; they
-  still require server-side R.
+- Free-form expert R scripts, private inputs and Slurm submission are not
+  offered on runners yet; they still require server-side R.
 - Downloading R-written checkpoints from the app while they live on a runner is
   not supported yet.
 - Large uploads still pass through the app server's storage before they reach

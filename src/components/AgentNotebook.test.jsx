@@ -102,8 +102,11 @@ describe('AgentNotebook', () => {
 
   it('says so when no agent has done anything yet', async () => {
     const api = { getAgentNotebook: vi.fn(async () => ({ ...notebook, cells: [], hiddenSandboxRuns: 0 })) };
-    render(<AgentNotebook projectId="proj_1" api={api} />);
+    const onOpenTab = vi.fn();
+    render(<AgentNotebook projectId="proj_1" api={api} onOpenTab={onOpenTab} />);
     expect(await screen.findByText('No agent work yet')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Set up an agent in Agent access' }));
+    expect(onOpenTab).toHaveBeenCalledWith('agents');
   });
 });
 

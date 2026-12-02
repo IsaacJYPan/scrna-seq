@@ -3,7 +3,7 @@
 const { contract, compileStep, transaction, digest, identifier, authorize, lockExecutionAccess, createWorkflowRuntime } = require('./workflowRuntime');
 const { validateWorkflowOutput } = require('./workflowOutputs');
 const storage = require('./storage');
-const { EXPERT_R_RESOURCE_POLICY_VERSION } = require('./expertR');
+const { WORKFLOW_SANDBOX_POLICY_VERSIONS } = require('./expertR');
 const { assertEnvironmentMatches, readEnvironmentArtifact } = require('./rEnvironment');
 
 function claimLost() { return Object.assign(new Error('The workflow run no longer owns this workspace.'), { code: 'CLAIM_LOST' }); }
@@ -49,7 +49,7 @@ async function runWorkflowJob(db, ctx, workerId, claimToken, provider) {
     environmentArtifact = { id: identifier('art'), checksumSha256: result.environmentArtifact.checksumSha256, sizeBytes: result.environmentArtifact.sizeBytes };
   }
   if (!result.saved || result.scriptSha256 !== digest(compiled.script) || result.checkpointChecksumSha256 !== checkpoint.checksumSha256
-      || result.profileId !== instance.package_json.runtime.profileId || result.resourcePolicyVersion !== EXPERT_R_RESOURCE_POLICY_VERSION
+      || result.profileId !== instance.package_json.runtime.profileId || !WORKFLOW_SANDBOX_POLICY_VERSIONS.includes(result.resourcePolicyVersion)
       || !/^sha256:[a-f0-9]{64}$/.test(result.sandboxImageDigest || '') || !Array.isArray(files)
       || files.length !== Object.keys(compiled.outputs).length) throw new Error('Invalid workflow sandbox response.');
   if (files.reduce((total, file) => total + file.sizeBytes, 0) > 200 * 1024 * 1024) throw new Error('Workflow outputs exceed the run storage limit.');

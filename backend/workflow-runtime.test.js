@@ -162,6 +162,9 @@ describe.skipIf(!configured)('workflow runtime', () => {
   it('atomically retains exact compiled source privately after terminal parameter redaction',async()=>{
     instance=await runtime.run(user.id,project.id,instance.id,{requestId:crypto.randomUUID(),stepId:'qc'});
     const jobId=instance.state.active.id;const source=compileStep(instance.package,instance.state).script;
+    // Outputs go to the run's own output folder, not a container path, so the
+    // same script runs on Slurm and on compute runners.
+    expect(source).toContain('file.path(output_dir, spec$name)');expect(source).not.toContain('/work/output');
     const worker=createJobWorker({db,storageProvider:provider,allowedJobTypes:['expert.r.v1'],runExpertSandbox:fakeSandbox,logger:{info(){},warn(){},error(){}}});
     expect((await worker.runOnce()).status).toBe('completed');
     const retained=(await db.query('SELECT * FROM execution_source_versions WHERE job_id=$1',[jobId])).rows[0];

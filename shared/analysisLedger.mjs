@@ -106,7 +106,8 @@ function strList(value, field, { min = 0, max = LIMITS.list, itemMax = LIMITS.sh
 // `sandboxRunId` / `runId` are optional here; the backend requires and
 // verifies one of them. The local harness uses paths relative to the run.
 const SANDBOX_RUN_ID = /^sbr_[0-9a-f]{24}$/;
-const RUN_ID = /^run_[0-9a-f]{24}$/;
+// An agent's workflow run (run_) or a completed run a person made in the project (job_).
+const RUN_ID = /^(run|job)_[0-9a-f]{24}$/;
 const FILE = /^[A-Za-z0-9][A-Za-z0-9._/-]{0,239}$/;
 
 export function normalizeEvidence(value, field = 'evidence') {
@@ -122,7 +123,7 @@ export function normalizeEvidence(value, field = 'evidence') {
       out.sandboxRunId = ref.sandboxRunId;
     }
     if (ref.runId !== undefined) {
-      if (!RUN_ID.test(String(ref.runId))) fail(`${where}.runId is not a run id.`, `${where}.runId`);
+      if (!RUN_ID.test(String(ref.runId))) fail(`${where}.runId is not a run id (run_… or job_…).`, `${where}.runId`);
       out.runId = ref.runId;
     }
     if (out.sandboxRunId && out.runId) fail(`${where} names both a sandbox run and a workflow run; give one.`, where);
@@ -647,5 +648,5 @@ export const LEDGER_PROTOCOL = Object.freeze([
   'After the first global clustering, re-cluster each major compartment the tissue has on its own (for example immune, lymphoid, myeloid, stromal, endothelial, neural, epithelial or tumor) and annotate the subtypes; global clusters hide them.',
   'Check each finding in every sample and record whether it holds in all, most, or one.',
   `Cite numbers from tables with a locator of the form "${LOCATOR_GRAMMAR}" and the value as written in the file; the ledger checks the value against the file and refuses a mismatch.`,
-  'Before writing the report, read get_ledger_audit and close every blocking gap. In the report, cite findings as [F:<id>], labels as [A:<id>] and interpretations as [N:<id>] so each claim links to its evidence.',
+  'Before writing the report, read get_ledger_audit and close every blocking gap. In the report, cite findings as [F:<id>], labels as [A:<id>], interpretations as [N:<id>], issues as [I:<id>], decisions as [D:<id>], checks as [C:<id>] and predictions as [P:<id>] so each claim links to its evidence.',
 ]);

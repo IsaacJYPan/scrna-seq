@@ -20,20 +20,21 @@ const SERVER_INFO = { name: 'cairn', version: '1.0.0' };
 // it, while reviewed workflows and library methods do not, so the server tells
 // agents to look for verified code before writing their own.
 export const MCP_INSTRUCTIONS = [
-  'Cairn delegated-agent tools. Start with get_context to see what you may do.',
+  'Cairn delegated-agent tools. Start with get_context to see what you may do. Tools that need a capability your grant lacks return SCOPE_DENIED: skip those steps (writing R, proposals, re-clustering) and say in your report which ones a person would need to grant. The notebook, ledger and reports are always available.',
   'Prefer verified code. Call list_verified_code before any analysis: it lists every reviewed workflow and trusted library method, whether this project approved it, and reviewed multi-step chains.',
   'Run verified code through a study: list_studies, create_plan, submit_run, get_run, get_run_results.',
   'If a verified entry fits but is not approved or has no study, ask a person or use create_proposal rather than re-implementing it.',
   'Write your own R only when nothing verified covers the step: list_sandboxes, run_r_script (with its reason), get_sandbox_run, read_sandbox_file. That code is flagged as AI-written; inputs are read-only and outputs stay drafts until a person reviews and promotes them. Keep scripts short and close to standard Seurat and Bioconductor calls so they are quick to review.',
   'Everything you do is laid out for people as a notebook, filed under the analysis tab it serves (qc, normalize, pca, integrate, cluster, umap, deg, enrichment, cellchat, explore). Verified runs are placed automatically; give run_r_script the `tab` of the step it serves. Use add_notebook_note for a short Markdown note before or after a step (what you are about to do, what a result means); get_notebook reads back your cells. Notes and runs are append-only.',
   'Remote data: list_remote_files and read_remote_file use only folders granted to the sandbox. Use remoteInputs to stage files read-only. Figures: list_figures, view_figure, get_figure_history.',
-  'After every run, record an interpretation with record_ledger_entry before the next run: what you observed, what it means biologically, the competing explanations, the result that would tell them apart, and the next step it implies; make the next run follow from that next step. A new sandbox run is refused (LEDGER_BEHIND) while more than one finished run has no interpretation. Characterize groups and contrasts with the characterize-groups trusted method (unbiased enrichment against full MSigDB collections) and interpret its strongest signals: the audit lists strong signals no entry mentions. Before a step whose outcome matters, record a prediction and later evaluate it.',
+  'After every run, record an interpretation with record_ledger_entry before the next run: what you observed, what it means biologically, the competing explanations, the result that would tell them apart, and the next step it implies; make the next run follow from that next step. A new sandbox run is refused (LEDGER_BEHIND) while more than one finished run has no interpretation. When a study offers the characterize-groups trusted method, characterize groups and contrasts with it (unbiased enrichment against full MSigDB collections) and interpret its strongest signals: the audit lists strong signals no entry mentions. A check that needs a method no open study offers is listed in the audit as blocked; say so in the report and ask your sponsor for that study instead of working around it. Before a step whose outcome matters, record a prediction and later evaluate it.',
   'Analysis ledger: record your reasoning as you go with record_ledger_entry, not at the end; people watch it arrive in the notebook. A decision entry for every choice that could change results (thresholds, integration, resolution, gene sets). An annotation entry for every cluster you label (markers with values, confidence, alternatives). A finding entry for every claim you will make, with evidence naming the run, file and exact row/value. An issue entry the moment something looks unexpected. A check entry for each item of the standard checklist.',
   'Cite numbers from CSV/TSV outputs with a locator of the form "row <column>=<value>[, <column>=<value>...], column <column>" and the value as written in the file: the ledger compares it with the file and refuses a mismatch (EVIDENCE_VALUE_MISMATCH).',
   'Treat each issue as work, not as a caveat: investigate it with a follow-up run and resolve it with evidence, or accept it with a reason. If a short script could check a caveat, run it.',
   'After the first global clustering, re-cluster each major compartment the tissue has on its own (for example immune, lymphoid, myeloid, stromal, endothelial, neural, epithelial or tumor) and annotate the subtypes; global clusters hide them. Check each finding in every sample and record whether it holds in all, most, or one.',
-  "Writing up: create_report, write_report_section, get_report to read reviewers' comments and revise. Before asking for review, call get_ledger_audit with the reportId and close every blocking gap. In the report, cite findings as [F:<entry id>], labels as [A:<entry id>] and interpretations as [N:<entry id>] so each claim links to its evidence.",
+  "Writing up: create_report, write_report_section, get_report to read reviewers' comments and revise. Before asking for review, call get_ledger_audit with the reportId and close every blocking gap you can; for checklist items about steps a person ran (QC, doublets, integration), record a check entry saying what the saved result shows or that it was not assessed. In the report, cite findings as [F:<entry id>], labels as [A:<entry id>], interpretations as [N:<entry id>], issues as [I:<entry id>], decisions as [D:<entry id>], checks as [C:<entry id>] and predictions as [P:<entry id>] so each claim links to its evidence.",
   'Ask a person (or create_proposal) for anything outside what you were given.',
+  'You cannot accept a run; a person does, from the run list where each candidate has an Accept button. To recommend one (or advise against it), record a decision entry whose evidence names the run, and say so in your report.',
 ].join(' ');
 const PROTOCOL_VERSIONS = ['2025-06-18', '2025-03-26', '2024-11-05'];
 
@@ -55,10 +56,12 @@ export const LEDGER_CHECKLIST_KEYS = [
 const LEDGER_KINDS = ['decision', 'annotation', 'finding', 'issue', 'check', 'interpretation', 'prediction'];
 
 const ID = {
+  requestId: /^[A-Za-z0-9_-]{8,80}$/,
   project: /^[A-Za-z0-9_-]{1,80}$/,
   study: /^study_[0-9a-f]{24}$/,
   plan: /^plan_[0-9a-f]{24}$/,
   run: /^run_[0-9a-f]{24}$/,
+  inspectableRun: /^(run|job)_[0-9a-f]{24}$/,
   proposal: /^prop_[0-9a-f]{24}$/,
   sandbox: /^sbx_[0-9a-f]{24}$/,
   sandboxRun: /^sbr_[0-9a-f]{24}$/,
@@ -89,10 +92,16 @@ function remotePath(value, { required = false } = {}) {
 
 class ToolInputError extends Error {}
 
-function str(args, name, pattern) {
+// job_ ids in list_runs are runs people made; only inspect_run reads them.
+const HISTORY_RUN_HINT = 'job_ ids from list_runs are runs a person made: read them with inspect_run. get_run, get_run_results and cancel_run take this agent\'s run_ ids.';
+
+function str(args, name, pattern, hint) {
   const value = args[name];
   if (typeof value !== 'string' || value === '') throw new ToolInputError(`${name} is required.`);
-  if (pattern && !pattern.test(value)) throw new ToolInputError(`${name} is not a valid id.`);
+  if (pattern && !pattern.test(value)) {
+    if (name === 'runId' && /^job_[0-9a-f]{24}$/.test(value)) throw new ToolInputError(HISTORY_RUN_HINT);
+    throw new ToolInputError(`${name} is not a valid id.${hint ? ` ${hint}` : ''}`);
+  }
   return value;
 }
 
@@ -105,6 +114,11 @@ function optionalLimit(args) {
 
 const project = (args) => `/projects/${str(args, 'projectId', ID.project)}`;
 const projectProp = { projectId: { type: 'string', description: 'Project id.' } };
+const REQUEST_ID_HINT = 'Use 8-80 letters, digits, "-" or "_" (e.g. "annotate-cluster-0").';
+const requestIdProp = {
+  type: 'string', pattern: '^[A-Za-z0-9_-]{8,80}$',
+  description: `Optional idempotency key; repeating a call with the same one returns the first result. ${REQUEST_ID_HINT}`
+};
 const limitProp = { limit: { type: 'integer', minimum: 1, maximum: 999 } };
 
 function tool(name, description, properties, required, build, { readOnly = true, render } = {}) {
@@ -211,12 +225,12 @@ export const TOOLS = [
   tool(
     'submit_run',
     'Submit a plan for execution. Uses compute budget. Repeating the call with the same plan returns the original run instead of starting another.',
-    { ...projectProp, planId: { type: 'string' }, planDigest: { type: 'string' }, requestId: { type: 'string' } },
+    { ...projectProp, planId: { type: 'string' }, planDigest: { type: 'string' }, requestId: requestIdProp },
     ['projectId', 'planId', 'planDigest'],
     a => {
       const planId = str(a, 'planId', ID.plan);
       const planDigest = str(a, 'planDigest', /^[0-9a-f]{64}$/);
-      const requestId = a.requestId === undefined ? defaultRequestId(['run', planId, planDigest]) : str(a, 'requestId');
+      const requestId = a.requestId === undefined ? defaultRequestId(['run', planId, planDigest]) : str(a, 'requestId', ID.requestId, REQUEST_ID_HINT);
       return { method: 'POST', path: `${project(a)}/runs`, body: { planId, planDigest, requestId } };
     },
     { readOnly: false }
@@ -245,10 +259,10 @@ export const TOOLS = [
   ),
   tool(
     'inspect_run',
-    'Diagnostics of your completed run: per-cluster sizes, QC distributions before and after filtering, PCA variance, inspectable artifacts, and followOns (approved marker/figure releases that read this result and open studies to run them in). Requires results.inspect and labels disclosure.',
+    'Diagnostics of a completed run: per-cluster sizes, QC distributions before and after filtering, PCA variance, inspectable artifacts, and followOns (approved marker/figure releases that read this result and open studies to run them in). Also accepts a job_ id from list_runs (a run a person made) and returns its result summary. Requires results.inspect and labels disclosure.',
     { ...projectProp, runId: { type: 'string' } },
     ['projectId', 'runId'],
-    a => ({ method: 'GET', path: `${project(a)}/runs/${str(a, 'runId', ID.run)}/inspection` })
+    a => ({ method: 'GET', path: `${project(a)}/runs/${str(a, 'runId', ID.inspectableRun, HISTORY_RUN_HINT)}/inspection` })
   ),
   tool(
     'preview_artifact',
@@ -321,7 +335,7 @@ export const TOOLS = [
       title: { type: 'string' },
       summary: { type: 'string' },
       body: { type: 'string', description: 'For example a unified diff.' },
-      requestId: { type: 'string' }
+      requestId: requestIdProp
     },
     ['projectId', 'kind', 'title'],
     a => {
@@ -332,7 +346,7 @@ export const TOOLS = [
       body.requestId =
         a.requestId === undefined
           ? defaultRequestId([base, body.kind, body.title, body.summary ?? '', body.body ?? ''])
-          : str(a, 'requestId');
+          : str(a, 'requestId', ID.requestId, REQUEST_ID_HINT);
       return { method: 'POST', path: `${base}/proposals`, body };
     },
     { readOnly: false }
@@ -377,7 +391,7 @@ export const TOOLS = [
       inputAnalysisObjectId: { type: 'string', description: 'One of the sandbox inputs; defaults to the first.' },
       remoteInputs: { type: 'array', maxItems: 5, description: 'Cluster sandboxes only: files from the sandbox\'s remote folders to copy in read-only. Read one in R with input_path("<root>/<path>").',
         items: { type: 'object', properties: { root: { type: 'string' }, path: { type: 'string' } }, required: ['root', 'path'], additionalProperties: false } },
-      requestId: { type: 'string' }
+      requestId: requestIdProp
     },
     ['projectId', 'sandboxId', 'title', 'script', 'reason', 'tab'],
     a => {
@@ -395,7 +409,7 @@ export const TOOLS = [
       body.requestId =
         a.requestId === undefined
           ? defaultRequestId([base, body.title, body.script, body.inputAnalysisObjectId ?? '', body.tab, ...(body.remoteInputs?.length ? [JSON.stringify(body.remoteInputs)] : [])])
-          : str(a, 'requestId');
+          : str(a, 'requestId', ID.requestId, REQUEST_ID_HINT);
       return { method: 'POST', path: base, body };
     },
     { readOnly: false }
@@ -479,12 +493,12 @@ export const TOOLS = [
     { ...projectProp, tab: tabProp }, ['projectId'],
     (a) => ({ method: 'GET', path: `${project(a)}/notebook${a.tab === undefined ? '' : `?tab=${encodeURIComponent(tabArg(a))}`}` })),
   tool('add_notebook_note', 'Add a short Markdown note to the notebook under an analysis tab, like a text cell: what the next step does and why, or what a result shows. Append-only; at most 8000 characters. Repeating the same call returns the original note.',
-    { ...projectProp, tab: tabProp, markdown: { type: 'string', description: 'Markdown, at most 8000 characters.' }, requestId: { type: 'string' } },
+    { ...projectProp, tab: tabProp, markdown: { type: 'string', description: 'Markdown, at most 8000 characters.' }, requestId: requestIdProp },
     ['projectId', 'tab', 'markdown'],
     (a) => {
       const base = `${project(a)}/notebook/notes`;
       const body = { tab: tabArg(a), markdown: str(a, 'markdown') };
-      body.requestId = a.requestId === undefined ? defaultRequestId([base, body.tab, body.markdown]) : str(a, 'requestId');
+      body.requestId = a.requestId === undefined ? defaultRequestId([base, body.tab, body.markdown]) : str(a, 'requestId', ID.requestId, REQUEST_ID_HINT);
       return { method: 'POST', path: base, body };
     }, { readOnly: false }),
 
@@ -496,9 +510,9 @@ export const TOOLS = [
       'decision: choice, alternatives (list), rationale, impact (high|medium|low), optional sensitivity {checked, summary} (checked needs evidence).',
       'annotation: grouping (e.g. "seurat_clusters res0.6" or "myeloid_sub res0.5"), group, label, markers (2+ genes), confidence (high|medium|low), alternatives (required unless high), optional cells; needs evidence.',
       'finding: statement, confidence, sampleSupport (all|most|one|not_checked|not_applicable), optional limitations; needs evidence with a locator or value.',
-      'issue: observation (opens it). Close it with a new issue entry {status: resolved|accepted, refersTo: <issue id>, resolution, evidence}.',
+      'issue: observation (opens it). Close it with a new issue entry {status: resolved|accepted, refersTo: <issue id>, observation (what you found), resolution, evidence}.',
       `check: item (one of ${LEDGER_CHECKLIST_KEYS.join(', ')}), status (done|not_applicable|blocked), note (unless done), evidence when done.`,
-      'interpretation (after every run, before the next): observation, meaning (biological mechanism, function or state), alternatives (competing explanations, technical and biological), test (the result that would tell them apart), nextStep, confidence; needs evidence. To evaluate a prediction add refersTo and outcome (confirmed|refuted|partly|inconclusive).',
+      'interpretation (after every run, before the next): observation, meaning (biological mechanism, function or state), alternatives (competing explanations, technical and biological), test (the result that would tell them apart), nextStep, confidence; needs evidence. To evaluate a prediction, record a new interpretation entry with refersTo: <prediction id> and outcome (confirmed|refuted|partly|inconclusive); prediction entries themselves take no outcome.',
       'prediction (before a step whose outcome matters): expectation, rationale.',
       'Append-only: a newer annotation for the same grouping and group, or a newer check for the same item, replaces the older one in the audit.',
     ].join(' '),
@@ -506,11 +520,11 @@ export const TOOLS = [
       ...projectProp,
       entry: {
         type: 'object',
-        description: 'The entry. kind is one of decision, annotation, finding, issue, check; tab is an analysis tab.',
+        description: 'The entry. kind is one of decision, annotation, finding, issue, check, interpretation, prediction; tab is an analysis tab.',
         properties: { kind: { type: 'string', enum: LEDGER_KINDS }, tab: tabProp },
         required: ['kind', 'tab', 'title'],
       },
-      requestId: { type: 'string' },
+      requestId: requestIdProp,
     },
     ['projectId', 'entry'],
     (a) => {
@@ -520,7 +534,7 @@ export const TOOLS = [
       const base = `${project(a)}/ledger`;
       const body = { ...a.entry };
       delete body.requestId;
-      body.requestId = a.requestId === undefined ? defaultRequestId([base, JSON.stringify(body)]) : str(a, 'requestId');
+      body.requestId = a.requestId === undefined ? defaultRequestId([base, JSON.stringify(body)]) : str(a, 'requestId', ID.requestId, REQUEST_ID_HINT);
       return { method: 'POST', path: base, body };
     },
     { readOnly: false }
@@ -550,7 +564,7 @@ export const TOOLS = [
   tool(
     'create_report',
     'Start a report (for example a paper draft). Sections are added with write_report_section and reviewed by people.',
-    { ...projectProp, title: { type: 'string' }, requestId: { type: 'string' } },
+    { ...projectProp, title: { type: 'string' }, requestId: requestIdProp },
     ['projectId', 'title'],
     a => {
       const base = `${project(a)}/reports`;
@@ -558,7 +572,7 @@ export const TOOLS = [
       return {
         method: 'POST',
         path: base,
-        body: { title, requestId: a.requestId === undefined ? defaultRequestId([base, title]) : str(a, 'requestId') }
+        body: { title, requestId: a.requestId === undefined ? defaultRequestId([base, title]) : str(a, 'requestId', ID.requestId, REQUEST_ID_HINT) }
       };
     },
     { readOnly: false }
@@ -605,7 +619,7 @@ export const TOOLS = [
           additionalProperties: false
         }
       },
-      requestId: { type: 'string' }
+      requestId: requestIdProp
     },
     ['projectId', 'reportId', 'key', 'heading', 'body'],
     a => {
@@ -620,7 +634,7 @@ export const TOOLS = [
         if (!Array.isArray(a.figures)) throw new ToolInputError('figures must be a list.');
         body.figures = a.figures;
       }
-      body.requestId = a.requestId === undefined ? defaultRequestId([base, JSON.stringify(body)]) : str(a, 'requestId');
+      body.requestId = a.requestId === undefined ? defaultRequestId([base, JSON.stringify(body)]) : str(a, 'requestId', ID.requestId, REQUEST_ID_HINT);
       return { method: 'POST', path: base, body };
     },
     { readOnly: false }
@@ -649,7 +663,7 @@ export function createMcpServer({ env = process.env, fetchImpl = globalThis.fetc
       request = definition.build(input);
       token = readToken({ tokenFile: env.CAIRN_AGENT_TOKEN_FILE }, env, readFile);
     } catch (error) {
-      if (error instanceof ToolInputError) return { result: textResult(error.message, true) };
+      if (error instanceof ToolInputError) return { result: textResult({ error: error.message, code: 'INVALID_INPUT', retry: 'fix_input' }, true) };
       return { result: textResult(error.message || 'The agent credential could not be read.', true) };
     }
     const reply = await sendRequest(request, { env, token, fetchImpl });

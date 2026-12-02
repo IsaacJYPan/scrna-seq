@@ -104,7 +104,7 @@ async function pair(args) {
   const start = await api({ server }, 'POST', '/pair/start', { body: { name, platform: `${os.platform()}-${os.arch()}` } });
   if (!start.ok) fail(`Could not start pairing (HTTP ${start.status}).`);
   const { deviceCode, userCode, intervalSeconds } = await start.json();
-  log('To connect this computer, sign in to Cairn and open Settings → Compute.');
+  log('To connect this computer, sign in to Cairn and open Compute (the chip icon in the sidebar).');
   log(`Enter this code: ${userCode}`);
   log(`Or open: ${server}/?pair=${encodeURIComponent(userCode)}`);
   for (;;) {
@@ -328,6 +328,7 @@ function startR(config, rBackend) {
       });
     },
     port: () => port,
+    rBackend,
     stop() {
       stopping = true;
       if (child) child.kill();
@@ -378,6 +379,129 @@ function relayToR(config, rPort, payload) {
   });
 }
 
+// Sends a result file R wrote here to the server, which asked for it by task
+// (small artifacts such as marker tables and figures; checkpoints stay here).
+async function uploadFile(config, taskId, payload) {
+  const { target, stat } = statFile(payload.key);
+  const maxBytes = Number(payload.maxBytes) || 0;
+  if (stat.size <= 0 || stat.size > maxBytes) throw storageError('UPLOAD_TOO_LARGE', 'File exceeds the upload limit.');
+  const route = `/files/upload?taskId=${encodeURIComponent(taskId)}&key=${encodeURIComponent(payload.key)}`;
+  const response = await fetch(`${config.server}/api/runner/v1${route}`, {
+    method: 'PUT',
+    headers: {
+      Authorization: `Bearer ${config.runnerToken}`,
+      'X-Runner-Agent-Version': AGENT_VERSION,
+      'Content-Type': 'application/octet-stream',
+      'Content-Length': String(stat.size),
+    },
+    body: fs.createReadStream(target),
+    duplex: 'half',
+    signal: AbortSignal.timeout(30 * 60 * 1000),
+  });
+  if (!response.ok) throw storageError('UPLOAD_FAILED', `The server refused the file (HTTP ${response.status}).`);
+  return inspectFile(payload.key);
+}
+
+// Runs one approved method or workflow step in a fresh R process, separate
+// from the long-running analysis R. The script comes from the app's reviewed
+// method library (the server checks its digest before sending it); it reads a
+// private copy of the checkpoint and may write only its declared outputs, which
+// are then filed in this computer's storage for the server to collect.
+const SANDBOX_MAX_OUTPUT_BYTES = 200 * 1024 * 1024;
+const SANDBOX_MAX_RUNTIME_MS = 6 * 60 * 60 * 1000;
+
+// The same R environment as the analysis R (so the same packages load), with
+// a private temp folder and without the analysis R's API token.
+function sandboxEnv(workDir) {
+  const env = {};
+  for (const name of ['PATH', 'Path', 'PATHEXT', 'SystemRoot', 'SYSTEMROOT', 'WINDIR', 'COMSPEC',
+    'HOME', 'USERPROFILE', 'APPDATA', 'LOCALAPPDATA', 'R_HOME', 'R_USER', 'R_LIBS', 'R_LIBS_USER', 'R_LIBS_SITE',
+    'LANG', 'LC_ALL', 'LC_CTYPE', 'TZ']) {
+    if (process.env[name] !== undefined) env[name] = process.env[name];
+  }
+  const tmp = path.join(workDir, 'tmp');
+  Object.assign(env, { TMPDIR: tmp, TEMP: tmp, TMP: tmp, CAIRN_RUNTIME_LOCAL_INSTALL: '1' });
+  return env;
+}
+
+function runRscript(args, { cwd, env, timeoutMs }) {
+  return new Promise((resolve) => {
+    let output = '';
+    const keep = (chunk) => { output = (output + chunk.toString()).slice(-16000); };
+    const child = spawn(rscriptPath(), args, { cwd, env, stdio: ['ignore', 'pipe', 'pipe'] });
+    const timer = setTimeout(() => child.kill('SIGKILL'), timeoutMs);
+    child.stdout.on('data', keep);
+    child.stderr.on('data', keep);
+    child.on('error', (error) => { clearTimeout(timer); resolve({ code: -1, output: `${output}\n${error.message}`, timedOut: false }); });
+    child.on('exit', (code, signal) => { clearTimeout(timer); resolve({ code, output, timedOut: signal === 'SIGKILL' }); });
+  });
+}
+
+function scriptFailureExplanation(output) {
+  if (/there is no package called|package .* is not available/i.test(output)) return 'A package this method needs is not installed on this computer.';
+  if (/could not find function|object .* not found/i.test(output)) return 'The R script referenced an object or function that is not available.';
+  return 'The R script stopped with an error. Check input names, columns, and function arguments.';
+}
+
+async function runSandbox(rBackend, payload) {
+  const outputs = payload.workflowOutputs && typeof payload.workflowOutputs === 'object' ? Object.values(payload.workflowOutputs) : [];
+  const names = outputs.map((output) => String(output && output.name || ''));
+  if (typeof payload.script !== 'string' || !payload.script || names.length < 1 || names.length > 8
+      || names.some((name) => !/^[a-z][a-z0-9-]{1,39}\.(rds|json|png)$/.test(name))) {
+    throw storageError('SANDBOX_REQUEST_INVALID', 'The method request is malformed.');
+  }
+  const checkpoint = statFile(payload.checkpointStorageKey);
+  if (checkpoint.stat.size !== Number(payload.checkpointSizeBytes)) throw storageError('STORAGE_SIZE_MISMATCH', 'The checkpoint on this computer does not match its record.');
+  resolveKey(payload.outputStorageKey, { create: true });
+  const workDir = fs.mkdtempSync(path.join(os.tmpdir(), 'cairn-method-'));
+  try {
+    for (const dir of ['input', 'input/files', 'output', 'tmp']) fs.mkdirSync(path.join(workDir, dir), { recursive: true });
+    const staged = path.join(workDir, 'input', 'checkpoint.rds');
+    fs.copyFileSync(checkpoint.target, staged);
+    const copied = (await inspectPath(staged)).checksumSha256;
+    if (copied !== String(payload.checkpointChecksumSha256 || '').toLowerCase()) {
+      throw storageError('STORAGE_CHECKSUM_MISMATCH', 'The checkpoint on this computer does not match its record.');
+    }
+    fs.writeFileSync(path.join(workDir, 'input', 'analysis.R'), payload.script);
+    fs.writeFileSync(path.join(workDir, 'input', 'input-manifest.json'), '[]');
+    const timeoutMs = Math.min(Math.max(Number(payload.timeoutMs) || 0, 60000), SANDBOX_MAX_RUNTIME_MS);
+    const run = await runRscript([path.join(rBackend, 'expert-runner.R'), workDir], { cwd: workDir, env: sandboxEnv(workDir), timeoutMs });
+    const consoleTail = run.output.slice(-4000);
+    if (run.timedOut) throw Object.assign(storageError('EXPERT_R_TIMEOUT', 'The method ran longer than its time limit.'), { consoleTail });
+    if (run.code !== 0) throw Object.assign(storageError('EXPERT_R_SCRIPT_FAILED', scriptFailureExplanation(run.output)), { consoleTail });
+    const outputDir = path.join(workDir, 'output');
+    const produced = fs.readdirSync(outputDir).sort();
+    if (produced.length !== names.length || names.some((name) => !produced.includes(name))) {
+      throw Object.assign(storageError('EXPERT_R_RESULT_INVALID', 'The method did not produce exactly its declared outputs.'), { consoleTail });
+    }
+    let total = 0;
+    const workflowFiles = [];
+    for (const name of names) {
+      const source = path.join(outputDir, name);
+      const stat = fs.lstatSync(source);
+      if (!stat.isFile()) throw storageError('EXPERT_R_RESULT_INVALID', 'A method output is not a regular file.');
+      total += stat.size;
+      if (total > SANDBOX_MAX_OUTPUT_BYTES) throw storageError('EXPERT_R_RESULT_INVALID', 'The method outputs exceed the size limit.');
+      const storageKey = `${payload.outputStorageKey}-${name}`;
+      const target = resolveKey(storageKey, { create: true });
+      fs.copyFileSync(source, target, fs.constants.COPYFILE_EXCL);
+      const inspected = await inspectFile(storageKey);
+      workflowFiles.push({ name, storageKey, sizeBytes: inspected.sizeBytes, checksumSha256: inspected.checksumSha256 });
+    }
+    return { workflowFiles, consoleTail };
+  } finally {
+    fs.rmSync(workDir, { recursive: true, force: true });
+  }
+}
+
+async function inspectPath(target) {
+  const hash = crypto.createHash('sha256');
+  await new Promise((resolve, reject) => {
+    fs.createReadStream(target).on('data', (c) => hash.update(c)).on('end', resolve).on('error', reject);
+  });
+  return { checksumSha256: hash.digest('hex') };
+}
+
 async function handleTask(config, r, task) {
   const payload = task.payload || {};
   switch (task.kind) {
@@ -391,6 +515,10 @@ async function handleTask(config, r, task) {
       return removeFile(payload.key);
     case 'storage.read':
       return readSmallFile(payload.key, payload.maxBytes);
+    case 'storage.upload':
+      return uploadFile(config, task.id, payload);
+    case 'sandbox.run':
+      return runSandbox(r.rBackend, payload);
     default:
       throw storageError('UNSUPPORTED_TASK', 'This runner does not support that task.');
   }
@@ -447,7 +575,11 @@ async function start(args) {
       .then((value) => postResult(config, task.id, { ok: true, value }))
       .catch((error) => postResult(config, task.id, {
         ok: false,
-        error: { code: error && typeof error.code === 'string' ? error.code : 'RUNNER_TASK_FAILED', message: error && error.message },
+        error: {
+          code: error && typeof error.code === 'string' ? error.code : 'RUNNER_TASK_FAILED',
+          message: error && error.message,
+          ...(error && typeof error.consoleTail === 'string' ? { consoleTail: error.consoleTail } : {}),
+        },
       }))
       .finally(() => { inFlight -= 1; });
   }
@@ -470,7 +602,7 @@ async function main() {
   if (command === 'status') return status();
   if (command === 'unpair') {
     try { fs.unlinkSync(CONFIG_PATH); } catch { /* nothing to remove */ }
-    log('Disconnected. Remove the runner in Settings → Compute to revoke it on the server too.');
+    log('Disconnected. Click Disconnect on the Compute page to revoke it on the server too.');
     return undefined;
   }
   process.stdout.write('Usage: cairn-runner pair --server <url> [--name <label>] | start [--r-backend <dir>] | status | unpair\n');
@@ -481,4 +613,4 @@ if (require.main === module) {
   main().catch((error) => fail(error && error.message ? error.message : String(error)));
 }
 
-module.exports = { resolveKey, relayToR, handleTask, inspectFile, removeFile, readSmallFile, syncFromServer };
+module.exports = { resolveKey, relayToR, handleTask, inspectFile, removeFile, readSmallFile, syncFromServer, uploadFile, runSandbox };

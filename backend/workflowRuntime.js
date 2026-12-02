@@ -118,8 +118,8 @@ write_output <- function(name, value, width = 7, height = 5) {
   spec <- .workflow_outputs[[name]]
   if (is.null(spec)) stop("Undeclared workflow output")
   if (spec$type == "figure") save_figure(value, spec$name, width = width, height = height)
-  else if (spec$type == "rds") saveRDS(value, file.path("/work/output", spec$name))
-  else jsonlite::write_json(value, file.path("/work/output", spec$name), auto_unbox = TRUE, digits = NA, na = "null")
+  else if (spec$type == "rds") saveRDS(value, file.path(output_dir, spec$name))
+  else jsonlite::write_json(value, file.path(output_dir, spec$name), auto_unbox = TRUE, digits = NA, na = "null")
 }
 ${workflow.files[step.entry]}`;
   return { script, outputs };

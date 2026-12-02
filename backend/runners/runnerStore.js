@@ -11,7 +11,7 @@ const { EventEmitter } = require('events');
 const PAIRING_TTL_MS = 10 * 60 * 1000;
 const ONLINE_WINDOW_MS = 60 * 1000;
 const MAX_TASK_TIMEOUT_MS = 2 * 60 * 60 * 1000 + 60 * 1000;
-const TASK_KINDS = new Set(['r.http', 'storage.inspect', 'storage.remove', 'storage.read']);
+const TASK_KINDS = new Set(['r.http', 'storage.inspect', 'storage.remove', 'storage.read', 'storage.upload', 'sandbox.run']);
 const USER_CODE_ALPHABET = 'BCDFGHJKLMNPQRSTVWXZ23456789';
 const RUNNER_TOKEN_PREFIX = 'trr_';
 
@@ -65,6 +65,7 @@ function createRunnerStore({ query, connect }) {
   if (typeof query !== 'function') throw new Error('createRunnerStore requires query().');
   const events = new EventEmitter();
   events.setMaxListeners(0);
+  let closing = false;
 
   async function withClient(fn) {
     const pool = await connect();
@@ -239,6 +240,11 @@ function createRunnerStore({ query, connect }) {
     return { id: rows[0].id, online: Date.now() - lastSeen < ONLINE_WINDOW_MS };
   }
 
+  async function getRunnerName(runnerId) {
+    const { rows } = await query('SELECT name FROM compute_runners WHERE id = $1', [String(runnerId)]);
+    return rows[0] ? rows[0].name : null;
+  }
+
   async function getRunnerApiToken(runnerId) {
     const { rows } = await query(
       'SELECT r_api_token FROM compute_runners WHERE id = $1 AND revoked_at IS NULL', [String(runnerId)]);
@@ -300,11 +306,12 @@ function createRunnerStore({ query, connect }) {
       const task = await claimTask(runnerId);
       if (task) return task;
       const remaining = until - Date.now();
-      if (remaining <= 0 || (signal && signal.aborted)) return null;
+      if (remaining <= 0 || closing || (signal && signal.aborted)) return null;
       await new Promise((resolve) => {
         const done = () => {
           clearTimeout(timer);
           events.off(`queued:${runnerId}`, done);
+          events.off('closing', done);
           if (signal) signal.removeEventListener('abort', done);
           resolve();
         };
@@ -312,9 +319,23 @@ function createRunnerStore({ query, connect }) {
         // covers tasks created by a separate worker process.
         const timer = setTimeout(done, Math.min(remaining, 1000));
         events.on(`queued:${runnerId}`, done);
+        events.on('closing', done);
         if (signal) signal.addEventListener('abort', done);
       });
     }
+  }
+
+  // The upload a runner may make: only to the key of an upload task the server
+  // asked it for and that is still open.
+  async function getOpenUploadTask(runnerId, taskId) {
+    const { rows } = await query(
+      `SELECT payload_json FROM compute_runner_tasks
+        WHERE id = $1 AND runner_id = $2 AND kind = 'storage.upload' AND status = 'delivered' AND deadline_at > now()`,
+      [String(taskId), String(runnerId)]
+    );
+    if (!rows[0]) return null;
+    const payload = typeof rows[0].payload_json === 'string' ? JSON.parse(rows[0].payload_json) : rows[0].payload_json;
+    return payload && typeof payload.key === 'string' ? payload : null;
   }
 
   async function completeTask(runnerId, taskId, result) {
@@ -324,6 +345,8 @@ function createRunnerStore({ query, connect }) {
       error: {
         code: cleanLabel(result?.error?.code, 64) || 'RUNNER_TASK_FAILED',
         message: cleanLabel(result?.error?.message, 400) || 'The runner could not complete the task.',
+        // R's last console lines for a failed method run, kept for the job log.
+        ...(typeof result?.error?.consoleTail === 'string' ? { consoleTail: result.error.consoleTail.slice(-4000) } : {}),
       },
     };
     const { rows } = await query(
@@ -372,6 +395,13 @@ function createRunnerStore({ query, connect }) {
     }
   }
 
+  // Ends pending long-polls so a draining web server is not held open by
+  // runners that would otherwise keep a request in flight at all times.
+  function closeWaits() {
+    closing = true;
+    events.emit('closing');
+  }
+
   async function pruneTasks() {
     await query(
       `UPDATE compute_runner_tasks SET status = 'expired', completed_at = now()
@@ -389,6 +419,8 @@ function createRunnerStore({ query, connect }) {
     revokeRunner,
     setDefaultRunner,
     getDefaultRunnerForUser,
+    getRunnerName,
+    getOpenUploadTask,
     getRunnerApiToken,
     listActiveRunnerIds,
     runnerMayReadProjectKey,
@@ -398,6 +430,7 @@ function createRunnerStore({ query, connect }) {
     completeTask,
     awaitTaskResult,
     pruneTasks,
+    closeWaits,
   };
 }
 

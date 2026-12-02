@@ -35,6 +35,8 @@ function createJobWorkerStore({
       maxAttempts: Number(row.max_attempts || 1),
       priority: Number(row.priority || 0),
       lastWorkerError: row.last_worker_error ? parseJson(row.last_worker_error, null) : null,
+      // The connected computer this job runs on, or null for the server's R.
+      runnerId: row.runner_id || null,
       // Set by the claim: whether an agent run owns this job. Agent jobs must
       // pass the workflow trust recheck; it is never skipped for them.
       ...(typeof row.is_agent_job === 'boolean' ? { agentRun: row.is_agent_job } : {})

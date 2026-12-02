@@ -157,7 +157,7 @@ describe.skipIf(!CONFIGURED)('compute runners', () => {
     const job = await dbmod.createJob(alice.user.id, { jobType: 'r.runtime.check' });
     const store = getRunnerStore(dbmod);
     const root = fs.mkdtempSync(path.join(os.tmpdir(), 'runner-dispatch-'));
-    const runner = fakeRunner(server, paired.runnerToken, async (task) => ({
+    const runner = fakeRunner(server, paired.runnerToken, async () => ({
       status: 200, bodyText: JSON.stringify({ status: 'ok', runtime_session_id: 'session-1', r_version: '4.5.1' }),
     }));
     const created = [];
@@ -220,6 +220,59 @@ describe.skipIf(!CONFIGURED)('compute runners', () => {
       await runner.stop();
       fs.rmSync(root, { recursive: true, force: true });
     }
+  });
+
+  it('copies a result file back from the runner only when the server asked for it', async () => {
+    const alice = await createUserWithToken({ email: 'alice@example.com' });
+    const paired = await pairRunner(server, alice);
+    const org = await dbmod.createOrganizationForUser(alice.user.id, { name: 'Lab' });
+    const project = await dbmod.createProjectForUser(alice.user.id, { organizationId: org.id, name: 'P' });
+    const key = storage.projectStorageFileKey(project.id, 'artifacts', 'art_1', 'markers.csv');
+    const bytes = Buffer.from('gene,avg_log2FC\nIFIT1,3.2\n');
+    const checksum = require('crypto').createHash('sha256').update(bytes).digest('hex');
+    const local = storage.createLocalStorageProvider({ root: config.storageRoot() });
+    const base = `http://127.0.0.1:${server.address().port}/api/runner/v1/files/upload`;
+    const put = (taskId, k, body) => fetch(`${base}?taskId=${encodeURIComponent(taskId)}&key=${encodeURIComponent(k)}`, {
+      method: 'PUT', headers: { ...runnerHeaders(paired.runnerToken), 'Content-Type': 'application/octet-stream' }, body,
+    });
+    const store = getRunnerStore(dbmod);
+    const provider = createRunnerStorageProvider({ store, runnerId: paired.runnerId, localProvider: local, timeoutMs: 5000 });
+    const statuses = {};
+    const runner = fakeRunner(server, paired.runnerToken, async (task) => {
+      if (task.kind === 'storage.inspect') return { key: task.payload.key, sizeBytes: bytes.length, checksumSha256: checksum };
+      if (task.kind === 'storage.upload') {
+        statuses.otherKey = (await put(task.id, `${key}.other`, bytes)).status;
+        statuses.tooLarge = (await put(task.id, key, Buffer.alloc(task.payload.maxBytes + 1))).status;
+        statuses.ok = (await put(task.id, key, bytes)).status;
+        return { key, sizeBytes: bytes.length, checksumSha256: checksum };
+      }
+      throw Object.assign(new Error('nope'), { code: 'UNSUPPORTED_TASK' });
+    });
+    try {
+      expect((await put('task_unrequested', key, bytes)).status).toBe(404);
+      expect(await provider.inspect(key, { sizeBytes: bytes.length, checksumSha256: checksum }))
+        .toMatchObject({ key, sizeBytes: bytes.length, checksumSha256: checksum });
+      expect(statuses).toEqual({ otherKey: 404, tooLarge: 413, ok: 204 });
+      expect(fs.readFileSync(local.resolveKey(key))).toEqual(bytes);
+    } finally {
+      await runner.stop();
+      fs.rmSync(local.resolveKey(key), { force: true });
+    }
+  });
+
+  it('offers the runner download to signed-in users', async () => {
+    const alice = await createUserWithToken({ email: 'alice@example.com' });
+    expect((await api(server, '/api/runners/download')).status).toBe(401);
+    const res = await fetch(`http://127.0.0.1:${server.address().port}/api/runners/download`, {
+      headers: { Cookie: `${config.sessionCookieName()}=${encodeURIComponent(alice.token)}` },
+    });
+    expect(res.status).toBe(200);
+    expect(res.headers.get('content-disposition')).toContain('cairn-runner.tar.gz');
+    const body = Buffer.from(await res.arrayBuffer());
+    expect(body.subarray(0, 2)).toEqual(Buffer.from([0x1f, 0x8b]));
+    const listing = require('child_process').execFileSync('tar', ['-tz'], { input: body }).toString().split('\n');
+    expect(listing).toEqual(expect.arrayContaining(['cairn-runner/cairn-runner.cjs', 'cairn-runner/r-backend/plumber.R', 'cairn-runner/r-backend/expert-runner.R']));
+    expect(listing.some((entry) => /tests?\/|Dockerfile|\/\.|backend\/(?!$)/.test(entry.replace('r-backend/', '')))).toBe(false);
   });
 
   it('sends live R requests for a user with an offline runner back with a clear message', async () => {

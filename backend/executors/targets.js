@@ -7,10 +7,12 @@
 const { createSlurmExecutor } = require('./slurm');
 const { sandboxReadiness } = require('./slurmQualification');
 
-function createTargetDirectory({ db, ttlMs = Number(process.env.COMPUTE_TARGET_STATUS_TTL_MS) || 60000, executor } = {}) {
+// describeLocal(userId), when given, says where a user's "local" runs go: their
+// connected computer, or none in runner-only mode.
+function createTargetDirectory({ db, ttlMs = Number(process.env.COMPUTE_TARGET_STATUS_TTL_MS) || 60000, executor, describeLocal = null } = {}) {
   let cached = null;
 
-  async function list() {
+  async function list(userId) {
     if (!cached || Date.now() - cached.at > ttlMs) {
       // Re-read the target configuration on each refresh.
       const slurm = executor || createSlurmExecutor({ db });
@@ -26,7 +28,8 @@ function createTargetDirectory({ db, ttlMs = Number(process.env.COMPUTE_TARGET_S
       checkedAt: new Date(cached.at).toISOString(),
       targets: [
         { name: 'local', kind: 'local', configured: true, available: true,
-          description: 'The installation worker and R service.' },
+          description: 'The installation worker and R service.',
+          ...(describeLocal && userId != null ? await describeLocal(userId).catch(() => ({})) : {}) },
         { ...cached.slurm, name: 'slurm',
           description: 'Slurm cluster through the configured login node.' },
       ],

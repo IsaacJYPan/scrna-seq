@@ -194,6 +194,87 @@ function tableGroups(textValue, type) {
   return [...seen];
 }
 
+// Approved library methods write their outputs as JSON (tables: a list of
+// row objects; metrics: one object), PNG figures and RDS files.
+const TRUSTED_OUTPUT = 'trusted_method_output';
+const TRUSTED_GROUP_COLUMNS = ['cell_type', 'cluster', 'group'];
+function trustedOutput(row, metadata) {
+  if (row.artifact_type !== TRUSTED_OUTPUT) return null;
+  const kind = metadata.outputType;
+  const port = typeof metadata.port === 'string' && /^[a-z][a-z0-9-]{0,39}$/.test(metadata.port) ? metadata.port : null;
+  return {
+    port,
+    table: kind === 'table' || kind === 'metrics',
+    figure: kind === 'figure' && row.mime_type === 'image/png',
+    metrics: kind === 'metrics',
+  };
+}
+function jsonTable(textValue) {
+  let value;
+  try { value = JSON.parse(textValue); } catch { throw codedError('INVALID_ARTIFACT', 'The method output is not valid JSON.', 409); }
+  const records = Array.isArray(value) ? value : value && typeof value === 'object' ? [value] : null;
+  if (!records || records.length > 200000 || records.some((r) => !r || typeof r !== 'object' || Array.isArray(r)))
+    throw codedError('INVALID_ARTIFACT', 'The method output is not a table.', 409);
+  const columns = [];
+  for (const record of records.slice(0, 1000))
+    for (const key of Object.keys(record)) if (!key.startsWith('_') && !columns.includes(key) && columns.length < 200) columns.push(key);
+  const cell = (v) => (v === null || v === undefined ? '' : typeof v === 'object' ? JSON.stringify(v).slice(0, 2000) : v);
+  return { columns, rows: records.map((r) => columns.map((c) => cell(r[c]))) };
+}
+function jsonTablePage(textValue, { offset = 0, limit = 50, group, sort } = {}) {
+  const all = jsonTable(textValue);
+  const groupColumn = TRUSTED_GROUP_COLUMNS.find((c) => all.columns.includes(c));
+  let rows = all.rows;
+  if (group !== undefined) {
+    if (!groupColumn || typeof group !== 'string' || !/^[A-Za-z0-9 ._+()-]{1,80}$/.test(group))
+      throw codedError('INVALID_INPUT', `This table has no group column (${TRUSTED_GROUP_COLUMNS.join(', ')}) or the group label is invalid.`, 400);
+    const index = all.columns.indexOf(groupColumn);
+    rows = rows.filter((row) => String(row[index]) === group);
+  }
+  if (sort !== undefined) {
+    const match = typeof sort === 'string' && /^([A-Za-z0-9_.]{1,64})(?::(asc|desc))?$/.exec(sort);
+    if (!match) throw codedError('INVALID_INPUT', 'sort is a column name, optionally with :asc or :desc.', 400);
+    const index = all.columns.indexOf(match[1]);
+    if (index < 0) throw codedError('INVALID_INPUT', `No column named ${match[1]}. Columns: ${all.columns.join(', ')}.`, 400);
+    const direction = match[2] === 'asc' ? 1 : -1;
+    const key = (row) => { const n = Number(row[index]); return row[index] === '' || !Number.isFinite(n) ? null : n; };
+    rows = rows.slice().sort((a, b) => {
+      const x = key(a); const y = key(b);
+      if (x === null || y === null) return x === null ? (y === null ? 0 : 1) : -1;
+      return (x - y) * direction;
+    });
+  }
+  const groups = [];
+  if (groupColumn) {
+    const index = all.columns.indexOf(groupColumn);
+    for (const row of all.rows) {
+      if (groups.length >= 500) break;
+      if (!groups.includes(String(row[index]))) groups.push(String(row[index]));
+    }
+  }
+  return {
+    family: 'table', columns: all.columns, rows: rows.slice(offset, offset + limit), offset, limit,
+    totalRows: rows.length, hasMore: offset + limit < rows.length, ...(sort !== undefined ? { sort } : {}),
+    ...(groupColumn ? { groupColumn, groups } : {}),
+  };
+}
+// Points out a result that is mostly skips (for example 1 of 16 cell types
+// tested), which a "passed" technical validation does not say.
+function coverageWarnings(metrics) {
+  const warnings = [];
+  for (const [key, value] of Object.entries(metrics || {})) {
+    const m = /^(.*)_tested$/.exec(key);
+    if (!m) continue;
+    const skipped = Number(metrics[`${m[1]}_skipped`]);
+    const tested = Number(value);
+    if (Number.isFinite(skipped) && Number.isFinite(tested) && skipped > 0 && skipped >= tested) {
+      const what = m[1].replace(/_/g, ' ');
+      warnings.push(`Only ${tested} of ${tested + skipped} ${what} were tested; ${skipped} were skipped. Read the method's overview table for why before interpreting the result.`);
+    }
+  }
+  return warnings;
+}
+
 function createRunInspection({ db, admission }) {
   async function scope(actor, runId) {
     if (actor.delegation.disclosureProfile !== 'labels')
@@ -212,10 +293,19 @@ function createRunInspection({ db, admission }) {
     }
     return run;
   }
+  async function readVerified(row, maximum) {
+    if (Number(row.size_bytes) > maximum || Number(row.size_bytes) < 1)
+      throw codedError('INSPECTION_LIMIT', 'Artifact exceeds the bounded inspection budget.', 413);
+    const opened = await storage.createLocalStorageProvider().openVerifiedRead(row.storage_uri, {
+      checksumSha256: row.checksum_sha256,
+      sizeBytes: Number(row.size_bytes)
+    });
+    try { return await opened.handle.readFile(); } finally { await opened.handle.close(); }
+  }
   async function inspect(actor, runId) {
     const run = await scope(actor, runId);
     const { rows } = await db.query(
-      'SELECT a.id,a.artifact_type,a.metadata_json,a.mime_type,a.size_bytes FROM job_artifacts a JOIN agent_runs ar ON ar.job_id=a.job_id WHERE ar.id=$1 AND ar.sponsor_user_id=$2 AND ar.project_id=$3 AND a.project_id=$3 ORDER BY a.created_at,a.id',
+      'SELECT a.id,a.artifact_type,a.metadata_json,a.mime_type,a.size_bytes,a.storage_uri,a.checksum_sha256 FROM job_artifacts a JOIN agent_runs ar ON ar.job_id=a.job_id WHERE ar.id=$1 AND ar.sponsor_user_id=$2 AND ar.project_id=$3 AND a.project_id=$3 ORDER BY a.created_at,a.id',
       [runId, actor.sponsorUserId, actor.delegation.projectId]
     );
     let summary = {};
@@ -245,31 +335,43 @@ function createRunInspection({ db, admission }) {
         };
       }
     }
-    const artifacts = rows.map(row => {
+    let methodMetrics = null;
+    const artifacts = [];
+    for (const row of rows) {
       const metadata = parseMetadata(row.metadata_json);
       const named = figureTables(row, metadata);
-      return {
+      const trusted = trustedOutput(row, metadata);
+      // A library method's metrics output is its scientific summary.
+      if (trusted?.metrics && !methodMetrics && Number(row.size_bytes) > 0 && Number(row.size_bytes) <= 64 * 1024) {
+        const read = await readVerified(row, 64 * 1024).catch(() => null);
+        try { methodMetrics = read ? bounded(JSON.parse(read.toString('utf8'))) : null; } catch { methodMetrics = null; }
+      }
+      artifacts.push({
         id: row.id,
         type: row.artifact_type,
+        ...(trusted?.port ? { output: trusted.port } : {}),
         mimeType: row.mime_type,
         sizeBytes: Number(row.size_bytes) || null,
-        tableAvailable: TABLES.has(row.artifact_type) || named.length > 0,
+        tableAvailable: TABLES.has(row.artifact_type) || named.length > 0 || Boolean(trusted?.table),
         ...(named.length ? { tables: named } : {}),
-        figureAvailable: row.mime_type === 'application/vnd.cairn.figure+json',
+        figureAvailable: row.mime_type === 'application/vnd.cairn.figure+json' || Boolean(trusted?.figure),
         summary: scientific(metadata.summary)
-      };
-    });
+      });
+    }
     // A run whose result is an artifact (figures, tables) has no result object
     // summary: its summary is the result artifact's.
     summary = scientific(summary);
+    if (!Object.keys(summary).length && methodMetrics && typeof methodMetrics === 'object') summary = methodMetrics;
     if (!Object.keys(summary).length) {
       const primary = artifacts.find(a => a.id === run.resultArtifactId && Object.keys(a.summary || {}).length)
         || artifacts.find(a => Object.keys(a.summary || {}).length);
       summary = primary?.summary || {};
     }
+    const warnings = coverageWarnings(methodMetrics);
     return {
       run,
       summary,
+      ...(warnings.length ? { warnings } : {}),
       ...(input ? { input } : {}),
       artifacts,
       // The artifact ids to pass to the artifact route, so a caller does not
@@ -277,8 +379,10 @@ function createRunInspection({ db, admission }) {
       readable: {
         tables: artifacts.flatMap(a => a.tables
           ? a.tables.map(t => ({ artifactId: a.id, type: a.type, table: t.name, rows: t.rows }))
-          : a.tableAvailable ? [{ artifactId: a.id, type: a.type }] : []),
-        figures: artifacts.filter(a => a.figureAvailable).map(a => ({ artifactId: a.id, type: a.type, formats: ['png', 'svg', 'pdf'] }))
+          : a.tableAvailable ? [{ artifactId: a.id, type: a.type, ...(a.output ? { output: a.output } : {}) }] : []),
+        figures: artifacts.filter(a => a.figureAvailable).map(a => (a.type === TRUSTED_OUTPUT
+          ? { artifactId: a.id, type: a.type, output: a.output, formats: ['png'] }
+          : { artifactId: a.id, type: a.type, formats: ['png', 'svg', 'pdf'] }))
       }
     };
   }
@@ -303,6 +407,25 @@ function createRunInspection({ db, admission }) {
       ['exploration_summary', 'study_inference_summary'].includes(row?.artifact_type) &&
       row.mime_type === 'application/vnd.cairn.figure+json' &&
       parseMetadata(row.metadata_json).kind === 'standard_figure';
+    const trusted = row ? trustedOutput(row, parseMetadata(row.metadata_json)) : null;
+    if (trusted && (trusted.table || trusted.figure)) {
+      if (trusted.figure) {
+        if (group !== undefined || table !== undefined || sort !== undefined)
+          throw codedError('INVALID_INPUT', 'This output is a figure; group, table and sort apply to tables.', 400);
+        if (format !== 'png') throw codedError('INVALID_INPUT', 'This method figure is available as png.', 400);
+        const bytes = await readVerified(row, 12 * 1024 * 1024);
+        return { artifactId, output: trusted.port, mimeType: 'image/png', sha256: row.checksum_sha256, format: 'png', imageBase64: bytes.toString('base64') };
+      }
+      if (table !== undefined) throw codedError('INVALID_INPUT', 'This output is a single table; omit table.', 400);
+      const page = jsonTablePage((await readVerified(row, 64 * 1024 * 1024)).toString('utf8'), { offset, limit, group, sort });
+      return {
+        artifactId,
+        output: trusted.port,
+        ...page,
+        ...(group === undefined ? {} : { group, offsetBasis: 'matching_group_rows' }),
+        rows: page.rows.map(r => r.map(tableCell))
+      };
+    }
     if (!row || (!TABLES.has(row.artifact_type) && !figure)) {
       // Name the readable files of this run, so an agent holding the summary
       // artifact id from `results` knows which id to ask for instead.
@@ -311,11 +434,17 @@ function createRunInspection({ db, admission }) {
           WHERE ar.id=$1 AND ar.sponsor_user_id=$2 AND a.project_id=$3 ORDER BY a.created_at, a.id`,
         [runId, actor.sponsorUserId, actor.delegation.projectId]
       ) : { rows: [] };
-      const ids = readable.filter(a => TABLES.has(a.artifact_type) || (
+      const ids = readable.filter(a => TABLES.has(a.artifact_type) || (() => {
+        const t = trustedOutput(a, parseMetadata(a.metadata_json));
+        return Boolean(t && (t.table || t.figure));
+      })() || (
         a.mime_type === 'application/vnd.cairn.figure+json' && parseMetadata(a.metadata_json).kind === 'standard_figure'
       )).map(a => a.id);
+      if (trusted) {
+        throw codedError('NOT_FOUND', `This output is an R data file for downloading, not a readable table or figure.${ids.length ? ` Readable: ${ids.join(', ')}.` : ''}`, 404);
+      }
       throw codedError('NOT_FOUND', row
-        ? `This artifact is the run's summary, not a readable table or figure.${ids.length ? ` Readable: ${ids.join(', ')}.` : ''} See \`runs inspect\`.`
+        ? `This artifact is the run's summary, not a readable table or figure.${ids.length ? ` Readable: ${ids.join(', ')}.` : ''} Read it with inspect_run (CLI: runs inspect).`
         : 'Inspectable artifact not found.', 404);
     }
     const maximum = figure ? 12 * 1024 * 1024 : 64 * 1024 * 1024;
@@ -377,7 +506,65 @@ function createRunInspection({ db, admission }) {
       await opened.handle.close();
     }
   }
-  return { inspect, artifact };
+  // A completed run that a person made in this project (a job_ id from
+  // list_runs): its result's scientific summary, so an agent can read, for
+  // example, the cluster sizes of the clustering a study builds on. Its files
+  // are not exposed; follow-on studies read them through approved workflows.
+  async function inspectHistory(actor, jobId) {
+    if (actor.delegation.disclosureProfile !== 'labels')
+      throw codedError('DISCLOSURE_DENIED', 'Scientific inspection requires the labels disclosure profile.', 403);
+    if (!/^job_[0-9a-f]{24}$/.test(String(jobId))) throw codedError('NOT_FOUND', 'Run not found.', 404);
+    const { rows } = await db.query(
+      `SELECT j.id, j.job_type, j.status, j.dataset_id, j.analysis_object_id, j.result_analysis_object_id,
+              j.created_at, j.completed_at, o.display_name, o.metadata_json
+         FROM jobs j LEFT JOIN analysis_objects o ON o.id = j.result_analysis_object_id AND o.project_id = j.project_id
+        WHERE j.id = $1 AND j.project_id = $2`,
+      [jobId, actor.delegation.projectId]
+    );
+    const row = rows[0];
+    if (!row) throw codedError('NOT_FOUND', 'Run not found.', 404);
+    if (row.status !== 'completed' || !row.result_analysis_object_id)
+      throw codedError('RESULT_NOT_READY', `This run is ${row.status} and has no saved result to inspect.`, 409);
+    const summary = bounded(Object.fromEntries(Object.entries(parseMetadata(row.metadata_json).summary || {})
+      .filter(([k]) => SUMMARY_KEYS.has(k))));
+    return {
+      run: {
+        id: row.id, origin: 'project-history', jobType: row.job_type, state: 'completed',
+        datasetId: row.dataset_id, analysisObjectId: row.analysis_object_id,
+        resultAnalysisObjectId: row.result_analysis_object_id, resultName: row.display_name || null,
+        createdAt: row.created_at, completedAt: row.completed_at,
+      },
+      summary,
+      artifacts: [],
+      readable: { tables: [], figures: [] },
+      note: 'A run a person made. Its summary is readable here; to compute on it, run an approved workflow in a study that builds on it.',
+    };
+  }
+  // The table a ledger entry cites from this run, as CSV text, so the value it
+  // quotes can be checked. `file` is the artifact id, a library method's
+  // output name, or the stored file name. null when it is not a readable table.
+  async function tableForLedger(actor, runId, file) {
+    await scope(actor, runId);
+    const { rows } = await db.query(
+      `SELECT a.id, a.artifact_type, a.mime_type, a.metadata_json, a.storage_uri, a.checksum_sha256, a.size_bytes
+         FROM job_artifacts a JOIN agent_runs ar ON ar.job_id = a.job_id
+        WHERE ar.id = $1 AND ar.sponsor_user_id = $2 AND a.project_id = $3 AND ar.project_id = $3`,
+      [runId, actor.sponsorUserId, actor.delegation.projectId]);
+    const name = String(file || '');
+    const row = rows.find((r) => {
+      const trusted = trustedOutput(r, parseMetadata(r.metadata_json));
+      const base = String(r.storage_uri || '').split('/').pop();
+      return r.id === name || base === name || (trusted && (trusted.port === name || `trusted-method-${name}` === base));
+    });
+    if (!row) return null;
+    const trusted = trustedOutput(row, parseMetadata(row.metadata_json));
+    if (TABLES.has(row.artifact_type)) return { content: await readVerified(row, 64 * 1024 * 1024) };
+    if (!trusted || !trusted.table) return null;
+    const table = jsonTable((await readVerified(row, 64 * 1024 * 1024)).toString('utf8'));
+    const quote = (v) => { const t = String(v); return /[",\n\r]/.test(t) ? `"${t.replace(/"/g, '""')}"` : t; };
+    return { content: Buffer.from([table.columns, ...table.rows].map((r) => r.map(quote).join(',')).join('\n')) };
+  }
+  return { inspect, inspectHistory, artifact, tableForLedger };
 }
 // The PNG of an approved agent run's standard figure, for a person who can read
 // the project (the run row and report review show it). Same storage checks as
@@ -449,4 +636,7 @@ async function readRunTableForHuman(db, actor, projectId, runId, { offset = 0, l
   }
 }
 
-module.exports = { createRunInspection, readRunFigurePngForHuman, readRunTableForHuman, tablePage, bounded, tableCell, tableGroupFilter };
+module.exports = {
+  createRunInspection, readRunFigurePngForHuman, readRunTableForHuman, tablePage, bounded, tableCell, tableGroupFilter,
+  trustedOutput, jsonTablePage, coverageWarnings,
+};

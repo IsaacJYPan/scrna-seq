@@ -57,6 +57,8 @@ export default function ComputeRunners({ isActive }) {
     }
     setState({ phase: 'ready', runners: result.data.runners, computeMode: result.data.computeMode, error: '' });
   }, []);
+  // Tell the header's compute indicator to refresh after a change here.
+  const notifyChanged = () => { try { window.dispatchEvent(new Event('cairn:runners-changed')); } catch { /* header refreshes on its own timer */ } };
 
   useEffect(() => {
     if (!isActive) return undefined;
@@ -80,12 +82,14 @@ export default function ComputeRunners({ isActive }) {
       if (window.location.search.includes('pair=')) window.history.replaceState(null, '', window.location.pathname);
     } catch { /* address bar is cosmetic */ }
     load();
+    notifyChanged();
   };
 
   const makeDefault = async (runnerId) => {
     const result = await request('/api/runners/default', { method: 'PUT', body: JSON.stringify({ runnerId }) });
     if (!result.ok) setState((current) => ({ ...current, error: result.error }));
     load();
+    notifyChanged();
   };
 
   const remove = async (runner) => {
@@ -93,6 +97,7 @@ export default function ComputeRunners({ isActive }) {
     const result = await request(`/api/runners/${encodeURIComponent(runner.id)}`, { method: 'DELETE' });
     if (!result.ok) setState((current) => ({ ...current, error: result.error }));
     load();
+    notifyChanged();
   };
 
   const serverRuns = state.computeMode !== 'runner';
@@ -172,8 +177,12 @@ export default function ComputeRunners({ isActive }) {
         <section className="rounded-xl border border-border bg-surface p-5 shadow-sm lg:p-6">
           <h3 className="font-semibold text-text">Connect a computer</h3>
           <ol className="mt-2 list-decimal space-y-1 pl-5 text-sm leading-6 text-textMuted">
-            <li>On the computer that should run analyses, open the Cairn runner (or run <code className="rounded bg-background px-1">cairn-runner pair --server {window.location.origin}</code>).</li>
-            <li>It shows an 8-character code. Enter it below.</li>
+            <li>
+              On the computer that should run analyses, <a href="/api/runners/download" download className="font-semibold text-primary underline">download the runner</a> and
+              unpack it. It needs Node.js 20 or later and R with the Seurat packages.
+            </li>
+            <li>In the unpacked <code className="rounded bg-background px-1">cairn-runner</code> folder, run <code className="rounded bg-background px-1 break-all">node cairn-runner.cjs pair --server {window.location.origin}</code>.</li>
+            <li>It shows an 8-character code. Enter it below, then start it with <code className="rounded bg-background px-1">node cairn-runner.cjs start</code> and leave it running.</li>
           </ol>
           <form className="mt-4 flex flex-wrap items-end gap-3" onSubmit={approve}>
             <div className="space-y-1.5">

@@ -17,13 +17,35 @@ function codedError(code, message, extra = {}) {
   return Object.assign(new Error(message), { code, ...extra });
 }
 
+// Collects every input storage key in an R request body, at any depth: a
+// single dataset (storage_key), a multi-sample job (dataset_inputs[].storage_key)
+// or a list (storage_keys). Output and receipt keys name files the runner's R
+// writes, so they are skipped. Keys the server does not hold list no files.
+const INPUT_KEY_FIELD = /(^|_)storage_keys?$/;
+const OUTPUT_KEY_FIELD = /^(output|receipt)_storage_key$/;
 function storageKeysInBody(body) {
   const keys = new Set();
-  if (!body || typeof body !== 'object') return keys;
-  for (const field of ['storage_key', 'dataset_storage_key']) {
-    const value = body[field];
+  let visited = 0;
+  const add = (value) => {
     if (typeof value === 'string' && storage.isProjectStorageKey(value)) keys.add(value);
-  }
+  };
+  const walk = (node, depth) => {
+    if (!node || typeof node !== 'object' || depth > 8 || visited > 5000) return;
+    visited += 1;
+    if (Array.isArray(node)) {
+      for (const item of node) walk(item, depth + 1);
+      return;
+    }
+    for (const [field, value] of Object.entries(node)) {
+      if (INPUT_KEY_FIELD.test(field) && !OUTPUT_KEY_FIELD.test(field)) {
+        if (Array.isArray(value)) value.forEach(add);
+        else add(value);
+      } else if (value && typeof value === 'object') {
+        walk(value, depth + 1);
+      }
+    }
+  };
+  walk(body, 0);
   return keys;
 }
 
@@ -58,7 +80,8 @@ async function runTask(store, runnerId, kind, payload, timeoutMs) {
   const result = await store.awaitTaskResult(taskId, taskTimeout);
   if (!result || result.ok !== true) {
     const error = result && result.error ? result.error : {};
-    throw codedError(error.code || 'RUNNER_TASK_FAILED', error.message || 'The compute runner could not complete the request.');
+    throw codedError(error.code || 'RUNNER_TASK_FAILED', error.message || 'The compute runner could not complete the request.',
+      typeof error.consoleTail === 'string' ? { consoleTail: error.consoleTail.slice(-4000) } : {});
   }
   return result.value;
 }
@@ -119,6 +142,9 @@ function createRunnerRCaller({ store, runnerId, rApiToken, localProvider, maxRes
   return callR;
 }
 
+const ARTIFACT_PULL_MAX_BYTES = 64 * 1024 * 1024;
+const ARTIFACT_PULL_TIMEOUT_MS = 10 * 60 * 1000;
+
 function storageErrorFrom(error) {
   const code = typeof error?.code === 'string' && /^(STORAGE_|RECEIPT_|INVALID_STORAGE_KEY|UNSAFE_STORAGE_PATH)/.test(error.code)
     ? error.code : 'STORAGE_UNAVAILABLE';
@@ -150,6 +176,16 @@ function createRunnerStorageProvider({ store, runnerId, localProvider, timeoutMs
       storage.assertSafeStorageKey(key);
       if (hasLocal(key)) return localProvider.inspect(key, expected);
       const value = await remote('storage.inspect', { key });
+      // Result files (tables, figures) are copied to the server when a job
+      // records them, so they stay readable while the runner is offline.
+      // Checkpoints and other large objects stay on the runner.
+      if (storage.isProjectStorageKey(key, { kind: 'artifacts' }) && Number(value.sizeBytes) > 0
+          && Number(value.sizeBytes) <= ARTIFACT_PULL_MAX_BYTES
+          && !String(key).endsWith(`/${storage.COMPLETION_RECEIPT_FILE_NAME}`)) {
+        await runTask(store, runnerId, 'storage.upload', { key, maxBytes: ARTIFACT_PULL_MAX_BYTES }, ARTIFACT_PULL_TIMEOUT_MS)
+          .catch((error) => { throw storageErrorFrom(error); });
+        if (hasLocal(key)) return localProvider.inspect(key, expected);
+      }
       if (expected.sizeBytes !== undefined && expected.sizeBytes !== null && Number(expected.sizeBytes) !== Number(value.sizeBytes)) {
         throw codedError('STORAGE_SIZE_MISMATCH', 'Durable storage object size does not match its record.');
       }
@@ -184,9 +220,90 @@ function createRunnerStorageProvider({ store, runnerId, localProvider, timeoutMs
   });
 }
 
+// Explanations a runner may report for a failed method run that are safe to
+// show to the person or agent that asked for it.
+const RUNNER_SANDBOX_EXPLANATIONS = new Set([
+  'A package this method needs is not installed on this computer.',
+  'The R script referenced an object or function that is not available.',
+  'The R script stopped with an error. Check input names, columns, and function arguments.',
+  'The method ran longer than its time limit.',
+  'The method did not produce exactly its declared outputs.',
+]);
+const SANDBOX_MAX_OUTPUT_BYTES = 200 * 1024 * 1024;
+
+// Same contract as expertSandboxClient for approved methods and workflow steps
+// (requests with declared workflowOutputs): the runner runs the script in a
+// fresh R process, files the outputs in its storage, and the server copies
+// them back so they are validated and served from here. The runtime digest is
+// the runner's attested R identity, the one the plan pinned.
+function createRunnerSandbox({ store, runnerId, callR, localProvider, timeoutMs = 6 * 60 * 60 * 1000 }) {
+  const crypto = require('crypto');
+  const { RUNNER_SANDBOX_POLICY_VERSION } = require('../expertR');
+  return async function runRunnerSandbox(input = {}) {
+    if (!input.workflowOutputs || typeof input.workflowOutputs !== 'object') {
+      throw codedError('EXPERT_R_UNAVAILABLE', 'Free-form R scripts do not run on compute runners yet.');
+    }
+    if ((Array.isArray(input.privateInputs) && input.privateInputs.length) || input.environment) {
+      throw codedError('EXPERT_R_UNAVAILABLE', 'This workflow step needs inputs that are not staged to compute runners yet.');
+    }
+    const identity = await callR({ method: 'GET', path: '/runtime/workflow-trust', timeoutMs: 120000 });
+    const sandboxImageDigest = identity && identity.status === 200 && identity.body ? identity.body.imageDigest : null;
+    if (!/^sha256:[a-f0-9]{64}$/.test(String(sandboxImageDigest || ''))) {
+      throw codedError('WORKFLOW_RUNTIME_UNAVAILABLE', 'The computer did not report its R runtime.');
+    }
+    let value;
+    try {
+      value = await runTask(store, runnerId, 'sandbox.run', {
+        script: input.script,
+        checkpointStorageKey: input.checkpointStorageKey,
+        checkpointChecksumSha256: input.checkpointChecksumSha256,
+        checkpointSizeBytes: input.checkpointSizeBytes,
+        outputStorageKey: input.outputStorageKey,
+        workflowOutputs: input.workflowOutputs,
+        timeoutMs,
+      }, timeoutMs);
+    } catch (error) {
+      if (RUNNER_SANDBOX_EXPLANATIONS.has(error.message)) {
+        const failure = codedError(error.code === 'EXPERT_R_TIMEOUT' ? 'EXPERT_R_TIMEOUT' : 'EXPERT_R_SCRIPT_FAILED', error.message);
+        Object.defineProperty(failure, 'publicSafeHandlerError', { value: true });
+        if (error.consoleTail) failure.consoleTail = error.consoleTail;
+        throw failure;
+      }
+      throw error;
+    }
+    const files = Array.isArray(value && value.workflowFiles) ? value.workflowFiles : [];
+    let total = 0;
+    for (const file of files) {
+      total += Number(file && file.sizeBytes) || 0;
+      if (!file || typeof file.storageKey !== 'string' || !file.storageKey.startsWith(`${input.outputStorageKey}-`)
+          || !storage.isProjectStorageKey(file.storageKey, { kind: 'artifacts' }) || total > SANDBOX_MAX_OUTPUT_BYTES) {
+        throw codedError('EXPERT_R_RESULT_INVALID', 'The runner returned an invalid method result.');
+      }
+      // Outputs are small and are read on the server (validation, previews).
+      await runTask(store, runnerId, 'storage.upload', { key: file.storageKey, maxBytes: SANDBOX_MAX_OUTPUT_BYTES }, ARTIFACT_PULL_TIMEOUT_MS)
+        .catch((error) => { throw storageErrorFrom(error); });
+      const local = await localProvider.inspect(file.storageKey, { sizeBytes: file.sizeBytes, checksumSha256: file.checksumSha256 });
+      file.sizeBytes = local.sizeBytes;
+    }
+    return {
+      ok: true,
+      saved: true,
+      workflowFiles: files.map((file) => ({ name: file.name, storageKey: file.storageKey, sizeBytes: file.sizeBytes, checksumSha256: file.checksumSha256 })),
+      scriptSha256: crypto.createHash('sha256').update(String(input.script)).digest('hex'),
+      profileId: input.profileId,
+      checkpointChecksumSha256: input.checkpointChecksumSha256,
+      sandboxImageDigest,
+      resourcePolicyVersion: RUNNER_SANDBOX_POLICY_VERSION,
+      ...(value && typeof value.consoleTail === 'string' ? { consoleTail: value.consoleTail.slice(-4000) } : {}),
+    };
+  };
+}
+
 module.exports = {
+  createRunnerSandbox,
   createRunnerRCaller,
   createRunnerStorageProvider,
   listServerFiles,
   storageKeysInBody,
+  ARTIFACT_PULL_MAX_BYTES,
 };

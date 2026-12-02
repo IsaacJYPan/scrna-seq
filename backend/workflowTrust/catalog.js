@@ -192,8 +192,10 @@ const DEFINITIONS = [
       'backend/multiSampleSeuratPipeline.js',
       'backend/seuratPipeline.js',
       'backend/jobs/pipelineHandlers.js',
-      'r-backend/plumber.R'
+      'r-backend/plumber.R',
+      'r-backend/lib/seuratPipelineCore.R'
     ],
+    readableSource: 'r-backend/lib/seuratPipelineCore.R',
     inputs: [{ name: 'datasets', fileTypes: ['tenx_h5'], multiple: true }],
     outputs: [{ name: 'result', kind: 'analysis_object', objectType: 'seurat' }],
     parameterSchema: {
@@ -219,8 +221,10 @@ const DEFINITIONS = [
       'backend/spatialPipeline.js',
       'backend/seuratPipeline.js',
       'backend/jobs/pipelineHandlers.js',
-      'r-backend/plumber.R'
+      'r-backend/plumber.R',
+      'r-backend/lib/seuratPipelineCore.R'
     ],
+    readableSource: 'r-backend/lib/seuratPipelineCore.R',
     inputs: [{ name: 'dataset', fileTypes: ['visium_zip'] }],
     outputs: [{ name: 'result', kind: 'analysis_object', objectType: 'seurat' }],
     parameterSchema: SEURAT_PIPELINE_PARAM_SPEC,
@@ -243,6 +247,7 @@ DEFINITIONS.push(
     title: 'Standard publication figure recipes',
     jobType: 'explore.summarize.v1',
     handlerFiles: ['backend/jobs/analysisHandlers.js', 'r-backend/plumber.R', 'r-backend/lib/standardFigures.R'],
+    readableSource: 'r-backend/lib/standardFigures.R',
     inputs: [{ name: 'clustering', kind: 'analysis_object', fromReleases: CLUSTERED_SOURCES, requiresStage: 'cluster' }],
     outputs: [{ name: 'result', kind: 'artifact', artifactType: 'exploration_summary' }],
     parameterSchema: {
@@ -269,6 +274,7 @@ DEFINITIONS.push(
     title: 'Replicate-aware condition DE',
     jobType: 'condition.pseudobulk_de.v1',
     handlerFiles: ['backend/jobs/analysisHandlers.js', 'r-backend/plumber.R', 'r-backend/lib/conditionComparison.R'],
+    readableSource: 'r-backend/lib/conditionComparison.R',
     inputs: [{ name: 'clustering', kind: 'analysis_object', fromReleases: CLUSTERED_SOURCES, requiresStage: 'cluster' }],
     outputs: [{ name: 'result', kind: 'artifact', artifactType: 'condition_de_summary' }],
     parameterSchema: { contrastId: { type: 'contrastId', required: true, role: 'design' } },

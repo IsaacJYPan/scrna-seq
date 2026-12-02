@@ -393,6 +393,16 @@ function rBackendUrl() {
   return `http://127.0.0.1:${plumberPort()}`;
 }
 
+// Where analyses run. server: R on this host. runner: no R on this host; every
+// user connects a compute runner. hybrid: users with a runner use it.
+const COMPUTE_MODES = new Set(['server', 'runner', 'hybrid']);
+function computeMode(env = process.env) {
+  const raw = trimmed(env.CAIRN_COMPUTE_MODE).toLowerCase();
+  if (!raw) return 'hybrid';
+  if (!COMPUTE_MODES.has(raw)) throw new Error('CAIRN_COMPUTE_MODE must be server, runner or hybrid.');
+  return raw;
+}
+
 function rRuntimeMode() {
   const explicit = trimmed(process.env.R_RUNTIME_MODE).toLowerCase();
   if (explicit) return explicit;
@@ -474,6 +484,8 @@ function supportedRTarget() {
 // ── Non-secret config summary for safe startup logging ──────────────────────
 // NEVER include SESSION_SECRET, DATABASE_URL, PGPASSWORD, or any storage key.
 function summary() {
+  let summaryComputeMode;
+  try { summaryComputeMode = computeMode(); } catch { summaryComputeMode = 'invalid'; }
   return {
     nodeEnv: nodeEnv(),
     databaseBackend: databaseBackend(),
@@ -492,7 +504,8 @@ function summary() {
     webPort: webPort(),
     trustProxyHops: trustProxyHops(),
     supportedRTarget: supportedRTarget(),
-    rRuntimeMode: rRuntimeMode(),
+    computeMode: summaryComputeMode,
+    rRuntimeMode: summaryComputeMode === 'runner' ? 'none' : rRuntimeMode(),
     hasRApiToken: hasRApiToken()
   };
 }
@@ -550,16 +563,21 @@ function validateProductionConfig(options = {}) {
   if (role === 'web' && !trimmed(process.env.FRONTEND_ORIGIN) && !trimmed(process.env.FRONTEND_URL)) {
     errors.push('FRONTEND_ORIGIN must be set in production so CORS/CSRF are not left at the dev default.');
   }
-  if (!hasRApiToken()) {
-    errors.push('R_API_TOKEN must be independently generated as exactly 64 lowercase hexadecimal characters in production.');
-  }
-  try {
-    rRuntime.resolveRRuntimeConfig(process.env, { role });
-  } catch (error) {
-    errors.push(error && error.message ? error.message : 'R runtime configuration is invalid.');
-  }
-  if (rRuntimeMode() !== 'external' || !trimmed(process.env.R_BACKEND_URL)) {
-    errors.push('Production web and worker processes require R_RUNTIME_MODE=external with an explicit R_BACKEND_URL.');
+  let mode = 'hybrid';
+  try { mode = computeMode(); } catch (error) { errors.push(error.message); }
+  // In runner mode this host runs no R: each runner has its own R token.
+  if (mode !== 'runner') {
+    if (!hasRApiToken()) {
+      errors.push('R_API_TOKEN must be independently generated as exactly 64 lowercase hexadecimal characters in production.');
+    }
+    try {
+      rRuntime.resolveRRuntimeConfig(process.env, { role });
+    } catch (error) {
+      errors.push(error && error.message ? error.message : 'R runtime configuration is invalid.');
+    }
+    if (rRuntimeMode() !== 'external' || !trimmed(process.env.R_BACKEND_URL)) {
+      errors.push('Production web and worker processes require R_RUNTIME_MODE=external with an explicit R_BACKEND_URL (or CAIRN_COMPUTE_MODE=runner).');
+    }
   }
   if (role === 'web' && !cookieSecure()) {
     errors.push('Session cookies must be Secure in production (do not set COOKIE_SECURE=false).');
@@ -736,6 +754,7 @@ module.exports = {
   plumberPort,
   rBackendUrl,
   rRuntimeMode,
+  computeMode,
   hasRApiToken,
   storageRoot,
   vaultRoot,

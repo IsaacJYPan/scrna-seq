@@ -8,18 +8,11 @@ const { Readable } = require('stream');
 const { createRunnerStore } = require('./runnerStore');
 const { runnerApiRoutes, runnerAccountRoutes } = require('./runnerRoutes');
 const { createRunnerDispatcher } = require('./runnerDispatcher');
-const { listServerFiles, storageKeysInBody } = require('./remoteCompute');
+const { listServerFiles, storageKeysInBody, createRunnerRCaller } = require('./remoteCompute');
 
-const COMPUTE_MODES = new Set(['server', 'runner', 'hybrid']);
-
-// server: R runs on the app server (the original deployment).
-// runner: the app server has no R; every user connects a runner.
-// hybrid: users with a runner use it; others use the server's R.
+// See config.computeMode for what each mode means.
 function resolveComputeMode(env = process.env) {
-  const raw = String(env.CAIRN_COMPUTE_MODE || '').trim().toLowerCase();
-  if (!raw) return 'hybrid';
-  if (!COMPUTE_MODES.has(raw)) throw new Error('CAIRN_COMPUTE_MODE must be server, runner or hybrid.');
-  return raw;
+  return require('../config').computeMode(env);
 }
 
 let sharedStore = null;
@@ -45,7 +38,7 @@ function createRunnerIntegration({ db, localProvider, computeMode, deriveRStateK
     }
     if (!runner) {
       if (computeMode === 'runner') {
-        res.status(409).json({ error: 'Connect a computer to run analyses. Open Settings → Compute.', code: 'RUNNER_REQUIRED' });
+        res.status(409).json({ error: 'Connect a computer to run analyses. Open Compute in the sidebar.', code: 'RUNNER_REQUIRED' });
         return undefined;
       }
       return next();
@@ -87,15 +80,73 @@ function createRunnerIntegration({ db, localProvider, computeMode, deriveRStateK
     ? createRunnerDispatcher({ db, store, localProvider, deriveRObjectStateKey, logger })
     : null;
 
+  // The R runtime of the computer a user's agent runs would execute on, as
+  // that computer reports it. Agent plans pin this identity when the runs go
+  // to a runner (the user's own machine is the trust anchor there, not the
+  // operator's pinned image), and the job worker re-checks it before running.
+  // Resolves null when the user's analyses run on this server.
+  async function attestRuntimeForUser(userId) {
+    if (!enabled) return null;
+    const runner = await store.getDefaultRunnerForUser(userId);
+    if (!runner) {
+      if (computeMode === 'runner') {
+        throw Object.assign(new Error('No computer is connected to run this analysis. Ask the project owner to connect one on the Compute page.'),
+          { code: 'RUNNER_REQUIRED', status: 409 });
+      }
+      return null;
+    }
+    if (!runner.online) {
+      throw Object.assign(new Error('The computer that runs these analyses is offline. Ask its owner to start the runner, then plan again.'),
+        { code: 'RUNNER_OFFLINE', status: 503 });
+    }
+    const rApiToken = await store.getRunnerApiToken(runner.id);
+    const callR = createRunnerRCaller({ store, runnerId: runner.id, rApiToken, localProvider });
+    let response;
+    try {
+      response = await callR({ method: 'GET', path: '/runtime/workflow-trust', timeoutMs: 30000 });
+    } catch {
+      response = null;
+    }
+    if (!response || response.status !== 200 || !response.body) {
+      throw Object.assign(new Error('The connected computer did not report its R installation. Ask its owner to restart the runner.'),
+        { code: 'WORKFLOW_RUNTIME_UNAVAILABLE', status: 503 });
+    }
+    return { runnerId: runner.id, manifest: response.body };
+  }
+
+  // How the "local" compute target reads for a user whose runs go to a runner.
+  async function describeLocalTarget(userId) {
+    if (!enabled) return {};
+    const runner = await store.getDefaultRunnerForUser(userId);
+    if (!runner) {
+      return computeMode === 'runner'
+        ? { available: false, description: 'No computer is connected. Runs need the project owner to connect one on the Compute page.' }
+        : {};
+    }
+    const name = await store.getRunnerName(runner.id).catch(() => null);
+    return {
+      available: runner.online,
+      runner: { id: runner.id, name, online: runner.online },
+      description: runner.online
+        ? `Runs execute on the sponsor's connected computer${name ? ` "${name}"` : ''}.`
+        : `Runs execute on the sponsor's connected computer${name ? ` "${name}"` : ''}, which is offline. Ask its owner to start the runner.`,
+    };
+  }
+
   return {
     store,
     enabled,
+    attestRuntimeForUser,
+    describeLocalTarget,
     computeMode,
     apiRouter: runnerApiRoutes({ store, localProvider }),
     accountRouter: runnerAccountRoutes({ store, computeMode }),
     routeLiveRToRunner,
     startDispatcher: () => dispatcher && dispatcher.start(),
-    stopDispatcher: () => (dispatcher ? dispatcher.stop() : Promise.resolve()),
+    stopDispatcher: () => {
+      store.closeWaits();
+      return dispatcher ? dispatcher.stop() : Promise.resolve();
+    },
   };
 }
 

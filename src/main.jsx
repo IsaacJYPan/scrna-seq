@@ -9,9 +9,11 @@ import './App.css';
 import { electronAPI } from './api';
 import { APP_NAME } from './brand';
 import { installNumberInputWheelGuard } from './numberInputWheelGuard';
+import { installStaleChunkReload, isStaleChunkError, reloadForNewBuild } from './staleChunkReload';
 
 window.electronAPI = electronAPI;
 installNumberInputWheelGuard();
+installStaleChunkReload();
 
 class GlobalErrorBoundary extends React.Component {
   constructor(props) {
@@ -19,7 +21,10 @@ class GlobalErrorBoundary extends React.Component {
     this.state = { hasError: false };
   }
   static getDerivedStateFromError(_error) { return { hasError: true }; }
-  componentDidCatch(error, info) { console.error("Global Error:", error, info); }
+  componentDidCatch(error, info) {
+    if (isStaleChunkError(error) && reloadForNewBuild()) return;
+    console.error("Global Error:", error, info);
+  }
   render() {
     if (this.state.hasError) {
       return (

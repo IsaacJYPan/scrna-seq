@@ -596,6 +596,7 @@ const agentStudies = require('./backend/studyEnvelopes/studies').createStudyServ
 });
 const agentAdmission = require('./backend/resourceAdmission/admission').createAdmissionService({
   db, withTransaction: agentDelegations.withTransaction, approvals: agentApprovals,
+  attestRunnerRuntime: runnerIntegration.attestRuntimeForUser,
 });
 const agentServices = {
   workflowRuntimeStatus: () => require('./backend/workflowTrust/manifest').runtimeDriftStatus(
@@ -603,7 +604,7 @@ const agentServices = {
   ),
   db, delegations: agentDelegations, proposals: agentProposals,
   approvals: agentApprovals, studies: agentStudies, admission: agentAdmission,
-  targets: require('./backend/executors/targets').createTargetDirectory({ db }),
+  targets: require('./backend/executors/targets').createTargetDirectory({ db, describeLocal: runnerIntegration.describeLocalTarget }),
   sandboxes: require('./backend/agentSandbox/sandboxes').createSandboxService({
     db, withTransaction: agentDelegations.withTransaction, provider: durableStorage,
   }),

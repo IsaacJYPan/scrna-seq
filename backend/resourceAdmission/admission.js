@@ -113,7 +113,11 @@ function publicRun(row) {
   const plan = JSON.parse(row.canonical_json);
   const state = runState(row);
   const failureCode=parseMetadata(row.job_error).code;
-  const failureMessage=require('../jobs/jobErrors').SAFE_HANDLER_DOMAIN_MESSAGES[failureCode];
+  // The worker stores only vetted text: a domain message, a public-safe handler
+  // explanation (for example why a method's R script stopped), or "Handler failed.".
+  const storedMessage=String(parseMetadata(row.job_error).message||'').slice(0,240);
+  const failureMessage=require('../jobs/jobErrors').SAFE_HANDLER_DOMAIN_MESSAGES[failureCode]
+    ||(failureCode==='HANDLER_ERROR'&&storedMessage&&storedMessage!=='Handler failed.'?storedMessage:null);
   return {
     id: row.id,
     projectId: row.project_id,
@@ -134,8 +138,8 @@ function publicRun(row) {
     ...(state === 'failed'
       ? {
           failure: {
-            code: failureMessage ? failureCode : 'ANALYSIS_FAILED',
-            message: failureMessage || 'Analysis failed. Ask the operator for a bounded technical diagnosis.'
+            code: failureMessage && failureCode !== 'HANDLER_ERROR' ? failureCode : 'ANALYSIS_FAILED',
+            message: failureMessage || 'The analysis stopped with an internal error. The project owner can read its log under Runs & results.'
           }
         }
       : {}),
@@ -157,7 +161,7 @@ function publicRun(row) {
   };
 }
 
-function createAdmissionService({ db, withTransaction, approvals }) {
+function createAdmissionService({ db, withTransaction, approvals, attestRunnerRuntime = null }) {
   async function liveDelegation(client, actor, { lock = false } = {}) {
     const { rows } = await client.query(
       `SELECT d.id FROM agent_delegations d JOIN agent_principals p ON p.id = d.agent_principal_id
@@ -273,20 +277,40 @@ function createAdmissionService({ db, withTransaction, approvals }) {
 
   async function createPlan(actor, body = {}) {
     rejectUnknown(body, ['studyId', 'datasetId', 'choices']);
+    // Runs of a user who computes on their own computer execute there, so the
+    // plan pins that computer's attested R runtime. Asked before the
+    // transaction: it is a round trip to the runner.
+    let attestation = null;
+    if (attestRunnerRuntime) {
+      try {
+        attestation = await attestRunnerRuntime(actor.sponsorUserId);
+      } catch (error) {
+        throw codedError(error.code || 'WORKFLOW_RUNTIME_UNAVAILABLE', error.message, error.status || 503);
+      }
+    }
     return withTransaction(async (client) => {
       await liveDelegation(client, actor);
       const study = await studyForAgent(client, actor, body.studyId);
       const release = await approvedRelease(client, study);
-        if (
-          !(study.execution_target === 'slurm'
-            ? release.definition.trust.slurmRuntime
-            : release.definition.trust.runtime)
-        )
-          throw codedError(
-            'WORKFLOW_RUNTIME_REQUIRED',
-            'Configure and approve a pinned workflow runtime before planning.',
-            409
-          );
+      let runnerPin = null;
+      if (attestation && study.execution_target !== 'slurm') {
+        try {
+          runnerPin = require('../workflowTrust/manifest').runnerRuntimePin(release, attestation);
+        } catch (error) {
+          throw codedError(error.code, error.message, 409);
+        }
+      }
+      if (
+        !runnerPin &&
+        !(study.execution_target === 'slurm'
+          ? release.definition.trust.slurmRuntime
+          : release.definition.trust.runtime)
+      )
+        throw codedError(
+          'WORKFLOW_RUNTIME_REQUIRED',
+          'This installation has no pinned R runtime for approved workflows. Ask the project owner to connect a computer on the Compute page, or the administrator to pin the server runtime.',
+          409
+        );
       if (typeof body.datasetId !== 'string') throw codedError('INVALID_INPUT', 'datasetId is required.', 400);
       const { input } = await pinnedInput(client, study, body.datasetId, release);
       const choices = resolveChoices(study, body.choices, release.definition.parameterSchema);
@@ -362,10 +386,12 @@ function createAdmissionService({ db, withTransaction, approvals }) {
         validation: release.definition.validation,
         trust: {
           ...release.definition.trust,
-          runtime:
-            study.execution_target === 'slurm'
+          runtime: runnerPin
+            ? runnerPin.runtime
+            : study.execution_target === 'slurm'
               ? release.definition.trust.slurmRuntime
-              : release.definition.trust.runtime
+              : release.definition.trust.runtime,
+          ...(runnerPin ? { runtimeSource: runnerPin.runtimeSource } : {})
         },
         expiresAt
       };
@@ -519,12 +545,23 @@ function createAdmissionService({ db, withTransaction, approvals }) {
       // sponsor's own saved pipeline result (sourceJobId, no source study).
       const followOn = study.source_study_id || (study.inputs_json || []).some((entry) => entry.sourceJobId || entry.sourceRunId);
       const jobDatasetId = followOn ? null : dataset.id;
+      // A plan that pinned a computer's runtime runs on that computer, even if
+      // the sponsor has since chosen another one as their default.
+      const pinnedRunnerId = plan.trust?.runtimeSource?.kind === 'runner' ? plan.trust.runtimeSource.runnerId : null;
+      if (pinnedRunnerId) {
+        const { rows: live } = await client.query(
+          'SELECT 1 FROM compute_runners WHERE id = $1 AND owner_user_id = $2 AND revoked_at IS NULL',
+          [pinnedRunnerId, actor.sponsorUserId]
+        );
+        if (!live[0]) throw codedError('PLAN_STALE', 'The computer this plan was made for is no longer connected. Make a new plan.', 409);
+      }
       await client.query(
         `INSERT INTO jobs (id, owner_user_id, project_id, analysis_object_id, dataset_id, job_type, status,
-           parameters_json, max_attempts, execution_target)
-         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)`,
+           parameters_json, max_attempts, execution_target${pinnedRunnerId ? ', runner_id' : ''})
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10${pinnedRunnerId ? ', $11' : ''})`,
         [jobId, actor.sponsorUserId, actor.delegation.projectId, plan.inputs.analysisObjectId, jobDatasetId,
-          plan.release.jobType, db.INITIAL_JOB_STATUS, JSON.stringify(plan.parameters), maxAttempts, executionTarget]
+          plan.release.jobType, db.INITIAL_JOB_STATUS, JSON.stringify(plan.parameters), maxAttempts, executionTarget,
+          ...(pinnedRunnerId ? [pinnedRunnerId] : [])]
       );
       const runId = `run_${crypto.randomBytes(12).toString('hex')}`;
       await client.query(

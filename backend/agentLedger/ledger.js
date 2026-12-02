@@ -51,6 +51,11 @@ function createAgentLedgerService({ db, withTransaction, sandboxes, admission, p
   // Resolves every reference to a run the agent owns and records what was
   // cited (file checksum, script checksum), so the reviewer sees exactly the
   // bytes the agent read.
+  let inspection = null;
+  const runTables = () => {
+    if (!inspection) inspection = require('../automation/inspection').createRunInspection({ db, admission });
+    return inspection;
+  };
   async function verifyEvidence(actor, evidence) {
     const verified = [];
     for (const ref of evidence) {
@@ -74,11 +79,32 @@ function createAgentLedgerService({ db, withTransaction, sandboxes, admission, p
           out.valueCheck = check.status;
         }
         verified.push(out);
+      } else if (ref.runId && ref.runId.startsWith('job_')) {
+        // A run a person made in this project; its saved summary is what the agent read.
+        const { rows } = await db.query(
+          'SELECT id, job_type, status FROM jobs WHERE id = $1 AND project_id = $2',
+          [ref.runId, actor.delegation.projectId]);
+        if (!rows[0]) throw codedError('EVIDENCE_NOT_FOUND', `Run ${ref.runId} not found.`, 404);
+        if (rows[0].status !== 'completed') throw codedError('EVIDENCE_NOT_READY', `Run ${ref.runId} has no result (${rows[0].status}).`, 409);
+        verified.push({ ...ref, origin: 'project-history', jobType: rows[0].job_type });
       } else if (ref.runId) {
         const run = admission ? await admission.getRunForAgent(actor, ref.runId).catch(() => null) : null;
         if (!run) throw codedError('EVIDENCE_NOT_FOUND', `Run ${ref.runId} not found.`, 404);
         if (run.state !== 'candidate_ready') throw codedError('EVIDENCE_NOT_READY', `Run ${run.id} has no result (${run.state}).`, 409);
-        verified.push({ ...ref, releaseKey: run.release?.key || null });
+        const out = { ...ref, releaseKey: run.release?.key || null };
+        // A value quoted from one of the run's tables is checked against it.
+        if (ref.value && ref.file && ref.locator) {
+          const table = await runTables().tableForLedger(actor, run.id, ref.file).catch(() => null);
+          const check = table ? checkCitedValue(table.content.toString('utf8'), { ...ref, file: 'table.csv' }) : { status: 'unchecked' };
+          if (check.status === 'mismatched') {
+            const error = codedError('EVIDENCE_VALUE_MISMATCH',
+              `${ref.file} at "${ref.locator}" does not hold ${ref.value}: ${check.reason}.`, 409);
+            error.details = { file: ref.file, locator: ref.locator, value: ref.value, found: check.found ?? null };
+            throw error;
+          }
+          out.valueCheck = check.status;
+        }
+        verified.push(out);
       } else {
         throw codedError('EVIDENCE_RUN_REQUIRED', 'Each evidence entry names the sandboxRunId or runId whose output it cites.', 400);
       }

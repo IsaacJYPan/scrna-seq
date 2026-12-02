@@ -13,7 +13,7 @@
 const crypto = require('crypto');
 const { compileStep } = require('../workflowRuntime');
 const { validateWorkflowOutput } = require('../workflowOutputs');
-const { EXPERT_R_RESOURCE_POLICY_VERSION } = require('../expertR');
+const { WORKFLOW_SANDBOX_POLICY_VERSIONS } = require('../expertR');
 const storage = require('../storage');
 const { loadLibrary, methodByKey, resolveMethodParameters, singleMethodPackage } = require('../workflowTrust/trustedMethods');
 const { codedHandlerError } = require('./jobErrors');
@@ -65,6 +65,18 @@ function boundedMetrics(method, metrics) {
   return summary;
 }
 
+// A failed run keeps R's last console lines in the job log for the project's people.
+async function runLogged(ctx, input) {
+  try {
+    return await ctx.runExpertSandbox(input);
+  } catch (error) {
+    if (error && typeof error.consoleTail === 'string' && error.consoleTail.trim()) {
+      await Promise.resolve(ctx.log({ level: 'error', message: `R console (last lines):\n${error.consoleTail.slice(-4000)}` })).catch(() => {});
+    }
+    throw error;
+  }
+}
+
 async function trustedMethodHandler(ctx) {
   await ctx.heartbeat();
   const job = ctx.job;
@@ -87,7 +99,7 @@ async function trustedMethodHandler(ctx) {
   if (compiled.profileId !== loadLibrary().runtimeProfileId) throw codedHandlerError('EXPERT_R_UNAVAILABLE', 'Runtime profile mismatch.');
   const outputStorageKey = storage.projectStorageFileKey(job.projectId, 'artifacts', job.id, 'trusted-method');
   await ctx.heartbeat();
-  const result = await ctx.runExpertSandbox({
+  const result = await runLogged(ctx, {
     jobId: job.id,
     projectId: job.projectId,
     profileId: compiled.profileId,
@@ -102,7 +114,7 @@ async function trustedMethodHandler(ctx) {
   const files = Array.isArray(result?.workflowFiles) ? result.workflowFiles : null;
   if (!result || result.saved !== true || result.scriptSha256 !== sha256(compiled.script)
       || result.checkpointChecksumSha256 !== checkpoint.checksumSha256 || result.profileId !== compiled.profileId
-      || result.resourcePolicyVersion !== EXPERT_R_RESOURCE_POLICY_VERSION
+      || !WORKFLOW_SANDBOX_POLICY_VERSIONS.includes(result.resourcePolicyVersion)
       || !/^sha256:[a-f0-9]{64}$/.test(result.sandboxImageDigest || '') || !files
       || files.length !== Object.keys(compiled.outputs).length
       || files.reduce((total, file) => total + (Number(file?.sizeBytes) || 0), 0) > MAX_TOTAL_OUTPUT_BYTES) {

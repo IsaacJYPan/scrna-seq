@@ -320,6 +320,13 @@ describe.skipIf(!CONFIGURED)('budgets and concurrency', () => {
     const second = await submit(ctx, (await plan(ctx, { clusterResolution: 0.8 })).data, 'run-req-0002');
     expect(second.status).toBe(201);
     await fail(second.data.run.id, 'R_SEURAT_PIPELINE_FAILED');
+    // A vetted handler explanation reaches the agent; anything else is generic.
+    await db.query(`UPDATE jobs SET error_json = $2 WHERE id = (SELECT job_id FROM agent_runs WHERE id = $1)`,
+      [first.data.run.id, JSON.stringify({ code: 'HANDLER_ERROR', message: 'A package this method needs is not installed on this computer.' })]);
+    expect((await agent(ctx, `/runs/${first.data.run.id}`)).data.failure)
+      .toEqual({ code: 'ANALYSIS_FAILED', message: 'A package this method needs is not installed on this computer.' });
+    expect((await agent(ctx, `/runs/${second.data.run.id}`)).data.failure)
+      .toEqual({ code: 'ANALYSIS_FAILED', message: expect.stringMatching(/project owner can read its log/) });
     // Two failures in a two-trial study: no more attempts.
     const third = await submit(ctx, (await plan(ctx, { clusterResolution: 1.2 })).data, 'run-req-0003');
     expect(third.status).toBe(429);
@@ -1080,6 +1087,42 @@ describe.skipIf(!CONFIGURED)('run figures and tables for people and reports', ()
     const status = await agent(ctx, `/runs/${run.id}`);
     expect(status.data).toMatchObject({ state: 'failed', failure: { code: 'EXPLORATION_TABLE_TOO_LARGE' } });
     expect(status.data.next).toMatch(/does not use up a trial/);
+  });
+
+  it('lets an agent read an approved method\'s JSON outputs and checks values it cites from them', async () => {
+    const ctx = await setup();
+    const table = JSON.stringify([
+      { cluster: '9', gene: 'IFIT3', logFC: 7.5122, FDR: 0.001 },
+      { cluster: '9', gene: 'ISG15', logFC: 5.1, FDR: 0.01 },
+    ]);
+    const run = await finishedRunWithArtifact(ctx, {
+      artifactType: 'trusted_method_output', mimeType: 'application/json', body: table,
+      metadata: { port: 'top-genes', outputType: 'table' },
+    });
+    const writer = await api(server, `${ctx.base}/agent-delegations`, {
+      method: 'POST', token: ctx.sponsor.token,
+      body: { agentName: 'Reader', capabilities: [...ALL_CAPS, 'results.inspect', 'report.write'], disclosureProfile: 'labels' },
+    });
+    const token = writer.data.credential.token;
+    const inspected = await agent(ctx, `/runs/${run.id}/inspection`, {}, token);
+    expect(inspected.status, JSON.stringify(inspected.data)).toBe(200);
+    expect(inspected.data.artifacts).toEqual(expect.arrayContaining([expect.objectContaining({ output: 'top-genes' })]));
+    const page = await agent(ctx, `/runs/${run.id}/artifacts/art_0123abcd?sort=FDR:asc`, {}, token);
+    expect(page.status, JSON.stringify(page.data)).toBe(200);
+    expect(page.data).toMatchObject({ columns: ['cluster', 'gene', 'logFC', 'FDR'], groupColumn: 'cluster', totalRows: 2 });
+    expect(page.data.rows[0]).toEqual(['9', 'IFIT3', 7.5122, 0.001]);
+
+    const finding = (requestId, value) => agent(ctx, '/ledger', { method: 'POST', body: {
+      requestId, kind: 'finding', tab: 'deg', title: 'IFIT3 is up', statement: 'IFIT3 is the strongest gene in cluster 9.',
+      confidence: 'medium', sampleSupport: 'all',
+      evidence: [{ runId: run.id, file: 'top-genes', locator: 'row gene=IFIT3, column logFC', value }],
+    } }, token);
+    const wrong = await finding('ledger-0000101', '1.0');
+    expect(wrong.status, JSON.stringify(wrong.data)).toBe(409);
+    expect(wrong.data).toMatchObject({ code: 'EVIDENCE_VALUE_MISMATCH', details: { found: '7.5122' } });
+    const right = await finding('ledger-0000102', '7.5122');
+    expect(right.status, JSON.stringify(right.data)).toBe(201);
+    expect(right.data.entry.evidence[0].valueCheck).toBe('matched');
   });
 
   it('pages, filters and sorts a run table for a person and for an agent', async () => {

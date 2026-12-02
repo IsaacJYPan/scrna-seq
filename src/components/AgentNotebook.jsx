@@ -333,6 +333,9 @@ export default function AgentNotebook({ projectId, role, theme, onOpenTab, api: 
         <div className="rounded-lg border border-dashed border-border p-6 text-center">
           <p className="font-bold text-text">No agent work yet</p>
           <p className="mt-2 text-sm text-textMuted">When a delegated agent runs verified code, writes its own script or adds a note, it appears here in order.</p>
+          {onOpenTab && (
+            <button type="button" onClick={() => onOpenTab('agents')} className="btn btn-secondary mt-4 text-sm">Set up an agent in Agent access</button>
+          )}
         </div>
       )}
       <AgentNotebookCells cells={cells} projectId={projectId} api={api} theme={theme} canWrite={WRITE_ROLES.has(role)}

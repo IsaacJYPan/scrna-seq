@@ -56,6 +56,7 @@ import {
 } from './backendWorkspaceModel';
 import { APP_NAME } from './brand';
 import { onProjectJobSettled } from './projectJobEvents';
+import { isStaleChunkError, reloadForNewBuild } from './staleChunkReload';
 
 const Workspace = React.lazy(() => import('./pages/Workspace'));
 const ResearchAnalyses = React.lazy(() => import('./pages/ResearchAnalyses'));
@@ -126,6 +127,7 @@ class ErrorBoundary extends React.Component {
     return { hasError: true, error };
   }
   componentDidCatch(error, info) {
+    if (isStaleChunkError(error) && reloadForNewBuild()) return;
     console.error('[ErrorBoundary]', error, info);
   }
   render() {
@@ -1572,7 +1574,7 @@ export default function App() {
       />
       <main className="flex-1 flex flex-col relative overflow-hidden min-h-0 min-w-0">
         <h1 className="sr-only">{APP_NAME} Workbench — {TAB_TITLES[activeTab] || 'Current view'}</h1>
-        <ExecutionTargetIndicator deploymentPolicy={deploymentPolicy} userId={user?.id} projectId={activeProjectIdForPipeline} projectName={currentWs?.projects?.find(project => project.id === activeProjectIdForPipeline)?.name || ''} onOpenProjects={returnToWorkspace} />
+        <ExecutionTargetIndicator deploymentPolicy={deploymentPolicy} userId={user?.id} projectId={activeProjectIdForPipeline} projectName={currentWs?.projects?.find(project => project.id === activeProjectIdForPipeline)?.name || ''} onOpenProjects={returnToWorkspace} onOpenCompute={() => setActiveTab('compute')} />
         {/* Notices float over the page so they never push its content around. */}
         <div className="pointer-events-none absolute bottom-4 right-4 z-40 flex w-[min(28rem,calc(100%-2rem))] flex-col gap-2">
           <div className="pointer-events-auto overflow-hidden rounded-lg shadow-lg empty:hidden"><SubmissionRecoveryNotice userId={user?.id} projectId={activeProjectIdForPipeline} onOpen={() => setActiveTab('history')} /></div>

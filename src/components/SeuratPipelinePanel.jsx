@@ -112,6 +112,13 @@ export function SeuratPipelinePanel({
   const [selectedDatasetId, setSelectedDatasetId] = useState('');
   const [multiSampleRows, setMultiSampleRows] = useState(() => readPanelDraft(userId, activeProjectId)?.multiSampleRows || []);
   const draftProjectRef = React.useRef(activeProjectId);
+  // The run status appears below the long settings form; bring it into view
+  // after a submit so the researcher sees that the run started (or failed).
+  const runRegionRef = React.useRef(null);
+  const [revealRunTick, setRevealRunTick] = React.useState(0);
+  React.useEffect(() => {
+    if (revealRunTick) runRegionRef.current?.scrollIntoView?.({ behavior: 'smooth', block: 'nearest' });
+  }, [revealRunTick]);
   React.useEffect(() => {
     if (draftProjectRef.current === activeProjectId) return;
     draftProjectRef.current = activeProjectId;
@@ -128,6 +135,9 @@ export function SeuratPipelinePanel({
   const [serverChoice, setServerChoice] = useState(null);
   const [job, setJob] = useState(null);
   const [loadJob, setLoadJob] = useState(null);
+  const openedLoadJobIds = React.useRef(new Set());
+  // A failed or canceled run will not produce a result or saved version.
+  const runEnded = job?.status === 'failed' || job?.status === 'canceled' || job?.status === 'cancelled';
   const [logs, setLogs] = useState([]);
   const [artifacts, setArtifacts] = useState([]);
   const [jobStatus, setJobStatus] = useState({ launching: false, refreshing: false, error: null });
@@ -495,9 +505,11 @@ export function SeuratPipelinePanel({
         ...(!spatialMode && runTarget === 'slurm' ? { executionTarget: 'slurm' } : {}),
       });
       setJob(created);
+      setRevealRunTick((tick) => tick + 1);
       await refreshJob(created.id);
     } catch (error) {
       setJobStatus(prev => ({ ...prev, error: parseErrorMessage(error) }));
+      setRevealRunTick((tick) => tick + 1);
     } finally {
       setJobStatus(prev => ({ ...prev, launching: false }));
     }
@@ -514,13 +526,19 @@ export function SeuratPipelinePanel({
       if (nextJob?.status === 'completed' && resultObjectId) {
         const existing = (currentWs.objects || []).find(object => object.id === resultObjectId);
         if (existing) upsertWorkspaceObject({ ...existing, liveState: 'attached' });
+        // Opening a saved version makes it the active analysis, so the
+        // workflow pages show this result rather than the previous one.
+        if (!openedLoadJobIds.current.has(nextJob.id)) {
+          openedLoadJobIds.current.add(nextJob.id);
+          onSelectAnalysisObject?.(activeProjectId, resultObjectId);
+        }
       }
     } catch (error) {
       setLoadStatus(prev => ({ ...prev, error: parseErrorMessage(error) }));
     } finally {
       setLoadStatus(prev => ({ ...prev, refreshing: false }));
     }
-  }, [activeProjectId, currentWs.objects, loadJob?.id, resultObjectId, upsertWorkspaceObject]);
+  }, [activeProjectId, currentWs.objects, loadJob?.id, onSelectAnalysisObject, resultObjectId, upsertWorkspaceObject]);
 
   React.useEffect(() => {
     if (!loadJob?.id || !['queued', 'running'].includes(loadJob.status) || loadStatus.refreshing) return undefined;
@@ -947,7 +965,7 @@ export function SeuratPipelinePanel({
             </ol>
           </div>
 
-          {hasRunActivity && <div className="grid grid-cols-1 gap-4 lg:grid-cols-2" aria-label="Pipeline run">
+          {hasRunActivity && <div ref={runRegionRef} className="grid grid-cols-1 gap-4 lg:grid-cols-2 scroll-mt-4" aria-label="Pipeline run">
             <div className="rounded border border-border bg-background/40 p-4">
               <div className="mb-3 flex items-center justify-between gap-3">
                 <h4 className="font-bold text-text">Run status</h4>
@@ -997,8 +1015,8 @@ export function SeuratPipelinePanel({
                 <p className="text-sm text-textMuted">A summary will appear here when the analysis run finishes.</p>
               )}
               <div className="mt-3 space-y-2 text-xs text-textMuted">
-                <p>Result: <span className="text-text">{resultObject?.displayName || resultObject?.name || (resultObjectId ? 'Dataset is ready' : 'Not available yet')}</span></p>
-                <p>Saved version: <span className="text-text">{checkpointArtifact ? 'Available' : 'Not available yet'}</span></p>
+                <p>Result: <span className="text-text">{resultObject?.displayName || resultObject?.name || (resultObjectId ? 'Dataset is ready' : runEnded ? 'None' : 'Not available yet')}</span></p>
+                <p>Saved version: <span className="text-text">{checkpointArtifact ? 'Available' : runEnded ? 'None, the run did not finish' : 'Not available yet'}</span></p>
                 {resultObjectId && resultObject?.liveState !== 'attached' && (
                   <p>Open this saved version in your private analysis workspace before continuing with downstream analysis.</p>
                 )}

@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import DetailsPopover from './DetailsPopover';
 import ServerReadiness from './ServerReadiness';
 import useExecutionTarget from '../runtime/useExecutionTarget';
+import useComputeRunner from '../runtime/useComputeRunner';
 
 const R_STATUS = {
   ready: 'Custom R available',
@@ -13,8 +14,15 @@ const R_STATUS = {
   'demo-disabled': 'Guided demo',
 };
 
-export default function ExecutionTargetIndicator({ deploymentPolicy = {}, projectId, projectName = '', onOpenProjects, userId }) {
+export default function ExecutionTargetIndicator({ deploymentPolicy = {}, projectId, projectName = '', onOpenProjects, onOpenCompute, userId }) {
   const { target, blocked, error: connectionError } = useExecutionTarget();
+  const compute = useComputeRunner(userId);
+  // Where analyses run for this user: their connected computer when they have
+  // one (or must have one), otherwise the analysis server.
+  const runner = compute?.runner || null;
+  const runnerRequired = compute?.mode === 'runner' && !runner;
+  const computeLabel = runner ? runner.name : runnerRequired ? 'No computer connected' : null;
+  const computeAttention = runnerRequired || (runner && !runner.online);
   const [error, setError] = useState('');
   const [readinessOpen, setReadinessOpen] = useState(false);
   const shell = window.desktopShell;
@@ -33,8 +41,10 @@ export default function ExecutionTargetIndicator({ deploymentPolicy = {}, projec
       {/* A status, not a control: the dot keeps it from reading as a link
           beside the Connection details button. */}
       <span className="flex items-center justify-end gap-1.5 truncate text-textMuted">
-        <span aria-hidden="true" className={`h-1.5 w-1.5 shrink-0 rounded-full ${disconnected || error || connectionError || blocked ? 'bg-amber-500' : 'bg-success'}`} />
-        <span className="truncate">{target?.name || 'Analysis server'}</span>
+        <span aria-hidden="true" className={`h-1.5 w-1.5 shrink-0 rounded-full ${disconnected || error || connectionError || blocked || computeAttention ? 'bg-amber-500' : 'bg-success'}`} />
+        {computeLabel && onOpenCompute
+          ? <button type="button" onClick={onOpenCompute} title="Compute settings" className="truncate rounded px-1 -mx-1 hover:bg-black/5 hover:text-text dark:hover:bg-white/5">{computeLabel}{runner && !runner.online ? ' · offline' : ''}</button>
+          : <span className="truncate">{computeLabel ? `${computeLabel}${runner && !runner.online ? ' · offline' : ''}` : (target?.name || 'Analysis server')}</span>}
       </span>
       {target?.sshTunnel && <span role="status" className={`block truncate ${disconnected ? 'text-amber-800 dark:text-amber-200' : 'text-textMuted'}`}>
         {disconnected ? 'SSH tunnel disconnected' : 'SSH tunnel connected'}
@@ -46,7 +56,12 @@ export default function ExecutionTargetIndicator({ deploymentPolicy = {}, projec
       {target && <p className="mt-1 break-all text-textMuted">{endpoint}</p>}
       <p className="mt-3 font-medium">{runtime}</p>
       <p className="mt-1 text-textMuted">Availability of advanced R tools on this server.</p>
-      <p className="mt-3">Analysis jobs, recipes, and R commands run on this server. Your browser displays bounded previews and figures.</p>
+      {runner
+        ? <p className="mt-3">Analyses run on your computer <span className="font-medium">{runner.name}</span> ({runner.online ? 'online' : 'offline: start the runner on it to continue'}). This server keeps your projects and results.</p>
+        : runnerRequired
+          ? <p className="mt-3">This server does not run analyses itself. Connect a computer on the Compute page to run them.</p>
+          : <p className="mt-3">Analysis jobs, recipes, and R commands run on this server. Your browser displays bounded previews and figures.</p>}
+      {computeLabel && onOpenCompute && <button type="button" data-close-popover className="btn btn-secondary mt-3" onClick={onOpenCompute}>{runnerRequired ? 'Connect a computer' : 'Compute settings'}</button>}
       {disconnected && <p className="mt-3 text-amber-800 dark:text-amber-200">SSH tunnel disconnected. Reconnect through server settings.</p>}
       {blocked && <p role="status" className="mt-3 text-amber-800 dark:text-amber-200">New server work is blocked until this connection is restored. Existing work is not rerun automatically; reconnect to inspect its retained status.</p>}
       {(error || connectionError) && <p role="alert" className="mt-3">{error || connectionError}</p>}

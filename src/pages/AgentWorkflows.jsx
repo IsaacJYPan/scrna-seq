@@ -7,6 +7,7 @@ import AgentMarkdown from '../components/AgentMarkdown';
 import AgentRunTable from '../components/AgentRunTable';
 import { SEURAT_PARAMETER_LABELS } from '../components/SeuratPipelineSettings';
 import { apiUrl } from '../api';
+import useComputeRunner from '../runtime/useComputeRunner';
 
 
 // Notes the agents running a study wrote after its first trial: their
@@ -196,6 +197,12 @@ export function savedResultLabel(o, all = []) {
 }
 
 export default function AgentWorkflows({ projectId, role, onChanged, onOpenResult, refreshToken = 0 }) {
+  // Where agent runs of a study execute: the sponsor's connected computer when
+  // analyses run on runners, otherwise this installation's worker.
+  const compute = useComputeRunner(projectId);
+  const localTargetLabel = compute && compute.mode !== 'server'
+    ? (compute.runner ? `your computer "${compute.runner.name}"` : compute.mode === 'runner' ? 'your computer (none connected)' : 'this installation')
+    : 'this installation';
   const api = window.electronAPI || NO_API;
   const mounted = useRef(true);
   // Set on every mount: StrictMode mounts, unmounts and remounts in development.
@@ -428,7 +435,7 @@ export default function AgentWorkflows({ projectId, role, onChanged, onOpenResul
               );
             })()}
             {error && (errorAt === `recreate:${s.id}` || errorAt === `close:${s.id}`) && <p role="alert" className="mt-2 rounded border border-danger/30 bg-danger/10 p-2 text-xs text-danger">{error}</p>}
-            <p className="mt-1 text-xs text-textMuted">Varies: {Object.entries(s.variations).map(([k, v]) => (v.length === 1 && v[0] === '*' ? `${paramLabel(k, releases.find((r) => r.id === s.releaseId)?.parameterSchema?.[k])}: agent's choice` : `${paramLabel(k, releases.find((r) => r.id === s.releaseId)?.parameterSchema?.[k])} ∈ {${v.map((x) => enumLabel(k, x)).join(', ')}}`)).join('; ') || 'nothing'}{Object.keys(s.fixedParameters || {}).length > 0 ? ` · Fixed: ${Object.entries(s.fixedParameters).filter(([, v]) => !Array.isArray(v)).map(([k, v]) => (k === 'contrastId' ? `contrast ${contrasts.find((c) => c.id === v)?.name || v}` : `${paramLabel(k)} ${v}`)).join(', ')}` : ''} · Max {s.maxTrials} trials · {Math.round(s.maxCpuSeconds / 3600)} CPU-hours · Runs on {s.executionTarget === 'slurm' ? 'Slurm' : 'this installation'}{s.sourceStudyId ? ` · Builds on ${studyName(s.sourceStudyId)}` : s.inputs?.[0]?.sourceJobId ? ' · Builds on your saved result' : ''}</p>
+            <p className="mt-1 text-xs text-textMuted">Varies: {Object.entries(s.variations).map(([k, v]) => (v.length === 1 && v[0] === '*' ? `${paramLabel(k, releases.find((r) => r.id === s.releaseId)?.parameterSchema?.[k])}: agent's choice` : `${paramLabel(k, releases.find((r) => r.id === s.releaseId)?.parameterSchema?.[k])} ∈ {${v.map((x) => enumLabel(k, x)).join(', ')}}`)).join('; ') || 'nothing'}{Object.keys(s.fixedParameters || {}).length > 0 ? ` · Fixed: ${Object.entries(s.fixedParameters).filter(([, v]) => !Array.isArray(v)).map(([k, v]) => (k === 'contrastId' ? `contrast ${contrasts.find((c) => c.id === v)?.name || v}` : `${paramLabel(k)} ${v}`)).join(', ')}` : ''} · Max {s.maxTrials} trials · {Math.round(s.maxCpuSeconds / 3600)} CPU-hours · Runs on {s.executionTarget === 'slurm' ? 'Slurm' : localTargetLabel}{s.sourceStudyId ? ` · Builds on ${studyName(s.sourceStudyId)}` : s.inputs?.[0]?.sourceJobId ? ' · Builds on your saved result' : ''}</p>
           </article>
   );
 

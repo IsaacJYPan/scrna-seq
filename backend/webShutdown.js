@@ -14,11 +14,25 @@ function withTimeout(promise, timeoutMs, code) {
   });
 }
 
-function closeHttpServer(server) {
+// server.close() stops accepting sockets but keep-alive clients (a reverse
+// proxy's pool, polling browsers, compute runners) can keep sending requests on
+// existing sockets forever. While draining, every response asks the client to
+// close and idle sockets are swept until the server has none left.
+function closeHttpServer(server, { sweepMs = 250 } = {}) {
   if (!server || !server.listening) return Promise.resolve();
+  const markClose = (req, res) => {
+    try { if (!res.headersSent) res.setHeader('Connection', 'close'); } catch { /* best effort */ }
+  };
+  server.prependListener?.('request', markClose);
+  const sweep = () => { if (typeof server.closeIdleConnections === 'function') server.closeIdleConnections(); };
+  const timer = setInterval(sweep, sweepMs);
+  if (typeof timer.unref === 'function') timer.unref();
   return new Promise((resolve, reject) => {
-    server.close((error) => (error ? reject(error) : resolve()));
-    if (typeof server.closeIdleConnections === 'function') server.closeIdleConnections();
+    server.close((error) => {
+      clearInterval(timer);
+      return error ? reject(error) : resolve();
+    });
+    sweep();
   });
 }
 

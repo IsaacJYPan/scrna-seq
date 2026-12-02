@@ -7,7 +7,9 @@
 
 const crypto = require('crypto');
 const { createJobWorker, DEFAULT_HANDLERS } = require('../jobWorker');
-const { createRunnerRCaller, createRunnerStorageProvider } = require('./remoteCompute');
+const fs = require('fs');
+const storage = require('../storage');
+const { createRunnerRCaller, createRunnerStorageProvider, createRunnerSandbox, ARTIFACT_PULL_MAX_BYTES } = require('./remoteCompute');
 
 // Expert R runs in a separate sandbox service and is not offered on runners yet.
 const RUNNER_JOB_TYPES = Object.freeze(Object.keys(DEFAULT_HANDLERS).filter((type) => type !== 'expert.r.v1'));
@@ -17,6 +19,9 @@ function createRunnerDispatcher({
   scanIntervalMs = 5000, pollIntervalMs = 2000, leaseSeconds, createWorker = createJobWorker,
 }) {
   const workers = new Map();
+  // Artifact keys already present on the server, so each scan only checks new ones.
+  const present = new Set();
+  let backfilling = null;
   let timer = null;
   let scanning = null;
   let running = false;
@@ -58,6 +63,8 @@ function createRunnerDispatcher({
       ...(leaseSeconds ? { leaseSeconds } : {}),
       callR,
       storageProvider,
+      // Approved methods and workflow steps run in a fresh R process on the runner.
+      runExpertSandbox: createRunnerSandbox({ store, runnerId, callR, localProvider }),
       deriveRObjectStateKey,
       logger,
     });
@@ -72,6 +79,11 @@ function createRunnerDispatcher({
       logger.warn(`[runners] scan failed (${error && error.code ? error.code : 'error'}).`);
       return;
     }
+    if (!backfilling && localProvider) {
+      backfilling = backfillArtifacts([...active])
+        .catch((error) => logger.warn(`[runners] result copy scan failed (${error && error.code ? error.code : (error && error.message) || 'error'}).`))
+        .finally(() => { backfilling = null; });
+    }
     for (const runnerId of active) {
       if (workers.has(runnerId) || stopping) continue;
       const worker = await workerFor(runnerId);
@@ -85,6 +97,38 @@ function createRunnerDispatcher({
       if (active.has(runnerId)) continue;
       workers.delete(runnerId);
       worker.stop().catch(() => {});
+    }
+  }
+
+  // Result files of runner jobs that are not on the server yet (recorded before
+  // results were copied back, or while the copy failed) are fetched while their
+  // runner is online. Checkpoints stay on the runner.
+  async function backfillArtifacts(runnerIds) {
+    for (const runnerId of runnerIds) {
+      if (stopping) return;
+      const { rows } = await db.query(
+        `SELECT a.storage_uri, a.size_bytes, a.checksum_sha256 FROM job_artifacts a JOIN jobs j ON j.id = a.job_id
+          WHERE j.runner_id = $1 AND a.storage_uri LIKE 'projects/%/artifacts/%'
+            AND a.size_bytes > 0 AND a.size_bytes <= $2
+          ORDER BY a.created_at DESC LIMIT 200`,
+        [runnerId, ARTIFACT_PULL_MAX_BYTES]
+      );
+      const provider = createRunnerStorageProvider({ store, runnerId, localProvider });
+      for (const row of rows) {
+        if (stopping || present.has(row.storage_uri)) continue;
+        let local = false;
+        try { local = fs.existsSync(localProvider.resolveKey(row.storage_uri)); } catch { local = false; }
+        if (!local && storage.isProjectStorageKey(row.storage_uri, { kind: 'artifacts' })) {
+          try {
+            await provider.inspect(row.storage_uri, { sizeBytes: Number(row.size_bytes), checksumSha256: row.checksum_sha256 || undefined });
+            local = true;
+          } catch (error) {
+            logger.warn(`[runners] could not copy a result file from runner (${error && error.code ? error.code : 'error'}).`);
+            continue;
+          }
+        }
+        if (local) present.add(row.storage_uri);
+      }
     }
   }
 
@@ -111,6 +155,7 @@ function createRunnerDispatcher({
     stopping = true;
     if (timer) clearTimeout(timer);
     if (scanning) await scanning;
+    if (backfilling) await backfilling;
     const all = [...workers.values()];
     workers.clear();
     await Promise.all(all.map((worker) => worker.stop()));

@@ -26,6 +26,7 @@ const RETRY = Object.freeze({
   SCOPE_DENIED: 'never',
   CAPABILITY_UNAVAILABLE: 'never',
   RATE_LIMITED: 'after-delay',
+  RESULT_FILE_UNAVAILABLE: 'after-delay',
   WORKFLOW_SOURCE_CHANGED: 'after-operator-restart',
   PROPOSAL_LIMIT: 'after-review',
   BUDGET_EXCEEDED: 'after-review',
@@ -89,7 +90,7 @@ async function followOnsForRun({ approvals, studies }, actor, run) {
       ...(Array.isArray(recipes) ? { figureRecipes: recipes } : {}),
       openStudies: studiesOfRelease,
       next: studiesOfRelease.length
-        ? 'Plan a run in one of openStudies, then use runs inspect and runs artifact on it.'
+        ? 'Plan a run in one of openStudies, then read it with inspect_run and preview_artifact (CLI: runs inspect, runs artifact).'
         : accepted
           ? 'Ask your sponsor to open a study of this release on the accepted result.'
           : 'Follow-on steps run on a clustering a person accepted. Recommend a trial, then ask your sponsor to accept it and open a study of this release.',
@@ -187,6 +188,13 @@ function automationRoutes({
         console.error(`[automation] ${req.method} refused: server code changed since startup; restart required (${actor?.correlationId || '-'}).`);
         return sendError(res, 503, 'WORKFLOW_SOURCE_CHANGED',
           'The server was updated while running. Ask the operator to restart it, then repeat this request.', actor);
+      }
+      // A result file of a run on a compute runner that has not reached the
+      // server yet (the runner is offline or the copy is still in progress).
+      if (['STORAGE_OBJECT_MISSING', 'STORAGE_UNAVAILABLE', 'RUNNER_OFFLINE'].includes(error.code)) {
+        return sendError(res, 503, 'RESULT_FILE_UNAVAILABLE',
+          'This result file is still on the computer that ran the analysis. It is copied here while that computer is online; try again in a minute.',
+          actor);
       }
       const status = Number(error.status) || (error.code === 'NOT_FOUND' ? 404 : 500);
       if (status >= 500) {
@@ -296,7 +304,7 @@ function automationRoutes({
     schema: 'cairn.automation.verified-code.v1',
     ...(await require('./verifiedCode').listVerifiedCode(approvals, actor.delegation.projectId)),
   })));
-  router.get('/projects/:projectId/targets', route('metadata.read', () => targets.list()));
+  router.get('/projects/:projectId/targets', route('metadata.read', (req, actor) => targets.list(actor.sponsorUserId)));
   router.get('/projects/:projectId/studies', route('workflow.plan', async (req, actor) => ({
     schema: 'cairn.automation.studies.v1',
     studies: await studies.listForAgent(actor),
@@ -332,6 +340,9 @@ function automationRoutes({
   router.get(
     '/projects/:projectId/runs/:runId/inspection',
     route('results.inspect', async (req, actor) => {
+      if (String(req.params.runId).startsWith('job_')) {
+        return { schema: 'cairn.automation.inspection.v1', ...(await inspection.inspectHistory(actor, req.params.runId)) };
+      }
       const result = await inspection.inspect(actor, req.params.runId);
       return { schema: 'cairn.automation.inspection.v1', ...result, followOns: await followOnsForRun({ approvals, studies }, actor, result.run) };
     })
@@ -531,9 +542,9 @@ function agentCredentialGuard({ hasSessionCookie }) {
 }
 
 const RUN_NEXT_STEP = Object.freeze({
-  queued: 'Wait, then check `runs status` again.',
-  running: 'Wait, then check `runs status` again.',
-  candidate_ready: 'Read the result with `runs inspect`.',
+  queued: 'Wait, then check get_run (CLI: runs status) again.',
+  running: 'Wait, then check get_run (CLI: runs status) again.',
+  candidate_ready: 'Read the result with inspect_run (CLI: runs inspect).',
   failed: 'Read `failure`. A failed run does not use up a trial; change the plan and submit again.',
   canceled: 'The run was canceled and has no result.',
   quarantined: 'The run finished without a usable result.',
