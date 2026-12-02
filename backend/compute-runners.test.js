@@ -1,0 +1,233 @@
+import { describe, it, expect, beforeAll, afterAll, beforeEach } from 'vitest';
+
+const fs = require('fs');
+const os = require('os');
+const path = require('path');
+const config = require('./config');
+const dbmod = require('./pgDatabase');
+const storage = require('./storage');
+const { startServer, createUserWithToken, api } = require('./_http-test-utils');
+const { getRunnerStore } = require('./runners');
+const { createRunnerRCaller, createRunnerStorageProvider } = require('./runners/remoteCompute');
+const { createRunnerDispatcher } = require('./runners/runnerDispatcher');
+const { createJobWorker } = require('./jobWorker');
+const { silentLogger } = require('./_test-helpers');
+
+const CONFIGURED = config.hasPostgresConnection();
+
+function runnerHeaders(token) {
+  return { Authorization: `Bearer ${token}` };
+}
+
+async function pairRunner(server, user, name = 'Lab workstation') {
+  const start = await api(server, '/api/runner/v1/pair/start', { method: 'POST', body: { name, platform: 'linux-x64' } });
+  expect(start.status).toBe(201);
+  expect(start.data.userCode).toMatch(/^[A-Z0-9]{4}-[A-Z0-9]{4}$/);
+  const pending = await api(server, '/api/runner/v1/pair/poll', { method: 'POST', body: { deviceCode: start.data.deviceCode } });
+  expect(pending.data.status).toBe('pending');
+  const approved = await api(server, '/api/runners/pair', {
+    method: 'POST', token: user.token, body: { code: start.data.userCode.toLowerCase().replace('-', ' ') },
+  });
+  expect(approved.status).toBe(201);
+  const collected = await api(server, '/api/runner/v1/pair/poll', { method: 'POST', body: { deviceCode: start.data.deviceCode } });
+  expect(collected.data.status).toBe('approved');
+  return { ...collected.data, deviceCode: start.data.deviceCode, runner: approved.data.runner };
+}
+
+// Stands in for the runner agent: answers queued tasks over the runner API.
+function fakeRunner(server, token, respond) {
+  let stopped = false;
+  const handled = [];
+  const loop = (async () => {
+    while (!stopped) {
+      const res = await api(server, '/api/runner/v1/tasks?wait=1', { headers: runnerHeaders(token) });
+      if (res.status !== 200) continue;
+      const { task } = res.data;
+      handled.push(task);
+      let result;
+      try { result = { ok: true, value: await respond(task) }; } catch (error) { result = { ok: false, error: { code: error.code, message: error.message } }; }
+      await api(server, `/api/runner/v1/tasks/${task.id}/result`, { method: 'POST', headers: runnerHeaders(token), body: result });
+    }
+  })();
+  return { handled, stop: async () => { stopped = true; await loop; } };
+}
+
+describe.skipIf(!CONFIGURED)('compute runners', () => {
+  let server;
+  beforeAll(async () => { server = await startServer(); });
+  afterAll(async () => { if (server) server.close(); await dbmod.close(); });
+  beforeEach(async () => { await dbmod.resetSchemaForTests(); });
+
+  it('pairs with a device code, hands out credentials once and becomes the default', async () => {
+    const alice = await createUserWithToken({ email: 'alice@example.com' });
+    const paired = await pairRunner(server, alice);
+    expect(paired.runnerToken).toMatch(/^trr_/);
+    expect(paired.rApiToken).toMatch(/^[0-9a-f]{64}$/);
+
+    const again = await api(server, '/api/runner/v1/pair/poll', { method: 'POST', body: { deviceCode: paired.deviceCode } });
+    expect(again.status).toBe(400);
+
+    const who = await api(server, '/api/runner/v1/whoami', { headers: runnerHeaders(paired.runnerToken) });
+    expect(who.status).toBe(200);
+    expect(who.data.name).toBe('Lab workstation');
+
+    const list = await api(server, '/api/runners', { token: alice.token });
+    expect(list.data.runners).toHaveLength(1);
+    expect(list.data.runners[0]).toMatchObject({ isDefault: true, online: true, platform: 'linux-x64' });
+    expect(JSON.stringify(list.data)).not.toContain(paired.runnerToken);
+    expect(JSON.stringify(list.data)).not.toContain(paired.rApiToken);
+
+    const stored = await dbmod.query('SELECT token_hash FROM compute_runners');
+    expect(stored.rows[0].token_hash).not.toContain(paired.runnerToken);
+    const pairing = await dbmod.query('SELECT pending_secret FROM compute_runner_pairings');
+    expect(pairing.rows[0].pending_secret).toBeNull();
+  });
+
+  it('rejects wrong codes, other users’ runners and revoked tokens', async () => {
+    const alice = await createUserWithToken({ email: 'alice@example.com' });
+    const bob = await createUserWithToken({ email: 'bob@example.com' });
+    expect((await api(server, '/api/runners/pair', { method: 'POST', token: alice.token, body: { code: 'ZZZZ-ZZZZ' } })).status).toBe(400);
+    const paired = await pairRunner(server, alice);
+    expect((await api(server, `/api/runners/${paired.runnerId}`, { method: 'DELETE', token: bob.token })).status).toBe(404);
+    expect((await api(server, '/api/runners/default', { method: 'PUT', token: bob.token, body: { runnerId: paired.runnerId } })).status).toBe(404);
+    expect((await api(server, `/api/runners/${paired.runnerId}`, { method: 'DELETE', token: alice.token })).status).toBe(204);
+    expect((await api(server, '/api/runner/v1/whoami', { headers: runnerHeaders(paired.runnerToken) })).status).toBe(401);
+    expect((await api(server, '/api/runner/v1/tasks', { headers: runnerHeaders('trr_nope') })).status).toBe(401);
+    const user = await dbmod.query('SELECT default_runner_id FROM users WHERE id = $1', [alice.user.id]);
+    expect(user.rows[0].default_runner_id).toBeNull();
+  });
+
+  it('relays allowlisted R requests and verifies receipts with the runner’s R token', async () => {
+    const alice = await createUserWithToken({ email: 'alice@example.com' });
+    const paired = await pairRunner(server, alice);
+    const store = getRunnerStore(dbmod);
+    const runner = fakeRunner(server, paired.runnerToken, async (task) => {
+      expect(task.kind).toBe('r.http');
+      return { status: 200, bodyText: JSON.stringify({ status: 'ok', seen: task.payload.headers['X-Object-ID'] || null }) };
+    });
+    try {
+      const callR = createRunnerRCaller({ store, runnerId: paired.runnerId, rApiToken: paired.rApiToken });
+      const reply = await callR({ method: 'GET', path: '/health', timeoutMs: 5000, objectStateKey: 'user-1:obj-a' });
+      expect(reply).toEqual({ status: 200, body: { status: 'ok', seen: 'user-1:obj-a' } });
+      await expect(callR({ method: 'POST', path: '/eval', timeoutMs: 5000 })).rejects.toMatchObject({ code: 'R_BRIDGE_TARGET_REJECTED' });
+      expect(typeof callR.verifyCompletionReceipt).toBe('function');
+    } finally {
+      await runner.stop();
+    }
+    expect(runner.handled.map((task) => task.payload.headers['X-API-Token'])).toEqual([undefined]);
+  });
+
+  it('reports a runner that never answers as an R timeout', async () => {
+    const alice = await createUserWithToken({ email: 'alice@example.com' });
+    const paired = await pairRunner(server, alice);
+    const store = getRunnerStore(dbmod);
+    const callR = createRunnerRCaller({ store, runnerId: paired.runnerId, rApiToken: paired.rApiToken });
+    const originalAwait = store.awaitTaskResult;
+    store.awaitTaskResult = (taskId) => originalAwait(taskId, 1200);
+    try {
+      await expect(callR({ method: 'GET', path: '/health', timeoutMs: 1000 })).rejects.toMatchObject({ code: 'R_TIMEOUT' });
+    } finally {
+      store.awaitTaskResult = originalAwait;
+    }
+    const tasks = await dbmod.query('SELECT status FROM compute_runner_tasks');
+    expect(tasks.rows.map((row) => row.status)).toEqual(['expired']);
+  });
+
+  it('assigns new jobs to the creator’s runner and only that runner’s loop claims them', async () => {
+    const alice = await createUserWithToken({ email: 'alice@example.com' });
+    const bob = await createUserWithToken({ email: 'bob@example.com' });
+    const paired = await pairRunner(server, alice);
+    const aliceJob = await dbmod.createJob(alice.user.id, { jobType: 'r.runtime.check' });
+    const bobJob = await dbmod.createJob(bob.user.id, { jobType: 'r.runtime.check' });
+    const rows = await dbmod.query('SELECT id, runner_id FROM jobs ORDER BY created_at');
+    expect(Object.fromEntries(rows.rows.map((row) => [row.id, row.runner_id]))).toEqual({
+      [aliceJob.id]: paired.runnerId, [bobJob.id]: null,
+    });
+
+    const local = await dbmod.claimNextJob('worker_local', { leaseSeconds: 30 });
+    expect(local.id).toBe(bobJob.id);
+    expect(await dbmod.claimNextJob('worker_local_2', { leaseSeconds: 30 })).toBeNull();
+    const remote = await dbmod.claimNextJob('worker_runner', { leaseSeconds: 30, runnerId: paired.runnerId });
+    expect(remote.id).toBe(aliceJob.id);
+  });
+
+  it('runs a job end to end through the dispatcher and the runner', async () => {
+    const alice = await createUserWithToken({ email: 'alice@example.com' });
+    const paired = await pairRunner(server, alice);
+    const job = await dbmod.createJob(alice.user.id, { jobType: 'r.runtime.check' });
+    const store = getRunnerStore(dbmod);
+    const root = fs.mkdtempSync(path.join(os.tmpdir(), 'runner-dispatch-'));
+    const runner = fakeRunner(server, paired.runnerToken, async (task) => ({
+      status: 200, bodyText: JSON.stringify({ status: 'ok', runtime_session_id: 'session-1', r_version: '4.5.1' }),
+    }));
+    const created = [];
+    const dispatcher = createRunnerDispatcher({
+      db: dbmod, store, localProvider: storage.createLocalStorageProvider({ root }), logger: silentLogger(),
+      createWorker: (options) => { const worker = createJobWorker(options); created.push(worker); return { ...worker, start() {} }; },
+    });
+    try {
+      // A runner counts as online once it has contacted the server.
+      await api(server, '/api/runner/v1/whoami', { headers: runnerHeaders(paired.runnerToken) });
+      await dispatcher.scan();
+      expect(dispatcher.activeRunnerIds()).toEqual([paired.runnerId]);
+      expect((await created[0].runOnce()).status).toBe('completed');
+      const done = await dbmod.query('SELECT status, runner_id FROM jobs WHERE id = $1', [job.id]);
+      expect(done.rows[0]).toEqual({ status: 'completed', runner_id: paired.runnerId });
+      expect(runner.handled.every((task) => task.payload.path === '/health')).toBe(true);
+    } finally {
+      await runner.stop();
+      await dispatcher.stop();
+      fs.rmSync(root, { recursive: true, force: true });
+    }
+  });
+
+  it('reads R-written files from the runner and serves server inputs only to project members', async () => {
+    const alice = await createUserWithToken({ email: 'alice@example.com' });
+    const bob = await createUserWithToken({ email: 'bob@example.com' });
+    const paired = await pairRunner(server, alice);
+    const bobRunner = await pairRunner(server, bob, 'Bob laptop');
+    const org = await dbmod.createOrganizationForUser(alice.user.id, { name: 'Lab' });
+    const project = await dbmod.createProjectForUser(alice.user.id, { organizationId: org.id, name: 'P' });
+    const key = storage.projectStorageFileKey(project.id, 'datasets', 'ds_1', 'counts.csv');
+    const serverRoot = config.storageRoot();
+    const absolute = storage.createLocalStorageProvider({ root: serverRoot }).prepareWrite(key);
+    fs.writeFileSync(absolute, 'gene,cell\n');
+    try {
+      const ok = await fetch(`http://127.0.0.1:${server.address().port}/api/runner/v1/files?key=${encodeURIComponent(key)}`,
+        { headers: runnerHeaders(paired.runnerToken) });
+      expect(ok.status).toBe(200);
+      expect(await ok.text()).toBe('gene,cell\n');
+      const denied = await api(server, `/api/runner/v1/files?key=${encodeURIComponent(key)}`, { headers: runnerHeaders(bobRunner.runnerToken) });
+      expect(denied.status).toBe(404);
+    } finally {
+      fs.rmSync(absolute, { force: true });
+    }
+
+    const store = getRunnerStore(dbmod);
+    const root = fs.mkdtempSync(path.join(os.tmpdir(), 'runner-storage-'));
+    const provider = createRunnerStorageProvider({ store, runnerId: paired.runnerId, localProvider: storage.createLocalStorageProvider({ root }), timeoutMs: 5000 });
+    const checkpoint = storage.projectStorageFileKey(project.id, 'checkpoints', 'job_1', 'object.rds');
+    const runner = fakeRunner(server, paired.runnerToken, async (task) => {
+      if (task.kind === 'storage.inspect') return { key: task.payload.key, sizeBytes: 3, checksumSha256: 'a'.repeat(64) };
+      if (task.kind === 'storage.remove') return { removed: true };
+      throw Object.assign(new Error('nope'), { code: 'UNSUPPORTED_TASK' });
+    });
+    try {
+      expect(await provider.inspect(checkpoint, { sizeBytes: 3 })).toEqual({ key: checkpoint, sizeBytes: 3, checksumSha256: 'a'.repeat(64) });
+      await expect(provider.inspect(checkpoint, { sizeBytes: 4 })).rejects.toMatchObject({ code: 'STORAGE_SIZE_MISMATCH' });
+      expect(await provider.remove(checkpoint)).toBe(true);
+    } finally {
+      await runner.stop();
+      fs.rmSync(root, { recursive: true, force: true });
+    }
+  });
+
+  it('sends live R requests for a user with an offline runner back with a clear message', async () => {
+    const alice = await createUserWithToken({ email: 'alice@example.com' });
+    const paired = await pairRunner(server, alice);
+    await dbmod.query(`UPDATE compute_runners SET last_seen_at = now() - interval '10 minutes' WHERE id = $1`, [paired.runnerId]);
+    const res = await api(server, '/api/r/health', { token: alice.token });
+    expect(res.status).toBe(503);
+    expect(res.data.code).toBe('RUNNER_OFFLINE');
+  });
+});

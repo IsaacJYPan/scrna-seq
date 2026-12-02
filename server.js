@@ -405,6 +405,14 @@ const {
 
 const rProxyAdmission = createRProxyAdmission({ drainProbe: () => probeRHealth(config.rProxyTimeoutMs()) });
 
+// Compute runners: R on a machine the user provides (backend/runners).
+const COMPUTE_MODE = require('./backend/runners').resolveComputeMode(process.env);
+const runnerIntegration = require('./backend/runners').createRunnerIntegration({
+  db, localProvider: durableStorage, computeMode: COMPUTE_MODE, deriveRStateKey, deriveRObjectStateKey,
+  rProxy: { sendRProxyFailure, handleBoundedRProxyResponse },
+  maxResponseBytes: config.rProxyMaxResponseBytes(), timeoutMs: config.rProxyTimeoutMs(),
+});
+
 // ── R proxy path-field validation allowlist ─────────────────────────────────
 // Single source of truth for which request fields validateRProxyPaths treats as
 // vault paths before proxying to R. backend/r-path-drift.test.js asserts that
@@ -509,6 +517,8 @@ app.use(async (req, res, next) => {
   }
 });
 // Keep the R request stream available for its bounded proxy body parser.
+app.use('/api/runner/v1', runnerIntegration.apiRouter);
+app.use('/api/runners', requireAuth, runnerIntegration.accountRouter);
 // ── Auth Endpoints ────────────────────────────────────────────────────────
 function requireNetworkRegistrationEnabled(req, res, next) {
   if (!config.registrationEnabled()) {
@@ -802,6 +812,7 @@ app.get('/api/r/__test/state-key', (req, res) => {
   });
 });
 
+app.use('/api/r', runnerIntegration.routeLiveRToRunner);
 app.use('/api/r', rProxyAdmission);
 const rProxyTransport = createProxyServer({
   target: R_RUNTIME_CONFIG.baseUrl,
@@ -878,6 +889,7 @@ if (require.main === module) {
     shuttingDown = true;
     topologyWatchdog?.stop?.();
     topologyWatchdog = null;
+    void runnerIntegration.stopDispatcher().catch(() => {});
     void shutdownWebRuntime({
       server: httpServer,
       rProcess: ownedRProcess,
@@ -921,7 +933,9 @@ if (require.main === module) {
         httpServer.once('listening', onListening);
       });
       console.log(`[web] listening on ${WEB_HOST}:${PORT}.`);
-      ownedRProcess = startWebRBackend();
+      // With CAIRN_COMPUTE_MODE=runner the app server has no R of its own.
+      ownedRProcess = COMPUTE_MODE === 'runner' ? null : startWebRBackend();
+      runnerIntegration.startDispatcher();
     } catch (error) {
       const code = error && typeof error.code === 'string'
         ? error.code.replace(/[^A-Z0-9_]/gi, '').slice(0, 64)

@@ -11,6 +11,10 @@ This document contains two different levels of detail:
    Docker commands used by a deployment engineer. You do not need to understand
    that entire section to request or operate the first demo with assistance.
 
+To keep R work off the app server (and host the app on a free or very small
+machine), users can connect their own computer or server as a compute runner;
+see [compute-runners.md](compute-runners.md).
+
 ### The public demo in plain language
 
 The public demo runs only the bundled synthetic 800-cell tutorial. Visitors get

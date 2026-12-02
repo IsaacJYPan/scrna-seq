@@ -1,0 +1,484 @@
+#!/usr/bin/env node
+'use strict';
+
+// Cairn compute runner.
+//
+// Runs on a machine you provide (your computer or a server you control). It
+// starts the R service locally, connects out to your Cairn server and
+// runs the analyses you start in the app. Your data files and R state stay on
+// this machine; the server receives only the summaries the app displays.
+//
+//   node cairn-runner.cjs pair --server https://app.example.org [--name "Lab workstation"]
+//   node cairn-runner.cjs start
+//   node cairn-runner.cjs status
+//   node cairn-runner.cjs unpair
+//
+// Only Node.js built-ins are used. Requires Node 20+ and R with the packages
+// listed in r-backend (see r-backend/install-r-packages.sh).
+
+const crypto = require('crypto');
+const fs = require('fs');
+const http = require('http');
+const net = require('net');
+const os = require('os');
+const path = require('path');
+const { spawn, execFileSync } = require('child_process');
+
+const AGENT_VERSION = '0.1.0';
+const HOME = path.resolve(process.env.CAIRN_RUNNER_HOME || path.join(os.homedir(), '.cairn-runner'));
+const CONFIG_PATH = path.join(HOME, 'runner.json');
+const MAX_PARALLEL_TASKS = 8;
+const GIB = 1024 ** 3;
+
+function log(message) {
+  process.stdout.write(`[runner] ${message}\n`);
+}
+
+function fail(message) {
+  process.stderr.write(`[runner] ${message}\n`);
+  process.exit(1);
+}
+
+function parseArgs(argv) {
+  const out = { _: [] };
+  for (let i = 0; i < argv.length; i += 1) {
+    const arg = argv[i];
+    if (arg.startsWith('--')) {
+      const name = arg.slice(2);
+      const next = argv[i + 1];
+      if (next === undefined || next.startsWith('--')) out[name] = true;
+      else { out[name] = next; i += 1; }
+    } else out._.push(arg);
+  }
+  return out;
+}
+
+function readConfig() {
+  try { return JSON.parse(fs.readFileSync(CONFIG_PATH, 'utf8')); } catch { return null; }
+}
+
+function writeConfig(value) {
+  fs.mkdirSync(HOME, { recursive: true, mode: 0o700 });
+  const tmp = `${CONFIG_PATH}.${process.pid}.tmp`;
+  fs.writeFileSync(tmp, JSON.stringify(value, null, 2), { mode: 0o600 });
+  fs.renameSync(tmp, CONFIG_PATH);
+}
+
+function normalizeServer(raw) {
+  let url;
+  try { url = new URL(String(raw)); } catch { fail('Pass --server with the address of your Cairn server.'); }
+  const local = ['localhost', '127.0.0.1', '::1', '[::1]'].includes(url.hostname);
+  if (url.protocol !== 'https:' && !(url.protocol === 'http:' && local)) {
+    fail('The server address must use https:// (http:// is allowed only for localhost).');
+  }
+  return url.origin;
+}
+
+async function api(config, method, route, { body, headers = {}, timeoutMs = 60000 } = {}) {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), timeoutMs);
+  try {
+    const response = await fetch(`${config.server}/api/runner/v1${route}`, {
+      method,
+      headers: {
+        ...(config.runnerToken ? { Authorization: `Bearer ${config.runnerToken}` } : {}),
+        'X-Runner-Agent-Version': AGENT_VERSION,
+        'X-Runner-Platform': `${os.platform()}-${os.arch()}`,
+        ...(config.rVersion ? { 'X-Runner-R-Version': config.rVersion } : {}),
+        ...(body !== undefined ? { 'Content-Type': 'application/json' } : {}),
+        ...headers,
+      },
+      body: body !== undefined ? JSON.stringify(body) : undefined,
+      signal: controller.signal,
+    });
+    return response;
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+// ── Pairing ──────────────────────────────────────────────────────────────
+async function pair(args) {
+  const server = normalizeServer(args.server || (readConfig() || {}).server);
+  const name = typeof args.name === 'string' ? args.name : os.hostname();
+  const start = await api({ server }, 'POST', '/pair/start', { body: { name, platform: `${os.platform()}-${os.arch()}` } });
+  if (!start.ok) fail(`Could not start pairing (HTTP ${start.status}).`);
+  const { deviceCode, userCode, intervalSeconds } = await start.json();
+  log('To connect this computer, sign in to Cairn and open Settings → Compute.');
+  log(`Enter this code: ${userCode}`);
+  log(`Or open: ${server}/?pair=${encodeURIComponent(userCode)}`);
+  for (;;) {
+    await new Promise((resolve) => setTimeout(resolve, Math.max(1, Number(intervalSeconds) || 3) * 1000));
+    const poll = await api({ server }, 'POST', '/pair/poll', { body: { deviceCode } });
+    if (!poll.ok) fail(`Pairing failed (HTTP ${poll.status}). Start again.`);
+    const result = await poll.json();
+    if (result.status === 'pending') continue;
+    if (result.status === 'expired') fail('The code expired. Run pair again.');
+    if (result.status === 'approved') {
+      const approvedName = typeof result.name === 'string' && result.name ? result.name : name;
+      writeConfig({ server, runnerId: result.runnerId, runnerToken: result.runnerToken, rApiToken: result.rApiToken, name: approvedName });
+      log(`Connected as "${approvedName}". Run "start" to begin accepting analyses.`);
+      return;
+    }
+  }
+}
+
+// ── Local storage ────────────────────────────────────────────────────────
+function storageRoot() {
+  return path.join(HOME, 'storage');
+}
+
+function storageError(code, message) {
+  return Object.assign(new Error(message), { code });
+}
+
+// Resolves a project storage key under the runner's storage root, refusing
+// anything that could leave it (unsafe segments or symbolic links).
+function resolveKey(key, { create = false } = {}) {
+  const segments = String(key || '').split('/');
+  if (segments.length < 4 || segments[0] !== 'projects'
+      || segments.some((s) => !/^[A-Za-z0-9._-]+$/.test(s) || s === '.' || s === '..')) {
+    throw storageError('INVALID_STORAGE_KEY', 'Invalid storage key.');
+  }
+  const root = storageRoot();
+  fs.mkdirSync(root, { recursive: true });
+  let cursor = root;
+  for (let i = 0; i < segments.length; i += 1) {
+    cursor = path.join(cursor, segments[i]);
+    let stat = null;
+    try { stat = fs.lstatSync(cursor); } catch { stat = null; }
+    if (stat && stat.isSymbolicLink()) throw storageError('UNSAFE_STORAGE_PATH', 'Storage path contains a link.');
+    if (i < segments.length - 1) {
+      if (!stat && create) fs.mkdirSync(cursor);
+      else if (stat && !stat.isDirectory()) throw storageError('UNSAFE_STORAGE_PATH', 'Storage path is not a directory.');
+    }
+  }
+  return cursor;
+}
+
+function statFile(key) {
+  const target = resolveKey(key);
+  let stat;
+  try { stat = fs.lstatSync(target); } catch { throw storageError('STORAGE_OBJECT_MISSING', 'Durable storage object is missing.'); }
+  if (!stat.isFile()) throw storageError('UNSAFE_STORAGE_PATH', 'Durable storage object is not a regular file.');
+  return { target, stat };
+}
+
+async function inspectFile(key) {
+  const { target, stat } = statFile(key);
+  const hash = crypto.createHash('sha256');
+  await new Promise((resolve, reject) => {
+    fs.createReadStream(target).on('data', (c) => hash.update(c)).on('end', resolve).on('error', reject);
+  });
+  return { key, sizeBytes: stat.size, checksumSha256: hash.digest('hex') };
+}
+
+function removeFile(key) {
+  try {
+    const { target } = statFile(key);
+    fs.unlinkSync(target);
+    return { removed: true };
+  } catch (error) {
+    if (error.code === 'STORAGE_OBJECT_MISSING') return { removed: false };
+    throw error;
+  }
+}
+
+function readSmallFile(key, maxBytes) {
+  const { target, stat } = statFile(key);
+  const limit = Math.min(Number(maxBytes) || 65536, 1024 * 1024);
+  if (stat.size <= 0 || stat.size > limit) throw storageError('RECEIPT_SIZE_INVALID', 'File exceeds its safe size limit.');
+  return { text: fs.readFileSync(target, 'utf8') };
+}
+
+// Downloads server-held inputs (uploaded datasets) this machine does not have yet.
+async function syncFromServer(config, files) {
+  for (const file of Array.isArray(files) ? files.slice(0, 2000) : []) {
+    const target = resolveKey(file.key, { create: true });
+    let have = null;
+    try { have = fs.lstatSync(target); } catch { have = null; }
+    if (have && have.isFile() && have.size === Number(file.sizeBytes)) continue;
+    const response = await api(config, 'GET', `/files?key=${encodeURIComponent(file.key)}`, { timeoutMs: 60 * 60 * 1000 });
+    if (!response.ok || !response.body) throw storageError('INPUT_DOWNLOAD_FAILED', 'Could not download an input file.');
+    const partial = `${target}.download-${crypto.randomBytes(6).toString('hex')}`;
+    const out = fs.createWriteStream(partial, { flags: 'wx', mode: 0o600 });
+    try {
+      for await (const chunk of response.body) {
+        if (!out.write(chunk)) await new Promise((resolve) => out.once('drain', resolve));
+      }
+      await new Promise((resolve, reject) => out.end((error) => (error ? reject(error) : resolve())));
+      if (fs.statSync(partial).size !== Number(file.sizeBytes)) throw storageError('INPUT_DOWNLOAD_FAILED', 'Input file was truncated.');
+      fs.renameSync(partial, target);
+    } finally {
+      try { fs.unlinkSync(partial); } catch { /* already moved */ }
+    }
+  }
+}
+
+// ── Local R service ──────────────────────────────────────────────────────
+function findRBackend(args) {
+  const candidates = [
+    args['r-backend'],
+    process.env.CAIRN_R_BACKEND,
+    path.join(__dirname, 'r-backend'),
+    path.join(__dirname, '..', 'r-backend'),
+  ].filter(Boolean);
+  for (const dir of candidates) {
+    if (fs.existsSync(path.join(dir, 'run.R')) && fs.existsSync(path.join(dir, 'plumber.R'))) return path.resolve(dir);
+  }
+  return fail('Could not find the R service files (r-backend). Pass --r-backend <folder>.');
+}
+
+function rscriptPath() {
+  return process.env.RSCRIPT_PATH || 'Rscript';
+}
+
+function detectRVersion() {
+  try {
+    return execFileSync(rscriptPath(), ['-e', 'cat(R.version$major, R.version$minor, sep=".")'], { encoding: 'utf8', timeout: 30000 }).trim();
+  } catch {
+    return fail('R was not found. Install R 4.5 or set RSCRIPT_PATH to Rscript.');
+  }
+}
+
+function freePort() {
+  return new Promise((resolve, reject) => {
+    const server = net.createServer();
+    server.once('error', reject);
+    server.listen(0, '127.0.0.1', () => {
+      const { port } = server.address();
+      server.close(() => resolve(port));
+    });
+  });
+}
+
+function rChildEnv(config, port, analysisRoot) {
+  const env = {};
+  for (const name of ['PATH', 'Path', 'PATHEXT', 'SystemRoot', 'SYSTEMROOT', 'WINDIR', 'COMSPEC', 'TEMP', 'TMP', 'TMPDIR',
+    'HOME', 'USERPROFILE', 'APPDATA', 'LOCALAPPDATA', 'R_HOME', 'R_USER', 'R_LIBS', 'R_LIBS_USER', 'R_LIBS_SITE',
+    'LANG', 'LC_ALL', 'LC_CTYPE', 'TZ']) {
+    if (process.env[name] !== undefined) env[name] = process.env[name];
+  }
+  const total = os.totalmem();
+  Object.assign(env, {
+    API_TOKEN: config.rApiToken,
+    PLUMBER_PORT: String(port),
+    STORAGE_ROOT: storageRoot(),
+    ANALYSIS_ROOT: analysisRoot,
+    NODE_ENV: 'production',
+    CAIRN_RUNTIME_LOCAL_INSTALL: '1',
+    R_MAX_ACTIVE_SESSION_BYTES_PER_SESSION: String(Math.max(GIB, Math.floor(total * 0.4))),
+    R_MAX_ACTIVE_SESSION_BYTES_PER_USER: String(Math.max(2 * GIB, Math.floor(total * 0.5))),
+    R_MAX_ACTIVE_SESSION_BYTES: String(Math.max(4 * GIB, Math.floor(total * 0.6))),
+    R_MAX_PUBLIC_OBJECT_BYTES: String(Math.max(512 * 1024 ** 2, Math.floor(total * 0.4))),
+  });
+  return env;
+}
+
+function startR(config, rBackend) {
+  let child = null;
+  let port = null;
+  let stopping = false;
+  let restarts = 0;
+
+  async function launch() {
+    port = await freePort();
+    child = spawn(rscriptPath(), [path.join(rBackend, 'run.R')], {
+      stdio: ['ignore', 'pipe', 'pipe'],
+      env: rChildEnv(config, port, path.dirname(rBackend)),
+    });
+    // R prints its banner before Plumber is listening, so readiness comes
+    // only from an authenticated /health probe.
+    const onText = (chunk) => {
+      if (process.env.CAIRN_RUNNER_VERBOSE === '1') process.stdout.write(`[R] ${chunk.toString()}`);
+    };
+    child.stdout.on('data', onText);
+    child.stderr.on('data', onText);
+    child.on('exit', (code) => {
+      if (stopping) return;
+      restarts += 1;
+      const delay = Math.min(30000, 1000 * 2 ** Math.min(restarts, 5));
+      log(`R stopped (exit ${code}). Restarting in ${Math.round(delay / 1000)}s.`);
+      setTimeout(() => { if (!stopping) launch().catch(() => {}); }, delay);
+    });
+  }
+
+  return {
+    async start() {
+      await launch();
+      const until = Date.now() + 180000;
+      while (Date.now() < until) {
+        if (await this.healthy()) { restarts = 0; return; }
+        await new Promise((resolve) => setTimeout(resolve, 500));
+      }
+      throw new Error('R did not start within 3 minutes. Set CAIRN_RUNNER_VERBOSE=1 to see its output.');
+    },
+    healthy() {
+      return new Promise((resolve) => {
+        if (!port) return resolve(false);
+        const req = http.get({
+          host: '127.0.0.1', port, path: '/health', timeout: 5000,
+          headers: { Accept: 'application/json', 'X-API-Token': config.rApiToken },
+        }, (res) => {
+          res.resume();
+          resolve(res.statusCode === 200);
+        });
+        req.on('error', () => resolve(false));
+        req.on('timeout', () => { req.destroy(); resolve(false); });
+      });
+    },
+    port: () => port,
+    stop() {
+      stopping = true;
+      if (child) child.kill();
+    },
+  };
+}
+
+function relayToR(config, rPort, payload) {
+  return new Promise((resolve, reject) => {
+    const method = payload.method === 'POST' ? 'POST' : 'GET';
+    const target = String(payload.path || '/');
+    if (!target.startsWith('/') || target.startsWith('//')) {
+      reject(storageError('INVALID_R_REQUEST', 'Invalid R request path.'));
+      return;
+    }
+    const headers = { Accept: 'application/json', 'X-API-Token': config.rApiToken };
+    if (typeof payload.headers?.['X-Object-ID'] === 'string') headers['X-Object-ID'] = payload.headers['X-Object-ID'];
+    let bodyBytes = null;
+    if (method === 'POST' && typeof payload.bodyText === 'string') {
+      bodyBytes = Buffer.from(payload.bodyText, 'utf8');
+      headers['Content-Type'] = 'application/json';
+      headers['Content-Length'] = bodyBytes.length;
+    }
+    const limit = Math.min(Number(payload.maxResponseBytes) || 1024 * 1024, 16 * 1024 * 1024);
+    const req = http.request({ host: '127.0.0.1', port: rPort, method, path: target, headers }, (res) => {
+      const chunks = [];
+      let size = 0;
+      res.on('data', (chunk) => {
+        size += chunk.length;
+        if (size > limit) {
+          req.destroy();
+          reject(storageError('R_RESPONSE_TOO_LARGE', 'R response exceeded its safe limit.'));
+          return;
+        }
+        chunks.push(chunk);
+      });
+      res.on('end', () => resolve({ status: res.statusCode, bodyText: Buffer.concat(chunks).toString('utf8') }));
+      res.on('error', () => reject(storageError('R_UNREACHABLE', 'R response failed.')));
+    });
+    req.setTimeout(Math.max(1000, Number(payload.timeoutMs) || 60000), () => {
+      req.destroy();
+      reject(storageError('R_TIMEOUT', 'R did not respond before the timeout.'));
+    });
+    req.on('error', (error) => reject(error.code === 'R_RESPONSE_TOO_LARGE' || error.code === 'R_TIMEOUT'
+      ? error : storageError('R_UNREACHABLE', 'R is unreachable.')));
+    if (bodyBytes) req.write(bodyBytes);
+    req.end();
+  });
+}
+
+async function handleTask(config, r, task) {
+  const payload = task.payload || {};
+  switch (task.kind) {
+    case 'r.http':
+      await syncFromServer(config, payload.sync);
+      if (!(await r.healthy())) throw storageError('R_UNREACHABLE', 'R is not running on this computer.');
+      return relayToR(config, r.port(), payload);
+    case 'storage.inspect':
+      return inspectFile(payload.key);
+    case 'storage.remove':
+      return removeFile(payload.key);
+    case 'storage.read':
+      return readSmallFile(payload.key, payload.maxBytes);
+    default:
+      throw storageError('UNSUPPORTED_TASK', 'This runner does not support that task.');
+  }
+}
+
+async function postResult(config, taskId, result) {
+  for (let attempt = 0; attempt < 5; attempt += 1) {
+    try {
+      const response = await api(config, 'POST', `/tasks/${encodeURIComponent(taskId)}/result`, { body: result, timeoutMs: 120000 });
+      if (response.ok || response.status === 404) return;
+    } catch { /* retry */ }
+    await new Promise((resolve) => setTimeout(resolve, 1000 * (attempt + 1)));
+  }
+}
+
+async function start(args) {
+  const config = readConfig();
+  if (!config || !config.runnerToken) fail('This computer is not connected yet. Run: pair --server <address>');
+  const rBackend = findRBackend(args);
+  config.rVersion = detectRVersion();
+  const who = await api(config, 'GET', '/whoami').catch(() => null);
+  if (!who) fail(`Cannot reach ${config.server}.`);
+  if (who.status === 401) fail('This runner was disconnected in the app. Run pair again.');
+  log(`Starting R ${config.rVersion} …`);
+  const r = startR(config, rBackend);
+  await r.start();
+  log(`Ready. Connected to ${config.server} as "${config.name || config.runnerId}".`);
+
+  let stopping = false;
+  const shutdown = () => { stopping = true; r.stop(); setTimeout(() => process.exit(0), 500); };
+  process.on('SIGINT', shutdown);
+  process.on('SIGTERM', shutdown);
+
+  let inFlight = 0;
+  let backoff = 1000;
+  while (!stopping) {
+    if (inFlight >= MAX_PARALLEL_TASKS) { await new Promise((resolve) => setTimeout(resolve, 200)); continue; }
+    let response;
+    try {
+      response = await api(config, 'GET', '/tasks?wait=25', { timeoutMs: 40000 });
+    } catch {
+      log(`Server unreachable; retrying in ${Math.round(backoff / 1000)}s.`);
+      await new Promise((resolve) => setTimeout(resolve, backoff));
+      backoff = Math.min(backoff * 2, 30000);
+      continue;
+    }
+    backoff = 1000;
+    if (response.status === 401) fail('This runner was disconnected in the app. Run pair again.');
+    if (response.status === 204) continue;
+    if (!response.ok) { await new Promise((resolve) => setTimeout(resolve, 2000)); continue; }
+    const { task } = await response.json();
+    inFlight += 1;
+    handleTask(config, r, task)
+      .then((value) => postResult(config, task.id, { ok: true, value }))
+      .catch((error) => postResult(config, task.id, {
+        ok: false,
+        error: { code: error && typeof error.code === 'string' ? error.code : 'RUNNER_TASK_FAILED', message: error && error.message },
+      }))
+      .finally(() => { inFlight -= 1; });
+  }
+}
+
+async function status() {
+  const config = readConfig();
+  if (!config) { log('Not connected. Run: pair --server <address>'); return; }
+  const who = await api(config, 'GET', '/whoami').catch(() => null);
+  if (!who) log(`Connected to ${config.server}, which is not reachable right now.`);
+  else if (who.status === 401) log('This runner was disconnected in the app. Run pair again.');
+  else log(`Connected to ${config.server} as "${(await who.json()).name}".`);
+}
+
+async function main() {
+  const args = parseArgs(process.argv.slice(2));
+  const command = args._[0] || 'help';
+  if (command === 'pair') return pair(args);
+  if (command === 'start') return start(args);
+  if (command === 'status') return status();
+  if (command === 'unpair') {
+    try { fs.unlinkSync(CONFIG_PATH); } catch { /* nothing to remove */ }
+    log('Disconnected. Remove the runner in Settings → Compute to revoke it on the server too.');
+    return undefined;
+  }
+  process.stdout.write('Usage: cairn-runner pair --server <url> [--name <label>] | start [--r-backend <dir>] | status | unpair\n');
+  return undefined;
+}
+
+if (require.main === module) {
+  main().catch((error) => fail(error && error.message ? error.message : String(error)));
+}
+
+module.exports = { resolveKey, relayToR, handleTask, inspectFile, removeFile, readSmallFile, syncFromServer };

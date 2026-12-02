@@ -2,7 +2,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import {
   CheckCircle2, ChevronDown, ChevronLeft, FileText, FolderOpen, GitBranch, History, Images,
   Bot, ListChecks, Lock, LogOut, Menu, Microscope, Moon, Network, NotebookPen, SquareTerminal, Sun, TestTubes,
-  UserRound, Users, Workflow,
+  UserRound, Users, Workflow, Cpu,
 } from 'lucide-react';
 import { buildPipelineSidebarSections } from '../pipelines/pipelineRegistry';
 import { sentenceCase } from '../sentenceCase';
@@ -236,6 +236,14 @@ export default function Sidebar({
         {!isPhone && user && (
           <div className="relative mb-2 mt-auto hidden w-full flex-col items-center gap-2 sm:flex">
             <button
+              aria-label="Compute"
+              className={`nav-rail-button w-11 h-11 rounded-md transition-colors duration-150 flex items-center justify-center ${activeTab === 'compute' ? 'nav-rail-button-active' : ''}`}
+              onClick={() => { setActiveTab('compute'); collapseAfterMobileNavigation(); }}
+              title="Compute"
+            >
+              <Cpu size={20} />
+            </button>
+            <button
               aria-label="Account security"
               className={`nav-rail-button w-11 h-11 rounded-md transition-colors duration-150 flex items-center justify-center ${activeTab === 'account' ? 'nav-rail-button-active' : ''}`}
               onClick={() => { setActiveTab('account'); collapseAfterMobileNavigation(); }}
@@ -347,6 +355,7 @@ export default function Sidebar({
         </div>
         {isPhone && user && <div className="shrink-0 border-t border-border p-2 space-y-1">
           <p className="truncate px-3 py-1 text-xs text-textMuted" title={user.email}>{user.email || 'Account'}</p>
+          <NavButton {...navProps} item={{ id: 'compute', label: 'Compute', icon: Cpu }} />
           <NavButton {...navProps} item={{ id: 'account', label: 'Account security', icon: UserRound }} />
           <button type="button" onClick={() => setTheme?.(theme === 'dark' ? 'light' : 'dark')} className="flex min-h-11 w-full items-center gap-3 rounded-lg px-3 text-sm text-textMuted hover:bg-black/5">
             {theme === 'dark' ? <Sun size={18} /> : <Moon size={18} />}

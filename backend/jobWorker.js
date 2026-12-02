@@ -156,6 +156,8 @@ function createJobWorker(options = {}) {
     allowedJobTypes,
     // null claims every target; ['local'] or ['slurm'] restricts this loop to one lane.
     executionTargets = null,
+    // Set for a compute runner's dispatcher: claims only jobs assigned to it.
+    runnerId = null,
     maxConcurrentClaims = 1,
     claimGate,
     rBridge = rWorkerBridge,
@@ -354,6 +356,7 @@ function createJobWorker(options = {}) {
             leaseSeconds,
             allowedJobTypes,
             executionTargets,
+            runnerId,
             maxConcurrentClaims,
           },
           nowTs

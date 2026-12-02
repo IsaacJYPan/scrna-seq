@@ -880,6 +880,7 @@ async function resetSchemaForTests({ migrationsDir } = {}) {
   }
   await query(`
     DROP TABLE IF EXISTS
+      compute_runner_tasks, compute_runner_pairings, compute_runners,
       agent_ledger_entries, agent_notebook_notes, agent_report_reviews, agent_report_sections, agent_reports, agent_sandbox_remote_inputs,
       agent_sandbox_runs, agent_sandboxes, hpc_qualifications,
       hpc_dispatches, result_acceptances, agent_runs, execution_plans, study_envelopes, workflow_approvals, workflow_releases,

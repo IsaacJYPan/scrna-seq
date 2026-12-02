@@ -90,6 +90,7 @@ const AnalysisBranches = React.lazy(() => import('./pages/AnalysisBranches'));
 const StudyDesign = React.lazy(() => import('./pages/StudyDesign'));
 const ExpertR = React.lazy(() => import('./pages/ExpertR'));
 const AccountSecurity = React.lazy(() => import('./pages/AccountSecurity'));
+const ComputeRunners = React.lazy(() => import('./pages/ComputeRunners'));
 
 // Pipeline step ordering — used for downstream invalidation
 const PIPELINE_ORDER = ['qc', 'normalize', 'integrate', 'pca', 'cluster', 'umap'];
@@ -240,7 +241,10 @@ async function reopenSavedVersion(api, projectId, objectId, { intervalMs = 2500,
 }
 
 export default function App() {
-  const [activeTab, setActiveTab] = useState('workspace');
+  // A runner's pairing link (/?pair=CODE) opens the Compute page.
+  const [activeTab, setActiveTab] = useState(() => (
+    typeof window !== 'undefined' && /[?&]pair=/.test(window.location.search) ? 'compute' : 'workspace'
+  ));
   const returnToWorkspace = useCallback(() => setActiveTab('workspace'), []);
   const [activeWorkflow, setActiveWorkflow] = useState(null);
   const workflowNavigation = React.useRef(null);
@@ -1493,6 +1497,9 @@ export default function App() {
         <ErrorBoundary key="branches" onReturn={returnToWorkspace}><TabContent id="branches" activeTab={activeTab}><AnalysisBranches {...props} /></TabContent></ErrorBoundary>
         <ErrorBoundary key="study-design" onReturn={returnToWorkspace}><TabContent id="study-design" activeTab={activeTab}><StudyDesign {...props} /></TabContent></ErrorBoundary>
         <ErrorBoundary key="expert-r" onReturn={returnToWorkspace}><TabContent id="expert-r" activeTab={activeTab}><ExpertR {...props} /></TabContent></ErrorBoundary>
+        <ErrorBoundary key="compute" onReturn={returnToWorkspace}><TabContent id="compute" activeTab={activeTab}>
+          <ComputeRunners isActive={activeTab === 'compute'} />
+        </TabContent></ErrorBoundary>
         <ErrorBoundary key="account" onReturn={returnToWorkspace}><TabContent id="account" activeTab={activeTab}>
           <AccountSecurity
             user={user}

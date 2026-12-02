@@ -1,0 +1,217 @@
+import React, { useCallback, useEffect, useState } from 'react';
+import { CheckCircle2, Cpu, Laptop, Loader2, Server, Trash2 } from 'lucide-react';
+import { apiUrl } from '../api';
+
+async function request(path, options = {}) {
+  let response;
+  try {
+    response = await fetch(apiUrl(path), {
+      credentials: 'include',
+      ...options,
+      headers: {
+        'X-Cairn-Csrf': '1',
+        ...(options.body ? { 'Content-Type': 'application/json' } : {}),
+        ...(options.headers || {}),
+      },
+    });
+  } catch {
+    return { ok: false, error: 'Could not reach the server.' };
+  }
+  if (response.status === 204) return { ok: true, data: null };
+  let data = null;
+  try { data = await response.json(); } catch { data = null; }
+  if (!response.ok) return { ok: false, status: response.status, error: data?.error || 'Something went wrong.' };
+  return { ok: true, data };
+}
+
+function lastSeenText(runner) {
+  if (runner.online) return 'Online';
+  if (!runner.lastSeenAt) return 'Never connected';
+  const minutes = Math.round((Date.now() - new Date(runner.lastSeenAt).getTime()) / 60000);
+  if (minutes < 60) return `Offline · seen ${minutes} min ago`;
+  const hours = Math.round(minutes / 60);
+  if (hours < 48) return `Offline · seen ${hours} h ago`;
+  return `Offline · seen ${new Date(runner.lastSeenAt).toLocaleDateString()}`;
+}
+
+function initialCode() {
+  try {
+    const code = new URLSearchParams(window.location.search).get('pair');
+    return code && /^[A-Za-z0-9-]{8,9}$/.test(code) ? code.toUpperCase() : '';
+  } catch {
+    return '';
+  }
+}
+
+export default function ComputeRunners({ isActive }) {
+  const [state, setState] = useState({ phase: 'loading', runners: [], computeMode: 'hybrid', error: '' });
+  const [code, setCode] = useState(initialCode);
+  const [name, setName] = useState('');
+  const [pairing, setPairing] = useState({ phase: 'idle', message: '' });
+
+  const load = useCallback(async () => {
+    const result = await request('/api/runners');
+    if (!result.ok) {
+      setState((current) => ({ ...current, phase: 'error', error: result.error }));
+      return;
+    }
+    setState({ phase: 'ready', runners: result.data.runners, computeMode: result.data.computeMode, error: '' });
+  }, []);
+
+  useEffect(() => {
+    if (!isActive) return undefined;
+    load();
+    const timer = setInterval(load, 10000);
+    return () => clearInterval(timer);
+  }, [isActive, load]);
+
+  const approve = async (event) => {
+    event.preventDefault();
+    setPairing({ phase: 'saving', message: 'Connecting…' });
+    const result = await request('/api/runners/pair', { method: 'POST', body: JSON.stringify({ code, name: name.trim() || undefined }) });
+    if (!result.ok) {
+      setPairing({ phase: 'error', message: result.error });
+      return;
+    }
+    setCode('');
+    setName('');
+    setPairing({ phase: 'success', message: `Connected "${result.data.runner.name}". It will appear online in a few seconds.` });
+    try {
+      if (window.location.search.includes('pair=')) window.history.replaceState(null, '', window.location.pathname);
+    } catch { /* address bar is cosmetic */ }
+    load();
+  };
+
+  const makeDefault = async (runnerId) => {
+    const result = await request('/api/runners/default', { method: 'PUT', body: JSON.stringify({ runnerId }) });
+    if (!result.ok) setState((current) => ({ ...current, error: result.error }));
+    load();
+  };
+
+  const remove = async (runner) => {
+    if (!window.confirm(`Disconnect "${runner.name}"? Analyses will stop running on it.`)) return;
+    const result = await request(`/api/runners/${encodeURIComponent(runner.id)}`, { method: 'DELETE' });
+    if (!result.ok) setState((current) => ({ ...current, error: result.error }));
+    load();
+  };
+
+  const serverRuns = state.computeMode !== 'runner';
+  const hasDefault = state.runners.some((runner) => runner.isDefault);
+
+  return (
+    <div className="page-scroll custom-scrollbar">
+      <div className="page-column space-y-6">
+        <header>
+          <h2 className="page-title">Compute</h2>
+          <p className="mt-2 text-sm leading-6 text-textMuted">
+            Choose where your analyses run. Connect your own computer or a server you control; your data and R work stay there,
+            and this app keeps your projects, history and results.
+          </p>
+        </header>
+
+        <section className="rounded-xl border border-border bg-surface p-5 shadow-sm lg:p-6">
+          <div className="mb-4 flex items-start gap-3">
+            <div className="rounded-lg bg-primary/10 p-2 text-primary"><Cpu size={20} /></div>
+            <div>
+              <h3 className="font-semibold text-text">Where analyses run</h3>
+              <p className="mt-1 text-sm leading-5 text-textMuted">
+                {hasDefault
+                  ? 'New analyses run on the computer marked Default.'
+                  : serverRuns
+                    ? 'New analyses run on this app’s server. Connect a computer to run them there instead.'
+                    : 'Connect a computer to start running analyses.'}
+              </p>
+            </div>
+          </div>
+
+          {state.phase === 'loading' && (
+            <p className="flex items-center gap-2 text-sm text-textMuted"><Loader2 size={16} className="animate-spin" />Loading…</p>
+          )}
+          {state.error && <p role="alert" className="text-sm text-danger">{state.error}</p>}
+
+          {state.phase === 'ready' && (
+            <ul className="divide-y divide-border rounded-lg border border-border">
+              {serverRuns && (
+                <li className="flex flex-wrap items-center gap-3 px-4 py-3">
+                  <Server size={18} className="text-textMuted" />
+                  <div className="min-w-0 flex-1">
+                    <p className="text-sm font-medium text-text">This app’s server</p>
+                    <p className="text-xs text-textMuted">Shared; best for small datasets</p>
+                  </div>
+                  {!hasDefault
+                    ? <span className="rounded-full bg-primary/10 px-2.5 py-1 text-xs font-medium text-primary">Default</span>
+                    : <button type="button" className="btn btn-secondary px-3 py-1.5 text-xs" onClick={() => makeDefault(null)}>Use for new analyses</button>}
+                </li>
+              )}
+              {state.runners.map((runner) => (
+                <li key={runner.id} className="flex flex-wrap items-center gap-3 px-4 py-3">
+                  <Laptop size={18} className="text-textMuted" />
+                  <div className="min-w-0 flex-1">
+                    <p className="truncate text-sm font-medium text-text">{runner.name}</p>
+                    <p className="text-xs text-textMuted">
+                      <span className={`mr-1 inline-block h-2 w-2 rounded-full align-middle ${runner.online ? 'bg-success' : 'bg-textMuted/40'}`} aria-hidden="true" />
+                      {lastSeenText(runner)}
+                      {runner.rVersion ? ` · R ${runner.rVersion}` : ''}
+                    </p>
+                  </div>
+                  {runner.isDefault
+                    ? <span className="rounded-full bg-primary/10 px-2.5 py-1 text-xs font-medium text-primary">Default</span>
+                    : <button type="button" className="btn btn-secondary px-3 py-1.5 text-xs" onClick={() => makeDefault(runner.id)}>Use for new analyses</button>}
+                  <button type="button" className="btn btn-ghost px-2 py-1.5" aria-label={`Disconnect ${runner.name}`} title="Disconnect" onClick={() => remove(runner)}>
+                    <Trash2 size={16} />
+                  </button>
+                </li>
+              ))}
+              {!serverRuns && state.runners.length === 0 && (
+                <li className="px-4 py-3 text-sm text-textMuted">No computers connected yet.</li>
+              )}
+            </ul>
+          )}
+        </section>
+
+        <section className="rounded-xl border border-border bg-surface p-5 shadow-sm lg:p-6">
+          <h3 className="font-semibold text-text">Connect a computer</h3>
+          <ol className="mt-2 list-decimal space-y-1 pl-5 text-sm leading-6 text-textMuted">
+            <li>On the computer that should run analyses, open the Cairn runner (or run <code className="rounded bg-background px-1">cairn-runner pair --server {window.location.origin}</code>).</li>
+            <li>It shows an 8-character code. Enter it below.</li>
+          </ol>
+          <form className="mt-4 flex flex-wrap items-end gap-3" onSubmit={approve}>
+            <div className="space-y-1.5">
+              <label htmlFor="runner-code" className="block text-sm font-semibold text-text">Code</label>
+              <input
+                id="runner-code"
+                value={code}
+                onChange={(event) => setCode(event.target.value.toUpperCase())}
+                placeholder="ABCD-1234"
+                autoComplete="off"
+                spellCheck={false}
+                maxLength={9}
+                className="w-36 rounded-lg border border-border bg-background px-3 py-2.5 font-mono text-sm tracking-wider text-text outline-none focus:border-primary"
+              />
+            </div>
+            <div className="min-w-48 flex-1 space-y-1.5">
+              <label htmlFor="runner-name" className="block text-sm font-semibold text-text">Name <span className="font-normal text-textMuted">(optional)</span></label>
+              <input
+                id="runner-name"
+                value={name}
+                onChange={(event) => setName(event.target.value)}
+                placeholder="Lab workstation"
+                maxLength={80}
+                className="w-full rounded-lg border border-border bg-background px-3 py-2.5 text-sm text-text outline-none focus:border-primary"
+              />
+            </div>
+            <button type="submit" className="btn btn-primary" disabled={code.replace(/[^A-Z0-9]/g, '').length !== 8 || pairing.phase === 'saving'}>
+              {pairing.phase === 'saving' ? 'Connecting…' : 'Connect'}
+            </button>
+          </form>
+          {pairing.message && (
+            <p role="status" className={`mt-3 flex items-center gap-2 text-sm ${pairing.phase === 'error' ? 'text-danger' : pairing.phase === 'success' ? 'text-success' : 'text-textMuted'}`}>
+              {pairing.phase === 'success' && <CheckCircle2 size={16} />}
+              {pairing.message}
+            </p>
+          )}
+        </section>
+      </div>
+    </div>
+  );
+}

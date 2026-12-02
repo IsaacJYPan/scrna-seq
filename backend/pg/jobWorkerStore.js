@@ -363,6 +363,15 @@ function createJobWorkerStore({
       executionTargets = [...new Set(opts.executionTargets)];
     }
     const gateLane = executionTargets && executionTargets.length === 1 && executionTargets[0] === 'slurm' ? 'slurm' : 'local';
+    // Jobs assigned to a compute runner are claimed only by that runner's
+    // dispatcher and gated by that runner's own running jobs.
+    let runnerId = null;
+    if (opts.runnerId !== undefined && opts.runnerId !== null) {
+      if (typeof opts.runnerId !== 'string' || !/^runner_[0-9a-f]{24}$/.test(opts.runnerId)) {
+        throw codedError('INVALID_WORKER_CAPABILITIES', 'runnerId is invalid.');
+      }
+      runnerId = opts.runnerId;
+    }
     const claimToken = generateClaimToken();
     const p = await connect();
     const client = await p.connect();
@@ -378,8 +387,9 @@ function createJobWorkerStore({
           WHERE status = 'running'
             AND lease_expires_at IS NOT NULL
             AND lease_expires_at > $1
-            AND execution_target = $2`,
-        [now, gateLane]
+            AND execution_target = $2
+            AND runner_id IS NOT DISTINCT FROM $3::text`,
+        [now, gateLane, runnerId]
       );
       if (Number(activeClaim.rows[0]?.count || 0) >= maxConcurrentClaims) {
         await client.query('COMMIT');
@@ -521,6 +531,7 @@ function createJobWorkerStore({
           WHERE j.status = 'queued' AND j.attempts < j.max_attempts
             AND ($2::text[] IS NULL OR j.job_type = ANY($2::text[]))
             AND ($6::text[] IS NULL OR j.execution_target = ANY($6::text[]))
+            AND j.runner_id IS NOT DISTINCT FROM $7::text
             AND (
               (j.project_id IS NULL
                 AND NOT EXISTS (
@@ -572,6 +583,7 @@ function createJobWorkerStore({
           RECOVERY_ONLY_PENDING_CODES,
           EXPERT_R_EXECUTE_CAPABILITY,
           executionTargets,
+          runnerId,
         ]
       );
       if (!found.rows[0]) {
