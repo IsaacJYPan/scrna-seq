@@ -598,8 +598,12 @@ const agentServices = {
     db, withTransaction: agentDelegations.withTransaction, provider: durableStorage,
   }),
 };
-agentServices.reports = require('./backend/agentReports/reports').createReportService({
+agentServices.ledger = require('./backend/agentLedger/ledger').createAgentLedgerService({
   db, withTransaction: agentDelegations.withTransaction, sandboxes: agentServices.sandboxes, admission: agentAdmission,
+  provider: durableStorage,
+});
+agentServices.reports = require('./backend/agentReports/reports').createReportService({
+  db, withTransaction: agentDelegations.withTransaction, sandboxes: agentServices.sandboxes, admission: agentAdmission, ledger: agentServices.ledger,
 });
 agentServices.notebook = require('./backend/agentNotebook/notebook').createAgentNotebookService({
   db, withTransaction: agentDelegations.withTransaction, admission: agentAdmission, sandboxes: agentServices.sandboxes,

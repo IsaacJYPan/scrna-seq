@@ -13,7 +13,7 @@ const { listAutomationEvents } = require('./automationAudit');
 const { readRunFigurePngForHuman, readRunTableForHuman } = require('./inspection');
 
 function agentGovernanceRoutes({
-  db, delegations, proposals, approvals, studies, admission, targets, sandboxes, reports, notebook, workflowRuntimeStatus,
+  db, delegations, proposals, approvals, studies, admission, targets, sandboxes, reports, notebook, ledger, workflowRuntimeStatus,
 }) {
   const router = express.Router({ mergeParams: true });
 
@@ -140,6 +140,11 @@ function agentGovernanceRoutes({
     router.get('/agent-notebook', route((req, actor) => notebook.readForHuman(actor, req.params.projectId, {
       tab: typeof req.query.tab === 'string' ? req.query.tab : undefined,
     })));
+  }
+
+  // Each agent's analysis ledger with the audit computed from it.
+  if (ledger) {
+    router.get('/agent-ledgers', route((req, actor) => ledger.ledgersForHuman(actor, req.params.projectId)));
   }
 
   // Agent sandboxes and their draft outputs (docs/spec.md phase 4).

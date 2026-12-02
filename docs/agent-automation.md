@@ -513,6 +513,9 @@ under the analysis tab each step serves. The tabs are fixed
   readable steps with each output under the step that wrote it, and the review
   state. A person sees the runs of sandboxes they may review (their own, or
   all for owners and admins); others are only counted.
+- **Ledger cells** are the agent's [analysis ledger](#analysis-ledger) entries
+  (decisions, cluster labels, findings, issues, checklist answers) with the
+  outputs they cite, visible to the sponsor, owners and admins.
 - **Notes** are short Markdown cells an agent places between steps
   (`POST …/notebook/notes` with `{ requestId, tab, markdown }`, `report.write`,
   at most 8000 characters and 500 per delegation). They are idempotent by
@@ -556,6 +559,140 @@ is approved; a finalized report cannot change. *Download Markdown* exports the
 report with figure references and a provenance list. Section and review history
 is append-only in the database.
 
+## Analysis ledger
+
+Blind replications of published studies (see [agent evaluation](agent-evaluation.md))
+showed that agents get headline results roughly right but make the same three
+mistakes. They stop after one global clustering. They write anomalies and cheap
+checks into the caveats instead of resolving them. And they leave their key
+judgements buried in scripts and console logs: which cluster is which cell type,
+and which number supports which sentence. A reviewer then has to reconstruct
+all of that. The ledger turns each judgement into a record with its evidence,
+and the server computes an audit of what is missing.
+
+An agent with `report.write` records entries as it works (`POST
+…/projects/:projectId/ledger`, MCP `record_ledger_entry`). Every entry has a
+`kind`, an analysis `tab`, a `title` and `evidence`. Evidence is a list of
+`{ sandboxRunId | runId, file, locator, value }`: the run output that supports
+the entry, where in it (a row, a column, a cluster), and the number read there.
+Definitions and validation live in `shared/analysisLedger.mjs`.
+
+| Kind | Records | Required |
+| --- | --- | --- |
+| `decision` | A choice that could change results (thresholds, integration, resolution, gene sets) | `choice`, `alternatives`, `rationale`, `impact`; `sensitivity.checked` needs evidence |
+| `annotation` | The label of one group in one grouping (`seurat_clusters res0.6`, `myeloid_sub res0.5`) | `label`, at least two `markers`, `confidence`, evidence; `alternatives` unless confidence is high |
+| `finding` | One claim the report will make | `statement`, `confidence`, `sampleSupport` (`all`, `most`, `one`, `not_checked`, `not_applicable`); evidence with a locator or value |
+| `issue` | Something unexpected | `observation`; closed by a later issue entry with `refersTo`, `status` `resolved` (with evidence) or `accepted` (with a reason) |
+| `check` | One item of the standard checklist | `item`, `status` (`done` with evidence, `not_applicable` or `blocked` with a note) |
+| `interpretation` | What one or more runs showed, as biology, and what to do next | `observation`, `meaning`, at least one `alternatives` explanation, the `test` that would tell them apart, `nextStep`, `confidence`, evidence; `outcome` (`confirmed`, `refuted`, `partly`, `inconclusive`) with `refersTo` when it settles a prediction |
+| `prediction` | What the agent expects a run to show, written before the run | `expectation`, `rationale` |
+
+**Interpretation between steps.** The blind runs kept the biology for the end:
+they clustered, labelled and compared, and only the report said what the
+results meant. Signals that should have changed the next step went unread (a
+coagulation factor marking the expanded monocyte subset, MHC-II genes on a glial
+subcluster). An `interpretation` entry makes the agent say, after each run, what
+it saw, what it means biologically, what else could explain it, what would tell
+the explanations apart, and what it will do next. A `prediction` written before
+a run and settled by a later interpretation's `outcome` makes expectations
+explicit, so a refuted expectation is visible instead of being explained away.
+
+The trusted method **`characterize-groups`** gives the interpretation an
+unbiased starting point. It ranks every group's markers (and, with
+`condition-column` and `reference`, every group's condition contrast) and runs
+preranked GSEA (fgsea) against MSigDB collections (hallmark, GO BP, Reactome,
+KEGG, immunologic; msigdbr 7.5.1). Its `signals` output lists the strongest
+genes and pathways per group and contrast in a fixed shape (`source, group,
+contrast, kind, name, score, padj`), plus pathways that move the same way in
+every group (`group` = `all groups`), which catches contrast effects too weak
+to reach significance in any single small group. An agent's own sandbox script
+can write the same shape to a file ending in `signals.csv`.
+
+The **standard checklist** (`ANALYSIS_CHECKLIST`) covers the steps the blind
+runs skipped or did only superficially:
+
+- per-sample QC thresholds, doublets, and ambient RNA
+- integrated versus unintegrated structure
+- more than one clustering resolution
+- the sample make-up of every cluster
+- a label with marker evidence for every cluster, with the top markers that do
+  not fit explained
+- canonical markers for every expected lineage, including absent ones
+- re-clustering each major compartment
+- an independent signal behind any state call that expression clusters alone
+  cannot make (malignant versus normal, infected versus bystander,
+  perturbation or donor assignment)
+- replicate-aware comparisons
+- every finding checked in each sample
+- every anomaly investigated
+- the limits of the interaction analysis
+
+**Evidence is verified when the entry is written.** A sandbox run must belong
+to the agent, have finished with outputs (`draft_ready`) and list the cited
+file. The file's and the script's SHA-256 are recorded with the entry. A value
+cited from a CSV or TSV output with a locator of the form `row <column>=<value>[,
+<column>=<value>...], column <column>` is compared with that cell of the file
+(at the precision cited, and as a percentage when it ends in `%`). A different
+value is refused with `409 EVIDENCE_VALUE_MISMATCH` and the value found, and so
+is a table locator that cannot be checked: one that starts with `row` but does
+not parse, names a key column the table lacks, or matches more than one row (a
+pathway cited without its group). Other locators are kept as text, and each reference records `valueCheck` (`matched`
+or `unchecked`); the audit shows checked values with ✓. A
+workflow run must belong to the agent and have produced its result. Missing
+evidence is `EVIDENCE_NOT_FOUND` or `EVIDENCE_RUN_REQUIRED`, and a malformed
+entry is `INVALID_LEDGER_ENTRY` with `details.field`. Entries are append-only
+(`agent_ledger_entries`) and idempotent by `requestId`. A newer annotation for
+the same group, or a newer check for the same item, supersedes the older one in
+the audit.
+
+**Recorded as the agent works.** Ledger entries appear in the
+[agent notebook](#agent-notebook) as cells under their tab as soon as they are
+written. The notebook re-reads every 15 seconds while it is open, so a person
+watching sees the reasoning arrive. Ledger cells are shown to the sponsor and to
+project owners and admins, the same people who can review the runs they cite.
+To keep the ledger current, an agent that holds `report.write` cannot start a
+sandbox run while more than one of its finished runs is not cited by an
+interpretation entry. That submission is refused with `409 LEDGER_BEHIND`, and
+`details.runs` lists the runs waiting for an interpretation. Other entry kinds
+citing the run do not count: the point is that the agent says what each run
+showed before deciding what to run next.
+
+**The audit** (`GET …/ledger/audit[?reportId=]`, MCP `get_ledger_audit`) is
+computed from the entries on every read.
+
+- **Blocking:** open issues, checklist items not addressed, no findings, report
+  citations of entries that do not exist, and a report that cites nothing.
+- **Review first:** blocked checklist items, issues accepted without a fix,
+  findings seen in one sample or not checked across samples, low-confidence
+  findings and labels, high-impact decisions whose alternative was not tried,
+  and finished sandbox runs that no entry cites (`RUN_NOT_IN_LEDGER`; listed in
+  `uncitedRuns`). Uncited runs are work the reviewer has not been told about,
+  for example variants that were tried and dropped.
+  Also: runs no interpretation cites (`RUN_NOT_INTERPRETED`), predictions no
+  interpretation settled (`PREDICTION_UNTESTED`) or that were refuted
+  (`PREDICTION_REFUTED`), and strong signals no entry mentions
+  (`SIGNAL_NOT_INTERPRETED`, one per group and contrast with at least one
+  pathway or three genes). Signals are read from `characterize-groups` outputs
+  and sandbox files ending in `signals.csv`; a gene matches as a whole word and
+  a pathway by its name without the collection prefix, with underscores read
+  as spaces. `signalCoverage` counts how many were interpreted.
+- **Tables:** findings, labels, decisions, interpretations and issues, each
+  with its evidence, and the checklist.
+
+With `reportId`, the report's sections are checked against the ledger. Reports
+cite findings as `[F:<entry id>]`, labels as `[A:<entry id>]` and interpretations as `[N:<entry id>]`.
+
+**People** see each agent's ledger and audit at `GET
+/api/projects/:projectId/agent-ledgers`. Under *Agent access → Reports*, the
+audit of the delegation that wrote the report is shown above its sections.
+Citations in the text link to the audit row, and each evidence entry opens the
+cited file. Finalizing a report whose audit still has blocking gaps returns
+`409 LEDGER_GAPS_OPEN` with the gaps. The reviewer can ask the agent to close
+them, or finalize with `{ "acknowledgeLedgerGaps": true }`, which is audited as
+`report.finalized-with-ledger-gaps`. *Download Markdown* states the gap counts
+under the title and appends the full audit as the report's last section. A
+report whose agent kept no ledger is unchanged.
+
 ## Route inventory (phase 0 gate)
 
 Agent credentials are refused before routing by `agentCredentialGuard`
@@ -596,6 +733,9 @@ used. A study allows at most as many failed runs as it has trials
 | Verified code: every reviewed release and library method, approved here or not | `GET …/projects/:projectId/verified-code` | `metadata.read` |
 | This agent's notebook cells, by analysis tab | `GET …/projects/:projectId/notebook` | `metadata.read` |
 | Add a notebook note | `POST …/projects/:projectId/notebook/notes` | `report.write` |
+| Analysis ledger entries, optionally `?kind=` | `GET …/projects/:projectId/ledger` | `metadata.read` |
+| Record a ledger entry | `POST …/projects/:projectId/ledger` | `report.write` |
+| Ledger audit, optionally against a report | `GET …/projects/:projectId/ledger/audit[?reportId=]` | `metadata.read` |
 | Approved releases | `GET …/projects/:projectId/workflows` | `workflow.plan` |
 | Sponsor's open studies, with full trial history | `GET …/projects/:projectId/studies[/:studyId]` | `workflow.plan` |
 | Create or read a plan | `POST …/plans`, `GET …/plans/:planId` | `workflow.plan` |
@@ -617,7 +757,7 @@ Human routes (session only) under `/api/projects/:projectId`:
 `agent-sandboxes`, `agent-sandboxes/:id`, `agent-sandboxes/:id/close`,
 `agent-sandbox-runs/:runId/review`, `agent-sandbox-runs/:runId/files/<name>`,
 `agent-reports`, `agent-reports/:id`, `agent-reports/:id/reviews`,
-`agent-reports/:id/finalize`, `agent-reports/:id/export`, and `agent-notebook`.
+`agent-reports/:id/finalize`, `agent-reports/:id/export`, `agent-notebook`, and `agent-ledgers`.
 
 A proposal request is:
 
@@ -750,7 +890,8 @@ Tools: `get_context`, `get_project`, `list_datasets`, `list_runs`,
 `get_sandbox`, `run_r_script`, `get_sandbox_run`, `read_sandbox_file`,
 `cancel_sandbox_run`, `get_notebook`, `add_notebook_note`, `list_remote_files`, `read_remote_file`, `list_figures`,
 `view_figure`, `get_figure_history`, `create_report`, `list_reports`,
-`get_report`, and `write_report_section`. `read_sandbox_file`,
+`get_report`, `write_report_section`, `record_ledger_entry`, `get_ledger`, and
+`get_ledger_audit`. `read_sandbox_file`,
 `read_remote_file` and `view_figure` return PNG images as MCP image content, so
 a multimodal agent can look at its own plots, at figures people saved in the
 project gallery, and at plots in a pinned cluster folder. `get_figure_history`
@@ -825,7 +966,10 @@ sessions.
   script admission and replay, budgets, claim-time cancellation, reading text
   and image outputs from a real bundle, privacy of drafts, promotion through a
   published branch, and the report write → review → revise → finalize → export
-  journey.
+  journey, and the analysis ledger: verified evidence, replay, issue closure,
+  append-only rows, the report audit and the finalization gate.
+- `backend/analysis-ledger.test.js`: ledger validation, the audit's gaps and
+  ordering, report citation checks, and the MCP checklist and instructions.
 - `backend/slurm-sandbox.test.js`: qualification against a fake Slurm that runs
   job scripts for real (passing, failing checks, settings changes), and sandbox
   runs on the cluster including reservations, console capture, and rejected

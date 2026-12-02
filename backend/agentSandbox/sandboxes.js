@@ -36,6 +36,8 @@ const MAX_REASON_CHARS = 1000;
 const RUN_CPU_SECONDS = 2 * 900;
 const NON_TERMINAL = ['created', 'queued', 'running', 'waiting_for_user'];
 const MAX_TEXT_BYTES = 256 * 1024;
+const MAX_LEDGER_TABLE_BYTES = 20 * 1024 * 1024;
+const MAX_UNRECORDED_RUNS = 1;
 const MAX_IMAGE_BYTES = 2 * 1024 * 1024;
 
 function requireHuman(actor) {
@@ -386,6 +388,57 @@ function createSandboxService({ db, withTransaction, provider, getEnvironment, c
     return { runs: rows.map((row) => publicRun(row)), hiddenRuns: 0 };
   }
 
+  // An agent that can write the analysis ledger interprets each finished run
+  // before it starts more work, so the analysis is steered by what each step
+  // meant and people watching the notebook see that reasoning as it goes. At
+  // most MAX_UNRECORDED_RUNS finished runs may wait for an interpretation.
+  async function requireLedgerCurrent(client, actor) {
+    if (!actor.delegation.capabilities?.includes('report.write')) return;
+    const finished = await finishedRunsOfDelegation(actor.delegation.projectId, actor.delegation.id, client);
+    if (finished.length <= MAX_UNRECORDED_RUNS) return;
+    const { rows } = await client.query(
+      `SELECT DISTINCT ref->>'sandboxRunId' AS run_id
+         FROM agent_ledger_entries e, jsonb_array_elements(e.entry_json->'evidence') ref
+        WHERE e.delegation_id = $1 AND e.entry_kind = 'interpretation' AND ref ? 'sandboxRunId'`, [actor.delegation.id]);
+    const cited = new Set(rows.map((row) => row.run_id));
+    const waiting = finished.filter((run) => !cited.has(run.id));
+    if (waiting.length > MAX_UNRECORDED_RUNS) {
+      const error = codedError('LEDGER_BEHIND',
+        `Interpret your finished runs before starting another: ${waiting.length} finished run(s) have no interpretation `
+        + 'entry citing them (what it showed, what it means, alternatives, how to tell them apart, the next step).', 409);
+      error.details = { runs: waiting.map((run) => ({ id: run.id, title: run.title })), allowed: MAX_UNRECORDED_RUNS };
+      throw error;
+    }
+  }
+
+  // Finished runs of one delegation, for the ledger audit's check that every
+  // run with outputs is cited by some ledger entry.
+  async function finishedRunsOfDelegation(projectId, delegationId, runner = db) {
+    const { rows } = await runner.query(
+      `${RUN_SELECT} WHERE sr.project_id = $1 AND sr.delegation_id = $2 ORDER BY sr.created_at, sr.id LIMIT 2000`,
+      [String(projectId), delegationId]);
+    return rows.filter((row) => runState(row) === 'draft_ready').map((row) => ({ id: row.id, title: row.title }));
+  }
+
+  // The signals tables (files ending in signals.csv) of one delegation's
+  // finished runs, for the ledger audit's check that strong signals are
+  // interpreted. Bounded to the most recent runs and the ledger table size.
+  async function signalTablesOfDelegation(projectId, delegationId, { maxRuns = 50 } = {}) {
+    const { rows } = await db.query(
+      `${RUN_SELECT} WHERE sr.project_id = $1 AND sr.delegation_id = $2 ORDER BY sr.created_at DESC, sr.id DESC LIMIT $3`,
+      [String(projectId), delegationId, maxRuns]);
+    const tables = [];
+    for (const row of rows) {
+      if (runState(row) !== 'draft_ready') continue;
+      for (const file of bundleOf(row)?.files || []) {
+        if (typeof file?.name !== 'string' || !/(^|[/_.-])signals\.csv$/.test(file.name)) continue;
+        const read = await readFile(row, file.name, { maxBytes: MAX_LEDGER_TABLE_BYTES }).catch(() => null);
+        if (read) tables.push({ runId: row.id, file: file.name, text: read.content.toString('utf8') });
+      }
+    }
+    return tables;
+  }
+
   async function reviewRun(actor, projectId, runId, body = {}) {
     rejectUnknown(body, ['decision', 'note']);
     if (!['promoted', 'discarded'].includes(body.decision)) {
@@ -597,6 +650,7 @@ function createSandboxService({ db, withTransaction, provider, getEnvironment, c
       }
       const sandbox = await agentSandboxRow(client, actor, sandboxId, { lock: true });
       if (sandbox.status !== 'open') throw codedError('SANDBOX_CLOSED', 'This sandbox is closed.', 409);
+      await requireLedgerCurrent(client, actor);
       const cpuPerRun = runCpuSeconds(sandbox);
       const inputs = sandbox.inputs_json;
       const inputId = body.inputAnalysisObjectId === undefined ? inputs[0].analysisObjectId : body.inputAnalysisObjectId;
@@ -695,6 +749,15 @@ function createSandboxService({ db, withTransaction, provider, getEnvironment, c
     return readFile(row, name, { maxBytes: kind?.kind === 'image' ? MAX_IMAGE_BYTES : MAX_TEXT_BYTES });
   }
 
+  // A table the agent cites in its analysis ledger, read so the ledger can
+  // check the cited value. Larger than what the agent may read back itself:
+  // only the one cell is compared, nothing is returned to the agent.
+  async function tableForLedger(actor, runId, name) {
+    const row = await agentRunRow(actor, runId);
+    if (fileKind(String(name))?.kind !== 'text') throw codedError('INVALID_INPUT', 'Not a text table.', 400);
+    return readFile(row, name, { maxBytes: MAX_LEDGER_TABLE_BYTES });
+  }
+
   async function cancelForAgent(actor, runId) {
     const row = await agentRunRow(actor, runId);
     await withTransaction(async (client) => {
@@ -719,8 +782,8 @@ function createSandboxService({ db, withTransaction, provider, getEnvironment, c
 
   return {
     create, listForHuman, getForHuman, close, reviewRun, fileForHuman,
-    listForAgent, getForAgent, submitRun, getRunForAgent, fileForAgent, cancelForAgent,
-    runForHuman, notebookRunsForHuman, notebookRunsForAgent,
+    listForAgent, getForAgent, submitRun, getRunForAgent, fileForAgent, tableForLedger, cancelForAgent,
+    runForHuman, notebookRunsForHuman, notebookRunsForAgent, finishedRunsOfDelegation, signalTablesOfDelegation,
     listRemoteForAgent, readRemoteForAgent,
   };
 }

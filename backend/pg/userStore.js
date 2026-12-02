@@ -558,7 +558,7 @@ function createUserStore({
           'DELETE FROM agent_sandbox_remote_inputs WHERE run_id IN (SELECT id FROM agent_sandbox_runs WHERE project_id = ANY($1::text[]))',
           [projectIds]
         );
-        for (const table of ['agent_notebook_notes', 'agent_report_reviews', 'agent_report_sections', 'agent_reports', 'agent_sandbox_runs', 'agent_sandboxes']) {
+        for (const table of ['agent_ledger_entries', 'agent_notebook_notes', 'agent_report_reviews', 'agent_report_sections', 'agent_reports', 'agent_sandbox_runs', 'agent_sandboxes']) {
           await client.query(`DELETE FROM ${table} WHERE project_id = ANY($1::text[])`, [projectIds]);
         }
         for (const table of ['result_acceptances', 'agent_runs', 'execution_plans', 'study_envelopes', 'workflow_approvals']) {
