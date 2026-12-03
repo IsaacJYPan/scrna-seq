@@ -3,6 +3,7 @@ import { applySampleSheet, sampleSheetTemplate } from '../sampleSheet';
 import React, { useState } from 'react';
 import { FileUp, Zap, Loader2, RefreshCw, Archive, FolderOpen } from 'lucide-react';
 import ServerDataFilePicker from './ServerDataFilePicker';
+import InfoTip from './InfoTip';
 import { mapBackendAnalysisObject } from '../backendWorkspaceModel';
 import { publicErrorMessage } from '../publicError';
 import RefreshButton from './RefreshButton';
@@ -704,14 +705,16 @@ export function SeuratPipelinePanel({
                 <div>
                   <div className="flex items-center gap-1.5">
                     <h4 className="font-semibold text-text">Input files</h4>
+                    <InfoTip label="Accepted input files">
+                      <span className="block">Supported format: {workflow.formatLabel}.</span>
+                      {multiSampleMode && <span className="block">Use one file per biological sample and assign its condition below.</span>}
+                      {spatialMode && <span className="block">Visium HD and Xenium are not accepted by this workflow.</span>}
+                    </InfoTip>
                     <RefreshButton onClick={loadDatasets} disabled={datasetStatus.loading} loading={datasetStatus.loading} label="Refresh input files" />
                   </div>
-                  <p className="mt-1 text-xs text-textMuted">Supported format: {workflow.formatLabel}.</p>
                   {!(datasetUploadsEnabled && canWriteProject) && <p className="mt-1 text-xs text-textMuted">
                     {canWriteProject ? 'Uploads are turned off on this server.' : 'Read-only project; uploads are disabled for your role.'}
                   </p>}
-                  {spatialMode && <p className="mt-1 text-xs text-textMuted">Visium HD and Xenium are not accepted by this workflow.</p>}
-                  {multiSampleMode && <p className="mt-1 text-xs text-textMuted">Use one file per biological sample and assign its condition below.</p>}
                 </div>
                 {datasetUploadsEnabled && canWriteProject ? <label className="btn btn-primary inline-flex cursor-pointer items-center gap-2 text-sm">
                   <FileUp size={16} />

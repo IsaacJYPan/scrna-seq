@@ -1,7 +1,8 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
-  AlertTriangle, Bot, Check, ChevronDown, ChevronRight, Copy, KeyRound, Loader2, Power, RefreshCw, ShieldCheck,
+  AlertTriangle, Bot, Check, ChevronDown, ChevronRight, Copy, KeyRound, Loader2, Power, RefreshCw,
 } from 'lucide-react';
+import InfoTip from '../components/InfoTip';
 import PageHeader from '../components/PageHeader';
 import { publicErrorMessage } from '../publicError';
 import AgentWorkflows from './AgentWorkflows';
@@ -211,24 +212,16 @@ function AgentAccessProject({ currentWs, userId, projectId, refreshAnalysisObjec
     <div className="page-scroll custom-scrollbar">
       <div className="page-column space-y-6">
         <PageHeader title="Agent access" icon={Bot} className="border-b border-border pb-5"
-          description={<>Delegate narrow, revocable authority in <span className="font-bold text-text">{project?.name || 'this project'}</span> to an AI agent.</>}
+          description={<>Give an AI agent narrow, revocable access to <span className="font-bold text-text">{project?.name || 'this project'}</span>.{' '}
+            <InfoTip label="What an agent can do here">
+              <span className="block">An agent acts with its own credential, never your session. Its authority is what you delegate, narrowed by your current project role and re-checked on every request.</span>
+              <span className="block">Agents can read bounded metadata, submit inert proposals, and run approved workflows inside your studies. If you allow it, they can also run their own R in sandboxes you set up; that code is flagged as AI-written and its outputs stay drafts until you review them. They cannot export data, approve workflows, or accept results.</span>
+              <span className="block">Run the agent under a separate account or isolated runtime that cannot reach your browser, SSH keys, or password. If an agent can use your own login, its actions cannot be told apart from yours.</span>
+            </InfoTip></>}
           actions={<button onClick={() => { setRefreshToken((n) => n + 1); load(); }} disabled={loading || Boolean(busy)} className="btn btn-secondary">
             {loading ? <Loader2 size={16} className="animate-spin" /> : <RefreshCw size={16} />} Refresh
           </button>} />
 
-        {/* Reference text: open until the first agent exists, then one click away. */}
-        <details key={!data ? 'loading' : delegations.length ? 'has-agents' : 'no-agents'} open={(data && !delegations.length) || undefined}
-          className="group rounded-lg border border-primary/20 bg-primary/5 px-4 py-3 text-sm text-textMuted">
-          <summary className="list-none flex w-fit items-center gap-2 rounded font-bold text-text focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary">
-            <ShieldCheck size={17} className="text-primary" /> What an agent can do here
-            <ChevronDown size={15} aria-hidden="true" className="text-textMuted transition-transform group-open:rotate-180" />
-          </summary>
-          <div className="mt-2">
-          <p>An agent acts with its own credential, never your session. Its authority is what you delegate, narrowed by your current project role and re-checked on every request.
-            Agents can read bounded metadata, submit <span className="font-bold text-text">inert proposals</span>, and run <span className="font-bold text-text">approved workflows inside your studies</span>. If you allow it, they can also run their own R in sandboxes you set up; that code is flagged as AI-written and its outputs stay drafts until you review them. They cannot export data, approve workflows, or accept results.</p>
-          <p className="mt-2">Run the agent under a separate account or isolated runtime that cannot reach your browser, SSH keys, or password. If an agent can use your own login, its actions cannot be told apart from yours.</p>
-          </div>
-        </details>
 
         {error && (
           <div role="alert" className="rounded-lg border border-danger/30 bg-danger/10 p-4 text-danger">
@@ -287,7 +280,7 @@ function AgentAccessProject({ currentWs, userId, projectId, refreshAnalysisObjec
                 return (
                   <label key={cap.name} className={`flex items-center gap-2 text-sm ${allowed ? 'text-text' : 'text-textMuted'}`}>
                     <input type="checkbox" disabled={!allowed} checked={form.capabilities.includes(cap.name)} onChange={() => toggleCapability(cap.name)} />
-                    {CAPABILITY_LABELS[cap.name] || cap.name} <code className="text-xs text-textMuted">{cap.name}</code>
+                    {CAPABILITY_LABELS[cap.name] || cap.name}
                     {!allowed && <span className="text-xs">(not in your role)</span>}
                   </label>
                 );
@@ -359,8 +352,15 @@ function AgentAccessProject({ currentWs, userId, projectId, refreshAnalysisObjec
                       <StatusBadge status={d.status} />
                     </div>
                     <p className="text-textMuted">Sponsor: {d.sponsor.displayName}{Number(d.sponsor.userId) === Number(userId) ? ' (you)' : ''}{d.agent.clientLabel ? ` · Client: ${d.agent.clientLabel}` : ''}</p>
-                    <p className="text-textMuted">Capabilities: {d.capabilities.join(', ')} · Visibility: {d.disclosureProfile}</p>
-                    <p className="text-textMuted">Limits: {d.policy.maxOpenProposals} open proposal{d.policy.maxOpenProposals === 1 ? '' : 's'} · {d.policy.maxRequestsPerMinute} requests/min · {d.capabilities.includes('workflow.executeApproved') ? `${d.policy.maxOutstandingRuns ?? 0} active run${(d.policy.maxOutstandingRuns ?? 0) === 1 ? '' : 's'}, ${d.usage ? `${cpuUsed(d.usage.reservedCpuSeconds)} of ` : ''}${Math.round((d.policy.maxReservedCpuSeconds ?? 0) / 360) / 10} CPU-hours ${d.usage ? 'used' : 'budget'}` : 'no runs'} · own code never</p>
+                    <p className="flex flex-wrap items-center gap-1 text-textMuted">
+                      {d.capabilities.length} permission{d.capabilities.length === 1 ? '' : 's'}{d.capabilities.includes('workflow.executeApproved') && d.usage ? ` · ${cpuUsed(d.usage.reservedCpuSeconds)} of ${Math.round((d.policy.maxReservedCpuSeconds ?? 0) / 360) / 10} CPU-hours used` : ''}
+                      <InfoTip label={`Permissions and limits of ${d.agent.displayName}`}>
+                        <span className="block font-bold text-text">Can</span>
+                        {d.capabilities.map((cap) => <span key={cap} className="block">• {CAPABILITY_LABELS[cap] || cap}</span>)}
+                        <span className="block"><b className="text-text">Sees:</b> {d.disclosureProfile === 'labels' ? 'identifiers, status and names' : 'identifiers and status only'}</span>
+                        <span className="block"><b className="text-text">Limits:</b> {d.policy.maxOpenProposals} open proposal{d.policy.maxOpenProposals === 1 ? '' : 's'}, {d.policy.maxRequestsPerMinute} requests/min, {d.capabilities.includes('workflow.executeApproved') ? `${d.policy.maxOutstandingRuns ?? 0} active run${(d.policy.maxOutstandingRuns ?? 0) === 1 ? '' : 's'}, ${Math.round((d.policy.maxReservedCpuSeconds ?? 0) / 360) / 10} CPU-hours` : 'no runs'}</span>
+                      </InfoTip>
+                    </p>
                     <p className="text-textMuted">Expires {formatDate(d.expiresAt)}{d.revokedAt ? ` · Revoked ${formatDate(d.revokedAt)} (${d.revocationReason})` : ''}</p>
                   </div>
                   {d.status === 'active' && (

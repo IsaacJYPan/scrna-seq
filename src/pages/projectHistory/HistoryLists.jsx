@@ -101,18 +101,15 @@ export function JobList({
           {(['failed', 'canceled'].includes(job.status) || job.error) && (
             <div className="mt-3 rounded border border-danger/30 bg-danger/10 px-3 py-2 text-xs text-danger">
               {formatJobError(job)}
-              {retryEligible ? (
+              {!retryEligible && (
                 <div className="mt-1 text-textMuted">
-                  Recovery: review the named input and settings. A retry creates a separate run from the recorded inputs, preserves this record, and repeats current access and input validation.
-                </div>
-              ) : (
-                <div className="mt-1 text-textMuted">
-                  Recovery: return to this workflow, review the named input and settings, then start a new run.
+                  Return to this workflow, review the named input and settings, then start a new run.
                 </div>
               )}
               {canRetry && !retryChild && (
                 <button
                   onClick={() => onRetry(job)}
+                  title="Starts a separate run from the recorded inputs; this record is kept."
                   disabled={Boolean(activeRetry?.launching)}
                   className="btn btn-secondary mt-2 inline-flex items-center gap-2 text-xs disabled:opacity-50"
                 >

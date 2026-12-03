@@ -405,9 +405,9 @@ export default function Workspace({
                 <div className="flex flex-wrap items-center justify-between gap-4" aria-label="Dataset summary">
                   <dl className="flex flex-wrap gap-x-8 gap-y-3">
                     {[
-                      { label: 'Cells', value: Number.isFinite(displayObject.cells) ? displayObject.cells.toLocaleString() : 'Unavailable' },
-                      { label: 'Features', value: Number.isFinite(displayObject.features) ? displayObject.features.toLocaleString() : 'Unavailable' },
-                    ].map(stat => <div key={stat.label}>
+                      { label: 'Cells', value: displayObject.cells },
+                      { label: 'Features', value: displayObject.features },
+                    ].filter((stat) => Number.isFinite(stat.value)).map((stat) => ({ ...stat, value: stat.value.toLocaleString() })).map(stat => <div key={stat.label}>
                       <dt className="text-xs text-textMuted">{stat.label}</dt>
                       <dd className="mt-1 text-xl font-semibold tabular-nums text-text">{stat.value}</dd>
                     </div>)}
@@ -534,16 +534,18 @@ export default function Workspace({
                       </div>
                       <div className="flex items-center gap-3 mt-0.5 flex-wrap">
                         {/* The summary above already shows the displayed dataset's size. */}
-                        {obj.id !== displayObject?.id && <>
-                          <span className="text-xs text-primary font-medium">
-                            {Number.isFinite(obj.cells) && Number.isFinite(obj.features)
-                              ? `${obj.cells.toLocaleString()} cells × ${obj.features.toLocaleString()} features`
-                              : obj.metadata?.source === 'dataset' && obj.metadata?.scientific_output === false
-                                ? `${Array.isArray(obj.metadata?.sampleDatasetIds) ? 'Uploaded files' : 'Uploaded file'} · not analyzed yet`
-                                : 'Dimensions unavailable'}
-                          </span>
-                          <div className="w-1 h-1 rounded-full bg-slate-700"></div>
-                        </>}
+                        {(() => {
+                          if (obj.id === displayObject?.id) return null;
+                          const size = Number.isFinite(obj.cells) && Number.isFinite(obj.features)
+                            ? `${obj.cells.toLocaleString()} cells × ${obj.features.toLocaleString()} features`
+                            : obj.metadata?.source === 'dataset' && obj.metadata?.scientific_output === false
+                              ? `${Array.isArray(obj.metadata?.sampleDatasetIds) ? 'Uploaded files' : 'Uploaded file'} · not analyzed yet`
+                              : '';
+                          return size ? <>
+                            <span className="text-xs text-primary font-medium">{size}</span>
+                            <div className="w-1 h-1 rounded-full bg-slate-700"></div>
+                          </> : null;
+                        })()}
                         <span className="text-xs text-textMuted">
                           {new Date(obj.timestamp).toLocaleDateString()}
                         </span>

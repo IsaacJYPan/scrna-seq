@@ -10,13 +10,23 @@ const { MAX_CELLCHAT_RESULT_ROWS } = require('../cellChatInference');
 
 // Agent trials of one study all produce "Seurat pipeline result"; name each
 // after its study, trial number and the choice that varied, so the project
-// list says which is which.
+// list says which is which. Choices read as words, not parameter keys.
+const CHOICE_VALUE_LABELS = {
+  integrationMethod: { none: 'no integration', cca: 'Seurat CCA', rpca: 'Seurat RPCA', harmony: 'Harmony' },
+  integrationBatch: { sample: 'by sample', donor: 'by donor', batch: 'by batch' },
+};
+function choiceLabel(key, value) {
+  const known = CHOICE_VALUE_LABELS[key]?.[value];
+  if (known) return known;
+  const words = String(key).replace(/([a-z0-9])([A-Z])/g, '$1 $2').toLowerCase();
+  return `${words} ${typeof value === 'string' ? value : JSON.stringify(value)}`;
+}
 function agentTrialDisplayName(row) {
   if (!row) return null;
   let choices = {};
   try { choices = JSON.parse(row.canonical_json || '{}').choices || {}; } catch { choices = {}; }
-  const varied = Object.entries(choices).map(([key, value]) => `${key} ${value}`).join(', ');
-  return `${String(row.study_name || 'Study').slice(0, 120)} · trial ${row.trial_number}${varied ? ` (${varied})` : ''}`.slice(0, 200);
+  const varied = Object.entries(choices).map(([key, value]) => choiceLabel(key, value)).join(', ');
+  return `${String(row.study_name || 'Study').slice(0, 120)} · trial ${row.trial_number}${varied ? ` · ${varied}` : ''}`.slice(0, 200);
 }
 
 // Worker-side completion of analysis jobs: each records its result

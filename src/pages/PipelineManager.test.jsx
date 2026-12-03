@@ -606,7 +606,7 @@ describe('PipelineManager', () => {
     });
 
     expect(await screen.findByText('filtered_feature_bc_matrix.h5')).toBeInTheDocument();
-    expect(screen.getByTestId('seurat-pipeline-panel')).toHaveTextContent(/10x HDF5 · Ready for analysis · contents are checked when the run starts/i);
+    expect(screen.getByTestId('seurat-pipeline-panel')).toHaveTextContent(/10x HDF5 · Ready for analysis/i);
     expect(screen.getByTestId('seurat-pipeline-panel')).not.toHaveTextContent(/ds_abc123|tenx_h5|uploaded \/ pending/i);
     expect(window.electronAPI.uploadDataset).toHaveBeenCalledWith(
       'proj_1',

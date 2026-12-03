@@ -277,7 +277,7 @@ describe('AgentWorkflows', () => {
     ] }));
     vi.spyOn(window, 'confirm').mockReturnValue(true);
     render(<AgentWorkflows projectId="proj_1" role="owner" />);
-    expect(await screen.findByText(/2 releases this project approved changed in a server update/)).toBeInTheDocument();
+    expect(await screen.findByText(/2 approved releases changed in a server update/)).toBeInTheDocument();
     expect(screen.getByText('Updated since you approved v0.9')).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Re-approve all 2' }));
     await waitFor(() => expect(window.electronAPI.approveWorkflowRelease).toHaveBeenCalledTimes(2));

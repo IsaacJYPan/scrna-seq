@@ -3,6 +3,7 @@ import { CheckCircle2, Loader2, ShieldCheck } from 'lucide-react';
 import { publicErrorMessage, studyDecisionMessage } from '../publicError';
 import AgentRunNotebook from '../components/AgentRunNotebook';
 import ExactDetails from '../components/ExactDetails';
+import InfoTip from '../components/InfoTip';
 import AgentMarkdown from '../components/AgentMarkdown';
 import AgentRunTable from '../components/AgentRunTable';
 import { SEURAT_PARAMETER_LABELS } from '../components/SeuratPipelineSettings';
@@ -446,15 +447,34 @@ export default function AgentWorkflows({ projectId, role, onChanged, onOpenResul
               );
             })()}
             {error && (errorAt === `recreate:${s.id}` || errorAt === `close:${s.id}`) && <p role="alert" className="mt-2 rounded border border-danger/30 bg-danger/10 p-2 text-xs text-danger">{error}</p>}
-            <p className="mt-1 text-xs text-textMuted">Varies: {Object.entries(s.variations).map(([k, v]) => (v.length === 1 && v[0] === '*' ? `${paramLabel(k, releases.find((r) => r.id === (s.currentReleaseId || s.releaseId))?.parameterSchema?.[k])}: agent's choice` : `${paramLabel(k, releases.find((r) => r.id === (s.currentReleaseId || s.releaseId))?.parameterSchema?.[k])} ∈ {${v.map((x) => enumLabel(k, x)).join(', ')}}`)).join('; ') || 'nothing'}{Object.keys(s.fixedParameters || {}).length > 0 ? ` · Fixed: ${Object.entries(s.fixedParameters).filter(([, v]) => !Array.isArray(v)).map(([k, v]) => (k === 'contrastId' ? `contrast ${contrasts.find((c) => c.id === v)?.name || v}` : `${paramLabel(k)} ${v}`)).join(', ')}` : ''} · Max {s.maxTrials} trials · {Math.round(s.maxCpuSeconds / 3600)} CPU-hours · Runs on {s.executionTarget === 'slurm' ? 'Slurm' : localTargetLabel}{s.sourceStudyId ? ` · Builds on ${studyName(s.sourceStudyId)}` : s.inputs?.[0]?.sourceJobId ? ' · Builds on your saved result' : ''}</p>
+            {(() => {
+              const schema = releases.find((r) => r.id === (s.currentReleaseId || s.releaseId))?.parameterSchema || {};
+              const varied = Object.entries(s.variations);
+              const fixed = Object.entries(s.fixedParameters || {}).filter(([, v]) => !Array.isArray(v));
+              const target = s.executionTarget === 'slurm' ? 'Slurm' : localTargetLabel;
+              const buildsOn = s.sourceStudyId ? studyName(s.sourceStudyId) : s.inputs?.[0]?.sourceJobId ? 'your saved result' : '';
+              return (
+                <p className="mt-1 flex flex-wrap items-center gap-1 text-xs text-textMuted">
+                  <span>{varied.length ? `Agent chooses ${varied.map(([k]) => paramLabel(k, schema[k])).join(', ')}` : 'No choices left to the agent'} · up to {s.maxTrials} trial{s.maxTrials === 1 ? '' : 's'}</span>
+                  <InfoTip label={`Study settings of ${s.name}`}>
+                    <span className="block"><b className="text-text">Agent may vary:</b> {varied.map(([k, v]) => (v.length === 1 && v[0] === '*' ? `${paramLabel(k, schema[k])} (any value)` : `${paramLabel(k, schema[k])}: ${v.map((x) => enumLabel(k, x)).join(', ')}`)).join('; ') || 'nothing'}</span>
+                    {fixed.length > 0 && <span className="block"><b className="text-text">Fixed:</b> {fixed.map(([k, v]) => (k === 'contrastId' ? `contrast ${contrasts.find((c) => c.id === v)?.name || v}` : `${paramLabel(k)} ${v}`)).join(', ')}</span>}
+                    <span className="block"><b className="text-text">Budget:</b> {s.maxTrials} trials, {Math.round(s.maxCpuSeconds / 3600)} CPU-hours</span>
+                    <span className="block"><b className="text-text">Runs on:</b> {target}</span>
+                    {buildsOn && <span className="block"><b className="text-text">Builds on:</b> {buildsOn}</span>}
+                  </InfoTip>
+                </p>
+              );
+            })()}
           </article>
   );
 
   return (
     <section className="space-y-5" aria-label="Approved workflows">
       <div>
-        <h3 className="flex items-center gap-2 text-lg font-bold text-text">Approved workflows and studies</h3>
-        <p className="mt-1 text-sm text-textMuted">Agents can only run approved releases inside a study you define: exact inputs, the parameter options they may choose, a trial limit, and a compute budget. Results stay candidates until a person accepts one.</p>
+        <h3 className="flex items-center gap-2 text-lg font-bold text-text">Approved workflows and studies
+          <InfoTip label="How studies limit agents">Agents can only run approved releases inside a study you define: exact inputs, the parameter options they may choose, a trial limit, and a compute budget. Results stay candidates until a person accepts one.</InfoTip>
+        </h3>
       </div>
       {error && errorAt !== 'study' && !/^(recreate|close):/.test(errorAt || '') && <p role="alert" className="rounded border border-danger/30 bg-danger/10 p-3 text-sm text-danger">{error}</p>}
       {runtime?.status === 'differs' && <RuntimeDriftNotice runtime={runtime} />}
@@ -484,7 +504,12 @@ export default function AgentWorkflows({ projectId, role, onChanged, onOpenResul
           };
           return (
             <div role="status" className="flex flex-wrap items-center justify-between gap-2 rounded border border-warning/40 bg-warning/10 px-3 py-2 text-xs text-text">
-              <span>{updated.length} release{updated.length === 1 ? '' : 's'} this project approved changed in a server update: {updated.map((r) => r.title).join(', ')}. Their analysis changed, so approvals did not carry over; each release lists what changed. Open studies move to a re-approved release when its settings and inputs are unchanged; otherwise recreate them.</span>
+              <span className="flex flex-wrap items-center gap-1">{updated.length} approved release{updated.length === 1 ? '' : 's'} changed in a server update and need{updated.length === 1 ? 's' : ''} your approval again.
+                <InfoTip label="Why approval is needed again">
+                  <span className="block">Changed: {updated.map((r) => r.title).join(', ')}.</span>
+                  <span className="block">Their analysis changed, so approvals did not carry over; each release lists what changed. Open studies move to a re-approved release when its settings and inputs are unchanged; otherwise recreate them.</span>
+                </InfoTip>
+              </span>
               <button type="button" disabled={Boolean(busy)} onClick={reapprove} className="btn btn-secondary text-xs">Re-approve {updated.length === 1 ? 'it' : `all ${updated.length}`}</button>
             </div>
           );
@@ -495,11 +520,13 @@ export default function AgentWorkflows({ projectId, role, onChanged, onOpenResul
             <div className="flex flex-wrap items-start justify-between gap-3">
               <div className="min-w-0">
                 <p className="flex items-center gap-1.5 font-bold text-text">{r.title} <span className="text-xs font-normal text-textMuted">v{r.version}</span>
-                  <ExactDetails label={`Exact release of ${r.title}`} items={[{ label: 'Release digest', value: r.digest }, { label: 'Pinned files', value: r.handler.map((h) => h.path).join(', ') }]} /></p>
+                  <InfoTip label={`About ${r.title}`}>
+                    <span className="block">Each run gets {r.resources.cpus} CPU, {Math.round(r.resources.memoryMiB / 1024)} GiB of memory and up to {r.resources.maxWallSeconds / 60} minutes.</span>
+                    {r.approval?.carriedForward?.automatic && <span className="block">Your approval was kept through a server update because the analysis itself did not change.</span>}
+                  </InfoTip>
+                  <ExactDetails label={`Exact release of ${r.title}`} items={[{ label: 'Release digest', value: r.digest }, { label: 'Pinned files', value: r.handler.map((h) => h.path).join(', ') }, { label: 'Carried from approval', value: r.approval?.carriedForward?.automatic ? r.approval.carriedForward.fromApprovalId : '' }]} /></p>
                 <p className="mt-0.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-textMuted">
-                  <span>{r.resources.cpus} CPU · {Math.round(r.resources.memoryMiB / 1024)} GiB · {r.resources.maxWallSeconds / 60} min per run</span>
                   {!r.approval && r.previousApproval && <span className="font-medium text-text">Updated since you approved v{r.previousApproval.version}{r.previousApproval.changes?.length ? `. Changed: ${r.previousApproval.changes.join('; ')}` : ''}</span>}
-                  {r.approval?.carriedForward?.automatic && <span title={`Carried from approval ${r.approval.carriedForward.fromApprovalId}`}>Approval kept through a server update; the analysis did not change</span>}
                   {r.readableSource && api.getWorkflowReleaseSteps && (
                     <button type="button" onClick={() => toggleSteps(r.id)} aria-expanded={Boolean(steps[r.id])} className="text-primary underline">
                       {steps[r.id] ? 'Hide the analysis steps' : 'Read the analysis steps'}
@@ -518,7 +545,6 @@ export default function AgentWorkflows({ projectId, role, onChanged, onOpenResul
             </div>
             {steps[r.id] && (
               <div className="mt-3">
-                <p className="mb-1 text-xs text-textMuted" title={`SHA-256 ${steps[r.id].source?.sha256 || ''}`}>{steps[r.id].source?.path}</p>
                 <AgentRunNotebook run={{ id: r.id, runNumber: 0, title: r.title, steps: steps[r.id].steps, files: [], scriptSha256: steps[r.id].source?.sha256 }}
                   projectId={projectId} label={`Analysis steps of ${r.title}`} />
               </div>
@@ -534,20 +560,18 @@ export default function AgentWorkflows({ projectId, role, onChanged, onOpenResul
             <label className="space-y-1 text-xs font-bold text-textMuted">Study name
               <input required maxLength={200} value={form.name} onChange={(e) => setForm((f) => ({ ...f, name: e.target.value }))} className="w-full rounded border border-border bg-background px-3 py-2 text-sm font-normal text-text" />
             </label>
-            <label className="space-y-1 text-xs font-bold text-textMuted">Approved release
-              <select value={selected?.id || ''} onChange={(e) => setForm((f) => ({ ...f, releaseId: e.target.value, param: '', fixed: {}, genes: {}, ruleMetric: '' }))} className="w-full rounded border border-border bg-background px-3 py-2 text-sm font-normal text-text">
+            <div className="space-y-1 text-xs font-bold text-textMuted"><span className="flex items-center gap-1"><label htmlFor="study-release">Approved release</label>
+              {selected?.method?.provenance && (
+                <InfoTip label="Method source">
+                  <span className="block">Follows <a className="underline" href={selected.method.provenance.url} target="_blank" rel="noreferrer">{selected.method.provenance.title}</a> ({selected.method.provenance.reviewedAgainst}). {selected.method.provenance.citation}</span>
+                  {selected.method.deviations?.map((d) => <span key={d} className="block">• {d}</span>)}
+                </InfoTip>
+              )}</span>
+              <select id="study-release" value={selected?.id || ''} onChange={(e) => setForm((f) => ({ ...f, releaseId: e.target.value, param: '', fixed: {}, genes: {}, ruleMetric: '' }))} className="w-full rounded border border-border bg-background px-3 py-2 text-sm font-normal text-text">
                 {approved.map((r) => <option key={r.id} value={r.id}>{r.title}</option>)}
               </select>
-            </label>
-          </div>
-          {selected?.method?.provenance && (
-            <div className="rounded border border-border bg-background px-3 py-2 text-xs text-textMuted">
-              <p>Follows <a className="underline" href={selected.method.provenance.url} target="_blank" rel="noreferrer">{selected.method.provenance.title}</a> ({selected.method.provenance.reviewedAgainst}). {selected.method.provenance.citation}</p>
-              {selected.method.deviations?.length > 0 && (
-                <ul className="mt-1 list-disc pl-4">{selected.method.deviations.map((d) => <li key={d}>{d}</li>)}</ul>
-              )}
             </div>
-          )}
+          </div>
           {composedFrom ? (
             <label className="block space-y-1 text-xs font-bold text-textMuted">Builds on
               <select value={form.sourceStudyId} onChange={(e) => setForm((f) => ({ ...f, sourceStudyId: e.target.value }))} className="w-full rounded border border-border bg-background px-3 py-2 text-sm font-normal text-text">

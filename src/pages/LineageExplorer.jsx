@@ -369,10 +369,10 @@ export default function LineageExplorer({ currentWs, datasetInfo, theme }) {
         actions={<button onClick={loadLineage} disabled={loading} className="btn btn-secondary inline-flex items-center gap-2 text-sm">
           {loading ? <Loader2 size={16} className="animate-spin" /> : <RefreshCw size={16} />} Refresh
         </button>}>
-        <p className="flex items-center gap-1.5 text-xs text-textMuted" aria-live="polite">
+        {!isFreshForSelection && <p className="flex items-center gap-1.5 text-xs text-textMuted" aria-live="polite">
           <Clock3 size={13} aria-hidden="true" />
-          {isFreshForSelection ? 'Current view loaded. Refresh to check for collaborator changes.' : 'Refresh to check for collaborator changes.'}
-        </p>
+          Refresh to check for collaborator changes.
+        </p>}
       </PageHeader>
 
       {failed ? (

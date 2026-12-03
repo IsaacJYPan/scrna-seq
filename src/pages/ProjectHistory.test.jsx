@@ -151,8 +151,6 @@ describe('ProjectHistory', () => {
     expect(await screen.findByText('PBMC preprocessing')).toBeInTheDocument();
     expect(screen.getByText(/Inspect or import artifact files/i)).toBeInTheDocument();
 
-    expect(screen.getByLabelText('Selected analysis counts')).toHaveTextContent('3 selected runs');
-    expect(screen.getByLabelText('Selected analysis counts')).toHaveTextContent('1 selected result');
     const selectedRuns = screen.getByText('Runs for this dataset').closest('section');
     const selectedResults = screen.getByText('Saved results for this dataset').closest('section');
     const runMonitor = screen.getByRole('region', { name: 'Run monitoring' });
@@ -295,7 +293,7 @@ describe('ProjectHistory', () => {
       />
     );
 
-    expect(await screen.findByText(/creates a separate run from the recorded inputs/i)).toBeInTheDocument();
+    expect(await screen.findByTitle(/separate run from the recorded inputs/i)).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: /retry as new run/i }));
     await waitFor(() => {
       expect(window.electronAPI.retryProjectJob).toHaveBeenCalledWith('proj_1', failed.id);

@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { AlertTriangle, Archive, Briefcase, GitBranch, Loader2 } from 'lucide-react';
 import ArtifactInspector from '../components/ArtifactInspector';
 import ExecutionHistory from '../components/ExecutionHistory';
+import InfoTip from '../components/InfoTip';
 import RunMonitor from '../components/RunMonitor';
 import SubmissionRecovery from '../components/SubmissionRecovery';
 import PageHeader from '../components/PageHeader';
@@ -370,16 +371,14 @@ export default function ProjectHistory({
 
         <SubmissionRecovery projectId={activeProjectId} userId={userId} />
 
-        {selectedObject && selectedObject.liveState !== 'attached' && (
+        {selectedObject && selectedObject.liveState !== 'attached' && checkpointCandidates.length > 0 && (
           <section className="rounded-lg border border-primary/20 bg-primary/5 p-5">
             <div className="flex flex-wrap items-start justify-between gap-4">
               <div>
                 <h3 className="flex items-center gap-2 text-lg font-bold text-text">
                   Restore a saved version
+                  <InfoTip label="About restoring">Restoring replaces the owner&apos;s private live state with this saved version; the saved version and lineage remain unchanged. Other writers can create a new private branch instead. Viewers can review recorded history only.</InfoTip>
                 </h3>
-                <p className="mt-1 max-w-3xl text-sm text-textMuted">
-                  Restoring replaces the owner&apos;s private live state with this saved version; the saved version and lineage remain unchanged. Other writers can create a new private branch instead. Viewers can review recorded history only.
-                </p>
               </div>
               {selectedCheckpoint && selectedObjectIsOwnedByUser && (
                 <button
@@ -404,9 +403,6 @@ export default function ProjectHistory({
             </div>
             {checkpointCandidates.length > 1 && (
               <p className="mt-3 text-sm text-danger">Multiple saved versions are available, so one cannot be selected automatically.</p>
-            )}
-            {checkpointCandidates.length === 0 && (
-              <p className="mt-3 text-sm text-textMuted">No eligible saved version exists for this selected analysis.</p>
             )}
             {selectedCheckpoint && !selectedObjectIsOwnedByUser && !canFork && (
               <p className="mt-3 text-sm text-textMuted">Your Viewer role cannot create a branch from this version.</p>
@@ -437,12 +433,6 @@ export default function ProjectHistory({
           </div>
         ) : (
           <>
-            {(selectedJobs.length + selectedArtifacts.length + historyState.provenance.length + (historyState.lineage?.edges?.length || 0)) > 0 && <div role="group" aria-label="Selected analysis counts" className="flex flex-wrap gap-x-5 gap-y-1 border-b border-border pb-3 text-xs text-textMuted">
-              <span><strong className="text-text">{selectedJobs.length}</strong> selected run{selectedJobs.length === 1 ? '' : 's'}</span>
-              <span><strong className="text-text">{selectedArtifacts.length}</strong> selected result{selectedArtifacts.length === 1 ? '' : 's'}</span>
-              <span><strong className="text-text">{historyState.provenance.length}</strong> project records</span>
-              <span><strong className="text-text">{historyState.lineage?.edges?.length || 0}</strong> lineage links</span>
-            </div>}
 
             <Section title="Runs for this dataset">
               <JobList

@@ -58,7 +58,7 @@ describe('AgentAccess', () => {
     render(<AgentAccess currentWs={workspace} userId={7} />);
     expect(await screen.findByText('QC helper', { selector: 'p' })).toBeInTheDocument();
     expect(screen.getByText(/Sponsor: Dana \(you\)/)).toBeInTheDocument();
-    expect(screen.getByText(/10 open proposals · 60 requests\/min · no runs · own code never/)).toBeInTheDocument();
+    expect(screen.getByText(/10 open proposals, 60 requests\/min, no runs/)).toBeInTheDocument();
     expect(screen.getByLabelText(/Read project and dataset metadata/)).toBeEnabled();
     expect(screen.queryByText('workflow.executeApproved')).not.toBeInTheDocument();
     expect(screen.queryByText('workflow.approve')).not.toBeInTheDocument();

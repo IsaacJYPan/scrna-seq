@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import AgentMarkdown from './AgentMarkdown';
 import { Bot, ClipboardList, Loader2, NotebookPen, RefreshCw, ShieldCheck, StickyNote, X } from 'lucide-react';
 import ExactDetails from './ExactDetails';
+import InfoTip from './InfoTip';
 import AgentRunNotebook from './AgentRunNotebook';
 import AiAuthorshipBadge from './AiAuthorshipBadge';
 import { formatDate } from './analysisRunDisplay';
@@ -74,7 +75,7 @@ function VerifiedBadge() {
 
 function Choices({ choices }) {
   const entries = Object.entries(choices || {});
-  if (!entries.length) return <p className="text-xs text-textMuted">Release defaults; the agent changed no parameters.</p>;
+  if (!entries.length) return null;
   return (
     <table className="mt-1 text-xs" aria-label="Parameters the agent chose">
       <tbody>
@@ -115,7 +116,7 @@ function VerifiedCell({ cell, index, projectId, api, theme }) {
         <ExactDetails className="ml-1" label="Exact versions of this run" items={lineage(cell, [{ label: 'Release', value: cell.release?.key ? `${cell.release.key} v${cell.release.version}` : null }])} />
       </p>
       {cell.study?.objective && <div className="mt-3"><Markdown>{cell.study.objective}</Markdown></div>}
-      <div className="mt-3"><Choices choices={cell.choices} /></div>
+      {Object.keys(cell.choices || {}).length > 0 && <div className="mt-3"><Choices choices={cell.choices} /></div>}
       {cell.failure && <p className="mt-2 text-xs text-danger">{cell.failure.message}</p>}
       {api.getWorkflowReleaseSteps && cell.release?.id && (
         <button type="button" onClick={toggle} aria-expanded={Boolean(steps)} className="mt-2 text-xs text-primary underline">
@@ -303,9 +304,12 @@ export default function AgentNotebook({ projectId, role, theme, onOpenTab, api: 
   return (
     <div className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <p className="max-w-3xl text-sm text-textMuted">
-          Everything agents did in this project, oldest first, filed under the analysis step it serves.
-          Verified code is reviewed release code; AI-written code is the agent&apos;s own script and needs a person&apos;s review.
+        <p className="flex items-center gap-1 text-sm text-textMuted">
+          Oldest first
+          <InfoTip label="About the agent notebook">
+            <span className="block">Each cell is filed under the analysis step it serves.</span>
+            <span className="block">Verified code is reviewed release code. AI-written code is the agent&apos;s own script and needs a person&apos;s review.</span>
+          </InfoTip>
         </p>
         <button type="button" onClick={reload} disabled={loading} className="btn btn-secondary inline-flex items-center gap-1 text-xs">
           {loading ? <Loader2 size={12} className="animate-spin" /> : <RefreshCw size={12} />} Refresh

@@ -12,7 +12,7 @@ export function datasetReadyForWorkflow(dataset) {
 export function datasetResearchStatus(dataset) {
   if (dataset?.uploadStatus === 'failed' || dataset?.validationStatus === 'invalid') return 'Needs attention';
   if (dataset?.uploadStatus === 'uploaded' && dataset?.validationStatus === 'valid') return 'Ready for analysis';
-  if (datasetReadyForWorkflow(dataset)) return 'Ready for analysis · contents are checked when the run starts';
+  if (datasetReadyForWorkflow(dataset)) return 'Ready for analysis';
   if (dataset?.uploadStatus === 'uploaded') return 'Checking data';
   return 'Preparing data';
 }
