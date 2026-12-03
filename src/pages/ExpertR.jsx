@@ -34,7 +34,7 @@ function messageFor(error) {
 }
 
 const ACCESS_MESSAGES = {
-  'not-configured': 'The isolated R runtime has not been configured for this installation.',
+  'not-configured': 'R console is not set up on this server. Ask your administrator to turn it on.',
   unreachable: 'The isolated R runtime is unavailable. Ask the installation administrator to start or reconnect it, then check again.',
   incompatible: 'The R runtime does not match this installation’s supported profile. The installation administrator must update its image or connection credentials.',
   'access-required': 'Your account needs R execution access. An administrator can grant access, or an owner can give you an analyst role when project-role access is enabled.',
@@ -162,15 +162,13 @@ export default function ExpertR({ currentWs, datasetInfo, deploymentPolicy = {},
           <p className="mt-3 text-sm">
             {ACCESS_MESSAGES[status] || (publicDemo
               ? 'R console is intentionally unavailable in the public demo.'
-              : 'R console has not been enabled for this account or deployment.')}
-          </p>
-          <p className="mt-3 text-sm">
-            It requires an isolated R runtime and an authorized project role or account grant. Ask a project owner or deployment administrator to review access for this project.
+              : 'R console is not enabled for your account. Ask a project owner or your administrator.')}
           </p>
           {error && <p role="alert" className="mt-3 text-sm text-red-300">{error}</p>}
           {!publicDemo && <>
             <button type="button" className="btn btn-secondary mt-4" disabled={checkingRuntime || typeof window.electronAPI?.getExpertRCapabilities !== 'function'} onClick={refreshCapability}>{checkingRuntime ? 'Checking R availability…' : 'Check R availability'}</button>
-            <details className="mt-4 text-sm"><summary className="cursor-pointer text-text">Set up private R</summary>
+            <details className="mt-4 text-sm"><summary className="cursor-pointer text-text">For administrators</summary>
+              <p className="mt-3">R console runs in a separate, isolated R runtime, and needs a project role or account grant.</p>
               <p className="mt-3">The installation administrator can configure a pinned R image and the dedicated isolated runtime using:</p>
               <code className="mt-2 block break-all rounded bg-background p-3">node scripts/configure-private-r.js --help</code>
               <p className="mt-3">The setup preflight checks the runtime before enabling it. New private installations use owner, admin, and analyst project roles. Administrators can explicitly revoke account access.</p>

@@ -162,7 +162,7 @@ export default function Login({ onLogin, notice = '', theme = 'light', setTheme,
 
           {!registrationEnabled && (!demoMode || !allowDemo) && (
             <p className="mb-5 text-sm text-textMuted">
-              Accounts are provisioned by your deployment administrator.
+              Need an account? Ask your administrator.
             </p>
           )}
 

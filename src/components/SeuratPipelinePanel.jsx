@@ -992,7 +992,10 @@ export function SeuratPipelinePanel({
                   <div className="text-xs text-textMuted">Created: {formatDate(job.createdAt)}</div>
                   <div className="grid grid-cols-1 gap-2 text-xs">
                     <div>{runInput.label}: <span className="text-text">{runInput.value}</span></div>
-                    <div>Input analysis: <span className="text-text">{inputObject?.displayName || inputObject?.name || selectedObject?.displayName || selectedObject?.name || 'Selected analysis'}</span></div>
+                    {/* A run from an uploaded file has no earlier analysis; the line above names the file. */}
+                    {inputObject && !isRawInput(inputObject) && (
+                      <div>Input analysis: <span className="text-text">{inputObject.displayName || inputObject.name || 'Selected analysis'}</span></div>
+                    )}
                     <div>Result: <span className="text-text">{resultObject?.displayName || resultObject?.name || (resultObjectId ? 'Dataset is ready' : 'Preparing dataset')}</span></div>
                   </div>
                   {job.error?.message && (

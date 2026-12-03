@@ -23,7 +23,7 @@ describe('Login registration policy', () => {
     const link = screen.getByRole('link', { name: 'View an example project' });
     expect(link.href).toBe(window.location.origin + '/#/examples/qc-retention/v1');
     expect(link).toHaveAttribute('target', '_blank'); expect(link).toHaveAttribute('rel', 'noopener noreferrer');
-    await screen.findByText(/Accounts are provisioned/);
+    await screen.findByText(/Need an account/);
     expect(auth.login).not.toHaveBeenCalled(); expect(auth.startDemoGuest).not.toHaveBeenCalled();
   });
 
@@ -31,7 +31,7 @@ describe('Login registration policy', () => {
     auth.registrationPolicy.mockResolvedValue({ registrationEnabled: false, demoMode: true });
     const onLogin = vi.fn(); auth.login.mockResolvedValue({ user: { id: 17 } });
     render(<Login onLogin={onLogin} allowDemo={false} submitLabel="Open shared snapshot" pendingLabel="Opening shared snapshot…" />);
-    await screen.findByText(/accounts are provisioned by your deployment administrator/i);
+    await screen.findByText(/need an account\? ask your administrator/i);
     expect(screen.queryByRole('button', { name: 'Start temporary demo' })).not.toBeInTheDocument();
     fireEvent.change(screen.getByLabelText('Email'), { target: { value: 'reader@example.invalid' } });
     fireEvent.change(screen.getByLabelText('Password'), { target: { value: 'a sufficiently long password' } });
@@ -44,7 +44,7 @@ describe('Login registration policy', () => {
     auth.registrationPolicy.mockResolvedValue({ registrationEnabled: false });
     render(<Login onLogin={vi.fn()} />);
 
-    expect(await screen.findByText(/accounts are provisioned by your deployment administrator/i))
+    expect(await screen.findByText(/need an account\? ask your administrator/i))
       .toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Sign up' })).not.toBeInTheDocument();
     expect(screen.getByRole('button', { name: /open workbench/i })).toBeInTheDocument();
@@ -99,7 +99,7 @@ describe('Login registration policy', () => {
     auth.registrationPolicy.mockRejectedValue(new Error('network down'));
     render(<Login onLogin={vi.fn()} />);
 
-    expect(await screen.findByText(/accounts are provisioned/i)).toBeInTheDocument();
+    expect(await screen.findByText(/need an account/i)).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Sign up' })).not.toBeInTheDocument();
   });
 

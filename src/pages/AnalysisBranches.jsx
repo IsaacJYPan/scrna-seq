@@ -169,7 +169,7 @@ export default function AnalysisBranches({ currentWs, datasetInfo, userId, setAc
   return (
     <div className="page-scroll custom-scrollbar">
       <div className="page-column space-y-5">
-        <PageHeader title="Analysis Branches" icon={GitBranch} description="Your private branches and project-shared branches appear here with their saved-analysis head and review state." actions={<button className="btn btn-secondary text-sm" onClick={refresh} disabled={loading || !!busy}>
+        <PageHeader title="Analysis Branches" icon={GitBranch} description="Try alternative analyses from a saved version without changing the original." actions={<button className="btn btn-secondary text-sm" onClick={refresh} disabled={loading || !!busy}>
             <RefreshCw size={15} className={loading ? 'animate-spin' : ''} /> Refresh
           </button>} />
 

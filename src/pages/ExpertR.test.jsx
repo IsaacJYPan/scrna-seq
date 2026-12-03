@@ -82,8 +82,8 @@ describe('ExpertR', () => {
   it('explains unavailable access and provides a project-owner route', () => {
     const setActiveTab = vi.fn();
     render(<ExpertR currentWs={currentWs} userId={7} setActiveTab={setActiveTab} deploymentPolicy={{ expertREnabled: false }} />);
-    expect(screen.getByText(/not been enabled for this account or deployment/i)).toBeInTheDocument();
-    expect(screen.getByText(/project owner or deployment administrator/i)).toBeInTheDocument();
+    expect(screen.getByText(/not enabled for your account/i)).toBeInTheDocument();
+    expect(screen.getByText(/project owner or your administrator/i)).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: /open project collaborators/i }));
     expect(setActiveTab).toHaveBeenCalledWith('team');
     expect(screen.queryByText(/ephemeral Expert R sandbox/i)).not.toBeInTheDocument();
@@ -93,9 +93,9 @@ describe('ExpertR', () => {
       .mockResolvedValueOnce({ expertREnabled: false, expertRProfile: null, expertRStatus: { state: 'not-configured' } })
       .mockResolvedValueOnce({ expertREnabled: true, expertRProfile: { id: 'expert.r.v1', packages: ['Seurat'] }, expertRStatus: { state: 'ready', accessPolicy: 'project-roles' } });
     render(<ExpertR currentWs={currentWs} datasetInfo={{ id: 'ao_private_1', projectId: 'proj_private_1' }} userId={7} deploymentPolicy={{ expertREnabled: false }} />);
-    expect(await screen.findByText(/runtime has not been configured/i)).toBeInTheDocument();
+    expect(await screen.findByText(/not set up on this server/i)).toBeInTheDocument();
     expect(window.electronAPI.getExpertRCapabilities).toHaveBeenCalledWith('proj_private_1');
-    fireEvent.click(screen.getByText('Set up private R'));
+    fireEvent.click(screen.getByText('For administrators'));
     expect(screen.getByText('node scripts/configure-private-r.js --help')).toBeInTheDocument();
     await waitFor(() => expect(screen.getByRole('button', { name: 'Check R availability' })).toBeEnabled());
     fireEvent.click(screen.getByRole('button', { name: 'Check R availability' }));

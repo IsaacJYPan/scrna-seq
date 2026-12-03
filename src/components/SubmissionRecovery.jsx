@@ -17,24 +17,33 @@ export function SubmissionRecoveryNotice({ userId, projectId, onOpen }) {
 export default function SubmissionRecovery({ projectId, userId }) {
   const recovery = useSubmissionRecovery(userId);
   const [checking, setChecking] = useState(null);
+  // Submissions that were ever in doubt while this page was open. Ordinary
+  // accepted submissions are already listed as runs, so they are not repeated.
+  const [inDoubt, setInDoubt] = useState(() => new Set());
+  const unresolved = record => record.state !== 'accepted' || !record.confirmed;
   const records = recovery.records.filter(record => record.projectId === projectId);
-  if (!records.length) return null;
+  const doubtful = records.filter(unresolved).map(record => record.requestId).filter(id => !inDoubt.has(id));
+  React.useEffect(() => {
+    if (doubtful.length) setInDoubt(current => new Set([...current, ...doubtful]));
+  }, [doubtful.join(',')]); // eslint-disable-line react-hooks/exhaustive-deps
+  const shown = records.filter(record => unresolved(record) || inDoubt.has(record.requestId));
+  if (!shown.length) return null;
   const check = async record => {
     setChecking(record.requestId);
     try { await checkSubmissionReceipt(record.requestId); } finally { setChecking(null); }
   };
+  const pending = shown.some(unresolved);
   return <section aria-label="Saved submissions" className="rounded-xl border border-border bg-surface/50 p-5 space-y-3">
-    <h3 className="text-lg font-semibold">Saved submissions</h3>
-    <p className="text-sm text-textMuted">Small submission identifiers are retained on this computer. Receipt checks read server records and never repeat a job or recipe step.</p>
+    <h3 className="text-lg font-semibold">{pending ? 'Submissions to check' : 'Checked submissions'}</h3>
+    {pending && <p className="text-sm text-textMuted">The server may not have received these. Check each one before submitting the same work again.</p>}
     {recovery.error && <p role="alert" className="text-sm text-danger">{recovery.error}</p>}
-    <ul className="space-y-3">{[...records].reverse().map(record => <li key={record.requestId}><section aria-label={`Submission ${record.requestId}`} className="rounded border border-border p-3 space-y-2">
-      <p className="text-sm font-medium">{record.kind === 'workflow' ? 'Recipe step submission' : 'Analysis job submission'} · {record.state === 'accepted' && record.confirmed ? 'Accepted' : 'Acceptance not confirmed'}</p>
-      <p className="break-all text-xs">Request {record.requestId}{record.jobId && <> · Run {record.jobId}</>}</p>
-      {record.state === 'missing' && <p className="text-xs text-textMuted">No matching receipt was found. A missing receipt does not prove that no work is running. Inspect existing runs before deciding to make another submission.</p>}
+    <ul className="space-y-3">{[...shown].reverse().map(record => <li key={record.requestId}><section aria-label={`Submission ${record.requestId}`} className="rounded border border-border p-3 space-y-2">
+      <p className="text-sm font-medium">{record.kind === 'workflow' ? 'Recipe step' : 'Analysis run'} · {unresolved(record) ? 'Not confirmed' : 'Accepted'}</p>
+      {record.state === 'missing' && <p className="text-xs text-textMuted">No matching receipt was found. Work may still be running: check the runs for this dataset before submitting again.</p>}
       <div className="flex flex-wrap gap-3">
         <button type="button" className="btn btn-secondary text-xs" disabled={recovery.connection.blocked || !!checking || recovery.checking} onClick={() => void check(record)}>Check receipt</button>
-        {record.state === 'accepted' && record.confirmed && <button type="button" className="btn btn-secondary text-xs" disabled={recovery.connection.blocked} onClick={() => selectRecoveredRun(projectId, record.jobId, { requestId: record.requestId })}>Open exact run</button>}
-        {(record.state !== 'accepted' || !record.confirmed) && <button type="button" className="text-xs underline" disabled={!!checking || recovery.checking} onClick={() => {
+        {!unresolved(record) && <button type="button" className="btn btn-secondary text-xs" disabled={recovery.connection.blocked} onClick={() => selectRecoveredRun(projectId, record.jobId, { requestId: record.requestId })}>Open exact run</button>}
+        {unresolved(record) && <button type="button" className="text-xs underline" disabled={!!checking || recovery.checking} onClick={() => {
           if (window.confirm('Forget this unconfirmed request? Work may already be running on the server. Inspect existing runs first. Forgetting this identifier allows a new submission and could create duplicate work; nothing is resubmitted automatically.')) forgetSubmission(record.requestId);
         }}>Forget unconfirmed request</button>}
       </div>

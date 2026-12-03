@@ -228,7 +228,7 @@ export const TabContent = ({ id, activeTab, contextKey = 'workspace', children }
 };
 
 // Reopens a saved analysis version in the person's R session after the
-// server lost it (a restart). Resolves true once the load job completes.
+// server lost it (a restart). Resolves { ok } once the load job settles.
 async function reopenSavedVersion(api, projectId, objectId, { intervalMs = 2500, maxPolls = 120 } = {}) {
   try {
     let job = await api.createProjectJob(projectId, { jobType: 'checkpoint.load.v1', analysisObjectId: objectId, parameters: {} });
@@ -236,9 +236,11 @@ async function reopenSavedVersion(api, projectId, objectId, { intervalMs = 2500,
       await new Promise((resolve) => setTimeout(resolve, intervalMs));
       job = await api.getProjectJob(projectId, job.id);
     }
-    return job?.status === 'completed';
-  } catch {
-    return false;
+    return { ok: job?.status === 'completed' };
+  } catch (error) {
+    // A saved version kept on another computer says which one.
+    const elsewhere = error?.code === 'DATA_ON_OTHER_COMPUTER';
+    return { ok: false, message: elsewhere ? publicErrorMessage(error, '') : '', onOtherComputer: elsewhere };
   }
 }
 
@@ -269,6 +271,7 @@ export default function App() {
   });
   const [unsavedLiveChanges, setUnsavedLiveChanges] = useState(false);
   const [liveRecoveryNotice, setLiveRecoveryNotice] = useState('');
+  const [liveRecoveryOnOtherComputer, setLiveRecoveryOnOtherComputer] = useState(false);
   // When the analysis server restarts, the selected saved version is reopened
   // once automatically instead of leaving the person at a "not loaded" gate.
   const [liveReopening, setLiveReopening] = useState(false);
@@ -1262,8 +1265,9 @@ export default function App() {
           liveReopenTriedRef.current.add(objectId);
           setLiveReopening(true);
           setLiveRecoveryNotice('Loading this saved version into your live session…');
-          reopenSavedVersion(api, projectId, objectId).then((ok) => {
+          reopenSavedVersion(api, projectId, objectId).then(({ ok, message, onOtherComputer }) => {
             setLiveReopening(false);
+            setLiveRecoveryOnOtherComputer(Boolean(onOtherComputer));
             if (ok) {
               setLiveRecoveryNotice('');
               pipelineProbeKeyRef.current = null;
@@ -1272,7 +1276,7 @@ export default function App() {
               }));
               setPipelineProbeRetry(value => value + 1);
             } else {
-              setLiveRecoveryNotice('Live analysis is unavailable and the saved version could not be reopened automatically. Open it from Runs & Results to continue.');
+              setLiveRecoveryNotice(message || 'Live analysis is unavailable and the saved version could not be reopened automatically. Open it from Runs & Results to continue.');
             }
           });
         } else if (!liveReopenTriedRef.current.has(objectId)) {
@@ -1592,7 +1596,10 @@ export default function App() {
             <div role="status" className="pointer-events-auto rounded-lg border border-border bg-surface px-4 py-2 text-xs text-text shadow-lg">
               {liveReopening && <Loader2 size={12} className="mr-1 inline animate-spin" aria-hidden="true" />}
               {liveRecoveryNotice}
-              {!liveReopening && <button type="button" className="ml-2 font-bold underline" onClick={() => setActiveTab('history')}>Open Runs &amp; Results</button>}
+              {!liveReopening && (liveRecoveryOnOtherComputer
+                ? <button type="button" className="ml-2 font-bold underline" onClick={() => setActiveTab('compute')}>Open Compute</button>
+                : <button type="button" className="ml-2 font-bold underline" onClick={() => setActiveTab('history')}>Open Runs &amp; Results</button>)}
+              {!liveReopening && <button type="button" className="ml-2 underline opacity-70" onClick={() => setLiveRecoveryNotice('')}>Dismiss</button>}
             </div>
           )}
         </div>

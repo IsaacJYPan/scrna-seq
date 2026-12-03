@@ -285,6 +285,13 @@ function accepted(record, receipt) {
   return { ...record, state: 'accepted', jobId: receipt.jobId, requestHash: receipt.requestHash, confirmed: true };
 }
 
+// The server refused the request outright, so nothing was accepted. A conflict
+// on the request id itself is different: an earlier copy may have been.
+function refusedBeforeAcceptance(error) {
+  if ([400, 404, 422].includes(error?.status)) return true;
+  return error?.status === 409 && Boolean(error.code) && error.code !== 'SUBMISSION_REQUEST_CONFLICT';
+}
+
 export async function submitWithRecovery({ projectId, instanceId, kind = 'job', requestId = crypto.randomUUID(), submit }) {
   return withExecutionTarget(async () => {
     if (!['job', 'workflow'].includes(kind) || !ID.test(projectId) || !UUID.test(requestId) || (kind === 'workflow' && !ID.test(instanceId))) throw failure(messages.invalid);
@@ -323,9 +330,9 @@ export async function submitWithRecovery({ projectId, instanceId, kind = 'job', 
       if (matchesContext(context)) {
         if (error.status === 401) await clearSubmissionRecovery({ preserveOwner: true });
         else if (error.status === 403) await clearProjectSubmissionRecovery(projectId);
-        else if ([400, 404, 422].includes(error.status)) await alterLedger(latest => ({ ...latest, records: latest.records.filter(item => item.requestId !== requestId) }), { context, record });
+        else if (refusedBeforeAcceptance(error)) await alterLedger(latest => ({ ...latest, records: latest.records.filter(item => item.requestId !== requestId) }), { context, record });
       }
-      if ([400, 401, 403, 404, 422].includes(error.status)) throw error;
+      if ([401, 403].includes(error.status) || refusedBeforeAcceptance(error)) throw error;
       throw failure(messages.unconfirmed, 'SUBMISSION_UNCONFIRMED');
     }
   }, { mutation: true });

@@ -7,7 +7,11 @@ const SAFE_RESEARCHER_ERROR_MESSAGES = new Set([
   ...Object.values(SUBMISSION_RECOVERY_MESSAGES),
 ]);
 
+// Where the person's analyses run, and what to change, written by the server.
+const PLACEMENT_CODES = new Set(['DATA_ON_OTHER_COMPUTER', 'RUNNER_OFFLINE', 'RUNNER_REQUIRED']);
+
 function safeApiErrorMessage(error) {
+  if (PLACEMENT_CODES.has(error?.code)) return publicErrorMessage(error, '');
   const rawMessage = typeof error === 'string' ? error : error?.message;
   if (typeof rawMessage !== 'string') return '';
   let message = rawMessage.trim();
@@ -27,6 +31,7 @@ export function formatApiError(error, fallback) {
 export function formatJobError(job) {
   const fallback = 'This analysis needs attention. Review the settings and try again.';
   const jobFallbacks = {
+    'checkpoint.load.v1': 'This saved version could not be opened here. Its file may be on another of your computers; choose that computer on the Compute page and restore again.',
     'checkpoint.save.v1': 'The current live analysis could not be saved. Keep the workspace open and try Save current analysis again.',
     'expert.r.v1': 'The R script stopped with an error. Check input names, columns, and function arguments.',
     'explore.summarize.v1': 'Exploratory analysis could not read the requested data. Open the saved version and verify the selected metadata before trying again.',

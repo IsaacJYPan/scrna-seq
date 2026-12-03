@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { AlertTriangle, Clock3, GitBranch, Loader2, Maximize2, RefreshCw, ShieldCheck } from 'lucide-react';
+import { AlertTriangle, Clock3, GitBranch, Loader2, Maximize2, RefreshCw } from 'lucide-react';
 import {
   Background, Controls, MiniMap, Position, ReactFlow, Handle,
   useEdgesState, useNodesState,
@@ -447,7 +447,6 @@ export default function LineageExplorer({ currentWs, datasetInfo, theme }) {
             ) : (
               <div className="flex h-full min-h-64 flex-col items-center justify-center text-center"><GitBranch size={38} className="text-textMuted" aria-hidden="true" /><p className="mt-3 text-sm text-textMuted">Select a dataset to inspect its recorded relationships.</p></div>
             )}
-            <div className="mt-6 flex gap-2 rounded-lg border border-primary/20 bg-primary/5 p-3 text-xs text-textMuted"><ShieldCheck size={16} className="shrink-0 text-primary" />Lineage visibility does not grant access to another researcher&apos;s private analysis workspace.</div>
           </aside>
         </div>
         </div>

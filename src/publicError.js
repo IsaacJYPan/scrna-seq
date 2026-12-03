@@ -25,6 +25,10 @@ const CELLCHAT_OWNER_MESSAGES = new Set([
   'CellChat could not construct a valid input. Review the grouping, assay, species, and dataset.',
 ]);
 
+// Codes whose server message tells the person where their analyses run and
+// what to change; the message names a computer, not internals.
+const COMPUTE_PLACEMENT_CODES = new Set(['DATA_ON_OTHER_COMPUTER', 'RUNNER_OFFLINE', 'RUNNER_REQUIRED']);
+
 function unpackError(value) {
   const raw = String(value?.message || value || '').trim();
   if (!raw) return '';
@@ -43,6 +47,7 @@ export function publicErrorMessage(value, fallback = DEFAULT_PUBLIC_ERROR) {
   const message = unpackError(value).replace(/\s+/g, ' ').trim();
   if (!message || message.length > 240 || UNSAFE_ERROR_DETAIL.test(message)) return fallback;
   if (message === 'Invalid email or password.') return message;
+  if (COMPUTE_PLACEMENT_CODES.has(value?.code)) return message;
   // Account form validation tells the person which field to change.
   if (ACCOUNT_FORM_MESSAGE.test(message)) return message;
 

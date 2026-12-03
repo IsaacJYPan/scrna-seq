@@ -321,3 +321,11 @@ it('invalidates confirmations after same-target disconnect/reconnect and never r
   } finally { release(); }
   expect(fetch.mock.calls.every(([, options]) => !options.method)).toBe(true);
 });
+
+it('passes on a coded refusal and forgets the request, but keeps a request-id conflict for a receipt check', async () => {
+  const refusal = Object.assign(new Error('This saved version is stored on "laptop".'), { status: 409, code: 'DATA_ON_OTHER_COMPUTER' });
+  await expect(submit({ submit: async () => { throw refusal; } })).rejects.toBe(refusal);
+  expect(getSubmissionRecoverySnapshot().records).toEqual([]);
+  const conflict = Object.assign(new Error('conflict'), { status: 409, code: 'SUBMISSION_REQUEST_CONFLICT' });
+  await expect(submit({ submit: async () => { throw conflict; } })).rejects.toMatchObject({ code: 'SUBMISSION_UNCONFIRMED' });
+});
