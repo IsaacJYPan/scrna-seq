@@ -987,7 +987,8 @@ export const electronAPI = {
     if (sort) query.set('sort', sort);
     return req(`/api/projects/${encodeURIComponent(id)}/agent-runs/${encodeURIComponent(runId)}/table?${query}`);
   },
-  acceptAgentRun: async (id, runId, expectedAcceptedRunId) => req(`/api/projects/${encodeURIComponent(id)}/agent-runs/${encodeURIComponent(runId)}/accept`, { method: 'POST', body: JSON.stringify({ expectedAcceptedRunId }) }),
+  // A low-coverage result needs { acknowledgeCoverage: true, note } (the reason is kept with the decision).
+  acceptAgentRun: async (id, runId, expectedAcceptedRunId, extra = {}) => req(`/api/projects/${encodeURIComponent(id)}/agent-runs/${encodeURIComponent(runId)}/accept`, { method: 'POST', body: JSON.stringify({ expectedAcceptedRunId, ...extra }) }),
   listAgentSandboxes: async (id) => req(`/api/projects/${encodeURIComponent(id)}/agent-sandboxes`),
   createAgentSandbox: async (id, body) => req(`/api/projects/${encodeURIComponent(id)}/agent-sandboxes`, { method: 'POST', body: JSON.stringify(body) }),
   getAgentSandbox: async (id, sandboxId) => req(`/api/projects/${encodeURIComponent(id)}/agent-sandboxes/${encodeURIComponent(sandboxId)}`),

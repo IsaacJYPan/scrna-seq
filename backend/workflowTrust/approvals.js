@@ -7,7 +7,9 @@
 const crypto = require('crypto');
 const { READ_ROLES, MANAGE_ROLES, codedError } = require('../policy/agentCapabilities');
 const { recordAutomationEvent } = require('../automation/automationAudit');
-const { currentReleases, syncReleaseCatalog } = require('./catalog');
+const { currentReleases, syncReleaseCatalog, describeMethodChanges, canonicalJson } = require('./catalog');
+
+const CARRIED_NOTE = 'Carried forward: a server update left this method unchanged.';
 
 function requireHuman(actor) {
   if (actor?.kind !== 'human') throw codedError('HUMAN_ACTOR_REQUIRED', 'This operation requires a signed-in person.', 403);
@@ -36,6 +38,16 @@ function publicRelease(release, approval = null, previous = null) {
       approvedByUserId: Number(approval.approved_by_user_id),
       approvedAt: approval.created_at,
       note: approval.note,
+      // Re-issued automatically on this release because a server update left
+      // the method unchanged; names the approval it came from.
+      // Set when the server carried it (approved_by is the original approver),
+      // or when a person re-approved an update that studies could follow.
+      carriedForward: approval.carried_from_approval_id ? {
+        automatic: approval.note === CARRIED_NOTE,
+        fromApprovalId: approval.carried_from_approval_id,
+        fromDigest: approval.carried_from_digest || null,
+        originallyApprovedAt: approval.origin_created_at || null,
+      } : null,
     } : null,
     // This release replaced an older one of the same workflow that the project
     // had approved: the approval does not carry over, but a reviewer can see
@@ -44,6 +56,8 @@ function publicRelease(release, approval = null, previous = null) {
       version: previous.version,
       digest: previous.release_digest,
       approvedAt: previous.created_at,
+      // What differs from the approved release, so a reviewer can check just that.
+      changes: describeMethodChanges(previous.definition_json, release.definition),
     } : null,
   };
 }
@@ -70,7 +84,10 @@ function createApprovalService({ db, withTransaction }) {
 
   async function activeApprovals(runner, projectId) {
     const { rows } = await runner.query(
-      `SELECT wa.* FROM workflow_approvals wa JOIN workflow_releases wr ON wr.id = wa.release_id
+      `SELECT wa.*, prev.release_digest AS carried_from_digest, origin.created_at AS origin_created_at
+         FROM workflow_approvals wa JOIN workflow_releases wr ON wr.id = wa.release_id
+         LEFT JOIN workflow_approvals prev ON prev.id = wa.carried_from_approval_id
+         LEFT JOIN workflow_approvals origin ON origin.id = wa.origin_approval_id
         WHERE wa.project_id = $1 AND wa.revoked_at IS NULL AND wr.status = 'current'`,
       [String(projectId)]
     );
@@ -83,7 +100,7 @@ function createApprovalService({ db, withTransaction }) {
     const releases = await ensureCatalog();
     const approvals = await activeApprovals(db, projectId);
     const { rows: earlier } = await db.query(
-      `SELECT DISTINCT ON (wr.release_key) wr.release_key, wr.version, wa.release_digest, wa.created_at
+      `SELECT DISTINCT ON (wr.release_key) wr.release_key, wr.version, wr.definition_json, wa.release_digest, wa.created_at
          FROM workflow_approvals wa JOIN workflow_releases wr ON wr.id = wa.release_id
         WHERE wa.project_id = $1 AND wa.revoked_at IS NULL AND wr.status <> 'current'
         ORDER BY wr.release_key, wa.created_at DESC`,
@@ -128,10 +145,24 @@ function createApprovalService({ db, withTransaction }) {
       );
       if (existing[0]) return publicRelease(release, existing[0]);
       const id = `wfa_${crypto.randomBytes(12).toString('hex')}`;
+      // Re-approving an updated release continues the earlier decision when
+      // the settings and inputs studies were built on are unchanged, so open
+      // studies move to it; otherwise they must be recreated.
+      const { rows: earlier } = await client.query(
+        `SELECT wa.id, wa.origin_approval_id, wr.definition_json FROM workflow_approvals wa
+           JOIN workflow_releases wr ON wr.id = wa.release_id
+          WHERE wa.project_id = $1 AND wr.release_key = $2 AND wr.id <> $3 AND wa.revoked_at IS NULL
+          ORDER BY wa.created_at DESC LIMIT 1`,
+        [String(projectId), release.key, release.id]
+      );
+      const continues = earlier[0] && ['parameterSchema', 'inputs'].every((field) =>
+        canonicalJson(earlier[0].definition_json?.[field] ?? null) === canonicalJson(release.definition[field] ?? null));
       const { rows } = await client.query(
-        `INSERT INTO workflow_approvals (id, project_id, release_id, release_digest, approved_by_user_id, note)
-         VALUES ($1, $2, $3, $4, $5, $6) RETURNING *`,
-        [id, String(projectId), release.id, release.digest, actor.userId, note]
+        `INSERT INTO workflow_approvals
+           (id, project_id, release_id, release_digest, approved_by_user_id, note, carried_from_approval_id, origin_approval_id)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8) RETURNING *`,
+        [id, String(projectId), release.id, release.digest, actor.userId, note,
+          continues ? earlier[0].id : null, continues ? earlier[0].origin_approval_id || earlier[0].id : id]
       );
       await recordAutomationEvent(client, {
         projectId, actor, action: 'workflow.approved', decision: 'allowed', targetType: 'workflow_release', targetId: release.id,
@@ -145,12 +176,18 @@ function createApprovalService({ db, withTransaction }) {
     if (!/^wfa_[0-9a-f]{24}$/.test(String(approvalId))) throw codedError('NOT_FOUND', 'Approval not found.', 404);
     return withTransaction(async (client) => {
       await db.requireProjectRole(actor.userId, projectId, MANAGE_ROLES);
+      // Revoking an approval also revokes the approvals carried forward from
+      // it (and the one it came from): they are one decision.
       const { rows } = await client.query(
         `UPDATE workflow_approvals SET revoked_at = now(), revoked_by_user_id = $3
-          WHERE id = $1 AND project_id = $2 AND revoked_at IS NULL RETURNING *`,
+          WHERE project_id = $2 AND revoked_at IS NULL
+            AND COALESCE(origin_approval_id, id) = (
+              SELECT COALESCE(origin_approval_id, id) FROM workflow_approvals
+               WHERE id = $1 AND project_id = $2 AND revoked_at IS NULL)
+          RETURNING *`,
         [approvalId, String(projectId), actor.userId]
       );
-      if (!rows[0]) throw codedError('NOT_FOUND', 'Active approval not found.', 404);
+      if (!rows.some((row) => row.id === approvalId)) throw codedError('NOT_FOUND', 'Active approval not found.', 404);
       await recordAutomationEvent(client, {
         projectId, actor, action: 'workflow.approval-revoked', decision: 'allowed', targetType: 'workflow_approval', targetId: approvalId,
       });

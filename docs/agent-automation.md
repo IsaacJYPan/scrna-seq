@@ -88,10 +88,26 @@ hash of every file the job worker loads (followed through `require()` from
 `worker.js`, so a new helper is covered without being listed), every R file
 under `r-backend/`, `shared/`, `trusted-methods/methods/`, `server.js`, the
 lockfiles and Dockerfiles, and the pinned runtime image. When any of those
-bytes change, every release gets a new id, the old ones are marked superseded,
-and they must be approved again. Code that cannot change what a run computes,
-such as the HTTP routes, the agent CLI and the approval screens, is outside the
-manifest, so editing it leaves approvals and studies valid. The first release,
+bytes change, every release gets a new id and the old ones are marked
+superseded. Every run records the exact release digest. Code that cannot change
+what a run computes, such as the HTTP routes, the agent CLI and the approval
+screens, is outside the manifest.
+
+**What a person approves.** Each release also has a *method digest*: its
+settings, inputs, outputs, resource limits, result checks and metrics, the R it
+runs (its own R files, plus the R service's `r-backend/` R for built-in
+releases, or `r-backend/expert-runner.R` and the compiled R wrapper for library
+methods), and the pinned R installation. Server JavaScript is not part of it.
+When a server update supersedes a release but its method digest is unchanged,
+each project's approval is carried to the new release automatically: the new
+approval names the one it came from (`approval.carriedForward`) and the same
+approver, and open studies keep running on the new release
+(`currentReleaseId`). When the method changed, the release lists what changed
+(`previousApproval.changes`, for example `R code: r-backend/lib/clusterMarkers.R`
+or `Settings`) and must be approved again. Re-approving moves open studies to it
+when its settings and inputs are unchanged; otherwise they must be recreated.
+Revoking an approval revokes the whole chain it belongs to. Runs that were
+queued on the superseded release are not started; plan them again. The first release,
 `seurat-qc-cluster` v1, runs the existing `seurat.pipeline.v1` job on an
 uploaded 10x HDF5 dataset.
 
@@ -193,6 +209,18 @@ means the job completed and produced its declared result object; it is not
 scientific acceptance. Output that completes after a cancellation request or
 after the delegation was revoked is `quarantined`. Agents read a bounded result
 summary (numbers, booleans, and short strings only).
+
+**Coverage.** A run can finish cleanly while testing only part of its data,
+for example a pseudobulk comparison that skips cell types without samples in
+both conditions. When a result reports how many of its groups it tested (a
+library method's `<unit>_tested` and `<unit>_skipped` summary values, recorded
+as `coverage` when the run finishes, or the built-in condition comparison's
+tested and skipped cell types), results, the run list and `inspect_run` show
+`coverage` (for example `1 of 16 cell types tested`). When at most half were
+tested, `technicalValidation` is `passed_with_warnings` with a warning, the run
+list says so, and accepting it requires `acknowledgeCoverage: true` and a
+`note` giving the reason (`COVERAGE_ACKNOWLEDGEMENT_REQUIRED` otherwise); the
+note is recorded with the decision as `Accepted with low coverage (...)`.
 
 **Earlier agents of the same sponsor.** Revoking an agent and delegating again
 creates a new agent identity. So that the new agent can carry on, it can read
@@ -854,11 +882,13 @@ id, digest and choices with the `runs submit` command to run next.
    `featureNames: ["*"]`; pass it in the plan's `choices`). Without a list the
    figure shows the top variable genes. The figure's summary records
    `geneSource` and any `missingFeatures` the dataset lacks.
-4. A study pins one exact release. When the workflow code or runtime changes,
-   releases are superseded and need approval again, and `studies list` marks
-   affected studies `runnable: false` with a reason. The sponsor uses
-   *Recreate on current release* on the study to carry its inputs, choices and
-   limits over to the newly approved release.
+4. A study pins the release it was created on. After a server update that
+   leaves the method unchanged, its approval and the study move to the new
+   release on their own (`currentReleaseId`). When the method or runtime
+   changed, `studies list` marks affected studies `runnable: false` with a
+   reason until the sponsor re-approves; if the release's settings or inputs
+   changed too, the sponsor uses *Recreate on current release* on the study to
+   carry its inputs, choices and limits over to the newly approved release.
 5. Each admitted run reserves its worst-case CPU time (CPUs x maximum wall
    time, for example 1 CPU-hour for a clustering run) against the delegation's
    budget while it is queued or running. When the run ends, whether it

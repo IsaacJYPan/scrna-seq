@@ -62,6 +62,7 @@
     "test:r-condition-pseudobulk": "Rscript r-backend/tests/test_condition_pseudobulk_counts.R",
     "test:r-condition-study-contrast": "Rscript r-backend/tests/test_condition_study_contrast.R",
     "test:r-standard-figure-genes": "Rscript r-backend/tests/test_standard_figure_genes.R",
+    "test:r-cluster-markers": "Rscript r-backend/tests/test_cluster_markers.R",
     "test:r-pipeline-parameters": "Rscript r-backend/tests/test_pipeline_parameters.R",
     "test:backup-restore": "vitest run backend/backup-restore.test.js --environment node --fileParallelism=false",
     "test:backup-restore:real": "node scripts/verify-backup-restore-drill.js",

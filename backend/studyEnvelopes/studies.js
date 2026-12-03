@@ -47,9 +47,18 @@ function scalar(value) {
   return value === null || ['string', 'number', 'boolean'].includes(typeof value);
 }
 
+// A study runs on its own release, or on the release its approval was carried
+// to when a server update left the method unchanged (approvals.js).
 const RELEASE_JOIN = `LEFT JOIN workflow_releases wr ON wr.id = se.release_id
-  LEFT JOIN workflow_approvals wa ON wa.id = se.approval_id AND wa.revoked_at IS NULL`;
-const RELEASE_STATE = `wr.release_key, (wr.status = 'current' AND wa.id IS NOT NULL) AS release_runnable`;
+  LEFT JOIN workflow_approvals wa ON wa.id = se.approval_id AND wa.revoked_at IS NULL
+  LEFT JOIN LATERAL (
+    SELECT wa2.release_id FROM workflow_approvals wa2 JOIN workflow_releases wr2 ON wr2.id = wa2.release_id
+     WHERE wa.id IS NOT NULL AND wa2.project_id = wa.project_id
+       AND COALESCE(wa2.origin_approval_id, wa2.id) = COALESCE(wa.origin_approval_id, wa.id)
+       AND wa2.revoked_at IS NULL AND wr2.status = 'current' AND wa2.release_digest = wr2.digest
+     ORDER BY wa2.created_at DESC LIMIT 1
+  ) cur ON true`;
+const RELEASE_STATE = `wr.release_key, cur.release_id AS current_release_id, (cur.release_id IS NOT NULL) AS release_runnable`;
 
 function publicStudy(row, trials = null) {
   return {
@@ -59,6 +68,9 @@ function publicStudy(row, trials = null) {
     name: row.name,
     objective: row.objective,
     releaseId: row.release_id,
+    // The release runs use now: releaseId, or a newer release of the same
+    // method its approval was carried to after a server update.
+    ...(row.current_release_id ? { currentReleaseId: row.current_release_id } : {}),
     approvalId: row.approval_id,
     inputs: row.inputs_json,
     fixedParameters: row.protected_json,
@@ -569,7 +581,9 @@ function createStudyService({ db, withTransaction, approvals }) {
     requireHuman(actor);
     await db.requireProjectRole(actor.userId, projectId, READ_ROLES);
     if (!STUDY_ID.test(String(studyId))) throw codedError('NOT_FOUND', 'Study not found.', 404);
-    const { rows } = await db.query('SELECT * FROM study_envelopes WHERE id = $1 AND project_id = $2', [studyId, String(projectId)]);
+    const { rows } = await db.query(
+      `SELECT se.*, ${RELEASE_STATE} FROM study_envelopes se ${RELEASE_JOIN} WHERE se.id = $1 AND se.project_id = $2`,
+      [studyId, String(projectId)]);
     if (!rows[0]) throw codedError('NOT_FOUND', 'Study not found.', 404);
     return withTrials(rows[0]);
   }

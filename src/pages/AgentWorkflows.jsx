@@ -435,7 +435,7 @@ export default function AgentWorkflows({ projectId, role, onChanged, onOpenResul
               );
             })()}
             {error && (errorAt === `recreate:${s.id}` || errorAt === `close:${s.id}`) && <p role="alert" className="mt-2 rounded border border-danger/30 bg-danger/10 p-2 text-xs text-danger">{error}</p>}
-            <p className="mt-1 text-xs text-textMuted">Varies: {Object.entries(s.variations).map(([k, v]) => (v.length === 1 && v[0] === '*' ? `${paramLabel(k, releases.find((r) => r.id === s.releaseId)?.parameterSchema?.[k])}: agent's choice` : `${paramLabel(k, releases.find((r) => r.id === s.releaseId)?.parameterSchema?.[k])} ∈ {${v.map((x) => enumLabel(k, x)).join(', ')}}`)).join('; ') || 'nothing'}{Object.keys(s.fixedParameters || {}).length > 0 ? ` · Fixed: ${Object.entries(s.fixedParameters).filter(([, v]) => !Array.isArray(v)).map(([k, v]) => (k === 'contrastId' ? `contrast ${contrasts.find((c) => c.id === v)?.name || v}` : `${paramLabel(k)} ${v}`)).join(', ')}` : ''} · Max {s.maxTrials} trials · {Math.round(s.maxCpuSeconds / 3600)} CPU-hours · Runs on {s.executionTarget === 'slurm' ? 'Slurm' : localTargetLabel}{s.sourceStudyId ? ` · Builds on ${studyName(s.sourceStudyId)}` : s.inputs?.[0]?.sourceJobId ? ' · Builds on your saved result' : ''}</p>
+            <p className="mt-1 text-xs text-textMuted">Varies: {Object.entries(s.variations).map(([k, v]) => (v.length === 1 && v[0] === '*' ? `${paramLabel(k, releases.find((r) => r.id === (s.currentReleaseId || s.releaseId))?.parameterSchema?.[k])}: agent's choice` : `${paramLabel(k, releases.find((r) => r.id === (s.currentReleaseId || s.releaseId))?.parameterSchema?.[k])} ∈ {${v.map((x) => enumLabel(k, x)).join(', ')}}`)).join('; ') || 'nothing'}{Object.keys(s.fixedParameters || {}).length > 0 ? ` · Fixed: ${Object.entries(s.fixedParameters).filter(([, v]) => !Array.isArray(v)).map(([k, v]) => (k === 'contrastId' ? `contrast ${contrasts.find((c) => c.id === v)?.name || v}` : `${paramLabel(k)} ${v}`)).join(', ')}` : ''} · Max {s.maxTrials} trials · {Math.round(s.maxCpuSeconds / 3600)} CPU-hours · Runs on {s.executionTarget === 'slurm' ? 'Slurm' : localTargetLabel}{s.sourceStudyId ? ` · Builds on ${studyName(s.sourceStudyId)}` : s.inputs?.[0]?.sourceJobId ? ' · Builds on your saved result' : ''}</p>
           </article>
   );
 
@@ -473,7 +473,7 @@ export default function AgentWorkflows({ projectId, role, onChanged, onOpenResul
           };
           return (
             <div role="status" className="flex flex-wrap items-center justify-between gap-2 rounded border border-warning/40 bg-warning/10 px-3 py-2 text-xs text-text">
-              <span>{updated.length} release{updated.length === 1 ? '' : 's'} this project approved changed in a server update: {updated.map((r) => r.title).join(', ')}. Approvals do not carry over to changed code.</span>
+              <span>{updated.length} release{updated.length === 1 ? '' : 's'} this project approved changed in a server update: {updated.map((r) => r.title).join(', ')}. Their analysis changed, so approvals did not carry over; each release lists what changed. Open studies move to a re-approved release when its settings and inputs are unchanged; otherwise recreate them.</span>
               <button type="button" disabled={Boolean(busy)} onClick={reapprove} className="btn btn-secondary text-xs">Re-approve {updated.length === 1 ? 'it' : `all ${updated.length}`}</button>
             </div>
           );
@@ -487,7 +487,8 @@ export default function AgentWorkflows({ projectId, role, onChanged, onOpenResul
                   <ExactDetails label={`Exact release of ${r.title}`} items={[{ label: 'Release digest', value: r.digest }, { label: 'Pinned files', value: r.handler.map((h) => h.path).join(', ') }]} /></p>
                 <p className="mt-0.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-textMuted">
                   <span>{r.resources.cpus} CPU · {Math.round(r.resources.memoryMiB / 1024)} GiB · {r.resources.maxWallSeconds / 60} min per run</span>
-                  {!r.approval && r.previousApproval && <span className="font-medium text-text">Updated since you approved v{r.previousApproval.version}</span>}
+                  {!r.approval && r.previousApproval && <span className="font-medium text-text">Updated since you approved v{r.previousApproval.version}{r.previousApproval.changes?.length ? `. Changed: ${r.previousApproval.changes.join('; ')}` : ''}</span>}
+                  {r.approval?.carriedForward?.automatic && <span title={`Carried from approval ${r.approval.carriedForward.fromApprovalId}`}>Approval kept through a server update; the analysis did not change</span>}
                   {r.readableSource && api.getWorkflowReleaseSteps && (
                     <button type="button" onClick={() => toggleSteps(r.id)} aria-expanded={Boolean(steps[r.id])} className="text-primary underline">
                       {steps[r.id] ? 'Hide the analysis steps' : 'Read the analysis steps'}
@@ -756,7 +757,7 @@ export default function AgentWorkflows({ projectId, role, onChanged, onOpenResul
                 <thead className="text-textMuted">
                   <tr>
                     <th className="py-1 pr-3">Trial</th>
-                    {choiceKeys.map((k) => <th key={k} className="py-1 pr-3">{paramLabel(k, releases.find((r) => r.id === study?.releaseId)?.parameterSchema?.[k])}</th>)}
+                    {choiceKeys.map((k) => <th key={k} className="py-1 pr-3">{paramLabel(k, releases.find((r) => r.id === (study?.currentReleaseId || study?.releaseId))?.parameterSchema?.[k])}</th>)}
                     {metrics.map((k) => <th key={k} className="py-1 pr-3">{METRIC_LABELS[k] || k}</th>)}
                     <th className="py-1 pr-3">Agent</th>
                     <th className="py-1 pr-3">State</th>
@@ -776,7 +777,12 @@ export default function AgentWorkflows({ projectId, role, onChanged, onOpenResul
                         ? <span className="inline-flex items-center gap-1 rounded border border-success/30 bg-success/10 px-2 py-0.5 text-xs font-bold text-success"><CheckCircle2 size={12} /> Accepted</span>
                         : <span className={`whitespace-nowrap rounded border px-2 py-0.5 text-xs font-medium ${STATE_TONE[r.state] || STATE_TONE.queued}`}>{r.state.replace('_', ' ')}</span>}
                         {r.state === 'running' && r.startedAt && <span className="ml-2 text-xs text-textMuted">for {runningFor(r.startedAt)}</span>}
-                        {r.state === 'failed' && r.failure?.message && <p className="mt-1 max-w-xs text-xs text-textMuted">{r.failure.message}</p>}</td>
+                        {r.state === 'failed' && r.failure?.message && <p className="mt-1 max-w-xs text-xs text-textMuted">{r.failure.message}</p>}
+                        {r.state === 'candidate_ready' && r.coverage && (
+                          <p className={`mt-1 max-w-xs text-xs ${r.coverage.low ? 'font-medium text-warning' : 'text-textMuted'}`} title={r.warnings?.[0] || undefined}>
+                            {r.technicalValidation === 'passed_with_warnings' ? 'Passed with warnings: ' : ''}{r.coverage.text}
+                          </p>
+                        )}</td>
                       <td className="space-x-2 whitespace-nowrap py-2 text-right">
                         {recommended === r.id && <span className="rounded border border-primary/30 bg-primary/10 px-2 py-0.5 text-xs font-medium text-primary">Best by rule</span>}
                         {r.state === 'candidate_ready' && FIGURE_RELEASES.has(r.release?.key) && (
@@ -789,7 +795,16 @@ export default function AgentWorkflows({ projectId, role, onChanged, onOpenResul
                           <button type="button" onClick={() => onOpenResult(r.resultAnalysisObjectId, resultView(r))} className="btn btn-secondary text-xs">Open in workspace</button>
                         )}
                         {r.state === 'candidate_ready' && r.acceptance !== 'accepted' && canWrite && (
-                          <button type="button" disabled={Boolean(busy)} onClick={() => act(`accept:${r.id}`, () => api.acceptAgentRun(projectId, r.id, acceptedFor(r.studyId)))} className="btn btn-primary text-xs">Accept this result</button>
+                          <button type="button" disabled={Boolean(busy)} onClick={() => {
+                            if (!r.coverage?.low) {
+                              act(`accept:${r.id}`, () => api.acceptAgentRun(projectId, r.id, acceptedFor(r.studyId)));
+                              return;
+                            }
+                            // Accepting a mostly skipped result is allowed, on purpose and with a reason on record.
+                            const reason = window.prompt(`Only ${r.coverage.text} in this result; the rest were skipped. Why accept it anyway? (kept with the decision)`);
+                            if (!reason || !reason.trim()) return;
+                            act(`accept:${r.id}`, () => api.acceptAgentRun(projectId, r.id, acceptedFor(r.studyId), { acknowledgeCoverage: true, note: reason.trim() }));
+                          }} className="btn btn-primary text-xs">Accept this result</button>
                         )}
                       </td>
                     </tr>

@@ -86,7 +86,13 @@ const DEFINITIONS = [
     version: '1',
     title: 'Cluster marker genes (on a saved clustering)',
     jobType: 'deg.find_markers.v1',
-    handlerFiles: ['backend/degFindMarkers.js', 'backend/jobs/analysisHandlers.js', 'r-backend/plumber.R'],
+    handlerFiles: [
+      'backend/degFindMarkers.js',
+      'backend/jobs/analysisHandlers.js',
+      'r-backend/plumber.R',
+      'r-backend/lib/clusterMarkers.R'
+    ],
+    readableSource: 'r-backend/lib/clusterMarkers.R',
     inputs: [
       {
         name: 'clustering',
@@ -342,6 +348,16 @@ function sourceReleaseKey(source) {
 // One release per library method (trusted-methods/catalog.json). Its digest
 // covers the method's R bytes, catalog entry, provenance, and the shared
 // executor files, so editing any of them requires a fresh approval.
+// The R a library method actually runs: its own R inside the wrapper that
+// compileStep builds (JavaScript holds that wrapper, so it is fingerprinted as
+// compiled R, not as JavaScript bytes). Settings and seed are left empty.
+function methodScriptTemplateSha256(method) {
+  const { compileStep } = require('../workflowRuntime');
+  const pkg = trustedMethods.singleMethodPackage(method);
+  const state = { active: { stepId: 'run', inputs: { analysis: { root: true } }, parameters: {}, seed: 1 } };
+  return sha256(compileStep(pkg, state).script);
+}
+
 function trustedMethodDefinitions() {
   return trustedMethods.loadLibrary().methods.map((method) => ({
     key: method.key,
@@ -369,6 +385,7 @@ function trustedMethodDefinitions() {
     },
     validateParameters: (params) => trustedMethods.resolveMethodParameters(method, params),
     selectableMetrics: method.metrics.map(({ key, label, kind }) => ({ key, label, kind })),
+    scriptTemplateSha256: methodScriptTemplateSha256(method),
   }));
 }
 
@@ -420,6 +437,41 @@ function fileDigest(relative) {
   return { path: relative, sha256: sha256(bytes) };
 }
 
+// R the R service runs for every built-in release (plumber.R sources the
+// lib/ files). Library methods run only their own R in the sandbox runner.
+const SERVICE_R = /^r-backend\/(?:lib\/)?[^/]+\.R$/;
+const SANDBOX_R = 'r-backend/expert-runner.R';
+
+// What a release computes, as opposed to the server code around it: the
+// identity a person approves. It covers the release's settings, inputs,
+// outputs, resources and checks, the R it runs and the pinned R installation,
+// but not JavaScript, so a server update that leaves all of these unchanged
+// keeps earlier approvals (approvals.js carries them to the new release). The
+// release digest still covers everything and is recorded with every run.
+function methodIdentity(definition, handler, trust) {
+  const rFiles = (files) => files.filter((f) => f.path.endsWith('.R'));
+  const source = (trust.source || []).filter((f) =>
+    definition.method ? f.path === SANDBOX_R : SERVICE_R.test(f.path));
+  return {
+    schema: 'cairn.workflow-method.v1',
+    key: definition.key,
+    version: definition.version,
+    jobType: definition.jobType,
+    r: [...rFiles(handler), ...rFiles(source)]
+      .filter((f, i, all) => all.findIndex((g) => g.path === f.path && g.sha256 === f.sha256) === i),
+    ...(definition.scriptTemplateSha256 ? { scriptTemplateSha256: definition.scriptTemplateSha256 } : {}),
+    parameterSchema: definition.parameterSchema,
+    inputs: definition.inputs,
+    outputs: definition.outputs,
+    resources: definition.resources,
+    validation: definition.validation,
+    selectableMetrics: definition.selectableMetrics,
+    ...(definition.method ? { method: definition.method } : {}),
+    runtime: trust.runtime || null,
+    slurmRuntime: trust.slurmRuntime || null,
+  };
+}
+
 function buildRelease(definition, trust = require('./manifest').trustManifest()) {
   const identity = {
     schema: 'cairn.workflow-release.v1',
@@ -437,6 +489,7 @@ function buildRelease(definition, trust = require('./manifest').trustManifest())
     trust,
   };
   const digest = sha256(canonicalJson(identity));
+  const methodDigest = sha256(canonicalJson(methodIdentity(definition, identity.handler, trust)));
   return {
     id: `rel_${digest.slice(0, 24)}`,
     key: definition.key,
@@ -444,7 +497,9 @@ function buildRelease(definition, trust = require('./manifest').trustManifest())
     title: definition.title,
     jobType: definition.jobType,
     digest,
-    definition: { ...identity, title: definition.title },
+    methodDigest,
+    scriptTemplateSha256: definition.scriptTemplateSha256 || null,
+    definition: { ...identity, title: definition.title, methodDigest },
     readableSource: definition.readableSource || null,
     validateParameters: definition.validateParameters,
   };
@@ -453,6 +508,87 @@ function buildRelease(definition, trust = require('./manifest').trustManifest())
 function currentReleases() {
   const trust = require('./manifest').trustManifest();
   return allDefinitions().map(definition => buildRelease(definition, trust));
+}
+
+// What a person would need to review again between an approved release and
+// the current one of the same workflow: plain descriptions of the parts of the
+// method identity that differ. Empty when only server code changed.
+function describeMethodChanges(before, after) {
+  if (!before || !after) return [];
+  const changes = [];
+  const differs = (a, b) => canonicalJson(a ?? null) !== canonicalJson(b ?? null);
+  const labels = [
+    ['version', 'Version'], ['parameterSchema', 'Settings'], ['inputs', 'Inputs'], ['outputs', 'Outputs'],
+    ['resources', 'Resource limits'], ['validation', 'Result checks'], ['selectableMetrics', 'Metrics'],
+    ['method', 'Method description, packages or citation'],
+  ];
+  for (const [field, label] of labels) if (differs(before[field], after[field])) changes.push(label);
+  const rOf = (definition) => new Map([...(definition.trust?.source || []), ...(definition.handler || [])]
+    .filter((f) => f.path.endsWith('.R')).map((f) => [f.path, f.sha256]));
+  const used = (definition) => new Set((definition.handler || []).filter((f) => f.path.endsWith('.R')).map((f) => f.path));
+  const a = rOf(before);
+  const b = rOf(after);
+  const relevant = new Set([...used(before), ...used(after)]);
+  const service = (definition) => (definition.method ? [SANDBOX_R] : [...(definition.trust?.source || [])]
+    .map((f) => f.path).filter((path) => SERVICE_R.test(path)));
+  for (const path of [...service(before), ...service(after)]) relevant.add(path);
+  const changedR = [...relevant].filter((path) => a.get(path) !== b.get(path)).sort();
+  for (const path of changedR.slice(0, 12)) changes.push(`R code: ${path}`);
+  if (changedR.length > 12) changes.push(`R code: ${changedR.length - 12} more files`);
+  if (differs(before.trust?.runtime, after.trust?.runtime) || differs(before.trust?.slurmRuntime, after.trust?.slurmRuntime)) {
+    changes.push('R installation or packages');
+  }
+  if (!changes.length && before.methodDigest && after.methodDigest && before.methodDigest !== after.methodDigest) {
+    changes.push('The R wrapper the method runs in');
+  }
+  return changes;
+}
+
+const CARRIED_NOTE = 'Carried forward: a server update left this method unchanged.';
+
+// The method digest of a release recorded before method digests existed,
+// recomputed from its stored definition. A library method's compiled R
+// wrapper was not recorded, so it counts as unchanged only when the file that
+// builds it (workflowRuntime.js) has the same bytes as in the current release.
+function recordedMethodDigest(definition, current) {
+  if (!definition || typeof definition !== 'object') return null;
+  if (definition.methodDigest) return definition.methodDigest;
+  if (!definition.key || !Array.isArray(definition.handler) || !definition.trust) return null;
+  let scriptTemplateSha256;
+  if (definition.method) {
+    const wrapper = (d) => (d?.handler || []).find((h) => h.path === 'backend/workflowRuntime.js')?.sha256;
+    if (!wrapper(definition) || wrapper(definition) !== wrapper(current.definition)) return null;
+    scriptTemplateSha256 = current.scriptTemplateSha256 || undefined;
+  }
+  return sha256(canonicalJson(methodIdentity({ ...definition, scriptTemplateSha256 }, definition.handler, definition.trust)));
+}
+
+// Approvals of an earlier release carry to the current release of the same
+// workflow when its method identity is unchanged: only server code around it
+// changed. The new approval names the one it came from and the same approver;
+// revoking either revokes the whole chain (approvals.js).
+async function carryApprovalsForward(client, release) {
+  if (!release.methodDigest) return 0;
+  const { rows: candidates } = await client.query(
+    `SELECT DISTINCT ON (wa.project_id) wa.id, wa.project_id, wa.approved_by_user_id, wa.origin_approval_id, wr.definition_json
+       FROM workflow_approvals wa JOIN workflow_releases wr ON wr.id = wa.release_id
+      WHERE wr.release_key = $1 AND wr.id <> $2 AND wa.revoked_at IS NULL
+        AND NOT EXISTS (SELECT 1 FROM workflow_approvals x
+                         WHERE x.project_id = wa.project_id AND x.release_id = $2 AND x.revoked_at IS NULL)
+      ORDER BY wa.project_id, wa.created_at DESC`,
+    [release.key, release.id]
+  );
+  const rows = candidates.filter((row) => recordedMethodDigest(row.definition_json, release) === release.methodDigest);
+  for (const row of rows) {
+    await client.query(
+      `INSERT INTO workflow_approvals
+         (id, project_id, release_id, release_digest, approved_by_user_id, note, carried_from_approval_id, origin_approval_id)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8)`,
+      [`wfa_${crypto.randomBytes(12).toString('hex')}`, row.project_id, release.id, release.digest, row.approved_by_user_id,
+        CARRIED_NOTE, row.id, row.origin_approval_id || row.id]
+    );
+  }
+  return rows.length;
 }
 
 // Registers the current releases and supersedes older digests of the same key.
@@ -474,6 +610,7 @@ async function syncReleaseCatalog(db, releases = currentReleases()) {
          ON CONFLICT (digest) DO UPDATE SET status = 'current', superseded_at = NULL`,
         [release.id, release.key, release.version, release.jobType, release.digest, JSON.stringify(release.definition)]
       );
+      await carryApprovalsForward(client, release);
     }
     await client.query('COMMIT');
   } catch (error) {
@@ -497,5 +634,8 @@ module.exports = {
   currentReleases,
   syncReleaseCatalog,
   releaseByKey,
-  buildRelease
+  buildRelease,
+  methodIdentity,
+  describeMethodChanges,
+  recordedMethodDigest
 };

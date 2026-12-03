@@ -17,6 +17,7 @@ const { assertSupportedSeuratPipelineDataset } = require('../seuratPipeline');
 const { assertSupportedSpatialSeuratDataset } = require('../spatialPipeline');
 const { slurmConfig } = require('../executors/slurm');
 const { boundedSummary, parseMetadata } = require('./summaries');
+const { coverageFromMetadata, technicalValidation, coverageWarning } = require('./coverage');
 
 const PLAN_TTL_SECONDS = 3600;
 const MAX_OPEN_PLANS_PER_DELEGATION = 20;
@@ -161,6 +162,18 @@ function publicRun(row) {
   };
 }
 
+// The run finished and its outputs were checked; whether it covered most of
+// its data is reported next to that, with a warning when it did not.
+function validationOf(metadata) {
+  const coverage = coverageFromMetadata(metadata);
+  const warning = coverageWarning(coverage);
+  return {
+    technicalValidation: technicalValidation(coverage),
+    ...(coverage ? { coverage } : {}),
+    ...(warning ? { warnings: [warning] } : {}),
+  };
+}
+
 function createAdmissionService({ db, withTransaction, approvals, attestRunnerRuntime = null }) {
   async function liveDelegation(client, actor, { lock = false } = {}) {
     const { rows } = await client.query(
@@ -182,18 +195,25 @@ function createAdmissionService({ db, withTransaction, approvals, attestRunnerRu
     return rows[0];
   }
 
+  // The release a study runs now: its own, or the release its approval was
+  // carried to when a server update left the method unchanged (approvals.js).
+  // The plan records that release and approval.
   async function approvedRelease(client, study) {
     const releases = await approvals.ensureCatalog();
-    const release = releases.find((r) => r.id === study.release_id);
     const { rows } = await client.query(
-      `SELECT wa.id FROM workflow_approvals wa JOIN workflow_releases wr ON wr.id = wa.release_id
-        WHERE wa.id = $1 AND wa.revoked_at IS NULL AND wr.status = 'current' AND wa.release_digest = wr.digest`,
+      `SELECT wa2.id, wa2.release_id FROM workflow_approvals wa
+         JOIN workflow_approvals wa2 ON wa2.project_id = wa.project_id
+          AND COALESCE(wa2.origin_approval_id, wa2.id) = COALESCE(wa.origin_approval_id, wa.id)
+         JOIN workflow_releases wr ON wr.id = wa2.release_id
+        WHERE wa.id = $1 AND wa2.revoked_at IS NULL AND wr.status = 'current' AND wa2.release_digest = wr.digest
+        ORDER BY wa2.created_at DESC LIMIT 1`,
       [study.approval_id]
     );
-    if (!release || !rows[0]) {
+    const release = rows[0] && releases.find((r) => r.id === rows[0].release_id);
+    if (!release) {
       throw codedError('RELEASE_NOT_APPROVED', 'The study workflow release is not currently approved.', 409);
     }
-    return release;
+    return { ...release, approvalId: rows[0].id };
   }
 
   async function pinnedInput(client, study, datasetId, release, { secondary = false } = {}) {
@@ -358,7 +378,7 @@ function createAdmissionService({ db, withTransaction, approvals, attestRunnerRu
           digest: release.digest,
           jobType: release.jobType
         },
-        approvalId: study.approval_id,
+        approvalId: release.approvalId,
         study: { id: study.id },
         inputs: {
           datasetId: input.datasetId,
@@ -403,7 +423,7 @@ function createAdmissionService({ db, withTransaction, approvals, attestRunnerRu
            release_id, approval_id, canonical_json, digest, expires_at)
          VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)`,
         [id, actor.delegation.projectId, actor.delegation.id, actor.principalId, actor.sponsorUserId, study.id,
-          release.id, study.approval_id, canonical, digest, expiresAt]
+          release.id, release.approvalId, canonical, digest, expiresAt]
       );
       await recordAutomationEvent(client, {
         projectId: actor.delegation.projectId, actor, action: 'plan.created', decision: 'allowed',
@@ -478,7 +498,7 @@ function createAdmissionService({ db, withTransaction, approvals, attestRunnerRu
       }
       const study = await studyForAgent(client, actor, plan.study.id, { lock: true });
       const release = await approvedRelease(client, study);
-      if (release.digest !== plan.release.digest || study.approval_id !== plan.approvalId) {
+      if (release.digest !== plan.release.digest || release.approvalId !== plan.approvalId) {
         throw codedError('PLAN_STALE', 'The approved release changed after planning. Create a new plan.', 409);
       }
       const { dataset } = await pinnedInput(client, study, plan.inputs.datasetId, release);
@@ -612,14 +632,15 @@ function createAdmissionService({ db, withTransaction, approvals, attestRunnerRu
         [run.resultArtifactId, actor.delegation.projectId]
       );
       if (!rows[0]) return { run, result: null, reason: 'The result artifact is unavailable.' };
+      const metadata = parseMetadata(rows[0].metadata_json);
       return {
         run,
         result: {
           artifactId: rows[0].id,
           artifactType: rows[0].artifact_type,
           createdAt: rows[0].created_at,
-          summary: boundedSummary(parseMetadata(rows[0].metadata_json)),
-          technicalValidation: 'passed',
+          summary: boundedSummary(metadata),
+          ...validationOf(metadata),
           scientificAcceptance: run.acceptance,
         },
       };
@@ -637,7 +658,7 @@ function createAdmissionService({ db, withTransaction, approvals, attestRunnerRu
         objectType: rows[0].object_type,
         createdAt: rows[0].created_at,
         summary: boundedSummary(metadata),
-        technicalValidation: 'passed',
+        ...validationOf(metadata),
         scientificAcceptance: run.acceptance,
       },
     };
@@ -691,15 +712,19 @@ function createAdmissionService({ db, withTransaction, approvals, attestRunnerRu
       const { rows: objects } = await db.query(
         'SELECT id, metadata_json FROM analysis_objects WHERE project_id = $1 AND id = ANY($2::text[])',
         [String(projectId), objectIds]);
-      for (const o of objects) summaries.set(o.id, boundedSummary(parseMetadata(o.metadata_json)));
+      for (const o of objects) summaries.set(o.id, parseMetadata(o.metadata_json));
     }
     if (artifactIds.length) {
       const { rows: artifacts } = await db.query(
         'SELECT id, metadata_json FROM job_artifacts WHERE project_id = $1 AND id = ANY($2::text[])',
         [String(projectId), artifactIds]);
-      for (const a of artifacts) summaries.set(a.id, boundedSummary(parseMetadata(a.metadata_json)));
+      for (const a of artifacts) summaries.set(a.id, parseMetadata(a.metadata_json));
     }
-    for (const r of runs) r.summary = summaries.get(r.resultAnalysisObjectId || r.resultArtifactId) || null;
+    for (const r of runs) {
+      const metadata = summaries.get(r.resultAnalysisObjectId || r.resultArtifactId);
+      r.summary = metadata ? boundedSummary(metadata) : null;
+      if (metadata) Object.assign(r, validationOf(metadata));
+    }
     return { schema: 'cairn.agent-runs.v1', runs };
   }
 
@@ -707,13 +732,13 @@ function createAdmissionService({ db, withTransaction, approvals, attestRunnerRu
   // so an old decision cannot overwrite a newer one.
   async function acceptByHuman(actor, projectId, runId, body = {}) {
     if (actor?.kind !== 'human') throw codedError('HUMAN_ACTOR_REQUIRED', 'This operation requires a signed-in person.', 403);
-    rejectUnknown(body, ['expectedAcceptedRunId', 'note']);
+    rejectUnknown(body, ['expectedAcceptedRunId', 'note', 'acknowledgeCoverage']);
     if (!Object.prototype.hasOwnProperty.call(body, 'expectedAcceptedRunId')
         || (body.expectedAcceptedRunId !== null && !RUN_ID.test(String(body.expectedAcceptedRunId)))) {
       throw codedError('INVALID_INPUT', 'expectedAcceptedRunId is required (a run id or null).', 400);
     }
     if (!RUN_ID.test(String(runId))) throw codedError('NOT_FOUND', 'Run not found.', 404);
-    const note = body.note === undefined ? null : String(body.note).slice(0, 2000);
+    let note = body.note === undefined || body.note === null ? null : String(body.note).trim().slice(0, 1900) || null;
     return withTransaction(async (client) => {
       await db.requireProjectRole(actor.userId, projectId, WRITE_ROLES);
       const { rows: base } = await client.query(
@@ -732,6 +757,19 @@ function createAdmissionService({ db, withTransaction, approvals, attestRunnerRu
         throw error;
       }
       if (study.accepted_run_id === runId) return run;
+      // A result that tested only a minority of its groups can be accepted,
+      // but only on purpose and with a reason, which is kept with the decision.
+      const resultMetadata = await resultMetadataOf(client, run);
+      const coverage = coverageFromMetadata(resultMetadata);
+      if (coverage && coverage.low) {
+        if (body.acknowledgeCoverage !== true || !note) {
+          const error = codedError('COVERAGE_ACKNOWLEDGEMENT_REQUIRED',
+            `${coverageWarning(coverage)} To accept it anyway, confirm and give a reason.`, 409);
+          error.details = { coverage };
+          throw error;
+        }
+        note = `Accepted with low coverage (${coverage.text}): ${note}`;
+      }
       const version = study.accepted_version + 1;
       await client.query(
         'UPDATE study_envelopes SET accepted_run_id = $2, accepted_version = $3 WHERE id = $1',
@@ -749,6 +787,18 @@ function createAdmissionService({ db, withTransaction, approvals, attestRunnerRu
       });
       return publicRun(await runRow(client, runId));
     });
+  }
+
+  async function resultMetadataOf(client, run) {
+    if (run.resultArtifactId && !run.resultAnalysisObjectId) {
+      const { rows } = await client.query('SELECT metadata_json FROM job_artifacts WHERE id = $1 AND project_id = $2',
+        [run.resultArtifactId, run.projectId]);
+      return rows[0] ? parseMetadata(rows[0].metadata_json) : null;
+    }
+    if (!run.resultAnalysisObjectId) return null;
+    const { rows } = await client.query('SELECT metadata_json FROM analysis_objects WHERE id = $1 AND project_id = $2',
+      [run.resultAnalysisObjectId, run.projectId]);
+    return rows[0] ? parseMetadata(rows[0].metadata_json) : null;
   }
 
   return {

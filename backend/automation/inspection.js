@@ -1,4 +1,5 @@
 'use strict';
+const { coverageFromMetrics, coverageWarning } = require('../resourceAdmission/coverage');
 const { codedError } = require('../policy/agentCapabilities');
 const { parseMetadata } = require('../resourceAdmission/summaries');
 const storage = require('../storage');
@@ -261,18 +262,8 @@ function jsonTablePage(textValue, { offset = 0, limit = 50, group, sort } = {}) 
 // Points out a result that is mostly skips (for example 1 of 16 cell types
 // tested), which a "passed" technical validation does not say.
 function coverageWarnings(metrics) {
-  const warnings = [];
-  for (const [key, value] of Object.entries(metrics || {})) {
-    const m = /^(.*)_tested$/.exec(key);
-    if (!m) continue;
-    const skipped = Number(metrics[`${m[1]}_skipped`]);
-    const tested = Number(value);
-    if (Number.isFinite(skipped) && Number.isFinite(tested) && skipped > 0 && skipped >= tested) {
-      const what = m[1].replace(/_/g, ' ');
-      warnings.push(`Only ${tested} of ${tested + skipped} ${what} were tested; ${skipped} were skipped. Read the method's overview table for why before interpreting the result.`);
-    }
-  }
-  return warnings;
+  const warning = coverageWarning(coverageFromMetrics(metrics));
+  return warning ? [warning] : [];
 }
 
 function createRunInspection({ db, admission }) {
@@ -367,10 +358,12 @@ function createRunInspection({ db, admission }) {
         || artifacts.find(a => Object.keys(a.summary || {}).length);
       summary = primary?.summary || {};
     }
+    const coverage = coverageFromMetrics(methodMetrics);
     const warnings = coverageWarnings(methodMetrics);
     return {
       run,
       summary,
+      ...(coverage ? { coverage } : {}),
       ...(warnings.length ? { warnings } : {}),
       ...(input ? { input } : {}),
       artifacts,

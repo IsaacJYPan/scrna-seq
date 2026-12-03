@@ -83,7 +83,7 @@ async function followOnsForRun({ approvals, studies }, actor, run) {
   const accepted = run.acceptance === 'accepted';
   return releases.map((r) => {
     const recipes = r.parameterSchema?.recipe?.values;
-    const studiesOfRelease = open.filter((study) => study.releaseId === r.id)
+    const studiesOfRelease = open.filter((study) => (study.currentReleaseId || study.releaseId) === r.id)
       .map((study) => ({ studyId: study.id, name: study.name, variations: study.variations }));
     return {
       releaseId: r.id, key: r.key, title: r.title,

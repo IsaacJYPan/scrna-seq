@@ -50,7 +50,7 @@ local({
   runtime_env$workflow_runtime_root <- runtime_dir
   for (module in c("sessionState.R", "storage.R", "publicParameters.R",
                    "enrichmentGsea.R", "cellChatInference.R", "conditionComparison.R", "conditionStudy.R",
-                   "seuratPipelineCore.R", "workflowTrust.R", "standardFigures.R")) {
+                   "seuratPipelineCore.R", "workflowTrust.R", "standardFigures.R", "clusterMarkers.R")) {
     sys.source(file.path(runtime_dir, "lib", module), envir = runtime_env)
   }
 })
@@ -1729,84 +1729,21 @@ function(req, res) {
     return(list(error = "Missing DEG result storage key."))
   }
 
-  # Defensive coercion/clamps (Node already validated against its allowlist; R never trusts
-  # blindly). A bad/missing value falls back to the documented default. Strings are matched
-  # against fixed allowlists only — never used to choose an R function or column arbitrarily.
-  as_num <- function(v, d, lo, hi) {
-    x <- suppressWarnings(as.numeric(v))
-    if (length(x) != 1 || is.na(x)) return(d)
-    max(lo, min(hi, x))
-  }
-  as_int_or_null <- function(v, lo, hi) {
-    if (is.null(v)) return(NULL)
-    x <- suppressWarnings(as.integer(v))
-    if (length(x) != 1 || is.na(x)) return(NULL)
-    as.integer(max(lo, min(hi, x)))
-  }
-  as_bool <- function(v, d) {
-    if (is.logical(v) && length(v) == 1 && !is.na(v)) return(v)
-    d
-  }
-
-  group_by <- if (!is.null(p$groupBy)) as.character(p$groupBy)[1] else "seurat_clusters"
-  if (!group_by %in% c("seurat_clusters", "ident")) group_by <- "seurat_clusters"
-  assay_req <- if (!is.null(p$assay)) as.character(p$assay)[1] else "RNA"
-  if (!assay_req %in% c("RNA", "SCT")) assay_req <- "RNA"
-  test_use <- if (!is.null(p$testUse)) as.character(p$testUse)[1] else "wilcox"
-  if (!test_use %in% c("wilcox")) test_use <- "wilcox"
-  only_pos     <- as_bool(p$onlyPositive, TRUE)
-  min_pct      <- as_num(p$minPct, 0.1, 0, 1)
-  logfc_thresh <- as_num(p$logfcThreshold, 0.25, 0, 10)
-  max_cells    <- as_int_or_null(p$maxCellsPerIdent, 1, 100000)
-  rand_seed    <- as_int_or_null(p$randomSeed, 0, 2147483647)
-  top_n_val    <- as.integer(as_num(p$topMarkersPerCluster, 10, 5, 50))
+  # The analysis steps themselves are in lib/clusterMarkers.R (the release's
+  # readable source); this endpoint only loads, stores and reports.
+  marker_params <- cluster_markers_params(p)
 
   tryCatch({
     receipt_binding <- validate_completion_receipt_binding(
       body, "deg.find_markers.v1", "r.deg.find_markers.v1", storage_key
     )
-    # COPY-on-read: any identity change happens on `obj`, never global_obj (the live object).
-    obj <- global_obj
-
-    # Pick a safe assay: the requested allowlisted assay if present, else the default.
-    assay_use <- if (assay_req %in% Assays(obj)) assay_req else DefaultAssay(obj)
-    DefaultAssay(obj) <- assay_use
-
-    # Resolve grouping. 'seurat_clusters' requires that metadata column to exist; 'ident'
-    # uses the object's CURRENT active identities as-is. Either way DEG needs >= 2 groups.
-    if (group_by == "seurat_clusters") {
-      if (!"seurat_clusters" %in% colnames(obj@meta.data)) {
-        res$status <- 400
-        return(list(error = "Group field 'seurat_clusters' not found. Run clustering first."))
-      }
-      Idents(obj) <- obj$seurat_clusters
-    }
-    if (length(levels(factor(Idents(obj)))) < 2) {
+    found <- tryCatch(find_cluster_markers(global_obj, marker_params), cluster_markers_input_error = function(e) e)
+    if (inherits(found, "cluster_markers_input_error")) {
       res$status <- 400
-      return(list(error = "DEG needs at least two identity groups."))
+      return(list(error = conditionMessage(found)))
     }
-
-    if (!is.null(rand_seed)) set.seed(rand_seed)
-
-    markers <- FindAllMarkers(
-      obj,
-      assay = assay_use,
-      only.pos = only_pos,
-      min.pct = min_pct,
-      logfc.threshold = logfc_thresh,
-      test.use = test_use,
-      max.cells.per.ident = if (is.null(max_cells)) Inf else max_cells,
-      random.seed = if (is.null(rand_seed)) 1 else rand_seed,
-      verbose = FALSE
-    )
-
-    if (is.null(markers) || nrow(markers) == 0) {
-      res$status <- 500
-      return(list(error = "No marker genes found."))
-    }
-    markers <- as.data.frame(markers)
-    # FindAllMarkers returns a `gene` column in modern Seurat; fall back to rownames.
-    if (!"gene" %in% colnames(markers)) markers$gene <- rownames(markers)
+    markers <- found$markers
+    assay_use <- found$assay
 
     # Write the full marker table to a server-provided key in internal storage.
     safe_path <- resolve_internal_storage_key(storage_key, for_write = TRUE)
@@ -1823,49 +1760,9 @@ function(req, res) {
     }, error = function(e) NA_character_)
     saved <- isTRUE(file.exists(safe_path)) && !is.na(checksum)
 
-    # Build a BOUNDED summary. group labels + per-group counts + a top-N-per-group preview
-    # with SAFE columns only. No raw matrices/cells/embeddings.
-    cluster_col <- markers$cluster
-    group_labels <- as.character(sort(unique(cluster_col)))
-    per_group <- lapply(group_labels, function(g) {
-      list(group = g, n = as.integer(sum(cluster_col == g)))
-    })
-
-    suppressMessages({ library(dplyr) })
-    # The stored preview holds at most 256 rows. Give every group a share so
-    # that, with many clusters, the last ones are not dropped from the preview.
-    preview_per_group <- max(1L, min(top_n_val, floor(256 / max(1L, length(group_labels)))))
-    top_tbl <- as.data.frame(markers) %>%
-      group_by(cluster) %>%
-      arrange(desc(avg_log2FC), .by_group = TRUE) %>%
-      slice_head(n = preview_per_group) %>%
-      mutate(rank = row_number()) %>%
-      ungroup()
-
-    top_markers <- lapply(seq_len(nrow(top_tbl)), function(i) {
-      list(
-        group = as.character(top_tbl$cluster[i]),
-        gene = as.character(top_tbl$gene[i]),
-        avg_log2FC = round(as.numeric(top_tbl$avg_log2FC[i]), 4),
-        pct_1 = as.numeric(top_tbl$pct.1[i]),
-        pct_2 = as.numeric(top_tbl$pct.2[i]),
-        p_val_adj = as.numeric(top_tbl$p_val_adj[i]),
-        rank = as.integer(top_tbl$rank[i])
-      )
-    })
-
     response_out <- list(
       ok = TRUE,
-      summary = list(
-        group_by = group_by,
-        test_use = test_use,
-        assay = assay_use,
-        n_groups = length(group_labels),
-        groups = as.list(group_labels),
-        n_markers_total = nrow(markers),
-        markers_per_group = per_group,
-        top_markers = top_markers
-      ),
+      summary = cluster_markers_summary(markers, marker_params, assay_use),
       result = list(
         saved = saved,
         checksum_sha256 = if (is.na(checksum)) NULL else checksum,

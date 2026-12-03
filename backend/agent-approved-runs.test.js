@@ -170,6 +170,44 @@ describe.skipIf(!CONFIGURED)('approved workflow journey', () => {
     expect(kinds).toMatchObject({ 'workflow.approved': 'human', 'plan.created': 'agent', 'run.admitted': 'agent', 'result.accepted': 'human' });
   });
 
+  it('flags a result that tested only a few of its groups and accepts it only with a reason', async () => {
+    const ctx = await setup();
+    const planned = await plan(ctx);
+    const submitted = await submit(ctx, planned.data, 'run-req-cov1');
+    const { rows: jobs } = await db.query('SELECT id FROM jobs');
+    const resultId = await completeJob(jobs[0].id, ctx.project.id, ctx.sponsor.user.id);
+    await db.query('UPDATE analysis_objects SET metadata_json = $2 WHERE id = $1', [resultId, JSON.stringify({
+      summary: { cell_types_tested: 1, total_significant: 73 }, coverage: { tested: 1, skipped: 15, unit: 'cell types' },
+    })]);
+    const runId = submitted.data.run.id;
+    const results = await agent(ctx, `/runs/${runId}/results`);
+    expect(results.data.result).toMatchObject({
+      technicalValidation: 'passed_with_warnings',
+      coverage: { tested: 1, total: 16, low: true, text: '1 of 16 cell types tested' },
+    });
+    expect(results.data.result.warnings[0]).toMatch(/^Only 1 of 16 cell types were tested; 15 were skipped/);
+    const listed = (await api(server, `${ctx.base}/agent-runs`, { token: ctx.sponsor.token })).data.runs[0];
+    expect(listed).toMatchObject({ technicalValidation: 'passed_with_warnings', coverage: { text: '1 of 16 cell types tested' } });
+
+    const accept = (body) => api(server, `${ctx.base}/agent-runs/${runId}/accept`, { method: 'POST', token: ctx.sponsor.token, body });
+    const blocked = await accept({ expectedAcceptedRunId: null });
+    expect(blocked.status).toBe(409);
+    expect(blocked.data).toMatchObject({ code: 'COVERAGE_ACKNOWLEDGEMENT_REQUIRED', details: { coverage: { tested: 1, total: 16 } } });
+    expect((await accept({ expectedAcceptedRunId: null, acknowledgeCoverage: true })).data.code).toBe('COVERAGE_ACKNOWLEDGEMENT_REQUIRED');
+    const accepted = await accept({ expectedAcceptedRunId: null, acknowledgeCoverage: true, note: 'Only the shared cluster can be compared.' });
+    expect(accepted.status, JSON.stringify(accepted.data)).toBe(200);
+    const { rows: decisions } = await db.query('SELECT note FROM result_acceptances WHERE run_id = $1', [runId]);
+    expect(decisions[0].note).toBe('Accepted with low coverage (1 of 16 cell types tested): Only the shared cluster can be compared.');
+
+    // A result that covered its groups is unremarkable.
+    await db.query('UPDATE analysis_objects SET metadata_json = $2 WHERE id = $1', [resultId, JSON.stringify({
+      summary: { cell_types_tested: 14 }, coverage: { tested: 14, skipped: 2, unit: 'cell types' },
+    })]);
+    const full = await agent(ctx, `/runs/${runId}/results`);
+    expect(full.data.result).toMatchObject({ technicalValidation: 'passed', coverage: { low: false } });
+    expect(full.data.result.warnings).toBeUndefined();
+  });
+
   it('keeps study, plan, and run records immutable', async () => {
     const ctx = await setup();
     const planned = await plan(ctx);

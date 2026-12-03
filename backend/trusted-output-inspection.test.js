@@ -1,6 +1,7 @@
 import { describe, it, expect } from 'vitest';
 
 const { trustedOutput, jsonTablePage, coverageWarnings } = require('./automation/inspection');
+const { coverageFromMetrics, coverageFromMetadata, technicalValidation } = require('./resourceAdmission/coverage');
 
 const overview = JSON.stringify([
   { cell_type: 'B', status: 'skipped', n_sig: null, _internal: 1 },
@@ -44,5 +45,15 @@ describe('approved method outputs for agents', () => {
       .toMatch(/^Only 1 of 16 cell types were tested; 15 were skipped/);
     expect(coverageWarnings({ cell_types_tested: 10, cell_types_skipped: 2 })).toEqual([]);
     expect(coverageWarnings(null)).toEqual([]);
+  });
+
+  it('reads coverage from method summaries, recorded coverage and the built-in condition comparison', () => {
+    expect(coverageFromMetrics({ n_pathways_tested: 40 })).toBeNull();
+    expect(coverageFromMetrics({ cell_types_tested: 1, cell_types_skipped: 15 })).toMatchObject({ tested: 1, total: 16, low: true });
+    expect(coverageFromMetadata({ coverage: { tested: 5, skipped: 5, unit: 'cell types' } })).toMatchObject({ low: true, text: '5 of 10 cell types tested' });
+    expect(coverageFromMetadata({ summary: { testedCellTypeCount: 6, skippedCellTypes: ['B'] } })).toMatchObject({ total: 7, low: false });
+    expect(coverageFromMetadata({ summary: { cells: 10 } })).toBeNull();
+    expect(technicalValidation(coverageFromMetadata({ coverage: { tested: 0, skipped: 3 } }))).toBe('passed_with_warnings');
+    expect(technicalValidation(null)).toBe('passed');
   });
 });

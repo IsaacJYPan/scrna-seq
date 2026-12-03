@@ -35,6 +35,7 @@ export const MCP_INSTRUCTIONS = [
   "Writing up: create_report, write_report_section, get_report to read reviewers' comments and revise. Before asking for review, call get_ledger_audit with the reportId and close every blocking gap you can; for checklist items about steps a person ran (QC, doublets, integration), record a check entry saying what the saved result shows or that it was not assessed. In the report, cite findings as [F:<entry id>], labels as [A:<entry id>], interpretations as [N:<entry id>], issues as [I:<entry id>], decisions as [D:<entry id>], checks as [C:<entry id>] and predictions as [P:<entry id>] so each claim links to its evidence.",
   'Ask a person (or create_proposal) for anything outside what you were given.',
   'You cannot accept a run; a person does, from the run list where each candidate has an Accept button. To recommend one (or advise against it), record a decision entry whose evidence names the run, and say so in your report.',
+  'A run\'s technicalValidation is "passed_with_warnings" when it tested only a minority of its groups (coverage, e.g. "1 of 16 cell types tested"). Never recommend such a run without stating its coverage and why the rest were skipped; a person must give a reason to accept it.',
 ].join(' ');
 const PROTOCOL_VERSIONS = ['2025-06-18', '2025-03-26', '2024-11-05'];
 
