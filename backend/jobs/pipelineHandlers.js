@@ -22,6 +22,13 @@ const { removeRetryOrphanOutput, discardUnrecordedProjectOutput } = require('./c
 
 // Names a single-sample result after its file and how far it ran, so a QC
 // preview and a clustered result of the same file are told apart in lists.
+const INTEGRATION_NAMES = { cca: 'CCA', rpca: 'RPCA', harmony: 'Harmony' };
+function integratedLabel(params) {
+  const name = INTEGRATION_NAMES[params.integrationMethod];
+  if (!name) return '';
+  return `, ${name}-integrated${params.integrationBatch && params.integrationBatch !== 'sample' ? ` by ${params.integrationBatch}` : ''}`;
+}
+
 function seuratResultDisplayName(dataset, params = {}, samples = null) {
   const file = Array.isArray(samples) && samples.length
     ? `${samples.length} samples, ${new Set(samples.map((sample) => String(sample.conditionName || '').toLowerCase())).size} conditions`
@@ -31,8 +38,8 @@ function seuratResultDisplayName(dataset, params = {}, samples = null) {
     qc: 'QC preview',
     normalize: 'normalized',
     pca: 'PCA',
-    cluster: `clusters (resolution ${params.clusterResolution}${params.integrationMethod === 'rpca' ? ', RPCA-integrated' : ''})`,
-    umap: `clusters (resolution ${params.clusterResolution}${params.integrationMethod === 'rpca' ? ', RPCA-integrated' : ''})`,
+    cluster: `clusters (resolution ${params.clusterResolution}${integratedLabel(params)})`,
+    umap: `clusters (resolution ${params.clusterResolution}${integratedLabel(params)})`,
   }[params.stopAfter || 'umap'];
   if (!file) return stage === 'QC preview' ? 'Seurat QC preview' : 'Seurat pipeline result';
   return `${file} · ${stage}`;

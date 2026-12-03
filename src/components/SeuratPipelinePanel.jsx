@@ -76,6 +76,7 @@ export function runParams(params, { preview = false, multiSample = false } = {})
   const next = preview ? { ...params, stopAfter: 'qc', applyQcFilter: false } : { ...params };
   if (!multiSample || next.normalizationMethod !== 'LogNormalize' || !next.integrationMethod || next.integrationMethod === 'none' || preview) {
     delete next.integrationMethod;
+    delete next.integrationBatch;
   }
   return next;
 }

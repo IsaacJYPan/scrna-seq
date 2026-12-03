@@ -72,6 +72,8 @@ const SEURAT_R_CODE_TO_DOMAIN_CODE = Object.freeze({
   mt_genes_missing: 'SEURAT_MT_GENES_MISSING',
   insufficient_pca_input: 'SEURAT_TOO_FEW_CELLS',
   insufficient_umap_input: 'SEURAT_TOO_FEW_CELLS',
+  integration_package_missing: 'SEURAT_INTEGRATION_PACKAGE_MISSING',
+  integration_design_invalid: 'SEURAT_INTEGRATION_DESIGN_INVALID',
 });
 
 const JOB_WORKER_DEFAULTS = Object.freeze({ pollIntervalMs: 1000, leaseSeconds: 120 });
@@ -1527,6 +1529,7 @@ function createLanedJobWorker(options = {}, { env = process.env, create = create
 }
 
 module.exports = {
+  SEURAT_R_CODE_TO_DOMAIN_CODE,
   createJobWorker,
   createLanedJobWorker,
   slurmLaneCount,

@@ -968,6 +968,9 @@ describe.skipIf(!CONFIGURED)('trusted method follow-on studies', () => {
       variations: { resolution: [0.4, 0.8] } });
     expect(next.status, JSON.stringify(next.data)).toBe(201);
     expect(next.data.inputs[0].analysisObjectId).toBe(done.result_analysis_object_id);
+    // The second method's job loads the subset, stored in the first job's artifacts folder.
+    const loaded = await db.resolveCheckpointArtifact(done.result_analysis_object_id, ctx.project.id);
+    expect(loaded.internalStorageKey).toBe(storage.projectStorageFileKey(ctx.project.id, 'artifacts', queued.id, 'trusted-method-analysis.rds'));
   });
 
   it('will not run a job whose method bytes no longer match', async () => {

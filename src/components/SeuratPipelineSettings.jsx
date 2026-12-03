@@ -18,7 +18,7 @@ export const SEURAT_PARAMETER_LABELS = {
   clusterDims: 'PCs for clustering', clusterResolution: 'Resolution',
   umapDims: 'PCs for UMAP', umapNeighbors: 'Neighbors', umapMinDist: 'Minimum distance',
   stopAfter: 'Stop after step', applyQcFilter: 'Apply QC filter', minCountsFilter: 'Min UMI counts',
-  integrationMethod: 'Integration method', normalizationMethod: 'Normalization', scaleFactor: 'Scale factor',
+  integrationMethod: 'Integration method', integrationBatch: 'Integrate by', normalizationMethod: 'Normalization', scaleFactor: 'Scale factor',
   variableFeatures: 'Variable features', umapComponents: 'UMAP components',
 };
 const LABELS = SEURAT_PARAMETER_LABELS;
@@ -68,13 +68,24 @@ export default function SeuratPipelineSettings({ params, setParams, controls, mu
                     onChange={event => set('integrationMethod', event.target.value)}
                   >
                     <option value="none">None (merge samples)</option>
-                    <option value="rpca">Seurat RPCA across samples</option>
+                    <option value="cca">Seurat CCA</option>
+                    <option value="rpca">Seurat RPCA</option>
+                    <option value="harmony">Harmony</option>
                   </select>
                   <span className="mt-1 block text-xs font-normal text-textMuted">
                     {params.normalizationMethod === 'LogNormalize'
                       ? 'Aligns cell types across samples for clustering and UMAP only.'
                       : 'Available with LogNormalize.'}
                   </span>
+                </label>}
+                {step.title === 'Clustering' && multiSample && params.normalizationMethod === 'LogNormalize' && params.integrationMethod && params.integrationMethod !== 'none' && <label className="pipeline-parameter">
+                  <span>Integrate by</span>
+                  <select className="input" value={params.integrationBatch || 'sample'} onChange={event => set('integrationBatch', event.target.value)}>
+                    <option value="sample">Sample</option>
+                    <option value="donor">Donor</option>
+                    <option value="batch">Batch</option>
+                  </select>
+                  <span className="mt-1 block text-xs font-normal text-textMuted">Donor and batch need a value for every sample in the sample sheet.</span>
                 </label>}
                 {step.title === 'UMAP' && <label className="pipeline-parameter">
                   <span>UMAP components</span>

@@ -87,6 +87,8 @@ classify_seurat_pipeline_error <- function(e) {
   if (grepl("none matched the MT- prefix", msg, fixed = TRUE)) return("mt_genes_missing")
   if (grepl("Insufficient cells/features for PCA", msg, fixed = TRUE)) return("insufficient_pca_input")
   if (grepl("Insufficient cells for UMAP", msg, fixed = TRUE)) return("insufficient_umap_input")
+  if (grepl("integration needs the harmony R package", msg, fixed = TRUE)) return("integration_package_missing")
+  if (grepl("^(Sample integration|Integrating by)", msg)) return("integration_design_invalid")
   "pipeline_failed"
 }
 

@@ -6,6 +6,7 @@ import ExactDetails from '../components/ExactDetails';
 import AgentMarkdown from '../components/AgentMarkdown';
 import AgentRunTable from '../components/AgentRunTable';
 import { SEURAT_PARAMETER_LABELS } from '../components/SeuratPipelineSettings';
+import StudyColumnField, { trimLabelMap } from '../components/StudyColumnField';
 import { apiUrl } from '../api';
 import useComputeRunner from '../runtime/useComputeRunner';
 
@@ -82,6 +83,8 @@ const ENUM_LABELS = {
     study_composition: 'Cell-type composition', study_expression: 'Expression by condition', study_qc: 'QC by sample',
     study_de: 'Condition DE figures', study_pathways: 'Pathways', study_communication: 'Cell communication',
   },
+  integrationMethod: { none: 'None', cca: 'Seurat CCA', rpca: 'Seurat RPCA', harmony: 'Harmony' },
+  integrationBatch: { sample: 'Sample', donor: 'Donor', batch: 'Batch' },
 };
 const enumLabel = (param, value) => ENUM_LABELS[param]?.[value] || String(value);
 // Gene lists are typed as 'CD3E, MS4A1' or one per line; the API takes 'CD3E,MS4A1'.
@@ -106,10 +109,13 @@ const METRIC_LABELS = {
   preFilterCells: 'Cells before QC', postFilterCells: 'Cells after QC', nGroups: 'Groups', nMarkersTotal: 'Markers',
   n_cells: 'Cells', n_features: 'Features', n_clusters: 'Clusters', cells: 'Cells', clusters: 'Clusters',
   resolution: 'Resolution', used_seed: 'Seed', normalization_method: 'Normalization',
+  clustersOneCondition: 'Clusters of one condition', clustersOneSample: 'Clusters of one sample',
+  integrationMethod: 'Integration', integrationBatch: 'Integrated by',
+  n_labels: 'Labels', cells_unmapped: 'Unmapped cells', cell_types_tested: 'Cell types tested', total_significant: 'Significant genes',
 };
 // Summary fields that only repeat a parameter the trial chose.
-const SUMMARY_ECHOES = { resolution: 'clusterResolution', recipe: 'recipe' };
-const METRIC_ORDER = ['nCells', 'n_cells', 'cells', 'nFeatures', 'n_features', 'nClusters', 'n_clusters', 'clusters', 'nGroups', 'nMarkersTotal'];
+const SUMMARY_ECHOES = { resolution: 'clusterResolution', recipe: 'recipe', integrationMethod: 'integrationMethod', integrationBatch: 'integrationBatch' };
+const METRIC_ORDER = ['nCells', 'n_cells', 'cells', 'nFeatures', 'n_features', 'nClusters', 'n_clusters', 'clusters', 'clustersOneCondition', 'nGroups', 'nMarkersTotal', 'n_labels', 'cells_unmapped', 'cell_types_tested', 'total_significant'];
 // Summary fields a selection rule can rank by, per workflow job type.
 // Mirrors the server's selection: best finished trial by the study's rule, earliest on ties.
 function pickByRule(rule, runs) {
@@ -326,6 +332,10 @@ export default function AgentWorkflows({ projectId, role, onChanged, onOpenResul
   const sourceOwn = composedFrom ? ownResults.filter((o) => composedJobTypes.includes(o.jobType)
     && (!composedInput.requiresStage || ['cluster', 'umap'].includes(o.stopAfter))) : [];
   const ownName = (o) => savedResultLabel(o, sourceOwn);
+  // The chosen input's recorded cell metadata columns (newer results only).
+  const inputColumns = !form.sourceStudyId ? []
+    : form.sourceStudyId.startsWith('ao_') ? (ownResults.find((o) => o.analysisObjectId === form.sourceStudyId)?.cellMetadata || [])
+      : (studies.find((st) => st.id === form.sourceStudyId)?.acceptedCellMetadata || []);
   // Approved releases come first, ranked once per list of releases: approving or
   // revoking one in place must not move the row under the pointer.
   const idsKey = releases.map((r) => r.id).join(',');
@@ -394,6 +404,7 @@ export default function AgentWorkflows({ projectId, role, onChanged, onOpenResul
       if (spec.type === 'enum') fixed[name] = spec.values.find((v) => String(v) === raw) ?? raw;
       else if (['int', 'intOrNull', 'number'].includes(spec.type)) fixed[name] = Number(raw);
       else if (spec.type === 'bool') fixed[name] = raw === 'true';
+      else if (spec.pattern === 'labelMap') fixed[name] = trimLabelMap(raw);
       else fixed[name] = raw;
     }
     if (Object.keys(fixed).length) body.fixedParameters = fixed;
@@ -590,8 +601,14 @@ export default function AgentWorkflows({ projectId, role, onChanged, onOpenResul
                   })}
                 </div>
               ))}
-              {designParams.filter(([, spec]) => spec.type !== 'sampleSheet').map(([name, spec]) => (
-                <label key={name} className="space-y-1 text-xs font-bold text-textMuted">{paramLabel(name, spec)}
+              {designParams.filter(([, spec]) => spec.type !== 'sampleSheet').map(([name, spec]) => {
+                const columnControl = StudyColumnField({
+                  name, spec, schema: selected?.parameterSchema, columns: inputColumns, fixed: form.fixed,
+                  setFixed: (key, v) => setForm((f) => ({ ...f, fixed: { ...f.fixed, [key]: v } })),
+                });
+                const Wrapper = columnControl && spec.pattern !== 'column' && !(spec.pattern === 'labels' && columnControl.type === 'select') ? 'div' : 'label';
+                return (
+                <Wrapper key={name} className={`space-y-1 text-xs font-bold text-textMuted${spec.pattern === 'labelMap' && columnControl ? ' md:col-span-2' : ''}`}>{paramLabel(name, spec)}
                   {spec.type === 'contrastId' ? (() => {
                     // A contrast belongs to one saved result; when the study builds on a
                     // saved result directly, only that result's contrasts can be pinned.
@@ -608,14 +625,15 @@ export default function AgentWorkflows({ projectId, role, onChanged, onOpenResul
                   })() : spec.type === 'enum' ? (
                     <select value={form.fixed[name] ?? (spec.default === undefined ? '' : String(spec.default))} onChange={(e) => setForm((f) => ({ ...f, fixed: { ...f.fixed, [name]: e.target.value } }))} className="w-full rounded border border-border bg-background px-3 py-2 text-sm font-normal text-text">
                       {spec.default === undefined && <option value="">Choose…</option>}
-                      {spec.values.map((v) => <option key={String(v)} value={String(v)}>{String(v)}</option>)}
+                      {spec.values.map((v) => <option key={String(v)} value={String(v)}>{enumLabel(name, v)}</option>)}
                     </select>
-                  ) : (
+                  ) : columnControl || (
                     <input value={form.fixed[name] ?? ''} maxLength={spec.maxLength || 200} placeholder={String(spec.default ?? '')} onChange={(e) => setForm((f) => ({ ...f, fixed: { ...f.fixed, [name]: e.target.value } }))} className="w-full rounded border border-border bg-background px-3 py-2 text-sm font-normal text-text" />
                   )}
                   {((selected?.parameterSchema?.recipe && FIGURE_SETTING_HINTS[name]) || DESIGN_HINTS[name]) && <span className="block text-xs font-normal text-textMuted">{(selected?.parameterSchema?.recipe && FIGURE_SETTING_HINTS[name]) || DESIGN_HINTS[name]}</span>}
-                </label>
-              ))}
+                </Wrapper>
+                );
+              })}
             </fieldset>
           )}
           <div className="grid grid-cols-1 gap-3 md:grid-cols-3">
@@ -707,8 +725,8 @@ export default function AgentWorkflows({ projectId, role, onChanged, onOpenResul
                     <label key={name} className="space-y-1 text-xs font-bold text-textMuted">{paramLabel(name, spec)}
                       {spec.type === 'enum' || spec.type === 'bool' ? (
                         <select value={value} onChange={set} className="w-full rounded border border-border bg-background px-3 py-2 text-sm font-normal text-text">
-                          <option value="">Default ({String(spec.default)})</option>
-                          {(spec.type === 'bool' ? [true, false] : spec.values).map((v) => <option key={String(v)} value={String(v)}>{String(v)}</option>)}
+                          <option value="">Default ({enumLabel(name, spec.default)})</option>
+                          {(spec.type === 'bool' ? [true, false] : spec.values).map((v) => <option key={String(v)} value={String(v)}>{enumLabel(name, v)}</option>)}
                         </select>
                       ) : (
                         <input type="number" min={spec.min} max={spec.max} step={spec.type === 'int' ? 1 : 'any'} value={value} placeholder={String(spec.default ?? '')} onChange={set} className="w-full rounded border border-border bg-background px-3 py-2 text-sm font-normal text-text" />
@@ -752,7 +770,7 @@ export default function AgentWorkflows({ projectId, role, onChanged, onOpenResul
           const recommended = pickByRule(rule, studyRuns);
           return (
             <article key={studyId} className="overflow-x-auto rounded-lg border border-border bg-surface p-4 text-sm">
-              <p className="mb-2 font-bold text-text">{studyRuns[0].studyName} <span className="ml-1 text-xs font-normal text-textMuted">{study?.status === 'closed' ? 'closed · ' : ''}{studyRuns.length} trial{studyRuns.length === 1 ? '' : 's'}{rule ? ` · rule: ${rule.goal === 'min' ? 'fewest' : 'most'} ${METRIC_LABELS[rule.metric] || rule.metric}` : ''}</span></p>
+              <p className="mb-2 font-bold text-text">{studyRuns[0].studyName} <span className="ml-1 text-xs font-normal text-textMuted">{study?.status === 'closed' ? 'closed · ' : ''}{studyRuns.length} trial{studyRuns.length === 1 ? '' : 's'}{rule ? ` · rule: ${rule.goal === 'min' ? 'fewest' : 'most'} ${(METRIC_LABELS[rule.metric] || rule.metric).toLowerCase()}` : ''}</span></p>
               <table className="w-full min-w-[480px] text-left text-xs" aria-label={`Trials for ${studyRuns[0].studyName}`}>
                 <thead className="text-textMuted">
                   <tr>

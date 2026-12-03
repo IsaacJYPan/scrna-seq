@@ -417,7 +417,7 @@ describe('AgentWorkflows', () => {
     const rows = [...table.querySelectorAll('tbody tr')];
     expect(rows[1].textContent).toContain('Best by rule');
     expect(rows[0].textContent + rows[2].textContent).not.toContain('Best by rule');
-    expect(screen.getByText(/rule: most Clusters/)).toBeInTheDocument();
+    expect(screen.getByText(/rule: most clusters/)).toBeInTheDocument();
   });
 
   it('creates a study with typed allowed values and hides approval from non-managers', async () => {

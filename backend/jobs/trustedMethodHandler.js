@@ -18,6 +18,7 @@ const storage = require('../storage');
 const { loadLibrary, methodByKey, resolveMethodParameters, singleMethodPackage } = require('../workflowTrust/trustedMethods');
 const { codedHandlerError } = require('./jobErrors');
 const { coverageFromMetrics } = require('../resourceAdmission/coverage');
+const { sanitizeCellMetadata } = require('../rBridge/summaries');
 
 const MAX_TOTAL_OUTPUT_BYTES = 200 * 1024 * 1024;
 const sha256 = (text) => crypto.createHash('sha256').update(text).digest('hex');
@@ -142,6 +143,7 @@ async function trustedMethodHandler(ctx) {
   // How many of its groups the method tested (from x_tested / x_skipped in
   // its summary), so a mostly skipped result is flagged wherever it is shown.
   const coverage = coverageFromMetrics(metrics);
+  const cellMetadata = outputs.analysis ? sanitizeCellMetadata(metrics?.cell_metadata) : [];
 
   const provenance = {
     analysisKind: 'trusted_method',
@@ -159,7 +161,7 @@ async function trustedMethodHandler(ctx) {
     method: method.key,
     displayName: method.title,
     objectType: outputs.analysis ? 'seurat' : 'generic',
-    metadata: { ...provenance, summary, ...(coverage ? { coverage: { tested: coverage.tested, skipped: coverage.skipped, unit: coverage.unit } } : {}) },
+    metadata: { ...provenance, summary, ...(cellMetadata.length ? { cellMetadata } : {}), ...(coverage ? { coverage: { tested: coverage.tested, skipped: coverage.skipped, unit: coverage.unit } } : {}) },
     outputs: Object.entries(outputs).map(([port, output]) => ({ port, ...output })),
   });
   await ctx.log({ level: 'info', message: `trusted.method.v1: recorded result ${completion.resultObject.id} for ${method.key}.` });

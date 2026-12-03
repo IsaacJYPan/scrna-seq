@@ -80,6 +80,7 @@ const SEURAT_PIPELINE_PARAM_KEYS = new Set([
   'umapMinDist',
   'seed',
   'integrationMethod',
+  'integrationBatch',
 ]);
 
 export function apiUrl(path) {

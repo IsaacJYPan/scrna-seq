@@ -17,6 +17,12 @@ function boundedSummary(metadata) {
     else if (typeof value === 'boolean') out[key] = value;
     else if (typeof value === 'string' && value.length <= 80) out[key] = value;
   }
+  // How samples were integrated, as plain values a run list can compare.
+  const integration = summary.integration && typeof summary.integration === 'object' ? summary.integration : null;
+  if (integration && typeof integration.method === 'string' && integration.method.length <= 16) {
+    out.integrationMethod = integration.method;
+    if (typeof integration.batch === 'string' && integration.batch.length <= 16) out.integrationBatch = integration.batch;
+  }
   return out;
 }
 

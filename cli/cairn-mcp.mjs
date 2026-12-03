@@ -36,6 +36,8 @@ export const MCP_INSTRUCTIONS = [
   'Ask a person (or create_proposal) for anything outside what you were given.',
   'You cannot accept a run; a person does, from the run list where each candidate has an Accept button. To recommend one (or advise against it), record a decision entry whose evidence names the run, and say so in your report.',
   'A run\'s technicalValidation is "passed_with_warnings" when it tested only a minority of its groups (coverage, e.g. "1 of 16 cell types tested"). Never recommend such a run without stating its coverage and why the rest were skipped; a person must give a reason to accept it.',
+  'A multi-sample clustering reports clustersOneCondition: clusters at least 90% one condition, which cannot be compared across conditions. When it is high, say so and suggest integrating the samples (integrationMethod cca, rpca or harmony) before per-cell-type comparisons.',
+  'Column settings (cell type, sample, condition, cluster columns) must name a column of the input; inspect_run on the input result lists its cellMetadata columns and their values.',
 ].join(' ');
 const PROTOCOL_VERSIONS = ['2025-06-18', '2025-03-26', '2024-11-05'];
 

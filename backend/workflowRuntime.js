@@ -114,12 +114,30 @@ ${inputs}
 seed <- ${run.seed}
 set.seed(seed)
 .workflow_outputs <- jsonlite::fromJSON(${JSON.stringify(JSON.stringify(outputs))}, simplifyVector = FALSE)
+# The cell metadata columns of a saved analysis go into the method's summary,
+# so a later study can offer them (cell type, sample, condition) by name.
+.cell_metadata <- NULL
+.describe_cell_metadata <- function(meta) {
+  lapply(head(names(meta), 80L), function(name) {
+    values <- meta[[name]]
+    if (is.numeric(values) && !is.factor(values)) return(list(name = name, kind = "numeric"))
+    levels <- unique(as.character(values[!is.na(values)]))
+    numeric_like <- suppressWarnings(!anyNA(as.numeric(levels)))
+    levels <- if (numeric_like) levels[order(as.numeric(levels))] else sort(levels)
+    list(name = name, kind = "categorical", n_levels = length(levels), levels = if (length(levels) <= 60L) as.list(levels) else list())
+  })
+}
 write_output <- function(name, value, width = 7, height = 5) {
   spec <- .workflow_outputs[[name]]
   if (is.null(spec)) stop("Undeclared workflow output")
   if (spec$type == "figure") save_figure(value, spec$name, width = width, height = height)
-  else if (spec$type == "rds") saveRDS(value, file.path(output_dir, spec$name))
-  else jsonlite::write_json(value, file.path(output_dir, spec$name), auto_unbox = TRUE, digits = NA, na = "null")
+  else if (spec$type == "rds") {
+    if (inherits(value, "Seurat")) .cell_metadata <<- .describe_cell_metadata(value[[]])
+    saveRDS(value, file.path(output_dir, spec$name))
+  } else {
+    if (spec$type == "metrics" && is.list(value) && !is.null(.cell_metadata)) value$cell_metadata <- .cell_metadata
+    jsonlite::write_json(value, file.path(output_dir, spec$name), auto_unbox = TRUE, digits = NA, na = "null")
+  }
 }
 ${workflow.files[step.entry]}`;
   return { script, outputs };

@@ -17,7 +17,8 @@ SEURAT_PIPELINE_PARAMETER_SPEC <- list(
   maxFeaturesFilter = list(type = "int", min = 1, max = 1000000, default = 2500L),
   maxPercentMt = list(type = "number", min = 0, max = 100, default = 5),
   minCountsFilter = list(type = "int", min = 0, max = 10000000, default = 0L),
-  integrationMethod = list(type = "enum", values = c("none", "rpca"), default = "none"),
+  integrationMethod = list(type = "enum", values = c("none", "cca", "rpca", "harmony"), default = "none"),
+  integrationBatch = list(type = "enum", values = c("sample", "donor", "batch"), default = "sample"),
   normalizationMethod = list(type = "enum", values = c("LogNormalize", "SCTransform"), default = "LogNormalize"),
   scaleFactor = list(type = "int", min = 1, max = 10000000, default = 10000L),
   variableFeatures = list(type = "int", min = 50, max = 10000, default = 2000L),
@@ -62,6 +63,40 @@ validate_seurat_pipeline_parameters <- function(p, parameter_names = names(SEURA
     }
   }
   out
+}
+
+# The cell metadata columns a follow-on study can name (cell type, sample,
+# condition columns), with their values when there are few enough to list.
+describe_cell_metadata <- function(meta, max_columns = 80L, max_levels = 60L) {
+  columns <- head(names(meta), max_columns)
+  lapply(columns, function(name) {
+    values <- meta[[name]]
+    if (is.numeric(values) && !is.factor(values)) return(list(name = name, kind = "numeric"))
+    levels <- unique(as.character(values[!is.na(values)]))
+    numeric_like <- suppressWarnings(!anyNA(as.numeric(levels)))
+    levels <- if (numeric_like) levels[order(as.numeric(levels))] else sort(levels)
+    list(name = name, kind = "categorical", n_levels = length(levels),
+         levels = if (length(levels) <= max_levels) as.list(levels) else list())
+  })
+}
+
+# How well samples and conditions mix within clusters. A cluster made almost
+# entirely of one condition cannot be compared across conditions, which is the
+# usual sign that samples need integrating before per-cell-type comparisons.
+cluster_sample_mixing <- function(clusters, samples, conditions, dominated = 0.9) {
+  clusters <- as.character(clusters)
+  share_of_top <- function(values) {
+    per <- tapply(as.character(values), clusters, function(v) max(table(v)) / length(v))
+    as.numeric(per)
+  }
+  by_condition <- share_of_top(conditions)
+  by_sample <- share_of_top(samples)
+  list(
+    n_clusters = length(by_condition),
+    clusters_one_condition = sum(by_condition >= dominated),
+    clusters_one_sample = sum(by_sample >= dominated),
+    threshold = dominated
+  )
 }
 
 run_seurat_pipeline_core <- function(p, read_gene_expression, output_path,
@@ -218,21 +253,42 @@ run_seurat_pipeline_core <- function(p, read_gene_expression, output_path,
   obj <- RunPCA(obj, features = VariableFeatures(object = obj), npcs = npcs, seed.use = used_seed, verbose = FALSE)
   }
 
-  # ---- Cluster ----
+  # ---- Integrate samples ----
+  # Seurat v5 integration (satijalab.org/seurat/articles/seurat5_integration):
+  # split the counts by batch, then IntegrateLayers with CCA, RPCA or Harmony
+  # on the shared PCA. Clustering and UMAP then use the integrated reduction.
   graph_reduction <- "pca"
-  if (stage >= 4L && identical(effective$integrationMethod, "rpca")) {
-    if (!multi_sample || norm_method != "LogNormalize") stop("RPCA requires multiple samples and LogNormalize")
-    obj[["RNA"]] <- split(obj[["RNA"]], f = obj$sample_id)
+  integration <- effective$integrationMethod
+  batch_column <- c(sample = "sample_id", donor = "donor_code", batch = "batch")[[effective$integrationBatch]]
+  n_batches <- NA_integer_
+  if (stage >= 4L && integration != "none") {
+    if (!multi_sample) stop("Sample integration needs a multi-sample analysis.", call. = FALSE)
+    if (norm_method != "LogNormalize") stop("Sample integration runs on LogNormalize data; choose LogNormalize.", call. = FALSE)
+    batches <- as.character(obj[[batch_column, drop = TRUE]])
+    if (anyNA(batches) || any(!nzchar(batches))) {
+      stop(sprintf("Integrating by %s needs a %s for every sample in the sample sheet.", effective$integrationBatch, effective$integrationBatch), call. = FALSE)
+    }
+    n_batches <- length(unique(batches))
+    if (n_batches < 2L) stop(sprintf("Integrating by %s needs at least two different values.", effective$integrationBatch), call. = FALSE)
+    if (integration == "harmony" && !requireNamespace("harmony", quietly = TRUE)) {
+      stop("Harmony integration needs the harmony R package, which is not installed in this R runtime.", call. = FALSE)
+    }
+    integration_features <- VariableFeatures(obj)
+    obj[["RNA"]] <- split(obj[["RNA"]], f = batches)
+    graph_reduction <- paste0("integrated.", integration)
     obj <- IntegrateLayers(
-      object = obj, method = RPCAIntegration,
-      orig.reduction = "pca", new.reduction = "integrated.rpca",
-      dims = seq_len(npcs), verbose = FALSE
+      object = obj,
+      method = switch(integration, cca = CCAIntegration, rpca = RPCAIntegration, harmony = HarmonyIntegration),
+      orig.reduction = "pca", new.reduction = graph_reduction,
+      features = integration_features, dims = seq_len(npcs), verbose = FALSE
     )
     obj <- JoinLayers(obj)
-    graph_reduction <- "integrated.rpca"
+    invisible(gc())
   }
+
+  # ---- Cluster ----
   if(stage >= 4L) {
-  avail_dims <- ncol(Embeddings(obj, "pca"))
+  avail_dims <- ncol(Embeddings(obj, graph_reduction))
   cdims <- min(cluster_dims, avail_dims)
   obj <- FindNeighbors(obj, reduction = graph_reduction, dims = 1:cdims, verbose = FALSE)
   obj <- FindClusters(obj, resolution = cluster_res, random.seed = used_seed, verbose = FALSE)
@@ -240,7 +296,7 @@ run_seurat_pipeline_core <- function(p, read_gene_expression, output_path,
 
   # ---- UMAP ----
   if(stage >= 5L) {
-  avail_dims <- ncol(Embeddings(obj, "pca"))
+  avail_dims <- ncol(Embeddings(obj, graph_reduction))
   udims <- min(umap_dims, avail_dims)
   un <- min(umap_neighbors, ncol(obj) - 1, na.rm = TRUE)
   if (is.na(un) || un < 2) stop("Insufficient cells for UMAP.")
@@ -285,7 +341,7 @@ run_seurat_pipeline_core <- function(p, read_gene_expression, output_path,
         integer_counts = all(vapply(count_checks, function(x) x[["integer"]], logical(1))),
         doublets_assessed = FALSE,
         ambient_rna_assessed = FALSE,
-        batch_effects_assessed = FALSE
+        batch_effects_assessed = multi_sample && stage >= 4L
       )
     ),
     n_cells = ncol(obj),
@@ -299,11 +355,15 @@ run_seurat_pipeline_core <- function(p, read_gene_expression, output_path,
     n_clusters = length(cluster_counts),
     cluster_sizes = as.list(as.integer(cluster_counts)),
     reductions = as.list(names(obj@reductions)),
+    cell_metadata = describe_cell_metadata(obj[[]]),
     normalization_method = norm_method,
     resolution = cluster_res,
     used_seed = used_seed
   )
   if (multi_sample) {
+    summary_out$integration <- list(method = integration, batch = effective$integrationBatch,
+                                    n_batches = if (is.na(n_batches)) NULL else n_batches, reduction = graph_reduction)
+    if (stage >= 4L) summary_out$sample_mixing <- cluster_sample_mixing(obj$seurat_clusters, obj$sample_id, obj$condition)
     condition_counts <- table(condition_names)
     summary_out$n_samples <- length(dataset_inputs)
     summary_out$conditions <- as.list(names(condition_counts))

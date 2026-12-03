@@ -21,6 +21,30 @@ function sanitizeCount(value) {
   return n;
 }
 
+// Cell metadata columns of a saved analysis (names, kinds and, for columns
+// with few values, the values), so a study form can offer them as choices.
+const COLUMN_NAME = /^[A-Za-z][A-Za-z0-9._]{0,63}$/;
+// The label grammar of the method library (trustedMethods.js LABEL).
+const CELL_LEVEL = /^[A-Za-z0-9][A-Za-z0-9 ._+()/-]{0,79}$/;
+function sanitizeCellMetadata(value) {
+  if (!Array.isArray(value)) return [];
+  const out = [];
+  for (const column of value.slice(0, 80)) {
+    if (!column || typeof column !== 'object' || typeof column.name !== 'string' || !COLUMN_NAME.test(column.name)) continue;
+    if (column.kind === 'numeric') { out.push({ name: column.name, kind: 'numeric' }); continue; }
+    if (column.kind !== 'categorical') continue;
+    const levels = [];
+    for (const level of Array.isArray(column.levels) ? column.levels.slice(0, 60) : []) {
+      // A value is offered only as it is; one with other characters is left
+      // out rather than offered in a changed form that would match nothing.
+      if (typeof level === 'string' && CELL_LEVEL.test(level)) levels.push(level);
+    }
+    const nLevels = sanitizeCount(column.n_levels);
+    out.push({ name: column.name, kind: 'categorical', nLevels: nLevels ?? levels.length, levels });
+  }
+  return out;
+}
+
 function sanitizeNameList(value, maxItems = 64, maxLen = 64) {
   if (!Array.isArray(value)) return [];
   const out = [];
@@ -159,6 +183,25 @@ function sanitizePipelineSummary(body) {
 
   const reductions = sanitizeNameList(s.reductions);
   if (reductions.length) out.reductions = reductions;
+  const cellMetadata = sanitizeCellMetadata(s.cell_metadata);
+  if (cellMetadata.length) out.cellMetadata = cellMetadata;
+  const integration = s.integration && typeof s.integration === 'object' ? s.integration : null;
+  if (integration && ['none', 'cca', 'rpca', 'harmony'].includes(integration.method)) {
+    out.integration = { method: integration.method };
+    if (['sample', 'donor', 'batch'].includes(integration.batch)) out.integration.batch = integration.batch;
+    const nBatches = sanitizeCount(integration.n_batches);
+    if (nBatches !== null) out.integration.nBatches = nBatches;
+  }
+  const mixing = s.sample_mixing && typeof s.sample_mixing === 'object' ? s.sample_mixing : null;
+  if (mixing) {
+    const n = sanitizeCount(mixing.n_clusters);
+    const oneCondition = sanitizeCount(mixing.clusters_one_condition);
+    const oneSample = sanitizeCount(mixing.clusters_one_sample);
+    if (n !== null && oneCondition !== null && oneSample !== null && oneCondition <= n && oneSample <= n) {
+      out.clustersOneCondition = oneCondition;
+      out.clustersOneSample = oneSample;
+    }
+  }
   const assays = sanitizeNameList(s.assays);
   if (assays.length) out.assays = assays;
 
@@ -791,6 +834,7 @@ function sanitizeCellChatResultInfo(body) {
 }
 
 module.exports = {
+  sanitizeCellMetadata,
   sanitizeRuntimeField,
   sanitizeCount,
   sanitizeNameList,

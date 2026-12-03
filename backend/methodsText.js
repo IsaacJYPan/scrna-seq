@@ -15,9 +15,16 @@ const { validateCellChatInferenceParams } = require('./cellChatInference');
 
 const METHODS_TEXT_VERSION = 1;
 
+const INTEGRATIONS = Object.freeze({
+  cca: 'canonical correlation analysis (CCAIntegration)',
+  rpca: 'reciprocal PCA (RPCAIntegration)',
+  harmony: 'Harmony (HarmonyIntegration)',
+});
+
 const REFERENCES = Object.freeze({
   seurat: 'Hao Y, et al. Dictionary learning for integrative, multimodal and scalable single-cell analysis. Nat Biotechnol. 2024;42:293-304. doi:10.1038/s41587-023-01767-y',
   sctransform: 'Hafemeister C, Satija R. Normalization and variance stabilization of single-cell RNA-seq data using regularized negative binomial regression. Genome Biol. 2019;20:296. doi:10.1186/s13059-019-1874-1',
+  harmony: 'Korsunsky I, et al. Fast, sensitive and accurate integration of single-cell data with Harmony. Nat Methods. 2019;16:1289-1296. doi:10.1038/s41592-019-0619-0',
   umap: 'McInnes L, Healy J, Melville J. UMAP: Uniform Manifold Approximation and Projection for dimension reduction. arXiv:1802.03426. 2018.',
   clusterProfiler: 'Wu T, et al. clusterProfiler 4.0: a universal enrichment tool for interpreting omics data. Innovation. 2021;2:100141. doi:10.1016/j.xinn.2021.100141',
   fgsea: 'Korotkevich G, et al. Fast gene set enrichment analysis. bioRxiv. 2016. doi:10.1101/060012',
@@ -108,9 +115,12 @@ function describeSeuratPipeline(job, cite) {
     sentences.push(`Principal component analysis computed ${formatNumber(p.pcaDims)} components from the variable genes.`);
   }
   if (reaches(p.stopAfter, 'cluster')) {
-    const integrated = multi && p.integrationMethod === 'rpca';
+    const method = multi ? INTEGRATIONS[p.integrationMethod] : null;
+    const integrated = Boolean(method);
     if (integrated) {
-      sentences.push('Samples were integrated with reciprocal PCA (Seurat IntegrateLayers, RPCAIntegration), and the integrated reduction was used for the neighbour graph and UMAP.');
+      if (p.integrationMethod === 'harmony') cite('harmony');
+      const by = { sample: 'sample', donor: 'donor', batch: 'batch' }[p.integrationBatch] || 'sample';
+      sentences.push(`Data were split by ${by} and integrated with ${method} (Seurat IntegrateLayers) on the principal components, and the integrated reduction was used for the neighbour graph and UMAP.`);
     }
     sentences.push(`A shared nearest-neighbour graph was built on ${ordinalDims(p.clusterDims)}${integrated ? ' of the integrated reduction' : ''}, and clusters were identified with Seurat's FindClusters (Louvain algorithm) at resolution ${formatNumber(p.clusterResolution)}.`);
   }

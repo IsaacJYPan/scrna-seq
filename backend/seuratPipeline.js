@@ -17,7 +17,9 @@ const SEURAT_PIPELINE_PARAM_SPEC = Object.freeze({
   maxFeaturesFilter: { type: 'int', min: 1, max: 1000000, default: 2500 },
   maxPercentMt:      { type: 'number', min: 0, max: 100, default: 5 },
   minCountsFilter:   { type: 'int', min: 0, max: 10000000, default: 0 },
-  integrationMethod: { type: 'enum', values: ['none','rpca'], default: 'none' },
+  // Multi-sample only: Seurat v5 IntegrateLayers across the chosen grouping.
+  integrationMethod: { type: 'enum', values: ['none','cca','rpca','harmony'], default: 'none' },
+  integrationBatch:  { type: 'enum', values: ['sample','donor','batch'], default: 'sample' },
   normalizationMethod: { type: 'enum', values: ['LogNormalize', 'SCTransform'], default: 'LogNormalize' },
   scaleFactor:       { type: 'int', min: 1, max: 10000000, default: 10000 },
   variableFeatures:  { type: 'int', min: 50, max: 10000, default: 2000 },

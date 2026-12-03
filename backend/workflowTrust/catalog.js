@@ -192,7 +192,7 @@ const DEFINITIONS = [
     // study; it names exactly the study's pinned datasets.
     key: 'seurat-multisample',
     version: '1',
-    title: 'Seurat multi-sample QC, normalization and clustering (10x HDF5 + sample sheet)',
+    title: 'Seurat multi-sample QC, normalization, integration and clustering (10x HDF5 + sample sheet)',
     jobType: 'seurat.multisample.v1',
     handlerFiles: [
       'backend/multiSampleSeuratPipeline.js',
@@ -204,9 +204,12 @@ const DEFINITIONS = [
     readableSource: 'r-backend/lib/seuratPipelineCore.R',
     inputs: [{ name: 'datasets', fileTypes: ['tenx_h5'], multiple: true }],
     outputs: [{ name: 'result', kind: 'analysis_object', objectType: 'seurat' }],
+    // Integration (CCA, RPCA or Harmony via Seurat IntegrateLayers) is a
+    // tunable choice; what it integrates across (sample, donor, batch) is part
+    // of the study design a person fixes.
     parameterSchema: {
       samples: { type: 'sampleSheet', role: 'design', label: 'Sample sheet' },
-      ...SEURAT_PIPELINE_PARAM_SPEC
+      ...withDesignRoles(SEURAT_PIPELINE_PARAM_SPEC, ['integrationBatch'])
     },
     resources: { cpus: 1, memoryMiB: 16384, maxWallSeconds: 7200 },
     validation: ['job.completed', 'result.analysis_object.present'],
@@ -214,7 +217,12 @@ const DEFINITIONS = [
       const { params: resolved, samples } = validateMultiSampleSeuratParams(params);
       return { samples, ...resolved };
     },
-    selectableMetrics: PIPELINE_METRICS
+    selectableMetrics: [
+      ...PIPELINE_METRICS,
+      // Clusters at least 90% one condition cannot be compared across
+      // conditions; integration should bring this down.
+      { key: 'clustersOneCondition', label: 'clusters made of one condition', kind: 'quality' }
+    ]
   },
   {
     // Classic 10x Visium (Space Ranger bundle). Same parameter contract and

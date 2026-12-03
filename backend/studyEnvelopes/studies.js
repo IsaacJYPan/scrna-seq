@@ -60,6 +60,14 @@ const RELEASE_JOIN = `LEFT JOIN workflow_releases wr ON wr.id = se.release_id
   ) cur ON true`;
 const RELEASE_STATE = `wr.release_key, cur.release_id AS current_release_id, (cur.release_id IS NOT NULL) AS release_runnable`;
 
+// The cell metadata columns recorded for a saved analysis: by the built-in
+// pipelines in their summary, by library methods next to it.
+function cellMetadataOf(metadataJson) {
+  const metadata = parseMetadata(metadataJson) || {};
+  const columns = metadata.cellMetadata || metadata.summary?.cellMetadata;
+  return Array.isArray(columns) ? columns : [];
+}
+
 function publicStudy(row, trials = null) {
   return {
     id: row.id,
@@ -496,7 +504,7 @@ function createStudyService({ db, withTransaction, approvals }) {
   // from the live session on top of one.
   async function ownResults(actor, projectId) {
     const { rows } = await db.query(
-      `SELECT DISTINCT ON (ao.id) ao.id, ao.display_name, ao.created_at, j.job_type, j.parameters_json,
+      `SELECT DISTINCT ON (ao.id) ao.id, ao.display_name, ao.created_at, ao.metadata_json, j.job_type, j.parameters_json,
               d.original_filename
          FROM analysis_objects ao
          JOIN jobs j ON j.result_analysis_object_id = ao.id AND j.project_id = ao.project_id AND j.status = 'completed'
@@ -524,6 +532,7 @@ function createStudyService({ db, withTransaction, approvals }) {
         savedVersion: saved,
         stopAfter: parameters.stopAfter || 'umap',
         resolution: Number.isFinite(parameters.clusterResolution) ? parameters.clusterResolution : null,
+        cellMetadata: cellMetadataOf(row.metadata_json),
         createdAt: row.created_at,
       });
     }
@@ -572,9 +581,22 @@ function createStudyService({ db, withTransaction, approvals }) {
     requireHuman(actor);
     await db.requireProjectRole(actor.userId, projectId, READ_ROLES);
     const { rows } = await db.query(
-      `SELECT se.*, ${RELEASE_STATE} FROM study_envelopes se ${RELEASE_JOIN}
+      `SELECT se.*, ${RELEASE_STATE},
+              (SELECT ao.metadata_json FROM agent_runs ar JOIN jobs j ON j.id = ar.job_id
+                 JOIN analysis_objects ao ON ao.id = j.result_analysis_object_id
+                WHERE ar.id = se.accepted_run_id) AS accepted_object_metadata
+         FROM study_envelopes se ${RELEASE_JOIN}
         WHERE se.project_id = $1 ORDER BY se.created_at DESC, se.id DESC LIMIT 100`, [String(projectId)]);
-    return { schema: 'cairn.studies.v1', studies: rows.map((row) => publicStudy(row)), ownResults: await ownResults(actor, projectId) };
+    // A study's accepted result can feed a follow-on study; its columns are
+    // what that study's column settings may name.
+    return {
+      schema: 'cairn.studies.v1',
+      studies: rows.map((row) => ({
+        ...publicStudy(row),
+        ...(row.accepted_object_metadata ? { acceptedCellMetadata: cellMetadataOf(row.accepted_object_metadata) } : {}),
+      })),
+      ownResults: await ownResults(actor, projectId),
+    };
   }
 
   async function getForHuman(actor, projectId, studyId) {

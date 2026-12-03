@@ -2633,6 +2633,15 @@ async function createResultCheckpoint(job, input = {}) {
   }
 }
 
+// A trusted method saves the analysis it produces next to its other outputs,
+// in its own job's artifacts folder, and registers it as a checkpoint so a
+// later method can build on it (cluster names, then DE per cell type).
+function isOwnJobArtifactKey(artifact, projectId) {
+  const parsed = storage.parseProjectStorageKey(artifact.storageUri);
+  return !!parsed && parsed.kind === 'artifacts' && parsed.projectId === String(projectId)
+    && !!artifact.jobId && parsed.resourceId === String(artifact.jobId);
+}
+
 function rowToJobArtifact(row) {
   if (!row) return null;
   return {
@@ -2936,10 +2945,8 @@ async function resolveCheckpointArtifact(analysisObjectId, projectId) {
     throw codedError('INVALID_STORAGE_KEY', 'Checkpoint storage key is missing or unsafe.');
   }
   if (String(artifact.storageUri).startsWith('projects/')
-      && !storage.isProjectStorageKey(artifact.storageUri, {
-        projectId,
-        kind: 'checkpoints',
-      })) {
+      && !storage.isProjectStorageKey(artifact.storageUri, { projectId, kind: 'checkpoints' })
+      && !isOwnJobArtifactKey(artifact, projectId)) {
     throw codedError('INVALID_STORAGE_KEY', 'Checkpoint storage key is outside the project scope.');
   }
   const checksum = normalizeChecksumSha256(artifact.checksumSha256);

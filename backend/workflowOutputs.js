@@ -4,6 +4,12 @@ const MAX_JSON_BYTES = 5 * 1024 * 1024;
 const { validateResultSemantics } = require('../shared/resultSemantics.mjs');
 const plain = value => value && typeof value === 'object' && !Array.isArray(value);
 const scalar = value => value === null || typeof value === 'boolean' || (typeof value === 'number' && Number.isFinite(value)) || (typeof value === 'string' && value.length <= 2000);
+function cellMetadataShape(columns) {
+  return Array.isArray(columns) && columns.length <= 80 && columns.every((column) => plain(column)
+    && Object.keys(column).every((key) => ['name', 'kind', 'n_levels', 'levels'].includes(key))
+    && typeof column.name === 'string' && column.name.length <= 100 && ['numeric', 'categorical'].includes(column.kind)
+    && (column.levels === undefined || (Array.isArray(column.levels) && column.levels.length <= 60 && column.levels.every((level) => typeof level === 'string' && level.length <= 200))));
+}
 function invalid() { throw new Error('Workflow output does not match its declared type or size limit.'); }
 
 async function validateWorkflowOutput(provider, key, descriptor) {
@@ -23,8 +29,12 @@ async function validateWorkflowOutput(provider, key, descriptor) {
     if (descriptor.sizeBytes > MAX_JSON_BYTES) invalid();
     const value = JSON.parse(await file.handle.readFile({ encoding: 'utf8' }));
     if (descriptor.type === 'metrics') {
-      if (!plain(value) || Object.keys(value).length > 40 || Object.entries(value).some(([key, item]) => key.length > 100 || !scalar(item))) invalid();
-      if (Object.hasOwn(descriptor, 'semantics')) validateResultSemantics(descriptor.semantics, descriptor.type, Object.keys(value));
+      // cell_metadata is added by the method wrapper (workflowRuntime.js): the
+      // saved analysis's column names and, for few-valued columns, their values.
+      const { cell_metadata: columns, ...rest } = value || {};
+      if (!plain(value) || Object.keys(rest).length > 40 || Object.entries(rest).some(([key, item]) => key.length > 100 || !scalar(item))) invalid();
+      if (columns !== undefined && !cellMetadataShape(columns)) invalid();
+      if (Object.hasOwn(descriptor, 'semantics')) validateResultSemantics(descriptor.semantics, descriptor.type, Object.keys(rest));
     } else if (descriptor.type === 'table') {
       if (!Array.isArray(value) || value.length > 50000) invalid();
       const columns = value.length ? Object.keys(value[0] || {}) : [];

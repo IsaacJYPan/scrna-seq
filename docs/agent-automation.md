@@ -222,6 +222,29 @@ list says so, and accepting it requires `acknowledgeCoverage: true` and a
 `note` giving the reason (`COVERAGE_ACKNOWLEDGEMENT_REQUIRED` otherwise); the
 note is recorded with the decision as `Accepted with low coverage (...)`.
 
+**Sample integration.** The multi-sample Seurat release integrates samples
+with Seurat v5 `IntegrateLayers`: `integrationMethod` is `none`, `cca`, `rpca`
+or `harmony` (a tunable choice a study may let the agent vary), and
+`integrationBatch` (`sample`, `donor` or `batch` from the sample sheet) is a
+design setting a person fixes. Clustering and UMAP use the integrated
+reduction; integration needs LogNormalize, and Harmony needs the `harmony`
+package in the R runtime (the run fails with that message otherwise). Every
+multi-sample clustering reports `clustersOneCondition` and
+`clustersOneSample`: clusters at least 90% one condition or one sample. A
+study may recommend the trial with the fewest one-condition clusters. Without
+integration, cell types often split by condition (on the Kang IFN-beta PBMC
+data, 14 of 18 clusters were one condition; with CCA, 0 of 15), and a
+per-cell-type condition comparison then has almost nothing to test.
+
+**Columns of a result.** Saved analyses record their cell metadata columns
+(`cellMetadata`: names, numeric or categorical, and the values of columns with
+at most 60), from the built-in pipelines and from library methods that save an
+analysis. The study form offers them for column settings (cell type, sample,
+condition, cluster columns), the values of the chosen condition or cluster
+column for settings such as `reference` and `test`, and one box per cluster
+for a `Name clusters` mapping. Results saved before this have no recorded
+columns, and the form falls back to typed names.
+
 **Earlier agents of the same sponsor.** Revoking an agent and delegating again
 creates a new agent identity. So that the new agent can carry on, it can read
 (not change) the runs and notebook notes every agent of the same sponsor made in

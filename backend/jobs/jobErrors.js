@@ -41,6 +41,10 @@ const SAFE_HANDLER_DOMAIN_MESSAGES = Object.freeze({
     'The maximum mitochondrial percentage filter needs mitochondrial genes (MT- prefix), and none were found. Set it to 100 or turn off QC filtering, then run again.',
   SEURAT_TOO_FEW_CELLS:
     'Too few cells or genes remained to compute the reduction (PCA/UMAP). Loosen the filters or use a larger dataset, then run again.',
+  SEURAT_INTEGRATION_PACKAGE_MISSING:
+    'Harmony integration needs the harmony R package, which this analysis runtime does not have. Choose Seurat CCA or RPCA, or ask an operator to add harmony.',
+  SEURAT_INTEGRATION_DESIGN_INVALID:
+    'Sample integration needs a multi-sample LogNormalize analysis whose sample sheet gives every sample a value, with at least two different values, in the column it integrates by. Check the sample sheet or choose another column, then run again.',
   R_PACKAGE_UNAVAILABLE:
     'A package this analysis needs is not installed in the analysis runtime. Ask an operator to update the runtime image; retrying will fail the same way.',
   FEATURES_NOT_FOUND:
