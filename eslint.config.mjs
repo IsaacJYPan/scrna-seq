@@ -120,9 +120,9 @@ export default [
     rules: { ...js.configs.recommended.rules }
   },
 
-  // The desktop connection screen is a local browser page loaded by Electron.
+  // The desktop connection and This computer screens are local pages loaded by Electron.
   {
-    files: ['desktop/setup.js'],
+    files: ['desktop/setup.js', 'desktop/computer.js'],
     languageOptions: {
       globals: { ...globals.browser }
     }

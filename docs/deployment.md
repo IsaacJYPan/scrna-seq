@@ -809,7 +809,11 @@ labels the artifact `unsigned`, and shows a warning. Unsigned installers are for
 testing; Windows warns users who run them.
 
 The installed application is a sandboxed Electron client for the same HTTPS
-deployment; it does not bundle or start Postgres, R, or Docker. Operators can
+deployment; it does not bundle or start Postgres, R, or Docker. It does carry
+the compute runner and the R service files (under `resources/runner` and
+`resources/r-backend`), so **This computer…** in its menu can run a user's
+analyses with the R installed on their computer; see
+[compute-runners.md](compute-runners.md#with-the-desktop-app-windows). Operators can
 embed the first server URL with `CAIRN_DESKTOP_URL` at build time, or users
 can enter it on the setup screen. The client checks the bounded public
 `/api/service/compatibility` descriptor through the selected connection before
@@ -819,7 +823,7 @@ this endpoint require an update. Automatic in-app updating is
 not configured; distribute each update as a new signed installer and keep the
 application version current before certification.
 
-Use **Execution Targets** in the desktop menu, or **Change server** in the
+Use **Change server…** in the desktop menu, or **Change server** in the
 workspace, to save named local and HTTPS servers. Each server has separate
 cookies and browser storage, including local servers on different ports.
 Returning to a server preserves its own session. The workspace displays the

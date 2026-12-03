@@ -1,0 +1,24 @@
+body { padding: 24px; }
+.computer-card { width: min(100%, 520px); padding: 28px; }
+.computer-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; }
+.computer-head h1 { font-size: 24px; }
+.subtle { margin: 6px 0 0; color: #555c66; font-size: 14px; }
+.badge { flex-shrink: 0; padding: 4px 10px; border-radius: 999px; font-size: 13px; font-weight: 600; background: #eceef2; color: #3d434b; }
+.badge.ok { background: #e3f4ea; color: #17633b; }
+.badge.busy { background: #eef3fc; color: #1d5fd1; }
+.badge.warn { background: #fdf1e1; color: #8a4b08; }
+.computer-message { margin: 22px 0 0; line-height: 1.5; }
+.progress { display: flex; align-items: center; gap: 10px; margin: 14px 0 0; color: #555c66; font-size: 14px; }
+.spinner { width: 16px; height: 16px; border: 2px solid #c9d5ee; border-top-color: #1d5fd1; border-radius: 50%; animation: spin .9s linear infinite; }
+@keyframes spin { to { transform: rotate(360deg); } }
+.pair-code { margin: 14px 0 0; color: #555c66; font-size: 14px; }
+.pair-code strong { color: #16191d; letter-spacing: .08em; }
+.missing { margin-top: 12px; font-size: 14px; }
+.missing summary { width: fit-content; cursor: pointer; color: #3d434b; }
+.missing p { margin: 8px 0 0; color: #555c66; line-height: 1.5; }
+.actions { margin-top: 14px; }
+.computer-foot { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 8px; margin-top: 26px; border-top: 1px solid #dfe2e6; padding-top: 6px; font-size: 14px; }
+.computer-foot .checkbox-label { font-weight: 400; margin-top: 10px; }
+button.link { min-height: 0; margin: 10px 0 0; padding: 0; background: none; color: #1d5fd1; font-weight: 400; text-decoration: underline; }
+button.link:hover { background: none; color: #174fae; }
+[hidden] { display: none !important; }

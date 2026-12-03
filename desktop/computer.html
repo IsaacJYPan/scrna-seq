@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self'; script-src 'self'; connect-src 'none'; base-uri 'none'; form-action 'none'" />
+    <title>This computer</title>
+    <link rel="stylesheet" href="setup.css" />
+    <link rel="stylesheet" href="computer.css" />
+    <script src="computer.js" defer></script>
+  </head>
+  <body>
+    <main class="setup-card computer-card">
+      <div class="computer-head">
+        <div>
+          <h1>This computer</h1>
+          <p id="computer-name" class="subtle"></p>
+        </div>
+        <span id="badge" class="badge" role="status"></span>
+      </div>
+      <p id="message" class="computer-message"></p>
+      <p id="progress" class="progress" hidden><span class="spinner" aria-hidden="true"></span><span id="progress-text"></span></p>
+      <p id="pair-code" class="pair-code" hidden></p>
+      <details id="missing" class="missing" hidden>
+        <summary>Which packages</summary>
+        <p id="missing-list"></p>
+      </details>
+      <div id="actions" class="actions"></div>
+      <div class="computer-foot">
+        <label class="checkbox-label"><input id="open-at-login" type="checkbox" /> Start when I sign in to this computer</label>
+        <button id="show-log" type="button" class="link">Show log</button>
+      </div>
+    </main>
+  </body>
+</html>

@@ -2,13 +2,14 @@
 
 const { name: APP_NAME } = require('../shared/brand.json');
 
-const { app, BrowserWindow, Menu, dialog, ipcMain, shell, session } = require('electron');
+const { app, BrowserWindow, Menu, Notification, Tray, dialog, ipcMain, nativeImage, shell, session } = require('electron');
 const fs = require('node:fs/promises');
 const path = require('node:path');
 const { pathToFileURL } = require('node:url');
 const { createSshConnectionManager } = require('./sshConnection.cjs');
 const { createSshTunnel, createHttpsConnectProxy, disposeOwnedTunnels } = require('./sshTunnel.cjs');
 const { unlockNativeIdentity } = require('./sshCredentials.cjs');
+const { installComputer } = require('./computerShell.cjs');
 const packageMetadata = require('../package.json');
 const { isAllowedNavigation, normalizeServerUrl, verifyServiceCompatibility,
   normalizeTargetProfile, normalizeTargetSettings, profileForServerUrl,
@@ -27,12 +28,22 @@ let settingsWarning = null;
 let changingTarget = false;
 let starting = true;
 let sshManager = null;
+let computer = null;
+// Started from the sign-in item: run analyses from the tray without a window.
+const startHidden = process.argv.includes('--hidden');
 const selectedIdentities = new Set();
 const sshVerificationVersions = new Map();
 const windowTargets = new Map();
 const pendingConnections = new Map();
 const userDataOverride = app.commandLine.getSwitchValue('user-data-dir');
 if (userDataOverride) app.setPath('userData', path.resolve(userDataOverride));
+// One copy per profile: a second launch (the Start menu shortcut while the app
+// sits in the tray) shows the running window instead of starting a second
+// runner on the same files.
+let openApp = null;
+const primaryInstance = app.requestSingleInstanceLock();
+if (!primaryInstance) app.quit();
+else app.on('second-instance', () => openApp?.());
 
 // Plotly needs a usable WebGL renderer for large and three-dimensional views.
 app.commandLine.appendSwitch('enable-webgl');
@@ -257,6 +268,7 @@ async function connectProfile(profile, nextSettings = settings, scope = 'startup
       for (const entry of windowTargets.values()) if (entry.runtime === runtime) entry.profile = profile;
       publishTargetStatus(runtime); mainWindow?.show(); mainWindow?.focus();
       if (setupWindow && setupWindow !== mainWindow) setupWindow.destroy();
+      computer?.setServer(profile.kind === 'ssh' ? null : profile.endpoint);
       return targetSummary(profile, 'connected', runtime);
     }
     candidate = createWindow({ profile, runtime });
@@ -275,7 +287,10 @@ async function connectProfile(profile, nextSettings = settings, scope = 'startup
   connectedProfile = profile;
   connectedRuntime = runtime;
   setupWindow = null;
-  candidate.show();
+  computer?.keepRunningOnClose(candidate);
+  // Analyses run here only when this computer can reach the server directly.
+  computer?.setServer(profile.kind === 'ssh' ? null : profile.endpoint);
+  if (!(startHidden && starting && computer?.hasTray())) candidate.show();
   if (previousSetup && previousSetup !== candidate && !previousSetup.isDestroyed()) previousSetup.destroy();
   if (previousMain && previousMain !== previousSetup && previousMain !== candidate && !previousMain.isDestroyed()) previousMain.destroy();
   return targetSummary(profile, 'connected', runtime);
@@ -292,7 +307,8 @@ async function openServer(value) {
 function installMenu() {
   Menu.setApplicationMenu(Menu.buildFromTemplate([
     { label: APP_NAME, submenu: [
-      { label: 'Execution Targets…', click: () => showSetup() },
+      { label: 'This computer…', click: () => computer?.showComputer() },
+      { label: 'Change server…', click: () => showSetup() },
       { type: 'separator' }, { role: 'quit' },
     ] },
     { role: 'editMenu' }, { role: 'viewMenu' }, { role: 'windowMenu' },
@@ -305,9 +321,19 @@ function installMenu() {
 }
 
 app.whenReady().then(async () => {
+  if (!primaryInstance) return;
   app.setAppUserModelId('org.cairn.workbench');
   await readTargetSettings();
   sshManager = createSshConnectionManager({ knownHostsFile: path.join(app.getPath('userData'), 'ssh_known_hosts') });
+  openApp = () => {
+    if (mainWindow && !mainWindow.isDestroyed()) {
+      if (mainWindow.isMinimized()) mainWindow.restore();
+      mainWindow.show(); mainWindow.focus();
+    } else if (connectedProfile) openProfile(connectedProfile.id).catch(() => showSetup());
+    else showSetup();
+  };
+  computer = installComputer({ app, BrowserWindow, Tray, Menu, ipcMain, shell, nativeImage, Notification,
+    getMainWindow: () => (mainWindow && mainWindow !== setupWindow ? mainWindow : null), openApp });
   ipcMain.handle('desktop:get-server-url', event => {
     const entry = assertTrustedFrame(event);
     return entry.profile?.endpoint || serverUrl;
@@ -426,6 +452,8 @@ app.whenReady().then(async () => {
 
 app.on('window-all-closed', () => { if (process.platform !== 'darwin' && !starting && !changingTarget) app.quit(); });
 app.on('before-quit', () => {
+  app.isQuitting = true;
+  computer?.dispose();
   for (const controller of pendingConnections.values()) controller.abort();
   disposeOwnedTunnels();
   void disposeRuntime(connectedRuntime); sshManager?.dispose();

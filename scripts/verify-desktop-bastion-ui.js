@@ -176,7 +176,7 @@ async function runDesktopBastionAcceptance({ artifactDirectory } = {}) {
     application = await electron.launch({ args: [launcher, `--user-data-dir=${userData}`],
       env: { ...process.env, CAIRN_DESKTOP_URL: '' }, timeout: 60000 });
     const page = await application.firstWindow();
-    await page.getByRole('heading', { name: 'Choose your research server', exact: true }).waitFor();
+    await page.getByRole('heading', { name: 'Connect to your server', exact: true }).waitFor();
     assert(await page.locator('#ssh-host').inputValue() === aliases[2], 'The native alias did not restore.');
     assert(await page.locator('#ssh-port').inputValue() === '' && await page.locator('#ssh-user').inputValue() === '',
       'The profile overrode native alias account or port selection.');

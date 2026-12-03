@@ -1,0 +1,33 @@
+import React from 'react';
+import { afterEach, expect, it, vi } from 'vitest';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import ComputeRunners from './ComputeRunners';
+
+const json = (data, status = 200) => ({ ok: status < 400, status, json: async () => data });
+
+afterEach(() => { vi.unstubAllGlobals(); window.history.replaceState(null, '', '/'); });
+
+it('keeps the command-line steps folded away and points to the desktop app', async () => {
+  vi.stubGlobal('fetch', vi.fn(async () => json({ runners: [], computeMode: 'hybrid' })));
+  render(<ComputeRunners isActive />);
+  expect(await screen.findByText('Connect a computer')).toBeInTheDocument();
+  expect(screen.getByText(/Open the desktop app on that computer/)).toBeInTheDocument();
+  expect(screen.getByText('Use the command-line runner instead').closest('details')).not.toHaveAttribute('open');
+});
+
+it('asks to approve a code the desktop app opened, and makes that computer the default', async () => {
+  window.history.replaceState(null, '', '/?pair=ABCD-1234');
+  const calls = [];
+  vi.stubGlobal('fetch', vi.fn(async (url, options = {}) => {
+    calls.push([String(url), options.method || 'GET']);
+    if (String(url).endsWith('/api/runners/pair')) return json({ runner: { id: 'runner_x', name: 'laptop', isDefault: false } }, 201);
+    if (String(url).endsWith('/api/runners/default')) return json({ defaultRunnerId: 'runner_x' });
+    return json({ runners: [], computeMode: 'hybrid' });
+  }));
+  render(<ComputeRunners isActive />);
+  expect(await screen.findByText('Approve this computer')).toBeInTheDocument();
+  expect(screen.getByLabelText('Code')).toHaveValue('ABCD-1234');
+  fireEvent.click(screen.getByRole('button', { name: 'Connect' }));
+  await waitFor(() => expect(screen.getByText(/Connected "laptop"/)).toBeInTheDocument());
+  expect(calls).toContainEqual([expect.stringContaining('/api/runners/default'), 'PUT']);
+});

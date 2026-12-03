@@ -19,12 +19,19 @@ module.exports = {
   files: [
     'dist/**/*',
     'desktop/**/*',
+    '!desktop/**/*.test.js',
     'shared/brand.json',
     'package.json',
   ],
+  // The runner and the R service run outside the app archive, as files Rscript
+  // and Electron's Node can read directly.
+  extraResources: [
+    { from: 'runner/cairn-runner.cjs', to: 'runner/cairn-runner.cjs' },
+    { from: 'r-backend', to: 'r-backend', filter: ['**/*', '!tests/**', '!Dockerfile*', '!.*'] },
+  ],
   win: {
     target: [{ target: 'nsis', arch: ['x64'] }],
-    icon: 'build/icon.svg',
+    icon: 'build/icon.ico',
     requestedExecutionLevel: 'asInvoker',
     verifyUpdateCodeSignature: true,
     ...(publisherName ? { publisherName: [publisherName] } : {}),

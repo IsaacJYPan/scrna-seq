@@ -36,6 +36,27 @@ Browser ──HTTPS──> App server (auth, projects, metadata, job queue)
 
 ## Connecting a computer
 
+### With the desktop app (Windows)
+
+The desktop app has the runner built in; it needs only R (4.3 or later).
+
+1. Install the app, enter your server's address and sign in.
+2. Choose **This computer…** from the app menu. The window checks R and lists
+   any missing R packages; **Install packages** installs them (5 to 20
+   minutes). If R is missing, **Download R** opens the R download page.
+3. Click **Connect this computer**. The app opens **Compute** with the code
+   filled in; click **Connect**. The computer becomes the default for new
+   analyses and shows **Online** a few seconds later.
+
+While the runner is online, closing the main window keeps the app in the
+notification area so queued analyses keep running; quit from the tray icon.
+**Start when I sign in to this computer** starts the app hidden at sign-in.
+**Pause** stops the runner until **Resume**. The runner's log is kept in the
+app's data folder (**Show log**). Opening the app a second time brings back
+the running window; it never starts a second runner.
+
+### With the command-line runner
+
 1. On the computer that will run analyses, with Node.js 20+, R and the Seurat
    packages installed, download the runner from the **Compute** page
    (`/api/runners/download`, a `cairn-runner.tar.gz` holding the runner
@@ -167,5 +188,9 @@ seconds rather than waiting out open connections.
 - Large uploads still pass through the app server's storage before they reach
   the runner. Direct runner-side import is planned.
 - Legacy server-folder ("vault") inputs are not copied to runners.
-- The runner is a Node.js script; a packaged desktop app with its own R, signed
-  installers and auto-update are planned.
+- Saved versions (checkpoints) stay on the computer that wrote them. A job that
+  reads one is refused, with a message naming that computer, when another
+  computer is the default; choose it on the Compute page to continue. Moving
+  checkpoints between computers is not supported yet.
+- The desktop app uses the R installed on the computer; it does not ship its
+  own R. Auto-update is not configured.

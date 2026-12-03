@@ -25,6 +25,7 @@ const advancedSsh = document.querySelector('#ssh-advanced');
 
 form.addEventListener('invalid', event => {
   if (event.target.closest('#ssh-advanced')) advancedSsh.open = true;
+  if (event.target.closest('#more-options')) document.querySelector('#more-options').open = true;
 }, true);
 
 function updateConnectionFields() {
@@ -48,7 +49,7 @@ function updateConnectionFields() {
   document.querySelector('#choose-identity').disabled = locked;
   document.querySelector('#clear-identity').disabled = locked;
   connectButton.disabled = locked;
-  connectButton.textContent = ssh ? 'Verify SSH access' : 'Save and connect';
+  connectButton.textContent = ssh ? 'Verify SSH access' : 'Connect';
   document.querySelector('#unlock-identity').disabled = locked || !identityInput.value;
   cancelSsh.hidden = !ssh || (!busy && !sshChallenge);
   endpointInput.placeholder = kindInput.value === 'local' ? 'http://localhost:3000' : 'https://analysis.example.org';
@@ -59,6 +60,8 @@ function selectProfile(id) {
   editedId = profile?.id || null;
   nameInput.value = profile?.name || '';
   kindInput.value = profile?.kind || 'https';
+  // Opened when the saved server uses anything but the defaults.
+  document.querySelector('#more-options').open = Boolean(profile && profile.kind !== 'https');
   endpointInput.value = profile?.endpoint || '';
   const ssh = profile?.ssh || {};
   document.querySelector('#ssh-host').value = ssh.host || '';
@@ -79,7 +82,7 @@ async function refreshProfiles(selectedId) {
   profiles = state.profiles;
   picker.replaceChildren();
   const empty = document.createElement('option');
-  empty.value = ''; empty.textContent = 'New target'; picker.append(empty);
+  empty.value = ''; empty.textContent = 'New server'; picker.append(empty);
   for (const profile of profiles) {
     const option = document.createElement('option');
     option.value = profile.id;
@@ -87,14 +90,18 @@ async function refreshProfiles(selectedId) {
     picker.append(option);
   }
   picker.value = selectedId === undefined ? state.selectedProfileId || '' : selectedId || '';
+  // With nothing saved yet there is nothing to choose between.
+  document.querySelector('#profile-picker').hidden = profiles.length === 0;
   selectProfile(picker.value);
   const target = state.currentTarget;
   disconnectButton.hidden = target?.kind !== 'ssh' || target.status !== 'connected';
-  document.querySelector('#current-target').textContent = target?.status === 'connected'
-    ? 'Connected project service: ' + target.name + ' · ' + target.endpoint
+  const currentTarget = document.querySelector('#current-target');
+  currentTarget.textContent = target?.status === 'connected'
+    ? 'Connected to ' + target.name
     : target?.status === 'configuration_only'
       ? target.name + ': SSH configuration saved. No managed SSH connection is active.'
-      : target?.sshTunnel ? target.name + ': SSH tunnel disconnected. ' + (target.sshTunnel.message || 'Reconnect to continue.') : 'No service connected.';
+      : target?.sshTunnel ? target.name + ': SSH tunnel disconnected. ' + (target.sshTunnel.message || 'Reconnect to continue.') : '';
+  currentTarget.hidden = !currentTarget.textContent;
   const sshStatus = state.sshStatuses?.[picker.value];
   if (sshStatus?.state === 'authenticated') {
     savedStatus.textContent = target?.id === picker.value && target.status === 'connected'
@@ -105,8 +112,14 @@ async function refreshProfiles(selectedId) {
   if (state.warning) { error.textContent = state.warning; error.hidden = false; }
 }
 
+// A server without a chosen name is called by its host.
+function defaultName() {
+  if (kindInput.value === 'ssh') return document.querySelector('#ssh-host').value.trim() || 'SSH server';
+  try { return new URL(endpointInput.value.trim()).host || 'My server'; } catch { return 'My server'; }
+}
+
 function draftProfile() {
-  const profile = { ...(editedId ? { id: editedId } : {}), name: nameInput.value, kind: kindInput.value };
+  const profile = { ...(editedId ? { id: editedId } : {}), name: nameInput.value.trim() || defaultName(), kind: kindInput.value };
   if (profile.kind === 'ssh') {
     const username = document.querySelector('#ssh-user').value;
     profile.ssh = { host: document.querySelector('#ssh-host').value,
@@ -158,7 +171,7 @@ async function save(connect) {
     await refreshProfiles(profile.id);
     savedStatus.textContent = profile.kind === 'ssh'
       ? 'SSH configuration saved. Verify SSH access to check the host identity and authentication; no tunnel was started.'
-      : 'Target profile saved. Connect to use this project service.';
+      : 'Saved.';
     savedStatus.hidden = false;
   } catch (reason) { showError(reason); }
   finally { setBusy(false); }

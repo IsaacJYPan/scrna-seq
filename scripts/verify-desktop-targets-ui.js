@@ -8,6 +8,11 @@ const { _electron: electron } = require('playwright');
 
 const root = path.resolve(__dirname, '..');
 function assert(condition, message) { if (!condition) throw new Error(message); }
+async function moreOptions(setup) {
+  const details = setup.locator('#more-options');
+  if (!(await details.evaluate(element => element.open))) await details.locator('summary').click();
+  return setup;
+}
 async function buildReactFixture(output) {
   const { build } = await import('vite');
   const { default: react } = await import('@vitejs/plugin-react');
@@ -141,16 +146,16 @@ async function openSettings(application, page) {
   const opened = application.waitForEvent('window');
   await page.getByRole('button', { name: 'Change server', exact: true }).click();
   const setup = await opened;
-  await setup.getByRole('heading', { name: 'Choose your research server', exact: true }).waitFor();
+  await setup.getByRole('heading', { name: 'Connect to your server', exact: true }).waitFor();
   return setup;
 }
 async function connect(application, setup, { name, origin } = {}) {
   await setup.locator('#saved-target').selectOption('');
-  await setup.getByLabel('Target name', { exact: true }).fill(name);
-  await setup.getByLabel('Connection type', { exact: true }).selectOption('local');
+  await (await moreOptions(setup)).getByLabel('Name (optional)', { exact: true }).fill(name);
+  await (await moreOptions(setup)).getByLabel('Connection type', { exact: true }).selectOption('local');
   await setup.getByLabel('Server address', { exact: true }).fill(origin);
   const opened = application.waitForEvent('window');
-  await setup.getByRole('button', { name: 'Save and connect', exact: true }).click();
+  await setup.getByRole('button', { name: 'Connect', exact: true }).click();
   return opened;
 }
 async function browserState(page) {
@@ -233,44 +238,44 @@ async function runDesktopTargetAcceptance({ artifactDirectory } = {}) {
     checks.push('actual React indicator follows native service metadata and authenticated R access');
     const beforeFailure = fs.readFileSync(settingsFile, 'utf8');
     second.setCompatibility({ product: 'Cairn', serviceApiVersion: 2, minimumClientApiVersion: 2 });
-    await setup.getByRole('button', { name: 'Save and connect', exact: true }).click();
+    await setup.getByRole('button', { name: 'Connect', exact: true }).click();
     await setup.getByRole('alert').filter({ hasText: 'service API is incompatible' }).waitFor();
     assert(fs.readFileSync(settingsFile, 'utf8') === beforeFailure && (await browserState(page)).cookie === 'session=ServiceB',
       'An incompatible same-service reconnect replaced the current authenticated workspace.');
     second.setCompatibility(null);
-    await setup.getByRole('button', { name: 'Save and connect', exact: true }).click();
+    await setup.getByRole('button', { name: 'Connect', exact: true }).click();
     await setup.getByRole('alert').filter({ hasText: 'does not publish a TBD compatibility descriptor' }).waitFor();
     assert((await browserState(page)).target.status === 'connected', 'A missing compatibility descriptor displaced the current connection.');
     second.setCompatibility({ product: 'Cairn', serviceApiVersion: 1, minimumClientApiVersion: 1 });
     checks.push('same-service reconnect freshly rejects incompatible and legacy APIs while preserving the authenticated workspace');
     await setup.getByLabel('Server address', { exact: true }).fill(incompatible.origin);
-    await setup.getByRole('button', { name: 'Save and connect', exact: true }).click();
+    await setup.getByRole('button', { name: 'Connect', exact: true }).click();
     await setup.getByRole('alert').filter({ hasText: 'not a compatible TBD server' }).waitFor();
     assert(fs.readFileSync(settingsFile, 'utf8') === beforeFailure, 'Failed connection modified the selected target settings.');
     assert((await browserState(page)).target.endpoint === second.origin, 'Failed connection replaced the current workspace.');
     checks.push('failed connection preserves the open workspace and saved selection');
 
     await setup.locator('#saved-target').selectOption('');
-    await setup.getByLabel('Target name', { exact: true }).fill('Direct deployment');
-    await setup.getByLabel('Connection type', { exact: true }).selectOption('https');
+    await (await moreOptions(setup)).getByLabel('Name (optional)', { exact: true }).fill('Direct deployment');
+    await (await moreOptions(setup)).getByLabel('Connection type', { exact: true }).selectOption('https');
     await setup.getByLabel('Server address', { exact: true }).fill('https://user:password@research.example.org');
-    await setup.getByRole('button', { name: 'Save profile', exact: true }).click();
+    await (await moreOptions(setup)).getByRole('button', { name: 'Save without connecting', exact: true }).click();
     await setup.getByRole('alert').filter({ hasText: 'cannot include credentials' }).waitFor();
     assert(!fs.readFileSync(settingsFile, 'utf8').includes('password'), 'Credentials were persisted in target settings.');
     await setup.getByLabel('Server address', { exact: true }).fill('https://research.example.org/');
-    await setup.getByRole('button', { name: 'Save profile', exact: true }).click();
-    await setup.getByText('Target profile saved. Connect to use this project service.', { exact: true }).waitFor();
+    await (await moreOptions(setup)).getByRole('button', { name: 'Save without connecting', exact: true }).click();
+    await setup.getByText('Saved.', { exact: true }).waitFor();
     assert(JSON.parse(fs.readFileSync(settingsFile, 'utf8')).profiles.some(profile => profile.kind === 'https'
       && profile.endpoint === 'https://research.example.org'), 'Direct HTTPS profile was not saved in normalized form.');
     checks.push('direct HTTPS profiles save normalized endpoints and reject embedded credentials');
 
     await setup.locator('#saved-target').selectOption('');
-    await setup.getByLabel('Target name', { exact: true }).fill('Lab compute');
-    await setup.getByLabel('Connection type', { exact: true }).selectOption('ssh');
+    await (await moreOptions(setup)).getByLabel('Name (optional)', { exact: true }).fill('Lab compute');
+    await (await moreOptions(setup)).getByLabel('Connection type', { exact: true }).selectOption('ssh');
     await setup.getByLabel('SSH host', { exact: true }).fill('compute.example.org');
     await setup.getByLabel('SSH username (optional)', { exact: true }).fill('researcher');
     await setup.getByLabel('SSH port (optional)', { exact: true }).fill('22');
-    await setup.getByRole('button', { name: 'Save profile', exact: true }).click();
+    await (await moreOptions(setup)).getByRole('button', { name: 'Save without connecting', exact: true }).click();
     await setup.getByText(/SSH configuration saved\. Verify SSH access/).waitFor();
     assert(await setup.getByRole('button', { name: 'Verify SSH access', exact: true }).isEnabled(),
       'A saved SSH configuration cannot verify host identity and authentication.');
@@ -286,7 +291,7 @@ async function runDesktopTargetAcceptance({ artifactDirectory } = {}) {
     const original = saved.profiles.find(profile => profile.endpoint === first.origin);
     await setup.locator('#saved-target').selectOption(original.id);
     const reopened = application.waitForEvent('window');
-    await setup.getByRole('button', { name: 'Save and connect', exact: true }).click();
+    await setup.getByRole('button', { name: 'Connect', exact: true }).click();
     page = await reopened;
     await page.getByRole('heading', { name: 'ServiceA', exact: true }).waitFor();
     const preserved = await browserState(page);

@@ -21,6 +21,11 @@ function command(program, args, { timeout = 120000, includeStderr = false } = {}
     child.once('close', code => { clearTimeout(timer); if (code === 0) resolve((stdout + (includeStderr ? stderr : '')).trim()); else reject(new Error(program + ' failed: ' + stderr.trim())); });
   });
 }
+async function moreOptions(setup) {
+  const details = setup.locator('#more-options');
+  if (!(await details.evaluate(element => element.open))) await details.locator('summary').click();
+  return setup;
+}
 async function unusedPort() {
   const server = net.createServer();
   await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
@@ -91,10 +96,10 @@ async function runDesktopSshAcceptance({ artifactDirectory } = {}) {
       recordVideo: { dir: videoDirectory, size: { width: 1000, height: 1400 },
         showActions: { duration: 700, position: 'bottom-right', fontSize: 16 } }, timeout: 60000 });
     const page = await application.firstWindow();
-    await page.getByRole('heading', { name: 'Choose your research server', exact: true }).waitFor();
+    await page.getByRole('heading', { name: 'Connect to your server', exact: true }).waitFor();
     await page.locator('#saved-target').selectOption('');
-    await page.getByLabel('Target name', { exact: true }).fill('Walkthrough draft');
-    await page.getByLabel('Connection type', { exact: true }).selectOption('ssh');
+    await (await moreOptions(page)).getByLabel('Name (optional)', { exact: true }).fill('Walkthrough draft');
+    await (await moreOptions(page)).getByLabel('Connection type', { exact: true }).selectOption('ssh');
     assert(await page.locator('#ssh-host').evaluate(element => element.validity.valueMissing),
       'Blank SSH host validation did not identify the required host field.');
     await page.getByRole('button', { name: 'Verify SSH access', exact: true }).click();
@@ -111,7 +116,7 @@ async function runDesktopSshAcceptance({ artifactDirectory } = {}) {
     await page.locator('#remote-host').fill('127.0.0.1');
     await page.locator('#ssh-advanced').evaluate(element => { element.open = false; });
     for (const kind of ['https', 'local', 'ssh']) {
-      await page.getByLabel('Connection type', { exact: true }).selectOption(kind);
+      await (await moreOptions(page)).getByLabel('Connection type', { exact: true }).selectOption(kind);
       assert((await page.locator('#ssh-fields').isVisible()) === (kind === 'ssh'),
         'Changing connection type did not reveal only the matching SSH settings.');
       assert((await page.locator('#server-url').evaluate(element => element.required)) === (kind !== 'ssh'),
@@ -181,7 +186,7 @@ async function runDesktopSshAcceptance({ artifactDirectory } = {}) {
     assert(await page.locator('#ssh-host-verification').isHidden(), 'A trusted host asks for first-use trust again.');
     checks.push('reconnection uses the explicitly trusted public host key');
     await page.locator('#ssh-user').fill('missinguser');
-    await page.getByRole('button', { name: 'Save profile', exact: true }).click();
+    await (await moreOptions(page)).getByRole('button', { name: 'Save without connecting', exact: true }).click();
     await page.getByText(/SSH configuration saved\. Verify SSH access/).waitFor();
     assert((await page.evaluate(() => window.desktopShell.getTargetProfiles())).sshStatuses[profile.id].state === 'unverified',
       'An edited SSH identity retained a previous authentication status.');

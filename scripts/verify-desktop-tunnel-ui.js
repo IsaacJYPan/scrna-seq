@@ -113,7 +113,7 @@ async function runDesktopTunnelAcceptance({ artifactDirectory,
       await recordWindows('restored-tunneled-workspace');
       return setup;
     }
-    await setup.getByRole('heading', { name: 'Choose your research server', exact: true }).waitFor();
+    await setup.getByRole('heading', { name: 'Connect to your server', exact: true }).waitFor();
     await setup.locator('#saved-target').selectOption(direct ? 'direct-lab' : profile.id);
     await recordWindows(direct ? 'direct-connection-settings' : 'ssh-connection-settings');
     return setup;
@@ -207,12 +207,12 @@ async function runDesktopTunnelAcceptance({ artifactDirectory,
     const directProfile = { id: 'direct-lab', name: 'Direct lab', kind: 'https', endpoint: service.endpoint };
     saveSettings(directProfile);
     let setup = await launch({ trustFixtureCa: false, direct: true });
-    await setup.getByRole('button', { name: 'Save and connect', exact: true }).click();
+    await setup.getByRole('button', { name: 'Connect', exact: true }).click();
     await setup.getByRole('alert').filter({ hasText: /certificate was rejected/i }).waitFor();
     await application.close(); application = null;
     setup = await launch({ direct: true });
     const openingDirect = application.waitForEvent('window');
-    await setup.getByRole('button', { name: 'Save and connect', exact: true }).click();
+    await setup.getByRole('button', { name: 'Connect', exact: true }).click();
     const directWorkspace = await openingDirect;
     await directWorkspace.getByRole('button', { name: 'Open workbench', exact: true }).waitFor();
     const directTarget = await directWorkspace.evaluate(() => window.desktopShell.getCurrentTarget());

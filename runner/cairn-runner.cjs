@@ -30,11 +30,21 @@ const CONFIG_PATH = path.join(HOME, 'runner.json');
 const MAX_PARALLEL_TASKS = 8;
 const GIB = 1024 ** 3;
 
+// With --events (used by the desktop app) the runner also prints one JSON
+// status line per state change, prefixed so it is never confused with logs.
+const EVENTS = process.argv.includes('--events');
+const EVENT_PREFIX = '@@cairn ';
+
+function emit(event, data = {}) {
+  if (EVENTS) process.stdout.write(`${EVENT_PREFIX}${JSON.stringify({ event, ...data })}\n`);
+}
+
 function log(message) {
   process.stdout.write(`[runner] ${message}\n`);
 }
 
-function fail(message) {
+function fail(message, code = 'RUNNER_FAILED') {
+  emit('error', { code, message });
   process.stderr.write(`[runner] ${message}\n`);
   process.exit(1);
 }
@@ -102,22 +112,24 @@ async function pair(args) {
   const server = normalizeServer(args.server || (readConfig() || {}).server);
   const name = typeof args.name === 'string' ? args.name : os.hostname();
   const start = await api({ server }, 'POST', '/pair/start', { body: { name, platform: `${os.platform()}-${os.arch()}` } });
-  if (!start.ok) fail(`Could not start pairing (HTTP ${start.status}).`);
+  if (!start.ok) fail(`Could not start pairing (HTTP ${start.status}).`, 'PAIR_START_FAILED');
   const { deviceCode, userCode, intervalSeconds } = await start.json();
   log('To connect this computer, sign in to Cairn and open Compute (the chip icon in the sidebar).');
   log(`Enter this code: ${userCode}`);
   log(`Or open: ${server}/?pair=${encodeURIComponent(userCode)}`);
+  emit('pair-code', { userCode, url: `${server}/?pair=${encodeURIComponent(userCode)}` });
   for (;;) {
     await new Promise((resolve) => setTimeout(resolve, Math.max(1, Number(intervalSeconds) || 3) * 1000));
     const poll = await api({ server }, 'POST', '/pair/poll', { body: { deviceCode } });
     if (!poll.ok) fail(`Pairing failed (HTTP ${poll.status}). Start again.`);
     const result = await poll.json();
     if (result.status === 'pending') continue;
-    if (result.status === 'expired') fail('The code expired. Run pair again.');
+    if (result.status === 'expired') fail('The code expired. Run pair again.', 'PAIR_EXPIRED');
     if (result.status === 'approved') {
       const approvedName = typeof result.name === 'string' && result.name ? result.name : name;
       writeConfig({ server, runnerId: result.runnerId, runnerToken: result.runnerToken, rApiToken: result.rApiToken, name: approvedName });
       log(`Connected as "${approvedName}". Run "start" to begin accepting analyses.`);
+      emit('paired', { name: approvedName });
       return;
     }
   }
@@ -229,15 +241,51 @@ function findRBackend(args) {
   return fail('Could not find the R service files (r-backend). Pass --r-backend <folder>.');
 }
 
+// Compare "4.5.1"-style versions numerically.
+function compareVersions(a, b) {
+  const pa = String(a).split('.').map(Number);
+  const pb = String(b).split('.').map(Number);
+  for (let i = 0; i < Math.max(pa.length, pb.length); i += 1) {
+    const d = (pa[i] || 0) - (pb[i] || 0);
+    if (d) return d;
+  }
+  return 0;
+}
+
+// The R installer for Windows does not put Rscript on PATH, so look in the
+// folders it installs to and take the newest version.
+function findWindowsRscript(env = process.env, exists = fs.existsSync, list = (dir) => fs.readdirSync(dir)) {
+  const roots = [env.ProgramFiles, env.ProgramW6432, env['ProgramFiles(x86)'],
+    env.LOCALAPPDATA && path.win32.join(env.LOCALAPPDATA, 'Programs')]
+    .filter(Boolean).map((root) => path.win32.join(root, 'R'));
+  const found = [];
+  for (const root of [...new Set(roots)]) {
+    let names = [];
+    try { names = list(root); } catch { continue; }
+    for (const name of names) {
+      const match = /^R-(\d+\.\d+\.\d+)$/.exec(name);
+      if (!match) continue;
+      for (const sub of [['bin', 'x64'], ['bin']]) {
+        const candidate = path.win32.join(root, name, ...sub, 'Rscript.exe');
+        if (exists(candidate)) { found.push({ version: match[1], path: candidate }); break; }
+      }
+    }
+  }
+  found.sort((a, b) => compareVersions(b.version, a.version));
+  return found[0] ? found[0].path : null;
+}
+
 function rscriptPath() {
-  return process.env.RSCRIPT_PATH || 'Rscript';
+  if (process.env.RSCRIPT_PATH) return process.env.RSCRIPT_PATH;
+  if (process.platform === 'win32') return findWindowsRscript() || 'Rscript';
+  return 'Rscript';
 }
 
 function detectRVersion() {
   try {
     return execFileSync(rscriptPath(), ['-e', 'cat(R.version$major, R.version$minor, sep=".")'], { encoding: 'utf8', timeout: 30000 }).trim();
   } catch {
-    return fail('R was not found. Install R 4.5 or set RSCRIPT_PATH to Rscript.');
+    return fail('R was not found. Install R 4.5 or set RSCRIPT_PATH to Rscript.', 'R_NOT_FOUND');
   }
 }
 
@@ -299,6 +347,7 @@ function startR(config, rBackend) {
       restarts += 1;
       const delay = Math.min(30000, 1000 * 2 ** Math.min(restarts, 5));
       log(`R stopped (exit ${code}). Restarting in ${Math.round(delay / 1000)}s.`);
+      emit('r-restarting', { exitCode: code });
       setTimeout(() => { if (!stopping) launch().catch(() => {}); }, delay);
     });
   }
@@ -536,16 +585,18 @@ async function postResult(config, taskId, result) {
 
 async function start(args) {
   const config = readConfig();
-  if (!config || !config.runnerToken) fail('This computer is not connected yet. Run: pair --server <address>');
+  if (!config || !config.runnerToken) fail('This computer is not connected yet. Run: pair --server <address>', 'NOT_PAIRED');
   const rBackend = findRBackend(args);
   config.rVersion = detectRVersion();
   const who = await api(config, 'GET', '/whoami').catch(() => null);
-  if (!who) fail(`Cannot reach ${config.server}.`);
-  if (who.status === 401) fail('This runner was disconnected in the app. Run pair again.');
+  if (!who) fail(`Cannot reach ${config.server}.`, 'SERVER_UNREACHABLE');
+  if (who.status === 401) fail('This runner was disconnected in the app. Run pair again.', 'RUNNER_REVOKED');
   log(`Starting R ${config.rVersion} …`);
+  emit('starting', { rVersion: config.rVersion });
   const r = startR(config, rBackend);
   await r.start();
   log(`Ready. Connected to ${config.server} as "${config.name || config.runnerId}".`);
+  emit('ready', { server: config.server, name: config.name || config.runnerId, rVersion: config.rVersion });
 
   let stopping = false;
   const shutdown = () => { stopping = true; r.stop(); setTimeout(() => process.exit(0), 500); };
@@ -554,6 +605,7 @@ async function start(args) {
 
   let inFlight = 0;
   let backoff = 1000;
+  let wasUnreachable = false;
   while (!stopping) {
     if (inFlight >= MAX_PARALLEL_TASKS) { await new Promise((resolve) => setTimeout(resolve, 200)); continue; }
     let response;
@@ -561,12 +613,15 @@ async function start(args) {
       response = await api(config, 'GET', '/tasks?wait=25', { timeoutMs: 40000 });
     } catch {
       log(`Server unreachable; retrying in ${Math.round(backoff / 1000)}s.`);
+      emit('reconnecting');
+      wasUnreachable = true;
       await new Promise((resolve) => setTimeout(resolve, backoff));
       backoff = Math.min(backoff * 2, 30000);
       continue;
     }
     backoff = 1000;
-    if (response.status === 401) fail('This runner was disconnected in the app. Run pair again.');
+    if (wasUnreachable) { wasUnreachable = false; emit('ready', { server: config.server, name: config.name || config.runnerId, rVersion: config.rVersion }); }
+    if (response.status === 401) fail('This runner was disconnected in the app. Run pair again.', 'RUNNER_REVOKED');
     if (response.status === 204) continue;
     if (!response.ok) { await new Promise((resolve) => setTimeout(resolve, 2000)); continue; }
     const { task } = await response.json();
@@ -598,6 +653,7 @@ async function main() {
   const args = parseArgs(process.argv.slice(2));
   const command = args._[0] || 'help';
   if (command === 'pair') return pair(args);
+  if (command === 'find-r') { process.stdout.write(`${rscriptPath()}\n`); return undefined; }
   if (command === 'start') return start(args);
   if (command === 'status') return status();
   if (command === 'unpair') {
@@ -613,4 +669,4 @@ if (require.main === module) {
   main().catch((error) => fail(error && error.message ? error.message : String(error)));
 }
 
-module.exports = { resolveKey, relayToR, handleTask, inspectFile, removeFile, readSmallFile, syncFromServer, uploadFile, runSandbox };
+module.exports = { findWindowsRscript, compareVersions, rscriptPath, EVENT_PREFIX, resolveKey, relayToR, handleTask, inspectFile, removeFile, readSmallFile, syncFromServer, uploadFile, runSandbox };

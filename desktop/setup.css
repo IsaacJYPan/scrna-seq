@@ -5,7 +5,7 @@ body { min-height: 100vh; margin: 0; display: grid; place-items: center; padding
 .mark { display: grid; width: 42px; height: 42px; place-items: center; border-radius: 3px; background: #1d5fd1; color: #fff; }
 .mark svg { width: 27px; height: 27px; fill: none; stroke: currentColor; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }
 .mark circle { fill: currentColor; stroke: none; }
-.eyebrow { margin: 24px 0 8px; color: #555c66; font-size: 14px; font-weight: 600; }
+.mark + h1 { margin-top: 24px; }
 h1 { margin: 0; font-weight: 600; letter-spacing: -.01em; font-size: 32px; line-height: 1.1; }
 .lede { margin: 16px 0 28px; color: #555c66; line-height: 1.5; }
 form { display: grid; gap: 10px; }
@@ -31,10 +31,10 @@ button.secondary { background: #e9e9ed; color: #16191d; }
 button.secondary:hover { background: #e1e4e8; }
 #saved-status { color: #17633b; font-size: 13px; }
 .host-verification { border: 1px solid #d4d7dd; border-radius: 3px; padding: 16px; background: #f5f8fc; }
-.ssh-advanced { margin-top: 2px; border-top: 1px solid #dfe2e6; padding-top: 12px; }
-.ssh-advanced summary { width: fit-content; color: #3d434b; cursor: pointer; font-size: 14px; font-weight: 600; }
-.ssh-advanced summary:hover { color: #1d5fd1; }
-.ssh-advanced summary:focus-visible { outline: 3px solid rgba(29, 95, 209, .35); outline-offset: 3px; border-radius: 3px; }
+.more-options, .ssh-advanced { margin-top: 2px; border-top: 1px solid #dfe2e6; padding-top: 12px; }
+.more-options summary, .ssh-advanced summary { width: fit-content; color: #3d434b; cursor: pointer; font-size: 14px; font-weight: 600; }
+.more-options summary:hover, .ssh-advanced summary:hover { color: #1d5fd1; }
+.more-options summary:focus-visible, .ssh-advanced summary:focus-visible { outline: 3px solid rgba(29, 95, 209, .35); outline-offset: 3px; border-radius: 3px; }
 .advanced-content { display: grid; gap: 10px; padding-top: 14px; }
 .advanced-content .hint { margin: 0; }
 .host-verification h2 { margin: 0 0 12px; font-size: 18px; }
@@ -43,3 +43,5 @@ button.secondary:hover { background: #e1e4e8; }
 .checkbox-label input, .fingerprint-label input { width: 18px; min-height: 18px; flex-shrink: 0; margin-top: 2px; }
 .fingerprint-label code { display: block; font-size: 12px; overflow-wrap: anywhere; }
 .host-verification button { padding: 0 18px; }
+.optional { color: #555c66; font-weight: 400; }
+.save-only { justify-self: start; padding: 0 16px; }
