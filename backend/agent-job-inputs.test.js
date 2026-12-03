@@ -28,7 +28,7 @@ describe('admitted agent job inputs', () => {
       if (sql.includes('SELECT ep.*')) return rows([{ id: 'plan_' + '1'.repeat(24), digest: release.digest, canonical_json: canonical }]);
       if (sql.includes('FROM project_members')) return rows([{ role: 'owner' }]);
       if (sql.includes('FROM study_envelopes')) return rows([study]);
-      if (sql.includes('FROM workflow_approvals')) return rows([{ id: study.approval_id }]);
+      if (sql.includes('FROM workflow_approvals')) return rows([{ id: study.approval_id, release_id: release.id }]);
       if (sql.includes('FROM datasets')) return rows([dataset]);
       if (sql.includes('FROM analysis_objects')) return rows([{ id: inputs.analysisObjectId }]);
       if (sql.includes('AS installation_outstanding')) return rows([{
