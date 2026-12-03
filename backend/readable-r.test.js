@@ -66,7 +66,7 @@ describe('readableSteps', () => {
     const source = fs.readFileSync(path.join(__dirname, '..', 'r-backend', 'lib', 'seuratPipelineCore.R'), 'utf8');
     const steps = readableSteps(source);
     expect(steps.map((s) => s.title)).toEqual(['Setup', 'Read parameters', 'Load counts', 'Quality control', 'Normalize',
-      'PCA', 'Cluster', 'UMAP', 'Save checkpoint', 'Summarize']);
+      'PCA', 'Integrate samples', 'Cluster', 'UMAP', 'Save checkpoint', 'Summarize']);
     const qc = steps.find((s) => s.title === 'Quality control');
     expect(qc.code).toContain('tryCatch');
     expect(qc.readable).not.toContain('tryCatch');
