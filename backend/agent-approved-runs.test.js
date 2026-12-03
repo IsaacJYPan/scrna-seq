@@ -165,6 +165,20 @@ describe.skipIf(!CONFIGURED)('approved workflow journey', () => {
     expect(stale.status).toBe(409);
     expect(stale.data.code).toBe('BASELINE_CHANGED');
 
+    // Planning the accepted choices again says the result already exists;
+    // the study's single input is the default dataset, and the plan's
+    // package and source lists are summarized unless asked for.
+    const twin = await agent(ctx, '/plans', { method: 'POST', body: { studyId: ctx.study.id, choices: { clusterResolution: 0.8 } } });
+    expect(twin.status, JSON.stringify(twin.data)).toBe(201);
+    expect(twin.data.alreadyAccepted).toMatchObject({ runId: first.data.run.id });
+    expect(twin.data.plan.inputs.datasetId).toBe(ctx.datasetId);
+    expect(twin.data.plan.trust.source).toBeUndefined();
+    const full = await agent(ctx, `/plans/${twin.data.id}?detail=full`);
+    expect(full.data.digest).toBe(twin.data.digest);
+    expect(full.data.detail).toBeUndefined();
+    const other = await agent(ctx, '/plans', { method: 'POST', body: { studyId: ctx.study.id, choices: { clusterResolution: 1.2 } } });
+    expect(other.data.alreadyAccepted).toBeUndefined();
+
     const audit = await api(server, `${ctx.base}/automation-audit`, { token: ctx.sponsor.token });
     const kinds = Object.fromEntries(audit.data.events.map((e) => [e.action, e.actor.kind]));
     expect(kinds).toMatchObject({ 'workflow.approved': 'human', 'plan.created': 'agent', 'run.admitted': 'agent', 'result.accepted': 'human' });

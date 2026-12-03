@@ -36,6 +36,10 @@ describe('approved method outputs for agents', () => {
     expect(jsonTablePage(genes, { sort: 'FDR:asc', group: '9' }).rows.map((r) => r[1])).toEqual(['IFIT3', 'ISG15']);
     expect(jsonTablePage(genes, { limit: 1, offset: 1 })).toMatchObject({ totalRows: 3, hasMore: true });
     expect(() => jsonTablePage(genes, { sort: 'nope' })).toThrow(/No column named nope/);
+    expect(jsonTablePage(genes, { where: 'gene=ISG15,CD3E' }).rows.map((r) => r[1])).toEqual(['ISG15', 'CD3E']);
+    expect(jsonTablePage(genes, { where: 'gene=ISG15', group: '3' }).rows).toEqual([]);
+    expect(() => jsonTablePage(genes, { where: 'nope=1' })).toThrow(/No column named nope/);
+    expect(() => jsonTablePage(genes, { where: 'gene' })).toThrow(/where is/);
     expect(() => jsonTablePage('{"a":[1]', {})).toThrow(/not valid JSON/);
     expect(() => jsonTablePage('[1,2]', {})).toThrow(/not a table/);
   });

@@ -284,3 +284,45 @@ describe.skipIf(!CONFIGURED)('compute runners', () => {
     expect(res.data.code).toBe('RUNNER_OFFLINE');
   });
 });
+
+describe.skipIf(!CONFIGURED)('saved versions on another computer', () => {
+  afterAll(async () => { await dbmod.close(); });
+  beforeEach(async () => { await dbmod.resetSchemaForTests(); });
+
+  it('refuses a job that reads a saved version stored on a computer other than the default', async () => {
+    const { createRunnerIntegration } = require('./runners');
+    const alice = await createUserWithToken({ email: 'alice@example.com' });
+    const store = getRunnerStore(dbmod);
+    const pairAs = async (name) => {
+      const start = await store.startPairing({ name, platform: 'win32-x64' });
+      return store.approvePairing(alice.user.id, start.userCode, { name });
+    };
+    const laptop = await pairAs('dana-laptop');
+    const producing = await dbmod.createJob(alice.user.id, { jobType: 'r.runtime.check' });
+    await dbmod.query(`INSERT INTO analysis_objects (id, owner_user_id, project_id, object_type) VALUES ('ao_saved', $1, 'proj_x', 'seurat_object')`, [alice.user.id]);
+    await dbmod.query(
+      `INSERT INTO job_artifacts (id, project_id, job_id, result_analysis_object_id, created_by_user_id, artifact_type, storage_kind)
+       VALUES ('art_ckpt', 'proj_x', $1, 'ao_saved', $2, 'checkpoint', 'local_internal')`, [producing.id, alice.user.id]);
+    const integration = createRunnerIntegration({ db: dbmod, computeMode: 'hybrid', logger: silentLogger });
+
+    await expect(integration.checkObjectPlacement(alice.user.id, 'proj_x', 'ao_saved')).resolves.toBeUndefined();
+    const desk = await pairAs('vm');
+    await store.setDefaultRunner(alice.user.id, desk.id);
+    await expect(integration.checkObjectPlacement(alice.user.id, 'proj_x', 'ao_saved'))
+      .rejects.toMatchObject({ code: 'DATA_ON_OTHER_COMPUTER', message: expect.stringContaining('"dana-laptop"') });
+    await expect(integration.checkObjectPlacement(alice.user.id, 'proj_other', 'ao_saved')).resolves.toBeUndefined();
+    expect(laptop.id).not.toBe(desk.id);
+
+    // An agent plan on that saved version goes to the computer holding it,
+    // and says so when that computer is offline.
+    await dbmod.query(`UPDATE compute_runners SET last_seen_at = now() - interval '10 minutes' WHERE id = $1`, [laptop.id]);
+    await expect(integration.attestRuntimeForUser(alice.user.id, { projectId: 'proj_x', analysisObjectId: 'ao_saved' }))
+      .rejects.toMatchObject({ code: 'RUNNER_OFFLINE', message: expect.stringContaining('"dana-laptop", which is offline') });
+    // Nor does it ever go to someone else's computer.
+    const bob = await createUserWithToken({ email: 'bob@example.com' });
+    await expect(integration.attestRuntimeForUser(bob.user.id, { projectId: 'proj_x', analysisObjectId: 'ao_saved' }))
+      .rejects.toMatchObject({ code: 'INPUT_NOT_APPLICABLE' });
+    await expect(integration.checkObjectPlacement(bob.user.id, 'proj_x', 'ao_saved'))
+      .rejects.toMatchObject({ message: expect.stringContaining("another member's computer") });
+  });
+});

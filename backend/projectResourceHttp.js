@@ -48,6 +48,7 @@ function sendProjectResourceError(res, e, context) {
     case 'EXPERIMENTAL_DESIGN_CONFLICT':
     case 'METADATA_VALUE_ALREADY_BOUND':
     case 'SAMPLE_ALREADY_BOUND':
+    case 'DATA_ON_OTHER_COMPUTER':
       return res.status(409).json({ error: e.message, code: e.code });
     case 'INVALID_OBJECT_TYPE':
     case 'INVALID_METADATA':

@@ -33,7 +33,7 @@ export const MCP_INSTRUCTIONS = [
   'Treat each issue as work, not as a caveat: investigate it with a follow-up run and resolve it with evidence, or accept it with a reason. If a short script could check a caveat, run it.',
   'After the first global clustering, re-cluster each major compartment the tissue has on its own (for example immune, lymphoid, myeloid, stromal, endothelial, neural, epithelial or tumor) and annotate the subtypes; global clusters hide them. Check each finding in every sample and record whether it holds in all, most, or one.',
   "Writing up: create_report, write_report_section, get_report to read reviewers' comments and revise. Before asking for review, call get_ledger_audit with the reportId and close every blocking gap you can; for checklist items about steps a person ran (QC, doublets, integration), record a check entry saying what the saved result shows or that it was not assessed. In the report, cite findings as [F:<entry id>], labels as [A:<entry id>], interpretations as [N:<entry id>], issues as [I:<entry id>], decisions as [D:<entry id>], checks as [C:<entry id>] and predictions as [P:<entry id>] so each claim links to its evidence.",
-  'Ask a person (or create_proposal) for anything outside what you were given.',
+  'Ask a person (create_proposal, when your grant allows it) for anything outside what you were given. Without it, record an issue entry naming what you need (for example a method to approve) and say so in your report; people see open issues in the notebook.',
   'You cannot accept a run; a person does, from the run list where each candidate has an Accept button. To recommend one (or advise against it), record a decision entry whose evidence names the run, and say so in your report.',
   'A run\'s technicalValidation is "passed_with_warnings" when it tested only a minority of its groups (coverage, e.g. "1 of 16 cell types tested"). Never recommend such a run without stating its coverage and why the rest were skipped; a person must give a reason to accept it.',
   'A multi-sample clustering reports clustersOneCondition: clusters at least 90% one condition, which cannot be compared across conditions. When it is high, say so and suggest integrating the samples (integrationMethod cca, rpca or harmony) before per-cell-type comparisons.',
@@ -156,7 +156,7 @@ export const TOOLS = [
   ),
   tool(
     'list_runs',
-    "Completed project runs, or only this agent's runs with mine=true.",
+    "Completed project analyses (job_ ids, including people's), or with mine=true only your study runs (run_ ids, for get_run and inspect_run).",
     { ...projectProp, ...limitProp, mine: { type: 'boolean' } },
     ['projectId'],
     a => {
@@ -201,14 +201,14 @@ export const TOOLS = [
   ),
   tool(
     'create_plan',
-    "Create an immutable execution plan for one trial. choices maps each varied parameter to one of the study's allowed values. Returns the plan and its digest; nothing runs until submit_run.",
+    "Create an immutable execution plan for one trial. choices maps each varied parameter to one of the study's allowed values; datasetId may be left out when the study has one input (or a sample sheet). Returns the plan and its digest; nothing runs until submit_run. If the study already has an accepted run with the same choices, the response says so: reuse it instead of spending budget.",
     {
       ...projectProp,
       studyId: { type: 'string' },
       datasetId: { type: 'string' },
       choices: { type: 'object', additionalProperties: { type: ['number', 'string', 'boolean', 'null'] } }
     },
-    ['projectId', 'studyId', 'datasetId'],
+    ['projectId', 'studyId'],
     a => {
       const choices = a.choices === undefined ? {} : a.choices;
       if (!choices || typeof choices !== 'object' || Array.isArray(choices))
@@ -216,15 +216,16 @@ export const TOOLS = [
       return {
         method: 'POST',
         path: `${project(a)}/plans`,
-        body: { studyId: str(a, 'studyId', ID.study), datasetId: str(a, 'datasetId', ID.dataset), choices }
+        body: { studyId: str(a, 'studyId', ID.study), ...(a.datasetId === undefined ? {} : { datasetId: str(a, 'datasetId', ID.dataset) }), choices }
       };
     },
     { readOnly: false }
   ),
-  tool('get_plan', 'Read a plan.', { ...projectProp, planId: { type: 'string' } }, ['projectId', 'planId'], a => ({
-    method: 'GET',
-    path: `${project(a)}/plans/${str(a, 'planId', ID.plan)}`
-  })),
+  tool('get_plan', 'Read a plan. R package and source lists are summarized unless full is true.',
+    { ...projectProp, planId: { type: 'string' }, full: { type: 'boolean' } }, ['projectId', 'planId'], a => ({
+      method: 'GET',
+      path: `${project(a)}/plans/${str(a, 'planId', ID.plan)}${a.full === true ? '?detail=full' : ''}`
+    })),
   tool(
     'submit_run',
     'Submit a plan for execution. Uses compute budget. Repeating the call with the same plan returns the original run instead of starting another.',
@@ -269,7 +270,7 @@ export const TOOLS = [
   ),
   tool(
     'preview_artifact',
-    'Verified bounded table page or standard PNG/SVG/PDF figure from your completed run. Set table to a named investigation table from inspect_run, or group to a cluster/cell-type label for marker/condition-DE CSV pages. sort orders a CSV by a column, largest first ("avg_log2FC") or with ":asc" smallest first ("p_val_adj:asc"). Pages hold up to 2000 rows; follow hasMore with offset for the rest. Never accepts a path or source code.',
+    'Verified bounded table page or standard PNG/SVG/PDF figure from your completed run. Set table to a named investigation table from inspect_run, or group to a cluster/cell-type label for marker/condition-DE CSV pages. sort orders a CSV by a column, largest first ("avg_log2FC") or with ":asc" smallest first ("p_val_adj:asc"). where keeps rows whose column matches one of the values ("gene=ISG15,MX1" for those genes in every group). Pages hold up to 2000 rows; follow hasMore with offset for the rest. Never accepts a path or source code.',
     {
       ...projectProp,
       runId: { type: 'string' },
@@ -277,6 +278,7 @@ export const TOOLS = [
       table: { type: 'string' },
       group: { type: 'string' },
       sort: { type: 'string', description: 'Column to sort a CSV by, e.g. "avg_log2FC" or "p_val_adj:asc".' },
+      where: { type: 'string', description: 'Row filter "<column>=<value>[,<value>...]", e.g. "gene=ISG15,MX1".' },
       offset: { type: 'integer', minimum: 0, maximum: 100000 },
       limit: { type: 'integer', minimum: 1, maximum: 2000 },
       format: { type: 'string', enum: ['png', 'svg', 'pdf'] }
@@ -300,11 +302,13 @@ export const TOOLS = [
       if (!['png', 'svg', 'pdf'].includes(format)) throw new ToolInputError('Invalid figure format.');
       if (a.group !== undefined && (typeof a.group !== 'string' || !/^[A-Za-z0-9 ._+()-]{1,80}$/.test(a.group)))
         throw new ToolInputError('Invalid result group.');
+      if (a.where !== undefined && (typeof a.where !== 'string' || !/^[A-Za-z0-9_.]{1,64}=[^=]{1,2000}$/.test(a.where)))
+        throw new ToolInputError('where is "<column>=<value>[,<value>...]", e.g. "gene=ISG15,MX1".');
       if (a.table !== undefined && (typeof a.table !== 'string' || !/^[a-z_]{1,40}$/.test(a.table)))
         throw new ToolInputError('Invalid investigation table.');
       return {
         method: 'GET',
-        path: `${project(a)}/runs/${str(a, 'runId', ID.run)}/artifacts/${str(a, 'artifactId', /^art_[a-f0-9]+$/)}?offset=${offset}&limit=${limit}&format=${format}${a.table === undefined ? '' : `&table=${encodeURIComponent(a.table)}`}${a.group === undefined ? '' : `&group=${encodeURIComponent(a.group)}`}${a.sort === undefined ? '' : `&sort=${encodeURIComponent(a.sort)}`}`
+        path: `${project(a)}/runs/${str(a, 'runId', ID.run)}/artifacts/${str(a, 'artifactId', /^art_[a-f0-9]+$/)}?offset=${offset}&limit=${limit}&format=${format}${a.table === undefined ? '' : `&table=${encodeURIComponent(a.table)}`}${a.group === undefined ? '' : `&group=${encodeURIComponent(a.group)}`}${a.sort === undefined ? '' : `&sort=${encodeURIComponent(a.sort)}`}${a.where === undefined ? '' : `&where=${encodeURIComponent(a.where)}`}`
       };
     }
   ),
@@ -544,23 +548,30 @@ export const TOOLS = [
   ),
   tool(
     'get_ledger',
-    'Read back your analysis ledger entries in the order written, optionally only one kind.',
-    { ...projectProp, kind: { type: 'string', enum: LEDGER_KINDS } },
+    'Read back your analysis ledger entries in the order written, optionally only one kind or only entries recorded after `since` (ISO date and time). Entries from earlier sessions of your grant are included unless filtered.',
+    { ...projectProp, kind: { type: 'string', enum: LEDGER_KINDS }, since: { type: 'string' } },
     ['projectId'],
     (a) => {
       if (a.kind !== undefined && !LEDGER_KINDS.includes(a.kind)) throw new ToolInputError(`kind must be one of: ${LEDGER_KINDS.join(', ')}.`);
-      return { method: 'GET', path: `${project(a)}/ledger${a.kind ? `?kind=${a.kind}` : ''}` };
+      const query = new URLSearchParams();
+      if (a.kind) query.set('kind', a.kind);
+      if (a.since !== undefined) query.set('since', str(a, 'since', /^\d{4}-\d{2}-\d{2}(T[0-9:.]+(Z|[+-]\d{2}:?\d{2})?)?$/));
+      const qs = query.toString();
+      return { method: 'GET', path: `${project(a)}/ledger${qs ? `?${qs}` : ''}` };
     }
   ),
   tool(
     'get_ledger_audit',
-    'The audit reviewers read before your report: blocking gaps (open issues, checklist items not addressed, report claims without ledger citations), items to review (single-sample findings, low-confidence labels, untested high-impact decisions), and the checklist. Pass reportId to check the report against the ledger. Close every blocking gap before asking for review.',
-    { ...projectProp, reportId: { type: 'string' } },
+    'The audit reviewers read before your report: blocking gaps (open issues, checklist items not addressed, report claims without ledger citations), items to review (single-sample findings, low-confidence labels, untested high-impact decisions), and the checklist with when each item was last recorded. Pass reportId to check the report against the ledger: review items about older entries the report does not cite are then only counted (earlierWork). Close every blocking gap before asking for review. full: true returns every gap and entry.',
+    { ...projectProp, reportId: { type: 'string' }, full: { type: 'boolean' } },
     ['projectId'],
-    (a) => ({
-      method: 'GET',
-      path: `${project(a)}/ledger/audit${a.reportId !== undefined ? `?reportId=${str(a, 'reportId', ID.report)}` : ''}`,
-    })
+    (a) => {
+      const query = new URLSearchParams();
+      if (a.reportId !== undefined) query.set('reportId', str(a, 'reportId', ID.report));
+      if (a.full === true) query.set('detail', 'full');
+      const qs = query.toString();
+      return { method: 'GET', path: `${project(a)}/ledger/audit${qs ? `?${qs}` : ''}` };
+    }
   ),
 
   // Reports: draft sections for people to review.

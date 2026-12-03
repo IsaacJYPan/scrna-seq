@@ -24,7 +24,7 @@ The pipeline records what it ran. R refuses an invalid or out-of-range parameter
 
 ## Scientific inspection permission
 
-`results.inspect` is a separate delegation capability and also requires `labels` disclosure. Existing `results.read` remains the scalar result view. MCP `inspect_run` exposes bounded scientific summaries of the delegation's completed, non-quarantined runs. `preview_artifact` returns checksum-verified table pages (maximum 100 rows, bounded offsets) or standard figure media. It never accepts a storage path, executable text, arbitrary file selection, or another delegation's run.
+`results.inspect` is a separate delegation capability and also requires `labels` disclosure. Existing `results.read` remains the scalar result view. MCP `inspect_run` exposes bounded scientific summaries of the delegation's completed, non-quarantined runs. `preview_artifact` returns checksum-verified table pages (up to 2000 rows, bounded offsets, optional `group`, `sort` and `where` row filters such as `gene=ISG15,MX1`) or standard figure media. `inspect_run` labels each method output; R data outputs (RDS) are listed for R scripts and are not readable as tables. It never accepts a storage path, executable text, arbitrary file selection, or another delegation's run.
 
 The standard figure bundle provides native MCP PNG image content and SVG/PDF embedded resources, with job/input/parameter provenance. Response sizes remain bounded. SVG/PDF are exports for review; analyst clients must explicitly save the returned resource bytes.
 

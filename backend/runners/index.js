@@ -85,9 +85,25 @@ function createRunnerIntegration({ db, localProvider, computeMode, deriveRStateK
   // to a runner (the user's own machine is the trust anchor there, not the
   // operator's pinned image), and the job worker re-checks it before running.
   // Resolves null when the user's analyses run on this server.
-  async function attestRuntimeForUser(userId) {
+  // A plan that builds on a saved result runs on the computer holding that
+  // result, which may not be the user's default.
+  async function attestRuntimeForUser(userId, { projectId, analysisObjectId } = {}) {
     if (!enabled) return null;
-    const runner = await store.getDefaultRunnerForUser(userId);
+    const holder = await checkpointHolder(projectId, analysisObjectId);
+    // Runs never go to another person's computer.
+    if (holder && holder.ownerUserId !== Number(userId)) {
+      throw Object.assign(new Error('The input result is stored on another member\'s computer. Ask them to run this study, or choose another input.'),
+        { code: 'INPUT_NOT_APPLICABLE', status: 409 });
+    }
+    if (holder?.revoked) {
+      throw Object.assign(new Error(`The input result is stored on ${computerLabel(holder)}, which is no longer connected. Choose another input.`),
+        { code: 'INPUT_CHANGED', status: 409 });
+    }
+    if (holder && !(await store.listActiveRunnerIds()).includes(holder.id)) {
+      throw Object.assign(new Error(`The input result is stored on ${computerLabel(holder)}, which is offline. Ask its owner to start it, then plan again.`),
+        { code: 'RUNNER_OFFLINE', status: 503 });
+    }
+    const runner = holder ? { id: holder.id, online: true } : await store.getDefaultRunnerForUser(userId);
     if (!runner) {
       if (computeMode === 'runner') {
         throw Object.assign(new Error('No computer is connected to run this analysis. Ask the project owner to connect one on the Compute page.'),
@@ -114,6 +130,50 @@ function createRunnerIntegration({ db, localProvider, computeMode, deriveRStateK
     return { runnerId: runner.id, manifest: response.body };
   }
 
+  // Checkpoints stay on the computer whose job wrote them. Returns that
+  // computer for a saved version, or null when the server wrote it.
+  async function checkpointHolder(projectId, analysisObjectId) {
+    if (!enabled || !analysisObjectId || !projectId) return null;
+    const { rows } = await db.query(
+      `SELECT j.runner_id, r.name, r.revoked_at, r.owner_user_id
+         FROM job_artifacts a
+         JOIN jobs j ON j.id = a.job_id
+         LEFT JOIN compute_runners r ON r.id = j.runner_id
+        WHERE a.artifact_type = 'checkpoint' AND a.status = 'available'
+          AND a.project_id = $2
+          AND (a.result_analysis_object_id = $1 OR a.id = (
+            SELECT e.metadata_json::jsonb ->> 'checkpointArtifactId'
+              FROM analysis_object_edges e
+             WHERE e.child_analysis_object_id = $1 AND e.project_id = $2 AND e.edge_type = 'checkpoint_fork'
+             LIMIT 1))
+        ORDER BY a.created_at ASC LIMIT 1`,
+      [String(analysisObjectId), String(projectId)]
+    );
+    const holder = rows[0];
+    if (!holder || !holder.runner_id) return null;
+    return { id: holder.runner_id, name: holder.name, revoked: Boolean(holder.revoked_at), ownerUserId: Number(holder.owner_user_id) };
+  }
+
+  const computerLabel = (holder) => (holder.name ? `"${holder.name}"` : 'another computer');
+
+  // A job that reads a saved version must run where it is stored, so a
+  // submission that would go to a different computer is refused with a
+  // message naming where the data is, instead of failing later on a missing
+  // file.
+  async function checkObjectPlacement(userId, projectId, analysisObjectId) {
+    const holder = await checkpointHolder(projectId, analysisObjectId);
+    if (!holder) return;
+    const runner = await store.getDefaultRunnerForUser(userId);
+    if (runner && runner.id === holder.id) return;
+    const place = computerLabel(holder);
+    const error = holder.ownerUserId !== Number(userId)
+      ? new Error("This saved version is stored on another member's computer, so it can't be opened here.")
+      : holder.revoked
+        ? new Error(`This saved version is stored on ${place}, which is no longer connected, so it can't be opened.`)
+        : new Error(`This saved version is stored on ${place}. To open it, choose ${place} for new analyses on the Compute page.`);
+    throw Object.assign(error, { code: 'DATA_ON_OTHER_COMPUTER', status: 409 });
+  }
+
   // How the "local" compute target reads for a user whose runs go to a runner.
   async function describeLocalTarget(userId) {
     if (!enabled) return {};
@@ -138,6 +198,7 @@ function createRunnerIntegration({ db, localProvider, computeMode, deriveRStateK
     enabled,
     attestRuntimeForUser,
     describeLocalTarget,
+    checkObjectPlacement,
     computeMode,
     apiRouter: runnerApiRoutes({ store, localProvider }),
     accountRouter: runnerAccountRoutes({ store, computeMode }),

@@ -160,8 +160,27 @@ function tableGroupFilter(type, group) {
 // column: "avg_log2FC" sorts largest first, "p_val_adj:asc" smallest first.
 // Numbers sort numerically; rows without a number go last.
 const MAX_TABLE_PAGE = 2000;
-function tablePage(textValue, type, { offset = 0, limit = 50, group, sort } = {}) {
-  const rowFilter = tableGroupFilter(type, group);
+// where: "<column>=<value>[,<value>...]" keeps rows whose column is one of
+// the values, e.g. "gene=ISG15,MX1" for those genes in every cell type.
+function whereFilter(where) {
+  if (where === undefined) return undefined;
+  const match = typeof where === 'string' && /^([A-Za-z0-9_.]{1,64})=([^=]{1,2000})$/.exec(where);
+  if (!match) throw codedError('INVALID_INPUT', 'where is "<column>=<value>[,<value>...]", e.g. "gene=ISG15,MX1".', 400);
+  const values = new Set(match[2].split(',').map((value) => value.trim()).filter(Boolean).slice(0, 200));
+  let index;
+  return (columns, row) => {
+    if (index === undefined) {
+      index = columns.indexOf(match[1]);
+      if (index < 0) throw codedError('INVALID_INPUT', `No column named ${match[1]}. Columns: ${columns.join(', ')}.`, 400);
+    }
+    return values.has(row[index]);
+  };
+}
+
+function tablePage(textValue, type, { offset = 0, limit = 50, group, sort, where } = {}) {
+  const byGroup = tableGroupFilter(type, group);
+  const byWhere = whereFilter(where);
+  const rowFilter = byGroup && byWhere ? (columns, row) => byGroup(columns, row) && byWhere(columns, row) : byGroup || byWhere;
   if (sort === undefined) {
     return parseDelimited(textValue, ',', { offset, limit, rowFilter });
   }
@@ -226,10 +245,12 @@ function jsonTable(textValue) {
   const cell = (v) => (v === null || v === undefined ? '' : typeof v === 'object' ? JSON.stringify(v).slice(0, 2000) : v);
   return { columns, rows: records.map((r) => columns.map((c) => cell(r[c]))) };
 }
-function jsonTablePage(textValue, { offset = 0, limit = 50, group, sort } = {}) {
+function jsonTablePage(textValue, { offset = 0, limit = 50, group, sort, where } = {}) {
   const all = jsonTable(textValue);
   const groupColumn = TRUSTED_GROUP_COLUMNS.find((c) => all.columns.includes(c));
   let rows = all.rows;
+  const keep = whereFilter(where);
+  if (keep) rows = rows.filter((row) => keep(all.columns, row.map(String)));
   if (group !== undefined) {
     if (!groupColumn || typeof group !== 'string' || !/^[A-Za-z0-9 ._+()-]{1,80}$/.test(group))
       throw codedError('INVALID_INPUT', `This table has no group column (${TRUSTED_GROUP_COLUMNS.join(', ')}) or the group label is invalid.`, 400);
@@ -260,6 +281,7 @@ function jsonTablePage(textValue, { offset = 0, limit = 50, group, sort } = {}) 
   return {
     family: 'table', columns: all.columns, rows: rows.slice(offset, offset + limit), offset, limit,
     totalRows: rows.length, hasMore: offset + limit < rows.length, ...(sort !== undefined ? { sort } : {}),
+    ...(where !== undefined ? { where } : {}),
     ...(groupColumn ? { groupColumn, groups } : {}),
   };
 }
@@ -344,7 +366,9 @@ function createRunInspection({ db, admission }) {
       artifacts.push({
         id: row.id,
         type: row.artifact_type,
-        ...(trusted?.port ? { output: trusted.port } : {}),
+        ...(trusted?.port ? { output: trusted.port, label: row.name } : {}),
+        ...(trusted && metadata.outputType === 'rds'
+          ? { note: 'Saved R object for R scripts (run_r_script can read it as an input); not readable with preview_artifact.' } : {}),
         mimeType: row.mime_type,
         sizeBytes: Number(row.size_bytes) || null,
         tableAvailable: TABLES.has(row.artifact_type) || named.length > 0 || Boolean(trusted?.table),
@@ -383,7 +407,7 @@ function createRunInspection({ db, admission }) {
       }
     };
   }
-  async function artifact(actor, runId, artifactId, { offset = 0, limit = 50, format = 'png', table, group, sort } = {}) {
+  async function artifact(actor, runId, artifactId, { offset = 0, limit = 50, format = 'png', table, group, sort, where } = {}) {
     await scope(actor, runId);
     if (
       !/^art_[a-f0-9]+$/.test(artifactId) ||
@@ -414,7 +438,7 @@ function createRunInspection({ db, admission }) {
         return { artifactId, output: trusted.port, mimeType: 'image/png', sha256: row.checksum_sha256, format: 'png', imageBase64: bytes.toString('base64') };
       }
       if (table !== undefined) throw codedError('INVALID_INPUT', 'This output is a single table; omit table.', 400);
-      const page = jsonTablePage((await readVerified(row, 64 * 1024 * 1024)).toString('utf8'), { offset, limit, group, sort });
+      const page = jsonTablePage((await readVerified(row, 64 * 1024 * 1024)).toString('utf8'), { offset, limit, group, sort, where });
       return {
         artifactId,
         output: trusted.port,
@@ -441,7 +465,7 @@ function createRunInspection({ db, admission }) {
         throw codedError('NOT_FOUND', `This output is an R data file for downloading, not a readable table or figure.${ids.length ? ` Readable: ${ids.join(', ')}.` : ''}`, 404);
       }
       throw codedError('NOT_FOUND', row
-        ? `This artifact is the run's summary, not a readable table or figure.${ids.length ? ` Readable: ${ids.join(', ')}.` : ''} Read it with inspect_run (CLI: runs inspect).`
+        ? `This artifact is the run's summary, not a readable table or figure.${ids.length ? ` Readable: ${ids.join(', ')}.` : ''} Read it with inspect_run.`
         : 'Inspectable artifact not found.', 404);
     }
     const maximum = figure ? 12 * 1024 * 1024 : 64 * 1024 * 1024;
@@ -492,7 +516,7 @@ function createRunInspection({ db, admission }) {
           ...(format === 'png' ? { imageBase64: bundle.png } : { blob: bundle[format] })
         };
       }
-      const page = tablePage(bytes.toString('utf8'), row.artifact_type, { offset, limit, group, sort });
+      const page = tablePage(bytes.toString('utf8'), row.artifact_type, { offset, limit, group, sort, where });
       return {
         artifactId,
         ...page,
@@ -597,7 +621,7 @@ async function readRunFigurePngForHuman(db, actor, projectId, runId) {
 
 // A page of an approved agent run's result table (marker genes, enrichment,
 // …) for a person who can read the project: the run row's "View table".
-async function readRunTableForHuman(db, actor, projectId, runId, { offset = 0, limit = 50, group, sort } = {}) {
+async function readRunTableForHuman(db, actor, projectId, runId, { offset = 0, limit = 50, group, sort, where } = {}) {
   const { READ_ROLES } = require('../policy/agentCapabilities');
   await db.requireProjectRole(actor.userId, projectId, READ_ROLES);
   if (!/^run_[a-f0-9]{24}$/.test(String(runId))) throw codedError('NOT_FOUND', 'Table not found.', 404);
@@ -619,7 +643,7 @@ async function readRunTableForHuman(db, actor, projectId, runId, { offset = 0, l
   });
   try {
     const source = (await opened.handle.readFile()).toString('utf8');
-    const page = tablePage(source, row.artifact_type, { offset, limit, group, sort });
+    const page = tablePage(source, row.artifact_type, { offset, limit, group, sort, where });
     return {
       schema: 'cairn.agent-run-table.v1',
       runId,

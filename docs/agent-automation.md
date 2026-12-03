@@ -283,8 +283,8 @@ its input (`seurat-qc-cluster`), must have an accepted result, and must have
 been created by the same person (runs execute as the study creator, who must
 own the result). The study pins that exact result object, the run it came from,
 and the acceptance version; accepting a different result in the source study
-later does not change it. Agents plan follow-on trials as usual, passing the
-`datasetId` listed in the study's `inputs`. A follow-on run is
+later does not change it. Agents plan follow-on trials as usual; `datasetId`
+defaults to the study's only input (or the first sample of a sample sheet). A follow-on run is
 `candidate_ready` once its job completed and recorded the declared summary
 artifact, and acceptance records that artifact.
 
@@ -730,8 +730,16 @@ computed from the entries on every read.
 - **Tables:** findings, labels, decisions, interpretations and issues, each
   with its evidence, and the checklist.
 
+Agents get a summary by default: counts, gaps, the checklist (with when each
+item was last recorded), citations and `entryCounts`. `?detail=full` (MCP
+`full: true`) adds the tables. Entries are listed by `get_ledger`, which takes
+`since` (an ISO time) to skip earlier sessions of the same grant.
+
 With `reportId`, the report's sections are checked against the ledger. Reports
 cite findings as `[F:<entry id>]`, labels as `[A:<entry id>]` and interpretations as `[N:<entry id>]`.
+In the summary, review and info gaps that concern only entries recorded before
+the report and not cited by it are counted in `earlierWork` instead of listed;
+blockers are always listed.
 
 **People** see each agent's ledger and audit at `GET
 /api/projects/:projectId/agent-ledgers`. Under *Agent access → Reports*, the
@@ -784,12 +792,12 @@ used. A study allows at most as many failed runs as it has trials
 | Verified code: every reviewed release and library method, approved here or not | `GET …/projects/:projectId/verified-code` | `metadata.read` |
 | This agent's notebook cells, by analysis tab | `GET …/projects/:projectId/notebook` | `metadata.read` |
 | Add a notebook note | `POST …/projects/:projectId/notebook/notes` | `report.write` |
-| Analysis ledger entries, optionally `?kind=` | `GET …/projects/:projectId/ledger` | `metadata.read` |
+| Analysis ledger entries, optionally `?kind=` and `?since=` | `GET …/projects/:projectId/ledger` | `metadata.read` |
 | Record a ledger entry | `POST …/projects/:projectId/ledger` | `report.write` |
-| Ledger audit, optionally against a report | `GET …/projects/:projectId/ledger/audit[?reportId=]` | `metadata.read` |
+| Ledger audit, optionally against a report | `GET …/projects/:projectId/ledger/audit[?reportId=][&detail=full]` | `metadata.read` |
 | Approved releases | `GET …/projects/:projectId/workflows` | `workflow.plan` |
 | Sponsor's open studies, with full trial history | `GET …/projects/:projectId/studies[/:studyId]` | `workflow.plan` |
-| Create or read a plan | `POST …/plans`, `GET …/plans/:planId` | `workflow.plan` |
+| Create or read a plan (package and source lists summarized; `?detail=full` for all) | `POST …/plans`, `GET …/plans/:planId` | `workflow.plan` |
 | Submit a plan | `POST …/runs` with `{ planId, planDigest, requestId }` | `workflow.executeApproved` |
 | Run receipt and result summary | `GET …/runs/:runId`, `GET …/runs/:runId/results` | `results.read` |
 | Diagnostics of a finished run (cluster sizes, QC before/after, PCA variance), its inspectable artifacts, and follow-on steps | `GET …/runs/:runId/inspection` | `results.inspect`, `labels` profile |
@@ -800,6 +808,10 @@ used. A study allows at most as many failed runs as it has trials
 | Sandbox run state, files, console, steps; cancel | `GET …/sandbox-runs/:runId`, `POST …/sandbox-runs/:runId/cancel` | `development.executeCandidate` |
 | One sandbox output file | `GET …/sandbox-runs/:runId/files/<name>` | `results.read` |
 | Reports and sections | `…/reports`, `…/reports/:reportId`, `…/reports/:reportId/sections` | `report.write` |
+
+A plan that repeats the study's accepted run (same workflow version, input
+and resolved settings) carries `alreadyAccepted` with that run's id, so an
+agent can read the existing result instead of spending budget.
 
 Human routes (session only) under `/api/projects/:projectId`:
 `workflow-releases`, `workflow-releases/:id/approve`,

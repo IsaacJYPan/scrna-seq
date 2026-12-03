@@ -90,7 +90,7 @@ async function followOnsForRun({ approvals, studies }, actor, run) {
       ...(Array.isArray(recipes) ? { figureRecipes: recipes } : {}),
       openStudies: studiesOfRelease,
       next: studiesOfRelease.length
-        ? 'Plan a run in one of openStudies, then read it with inspect_run and preview_artifact (CLI: runs inspect, runs artifact).'
+        ? 'Plan a run in one of openStudies, then read it with inspect_run and preview_artifact.'
         : accepted
           ? 'Ask your sponsor to open a study of this release on the accepted result.'
           : 'Follow-on steps run on a clustering a person accepted. Recommend a trial, then ask your sponsor to accept it and open a study of this release.',
@@ -313,11 +313,28 @@ function automationRoutes({
     schema: 'cairn.automation.study.v1',
     study: await studies.getForAgent(actor, req.params.studyId),
   })));
+  // The plan's trust section pins every R package and source file; the digest
+  // covers them, so by default the response names how many instead of
+  // listing hundreds of entries. ?detail=full returns the whole plan.
+  const planView = (result, req) => {
+    if (req.query?.detail === 'full' || !result?.plan?.trust) return result;
+    const { trust } = result.plan;
+    const runtime = trust.runtime && typeof trust.runtime === 'object'
+      ? { rVersion: trust.runtime.rVersion, imageDigest: trust.runtime.imageDigest,
+        packageCount: Array.isArray(trust.runtime.packages) ? trust.runtime.packages.length : undefined }
+      : trust.runtime;
+    return {
+      ...result,
+      plan: { ...result.plan, trust: { ...trust, runtime,
+        ...(Array.isArray(trust.source) ? { source: undefined, sourceFileCount: trust.source.length } : {}) } },
+      detail: 'Package and source lists are summarized; the digest covers them. Add ?detail=full for every entry.',
+    };
+  };
   router.post('/projects/:projectId/plans', route('workflow.plan', async (req, actor) => ({
-    __status: 201, body: { schema: 'cairn.automation.plan.v1', ...(await admission.createPlan(actor, req.body)) },
+    __status: 201, body: { schema: 'cairn.automation.plan.v1', ...planView(await admission.createPlan(actor, req.body), req) },
   })));
   router.get('/projects/:projectId/plans/:planId', route('workflow.plan', async (req, actor) => ({
-    schema: 'cairn.automation.plan.v1', ...(await admission.getPlan(actor, req.params.planId)),
+    schema: 'cairn.automation.plan.v1', ...planView(await admission.getPlan(actor, req.params.planId), req),
   })));
   router.post('/projects/:projectId/runs', route('workflow.executeApproved', async (req, actor) => {
     const { run, replayed } = await admission.submitRun(actor, req.body);
@@ -357,7 +374,8 @@ function automationRoutes({
         format: req.query.format || 'png',
         table: req.query.table,
         group: req.query.group,
-        sort: req.query.sort
+        sort: req.query.sort,
+        where: req.query.where
       }))
     }))
   );
@@ -489,19 +507,25 @@ function automationRoutes({
   // checklist answers citing run outputs, and the audit computed from them.
   if (ledger) {
     router.get('/projects/:projectId/ledger', route('metadata.read', async (req, actor) =>
-      ledger.readForAgent(actor, { kind: typeof req.query.kind === 'string' ? req.query.kind : undefined })));
+      ledger.readForAgent(actor, {
+        kind: typeof req.query.kind === 'string' ? req.query.kind : undefined,
+        since: typeof req.query.since === 'string' ? req.query.since : undefined,
+      })));
     router.post('/projects/:projectId/ledger', route('report.write', async (req, actor) => {
       const { entry, replayed } = await ledger.recordForAgent(actor, req.body);
       return { __status: replayed ? 200 : 201, body: { schema: 'cairn.automation.ledger-entry.v1', replayed, entry } };
     }));
     router.get('/projects/:projectId/ledger/audit', route('metadata.read', async (req, actor) => {
       let reportText;
+      let reportCreatedAt;
       if (typeof req.query.reportId === 'string') {
         if (!reports) throw codedError('NOT_FOUND', 'Report not found.', 404);
         const report = await reports.getForAgent(actor, req.query.reportId);
         reportText = report.sections.map((section) => section.body).join('\n\n');
+        reportCreatedAt = report.createdAt;
       }
-      return { ...(await ledger.auditForAgent(actor, { reportText })), schema: 'cairn.automation.ledger-audit.v1' };
+      const detail = req.query.detail === 'full' ? 'full' : 'summary';
+      return { ...(await ledger.auditForAgent(actor, { reportText, reportCreatedAt, detail })), schema: 'cairn.automation.ledger-audit.v1' };
     }));
   }
 
@@ -542,9 +566,9 @@ function agentCredentialGuard({ hasSessionCookie }) {
 }
 
 const RUN_NEXT_STEP = Object.freeze({
-  queued: 'Wait, then check get_run (CLI: runs status) again.',
-  running: 'Wait, then check get_run (CLI: runs status) again.',
-  candidate_ready: 'Read the result with inspect_run (CLI: runs inspect).',
+  queued: 'Check get_run again in 15-30 seconds; small runs often finish within a minute.',
+  running: 'Check get_run again in 15-30 seconds; small runs often finish within a minute.',
+  candidate_ready: 'Read the result with inspect_run.',
   failed: 'Read `failure`. A failed run does not use up a trial; change the plan and submit again.',
   canceled: 'The run was canceled and has no result.',
   quarantined: 'The run finished without a usable result.',

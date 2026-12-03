@@ -586,6 +586,34 @@ describe.skipIf(!CONFIGURED)('analysis ledger', () => {
     expect((await ctx.agent('/ledger')).data.entries).toEqual([]);
   });
 
+  it('focuses a report audit on that report and filters the ledger by time', async () => {
+    const ctx = await setup();
+    const run = await withRun(ctx);
+    const evidence = [{ sandboxRunId: run.id, file: 'clusters.csv', locator: 'row cluster=2, column n', value: '12' }];
+    const old = await record(ctx, 'ledger-0000030', { kind: 'finding', tab: 'cluster', title: 'Earlier claim',
+      statement: 'Seen once.', confidence: 'medium', sampleSupport: 'one', evidence });
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    const report = await ctx.agent('/reports', { method: 'POST', body: { requestId: 'req-report-0030', title: 'New question' } });
+    const reportId = report.data.report.id;
+    const fresh = await record(ctx, 'ledger-0000031', { kind: 'finding', tab: 'cluster', title: 'New claim',
+      statement: 'Cluster 2 has 12 cells.', confidence: 'high', sampleSupport: 'all', evidence });
+    await ctx.agent(`/reports/${reportId}/sections`, { method: 'POST',
+      body: { requestId: 'req-section-0030', key: 'results', heading: 'Results', body: `Cluster 2 [F:${fresh.data.entry.id}].` } });
+
+    const scoped = (await ctx.agent(`/ledger/audit?reportId=${reportId}`)).data;
+    expect(scoped.gaps.some((gap) => gap.entryIds.includes(old.data.entry.id))).toBe(false);
+    expect(scoped.earlierWork).toMatchObject({ review: 1, info: 1 });
+    expect(scoped.findings).toBeUndefined();
+    expect(scoped.entryCounts.findings).toBe(2);
+    const full = (await ctx.agent(`/ledger/audit?reportId=${reportId}&detail=full`)).data;
+    expect(full.gaps.some((gap) => gap.code === 'FINDING_SINGLE_SAMPLE')).toBe(true);
+    expect(full.findings).toHaveLength(2);
+
+    const since = old.data.entry.createdAt;
+    expect((await ctx.agent(`/ledger?since=${encodeURIComponent(since)}`)).data.entries.map((e) => e.id)).toEqual([fresh.data.entry.id]);
+    expect((await ctx.agent('/ledger?since=yesterday')).data.code).toBe('INVALID_INPUT');
+  });
+
   it('appends the audit to the report export and asks the reviewer to acknowledge open gaps before finalizing', async () => {
     const ctx = await setup();
     const run = await withRun(ctx);

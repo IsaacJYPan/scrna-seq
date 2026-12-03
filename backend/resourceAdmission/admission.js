@@ -295,15 +295,73 @@ function createAdmissionService({ db, withTransaction, approvals, attestRunnerRu
     return resolved;
   }
 
+  // The saved result a follow-on plan reads, so the plan can run on the
+  // computer that holds it. Authorization happens again in the plan's
+  // transaction; this only picks the computer.
+  async function followOnInputObject(actor, body) {
+    if (typeof body.studyId !== 'string' || typeof body.datasetId !== 'string') return null;
+    const { rows } = await db.query(
+      'SELECT inputs_json FROM study_envelopes WHERE id = $1 AND project_id = $2 AND created_by_user_id = $3',
+      [body.studyId, actor.delegation.projectId, actor.sponsorUserId]);
+    const inputs = rows[0]?.inputs_json || [];
+    const input = (Array.isArray(inputs) ? inputs : []).find((entry) => entry.datasetId === body.datasetId);
+    return input && (input.sourceRunId || input.sourceJobId) ? input.analysisObjectId || null : null;
+  }
+
+  // A study with one input (or a sample sheet, planned on its first sample)
+  // already says which dataset to plan on, so the agent may leave it out.
+  async function withDefaultDataset(actor, body) {
+    if (body.datasetId !== undefined || typeof body.studyId !== 'string') return body;
+    const { rows } = await db.query(
+      'SELECT inputs_json, protected_json FROM study_envelopes WHERE id = $1 AND project_id = $2 AND created_by_user_id = $3',
+      [body.studyId, actor.delegation.projectId, actor.sponsorUserId]);
+    const inputs = Array.isArray(rows[0]?.inputs_json) ? rows[0].inputs_json : [];
+    const first = rows[0]?.protected_json?.samples?.[0]?.datasetId;
+    if (typeof first === 'string') return { ...body, datasetId: first };
+    if (inputs.length === 1) return { ...body, datasetId: inputs[0].datasetId };
+    if (inputs.length > 1) {
+      throw codedError('INVALID_INPUT',
+        `This study has ${inputs.length} inputs; pass datasetId (one of ${inputs.map((entry) => entry.datasetId).join(', ')}).`, 400);
+    }
+    return body;
+  }
+
+  // A plan that repeats the study's accepted run (same release, input and
+  // choices) would only reproduce it; say so before budget is spent.
+  async function acceptedTwin(client, study, spec) {
+    if (!study.accepted_run_id) return {};
+    const { rows } = await client.query(
+      `SELECT ep.canonical_json FROM agent_runs ar JOIN execution_plans ep ON ep.id = ar.plan_id WHERE ar.id = $1`,
+      [study.accepted_run_id]);
+    if (!rows[0]) return {};
+    let prior;
+    try { prior = JSON.parse(rows[0].canonical_json); } catch { return {}; }
+    // The release digest also covers server code, which changes between
+    // deployments without changing the analysis; the workflow version and the
+    // resolved parameters (which pin library method source) decide it.
+    const same = prior.release?.key === spec.release.key && prior.release?.version === spec.release.version
+      && prior.inputs?.datasetId === spec.inputs.datasetId
+      && (prior.inputs?.analysisObjectId || null) === (spec.inputs.analysisObjectId || null)
+      && canonicalJson(prior.parameters || {}) === canonicalJson(spec.parameters || {});
+    return same ? {
+      alreadyAccepted: {
+        runId: study.accepted_run_id,
+        note: 'This study already has an accepted run of the same workflow version, input and settings. Read it with get_run_results instead of submitting this plan.',
+      },
+    } : {};
+  }
+
   async function createPlan(actor, body = {}) {
     rejectUnknown(body, ['studyId', 'datasetId', 'choices']);
+    body = await withDefaultDataset(actor, body);
     // Runs of a user who computes on their own computer execute there, so the
     // plan pins that computer's attested R runtime. Asked before the
     // transaction: it is a round trip to the runner.
     let attestation = null;
     if (attestRunnerRuntime) {
       try {
-        attestation = await attestRunnerRuntime(actor.sponsorUserId);
+        attestation = await attestRunnerRuntime(actor.sponsorUserId,
+          { projectId: actor.delegation.projectId, analysisObjectId: await followOnInputObject(actor, body) });
       } catch (error) {
         throw codedError(error.code || 'WORKFLOW_RUNTIME_UNAVAILABLE', error.message, error.status || 503);
       }
@@ -331,7 +389,7 @@ function createAdmissionService({ db, withTransaction, approvals, attestRunnerRu
           'This installation has no pinned R runtime for approved workflows. Ask the project owner to connect a computer on the Compute page, or the administrator to pin the server runtime.',
           409
         );
-      if (typeof body.datasetId !== 'string') throw codedError('INVALID_INPUT', 'datasetId is required.', 400);
+      if (typeof body.datasetId !== 'string') throw codedError('INVALID_INPUT', 'datasetId is required: use one of the study inputs listed by get_study.', 400);
       const { input } = await pinnedInput(client, study, body.datasetId, release);
       const choices = resolveChoices(study, body.choices, release.definition.parameterSchema);
       let parameters;
@@ -429,7 +487,7 @@ function createAdmissionService({ db, withTransaction, approvals, attestRunnerRu
         projectId: actor.delegation.projectId, actor, action: 'plan.created', decision: 'allowed',
         targetType: 'plan', targetId: id,
       });
-      return { id, digest, plan: spec };
+      return { id, digest, plan: spec, ...(await acceptedTwin(client, study, spec)) };
     });
   }
 

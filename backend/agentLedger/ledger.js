@@ -176,10 +176,16 @@ function createAgentLedgerService({ db, withTransaction, sandboxes, admission, p
     return kind;
   }
 
-  async function readForAgent(actor, { kind } = {}) {
+  async function readForAgent(actor, { kind, since } = {}) {
     const filter = kindFilter(kind);
-    const entries = await entriesForAgent(db, actor);
-    return { schema: LEDGER_SCHEMA, entries: filter ? entries.filter((e) => e.kind === filter) : entries };
+    let after = null;
+    if (since !== undefined) {
+      after = Date.parse(since);
+      if (!Number.isFinite(after)) throw codedError('INVALID_INPUT', 'since must be an ISO date and time.', 400);
+    }
+    const entries = (await entriesForAgent(db, actor))
+      .filter((e) => (!filter || e.kind === filter) && (after === null || Date.parse(e.createdAt) > after));
+    return { schema: LEDGER_SCHEMA, entries };
   }
 
   // The agent's own audit, optionally checked against a report's text, so it
@@ -215,10 +221,44 @@ function createAgentLedgerService({ db, withTransaction, sandboxes, admission, p
     return signals.length ? signals : undefined;
   }
 
-  async function auditForAgent(actor, { reportText } = {}) {
+  // With a report, gaps that only concern entries recorded before the report
+  // and not cited by it are earlier work: they are counted, not listed, so the
+  // agent sees what this report still needs. `full` returns everything.
+  async function auditForAgent(actor, { reportText, reportCreatedAt, detail = 'summary' } = {}) {
     const runs = await runsOf(actor.delegation.projectId, actor.delegation.id);
     const signals = await signalsOf(actor.delegation.projectId, actor.delegation.id);
-    return auditLedger(await entriesForAgent(db, actor), { reportText, runs, signals });
+    const entries = await entriesForAgent(db, actor);
+    const audit = auditLedger(entries, { reportText, runs, signals });
+    if (detail === 'full') return audit;
+    let { gaps } = audit;
+    let earlierWork = null;
+    if (typeof reportText === 'string' && reportCreatedAt) {
+      const since = new Date(reportCreatedAt).getTime();
+      const cited = new Set([...reportText.matchAll(/\[(?:F|A|D|I|C|N|P):([A-Za-z0-9_-]{1,80})\]/g)].map((m) => m[1]));
+      const recordedAt = new Map(entries.map((entry) => [entry.id, new Date(entry.createdAt).getTime()]));
+      const earlier = (gap) => gap.severity !== 'blocker' && gap.entryIds.length > 0
+        && gap.entryIds.every((id) => recordedAt.has(id) && recordedAt.get(id) < since && !cited.has(id));
+      const old = gaps.filter(earlier);
+      gaps = gaps.filter((gap) => !earlier(gap));
+      if (old.length) {
+        earlierWork = {
+          review: old.filter((gap) => gap.severity === 'review').length,
+          info: old.filter((gap) => gap.severity === 'info').length,
+          note: 'Gaps about entries recorded before this report and not cited by it. Add ?detail=full to list them.',
+        };
+      }
+    }
+    const counts = { blocker: 0, review: 0, info: 0 };
+    for (const gap of gaps) counts[gap.severity] += 1;
+    return {
+      schema: audit.schema, counts, gaps, earlierWork,
+      checklist: audit.checklist.map((item) => ({ ...item,
+        recordedAt: item.entryId ? entries.find((entry) => entry.id === item.entryId)?.createdAt || null : null })),
+      citations: audit.citations, uncitedRuns: audit.uncitedRuns, signalCoverage: audit.signalCoverage,
+      entryCounts: { findings: audit.findings.length, labels: audit.labels.length, decisions: audit.decisions.length,
+        interpretations: audit.interpretations.length, predictions: audit.predictions.length },
+      detail: 'Summary view; get_ledger lists the entries. Add ?detail=full for the full audit.',
+    };
   }
 
   // People: the sponsor sees their agents' ledgers; owners and admins see

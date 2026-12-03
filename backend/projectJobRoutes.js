@@ -15,7 +15,7 @@ const { rejectProjectResourceFields, sendProjectResourceError } = require('./pro
 // Mounted at /api/projects/:projectId after authentication and JSON body
 // parsing. Status, owners and storage are server-managed; a submission is
 // idempotent by its client request id.
-function projectJobRoutes({ db, guidedDemoMode }) {
+function projectJobRoutes({ db, guidedDemoMode, checkObjectPlacement = null }) {
   const router = express.Router({ mergeParams: true });
 
   router.post('/jobs', async (req, res) => {
@@ -209,6 +209,10 @@ function projectJobRoutes({ db, guidedDemoMode }) {
             ? 'The selected exact R environment is unavailable. Refresh its recorded environment before submitting.'
             : 'The exact R environment could not be verified. Check the private runtime and retry.' });
         }
+      }
+      // Saving reads the live session, not a stored checkpoint.
+      if (checkObjectPlacement && body.analysisObjectId && body.jobType !== 'checkpoint.save.v1') {
+        await checkObjectPlacement(req.user.id, req.params.projectId, body.analysisObjectId);
       }
       const created = await db.createProjectJob(req.user.id, req.params.projectId, {
         analysisObjectId: body.analysisObjectId,

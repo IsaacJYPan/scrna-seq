@@ -738,7 +738,7 @@ app.use('/api/projects/:projectId', require('./backend/experimentalDesignRoutes'
 app.use('/api/projects/:projectId', require('./backend/analysisBranchRoutes').analysisBranchRoutes());
 
 // Project-scoped job submission, status, logs, retry and cancel (backend/projectJobRoutes.js).
-app.use('/api/projects/:projectId', require('./backend/projectJobRoutes').projectJobRoutes({ db, guidedDemoMode }));
+app.use('/api/projects/:projectId', require('./backend/projectJobRoutes').projectJobRoutes({ db, guidedDemoMode, checkObjectPlacement: runnerIntegration.checkObjectPlacement }));
 
 // ── Project-scoped provenance metadata (backend/projectProvenanceRoutes.js)
 app.use('/api/projects/:projectId/provenance', require('./backend/projectProvenanceRoutes').projectProvenanceRoutes({ db }));
