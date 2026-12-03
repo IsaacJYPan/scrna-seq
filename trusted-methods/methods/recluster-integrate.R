@@ -10,6 +10,9 @@
 #   obj <- FindNeighbors(obj, reduction = "integrated.cca", dims = 1:30)
 #   obj <- FindClusters(obj, resolution = 1)
 #   obj <- RunUMAP(obj, dims = 1:30, reduction = "integrated.cca")
+# Harmony uses its own Seurat interface instead (RunHarmony,
+# github.com/immunogenomics/harmony), which corrects the PCA embedding by batch;
+# Seurat 5.0's HarmonyIntegration calls a function Harmony 2 removed.
 # With integration "none" this is the unintegrated workflow of the same
 # vignette, used to re-cluster after subsetting or doublet removal.
 analysis <- inputs$analysis
@@ -28,7 +31,7 @@ if (method != "none") {
   n_batches <- length(unique(batches))
   if (n_batches < 2) stop("Integration needs at least two batches in the batch column.")
   if (method == "Harmony" && !requireNamespace("harmony", quietly = TRUE)) stop("harmony is not installed in this R runtime.")
-  analysis[[assay]] <- split(analysis[[assay]], f = batches)
+  if (method != "Harmony") analysis[[assay]] <- split(analysis[[assay]], f = batches)
 }
 
 analysis <- NormalizeData(analysis, verbose = FALSE)
@@ -38,11 +41,17 @@ analysis <- RunPCA(analysis, npcs = max(dims, 30), seed.use = seed, verbose = FA
 
 reduction <- "pca"
 if (method != "none") {
-  integration <- switch(method, CCA = CCAIntegration, RPCA = RPCAIntegration, Harmony = HarmonyIntegration)
   reduction <- paste0("integrated.", tolower(method))
-  analysis <- IntegrateLayers(object = analysis, method = integration, orig.reduction = "pca",
-                              new.reduction = reduction, verbose = FALSE)
-  analysis[[assay]] <- JoinLayers(analysis[[assay]])
+  if (method == "Harmony") {
+    set.seed(seed)
+    analysis <- harmony::RunHarmony(analysis, group.by.vars = batch_column, reduction.use = "pca",
+                                    reduction.save = reduction, verbose = FALSE)
+  } else {
+    integration <- switch(method, CCA = CCAIntegration, RPCA = RPCAIntegration)
+    analysis <- IntegrateLayers(object = analysis, method = integration, orig.reduction = "pca",
+                                new.reduction = reduction, verbose = FALSE)
+    analysis[[assay]] <- JoinLayers(analysis[[assay]])
+  }
 }
 analysis <- FindNeighbors(analysis, reduction = reduction, dims = dims, verbose = FALSE)
 analysis <- FindClusters(analysis, resolution = params[["resolution"]], random.seed = seed, verbose = FALSE)

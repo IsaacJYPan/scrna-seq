@@ -254,9 +254,12 @@ run_seurat_pipeline_core <- function(p, read_gene_expression, output_path,
   }
 
   # ---- Integrate samples ----
-  # Seurat v5 integration (satijalab.org/seurat/articles/seurat5_integration):
-  # split the counts by batch, then IntegrateLayers with CCA, RPCA or Harmony
-  # on the shared PCA. Clustering and UMAP then use the integrated reduction.
+  # CCA and RPCA follow Seurat v5 integration
+  # (satijalab.org/seurat/articles/seurat5_integration): split the counts by
+  # batch, then IntegrateLayers on the shared PCA. Harmony uses its own Seurat
+  # interface (RunHarmony, github.com/immunogenomics/harmony), which corrects
+  # the PCA embedding by batch. Clustering and UMAP then use the integrated
+  # reduction.
   graph_reduction <- "pca"
   integration <- effective$integrationMethod
   batch_column <- c(sample = "sample_id", donor = "donor_code", batch = "batch")[[effective$integrationBatch]]
@@ -273,16 +276,22 @@ run_seurat_pipeline_core <- function(p, read_gene_expression, output_path,
     if (integration == "harmony" && !requireNamespace("harmony", quietly = TRUE)) {
       stop("Harmony integration needs the harmony R package, which is not installed in this R runtime.", call. = FALSE)
     }
-    integration_features <- VariableFeatures(obj)
-    obj[["RNA"]] <- split(obj[["RNA"]], f = batches)
     graph_reduction <- paste0("integrated.", integration)
-    obj <- IntegrateLayers(
-      object = obj,
-      method = switch(integration, cca = CCAIntegration, rpca = RPCAIntegration, harmony = HarmonyIntegration),
-      orig.reduction = "pca", new.reduction = graph_reduction,
-      features = integration_features, dims = seq_len(npcs), verbose = FALSE
-    )
-    obj <- JoinLayers(obj)
+    if (integration == "harmony") {
+      set.seed(used_seed)
+      obj <- harmony::RunHarmony(obj, group.by.vars = batch_column, reduction.use = "pca",
+                                 dims.use = seq_len(npcs), reduction.save = graph_reduction, verbose = FALSE)
+    } else {
+      integration_features <- VariableFeatures(obj)
+      obj[["RNA"]] <- split(obj[["RNA"]], f = batches)
+      obj <- IntegrateLayers(
+        object = obj,
+        method = switch(integration, cca = CCAIntegration, rpca = RPCAIntegration),
+        orig.reduction = "pca", new.reduction = graph_reduction,
+        features = integration_features, dims = seq_len(npcs), verbose = FALSE
+      )
+      obj <- JoinLayers(obj)
+    }
     invisible(gc())
   }
 

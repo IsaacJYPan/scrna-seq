@@ -16,9 +16,9 @@ const { validateCellChatInferenceParams } = require('./cellChatInference');
 const METHODS_TEXT_VERSION = 1;
 
 const INTEGRATIONS = Object.freeze({
-  cca: 'canonical correlation analysis (CCAIntegration)',
-  rpca: 'reciprocal PCA (RPCAIntegration)',
-  harmony: 'Harmony (HarmonyIntegration)',
+  cca: 'canonical correlation analysis (Seurat CCAIntegration, IntegrateLayers)',
+  rpca: 'reciprocal PCA (Seurat RPCAIntegration, IntegrateLayers)',
+  harmony: 'Harmony (RunHarmony)',
 });
 
 const REFERENCES = Object.freeze({
@@ -120,7 +120,7 @@ function describeSeuratPipeline(job, cite) {
     if (integrated) {
       if (p.integrationMethod === 'harmony') cite('harmony');
       const by = { sample: 'sample', donor: 'donor', batch: 'batch' }[p.integrationBatch] || 'sample';
-      sentences.push(`Data were split by ${by} and integrated with ${method} (Seurat IntegrateLayers) on the principal components, and the integrated reduction was used for the neighbour graph and UMAP.`);
+      sentences.push(`Data were split by ${by} and integrated with ${method} on the principal components, and the integrated reduction was used for the neighbour graph and UMAP.`);
     }
     sentences.push(`A shared nearest-neighbour graph was built on ${ordinalDims(p.clusterDims)}${integrated ? ' of the integrated reduction' : ''}, and clusters were identified with Seurat's FindClusters (Louvain algorithm) at resolution ${formatNumber(p.clusterResolution)}.`);
   }

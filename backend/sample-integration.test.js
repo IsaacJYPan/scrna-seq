@@ -38,7 +38,7 @@ describe('sample integration in the multi-sample pipeline', () => {
         samples: [{ datasetId: 'ds_1', sampleName: 'a', conditionName: 'control' }, { datasetId: 'ds_2', sampleName: 'b', conditionName: 'IFNb' }],
       } }],
     });
-    expect(text).toContain('split by donor and integrated with Harmony (HarmonyIntegration)');
+    expect(text).toContain('split by donor and integrated with Harmony (RunHarmony)');
     expect(text).toContain('of the integrated reduction');
     expect(text).toContain(REFERENCES.harmony);
   });
