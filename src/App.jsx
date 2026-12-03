@@ -1425,6 +1425,7 @@ export default function App() {
       rSessionId,          // let components watch session changes directly
       sessionReady,        // gate: true only after R session restore completes
       liveUnavailable: datasetInfo?.liveState === 'not_attached',
+      uploadedOnly: datasetUploadedOnly,
       liveReopening,
       resetPipelineAfterSubset,
       // For per-object parameter persistence

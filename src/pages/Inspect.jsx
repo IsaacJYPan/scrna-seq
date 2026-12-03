@@ -1,3 +1,4 @@
+import LiveUnavailable from '../components/LiveUnavailable';
 import React, { useState, useEffect, useCallback } from 'react';
 import {
   Database, Tag, Scissors, FileSpreadsheet,
@@ -655,6 +656,10 @@ export default function Inspect({
   workspaceObjects = [],
   callApi,
   deploymentPolicy = {},
+  liveUnavailable = false,
+  liveReopening = false,
+  uploadedOnly = false,
+  setActiveTab: setGlobalTab,
 }) {
   const [activeTab, setActiveTab] = useState('overview');
   const [info, setInfo] = useState(null);
@@ -676,10 +681,10 @@ export default function Inspect({
   }, [callApi]);
 
   useEffect(() => {
-    if (globalTab === 'inspect') {
+    if (globalTab === 'inspect' && !liveUnavailable && !liveReopening && !uploadedOnly) {
       fetchInfo();
     }
-  }, [obj?.id, globalTab, fetchInfo]); // Re-fetch if object changes or tab is opened
+  }, [obj?.id, globalTab, fetchInfo, liveUnavailable, liveReopening, uploadedOnly]); // Re-fetch if object changes or tab is opened
 
   if (!obj) {
     return (
@@ -691,6 +696,10 @@ export default function Inspect({
         </p>
       </div>
     );
+  }
+
+  if (liveUnavailable || liveReopening || uploadedOnly) {
+    return <LiveUnavailable reopening={liveReopening} uploadedOnly={uploadedOnly} onOpenTab={setGlobalTab} />;
   }
 
   return (

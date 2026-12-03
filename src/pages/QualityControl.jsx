@@ -1,3 +1,4 @@
+import LiveUnavailable from '../components/LiveUnavailable';
 import React, { useState, useEffect } from 'react';
 import {
   ShieldCheck,
@@ -54,7 +55,7 @@ function qcUnavailableMessage(rawError, { datasetInfo, sessionReady } = {}) {
   return publicErrorMessage(message, 'QC distribution data is unavailable for the selected analysis.');
 }
 
-export default function QualityControl({ callApi, datasetInfo, currentProvId, openProvenance, pipelineState, theme, rSessionId, userEmail, userId, objectId, sessionReady, currentWs }) {
+export default function QualityControl({ callApi, datasetInfo, currentProvId, openProvenance, pipelineState, theme, rSessionId, userEmail, userId, objectId, sessionReady, currentWs, liveUnavailable, liveReopening, uploadedOnly, setActiveTab }) {
   const [activePlot, setActivePlot] = useState('mt');
   const projectId = datasetInfo?.projectId || currentWs?.selectedProjectId || null;
   const projectRole = currentWs?.projects?.find((project) => project.id === projectId)?.role;
@@ -241,6 +242,8 @@ export default function QualityControl({ callApi, datasetInfo, currentProvId, op
       </div>
     );
   }
+
+  if (!pipelineState?.qc && (liveUnavailable || liveReopening || uploadedOnly)) return <LiveUnavailable reopening={liveReopening} uploadedOnly={uploadedOnly} onOpenTab={setActiveTab} />;
 
   const quantile = (arr, q) => { const s = [...arr].sort((a, b) => a - b); return s[Math.min(s.length - 1, Math.floor(q * s.length))]; };
   const median = arr => { if (!arr.length) return 0; const s = [...arr].sort((a, b) => a - b); const m = Math.floor(s.length / 2); return s.length % 2 ? s[m] : (s[m - 1] + s[m]) / 2; };

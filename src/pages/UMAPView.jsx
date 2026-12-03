@@ -68,7 +68,7 @@ export function interleavedScatter(groups, { colours, names, highlight = null, t
 }
 
 
-export default function UMAPView({ callApi, datasetInfo, pcaProvId, clusterProvId, openProvenance, pipelineState, rSessionId, sessionReady, userEmail, objectId, currentWs, activeProjectSeed, theme, deploymentPolicy, liveUnavailable, liveReopening, setActiveTab }) {
+export default function UMAPView({ callApi, datasetInfo, pcaProvId, clusterProvId, openProvenance, pipelineState, rSessionId, sessionReady, userEmail, objectId, currentWs, activeProjectSeed, theme, deploymentPolicy, liveUnavailable, liveReopening, uploadedOnly, setActiveTab }) {
 
   const [savePanelOpen, setSavePanelOpen] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
@@ -383,8 +383,8 @@ export default function UMAPView({ callApi, datasetInfo, pcaProvId, clusterProvI
     );
   }
 
-  if (!pipelineState?.pca && !pipelineState?.umap && (liveUnavailable || liveReopening)) {
-    return <LiveUnavailable reopening={liveReopening} onOpenHistory={setActiveTab ? () => setActiveTab('history') : undefined} />;
+  if (!pipelineState?.pca && !pipelineState?.umap && (liveUnavailable || liveReopening || uploadedOnly)) {
+    return <LiveUnavailable reopening={liveReopening} uploadedOnly={uploadedOnly} onOpenTab={setActiveTab} />;
   }
 
   if (!pipelineState?.pca && !pipelineState?.umap) {

@@ -1,9 +1,10 @@
+import LiveUnavailable from '../components/LiveUnavailable';
 import { AlertTriangle, ChevronRight, FileText, Sparkles } from 'lucide-react';
 import { useTabParams } from '../hooks/useTabParams';
 import { usePipelineStep } from '../hooks/usePipelineStep';
 import PageHeader from '../components/PageHeader';
 
-export default function Normalization({ callApi, datasetInfo, currentProvId: _currentProvId, qcProvId, openProvenance, pipelineState, rSessionId, sessionReady, userEmail, objectId }) {
+export default function Normalization({ callApi, datasetInfo, currentProvId: _currentProvId, qcProvId, openProvenance, pipelineState, rSessionId, sessionReady, userEmail, objectId, liveUnavailable, liveReopening, uploadedOnly, setActiveTab }) {
   // Persisted parameters
   const [params, setParam] = useTabParams('normalize', userEmail, objectId, {
     method: 'LogNormalize',
@@ -44,6 +45,8 @@ export default function Normalization({ callApi, datasetInfo, currentProvId: _cu
       </div>
     );
   }
+
+  if (!pipelineState?.qc && (liveUnavailable || liveReopening || uploadedOnly)) return <LiveUnavailable reopening={liveReopening} uploadedOnly={uploadedOnly} onOpenTab={setActiveTab} />;
 
   if (!pipelineState?.qc && !pipelineState?.isSubset) {
     return (

@@ -8,7 +8,7 @@ import { useTabParams } from '../hooks/useTabParams';
 import { usePipelineStep } from '../hooks/usePipelineStep';
 import { isTransientComputeBusy } from '../publicError';
 
-export default function Clustering({ callApi, datasetInfo, currentProvId: _currentProvId, pcaProvId, openProvenance, pipelineState, rSessionId, sessionReady, userEmail, objectId, activeProjectSeed, theme, liveUnavailable, liveReopening, setActiveTab }) {
+export default function Clustering({ callApi, datasetInfo, currentProvId: _currentProvId, pcaProvId, openProvenance, pipelineState, rSessionId, sessionReady, userEmail, objectId, activeProjectSeed, theme, liveUnavailable, liveReopening, uploadedOnly, setActiveTab }) {
   const isPbmcTutorial = datasetInfo?.source === 'pbmc3k_demo' || datasetInfo?.metadata?.sourceType === 'pbmc3k_demo';
   const clusterSeed = activeProjectSeed || (isPbmcTutorial ? '0' : '');
   // Persisted parameters
@@ -82,8 +82,8 @@ export default function Clustering({ callApi, datasetInfo, currentProvId: _curre
     );
   }
 
-  if (!pipelineState?.pca && (liveUnavailable || liveReopening)) {
-    return <LiveUnavailable reopening={liveReopening} onOpenHistory={setActiveTab ? () => setActiveTab('history') : undefined} />;
+  if (!pipelineState?.pca && (liveUnavailable || liveReopening || uploadedOnly)) {
+    return <LiveUnavailable reopening={liveReopening} uploadedOnly={uploadedOnly} onOpenTab={setActiveTab} />;
   }
 
   if (!pipelineState?.pca) {

@@ -1,4 +1,5 @@
 import './analysisUi.css';
+import LiveUnavailable from '../components/LiveUnavailable';
 import PageHeader from '../components/PageHeader';
 import React, { useState } from 'react';
 import { BarChart3, AlertTriangle, FileText } from 'lucide-react';
@@ -7,7 +8,7 @@ import { useTabParams } from '../hooks/useTabParams';
 import { usePipelineStep } from '../hooks/usePipelineStep';
 import { useRestoredReduction } from '../hooks/useRestoredReduction';
 
-export default function PCA({ callApi, datasetInfo, currentProvId: _currentProvId, normProvId, openProvenance, pipelineState, rSessionId, sessionReady, userEmail, objectId, activeProjectSeed, theme }) {
+export default function PCA({ callApi, datasetInfo, currentProvId: _currentProvId, normProvId, openProvenance, pipelineState, rSessionId, sessionReady, userEmail, objectId, activeProjectSeed, theme, liveUnavailable, liveReopening, uploadedOnly, setActiveTab }) {
   const isPbmcTutorial = datasetInfo?.source === 'pbmc3k_demo' || datasetInfo?.metadata?.sourceType === 'pbmc3k_demo';
   const pcaSeed = activeProjectSeed || (isPbmcTutorial ? 42 : '');
   const [params, setParam] = useTabParams('pca', userEmail, objectId, { npcs: 50 });
@@ -74,6 +75,8 @@ export default function PCA({ callApi, datasetInfo, currentProvId: _currentProvI
       </div>
     );
   }
+
+  if (!pipelineState?.normalize && !pipelineState?.pca && (liveUnavailable || liveReopening || uploadedOnly)) return <LiveUnavailable reopening={liveReopening} uploadedOnly={uploadedOnly} onOpenTab={setActiveTab} />;
 
   if (!pipelineState?.normalize && !pipelineState?.pca) {
     return (
