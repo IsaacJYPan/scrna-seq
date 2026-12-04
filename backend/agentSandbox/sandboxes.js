@@ -587,11 +587,16 @@ function createSandboxService({ db, withTransaction, provider, getEnvironment, c
   }
 
   // The sponsor's selected compute runner, which their jobs are assigned to.
+  // Agent-written R needs Linux on the runner (Landlock confinement); a
+  // Windows or macOS runner keeps the sponsor's other jobs, and agent R goes
+  // to the server's isolated sandbox instead.
   async function sponsorRunner(userId) {
     const { rows } = await db.query(
-      `SELECT r.id FROM users u JOIN compute_runners r ON r.id = u.default_runner_id AND r.revoked_at IS NULL WHERE u.id = $1`,
+      `SELECT r.id, r.platform FROM users u JOIN compute_runners r ON r.id = u.default_runner_id AND r.revoked_at IS NULL
+        WHERE u.id = $1`,
       [userId]).catch(() => ({ rows: [] }));
-    return rows[0]?.id || null;
+    if (!rows[0]) return null;
+    return { id: rows[0].id, canConfine: /^linux/i.test(String(rows[0].platform || '')) };
   }
 
   async function submitRun(actor, sandboxId, body = {}) {
@@ -679,18 +684,22 @@ function createSandboxService({ db, withTransaction, provider, getEnvironment, c
       }
     }
     let parameters = validated.params;
+    const runner = target?.execution_target === 'slurm' ? null : await sponsorRunner(actor.sponsorUserId);
+    const onServer = target?.execution_target !== 'slurm' && !runner?.canConfine;
     if (target?.execution_target === 'slurm') {
       // The cluster image is identified by its configured digest; the local
       // package lock does not describe it, so no environment is pinned.
       const readiness = await slurmReady();
       if (!readiness.ready) throw codedError('TARGET_UNQUALIFIED', readiness.reason || 'The cluster is not qualified for sandbox runs.', 409);
-    } else if (await sponsorRunner(actor.sponsorUserId)) {
+    } else if (runner?.canConfine) {
       // The job runs on the sponsor's compute runner, in a scratch folder with
       // writes confined by the kernel (runner/cairn-runner.cjs). The
       // runner refuses the run if it cannot confine it.
     } else {
       if (!expertRSandboxEnabled()) {
-        throw codedError('TARGET_UNQUALIFIED', 'The isolated R sandbox is not enabled on this installation.', 409);
+        throw codedError('TARGET_UNQUALIFIED', runner
+          ? "The sponsor's compute runner is not Linux, so it cannot confine agent-written R, and the server's isolated R sandbox is not enabled."
+          : 'The isolated R sandbox is not enabled on this installation.', 409);
       }
       try {
         const manifest = await resolveEnvironment();
@@ -781,6 +790,9 @@ function createSandboxService({ db, withTransaction, provider, getEnvironment, c
            execution_target) VALUES ($1, $2, $3, $4, 'expert.r.v1', $5, $6, 1, $7)`,
         [jobId, actor.sponsorUserId, sandbox.project_id, input.analysisObjectId, db.INITIAL_JOB_STATUS, JSON.stringify(stored),
           sandbox.execution_target]);
+      // The runner trigger assigns the sponsor's runner to every new job; agent
+      // R that the runner cannot confine stays on the server.
+      if (onServer && runner) await client.query('UPDATE jobs SET runner_id = NULL WHERE id = $1', [jobId]);
       await client.query(
         `INSERT INTO execution_source_versions (id, project_id, owner_user_id, job_id, language, source_code, source_sha256)
          VALUES ($1, $2, $3, $4, 'R', $5, $6)`,

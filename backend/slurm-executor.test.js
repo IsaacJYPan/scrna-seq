@@ -215,3 +215,31 @@ describe.skipIf(!CONFIGURED || !FAKE_SLURM_SUPPORTED)('Slurm execution lane', ()
     expect(slurmLaneCount({ ...process.env, SLURM_MAX_RUNNING: '0' })).toBe(0);
   });
 });
+
+describe('app-built Apptainer sandbox command', () => {
+  const base = { SLURM_SSH_TARGET: 'user@login.example.edu', SLURM_REMOTE_ROOT: '/scratch/u/tro',
+    SLURM_SANDBOX_IMAGE_DIGEST: `sha256:${'a'.repeat(64)}` };
+  it('mounts only the run folder, read-only except output, tmp and home, and lets the container be the boundary', () => {
+    const { sandboxJobScript } = require('./executors/slurm');
+    const cfg = slurmConfig({ ...base, SLURM_APPTAINER_IMAGE: '/shared/images/cairn-r.sif' });
+    expect(cfg.sandboxConfigured).toBe(true);
+    expect(cfg.contained).toBe(true);
+    expect(cfg.sandboxExec.join(' ')).toBe('apptainer exec --containall --cleanenv --no-home --workdir {work}/ctmp '
+      + '--bind {work}:/work:ro --bind {work}/output:/work/output --bind {work}/tmp:/work/tmp --bind {work}/home:/work/home '
+      + '/shared/images/cairn-r.sif');
+    const script = sandboxJobScript(cfg, { jobId: 'job_1', runDir: '/scratch/u/tro/job_1', work: '/scratch/u/tro/job_1/work',
+      containerWork: '/work', resources: { cpus: 2, memoryMiB: 4096, maxWallSeconds: 3600 } });
+    expect(script).toContain('apptainer exec --containall --cleanenv --no-home --workdir /scratch/u/tro/job_1/work/ctmp '
+      + '--bind /scratch/u/tro/job_1/work:/work:ro');
+    expect(script).toMatch(/CAIRN_CONTAINED=1 python3 \/work\/confine\.py --write \/work\/output --write \/work\/tmp --write \/work\/home --confine-reads --read \/work --contained-ok -- Rscript --vanilla \/work\/expert-runner\.R \/work/);
+
+    const offline = slurmConfig({ ...base, SLURM_APPTAINER_IMAGE: '/shared/images/cairn-r.sif', SLURM_APPTAINER_NO_NETWORK: '1', SLURM_APPTAINER: 'singularity' });
+    expect(offline.sandboxExec[0]).toBe('singularity');
+    expect(offline.sandboxExec.join(' ')).toContain('--net --network none /shared/images/cairn-r.sif');
+    expect(slurmConfig({ ...base, SLURM_APPTAINER_IMAGE: 'relative.sif' }).sandboxConfigured).toBe(false);
+    // An operator's own container command is used as given, and must have Landlock.
+    const operator = slurmConfig({ ...base, SLURM_APPTAINER_IMAGE: '/x.sif', SLURM_SANDBOX_EXEC: 'apptainer exec /y.sif' });
+    expect(operator.contained).toBe(false);
+    expect(operator.sandboxExec.join(' ')).toBe('apptainer exec /y.sif');
+  });
+});

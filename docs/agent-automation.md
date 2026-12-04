@@ -139,7 +139,13 @@ job.
 
 - **The kernel enforces it.** On compute runners and Slurm nodes the script
   runs under `r-backend/confine.py`, which applies Linux Landlock (Linux 5.13
-  or later, no root needed) before R starts.
+  or later, no root needed) before R starts. Landlock limits even what your own
+  account could otherwise do.
+  - Reading is limited too. R can read the system folders, its own
+    installation, its package libraries (including your personal library,
+    passed to R in `R_LIBS`) and the run folder. Your home folder, other
+    projects and keys are unreadable. The `/proc` entries of processes outside
+    the job are unreadable too.
   - Writes are allowed only beneath the scratch folder: `output`, `tmp`, and a
     private `home`.
   - Creating, changing, truncating, renaming or deleting a file anywhere else
@@ -173,6 +179,11 @@ job.
   No static check can prove where R writes, since paths can be built at run
   time with `paste0`, `eval(parse())` or packages. So the kernel rule above is
   what actually holds.
+
+Agent R needs Linux where it runs. If the sponsor's default runner is a
+Windows or macOS computer, sandbox runs go to the server's isolated sandbox
+instead. Other jobs still use that runner. Where the person works from does
+not matter.
 
 In open development mode with `EXPERT_R_ACCESS_POLICY` unset, the isolated R
 access policy is `project-roles`. So an agent sponsored by a project writer can
@@ -554,13 +565,23 @@ A sandbox can send its runs to the Slurm target, with a per-run reservation
 (1-64 CPUs, 1-1024 GiB, 1-48 hours) set when it is created. This is allowed only
 while the target is **qualified** for sandbox use.
 
-The R process runs inside the operator's container command, with the same
-runner and helpers as the local container:
+The R process runs inside a container, with the same runner and helpers as the
+local container. Usually the app builds the container command itself from an
+Apptainer image:
 
 | Variable | Meaning |
 | --- | --- |
-| `SLURM_SANDBOX_EXEC` | Container command, for example `apptainer exec --containall --cleanenv --no-home --network none --bind {work}:/work /path/cairn-r.sif`. `{work}` is the run's work directory. |
+| `SLURM_APPTAINER_IMAGE` | Absolute path of the `.sif` image on the cluster. The app runs `apptainer exec --containall --cleanenv --no-home` and mounts only the run's folder: read-only at `/work`, with `output`, `tmp` and `home` writable over it. `/tmp` inside comes from the run's `ctmp` folder. Your home folder and other file systems are not mounted. |
+| `SLURM_APPTAINER` | The command, if not `apptainer` (for example `singularity`) |
+| `SLURM_APPTAINER_NO_NETWORK` | `1` adds `--net --network none`. Needed for `no-network` where the kernel is older than 6.7, if the site lets users create network namespaces |
+| `SLURM_SANDBOX_EXEC` | Instead of the above: your own container command, used as given, for example `apptainer exec … --bind {work}:/work /path/image.sif`. `{work}` is the run's work directory |
 | `SLURM_SANDBOX_IMAGE_DIGEST` | `sha256:…` of that image, recorded with every result |
+
+Inside the container, `confine.py` adds Landlock rules: writes only under
+`output`, `tmp` and `home`, and reads only from system folders, R and its
+libraries, and the run folder. In the app-built container, a node without
+Landlock still runs the job, and the container's mounts are the boundary. With
+your own `SLURM_SANDBOX_EXEC`, Landlock is required.
 | `SLURM_QUALIFICATION_MAX_AGE_DAYS` | How long a qualification stays valid (default 30) |
 
 The worker stages `work/expert-runner.R`, `work/input/checkpoint.rds`, and
@@ -579,12 +600,14 @@ the sandbox container and records the result in `hpc_qualifications`:
 | Check | Passes when |
 | --- | --- |
 | `reachable` | `sinfo` answers |
-| `sandbox-configured` | `SLURM_SANDBOX_EXEC` and `SLURM_SANDBOX_IMAGE_DIGEST` are set |
+| `sandbox-configured` | `SLURM_APPTAINER_IMAGE` (or `SLURM_SANDBOX_EXEC`) and `SLURM_SANDBOX_IMAGE_DIGEST` are set |
 | `job-roundtrip` | the probe job completes and its output comes back |
 | `no-network` | the sandboxed R process cannot open an outbound connection |
 | `no-job-submission` | `sbatch` and `srun` are missing or fail inside the sandbox |
 | `no-credentials` | no `~/.ssh`, SSH agent socket, or cloud credentials are visible |
 | `input-read-only` | writing into the staged input directory fails |
+| `writes-confined` | writes outside `output`, `tmp` and `home` fail, including after `chmod`, into `/tmp`, and from a child process |
+| `reads-confined` | a file the check leaves next to the run folder, and your home folder, cannot be read |
 | `cpu-limit` | the process is pinned to no more CPUs than requested |
 | `memory-limit` | a job allocating ~3 GiB under `--mem=512M` does not complete |
 | `cancel` | `scancel` stops a running job |

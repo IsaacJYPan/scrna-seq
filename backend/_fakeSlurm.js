@@ -58,7 +58,7 @@ echo CANCELLED > "$FAKE_SLURM_STATE/$1"; echo "$1" >> "$FAKE_SLURM_STATE/scancel
   // It checks the confined command line and acts on its last two arguments.
   'fake-sandbox': `#!/bin/bash
 args=("$@"); n=$#; file="\${args[n-2]}"; dir="\${args[n-1]}"; name=$(basename "$file")
-case " $* " in *" python3 $dir/confine.py --write $dir/output --write $dir/tmp --write $dir/home -- Rscript --vanilla "*) ;; *) echo "unconfined command: $*" >&2; exit 64 ;; esac
+case " $* " in *" python3 $dir/confine.py --write $dir/output --write $dir/tmp --write $dir/home --confine-reads --read $dir"*" -- Rscript --vanilla "*) ;; *) echo "unconfined command: $*" >&2; exit 64 ;; esac
 case "$name" in
   expert-runner.R)
     if grep -q 'stop(' "$dir/input/analysis.R"; then echo "Error in eval(ei, envir): boom" >&2; exit 1; fi
@@ -67,7 +67,7 @@ case "$name" in
     printf 'PNGDATA' > "$dir/output/umap.png" ;;
   probe.R)
     json="$FAKE_PROBE_JSON"
-    [ -z "$json" ] && json='{"network_blocked":true,"submission_blocked":true,"credentials_hidden":true,"input_read_only":true,"writes_confined":true,"cpus_visible":2}'
+    [ -z "$json" ] && json='{"network_blocked":true,"submission_blocked":true,"credentials_hidden":true,"input_read_only":true,"writes_confined":true,"reads_confined":true,"cpus_visible":2}'
     printf '%s' "$json" > "$dir/output/probe.json" ;;
   memory.R) exit 137 ;;
 esac

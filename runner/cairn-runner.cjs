@@ -473,7 +473,10 @@ function sandboxEnv(workDir, { confined = false } = {}) {
   Object.assign(env, { TMPDIR: tmp, TEMP: tmp, TMP: tmp, CAIRN_RUNTIME_LOCAL_INSTALL: '1' });
   if (confined) {
     const home = path.join(workDir, 'home');
-    Object.assign(env, { HOME: home, R_USER: home, XDG_CACHE_HOME: path.join(home, '.cache'), R_HISTFILE: path.join(tmp, '.Rhistory') });
+    // The user's own home is kept aside only so the confinement helper can
+    // find their personal R package library; the job itself cannot read it.
+    Object.assign(env, { HOME: home, R_USER: home, XDG_CACHE_HOME: path.join(home, '.cache'), R_HISTFILE: path.join(tmp, '.Rhistory'),
+      CAIRN_ORIGINAL_HOME: os.homedir() });
   }
   return env;
 }
@@ -519,7 +522,7 @@ function confinement(rBackend) {
       let parsed = null;
       try { parsed = JSON.parse(String(result.stdout || '').trim().split('\n').pop()); } catch { parsed = null; }
       if (result.error) confinementCache = { confined: false, reason: 'Python 3 is needed on this computer to confine agent-written R.' };
-      else if (result.status === 0 && parsed && parsed.confined === true) confinementCache = { ...parsed, helper };
+      else if (result.status === 0 && parsed && parsed.confined === true && parsed.reads === true) confinementCache = { ...parsed, helper };
       else confinementCache = { confined: false, reason: (parsed && parsed.reason) || 'The confinement self-test failed on this computer.' };
     } finally {
       fs.rmSync(probeDir, { recursive: true, force: true });
@@ -531,7 +534,10 @@ function confinement(rBackend) {
 
 function runConfinedRscript(conf, workDir, args, { env, timeoutMs }) {
   const writable = ['output', 'tmp', 'home'].map((sub) => path.join(workDir, sub));
-  const command = [conf.helper, ...writable.flatMap((dir) => ['--write', dir]), '--', rscriptPath(), ...args];
+  // Reads are confined too: system folders, R and its libraries, this run's
+  // folder and the runner's R scripts. Nothing else of this computer.
+  const command = [conf.helper, ...writable.flatMap((dir) => ['--write', dir]), '--confine-reads',
+    '--read', workDir, '--read', path.dirname(conf.helper), '--', rscriptPath(), ...args];
   return runProcess(pythonPath(), command, { cwd: path.join(workDir, 'output'), env, timeoutMs });
 }
 

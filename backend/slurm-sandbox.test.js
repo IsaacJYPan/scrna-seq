@@ -108,7 +108,7 @@ describe.skipIf(!CONFIGURED || !FAKE_SLURM_SUPPORTED)('Slurm qualification', () 
   });
 
   it('fails when the sandbox can reach the network or submit jobs, and blocks cluster sandboxes', async () => {
-    process.env.FAKE_PROBE_JSON = JSON.stringify({ network_blocked: false, submission_blocked: false, credentials_hidden: true, input_read_only: true, writes_confined: true, cpus_visible: 2 });
+    process.env.FAKE_PROBE_JSON = JSON.stringify({ network_blocked: false, submission_blocked: false, credentials_hidden: true, input_read_only: true, writes_confined: true, reads_confined: true, cpus_visible: 2 });
     const result = await qualify();
     expect(result.passed).toBe(false);
     expect(result.checks.filter((c) => !c.passed).map((c) => c.name)).toEqual(['no-network', 'no-job-submission']);
@@ -161,7 +161,7 @@ describe.skipIf(!CONFIGURED || !FAKE_SLURM_SUPPORTED)('agent sandbox runs on Slu
     expect(script).toContain('#SBATCH --cpus-per-task=4');
     expect(script).toContain('#SBATCH --mem=16384M');
     expect(script).toContain('#SBATCH --time=02:00:00');
-    expect(script).toMatch(/python3 \S+\/confine\.py --write \S+\/output --write \S+\/tmp --write \S+\/home -- Rscript --vanilla/);
+    expect(script).toMatch(/python3 \S+\/confine\.py --write \S+\/output --write \S+\/tmp --write \S+\/home --confine-reads --read \S+ -- Rscript --vanilla/);
     const result = await db.query("SELECT metadata_json FROM analysis_objects WHERE id = $1", [run.resultAnalysisObjectId]);
     expect(JSON.parse(result.rows[0].metadata_json)).toMatchObject({ resourcePolicyVersion: 'slurm-sandbox-policy.v1', sandboxImageDigest: `sha256:${'d'.repeat(64)}` });
   });

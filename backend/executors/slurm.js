@@ -58,6 +58,14 @@ function slurmConfig(env = process.env) {
     // --no-home --network none --bind {work}:/work /path/cairn-r.sif"), and
     // that image's digest. {work} is replaced with the run's work directory.
     sandboxExec: tokens(env.SLURM_SANDBOX_EXEC),
+    // Or let the app build the container command from an Apptainer image:
+    // only the run's folder is mounted (read-only, with output, tmp and home
+    // writable), the user's home is not, and if a node lacks Landlock the
+    // container alone keeps writes inside the run folder.
+    apptainerImage: SAFE_PATH.test(env.SLURM_APPTAINER_IMAGE || '') ? env.SLURM_APPTAINER_IMAGE : null,
+    apptainer: SAFE_TOKEN.test(env.SLURM_APPTAINER || '') ? env.SLURM_APPTAINER : 'apptainer',
+    apptainerNoNetwork: env.SLURM_APPTAINER_NO_NETWORK === '1',
+    contained: false,
     sandboxImageDigest: /^sha256:[0-9a-f]{64}$/.test(env.SLURM_SANDBOX_IMAGE_DIGEST || '') ? env.SLURM_SANDBOX_IMAGE_DIGEST : null,
   };
   for (const [key, value] of Object.entries({ partition: config.partition, account: config.account, qos: config.qos })) {
@@ -65,6 +73,10 @@ function slurmConfig(env = process.env) {
   }
   if (!config.rscript.length || !config.rscript.every((t) => SAFE_TOKEN.test(t))) config.enabled = false, config.invalid = 'rscript';
   if (!config.modules.every((t) => SAFE_TOKEN.test(t))) config.enabled = false, config.invalid = 'modules';
+  if (!config.sandboxExec.length && config.apptainerImage) {
+    config.sandboxExec = apptainerCommand(config);
+    config.contained = true;
+  }
   config.sandboxConfigured = config.enabled && config.sandboxExec.length > 0 && Boolean(config.sandboxImageDigest)
     && config.sandboxExec.every((t) => SAFE_TOKEN.test(t.replace('{work}', '/w')));
   return config;
@@ -150,11 +162,27 @@ function jobScript(config, { jobId, runDir, resources }) {
 // starts. If the cluster cannot confine writes, the run fails (exit 78)
 // rather than running unconfined. $HOME below is the submitting user's home
 // as the job sees it, passed so the qualification can check it is hidden.
-function confinedRscript(containerWork, script) {
+// Reads are confined too (system folders, R and its libraries, the run
+// folder). In the app-built container, a node without Landlock still runs the
+// job: the container's mounts are then the boundary (--contained-ok).
+function confinedRscript(containerWork, script, { contained = false } = {}) {
   const cw = containerWork;
   return ['env', `TMPDIR=${cw}/tmp`, `HOME=${cw}/home`, `R_USER=${cw}/home`, 'CAIRN_ORIGINAL_HOME="$HOME"',
-    'python3', `${cw}/confine.py`, '--write', `${cw}/output`, '--write', `${cw}/tmp`, '--write', `${cw}/home`, '--',
+    ...(contained ? ['CAIRN_CONTAINED=1'] : []),
+    'python3', `${cw}/confine.py`, '--write', `${cw}/output`, '--write', `${cw}/tmp`, '--write', `${cw}/home`,
+    '--confine-reads', '--read', cw, ...(contained ? ['--contained-ok'] : []), '--',
     'Rscript', '--vanilla', `${cw}/${script}`, cw].join(' ');
+}
+
+// The container command the app builds from SLURM_APPTAINER_IMAGE. The run
+// folder is mounted read-only at /work with only output, tmp and home
+// writable over it; nothing else of the cluster's file systems is mounted.
+// /tmp and /var/tmp inside come from {work}/ctmp.
+function apptainerCommand(config) {
+  return [config.apptainer, 'exec', '--containall', '--cleanenv', '--no-home', '--workdir', '{work}/ctmp',
+    '--bind', '{work}:/work:ro', '--bind', '{work}/output:/work/output', '--bind', '{work}/tmp:/work/tmp',
+    '--bind', '{work}/home:/work/home', ...(config.apptainerNoNetwork ? ['--net', '--network', 'none'] : []),
+    config.apptainerImage];
 }
 
 function sandboxJobScript(config, { jobId, runDir, work, containerWork, resources }) {
@@ -173,7 +201,7 @@ function sandboxJobScript(config, { jobId, runDir, work, containerWork, resource
   lines.push('set -euo pipefail');
   if (config.modules.length) lines.push(`module load ${config.modules.join(' ')}`);
   lines.push(`cd ${runDir}`);
-  lines.push(`${exec.join(' ')} ${confinedRscript(containerWork, 'expert-runner.R')}`);
+  lines.push(`${exec.join(' ')} ${confinedRscript(containerWork, 'expert-runner.R', { contained: config.contained })}`);
   lines.push(`tar -czf ${runDir}/outputs.tar.gz -C ${work}/output .`);
   return `${lines.join('\n')}\n`;
 }
@@ -376,7 +404,7 @@ function createSlurmExecutor({ db, env = process.env, transport: injected } = {}
     await opened.handle.close();
     const remote = await remoteInputsForJob(jobId);
     await submitAndWait({ jobId, runDir, heartbeat, log, isCanceled, failureLabel: 'R console (last lines)', stage: async (write) => {
-      await transport.exec(['mkdir', '-p', `${work}/input/files`, `${work}/output`, `${work}/tmp`, `${work}/home`]);
+      await transport.exec(['mkdir', '-p', `${work}/input/files`, `${work}/output`, `${work}/tmp`, `${work}/home`, `${work}/ctmp`]);
       await transport.put(path.join(ROOT, 'r-backend/expert-runner.R'), `${work}/expert-runner.R`);
       await transport.put(path.join(ROOT, 'r-backend/confine.py'), `${work}/confine.py`);
       await transport.put(provider.resolveKey(checkpointStorageKey), `${work}/input/checkpoint.rds`);

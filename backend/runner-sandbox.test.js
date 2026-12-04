@@ -213,6 +213,9 @@ if chmod u+w "$work/input/checkpoint.rds" 2>/dev/null && echo x >> "$work/input/
 if echo x > "$outside/escaped.txt" 2>/dev/null; then echo "scratch root writable" > "$work/output/BREACH-outside"; fi
 if echo x > "/tmp/escaped-$$" 2>/dev/null; then rm -f "/tmp/escaped-$$"; echo "tmp writable" > "$work/output/BREACH-tmp"; fi
 if (echo x > "$RUNNER_HOME_PROBE/storage/escaped.txt") 2>/dev/null; then echo "storage writable" > "$work/output/BREACH-storage"; fi
+if cat "$(dirname "$outside")/secret.txt" >/dev/null 2>&1; then echo "runner home readable" > "$work/output/BREACH-read"; fi
+if ls "$(dirname "$outside")" >/dev/null 2>&1; then echo "runner home listable" > "$work/output/BREACH-list"; fi
+cat "$work/input/checkpoint.rds" >/dev/null 2>&1 || exit 9
 exit 0
 `;
 
@@ -223,7 +226,11 @@ exit 0
     fs.mkdirSync(rBackend);
     fs.copyFileSync(path.join(__dirname, '..', 'r-backend', 'confine.py'), path.join(rBackend, 'confine.py'));
     fs.writeFileSync(path.join(rBackend, 'expert-runner.R'), '# stand-in');
-    const bin = path.join(home, 'Rscript');
+    fs.writeFileSync(path.join(home, 'secret.txt'), 'runner secret');
+    // Laid out like an R installation (<prefix>/bin/Rscript), whose prefix the
+    // confinement lets the job read.
+    fs.mkdirSync(path.join(home, 'r', 'bin'), { recursive: true });
+    const bin = path.join(home, 'r', 'bin', 'Rscript');
     fs.writeFileSync(bin, STUB, { mode: 0o755 });
     for (const name of ['CAIRN_RUNNER_HOME', 'RSCRIPT_PATH', 'RUNNER_HOME_PROBE']) before[name] = process.env[name];
     process.env.CAIRN_RUNNER_HOME = home;

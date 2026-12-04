@@ -169,6 +169,32 @@ async function jobIdOf(runId) {
 }
 
 describe.skipIf(!CONFIGURED)('agent sandboxes', () => {
+  it('keeps agent R on the server when the sponsor runner is not Linux, and sends it to a Linux runner', async () => {
+    const ctx = await setup();
+    const addRunner = async (platform) => {
+      const id = `runner_${crypto.randomBytes(12).toString('hex')}`;
+      await db.query(`INSERT INTO compute_runners (id, owner_user_id, name, token_hash, r_api_token, platform)
+        VALUES ($1, $2, 'laptop', $3, 'x', $4)`, [id, ctx.sponsor.user.id, crypto.randomBytes(16).toString('hex'), platform]);
+      await db.query('UPDATE users SET default_runner_id = $1 WHERE id = $2', [id, ctx.sponsor.user.id]);
+      return id;
+    };
+    await addRunner('win32-x64');
+    const windows = await submit(ctx, 'req-sandbox-w001');
+    expect(windows.status, JSON.stringify(windows.data)).toBe(201);
+    const onServer = (await db.query('SELECT runner_id, parameters_json FROM jobs WHERE id = $1', [await jobIdOf(windows.data.run.id)])).rows[0];
+    expect(onServer.runner_id).toBeNull();
+    expect(JSON.parse(onServer.parameters_json).environment).toBeTruthy();
+    await db.query("UPDATE jobs SET status = 'canceled' WHERE id = $1", [await jobIdOf(windows.data.run.id)]);
+
+    const linux = await addRunner('linux-x64');
+    const second = await submit(ctx, 'req-sandbox-w002');
+    expect(second.status, JSON.stringify(second.data)).toBe(201);
+    const onRunner = (await db.query('SELECT runner_id, parameters_json FROM jobs WHERE id = $1', [await jobIdOf(second.data.run.id)])).rows[0];
+    expect(onRunner.runner_id).toBe(linux);
+    expect(JSON.parse(onRunner.parameters_json).environment).toBeUndefined();
+    await db.query('UPDATE users SET default_runner_id = NULL WHERE id = $1', [ctx.sponsor.user.id]);
+  });
+
   it('refuses the server sandbox policy for a job that ran on a compute runner', async () => {
     const ctx = await setup();
     const first = await submit(ctx, 'req-sandbox-r001');
