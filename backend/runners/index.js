@@ -4,11 +4,17 @@
 // routes, the live R proxy route for users who run R on a runner, and the
 // dispatcher that executes their jobs.
 
+const fs = require('fs');
 const { Readable } = require('stream');
 const { createRunnerStore } = require('./runnerStore');
 const { runnerApiRoutes, runnerAccountRoutes } = require('./runnerRoutes');
 const { createRunnerDispatcher } = require('./runnerDispatcher');
-const { listServerFiles, storageKeysInBody, createRunnerRCaller } = require('./remoteCompute');
+const { listServerFiles, storageKeysInBody, createRunnerRCaller, runTask } = require('./remoteCompute');
+
+// Saved versions can be copied from the computer that wrote them to the
+// server, after which any computer (or the server itself) can open them.
+const CHECKPOINT_TRANSFER_MAX_BYTES = Number(process.env.CAIRN_CHECKPOINT_TRANSFER_MAX_BYTES) || 64 * 1024 * 1024 * 1024;
+const CHECKPOINT_TRANSFER_TIMEOUT_MS = 2 * 60 * 60 * 1000;
 
 // See config.computeMode for what each mode means.
 function resolveComputeMode(env = process.env) {
@@ -130,12 +136,13 @@ function createRunnerIntegration({ db, localProvider, computeMode, deriveRStateK
     return { runnerId: runner.id, manifest: response.body };
   }
 
-  // Checkpoints stay on the computer whose job wrote them. Returns that
-  // computer for a saved version, or null when the server wrote it.
-  async function checkpointHolder(projectId, analysisObjectId) {
-    if (!enabled || !analysisObjectId || !projectId) return null;
+  // The newest available checkpoint behind a saved version, with the computer
+  // whose job wrote it (null runner_id when the server wrote it).
+  async function checkpointRecord(projectId, analysisObjectId) {
+    if (!analysisObjectId || !projectId) return null;
     const { rows } = await db.query(
-      `SELECT j.runner_id, r.name, r.revoked_at, r.owner_user_id
+      `SELECT a.id, a.storage_uri, a.size_bytes, a.checksum_sha256,
+              j.runner_id, r.name, r.revoked_at, r.owner_user_id
          FROM job_artifacts a
          JOIN jobs j ON j.id = a.job_id
          LEFT JOIN compute_runners r ON r.id = j.runner_id
@@ -149,9 +156,102 @@ function createRunnerIntegration({ db, localProvider, computeMode, deriveRStateK
         ORDER BY a.created_at ASC LIMIT 1`,
       [String(analysisObjectId), String(projectId)]
     );
-    const holder = rows[0];
-    if (!holder || !holder.runner_id) return null;
+    return rows[0] || null;
+  }
+
+  // True when the server holds a complete copy of the checkpoint file.
+  function heldOnServer(record) {
+    if (!localProvider || !record || typeof record.storage_uri !== 'string') return false;
+    try {
+      const stat = fs.lstatSync(localProvider.resolveKey(record.storage_uri));
+      return stat.isFile() && (record.size_bytes === null || record.size_bytes === undefined || stat.size === Number(record.size_bytes));
+    } catch {
+      return false;
+    }
+  }
+
+  // Checkpoints stay on the computer whose job wrote them until they are
+  // copied to the server. Returns that computer for a saved version, or null
+  // when the server holds it (wrote it, or has a copy).
+  async function checkpointHolder(projectId, analysisObjectId) {
+    if (!enabled) return null;
+    const holder = await checkpointRecord(projectId, analysisObjectId);
+    if (!holder || !holder.runner_id || heldOnServer(holder)) return null;
     return { id: holder.runner_id, name: holder.name, revoked: Boolean(holder.revoked_at), ownerUserId: Number(holder.owner_user_id) };
+  }
+
+  // Copies of saved versions in progress, by checkpoint artifact id.
+  const transfers = new Map();
+
+  // Where a saved version is kept, and whether a copy to the server is
+  // running or failed. Anyone who may see the saved version may ask.
+  async function describeCheckpointPlacement(projectId, analysisObjectId, userId = null) {
+    const record = enabled ? await checkpointRecord(projectId, analysisObjectId) : null;
+    if (!record) return { location: 'server', transfer: null };
+    const transfer = transfers.get(record.id) || null;
+    if (!record.runner_id || heldOnServer(record)) {
+      return { location: 'server', transfer: transfer && transfer.state === 'copying' ? null : transfer && { state: transfer.state } };
+    }
+    return {
+      location: 'computer',
+      computer: { id: record.runner_id, name: record.name || null, connected: !record.revoked_at, yours: Number(record.owner_user_id) === Number(userId) },
+      sizeBytes: record.size_bytes === null ? null : Number(record.size_bytes),
+      transfer: transfer && { state: transfer.state, startedAt: transfer.startedAt, error: transfer.error || null },
+    };
+  }
+
+  // Copies a saved version from the owner's computer that holds it to the
+  // server, in the background. Only the owner of that computer may start it,
+  // and only while it is online.
+  async function startCheckpointTransfer(userId, projectId, analysisObjectId) {
+    if (!enabled) throw Object.assign(new Error('Saved versions are already kept on this server.'), { code: 'TRANSFER_NOT_NEEDED', status: 409 });
+    const record = await checkpointRecord(projectId, analysisObjectId);
+    if (!record) throw Object.assign(new Error('This analysis has no saved version.'), { code: 'NO_CHECKPOINT_ARTIFACT', status: 404 });
+    if (!record.runner_id || heldOnServer(record)) return describeCheckpointPlacement(projectId, analysisObjectId, userId);
+    const place = record.name ? `"${record.name}"` : 'another computer';
+    if (Number(record.owner_user_id) !== Number(userId)) {
+      throw Object.assign(new Error(`This saved version is stored on ${place}, which belongs to another member. Ask them to copy it to the server.`),
+        { code: 'INPUT_NOT_APPLICABLE', status: 403 });
+    }
+    if (record.revoked_at) {
+      throw Object.assign(new Error(`This saved version is stored on ${place}, which is no longer connected, so it can't be copied.`),
+        { code: 'INPUT_CHANGED', status: 409 });
+    }
+    if (!(await store.listActiveRunnerIds()).includes(record.runner_id)) {
+      throw Object.assign(new Error(`This saved version is stored on ${place}, which is offline. Start the runner there, then try again.`),
+        { code: 'RUNNER_OFFLINE', status: 503 });
+    }
+    const size = record.size_bytes === null ? null : Number(record.size_bytes);
+    if (size !== null && size > CHECKPOINT_TRANSFER_MAX_BYTES) {
+      throw Object.assign(new Error('This saved version is larger than the server accepts for copies.'), { code: 'UPLOAD_TOO_LARGE', status: 413 });
+    }
+    const existing = transfers.get(record.id);
+    if (existing && existing.state === 'copying') return describeCheckpointPlacement(projectId, analysisObjectId, userId);
+    const entry = { state: 'copying', startedAt: new Date().toISOString() };
+    transfers.set(record.id, entry);
+    entry.promise = (async () => {
+      try {
+        await runTask(store, record.runner_id, 'storage.upload', {
+          key: record.storage_uri,
+          maxBytes: CHECKPOINT_TRANSFER_MAX_BYTES,
+          timeoutMs: CHECKPOINT_TRANSFER_TIMEOUT_MS,
+        }, CHECKPOINT_TRANSFER_TIMEOUT_MS);
+        // The copy must match the checkpoint's record before anyone opens it.
+        await localProvider.inspect(record.storage_uri, {
+          sizeBytes: size === null ? undefined : size,
+          checksumSha256: record.checksum_sha256 || undefined,
+        });
+        entry.state = 'done';
+      } catch (error) {
+        try { if (localProvider) localProvider.remove(record.storage_uri); } catch { /* best effort */ }
+        entry.state = 'failed';
+        entry.error = error && error.code === 'UPLOAD_TOO_LARGE'
+          ? 'The saved version is larger than the server accepts for copies.'
+          : 'The copy did not finish. Check that the runner is still running, then try again.';
+        logger.warn(`[runners] saved version copy failed (${error && error.code ? error.code : 'error'}).`);
+      }
+    })();
+    return describeCheckpointPlacement(projectId, analysisObjectId, userId);
   }
 
   const computerLabel = (holder) => (holder.name ? `"${holder.name}"` : 'another computer');
@@ -170,8 +270,8 @@ function createRunnerIntegration({ db, localProvider, computeMode, deriveRStateK
       ? new Error("This saved version is stored on another member's computer, so it can't be opened here.")
       : holder.revoked
         ? new Error(`This saved version is stored on ${place}, which is no longer connected, so it can't be opened.`)
-        : new Error(`This saved version is stored on ${place}. To open it, choose ${place} for new analyses on the Compute page.`);
-    throw Object.assign(error, { code: 'DATA_ON_OTHER_COMPUTER', status: 409 });
+        : new Error(`This saved version is stored on ${place}. Copy it to the server so any computer can open it, or choose ${place} for new analyses on the Compute page.`);
+    throw Object.assign(error, { code: 'DATA_ON_OTHER_COMPUTER', status: 409, canCopyToServer: holder.ownerUserId === Number(userId) && !holder.revoked });
   }
 
   // How the "local" compute target reads for a user whose runs go to a runner.
@@ -199,6 +299,9 @@ function createRunnerIntegration({ db, localProvider, computeMode, deriveRStateK
     attestRuntimeForUser,
     describeLocalTarget,
     checkObjectPlacement,
+    describeCheckpointPlacement,
+    startCheckpointTransfer,
+    awaitCheckpointTransfers: () => Promise.all([...transfers.values()].map((t) => t.promise)),
     computeMode,
     apiRouter: runnerApiRoutes({ store, localProvider }),
     accountRouter: runnerAccountRoutes({ store, computeMode }),

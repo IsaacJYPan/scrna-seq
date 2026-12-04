@@ -27,7 +27,17 @@ Browser ──HTTPS──> App server (auth, projects, metadata, job queue)
   the server still applies its normal response limits and sanitization.
 - Files uploaded through the app (for example a 10x `.h5`) are copied to the
   runner the first time an analysis needs them. Checkpoints written by R stay on
-  the runner.
+  the runner until their owner copies them to the server (below).
+- A saved version (checkpoint) kept on one of your computers can be copied to
+  the server: choose **Copy to server** where the app says the version is
+  stored on another computer, or call
+  `POST /api/projects/:projectId/analysis-objects/:objectId/placement/copy-to-server`
+  (progress at `GET …/placement`). Only the owner of the computer holding it can
+  start the copy, and only while that computer's runner is online. The server
+  checks the copy against the recorded size and checksum and discards it if
+  they differ. Once the server holds it, any computer (or the server's own R)
+  can open the saved version; a runner fetches it the first time it needs it.
+  Copies up to 64 GB are accepted by default (`CAIRN_CHECKPOINT_TRANSFER_MAX_BYTES`).
 - Result files of runner jobs (tables, summaries, plots up to 64 MB) are copied
   back to the server when the job records them, so previews, downloads and
   agents can read them while the runner is offline. If a copy fails, the server
@@ -188,9 +198,11 @@ seconds rather than waiting out open connections.
 - Large uploads still pass through the app server's storage before they reach
   the runner. Direct runner-side import is planned.
 - Legacy server-folder ("vault") inputs are not copied to runners.
-- Saved versions (checkpoints) stay on the computer that wrote them. A job that
-  reads one is refused, with a message naming that computer, when another
-  computer is the default; choose it on the Compute page to continue. Moving
-  checkpoints between computers is not supported yet.
+- Saved versions (checkpoints) stay on the computer that wrote them unless they
+  are copied to the server. A job that reads one is refused, with a message
+  naming that computer, when another computer is the default; copy it to the
+  server or choose that computer on the Compute page to continue. Copy progress
+  is kept in the server's memory, so a copy running during a server restart
+  has to be started again.
 - The desktop app uses the R installed on the computer; it does not ship its
   own R. Auto-update is not configured.

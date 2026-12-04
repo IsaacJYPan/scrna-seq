@@ -1,4 +1,4 @@
-import { describe, it, expect, beforeAll, afterAll, beforeEach } from 'vitest';
+import { describe, it, expect, beforeAll, afterAll, beforeEach, vi } from 'vitest';
 
 const fs = require('fs');
 const os = require('os');
@@ -254,6 +254,106 @@ describe.skipIf(!CONFIGURED)('compute runners', () => {
         .toMatchObject({ key, sizeBytes: bytes.length, checksumSha256: checksum });
       expect(statuses).toEqual({ otherKey: 404, tooLarge: 413, ok: 204 });
       expect(fs.readFileSync(local.resolveKey(key))).toEqual(bytes);
+    } finally {
+      await runner.stop();
+      fs.rmSync(local.resolveKey(key), { force: true });
+    }
+  });
+
+  it('copies a saved version from the computer that wrote it to the server, after which any computer can open it', async () => {
+    const { createRunnerIntegration } = require('./runners');
+    const alice = await createUserWithToken({ email: 'alice@example.com' });
+    const bob = await createUserWithToken({ email: 'bob@example.com' });
+    const laptop = await pairRunner(server, alice, 'dana-laptop');
+    const org = await dbmod.createOrganizationForUser(alice.user.id, { name: 'Lab' });
+    const project = await dbmod.createProjectForUser(alice.user.id, { organizationId: org.id, name: 'P' });
+    const producing = await dbmod.createJob(alice.user.id, { jobType: 'r.runtime.check' });
+    await dbmod.query('UPDATE jobs SET runner_id = $1 WHERE id = $2', [laptop.runnerId, producing.id]);
+    const key = storage.projectStorageFileKey(project.id, 'checkpoints', producing.id, 'state.rds');
+    const bytes = Buffer.from('serialized seurat object');
+    const checksum = require('crypto').createHash('sha256').update(bytes).digest('hex');
+    await dbmod.query(`INSERT INTO analysis_objects (id, owner_user_id, project_id, object_type) VALUES ('ao_0a1b2c3d4e5f60718293a4b5', $1, $2, 'seurat_object')`, [alice.user.id, project.id]);
+    await dbmod.query(
+      `INSERT INTO job_artifacts (id, project_id, job_id, result_analysis_object_id, created_by_user_id, artifact_type, storage_kind, storage_uri, size_bytes, checksum_sha256)
+       VALUES ('art_moved', $1, $2, 'ao_0a1b2c3d4e5f60718293a4b5', $3, 'checkpoint', 'local_internal', $4, $5, $6)`,
+      [project.id, producing.id, alice.user.id, key, bytes.length, checksum]);
+    const local = storage.createLocalStorageProvider({ root: config.storageRoot() });
+    const integration = createRunnerIntegration({ db: dbmod, localProvider: local, computeMode: 'hybrid', logger: silentLogger() });
+    const store = getRunnerStore(dbmod);
+    const desk = await pairRunner(server, alice, 'vm');
+    await store.setDefaultRunner(alice.user.id, desk.runnerId);
+
+    expect(await integration.describeCheckpointPlacement(project.id, 'ao_0a1b2c3d4e5f60718293a4b5', alice.user.id)).toMatchObject({
+      location: 'computer', computer: { name: 'dana-laptop', connected: true, yours: true }, sizeBytes: bytes.length, transfer: null,
+    });
+    await expect(integration.checkObjectPlacement(alice.user.id, project.id, 'ao_0a1b2c3d4e5f60718293a4b5'))
+      .rejects.toMatchObject({ code: 'DATA_ON_OTHER_COMPUTER', canCopyToServer: true });
+    // Only the owner of the computer holding it may copy it.
+    await expect(integration.startCheckpointTransfer(bob.user.id, project.id, 'ao_0a1b2c3d4e5f60718293a4b5')).rejects.toMatchObject({ status: 403 });
+
+    const base = `http://127.0.0.1:${server.address().port}/api/runner/v1/files/upload`;
+    const runner = fakeRunner(server, laptop.runnerToken, async (task) => {
+      if (task.kind !== 'storage.upload') throw Object.assign(new Error('nope'), { code: 'UNSUPPORTED_TASK' });
+      expect(task.payload).toMatchObject({ key, maxBytes: expect.any(Number) });
+      const put = await fetch(`${base}?taskId=${encodeURIComponent(task.id)}&key=${encodeURIComponent(key)}`, {
+        method: 'PUT', headers: { ...runnerHeaders(laptop.runnerToken), 'Content-Type': 'application/octet-stream' }, body: bytes,
+      });
+      expect(put.status).toBe(204);
+      return { key, sizeBytes: bytes.length, checksumSha256: checksum };
+    });
+    try {
+      await vi.waitFor(async () => expect(await store.listActiveRunnerIds()).toContain(laptop.runnerId));
+      expect(await integration.startCheckpointTransfer(alice.user.id, project.id, 'ao_0a1b2c3d4e5f60718293a4b5'))
+        .toMatchObject({ location: 'computer', transfer: { state: 'copying' } });
+      await integration.awaitCheckpointTransfers();
+      expect(fs.readFileSync(local.resolveKey(key))).toEqual(bytes);
+      expect(await integration.describeCheckpointPlacement(project.id, 'ao_0a1b2c3d4e5f60718293a4b5', alice.user.id))
+        .toMatchObject({ location: 'server', transfer: { state: 'done' } });
+      // Now the default computer (or anyone allowed) can open it.
+      await expect(integration.checkObjectPlacement(alice.user.id, project.id, 'ao_0a1b2c3d4e5f60718293a4b5')).resolves.toBeUndefined();
+
+      // Over HTTP: members read placement; the copy is a no-op once on the server.
+      const read = await api(server, `/api/projects/${project.id}/analysis-objects/ao_0a1b2c3d4e5f60718293a4b5/placement`, { token: alice.token });
+      expect(read.status).toBe(200);
+      expect(read.data.location).toBe('server');
+      const outsider = await api(server, `/api/projects/${project.id}/analysis-objects/ao_0a1b2c3d4e5f60718293a4b5/placement`, { token: bob.token });
+      expect(outsider.status).toBe(404);
+    } finally {
+      await runner.stop();
+      fs.rmSync(local.resolveKey(key), { force: true });
+    }
+  });
+
+  it('discards a copy of a saved version that does not match its record', async () => {
+    const { createRunnerIntegration } = require('./runners');
+    const alice = await createUserWithToken({ email: 'alice@example.com' });
+    const laptop = await pairRunner(server, alice, 'dana-laptop');
+    const org = await dbmod.createOrganizationForUser(alice.user.id, { name: 'Lab' });
+    const project = await dbmod.createProjectForUser(alice.user.id, { organizationId: org.id, name: 'P' });
+    const producing = await dbmod.createJob(alice.user.id, { jobType: 'r.runtime.check' });
+    await dbmod.query('UPDATE jobs SET runner_id = $1 WHERE id = $2', [laptop.runnerId, producing.id]);
+    const key = storage.projectStorageFileKey(project.id, 'checkpoints', producing.id, 'state.rds');
+    await dbmod.query(`INSERT INTO analysis_objects (id, owner_user_id, project_id, object_type) VALUES ('ao_bad', $1, $2, 'seurat_object')`, [alice.user.id, project.id]);
+    await dbmod.query(
+      `INSERT INTO job_artifacts (id, project_id, job_id, result_analysis_object_id, created_by_user_id, artifact_type, storage_kind, storage_uri, size_bytes, checksum_sha256)
+       VALUES ('art_bad', $1, $2, 'ao_bad', $3, 'checkpoint', 'local_internal', $4, 5, $5)`,
+      [project.id, producing.id, alice.user.id, key, 'a'.repeat(64)]);
+    const local = storage.createLocalStorageProvider({ root: config.storageRoot() });
+    const integration = createRunnerIntegration({ db: dbmod, localProvider: local, computeMode: 'hybrid', logger: silentLogger() });
+    const base = `http://127.0.0.1:${server.address().port}/api/runner/v1/files/upload`;
+    const runner = fakeRunner(server, laptop.runnerToken, async (task) => {
+      await fetch(`${base}?taskId=${encodeURIComponent(task.id)}&key=${encodeURIComponent(key)}`, {
+        method: 'PUT', headers: { ...runnerHeaders(laptop.runnerToken), 'Content-Type': 'application/octet-stream' }, body: Buffer.from('other'),
+      });
+      return { key, sizeBytes: 5 };
+    });
+    try {
+      await vi.waitFor(async () => expect(await getRunnerStore(dbmod).listActiveRunnerIds()).toContain(laptop.runnerId));
+      await integration.startCheckpointTransfer(alice.user.id, project.id, 'ao_bad');
+      await integration.awaitCheckpointTransfers();
+      expect(fs.existsSync(local.resolveKey(key))).toBe(false);
+      expect(await integration.describeCheckpointPlacement(project.id, 'ao_bad', alice.user.id))
+        .toMatchObject({ location: 'computer', transfer: { state: 'failed', error: expect.stringContaining('did not finish') } });
     } finally {
       await runner.stop();
       fs.rmSync(local.resolveKey(key), { force: true });

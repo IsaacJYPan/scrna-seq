@@ -9,8 +9,32 @@ const {
 
 // Mounted at /api/projects/:projectId after authentication and JSON body parsing.
 // Object ids, owners, lineage roots and storage are server-controlled.
-function projectAnalysisObjectRoutes({ db }) {
+function projectAnalysisObjectRoutes({ db, checkpointPlacement = null }) {
   const router = express.Router({ mergeParams: true });
+
+  // Where a saved version is kept (the server, or the computer whose job wrote
+  // it) and copying it to the server so any computer can open it.
+  const placementRoute = (handler) => async (req, res) => {
+    res.setHeader('Cache-Control', 'no-store');
+    if (!checkpointPlacement) return res.json({ location: 'server', transfer: null });
+    if (!isValidAnalysisObjectIdFormat(req.params.objectId)) {
+      return res.status(400).json({ error: 'Malformed analysis object ID.' });
+    }
+    try {
+      const obj = await db.getProjectAnalysisObject(req.user.id, req.params.projectId, req.params.objectId);
+      if (!obj) return res.status(404).json({ error: 'Analysis object not found.' });
+      return res.status(req.method === 'POST' ? 202 : 200).json(await handler(req));
+    } catch (e) {
+      if (e && Number.isInteger(e.status) && typeof e.code === 'string') {
+        return res.status(e.status).json({ error: e.message, code: e.code });
+      }
+      return sendProjectResourceError(res, e, 'ProjectAnalysisObjects');
+    }
+  };
+  router.get('/analysis-objects/:objectId/placement', placementRoute((req) => (
+    checkpointPlacement.describe(req.params.projectId, req.params.objectId, req.user.id))));
+  router.post('/analysis-objects/:objectId/placement/copy-to-server', placementRoute((req) => (
+    checkpointPlacement.copyToServer(req.user.id, req.params.projectId, req.params.objectId))));
 
   router.post('/analysis-objects', async (req, res) => {
     const body = req.body && typeof req.body === 'object' ? req.body : {};

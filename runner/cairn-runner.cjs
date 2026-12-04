@@ -428,8 +428,9 @@ function relayToR(config, rPort, payload) {
   });
 }
 
-// Sends a result file R wrote here to the server, which asked for it by task
-// (small artifacts such as marker tables and figures; checkpoints stay here).
+// Sends a file R wrote here to the server, which asked for it by task: result
+// files such as marker tables and figures, or a saved version the owner chose
+// to copy to the server.
 async function uploadFile(config, taskId, payload) {
   const { target, stat } = statFile(payload.key);
   const maxBytes = Number(payload.maxBytes) || 0;
@@ -445,7 +446,8 @@ async function uploadFile(config, taskId, payload) {
     },
     body: fs.createReadStream(target),
     duplex: 'half',
-    signal: AbortSignal.timeout(30 * 60 * 1000),
+    // Saved versions copied to the server can take longer than result files.
+    signal: AbortSignal.timeout(Math.min(Math.max(Number(payload.timeoutMs) || 0, 30 * 60 * 1000), 2 * 60 * 60 * 1000)),
   });
   if (!response.ok) throw storageError('UPLOAD_FAILED', `The server refused the file (HTTP ${response.status}).`);
   return inspectFile(payload.key);
@@ -733,8 +735,8 @@ async function handleTask(config, r, task) {
     case 'storage.upload':
       return uploadFile(config, task.id, payload);
     case 'sandbox.run':
-      // Inputs kept on the server (uploaded files, results copied there) are
-      // fetched first; checkpoints made here are already here.
+      // Inputs kept on the server (uploaded files, results and saved versions
+      // copied there) are fetched first; checkpoints made here are already here.
       if (Array.isArray(payload.sync) && payload.sync.length) await syncFromServer(config, payload.sync);
       return runSandbox(r.rBackend, payload);
     default:

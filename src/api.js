@@ -316,6 +316,7 @@ async function performRequest(endpoint, options = {}) {
     );
     error.status = res.status;
     if (body && typeof body.code === 'string') error.code = body.code;
+    if (body && body.canCopyToServer === true) error.canCopyToServer = true;
     throw error;
   }
   if (res.status === 204) return null;
@@ -802,6 +803,10 @@ export const electronAPI = {
     const qs = new URLSearchParams({ leftBranchId, rightBranchId }).toString();
     return req(`/api/projects/${projectId}/branch-comparison?${qs}`);
   },
+  getAnalysisObjectPlacement: async (projectId, objectId) =>
+    req(`/api/projects/${projectId}/analysis-objects/${objectId}/placement`),
+  copyAnalysisObjectToServer: async (projectId, objectId) =>
+    req(`/api/projects/${projectId}/analysis-objects/${objectId}/placement/copy-to-server`, { method: 'POST', body: '{}' }),
   createProjectJob: async (projectId, payload) =>
     postProjectJob(projectId, { method: 'POST', body: JSON.stringify(payload || {}) }),
   listProjectJobs: async (projectId, filters = {}) => {

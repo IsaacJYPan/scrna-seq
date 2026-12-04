@@ -729,7 +729,10 @@ app.use('/api/projects/:projectId', projectDatasetRouter);
 app.use('/api/projects/:projectId', require('./backend/projectPipelineRoutes').projectPipelineRoutes({ db }));
 
 // Project-scoped analysis objects and lineage (backend/projectAnalysisObjectRoutes.js).
-app.use('/api/projects/:projectId', require('./backend/projectAnalysisObjectRoutes').projectAnalysisObjectRoutes({ db }));
+app.use('/api/projects/:projectId', require('./backend/projectAnalysisObjectRoutes').projectAnalysisObjectRoutes({ db, checkpointPlacement: runnerIntegration.enabled ? {
+  describe: runnerIntegration.describeCheckpointPlacement,
+  copyToServer: runnerIntegration.startCheckpointTransfer,
+} : null }));
 
 // Project-scoped study design (backend/experimentalDesignRoutes.js).
 app.use('/api/projects/:projectId', require('./backend/experimentalDesignRoutes').experimentalDesignRoutes());

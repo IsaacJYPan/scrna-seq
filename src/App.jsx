@@ -1,3 +1,4 @@
+import { copySavedVersionToServer } from './savedVersionCopy';
 import React, { useState, useEffect, useCallback, useRef } from 'react';
 import ExecutionTargetIndicator from './components/ExecutionTargetIndicator';
 import AnalysisStatusBar from './components/AnalysisStatusBar';
@@ -240,7 +241,7 @@ async function reopenSavedVersion(api, projectId, objectId, { intervalMs = 2500,
   } catch (error) {
     // A saved version kept on another computer says which one.
     const elsewhere = error?.code === 'DATA_ON_OTHER_COMPUTER';
-    return { ok: false, message: elsewhere ? publicErrorMessage(error, '') : '', onOtherComputer: elsewhere };
+    return { ok: false, message: elsewhere ? publicErrorMessage(error, '') : '', onOtherComputer: elsewhere, canCopyToServer: elsewhere && error?.canCopyToServer === true };
   }
 }
 
@@ -272,6 +273,8 @@ export default function App() {
   const [unsavedLiveChanges, setUnsavedLiveChanges] = useState(false);
   const [liveRecoveryNotice, setLiveRecoveryNotice] = useState('');
   const [liveRecoveryOnOtherComputer, setLiveRecoveryOnOtherComputer] = useState(false);
+  // { objectId, projectId } of a saved version the person may copy to the server.
+  const [liveRecoveryCopy, setLiveRecoveryCopy] = useState(null);
   // When the analysis server restarts, the selected saved version is reopened
   // once automatically instead of leaving the person at a "not loaded" gate.
   const [liveReopening, setLiveReopening] = useState(false);
@@ -679,6 +682,30 @@ export default function App() {
       : 'Opened the exact saved workflow. No analysis step was run.');
     return result;
   }, [patchActiveWorkspace, handleSelectAnalysisObject]);
+
+  // Copies a saved version kept on another of the person's computers to the
+  // server, then reopens it here once the copy is in place.
+  const handleCopySavedVersion = useCallback(async () => {
+    const target = liveRecoveryCopy;
+    const api = window.electronAPI || {};
+    if (!target || !api.copyAnalysisObjectToServer || !api.getAnalysisObjectPlacement) return;
+    setLiveRecoveryCopy(null);
+    setLiveReopening(true);
+    setLiveRecoveryNotice('Copying this saved version to the server. Large analyses can take several minutes…');
+    try {
+      await copySavedVersionToServer(api, target.projectId, target.objectId);
+      setLiveRecoveryOnOtherComputer(false);
+      setLiveRecoveryNotice('Loading this saved version into your live session…');
+      liveReopenTriedRef.current.delete(target.objectId);
+      pipelineProbeKeyRef.current = null;
+      setPipelineProbeRetry(value => value + 1);
+    } catch (error) {
+      setLiveRecoveryNotice(publicErrorMessage(error, 'The copy did not finish. Check that the runner is still running, then try again.'));
+      setLiveRecoveryCopy(target);
+    } finally {
+      setLiveReopening(false);
+    }
+  }, [liveRecoveryCopy]);
 
   const handleSaveLiveAnalysis = useCallback(async () => {
     const projectId = datasetInfo?.projectId || currentWs.selectedProjectId;
@@ -1267,9 +1294,10 @@ export default function App() {
           liveReopenTriedRef.current.add(objectId);
           setLiveReopening(true);
           setLiveRecoveryNotice('Loading this saved version into your live session…');
-          reopenSavedVersion(api, projectId, objectId).then(({ ok, message, onOtherComputer }) => {
+          reopenSavedVersion(api, projectId, objectId).then(({ ok, message, onOtherComputer, canCopyToServer }) => {
             setLiveReopening(false);
             setLiveRecoveryOnOtherComputer(Boolean(onOtherComputer));
+            setLiveRecoveryCopy(canCopyToServer ? { projectId, objectId } : null);
             if (ok) {
               setLiveRecoveryNotice('');
               pipelineProbeKeyRef.current = null;
@@ -1598,6 +1626,9 @@ export default function App() {
             <div role="status" className="pointer-events-auto rounded-lg border border-border bg-surface px-4 py-2 text-xs text-text shadow-lg">
               {liveReopening && <Loader2 size={12} className="mr-1 inline animate-spin" aria-hidden="true" />}
               {liveRecoveryNotice}
+              {!liveReopening && liveRecoveryCopy && (
+                <button type="button" className="ml-2 font-bold underline" onClick={() => void handleCopySavedVersion()}>Copy to server</button>
+              )}
               {!liveReopening && (liveRecoveryOnOtherComputer
                 ? <button type="button" className="ml-2 font-bold underline" onClick={() => setActiveTab('compute')}>Open Compute</button>
                 : <button type="button" className="ml-2 font-bold underline" onClick={() => setActiveTab('history')}>Open Runs &amp; Results</button>)}

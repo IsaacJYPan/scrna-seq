@@ -261,6 +261,8 @@ function createRunnerSandbox({ store, runnerId, callR, localProvider, timeoutMs 
     const privateInputs = Array.isArray(input.privateInputs) ? input.privateInputs : [];
     const sync = [];
     for (const item of privateInputs) sync.push(...listServerFiles(localProvider, item.internalStorageKey, 1));
+    // A checkpoint copied to (or written on) the server is fetched first.
+    if (input.checkpointStorageKey) sync.push(...listServerFiles(localProvider, input.checkpointStorageKey, 1));
     const sandboxImageDigest = await runtimeDigest();
     let value;
     try {
@@ -370,6 +372,7 @@ function createRunnerSandbox({ store, runnerId, callR, localProvider, timeoutMs 
         outputStorageKey: input.outputStorageKey,
         workflowOutputs: input.workflowOutputs,
         timeoutMs,
+        sync: input.checkpointStorageKey && localProvider ? listServerFiles(localProvider, input.checkpointStorageKey, 1) : [],
       }, timeoutMs);
     } catch (error) {
       if (RUNNER_SANDBOX_EXPLANATIONS.has(error.message)) {
@@ -414,5 +417,6 @@ module.exports = {
   createRunnerStorageProvider,
   listServerFiles,
   storageKeysInBody,
+  runTask,
   ARTIFACT_PULL_MAX_BYTES,
 };
