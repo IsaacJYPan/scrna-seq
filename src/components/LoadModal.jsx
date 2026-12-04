@@ -41,6 +41,18 @@ export default function LoadModal({
   const [minCells, setMinCells] = useState(3);
   const [minFeatures, setMinFeatures] = useState(200);
   const [error, setError] = useState(null);
+  // null = not known yet; the demo stays offered unless R says its data is missing.
+  const [demoInstalled, setDemoInstalled] = useState(null);
+  React.useEffect(() => {
+    let cancelled = false;
+    Promise.resolve(window.electronAPI?.apiRequest?.('/health'))
+      .then((health) => {
+        const installed = health?.datasets?.pbmc3k;
+        if (!cancelled && typeof installed === 'boolean') setDemoInstalled(installed);
+      })
+      .catch(() => {});
+    return () => { cancelled = true; };
+  }, []);
 
   const isLoading = !!loadingId;
   const dialogRef = useRef(null);
@@ -292,9 +304,10 @@ export default function LoadModal({
       id: 'demo',
       icon: <FlaskConical size={22} className="text-primary" />,
       title: 'PBMC 3k Demo Dataset',
-      desc: '2,700 peripheral blood mononuclear cells from 10X Genomics. Great for exploring the pipeline.',
-      tag: 'Built-in',
-      tagColor: 'text-primary bg-primary/10 border-primary/20',
+      desc: demoInstalled === false
+        ? 'The demo data is not installed on this analysis server.'
+        : '2,700 peripheral blood mononuclear cells from 10X Genomics. Great for exploring the pipeline.',
+      unavailable: demoInstalled === false,
       action: loadDemo,
     },
     {
@@ -302,8 +315,6 @@ export default function LoadModal({
       icon: <Archive size={22} className="text-blue-400" />,
       title: '10X H5 analysis workflow',
       desc: 'Upload a 10X filtered feature-barcode .h5 file and run the approved Seurat workflow.',
-      tag: 'Production',
-      tagColor: 'text-blue-400 bg-blue-500/10 border-blue-500/20',
       action: onOpenPipelineManager,
     },
     {
@@ -312,8 +323,6 @@ export default function LoadModal({
       icon: <FolderOpen size={22} className="text-emerald-400" />,
       title: 'Local 10X Directory',
       desc: 'Select a folder containing barcodes.tsv, features.tsv (or genes.tsv), and matrix.mtx.',
-      tag: '10X Format',
-      tagColor: 'text-emerald-400 bg-emerald-500/10 border-emerald-500/20',
       action: load10X,
     },
     {
@@ -322,8 +331,6 @@ export default function LoadModal({
       icon: <FolderTree size={22} className="text-cyan-400" />,
       title: 'Multiple 10X Directories',
       desc: 'Load several Cell Ranger output folders and merge them into one object. Sample names become a metadata column.',
-      tag: 'Multi-Sample',
-      tagColor: 'text-cyan-400 bg-cyan-500/10 border-cyan-500/20',
       action: openMulti10X,
     },
     {
@@ -332,8 +339,6 @@ export default function LoadModal({
       icon: <Search size={22} className="text-violet-400" />,
       title: 'Scan Root Folder for Samples',
       desc: 'Select a parent folder and automatically discover all nested 10X data directories. Perfect for standard Cell Ranger project layouts.',
-      tag: 'Auto-Detect',
-      tagColor: 'text-violet-400 bg-violet-500/10 border-violet-500/20',
       action: scanRoot10X,
     },
     {
@@ -342,8 +347,6 @@ export default function LoadModal({
       icon: <HardDrive size={22} className="text-violet-400" />,
       title: 'Dataset file (.rds)',
       desc: 'Load a trusted local dataset file. This option is available only in approved local environments.',
-      tag: '.rds',
-      tagColor: 'text-violet-400 bg-violet-500/10 border-violet-500/20',
       action: loadRds,
     },
     {
@@ -352,8 +355,6 @@ export default function LoadModal({
       icon: <Database size={22} className="text-amber-400" />,
       title: 'H5AD / H5Seurat',
       desc: 'AnnData or H5Seurat format. Requires the SeuratDisk R package to be installed.',
-      tag: '.h5ad',
-      tagColor: 'text-amber-400 bg-amber-500/10 border-amber-500/20',
       action: loadH5,
     },
   ];
@@ -594,12 +595,12 @@ export default function LoadModal({
                 <button
                   key={opt.id}
                   onClick={opt.action}
-                  disabled={isLoading}
+                  disabled={isLoading || opt.unavailable}
                 className={`w-full flex items-center gap-4 p-4 rounded-xl border text-left transition-colors group ${
                     active
                       ? 'bg-primary/10 border-primary'
                       : 'bg-slate-800/60 border-slate-700/50 hover:border-slate-600 hover:bg-slate-800'
-                  } ${isLoading && !active ? 'opacity-50' : ''}`}
+                  } ${(isLoading && !active) || opt.unavailable ? 'opacity-50 cursor-not-allowed' : ''}`}
                 >
                   <div className="w-10 h-10 rounded-lg bg-background border border-border flex items-center justify-center flex-shrink-0 transition-colors">
                     {active
@@ -609,9 +610,11 @@ export default function LoadModal({
                   <div className="flex-1 min-w-0">
                     <div className="flex flex-wrap items-center gap-2 mb-0.5">
                       <span className="font-bold text-text text-sm">{opt.title}</span>
-                      <span role={active ? 'status' : undefined} className={`text-xs font-semibold px-1.5 py-0.5 rounded border ${opt.tagColor}`}>
-                        {active ? <>Loading…<span className="sr-only"> {opt.title}</span></> : opt.tag}
-                      </span>
+                      {active && (
+                        <span role="status" className="text-xs font-semibold px-1.5 py-0.5 rounded border text-primary bg-primary/10 border-primary/20">
+                          Loading…<span className="sr-only"> {opt.title}</span>
+                        </span>
+                      )}
                     </div>
                     <p className="text-xs text-slate-400 leading-snug">{opt.desc}</p>
                   </div>

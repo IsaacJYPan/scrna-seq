@@ -286,6 +286,20 @@ describe('Workspace backend-backed project/object UI', () => {
     });
   });
 
+  it('grays out the PBMC demo when its data is not installed', async () => {
+    window.electronAPI.apiRequest.mockImplementation(async () => ({ status: 'ok', datasets: { pbmc3k: false } }));
+    renderWorkspace({
+      currentWs: {
+        ...baseWorkspace,
+        projects: [{ id: 'proj_1', name: 'PBMC Project', role: 'owner', isBackendProject: true }],
+        selectedProjectId: 'proj_1',
+      },
+    });
+    fireEvent.click(screen.getAllByRole('button', { name: /Add dataset/i })[0]);
+    await waitFor(() => expect(screen.getByRole('button', { name: /PBMC 3k Demo Dataset/i })).toBeDisabled());
+    expect(screen.getByText(/demo data is not installed/i)).toBeInTheDocument();
+  });
+
   it('surfaces a failed PBMC live load as a recoverable selected object', async () => {
     const onCreateAnalysisObjectForLoad = vi.fn(async () => ({
       id: 'ao_failed123',
@@ -295,7 +309,11 @@ describe('Workspace backend-backed project/object UI', () => {
       metadata: { sourceType: 'pbmc3k_demo' },
     }));
     const onAnalysisObjectLoadFailed = vi.fn();
-    window.electronAPI.apiRequest.mockResolvedValueOnce({ error: 'C:\\private\\Rscript.exe failed for job_unsafe_123' });
+    window.electronAPI.apiRequest.mockImplementation(async (endpoint) => (
+      String(endpoint).startsWith('/load-data')
+        ? { error: 'C:\\private\\Rscript.exe failed for job_unsafe_123' }
+        : { status: 'ok', datasets: { pbmc3k: true } }
+    ));
 
     renderWorkspace({
       currentWs: {

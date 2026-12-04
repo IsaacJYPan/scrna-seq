@@ -163,6 +163,13 @@ function(req, res) {
   plumber::forward()
 }
 
+pbmc3k_demo_path <- function() {
+  file.path(
+    Sys.getenv("ANALYSIS_ROOT", unset = getwd()),
+    "data", "pbmc3k", "filtered_gene_bc_matrices", "hg19"
+  )
+}
+
 #* Health check
 #* @get /health
 function(res) {
@@ -173,6 +180,8 @@ function(res) {
     mode = "R/Seurat runtime connected",
     r_version = as.character(getRversion()),
     r_home = R.home(),
+    # Built-in tutorial data the load dialog can offer.
+    datasets = list(pbmc3k = dir.exists(pbmc3k_demo_path())),
     packages = list(
       Seurat = package_available("Seurat"),
       dplyr = package_available("dplyr"),
@@ -321,10 +330,7 @@ function(res, min_cells = 3, min_features = 200) {
     # This built-in tutorial dataset is part of the server deployment, not a
     # browser-supplied path. Resolve it from the configured analysis root so
     # Docker and a locally launched R process agree regardless of their cwd.
-    data_path <- file.path(
-      Sys.getenv("ANALYSIS_ROOT", unset = getwd()),
-      "data", "pbmc3k", "filtered_gene_bc_matrices", "hg19"
-    )
+    data_path <- pbmc3k_demo_path()
     script <- paste0(
       "library(Seurat)\n",
       "# 1. Read 10X sparse matrix\n",
