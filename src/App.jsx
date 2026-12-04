@@ -1222,6 +1222,8 @@ export default function App() {
     if (probeAction === 'skip') {
       return;
     }
+    // The bridge can be gone during teardown (tests, or a window closing).
+    if (!window.electronAPI?.apiRequest) return;
     if (pipelineProbeAttemptsKeyRef.current !== key) {
       pipelineProbeAttemptsKeyRef.current = key;
       pipelineProbeAttemptsRef.current = 0;
