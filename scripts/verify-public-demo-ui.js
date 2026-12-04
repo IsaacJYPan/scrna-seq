@@ -4,6 +4,7 @@
 const fs = require('fs');
 const path = require('path');
 const { chromium } = require('playwright');
+const { revealSidebarItem } = require('./sidebarNav');
 
 const root = path.resolve(__dirname, '..');
 
@@ -73,7 +74,7 @@ function observePage(page, diagnostics) {
 async function openSidebarPage(page, label) {
   const escaped = label.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
   const button = page.getByRole('button', { name: new RegExp(`^${escaped}(?:,|$)`, 'i') });
-  await button.waitFor({ state: 'visible', timeout: 30_000 });
+  await revealSidebarItem(page, button);
   await button.click();
 }
 

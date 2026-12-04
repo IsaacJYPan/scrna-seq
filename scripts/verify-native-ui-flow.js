@@ -7,6 +7,7 @@ const path = require('path');
 const { spawn } = require('child_process');
 const { chromium, _electron: electron } = require('playwright');
 const { encodeMjpegAvi } = require('./mjpegAvi');
+const { revealSidebarItem } = require('./sidebarNav');
 
 const root = path.resolve(__dirname, '..');
 const captureScript = path.join(__dirname, 'capture-native-window.ps1');
@@ -165,7 +166,7 @@ async function selectLaneAnalysis(page, lane) {
 
 async function openSidebarPage(page, label) {
   const button = page.getByRole('button', { name: new RegExp(`^${label.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(?:,|$)`, 'i') });
-  await button.waitFor({ state: 'visible', timeout: 30_000 });
+  await revealSidebarItem(page, button);
   await button.click();
 }
 

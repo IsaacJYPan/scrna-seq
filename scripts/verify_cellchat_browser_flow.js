@@ -8,6 +8,7 @@
 // independently from the separate real-R inference and receipt tests.
 
 const assert = require('assert/strict');
+const { revealSidebarItem } = require('./sidebarNav');
 const { spawn } = require('child_process');
 const http = require('http');
 const path = require('path');
@@ -302,7 +303,7 @@ async function main() {
     await page.goto(origin, { waitUntil: 'networkidle' });
     await page.getByRole('button', { name: 'Log out', exact: true }).waitFor({ state: 'visible', timeout: 15000 });
     const cellChatTab = page.locator('aside button:has-text("CellChat")').first();
-    await cellChatTab.waitFor({ state: 'visible', timeout: 15000 });
+    await revealSidebarItem(page, cellChatTab, 15000);
     await cellChatTab.click();
     await page.getByRole('heading', { name: /CellChat communication candidates/i }).waitFor({ state: 'visible' });
 
