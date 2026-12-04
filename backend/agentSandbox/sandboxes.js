@@ -36,7 +36,10 @@ const MAX_REASON_CHARS = 1000;
 // The Expert R container's default limits: 2 CPUs for at most 15 minutes.
 const RUN_CPU_SECONDS = 2 * 900;
 const NON_TERMINAL = ['created', 'queued', 'running', 'waiting_for_user'];
+// Text comes back to agents a page at a time (offset paging, whole lines);
+// the file itself may be up to MAX_AGENT_FILE_BYTES.
 const MAX_TEXT_BYTES = 256 * 1024;
+const MAX_AGENT_FILE_BYTES = 20 * 1024 * 1024;
 const MAX_LEDGER_TABLE_BYTES = 20 * 1024 * 1024;
 const MAX_UNRECORDED_RUNS = 1;
 const MAX_IMAGE_BYTES = 2 * 1024 * 1024;
@@ -494,6 +497,19 @@ function createSandboxService({ db, withTransaction, provider, getEnvironment, c
     });
   }
 
+  // One page of a text file, ending on a line break unless a single line is
+  // longer than the page.
+  function textPage(content, offset) {
+    const totalBytes = content.length;
+    if (offset > totalBytes) throw codedError('INVALID_INPUT', `offset is past the end of the file (${totalBytes} bytes).`, 400);
+    let end = Math.min(totalBytes, offset + MAX_TEXT_BYTES);
+    if (end < totalBytes) {
+      const lastBreak = content.lastIndexOf(0x0a, end - 1);
+      if (lastBreak >= offset) end = lastBreak + 1;
+    }
+    return { content: content.subarray(offset, end), offset, totalBytes, nextOffset: end < totalBytes ? end : null };
+  }
+
   async function readFile(row, name, { maxBytes }) {
     if (runState(row) !== 'draft_ready') throw codedError('NOT_FOUND', 'File not found.', 404);
     const bundle = bundleOf(row);
@@ -570,7 +586,7 @@ function createSandboxService({ db, withTransaction, provider, getEnvironment, c
   }
 
   async function submitRun(actor, sandboxId, body = {}) {
-    rejectUnknown(body, ['requestId', 'title', 'script', 'inputAnalysisObjectId', 'reason', 'tab', 'remoteInputs']);
+    rejectUnknown(body, ['requestId', 'title', 'script', 'inputAnalysisObjectId', 'reason', 'tab', 'remoteInputs', 'inputArtifacts']);
     if (!REQUEST_ID.test(String(body.requestId))) {
       throw codedError('INVALID_REQUEST_ID', 'requestId must be 8-80 letters, digits, "-" or "_".', 400);
     }
@@ -591,14 +607,17 @@ function createSandboxService({ db, withTransaction, provider, getEnvironment, c
     const tab = body.tab;
     let validated;
     try {
-      validated = validateExpertRParams({ profileId: EXPERT_R_PROFILE.id, script: body.script, inputIds: [] });
+      validated = validateExpertRParams({ profileId: EXPERT_R_PROFILE.id, script: body.script, inputIds: [],
+        ...(Array.isArray(body.inputArtifacts) && body.inputArtifacts.length ? { artifactInputs: body.inputArtifacts } : {}) });
     } catch (error) {
-      throw codedError('INVALID_SCRIPT', error.message, 400);
+      throw codedError(body.inputArtifacts === undefined ? 'INVALID_SCRIPT' : 'INVALID_INPUT', error.message, 400);
     }
+    const artifactInputs = validated.params.artifactInputs || [];
     const requestedRemote = Array.isArray(body.remoteInputs) && body.remoteInputs.length > 0 ? body.remoteInputs : null;
     const requestSha256 = crypto.createHash('sha256')
       .update(JSON.stringify([String(sandboxId), title, validated.scriptSha256, body.inputAnalysisObjectId ?? null, tab,
-        ...(requestedRemote ? [requestedRemote.map((entry) => [entry?.root ?? null, entry?.path ?? null])] : [])])).digest('hex');
+        ...(requestedRemote ? [requestedRemote.map((entry) => [entry?.root ?? null, entry?.path ?? null])] : []),
+        ...(artifactInputs.length ? [['artifacts', ...artifactInputs]] : [])])).digest('hex');
 
     // Replays return the original run before any other check.
     const prior = await db.query(
@@ -621,6 +640,24 @@ function createSandboxService({ db, withTransaction, provider, getEnvironment, c
       for (const entry of remoteInputs) {
         const root = target.remote_roots_json.find((candidate) => candidate.name === entry.root);
         await remote().resolve(root, entry.path);
+      }
+    }
+    if (artifactInputs.length > 0) {
+      // Fail now on an unreadable output; the worker resolves and verifies
+      // every file again when it stages the run.
+      const { rows } = await db.query(
+        `SELECT id FROM job_artifacts WHERE id = ANY($1::text[]) AND project_id = $2 AND status = 'available'
+            AND storage_kind = 'local_internal' AND storage_uri IS NOT NULL`,
+        [artifactInputs, actor.delegation.projectId]);
+      const found = new Set(rows.map((row) => row.id));
+      const missing = artifactInputs.filter((id) => !found.has(id));
+      if (missing.length) {
+        throw codedError('INPUT_NOT_FOUND', `Not a stored output of this project: ${missing.join(', ')}. Use artifact ids from get_run or inspect_run.`, 404);
+      }
+      for (const id of artifactInputs) {
+        try { await db.resolveExpertRArtifactInput(id, actor.delegation.projectId); } catch (error) {
+          throw codedError('INVALID_INPUT', `${id}: ${error.message}`, 400);
+        }
       }
     }
     let parameters = validated.params;
@@ -754,10 +791,13 @@ function createSandboxService({ db, withTransaction, provider, getEnvironment, c
     return publicRun(await agentRunRow(actor, runId));
   }
 
-  async function fileForAgent(actor, runId, name) {
+  async function fileForAgent(actor, runId, name, { offset = 0 } = {}) {
     const row = await agentRunRow(actor, runId);
     const kind = fileKind(String(name));
-    return readFile(row, name, { maxBytes: kind?.kind === 'image' ? MAX_IMAGE_BYTES : MAX_TEXT_BYTES });
+    if (kind?.kind === 'image') return readFile(row, name, { maxBytes: MAX_IMAGE_BYTES });
+    if (!Number.isSafeInteger(offset) || offset < 0) throw codedError('INVALID_INPUT', 'offset must be a non-negative integer.', 400);
+    const file = await readFile(row, name, { maxBytes: MAX_AGENT_FILE_BYTES });
+    return { ...file, ...textPage(file.content, offset) };
   }
 
   // A table the agent cites in its analysis ledger, read so the ledger can

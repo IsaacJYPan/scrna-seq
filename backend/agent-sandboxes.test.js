@@ -118,9 +118,10 @@ function submit(ctx, requestId = 'req-sandbox-0001', extra = {}) {
 }
 
 // Completes a claimed sandbox job like the worker: real tar.gz bundle in storage.
-async function completeSandboxJob(ctx, jobId, files) {
+async function completeSandboxJob(ctx, jobId, files, { onClaim } = {}) {
   const claim = await db.claimNextJob('sandbox-worker', { allowedJobTypes: ['expert.r.v1'], leaseSeconds: 30 });
   expect(claim?.id).toBe(jobId);
+  if (onClaim) await onClaim(claim);
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'sbx-'));
   for (const [name, content] of Object.entries(files)) fs.writeFileSync(path.join(dir, name), content);
   const archive = path.join(dir, '..', `${path.basename(dir)}.tar.gz`);
@@ -247,6 +248,45 @@ describe.skipIf(!CONFIGURED)('agent sandboxes', () => {
 
     const audit = await db.query('SELECT action, actor_kind FROM automation_audit_events ORDER BY created_at, id');
     expect(audit.rows.map((r) => r.action)).toEqual(expect.arrayContaining(['sandbox.created', 'sandbox-run.admitted', 'sandbox-run.promoted']));
+  });
+
+  it('stages stored outputs of earlier runs read-only and pages large text files', async () => {
+    const ctx = await setup();
+    const { checkpointArtifactId } = await db.resolveCheckpointArtifact(ctx.object.id, ctx.project.id);
+    expect((await submit(ctx, 'req-sandbox-0a01', { inputArtifacts: ['nope'] })).status).toBe(400);
+    const missing = await submit(ctx, 'req-sandbox-0a02', { inputArtifacts: [`art_${'0'.repeat(24)}`] });
+    expect(missing.data.code).toBe('INPUT_NOT_FOUND');
+    const first = await submit(ctx, 'req-sandbox-0a03', { inputArtifacts: [checkpointArtifactId] });
+    expect(first.status, JSON.stringify(first.data)).toBe(201);
+    const jobId = await jobIdOf(first.data.run.id);
+    const job = (await db.query('SELECT parameters_json FROM jobs WHERE id = $1', [jobId])).rows[0];
+    expect(JSON.parse(job.parameters_json).artifactInputs).toEqual([checkpointArtifactId]);
+
+    const lines = Array.from({ length: 30000 }, (_, i) => `gene${i},${i}`).join('\n');
+    const big = `gene,value\n${lines}\n`;
+    await completeSandboxJob(ctx, jobId, { 'all.csv': big }, {
+      onClaim: async (claim) => {
+        const staged = await db.getExpertRPrivateInputsForJobByWorker(jobId, 'sandbox-worker', claim.claimToken);
+        expect(staged).toEqual([expect.objectContaining({ id: checkpointArtifactId, originalFilename: 'checkpoint.rds',
+          checksumSha256: 'c'.repeat(64), sizeBytes: 2048, internalStorageKey: expect.stringContaining('/checkpoints/') })]);
+      },
+    });
+    let offset = 0;
+    let text = '';
+    let pages = 0;
+    for (;;) {
+      const page = await ctx.agent(`/sandbox-runs/${first.data.run.id}/files/all.csv${offset ? `?offset=${offset}` : ''}`);
+      expect(page.status, JSON.stringify(page.data)).toBe(200);
+      expect(page.data.sizeBytes).toBe(Buffer.byteLength(big));
+      expect(page.data.text.endsWith('\n')).toBe(true);
+      text += page.data.text;
+      pages += 1;
+      if (page.data.nextOffset === null) break;
+      offset = page.data.nextOffset;
+    }
+    expect(pages).toBeGreaterThan(1);
+    expect(text).toBe(big);
+    expect((await ctx.agent(`/sandbox-runs/${first.data.run.id}/files/all.csv?offset=99999999`)).status).toBe(400);
   });
 
   it('lists verified code for the agent before it writes its own', async () => {

@@ -9,7 +9,7 @@ function createJobWorkerStore({
   requireWorkerId, requireClaimToken, validateJobTransition, normalizeJobError, normalizeJobLogEntry,
   normalizeArtifactSizeBytes, normalizeChecksumSha256, rowToJob,
   getDatasetRow, getProjectAnalysisObjectRow, getAnalysisObjectForUser, getPrivateAnalysisObjectForUser,
-  resolveCheckpointArtifact, resolveExpertRPrivateInputs,
+  resolveCheckpointArtifact, resolveExpertRPrivateInputs, resolveExpertRArtifactInput,
   validateMultiSampleSeuratParams, assertSupportedMultiSampleDatasets, validateConditionComparisonParams,
   ALLOWED_JOB_TYPES, RETRYABLE_DURABLE_JOB_TYPES, PROJECT_JOB_WRITE_ROLES, EXPERT_R_EXECUTE_CAPABILITY,
   WORKER_CLAIM_GATE_LOCK, RECOVERY_ONLY_PENDING_CODES, COMMITTED_OUTPUT_RECOVERY_PENDING,
@@ -225,9 +225,12 @@ function createJobWorkerStore({
       jobId, workerId, claimToken, opts, 'expert.r.v1'
     );
     const parameters = parseJson(row.parameters_json, {});
-    return resolveExpertRPrivateInputs(
+    const privateInputs = await resolveExpertRPrivateInputs(
       Number(row.owner_user_id), row.project_id, parameters.inputIds || [], { includeStorage: true }
     );
+    const artifacts = Array.isArray(parameters.artifactInputs) ? parameters.artifactInputs : [];
+    for (const id of artifacts) privateInputs.push(await resolveExpertRArtifactInput(id, row.project_id));
+    return privateInputs;
   }
 
   async function getConditionComparisonInputsForJobByWorker(jobId, workerId, claimToken, opts = {}) {

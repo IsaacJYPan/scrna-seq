@@ -481,10 +481,12 @@ function automationRoutes({
     })));
     router.get('/projects/:projectId/sandbox-runs/:runId/files/*name', route('results.read', async (req, actor) => {
       const name = Array.isArray(req.params.name) ? req.params.name.join('/') : String(req.params.name);
-      const file = await sandboxes.fileForAgent(actor, req.params.runId, name);
+      const file = await sandboxes.fileForAgent(actor, req.params.runId, name,
+        { offset: req.query.offset === undefined ? 0 : Number(req.query.offset) });
       return {
         schema: 'cairn.automation.sandbox-file.v1', name: file.name, kind: file.kind, mimeType: file.mimeType,
-        sizeBytes: file.content.length,
+        sizeBytes: file.totalBytes ?? file.content.length,
+        ...(file.totalBytes !== undefined ? { offset: file.offset, nextOffset: file.nextOffset } : {}),
         ...(file.kind === 'text' ? { text: file.content.toString('utf8') } : { base64: file.content.toString('base64') }),
       };
     }));

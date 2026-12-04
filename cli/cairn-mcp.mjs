@@ -445,6 +445,8 @@ export const TOOLS = [
       inputAnalysisObjectId: { type: 'string', description: 'One of the sandbox inputs; defaults to the first.' },
       remoteInputs: { type: 'array', maxItems: 5, description: 'Cluster sandboxes only: files from the sandbox\'s remote folders to copy in read-only. Read one in R with input_path("<root>/<path>").',
         items: { type: 'object', properties: { root: { type: 'string' }, path: { type: 'string' } }, required: ['root', 'path'], additionalProperties: false } },
+      inputArtifacts: { type: 'array', maxItems: 10, items: { type: 'string' },
+        description: 'Stored outputs of earlier runs in this project (artifactId values from inspect_run: full tables as JSON, .rds results, other checkpoints) to copy in read-only. Read one in R with input_path("<artifactId>"); JSON tables load with jsonlite::fromJSON(input_path(id)).' },
       requestId: requestIdProp
     },
     ['projectId', 'sandboxId', 'title', 'script', 'reason', 'tab'],
@@ -460,9 +462,17 @@ export const TOOLS = [
           return { root: str(entry, 'root', ID.root), path: remotePath(entry.path, { required: true }) };
         });
       }
+      if (a.inputArtifacts !== undefined) {
+        if (!Array.isArray(a.inputArtifacts) || a.inputArtifacts.length > 10) throw new ToolInputError('inputArtifacts must list at most 10 artifact ids.');
+        body.inputArtifacts = a.inputArtifacts.map((id) => {
+          if (typeof id !== 'string' || !/^art_[0-9a-f]{24}$/.test(id)) throw new ToolInputError('Each input artifact is an artifactId such as art_0123456789abcdef01234567.');
+          return id;
+        });
+      }
       body.requestId =
         a.requestId === undefined
-          ? defaultRequestId([base, body.title, body.script, body.inputAnalysisObjectId ?? '', body.tab, ...(body.remoteInputs?.length ? [JSON.stringify(body.remoteInputs)] : [])])
+          ? defaultRequestId([base, body.title, body.script, body.inputAnalysisObjectId ?? '', body.tab, ...(body.remoteInputs?.length ? [JSON.stringify(body.remoteInputs)] : []),
+            ...(body.inputArtifacts?.length ? [JSON.stringify(body.inputArtifacts)] : [])])
           : str(a, 'requestId', ID.requestId, REQUEST_ID_HINT);
       return { method: 'POST', path: base, body };
     },
@@ -477,16 +487,17 @@ export const TOOLS = [
   ),
   tool(
     'read_sandbox_file',
-    'Read one output file of a finished sandbox run: tables and text as text (up to 256 KiB), PNG figures as images (up to 2 MiB).',
+    'Read one output file of a finished sandbox run: tables and text as text, 256 KiB of whole lines per call (files up to 20 MiB; pass the returned nextOffset as offset for the next page), PNG figures as images (up to 2 MiB). To compute over a large table, read it inside run_r_script instead.',
     {
       ...projectProp,
       runId: { type: 'string' },
-      file: { type: 'string', description: 'Output file name, for example "markers.csv".' }
+      file: { type: 'string', description: 'Output file name, for example "markers.csv".' },
+      offset: { type: 'integer', minimum: 0, description: 'Byte offset to start from (nextOffset of the previous page).' }
     },
     ['projectId', 'runId', 'file'],
     a => ({
       method: 'GET',
-      path: `${project(a)}/sandbox-runs/${str(a, 'runId', ID.sandboxRun)}/files/${str(a, 'file', ID.file).split('/').map(encodeURIComponent).join('/')}`
+      path: `${project(a)}/sandbox-runs/${str(a, 'runId', ID.sandboxRun)}/files/${str(a, 'file', ID.file).split('/').map(encodeURIComponent).join('/')}${Number.isInteger(a.offset) && a.offset > 0 ? `?offset=${a.offset}` : ''}`
     }),
     {
       render: data => {
@@ -498,8 +509,12 @@ export const TOOLS = [
             ]
           };
         }
-        if (data?.kind === 'text' && typeof data.text === 'string')
-          return { content: [{ type: 'text', text: data.text }] };
+        if (data?.kind === 'text' && typeof data.text === 'string') {
+          const more = data.nextOffset != null
+            ? `\n\n[bytes ${data.offset}-${data.nextOffset} of ${data.sizeBytes}; more: call again with offset ${data.nextOffset}]`
+            : (data.offset ? `\n\n[end of file, ${data.sizeBytes} bytes]` : '');
+          return { content: [{ type: 'text', text: data.text + more }] };
+        }
         return null;
       }
     }

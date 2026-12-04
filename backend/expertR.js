@@ -17,7 +17,7 @@ const PROFILE = Object.freeze({
     'ComplexHeatmap', 'CellChat', 'NMF', 'presto', 'jsonlite',
   ]),
 });
-const PARAM_NAMES = Object.freeze(['profileId', 'script', 'inputIds', 'environment']);
+const PARAM_NAMES = Object.freeze(['profileId', 'script', 'inputIds', 'artifactInputs', 'environment']);
 const STORED_PARAM_NAMES = Object.freeze([...PARAM_NAMES, 'scriptSha256']);
 const MAX_SCRIPT_BYTES = 32 * 1024;
 const MAX_OUTPUT_BYTES = 200 * 1024 * 1024;
@@ -38,6 +38,10 @@ const MAX_EXPERT_R_RDS_INPUT_BYTES = 200 * 1024 * 1024;
 // Multer needs one hard ceiling before the filename-specific policy can run.
 const MAX_EXPERT_R_INPUT_BYTES = MAX_EXPERT_R_RDS_INPUT_BYTES;
 const MAX_EXPERT_R_INPUTS_PER_RUN = 5;
+// Saved outputs of earlier runs in the same project (job_artifacts rows), staged
+// read-only next to private inputs so agent R can read full method results.
+const MAX_EXPERT_R_ARTIFACT_INPUTS_PER_RUN = 10;
+const MAX_EXPERT_R_STAGED_INPUTS = MAX_EXPERT_R_INPUTS_PER_RUN + MAX_EXPERT_R_ARTIFACT_INPUTS_PER_RUN;
 const MAX_EXPERT_R_PRIVATE_INPUTS = 20;
 const MAX_EXPERT_R_PRIVATE_INPUT_STORAGE_BYTES = 250 * 1024 * 1024;
 
@@ -62,6 +66,12 @@ function validateExpertRParams(input, { allowStoredHash = false } = {}) {
       || new Set(inputIds).size !== inputIds.length) {
     throw codedError('INVALID_PARAMETERS', `Select at most ${MAX_EXPERT_R_INPUTS_PER_RUN} distinct private input files.`);
   }
+  const artifactInputs = input.artifactInputs === undefined ? [] : input.artifactInputs;
+  if (!Array.isArray(artifactInputs) || artifactInputs.length > MAX_EXPERT_R_ARTIFACT_INPUTS_PER_RUN
+      || artifactInputs.some((id) => typeof id !== 'string' || !/^art_[0-9a-f]{24}$/.test(id))
+      || new Set(artifactInputs).size !== artifactInputs.length) {
+    throw codedError('INVALID_PARAMETERS', `Select at most ${MAX_EXPERT_R_ARTIFACT_INPUTS_PER_RUN} distinct run outputs.`);
+  }
   const scriptSha256 = crypto.createHash('sha256').update(input.script, 'utf8').digest('hex');
   if (allowStoredHash && input.scriptSha256 !== undefined
       && input.scriptSha256 !== scriptSha256) {
@@ -71,6 +81,7 @@ function validateExpertRParams(input, { allowStoredHash = false } = {}) {
   if (environment && environment.profileId !== PROFILE.id) throw codedError('INVALID_PARAMETERS','The exact R environment does not match the selected profile.');
   return {
     params: { profileId: PROFILE.id, script: input.script, inputIds: [...inputIds],
+      ...(artifactInputs.length ? { artifactInputs: [...artifactInputs] } : {}),
       ...(environment ? { environment } : {}) },
     scriptSha256,
   };
@@ -164,6 +175,8 @@ module.exports = {
   MAX_EXPERT_R_TABULAR_INPUT_BYTES,
   MAX_EXPERT_R_RDS_INPUT_BYTES,
   MAX_EXPERT_R_INPUTS_PER_RUN,
+  MAX_EXPERT_R_ARTIFACT_INPUTS_PER_RUN,
+  MAX_EXPERT_R_STAGED_INPUTS,
   MAX_EXPERT_R_PRIVATE_INPUTS,
   MAX_EXPERT_R_PRIVATE_INPUT_STORAGE_BYTES,
   validateExpertRParams,

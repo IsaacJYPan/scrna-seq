@@ -244,7 +244,28 @@ function createCapabilityStore({
     return ids.map((id) => rowToExpertRPrivateInput(byId.get(id), { includeStorage }));
   }
 
+  // A stored output of an earlier run in the project, in the shape the
+  // sandbox stages private inputs (input/files, read-only, checksum-verified).
+  async function resolveExpertRArtifactInput(artifactId, projectId) {
+    const { rows } = await query(
+      `SELECT id, project_id, storage_uri, checksum_sha256, size_bytes FROM job_artifacts
+        WHERE id = $1 AND project_id = $2 AND status = 'available' AND storage_kind = 'local_internal'`,
+      [String(artifactId), String(projectId)]
+    );
+    const row = rows[0];
+    if (!row || !row.storage_uri) throw codedError('EXPERT_R_INPUT_NOT_FOUND', 'A selected run output is no longer available.');
+    const originalFilename = sanitizeExpertRInputFilename(String(row.storage_uri).split('/').pop());
+    const sizeBytes = Number(row.size_bytes);
+    if (!Number.isSafeInteger(sizeBytes) || sizeBytes < 0 || sizeBytes > maxExpertRInputBytesForFilename(originalFilename)
+        || !/^[0-9a-f]{64}$/.test(String(row.checksum_sha256 || ''))) {
+      throw codedError('INVALID_EXPERT_R_INPUT', 'That run output is too large or has no recorded checksum.');
+    }
+    return { id: row.id, projectId: row.project_id, originalFilename, sizeBytes,
+      checksumSha256: row.checksum_sha256, internalStorageKey: row.storage_uri };
+  }
+
   return {
+    resolveExpertRArtifactInput,
     hasPipelineRegistryPublishCapability, hasExpertRExecuteCapability, getPipelineRegistryCapabilities, getExpertRCapabilities, setPipelineRegistryPublisherByEmail, setExpertRExecutorByEmail, createExpertRPrivateInput, listExpertRPrivateInputs, resolveExpertRPrivateInputs,
   };
 }

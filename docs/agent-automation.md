@@ -99,6 +99,21 @@ is `public` or `demo`. While it is on:
 Turning the setting off restores the review gates. Approvals made
 automatically stay recorded until someone revokes them.
 
+### Reading full results
+
+These apply in every mode:
+
+- A sandbox run can take up to 10 stored outputs of earlier runs in the
+  project as `inputArtifacts`. These are the `artifactId` values from
+  `inspect_run`: full method tables (JSON), `.rds` results, or other
+  checkpoints. They are copied read-only into `input/files`, and R reads one
+  with `input_path("<artifactId>")`. The worker checks each file's checksum
+  before staging it. Slurm targets copy them to the cluster, like the
+  checkpoint.
+- `read_sandbox_file` reads text files up to 20 MiB in pages of 256 KiB of
+  whole lines. To get the next page, pass the returned `nextOffset` as
+  `offset`.
+
 ## Approved workflow execution (phase 2)
 
 **Releases.** The only operations an agent can run are listed in

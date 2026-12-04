@@ -28,7 +28,7 @@ const {
   EXPERT_R_RESOURCE_POLICY_VERSION,
   MAX_EXPERT_R_INPUT_BYTES,
   maxExpertRInputBytesForFilename,
-  MAX_EXPERT_R_INPUTS_PER_RUN,
+  MAX_EXPERT_R_STAGED_INPUTS,
   sanitizeExpertRInputFilename,
 } = require('./expertR');
 
@@ -717,12 +717,14 @@ function createExpertSandboxBroker(env = process.env) {
       }
       const privateInputs = body.privateInputs === undefined ? [] : body.privateInputs;
       const privateInputIds = new Set();
-      if (!Array.isArray(privateInputs) || privateInputs.length > MAX_EXPERT_R_INPUTS_PER_RUN
+      if (!Array.isArray(privateInputs) || privateInputs.length > MAX_EXPERT_R_STAGED_INPUTS
           || privateInputs.some((input) => {
             if (!input || typeof input !== 'object' || Array.isArray(input)
-                || !/^eri_[0-9a-f]{24}$/.test(String(input.id || ''))
+                || !/^(eri|art)_[0-9a-f]{24}$/.test(String(input.id || ''))
                 || privateInputIds.has(input.id)
-                || !storage.isProjectStorageKey(input.internalStorageKey, { projectId: body.projectId, kind: 'artifacts' })
+                || !(storage.isProjectStorageKey(input.internalStorageKey, { projectId: body.projectId, kind: 'artifacts' })
+                  || (input.id.startsWith('art_')
+                    && storage.isProjectStorageKey(input.internalStorageKey, { projectId: body.projectId, kind: 'checkpoints' })))
                 || !/^[0-9a-f]{64}$/.test(String(input.checksumSha256 || ''))
                 || !Number.isSafeInteger(input.sizeBytes) || input.sizeBytes < 0
                 || input.sizeBytes > MAX_EXPERT_R_INPUT_BYTES) return true;

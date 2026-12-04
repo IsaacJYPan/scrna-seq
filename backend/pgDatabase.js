@@ -952,6 +952,7 @@ const {
   createExpertRPrivateInput,
   listExpertRPrivateInputs,
   resolveExpertRPrivateInputs,
+  resolveExpertRArtifactInput,
 } = createCapabilityStore({
   connect, query, codedError, storage, requireProjectRole, toCanonicalTs,
   PROJECT_JOB_WRITE_ROLES, PIPELINE_REGISTRY_PUBLISH_CAPABILITY, EXPERT_R_EXECUTE_CAPABILITY,
@@ -1940,6 +1941,7 @@ async function createProjectJobInternal(userId, projectId, input = {}, retryOfJo
       throw codedError('FORBIDDEN', 'Expert R access is not approved for this account.');
     }
     await resolveExpertRPrivateInputs(owner, pid, storedParameters.inputIds);
+    for (const id of storedParameters.artifactInputs || []) await resolveExpertRArtifactInput(id, pid);
   }
   // These handlers read or mutate a process-local R object. Project membership
   // permits durable metadata access, but never lets a collaborator use another
@@ -2777,7 +2779,7 @@ const {
   requireWorkerId, requireClaimToken, validateJobTransition, normalizeJobError, normalizeJobLogEntry,
   normalizeArtifactSizeBytes, normalizeChecksumSha256, rowToJob,
   getDatasetRow, getProjectAnalysisObjectRow, getAnalysisObjectForUser, getPrivateAnalysisObjectForUser,
-  resolveCheckpointArtifact, resolveExpertRPrivateInputs,
+  resolveCheckpointArtifact, resolveExpertRPrivateInputs, resolveExpertRArtifactInput,
   validateMultiSampleSeuratParams, assertSupportedMultiSampleDatasets, validateConditionComparisonParams,
   ALLOWED_JOB_TYPES, RETRYABLE_DURABLE_JOB_TYPES, PROJECT_JOB_WRITE_ROLES, EXPERT_R_EXECUTE_CAPABILITY,
   WORKER_CLAIM_GATE_LOCK, RECOVERY_ONLY_PENDING_CODES, COMMITTED_OUTPUT_RECOVERY_PENDING,
@@ -3233,6 +3235,7 @@ module.exports = {
   createExpertRPrivateInput,
   listExpertRPrivateInputs,
   resolveExpertRPrivateInputs,
+  resolveExpertRArtifactInput,
   // owner-scoped provenance / cache / figures
   saveProvenance,
   getProvenance,

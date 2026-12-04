@@ -1471,7 +1471,7 @@
     },
     {
       "key": "pseudobulk-de",
-      "version": "1.0.0",
+      "version": "1.1.0",
       "title": "Pseudobulk differential expression per cell type (edgeR)",
       "summary": "Sums counts per sample within each cell type and tests a test condition against a reference with edgeR quasi-likelihood, optionally paired by donor.",
       "category": "differential",
@@ -1497,7 +1497,7 @@
       "deviations": [
         "Counts are summed with a sparse indicator matrix instead of scuttle::aggregateAcrossCells; the edgeR steps match pseudoBulkDGE.",
         "Only two conditions are compared per run; run again for other contrasts.",
-        "The table output keeps the top rows per cell type; the full result is in the full-results RDS."
+        "top-genes keeps the top rows per cell type by FDR; full-results lists every tested gene, with donors_up, donors_down and donors_paired (per-donor direction of the log2 CPM change) when the design is paired. sample-expression gives each sample's log2 CPM (edgeR::cpm, prior count 2) for the top genes."
       ],
       "parameters": [
         {
@@ -1605,8 +1605,12 @@
           "label": "Top genes per cell type"
         },
         "full-results": {
-          "type": "rds",
-          "label": "Full results (data frame)"
+          "type": "table",
+          "label": "All tested genes per cell type"
+        },
+        "sample-expression": {
+          "type": "table",
+          "label": "Per-sample log2 CPM of the top genes"
         },
         "volcano": {
           "type": "figure",

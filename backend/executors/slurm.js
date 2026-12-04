@@ -348,7 +348,11 @@ function createSlurmExecutor({ db, env = process.env, transport: injected } = {}
   async function runExpertR({ jobId, script, checkpointStorageKey, checkpointChecksumSha256, checkpointSizeBytes,
     privateInputs = [], outputStorageKey, resources, provider, heartbeat, log, isCanceled }) {
     if (!config.sandboxConfigured) throw codedError('SLURM_UNAVAILABLE', 'The cluster sandbox is not configured for this installation.');
-    if (privateInputs.length) throw codedError('SLURM_UNAVAILABLE', 'Private input files are not staged to the cluster.');
+    // Stored outputs of earlier runs (art_ ids) are copied up like the
+    // checkpoint; uploaded private files (eri_) stay on the server.
+    if (privateInputs.some((input) => !/^art_[0-9a-f]{24}$/.test(String(input?.id || '')))) {
+      throw codedError('SLURM_UNAVAILABLE', 'Private input files are not staged to the cluster.');
+    }
     const { validateExpertRParams, EXPERT_R_PROFILE, SLURM_SANDBOX_POLICY_VERSION } = require('../expertR');
     const { collectOutputs, MAX_OUTPUT_BYTES, MAX_ARCHIVE_BYTES } = require('../expertSandboxBroker');
     const { scriptSha256 } = validateExpertRParams({ profileId: EXPERT_R_PROFILE.id, script, inputIds: [] });
@@ -366,6 +370,15 @@ function createSlurmExecutor({ db, env = process.env, transport: injected } = {}
       // Files from the sandbox's remote folders are copied on the cluster from
       // their verified real paths; the script reads them with input_path().
       const manifest = [];
+      for (const input of privateInputs) {
+        const opened = await provider.openVerifiedRead(input.internalStorageKey,
+          { sizeBytes: input.sizeBytes, checksumSha256: input.checksumSha256 });
+        await opened.handle.close();
+        const filename = `${input.id}${path.extname(input.originalFilename).toLowerCase()}`;
+        await transport.put(provider.resolveKey(input.internalStorageKey), `${work}/input/files/${filename}`);
+        manifest.push({ id: input.id, name: input.originalFilename, filename,
+          sizeBytes: input.sizeBytes, checksumSha256: input.checksumSha256 });
+      }
       if (remote.inputs.length > 0) {
         const { createRemoteFileBrowser } = require('../agentSandbox/remoteFiles');
         const browser = createRemoteFileBrowser({ transport });
@@ -420,7 +433,8 @@ function createSlurmExecutor({ db, env = process.env, transport: injected } = {}
         ok: true, saved: true, checksumSha256: stored.checksumSha256, sizeBytes: stored.sizeBytes,
         nFiles: outputs.files.length, outputBytes: outputs.totalBytes,
         files: outputs.files.map((file) => ({ name: file.relative, sizeBytes: file.sizeBytes, checksumSha256: file.checksumSha256 })),
-        scriptSha256, profileId: EXPERT_R_PROFILE.id, checkpointChecksumSha256, privateInputs: [],
+        scriptSha256, profileId: EXPERT_R_PROFILE.id, checkpointChecksumSha256,
+        privateInputs: privateInputs.map((input) => ({ id: input.id, sizeBytes: input.sizeBytes, checksumSha256: input.checksumSha256 })),
         sandboxImageDigest: config.sandboxImageDigest, resourcePolicyVersion: SLURM_SANDBOX_POLICY_VERSION,
         ...(consoleTail ? { consoleTail } : {}),
       };
