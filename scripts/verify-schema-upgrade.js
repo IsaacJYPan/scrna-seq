@@ -14,7 +14,7 @@ const { Client } = require('pg');
 
 const ROOT = path.resolve(__dirname, '..');
 // The last release before the migration ledger; override with an argument.
-const FROM_REF = process.argv[2] || '8175ff51';
+const FROM_REF = process.argv[2] || 'd215c551';
 
 function urlFor(base, database) {
   const url = new URL(base);
