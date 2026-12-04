@@ -182,6 +182,25 @@ describe('workflow compatibility and executor admission', () => {
     const capabilities = { schemaVersions: [2], operationKinds: ['r'], environmentProfiles: [environment.profileId], environmentDigests: [environment.digest], artifactTypes: ['object', 'design', 'table'], artifactFormats: ['org.seurat.object', 'org.cairn.experimental-design', 'org.cairn.table'], collections: true, helperFiles: true, rootInputs: true };
     expect(assessRecipeExecutability(recipe, capabilities).executable).toBe(true);
     expect(assessRecipeExecutability(recipe, { ...capabilities, environmentDigests: [] }).missing).toContainEqual(expect.objectContaining({ capability: `environment-digest:${environment.digest}` }));
-    expect(() => parseLegacyExecutableWorkflowPackage(recipe, capabilities)).toThrow(/schema 2/);
+    // The installed worker cannot use collections or new formats, whatever the caller offers.
+    expect(() => parseLegacyExecutableWorkflowPackage(recipe, capabilities)).toThrow(/collection/);
+  });
+  it('lowers a plain R-only v2 recipe to the worker shape and round-trips v1 packages', () => {
+    const recipe = fixture('standard-seurat').recipe;
+    const profileId = recipe.environments.legacy.profileId;
+    const lowered = parseLegacyExecutableWorkflowPackage(serializeWorkflow(recipe), { environmentProfiles: [profileId] });
+    expect(lowered).toMatchObject({ schemaVersion: 1, runtime: { language: 'r', profileId } });
+    expect(lowered.steps[0].inputs.analysis).toEqual({ from: 'input.analysis', type: 'rds' });
+    expect(lowered.steps[0].parameters[0]).toMatchObject({ key: 'min-features', type: 'integer', default: 20 });
+    expect(lowered).toEqual(parseWorkflowPackage(serializeWorkflow(lowered)));
+    expect(adaptWorkflowV1(lowered).steps.map(step => step.bindings)).toEqual(recipe.steps.map(step => step.bindings));
+    expect(() => parseLegacyExecutableWorkflowPackage(recipe, { environmentProfiles: [] })).toThrow(/unavailable/);
+  });
+  it('refuses to lower v2 parameters the worker cannot supply', () => {
+    const recipe = clone(fixture('standard-seurat').recipe);
+    recipe.steps[0].parameters.genes = { label: 'Genes', type: 'multiselect', default: [], empty: 'all' };
+    let rejection;
+    try { parseLegacyExecutableWorkflowPackage(recipe, { environmentProfiles: [recipe.environments.legacy.profileId] }); } catch (error) { rejection = error; }
+    expect(rejection).toMatchObject({ code: 'WORKFLOW_EXECUTOR_UNAVAILABLE', details: { missing: [expect.objectContaining({ capability: 'parameter:multiselect', stepId: 'qc' })] } });
   });
 });

@@ -1,6 +1,7 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { readFile } from 'node:fs/promises';
 import { digest } from './workflowRuntime';
+import { adaptWorkflowV1 } from '../shared/recipePackage.mjs';
 
 const db = require('./pgDatabase');
 const configured = Boolean(process.env.DATABASE_URL);
@@ -46,7 +47,6 @@ describe.skipIf(!configured)('recipe HTTP admission with PostgreSQL', () => {
     expect(response.data).toMatchObject({ code: 'WORKFLOW_EXECUTOR_UNAVAILABLE', details: { schemaVersion: 2 } });
     expect(response.data.error).toContain('recipe is valid');
     expect(response.data.details.missing).toEqual(expect.arrayContaining([
-      expect.objectContaining({ capability: 'schema:2' }),
       expect.objectContaining({ capability: 'operation:tool', stepId: 'preview-image' }),
       expect.objectContaining({ capability: 'operation:human', stepId: 'mark-region' }),
     ]));
@@ -76,14 +76,14 @@ describe.skipIf(!configured)('recipe HTTP admission with PostgreSQL', () => {
     expect(response.data.code).not.toBe('WORKFLOW_EXECUTOR_UNAVAILABLE');
     expect(response.data.details).toBeUndefined();
   });
-  it('opens the original version-1 package against an exact saved checkpoint', async () => {
+  it.each([['the original version-1 package', () => legacy], ['a plain R-only version-2 recipe', () => adaptWorkflowV1(legacy)]])('opens %s against an exact saved checkpoint', async (_name, source) => {
     const object = await db.createProjectAnalysisObject(user.id, project.id, { objectType: 'seurat', displayName: 'Saved input' });
     const seed = await db.createProjectJob(user.id, project.id, { jobType: 'generic', analysisObjectId: object.id });
     await db.query("UPDATE jobs SET status='completed' WHERE id=$1", [seed.id]);
     const artifactId = db.genId('art');
     const bytes = Buffer.from('opaque checkpoint placeholder; admission does not deserialize it');
     await db.query("INSERT INTO job_artifacts (id,project_id,job_id,created_by_user_id,artifact_type,result_analysis_object_id,storage_kind,storage_uri,checksum_sha256,size_bytes,status) VALUES ($1,$2,$3,$4,'checkpoint',$5,'local_internal',$6,$7,$8,'available')", [artifactId, project.id, seed.id, user.id, object.id, 'projects/' + project.id + '/checkpoints/' + seed.id + '/input.rds', digest(bytes), bytes.length]);
-    const response = await open(legacy, object.id);
+    const response = await open(source(), object.id);
     expect(response.status).toBe(200);
     expect(response.data.package).toEqual(legacy);
     expect(response.data.state.root).toMatchObject({ id: artifactId, sha256: digest(bytes), type: 'rds' });

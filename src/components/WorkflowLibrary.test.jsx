@@ -6,6 +6,7 @@ import { serializeWorkflow } from '../../shared/workflowPackage.mjs';
 import { workflowRequest } from '../pipelines/workflowApi';
 import { downloadPipeline } from '../pipelines/pipelineFiles';
 import tissueExample from '../../examples/analysis-model/tissue-image-inspection.json';
+import { adaptWorkflowV1 } from '../../shared/recipePackage.mjs';
 
 vi.mock('../pipelines/workflowApi', () => ({ workflowRequest: vi.fn() }));
 vi.mock('../pipelines/pipelineFiles', async importOriginal => ({ ...(await importOriginal()), downloadPipeline: vi.fn() }));
@@ -56,7 +57,7 @@ it('reviews, installs, reopens and exports a valid v2 recipe without dispatching
   const view = render(<WorkflowLibrary {...props} runtimeProfileId="test-profile" />);
   fireEvent.change(screen.getByLabelText('Workflow package file'), { target: { files: [new File([serializeWorkflow(recipe)], 'tissue.pipeline.json')] } });
   expect(await screen.findByText('Valid recipe · execution unavailable')).toBeInTheDocument();
-  expect(screen.getByText('No installed executor supports workflow schema 2.')).toBeInTheDocument();
+  expect(screen.getByText('No tool operation executor is installed.')).toBeInTheDocument();
   expect(screen.getByText('No human operation executor is installed.')).toBeInTheDocument();
   expect(screen.getByText('Inputs: image')).toBeInTheDocument();
   expect(screen.getByText('Operations: Inspect tissue preview (tool), Record inspected region (human)')).toBeInTheDocument();
@@ -69,6 +70,20 @@ it('reviews, installs, reopens and exports a valid v2 recipe without dispatching
   render(<WorkflowLibrary {...props} />);
   expect(screen.getByRole('button', { name: 'Open Tissue inspection' })).toBeDisabled();
   expect(workflowRequest).not.toHaveBeenCalled();
+});
+
+it('opens a plain R-only v2 recipe that the installed executor can run', async () => {
+  const recipe = adaptWorkflowV1(workflow);
+  localStorage.setItem(storageKey, JSON.stringify([serializeWorkflow(recipe)]));
+  workflowRequest.mockResolvedValueOnce({ id: 'wf_v2' });
+  const view = render(<WorkflowLibrary {...props} runtimeProfileId="test-profile" />);
+  expect(screen.queryByText('Valid recipe · execution unavailable')).not.toBeInTheDocument();
+  fireEvent.click(screen.getByRole('button', { name: 'Open Summary' }));
+  await waitFor(() => expect(props.onOpen).toHaveBeenCalledWith({ id: 'wf_v2' }));
+  expect(JSON.parse(workflowRequest.mock.calls[0][3].source)).toMatchObject({ schemaVersion: 2 });
+  view.rerender(<WorkflowLibrary {...props} runtimeProfileId="other-profile" />);
+  expect(screen.getByRole('button', { name: 'Open Summary' })).toBeDisabled();
+  expect(screen.getByText('Valid recipe · execution unavailable')).toBeInTheDocument();
 });
 
 it('keeps published recipe contents immutable during a conflicting import', async () => {

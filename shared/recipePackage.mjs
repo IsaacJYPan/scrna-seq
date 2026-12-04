@@ -286,11 +286,79 @@ export function inspectRecipePackage(source, capabilities = {}) {
   return { package: original, recipe, sourceSchemaVersion: input.schemaVersion, execution: assessValidatedRecipe(recipe, input.schemaVersion, capabilities) };
 }
 
+const legacyParameterTypes = Object.freeze(['integer', 'number', 'boolean', 'choice', 'text']);
+const legacyTypeOf = Object.fromEntries(Object.entries(legacyTypes).map(([legacy, type]) => [type, legacy]));
+
+// The installed worker runs the v1 shape. A v2 recipe whose steps are all
+// isolated R scripts over single legacy artifacts says nothing v1 cannot, so it
+// is lowered rather than refused. Anything richer stays unavailable.
+function legacyLoweringProblems(recipe) {
+  const problems = [];
+  const note = (capability, message, stepId) => problems.push({ capability, message, ...(stepId ? { stepId } : {}) });
+  const profiles = new Set(recipe.steps.filter(step => step.operation.kind === 'r').map(step => recipe.environments[step.environment].profileId));
+  if (profiles.size > 1) note('single-environment', 'The installed executor runs every step in one environment.');
+  for (const step of recipe.steps) {
+    for (const [key, parameter] of Object.entries(step.parameters)) {
+      if (!legacyParameterTypes.includes(parameter.type)) note(`parameter:${parameter.type}`, `Parameter ${key} uses ${parameter.type}, which the installed executor cannot supply.`, step.id);
+    }
+    for (const [port, spec] of Object.entries({ ...step.inputs, ...step.outputs })) {
+      const legacy = legacyTypeOf[spec.type];
+      if (legacy && spec.format && spec.format.id !== legacyFormats[legacy]) note(`format:${spec.format.id}`, `Port ${port} declares ${spec.format.id}, not the ${spec.type} format the executor writes.`, step.id);
+    }
+    for (const [port, spec] of Object.entries(step.inputs)) {
+      if (spec.type === 'figure') note('figure-input', `Input ${port} reads a figure; figures are display outputs.`, step.id);
+      if (!own(step.bindings, port)) note('optional-input', `Input ${port} is unbound; the executor needs every input bound.`, step.id);
+    }
+  }
+  return problems;
+}
+
+function lowerRecipeToV1(recipe) {
+  const runnable = recipe.steps.find(step => step.operation.kind === 'r');
+  const parameterOrder = ['type', 'label', 'default', 'min', 'max', 'options', 'maxLength'];
+  return validateWorkflowPackage({
+    format: recipe.format, schemaVersion: 1, id: recipe.id, name: recipe.name, version: recipe.version, description: recipe.description,
+    runtime: { language: 'r', profileId: recipe.environments[runnable.environment].profileId },
+    files: recipe.files,
+    steps: recipe.steps.map(step => ({
+      id: step.id, label: step.label, entry: step.operation.entry,
+      inputs: Object.fromEntries(Object.entries(step.inputs).map(([port, spec]) => {
+        const binding = step.bindings[port];
+        return [port, { from: binding.kind === 'input' ? `input.${binding.port}` : `${binding.step}.${binding.port}`, type: legacyTypeOf[spec.type] }];
+      })),
+      parameters: Object.entries(step.parameters).map(([key, spec]) => ({
+        key, ...Object.fromEntries(parameterOrder.filter(field => own(spec, field)).map(field => [field, spec[field]])),
+      })),
+      outputs: Object.fromEntries(Object.entries(step.outputs).map(([port, spec]) => {
+        const semantics = spec.format?.metadata?.['org.cairn.result:semantics'];
+        return [port, { type: legacyTypeOf[spec.type], label: spec.label || step.ui?.label || port, ...(semantics ? { semantics } : {}) }];
+      })),
+    })),
+    tabs: recipe.tabs ?? recipe.steps.map(step => ({ id: step.id, label: step.label, step: step.id })),
+  });
+}
+
+// What the installed worker can run, whatever the caller offers: v1 packages,
+// and v2 recipes that lower to them.
+export function inspectForInstalledExecutor(source, capabilities = {}) {
+  const input = typeof source === 'string' ? parseWorkflowJSON(source) : source;
+  if (input?.schemaVersion === 1) return inspectRecipePackage(input, { ...capabilities, schemaVersions: [1] });
+  const inspection = inspectRecipePackage(input, {
+    schemaVersions: [1, RECIPE_SCHEMA_VERSION], operationKinds: ['r'],
+    environmentProfiles: capabilities.environmentProfiles ?? [], environmentDigests: capabilities.environmentDigests ?? [],
+    artifactTypes: Object.values(legacyTypes), artifactFormats: Object.values(legacyFormats),
+  });
+  const missing = [...inspection.execution.missing, ...legacyLoweringProblems(inspection.recipe)];
+  return { ...inspection, execution: { valid: true, executable: missing.length === 0, missing } };
+}
+
 export function parseLegacyExecutableWorkflowPackage(source, capabilities = {}) {
   const input = typeof source === 'string' ? parseWorkflowJSON(source) : source;
-  const assessment = inspectRecipePackage(input, { ...capabilities, schemaVersions: [1] });
-  if (input.schemaVersion !== 1) {
-    const problems = assessment.execution.missing;
+  const inspection = inspectForInstalledExecutor(input, capabilities);
+  // Keep the original v1 shape: its worker consumes string bindings and scalar parameter arrays.
+  if (input.schemaVersion === 1) return validateWorkflowPackage(input);
+  const problems = inspection.execution.missing;
+  if (problems.length) {
     const message = problems.map(problem => `${problem.stepId ? `${problem.stepId}: ` : ''}${problem.message}`).join(' ');
     const error = new Error(`This recipe is valid but cannot run with the installed workflow executor. ${message}`);
     error.code = 'WORKFLOW_EXECUTOR_UNAVAILABLE';
@@ -298,8 +366,7 @@ export function parseLegacyExecutableWorkflowPackage(source, capabilities = {}) 
     error.details = { schemaVersion: input.schemaVersion, missing: problems };
     throw error;
   }
-  // Keep the original v1 shape: its worker consumes string bindings and scalar parameter arrays.
-  return validateWorkflowPackage(input);
+  return lowerRecipeToV1(inspection.recipe);
 }
 
 // Validation describes a method. An installed executor separately declares what it can execute.

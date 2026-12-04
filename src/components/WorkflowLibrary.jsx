@@ -1,11 +1,11 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { serializeWorkflow, WORKFLOW_LIMITS } from '../../shared/workflowPackage.mjs';
-import { inspectRecipePackage } from '../../shared/recipePackage.mjs';
+import { inspectForInstalledExecutor, inspectRecipePackage } from '../../shared/recipePackage.mjs';
 import { readPipelineFile, downloadPipeline } from '../pipelines/pipelineFiles';
 import { workflowRequest } from '../pipelines/workflowApi';
 
 function ExecutionDiagnostics({ inspection }) {
-  if (inspection.sourceSchemaVersion === 1) return null;
+  if (inspection.sourceSchemaVersion === 1 || inspection.execution.executable) return null;
   return <div className="mt-3 rounded-lg border border-border bg-surface p-3 text-sm" role="status">
     <p className="font-medium">Valid recipe · execution unavailable</p>
     <p className="mt-1 text-textMuted">You can review, install, and share this version. Its required execution capabilities are unavailable.</p>
@@ -30,13 +30,13 @@ export default function WorkflowLibrary({ userEmail, projectId, selectedObject, 
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
   const opening = useRef(null);
-  const capabilities = useMemo(() => ({ schemaVersions: [1], environmentProfiles: runtimeProfileId ? [runtimeProfileId] : [] }), [runtimeProfileId]);
-  const pendingInspection = useMemo(() => pending ? inspectRecipePackage(pending, capabilities) : null, [pending, capabilities]);
-  const inspections = useMemo(() => library.map(workflow => inspectRecipePackage(workflow, capabilities)), [library, capabilities]);
+  const capabilities = useMemo(() => ({ environmentProfiles: runtimeProfileId ? [runtimeProfileId] : [] }), [runtimeProfileId]);
+  const pendingInspection = useMemo(() => pending ? inspectForInstalledExecutor(pending, capabilities) : null, [pending, capabilities]);
+  const inspections = useMemo(() => library.map(workflow => inspectForInstalledExecutor(workflow, capabilities)), [library, capabilities]);
   useEffect(() => () => opening.current?.abort(), [projectId, selectedObject?.id]);
   const save = values => { localStorage.setItem(key, JSON.stringify(values.map(serializeWorkflow))); setLibrary(values); };
-  const open = async workflow => {
-    if (workflow.schemaVersion !== 1) { setError('This recipe requires an execution capability that is unavailable.'); return; }
+  const open = async (workflow, executable) => {
+    if (!executable) { setError('This recipe requires an execution capability that is unavailable.'); return; }
     opening.current?.abort();
     const controller = new AbortController();
     opening.current = controller;
@@ -56,7 +56,7 @@ export default function WorkflowLibrary({ userEmail, projectId, selectedObject, 
           if (!file) return;
           try {
             if (file.size > WORKFLOW_LIMITS.bytes) throw new Error('Workflow package exceeds 512 KiB.');
-            setPending(inspectRecipePackage(await readPipelineFile(file), capabilities).package);
+            setPending(inspectRecipePackage(await readPipelineFile(file)).package);
           } catch (error) { setError(error.message); }
         }} />
       </label>
@@ -85,12 +85,14 @@ export default function WorkflowLibrary({ userEmail, projectId, selectedObject, 
     </div>}
     {inspections.map(inspection => {
       const workflow = inspection.package;
+      // v1 packages keep their existing path; the server still checks the environment.
+      const runnable = workflow.schemaVersion === 1 || inspection.execution.executable;
       return <div key={`${workflow.id}@${workflow.version}`} className="mt-4 flex flex-wrap items-center justify-between gap-3 border-t border-border pt-4">
       <div className="min-w-0 flex-1"><p className="font-medium">{workflow.name} <span className="text-sm text-textMuted">{workflow.version}</span></p><p className="text-sm text-textMuted">{workflow.tabs?.length || 0} tabs · {workflow.steps.length} steps · format v{workflow.schemaVersion}</p>
         <ExecutionDiagnostics inspection={inspection} />
       </div>
       <div className="flex gap-2">
-        <button className="btn btn-primary text-sm" disabled={workflow.schemaVersion !== 1 || busy || !enabled || !selectedObject || unsavedLiveChanges} onClick={() => open(workflow)}>Open {workflow.name}</button>
+        <button className="btn btn-primary text-sm" disabled={!runnable || busy || !enabled || !selectedObject || unsavedLiveChanges} onClick={() => open(workflow, runnable)}>Open {workflow.name}</button>
         <button className="btn btn-secondary text-sm" onClick={() => downloadPipeline(workflow, `${workflow.id}-${workflow.version}.pipeline.json`)}>Export</button>
         <button className="btn btn-secondary text-sm" onClick={() => { try { save(library.filter(item => item.id !== workflow.id || item.version !== workflow.version)); } catch (error) { setError(error.message); } }}>Remove</button>
       </div>

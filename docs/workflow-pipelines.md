@@ -43,9 +43,16 @@ results retain the current behavior.
 typed ports, R/human/tool operations, helper files and environment references.
 Import validates the graph and shows its execution requirements. You can review,
 install and export a valid version-2 recipe, preserving its exact source and
-metadata. **Open** remains disabled because the current executor supports
-version 1. Importing a valid contract does not install its runtime or tool
-adapters. Unknown versions, cycles and inconsistent bindings are rejected.
+metadata. A version-2 recipe whose steps are all isolated R scripts in one
+environment, read only the saved analysis, use the five version-1 parameter
+types (integer, number, boolean, choice, text) and pass single objects, tables,
+metrics, coordinates or figures in their standard formats opens and runs like a
+version-1 package: the server translates it to the version-1 shape the R worker
+reads. Anything richer (human or tool steps, collections, helper files, other
+root inputs or formats, pinned environment digests) stays installable but
+**Open** is disabled, and the card lists what is missing. Importing a valid
+contract does not install its runtime or tool adapters. Unknown versions,
+cycles and inconsistent bindings are rejected.
 
 The [six analysis examples](../examples/analysis-model) include standard Seurat,
 an explicit zero filter, condition pseudobulk, an LR subset, tissue inspection,
@@ -53,7 +60,8 @@ and an exploratory R command promoted to a declared step. Each JSON file
 contains a `recipe` plus illustrative artifact and execution records; import
 the `recipe` object as a package. Their data/environment references are
 placeholders, and these examples do not certify production scientific methods.
-The existing packer and execution instructions below apply to version 1.
+The existing packer and execution instructions below apply to version 1 and to
+version-2 recipes that translate to it.
 
 ## Dependencies and reruns
 
