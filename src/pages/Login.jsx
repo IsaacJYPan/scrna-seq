@@ -248,7 +248,7 @@ export default function Login({ onLogin, notice = '', theme = 'light', setTheme,
               </div>
               {mode === 'signup' && (
                 <p className={`mt-2 ml-0.5 text-xs ${password && !passwordMeetsLength ? 'text-danger' : 'text-textMuted'}`}>
-                  Use at least {passwordPolicy.minLength} characters. Long passphrases are supported; no symbol or capitalization rule is imposed.
+                  Use at least {passwordPolicy.minLength} characters, without your name or email username. A long passphrase works well.
                 </p>
               )}
             </div>

@@ -81,7 +81,7 @@ export default function AccountSecurity({ user, onPasswordChanged, onSessionInva
             <div>
               <h3 className="font-semibold text-text">Change password</h3>
               <p className="mt-1 text-sm leading-5 text-textMuted">
-                Use at least {passwordPolicy.minLength} characters. A long, unique passphrase works well; symbols and capitalization are optional.
+                Use at least {passwordPolicy.minLength} characters, without your name or email username. A long, unique passphrase works well.
               </p>
             </div>
           </div>

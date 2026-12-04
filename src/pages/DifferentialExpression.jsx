@@ -407,34 +407,6 @@ export default function DifferentialExpression({
               />
             </label>
 
-            <label className="block">
-              <span className="mb-1.5 block text-xs font-medium text-textMuted">Max cells / ident</span>
-              <input
-                type="number"
-                min="1"
-                max="100000"
-                step="1"
-                value={params.maxCellsPerIdent}
-                onChange={event => setParam('maxCellsPerIdent', event.target.value)}
-                placeholder="No cap"
-                className="w-full rounded border border-border bg-surface p-2.5 text-sm text-text placeholder:text-slate-500 focus:border-primary focus:outline-none"
-              />
-            </label>
-
-            <label className="block">
-              <span className="mb-1.5 block text-xs font-medium text-textMuted">Random seed</span>
-              <input
-                type="number"
-                min="0"
-                max="2147483647"
-                step="1"
-                value={params.randomSeed}
-                onChange={event => setParam('randomSeed', event.target.value)}
-                placeholder="None"
-                className="w-full rounded border border-border bg-surface p-2.5 text-sm text-text placeholder:text-slate-500 focus:border-primary focus:outline-none"
-              />
-            </label>
-
             <label className="flex items-center gap-3 rounded border border-border bg-black/10 p-3">
               <input
                 type="checkbox"
@@ -447,6 +419,39 @@ export default function DifferentialExpression({
                 <span className="block text-xs text-textMuted">Report genes expressed more strongly in each group.</span>
               </span>
             </label>
+
+            <details className="md:col-span-2 xl:col-span-4">
+              <summary className="cursor-pointer text-xs font-medium text-textMuted hover:text-text">Advanced</summary>
+              <div className="mt-3 grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-4">
+                <label className="block">
+                  <span className="mb-1.5 block text-xs font-medium text-textMuted">Max cells / ident</span>
+                  <input
+                    type="number"
+                    min="1"
+                    max="100000"
+                    step="1"
+                    value={params.maxCellsPerIdent}
+                    onChange={event => setParam('maxCellsPerIdent', event.target.value)}
+                    placeholder="No cap"
+                    className="w-full rounded border border-border bg-surface p-2.5 text-sm text-text placeholder:text-slate-500 focus:border-primary focus:outline-none"
+                  />
+                </label>
+
+                <label className="block">
+                  <span className="mb-1.5 block text-xs font-medium text-textMuted">Random seed</span>
+                  <input
+                    type="number"
+                    min="0"
+                    max="2147483647"
+                    step="1"
+                    value={params.randomSeed}
+                    onChange={event => setParam('randomSeed', event.target.value)}
+                    placeholder="None"
+                    className="w-full rounded border border-border bg-surface p-2.5 text-sm text-text placeholder:text-slate-500 focus:border-primary focus:outline-none"
+                  />
+                </label>
+              </div>
+            </details>
           </div>
         </section>
 
