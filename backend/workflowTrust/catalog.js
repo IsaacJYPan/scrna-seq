@@ -229,7 +229,7 @@ const DEFINITIONS = [
     // analysis core as the single-cell pipeline, loaded with Load10X_Spatial.
     key: 'spatial-seurat',
     version: '1',
-    title: 'Seurat spatial QC, normalization and clustering (10x Visium)',
+    title: 'Seurat spatial QC, normalization and clustering (10x Visium, Visium HD)',
     jobType: 'spatial.seurat.v1',
     handlerFiles: [
       'backend/spatialPipeline.js',
