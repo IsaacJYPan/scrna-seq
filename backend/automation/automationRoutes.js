@@ -325,13 +325,20 @@ function automationRoutes({
       return {
         schema: 'cairn.automation.verified-code.v1',
         guidance: listed.guidance,
-        entries: (listed.entries || []).map(({ parameters, deviations, upstream, inputs, outputs, methodOutputs, modalities, ...entry }) => ({
+        entries: (listed.entries || []).map((full) => {
+          const { parameters, outputs, methodOutputs } = full;
+          const entry = { ...full };
+          for (const key of ['parameters', 'deviations', 'upstream', 'inputs', 'outputs', 'methodOutputs', 'modalities']) delete entry[key];
+          return {
           ...entry,
           parameterKeys: Array.isArray(parameters) ? parameters.map((p) => p.key || p.name).filter(Boolean) : undefined,
           outputs: Array.isArray(methodOutputs) ? methodOutputs.map((o) => o.name)
             : Array.isArray(outputs) ? outputs.map((o) => o?.name).filter(Boolean) : undefined,
+          };
+        }),
+        workflows: (listed.workflows || []).map(({ steps, ...workflow }) => ({
+          ...workflow, steps: Array.isArray(steps) ? steps.length : undefined,
         })),
-        workflows: (listed.workflows || []).map(({ steps, ...workflow }) => ({ ...workflow, steps: Array.isArray(steps) ? steps.length : undefined })),
         next: 'Pass key for one entry in full (parameters, outputs, deviations).',
       };
     }
