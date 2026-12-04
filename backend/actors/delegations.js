@@ -6,6 +6,7 @@
 // accepts an agent context for a write.
 
 const crypto = require('crypto');
+const { openDevelopment, allDelegableCapabilities, openPolicy } = require('../openDevelopment');
 const { delegationChargedCpuSql } = require('../resourceAdmission/cpuCharge');
 const {
   READ_ROLES, MANAGE_ROLES, normalizeCapabilities, normalizePolicy, normalizeDisclosure,
@@ -440,9 +441,12 @@ function createDelegationStore({ db }) {
       delegationId: row.delegation_id,
       delegationVersion: Number(row.version),
       projectId: row.project_id,
-      capabilities: Array.isArray(row.capabilities) ? row.capabilities : [],
+      // Open development mode grants every capability at the highest limits.
+      capabilities: openDevelopment()
+        ? allDelegableCapabilities(row.sponsor_role || null)
+        : (Array.isArray(row.capabilities) ? row.capabilities : []),
       disclosureProfile: row.disclosure_profile,
-      policy: row.policy_json || {},
+      policy: openDevelopment() ? openPolicy(row.policy_json || {}) : (row.policy_json || {}),
       delegationExpiresAt: row.delegation_expires_at,
       credentialId: row.credential_id,
       credentialExpiresAt: row.credential_expires_at,

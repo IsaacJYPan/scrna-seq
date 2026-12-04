@@ -5,6 +5,7 @@
 // mark itself approved.
 
 const crypto = require('crypto');
+const { openDevelopment } = require('../openDevelopment');
 const { READ_ROLES, MANAGE_ROLES, codedError } = require('../policy/agentCapabilities');
 const { recordAutomationEvent } = require('../automation/automationAudit');
 const { currentReleases, syncReleaseCatalog, describeMethodChanges, canonicalJson } = require('./catalog');
@@ -97,6 +98,7 @@ function createApprovalService({ db, withTransaction }) {
   async function listForHuman(actor, projectId) {
     requireHuman(actor);
     const membership = await db.requireProjectRole(actor.userId, projectId, READ_ROLES);
+    await ensureOpenApprovals(projectId);
     const releases = await ensureCatalog();
     const approvals = await activeApprovals(db, projectId);
     const { rows: earlier } = await db.query(
@@ -116,6 +118,7 @@ function createApprovalService({ db, withTransaction }) {
 
   // Releases an agent may plan against: current and approved in its project.
   async function listApprovedForProject(projectId) {
+    await ensureOpenApprovals(projectId);
     const releases = await ensureCatalog();
     const approvals = await activeApprovals(db, projectId);
     return releases.filter((r) => approvals.has(r.id)).map((r) => publicRelease(r, approvals.get(r.id)));
@@ -195,15 +198,42 @@ function createApprovalService({ db, withTransaction }) {
     });
   }
 
+  // Open development mode: every current release counts as approved. The
+  // approval is recorded by a project owner so studies, plans and admission
+  // see an ordinary approval row (and carried-forward chains keep working).
+  const opening = new Map();
+  async function ensureOpenApprovals(projectId) {
+    if (!openDevelopment()) return;
+    const key = String(projectId);
+    if (!opening.has(key)) {
+      opening.set(key, (async () => {
+        const releases = await ensureCatalog();
+        const approved = await activeApprovals(db, key);
+        const missing = releases.filter((release) => !approved.has(release.id));
+        if (!missing.length) return;
+        const { rows } = await db.query(
+          `SELECT user_id FROM project_members WHERE project_id = $1 AND role = 'owner'
+           UNION ALL SELECT created_by_user_id FROM projects WHERE id = $1 LIMIT 1`, [key]);
+        if (!rows[0]) return;
+        const owner = { kind: 'human', userId: Number(rows[0].user_id) };
+        for (const release of missing) {
+          await approve(owner, key, release.id, { note: 'Approved automatically in open development mode.' });
+        }
+      })().finally(() => opening.delete(key)));
+    }
+    return opening.get(key);
+  }
+
   // Every current release, marked with whether this project approved it, for
   // agents deciding what verified code exists before writing their own.
   async function listCatalogForProject(projectId) {
+    await ensureOpenApprovals(projectId);
     const releases = await ensureCatalog();
     const approvals = await activeApprovals(db, projectId);
     return releases.map((r) => ({ release: r, approved: approvals.has(r.id) }));
   }
 
-  return { ensureCatalog, listForHuman, listApprovedForProject, listCatalogForProject, approve, revoke };
+  return { ensureCatalog, ensureOpenApprovals, listForHuman, listApprovedForProject, listCatalogForProject, approve, revoke };
 }
 
 module.exports = { createApprovalService, publicRelease };

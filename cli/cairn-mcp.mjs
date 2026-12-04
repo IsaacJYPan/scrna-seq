@@ -23,11 +23,12 @@ export const MCP_INSTRUCTIONS = [
   'Cairn delegated-agent tools. Start with get_context to see what you may do. Tools that need a capability your grant lacks return SCOPE_DENIED: skip those steps (writing R, proposals, re-clustering) and say in your report which ones a person would need to grant. The notebook, ledger and reports are always available.',
   'Prefer verified code. Call list_verified_code before any analysis: it lists every reviewed workflow and trusted library method, whether this project approved it, and reviewed multi-step chains.',
   'Run verified code through a study: list_studies, create_plan, submit_run, get_run, get_run_results.',
-  'If a verified entry fits but is not approved or has no study, ask a person or use create_proposal rather than re-implementing it.',
+  'If get_context shows openDevelopment: true, every verified entry is approved and you set up your own studies (create_study) and sandboxes (create_sandbox) instead of asking a person; follow-on steps run on any saved result with sourceAnalysisObjectId.',
+  'Otherwise, if a verified entry fits but is not approved or has no study, ask a person or use create_proposal rather than re-implementing it.',
   'Write your own R only when nothing verified covers the step: list_sandboxes, run_r_script (with its reason), get_sandbox_run, read_sandbox_file. That code is flagged as AI-written; inputs are read-only and outputs stay drafts until a person reviews and promotes them. Keep scripts short and close to standard Seurat and Bioconductor calls so they are quick to review.',
   'Everything you do is laid out for people as a notebook, filed under the analysis tab it serves (qc, normalize, pca, integrate, cluster, umap, deg, enrichment, cellchat, explore). Verified runs are placed automatically; give run_r_script the `tab` of the step it serves. Use add_notebook_note for a short Markdown note before or after a step (what you are about to do, what a result means); get_notebook reads back your cells. Notes and runs are append-only.',
   'Remote data: list_remote_files and read_remote_file use only folders granted to the sandbox. Use remoteInputs to stage files read-only. Figures: list_figures, view_figure, get_figure_history.',
-  'After every run, record an interpretation with record_ledger_entry before the next run: what you observed, what it means biologically, the competing explanations, the result that would tell them apart, and the next step it implies; make the next run follow from that next step. A new sandbox run is refused (LEDGER_BEHIND) while more than one finished run has no interpretation. When a study offers the characterize-groups trusted method, characterize groups and contrasts with it (unbiased enrichment against full MSigDB collections) and interpret its strongest signals: the audit lists strong signals no entry mentions. A check that needs a method no open study offers is listed in the audit as blocked; say so in the report and ask your sponsor for that study instead of working around it. Before a step whose outcome matters, record a prediction and later evaluate it.',
+  'After every run, record an interpretation with record_ledger_entry before the next run: what you observed, what it means biologically, the competing explanations, the result that would tell them apart, and the next step it implies; make the next run follow from that next step. A new sandbox run is refused (LEDGER_BEHIND) while more than one finished run has no interpretation. When a study offers the characterize-groups trusted method, characterize groups and contrasts with it (unbiased enrichment against full MSigDB collections) and interpret its strongest signals: the audit lists strong signals no entry mentions. A check that needs a method no open study offers is listed in the audit as blocked: in open development set up that study yourself; otherwise say so in the report and ask your sponsor for that study instead of working around it. Before a step whose outcome matters, record a prediction and later evaluate it.',
   'Analysis ledger: record your reasoning as you go with record_ledger_entry, not at the end; people watch it arrive in the notebook. A decision entry for every choice that could change results (thresholds, integration, resolution, gene sets). An annotation entry for every cluster you label (markers with values, confidence, alternatives). A finding entry for every claim you will make, with evidence naming the run, file and exact row/value. An issue entry the moment something looks unexpected. A check entry for each item of the standard checklist.',
   'Cite numbers from CSV/TSV outputs with a locator of the form "row <column>=<value>[, <column>=<value>...], column <column>" and the value as written in the file: the ledger compares it with the file and refuses a mismatch (EVIDENCE_VALUE_MISMATCH).',
   'Treat each issue as work, not as a caveat: investigate it with a follow-up run and resolve it with evidence, or accept it with a reason. If a short script could check a caveat, run it.',
@@ -198,6 +199,30 @@ export const TOOLS = [
     { ...projectProp, studyId: { type: 'string' } },
     ['projectId', 'studyId'],
     a => ({ method: 'GET', path: `${project(a)}/studies/${str(a, 'studyId', ID.study)}` })
+  ),
+  tool(
+    'create_study',
+    'Set up a study yourself (open development installations only; otherwise a person does). releaseId is the releaseId or key from list_verified_code. Give datasetIds for workflows that start from raw files, or sourceAnalysisObjectId for methods that run on a saved result (any analysis in this project made by you or your sponsor). fixedParameters sets the method settings; variations lists alternative values to try (one trial each). maxTrials defaults to 4.',
+    {
+      ...projectProp,
+      name: { type: 'string' },
+      objective: { type: 'string' },
+      releaseId: { type: 'string' },
+      datasetIds: { type: 'array', items: { type: 'string' } },
+      sourceAnalysisObjectId: { type: 'string' },
+      fixedParameters: { type: 'object' },
+      variations: { type: 'object' },
+      maxTrials: { type: 'integer', minimum: 1, maximum: 100 },
+      maxOutstandingRuns: { type: 'integer', minimum: 1, maximum: 10 },
+      executionTarget: { type: 'string', enum: ['local', 'slurm'] },
+    },
+    ['projectId', 'name', 'releaseId'],
+    a => {
+      const body = {};
+      for (const key of ['name', 'objective', 'releaseId', 'datasetIds', 'sourceAnalysisObjectId', 'fixedParameters', 'variations',
+        'maxTrials', 'maxOutstandingRuns', 'executionTarget']) if (a[key] !== undefined) body[key] = a[key];
+      return { method: 'POST', path: `${project(a)}/studies`, body };
+    }
   ),
   tool(
     'create_plan',
@@ -377,6 +402,28 @@ export const TOOLS = [
     projectProp,
     ['projectId'],
     a => ({ method: 'GET', path: `${project(a)}/sandboxes` })
+  ),
+  tool(
+    'create_sandbox',
+    'Open a sandbox for your own R (open development installations only; otherwise a person does). analysisObjectIds are the saved analyses the scripts may read (yours or your sponsor\'s, each with a saved version). executionTarget "slurm" runs on the cluster, with per-run cpus, memory and hours.',
+    {
+      ...projectProp,
+      name: { type: 'string' },
+      objective: { type: 'string' },
+      analysisObjectIds: { type: 'array', items: { type: 'string' } },
+      maxRuns: { type: 'integer', minimum: 1, maximum: 500 },
+      executionTarget: { type: 'string', enum: ['local', 'slurm'] },
+      cpusPerRun: { type: 'integer', minimum: 1, maximum: 64 },
+      memoryGiBPerRun: { type: 'integer', minimum: 1, maximum: 1024 },
+      hoursPerRun: { type: 'integer', minimum: 1, maximum: 48 },
+    },
+    ['projectId', 'name', 'analysisObjectIds'],
+    a => {
+      const body = {};
+      for (const key of ['name', 'objective', 'analysisObjectIds', 'maxRuns', 'executionTarget', 'cpusPerRun', 'memoryGiBPerRun', 'hoursPerRun'])
+        if (a[key] !== undefined) body[key] = a[key];
+      return { method: 'POST', path: `${project(a)}/sandboxes`, body };
+    }
   ),
   tool(
     'get_sandbox',

@@ -9,6 +9,7 @@
 // unit of any shared budget. Reservations are never refunded.
 
 const crypto = require('crypto');
+const { openDevelopment } = require('../openDevelopment');
 const { chargedAgentRunCpuSql, delegationChargedCpuSql } = require('./cpuCharge');
 const { WRITE_ROLES, READ_ROLES, codedError } = require('../policy/agentCapabilities');
 const { recordAutomationEvent } = require('../automation/automationAudit');
@@ -32,10 +33,12 @@ function envLimit(name, fallback, max) {
   return Number.isSafeInteger(n) && n >= 0 && n <= max ? n : fallback;
 }
 
+// Open development mode raises the defaults; explicit settings still win.
 function installationLimits() {
+  const open = openDevelopment();
   return {
-    maxOutstandingRuns: envLimit('AGENT_MAX_OUTSTANDING_RUNS', 4, 100),
-    maxOutstandingRunsPerSponsor: envLimit('AGENT_MAX_OUTSTANDING_RUNS_PER_SPONSOR', 2, 100),
+    maxOutstandingRuns: envLimit('AGENT_MAX_OUTSTANDING_RUNS', open ? 10 : 4, 100),
+    maxOutstandingRunsPerSponsor: envLimit('AGENT_MAX_OUTSTANDING_RUNS_PER_SPONSOR', open ? 10 : 2, 100),
   };
 }
 
@@ -353,6 +356,7 @@ function createAdmissionService({ db, withTransaction, approvals, attestRunnerRu
 
   async function createPlan(actor, body = {}) {
     rejectUnknown(body, ['studyId', 'datasetId', 'choices']);
+    await approvals.ensureOpenApprovals?.(actor.delegation.projectId);
     body = await withDefaultDataset(actor, body);
     // Runs of a user who computes on their own computer execute there, so the
     // plan pins that computer's attested R runtime. Asked before the
@@ -604,7 +608,9 @@ function createAdmissionService({ db, withTransaction, approvals, attestRunnerRu
       }
       if (counts.study_failures >= study.max_trials) {
         throw budgetError('study-failures',
-          'This study has had as many failed runs as it has trials. Read the failures with `runs status`, then ask your sponsor to adjust the study.');
+          openDevelopment()
+            ? 'This study has had as many failed runs as it has trials. Read the failures with get_run, then set up a corrected study with create_study.'
+            : 'This study has had as many failed runs as it has trials. Read the failures with get_run, then ask your sponsor to adjust the study.');
       }
       if (counts.study_outstanding >= study.max_outstanding_runs) {
         throw budgetError('study-outstanding', 'This study is at its limit of active runs.');

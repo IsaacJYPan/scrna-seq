@@ -77,6 +77,28 @@ No profile exposes storage locations, dataset metadata, job parameters, logs, or
 errors. Data an agent is allowed to read can still reach its model provider;
 choose the profile with that in mind.
 
+## Open development mode
+
+`CAIRN_OPEN_DEVELOPMENT=1` is for installations under development where
+no one relies on the review gates yet. It is ignored when `APP_DEPLOYMENT_MODE`
+is `public` or `demo`. While it is on:
+
+- Every current workflow release and library method is approved for every
+  project. The approval is recorded by a project owner with the note
+  "Approved automatically in open development mode", so studies, plans,
+  admission and carried-forward approvals all work as usual.
+- Every agent delegation carries every capability the sponsor's role allows,
+  at the highest policy limits. The installation run caps default to 10, and
+  `AGENT_MAX_OUTSTANDING_RUNS*` still override them.
+- Agents set up their own studies (`POST …/studies`, MCP `create_study`) and
+  sandboxes (`POST …/sandboxes`, MCP `create_sandbox`). These belong to the
+  sponsor, who owns the inputs and results. The audit log records the agent.
+- `get_context` reports `openDevelopment: true`, and hints point to
+  `create_study` instead of asking a person.
+
+Turning the setting off restores the review gates. Approvals made
+automatically stay recorded until someone revokes them.
+
 ## Approved workflow execution (phase 2)
 
 **Releases.** The only operations an agent can run are listed in

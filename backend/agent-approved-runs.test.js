@@ -1194,3 +1194,38 @@ describe.skipIf(!CONFIGURED)('run figures and tables for people and reports', ()
     expect(bad.status).toBe(400);
   });
 });
+
+describe.skipIf(!CONFIGURED)('open development mode', () => {
+  it('approves every method, grants every capability and lets the agent set up its own study', async () => {
+    const ctx = await setup({ limits: { maxOutstandingRuns: 1 } });
+    // Closed: an agent cannot create a study.
+    const refused = await agent(ctx, '/studies', { method: 'POST', body: { name: 'x', releaseId: ctx.rel.key, datasetIds: [ctx.datasetId] } });
+    expect(refused.data.code).toBe('HUMAN_ACTOR_REQUIRED');
+
+    process.env.CAIRN_OPEN_DEVELOPMENT = '1';
+    try {
+      const context = await api(server, '/api/automation/v1/context', { headers: { Authorization: `Bearer ${ctx.token}` } });
+      expect(context.data.delegation.capabilities).toEqual(expect.arrayContaining(['development.executeCandidate', 'proposal.create', 'report.write']));
+      expect(context.data.delegation.policy.maxOutstandingRuns).toBe(10);
+      const code = await agent(ctx, '/verified-code');
+      expect(code.status, JSON.stringify(code.data)).toBe(200);
+      expect(code.data.entries.length).toBeGreaterThan(5);
+      expect(code.data.entries.every((entry) => entry.approvedForProject)).toBe(true);
+      expect(code.data.entries[0].parameters.some((p) => p.default !== undefined)).toBe(true);
+
+      const created = await agent(ctx, '/studies', { method: 'POST', body: {
+        name: 'Agent sweep', releaseId: ctx.rel.key, datasetIds: [ctx.datasetId],
+        fixedParameters: { minCells: 3 }, variations: { clusterResolution: [0.4, 0.6] },
+      } });
+      expect(created.status, JSON.stringify(created.data)).toBe(201);
+      expect(created.data.study.createdByUserId ?? ctx.sponsor.user.id).toBe(ctx.sponsor.user.id);
+      const planned = await agent(ctx, '/plans', { method: 'POST', body: { studyId: created.data.study.id, choices: { clusterResolution: 0.4 } } });
+      expect(planned.status, JSON.stringify(planned.data)).toBe(201);
+
+      const audit = await api(server, `${ctx.base}/automation-audit`, { token: ctx.sponsor.token });
+      expect(audit.data.events.find((e) => e.action === 'study.created' && e.actor.kind === 'agent')).toBeTruthy();
+    } finally {
+      delete process.env.CAIRN_OPEN_DEVELOPMENT;
+    }
+  });
+});

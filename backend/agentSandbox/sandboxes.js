@@ -11,6 +11,7 @@
 // and promotes or discards it.
 
 const crypto = require('crypto');
+const { openDevelopment } = require('../openDevelopment');
 const { chargedSandboxRunCpuSql, delegationChargedCpuSql } = require('../resourceAdmission/cpuCharge');
 const { READ_ROLES, WRITE_ROLES, MANAGE_ROLES, codedError } = require('../policy/agentCapabilities');
 const { recordAutomationEvent } = require('../automation/automationAudit');
@@ -226,8 +227,18 @@ function createSandboxService({ db, withTransaction, provider, getEnvironment, c
     return require('../executors/slurmQualification').sandboxReadiness(db, slurmConfig());
   });
 
-  async function create(actor, projectId, body = {}) {
-    requireHuman(actor);
+  // People open sandboxes. In open development mode an agent may open one in
+  // its own project; it runs as the sponsor (whose analyses it reads) and the
+  // audit records the agent.
+  async function create(caller, projectId, body = {}) {
+    const byAgent = caller?.kind === 'agent';
+    if (byAgent) {
+      if (!openDevelopment()) throw codedError('HUMAN_ACTOR_REQUIRED', 'Only a person can open a sandbox.', 403);
+      if (String(projectId) !== caller.delegation.projectId) throw codedError('SCOPE_DENIED', 'Not this agent\'s project.', 403);
+    } else {
+      requireHuman(caller);
+    }
+    const actor = byAgent ? { kind: 'human', userId: caller.sponsorUserId } : caller;
     rejectUnknown(body, ['name', 'objective', 'analysisObjectIds', 'maxRuns', 'maxOutstandingRuns', 'maxCpuSeconds',
       'executionTarget', 'cpusPerRun', 'memoryGiBPerRun', 'hoursPerRun', 'remoteRoots']);
     await db.requireProjectRole(actor.userId, projectId, WRITE_ROLES);
@@ -290,10 +301,10 @@ function createSandboxService({ db, withTransaction, provider, getEnvironment, c
         [id, String(projectId), actor.userId, name, objective, JSON.stringify(inputs), maxRuns, maxOutstandingRuns, maxCpuSeconds,
           executionTarget, perRun.cpus, perRun.memoryMiB, perRun.wallSeconds, JSON.stringify(remoteRoots)]);
       await recordAutomationEvent(client, {
-        projectId, actor, action: 'sandbox.created', decision: 'allowed', targetType: 'sandbox', targetId: id,
+        projectId, actor: caller, action: 'sandbox.created', decision: 'allowed', targetType: 'sandbox', targetId: id,
       });
     });
-    return getForHuman(actor, projectId, id);
+    return byAgent ? getForAgent(caller, id) : getForHuman(actor, projectId, id);
   }
 
   async function sandboxRow(runner, projectId, sandboxId, { lock = false } = {}) {

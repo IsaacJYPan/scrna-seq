@@ -6,6 +6,7 @@
 // authorizeAgentOperation before reading or writing anything.
 
 const express = require('express');
+const { openDevelopment } = require('../openDevelopment');
 const { delegationChargedCpuSql } = require('../resourceAdmission/cpuCharge');
 const { readAgentCredential } = require('../actors/agentCredentials');
 const { authorizeAgentOperation } = require('../actors/delegations');
@@ -91,9 +92,11 @@ async function followOnsForRun({ approvals, studies }, actor, run) {
       openStudies: studiesOfRelease,
       next: studiesOfRelease.length
         ? 'Plan a run in one of openStudies, then read it with inspect_run and preview_artifact.'
-        : accepted
-          ? 'Ask your sponsor to open a study of this release on the accepted result.'
-          : 'Follow-on steps run on a clustering a person accepted. Recommend a trial, then ask your sponsor to accept it and open a study of this release.',
+        : openDevelopment()
+          ? 'Set up a study with create_study (datasetIds for raw files, or sourceAnalysisObjectId for a saved result).'
+          : accepted
+            ? 'Ask your sponsor to open a study of this release on the accepted result.'
+            : 'Follow-on steps run on a clustering a person accepted. Recommend a trial, then ask your sponsor to accept it and open a study of this release.',
     };
   });
 }
@@ -256,6 +259,9 @@ function automationRoutes({
       expiresAt: actor.delegation.expiresAt,
     },
     credential: { id: actor.credentialId, expiresAt: actor.credentialExpiresAt },
+    // Open development installations: every method is approved and the agent
+    // sets up its own studies and sandboxes.
+    openDevelopment: openDevelopment(),
     // How much of the compute budget is left, so an agent can plan within it
     // instead of finding out at submission.
     budget: await budgetFor(db, actor),
@@ -308,6 +314,12 @@ function automationRoutes({
   router.get('/projects/:projectId/studies', route('workflow.plan', async (req, actor) => ({
     schema: 'cairn.automation.studies.v1',
     studies: await studies.listForAgent(actor),
+  })));
+  // Open development mode only: the agent sets up its own study (refused
+  // otherwise with HUMAN_ACTOR_REQUIRED).
+  router.post('/projects/:projectId/studies', route('workflow.plan', async (req, actor) => ({
+    __status: 201,
+    body: { schema: 'cairn.automation.study.v1', study: await studies.create(actor, req.params.projectId, req.body || {}) },
   })));
   router.get('/projects/:projectId/studies/:studyId', route('workflow.plan', async (req, actor) => ({
     schema: 'cairn.automation.study.v1',
@@ -446,6 +458,10 @@ function automationRoutes({
       ...(await sandboxes.readRemoteForAgent(actor, req.params.sandboxId, req.params.root,
         typeof req.query.path === 'string' ? req.query.path : '',
         { offset: req.query.offset === undefined ? 0 : Number(req.query.offset) })),
+    })));
+    router.post('/projects/:projectId/sandboxes', route('development.executeCandidate', async (req, actor) => ({
+      __status: 201,
+      body: { schema: 'cairn.automation.sandbox.v1', sandbox: await sandboxes.create(actor, req.params.projectId, req.body || {}) },
     })));
     router.get('/projects/:projectId/sandboxes', route('development.executeCandidate', async (req, actor) => ({
       schema: 'cairn.automation.sandboxes.v1', sandboxes: await sandboxes.listForAgent(actor),

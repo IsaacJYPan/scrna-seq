@@ -12,17 +12,19 @@ const trustedWorkflows = require('../../trusted-methods/workflows.json');
 const GUIDANCE = [
   'Use verified code first. Each entry below is digest-pinned code that a person reviewed once; running it needs no new code review.',
   'If an entry fits but is not approved for this project, ask the sponsor to approve it, or submit a proposal (create_proposal), instead of re-implementing it.',
-  'Approved entries run inside a study: list_studies, create_plan, submit_run.',
+  'Approved entries run inside a study: list_studies, create_plan, submit_run. Where this installation allows it, create_study sets one up on any dataset or saved result; parameters lists each setting\'s type, default and allowed values.',
   'Write your own R (run_r_script) only when no entry covers the step. Give the reason, naming the entries you checked. Your code and its outputs are flagged as AI-written and stay drafts until a person reviews them.',
 ].join(' ');
 
+// Enough of each parameter's rules to fill fixedParameters for a study.
 function parameterSummary(schema) {
-  return Object.entries(schema || {}).map(([key, entry]) => ({
-    key,
-    type: entry?.type || null,
-    role: entry?.role || null,
-    label: entry?.label || null,
-  }));
+  return Object.entries(schema || {}).map(([key, entry]) => {
+    const summary = { key, type: entry?.type || null, role: entry?.role || null, label: entry?.label || null };
+    for (const field of ['default', 'min', 'max', 'options', 'values', 'enum', 'pattern', 'maxLength', 'required', 'help']) {
+      if (entry?.[field] !== undefined && typeof entry[field] !== 'function') summary[field] = entry[field];
+    }
+    return summary;
+  });
 }
 
 function catalogEntry({ release, approved }) {

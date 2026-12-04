@@ -6,6 +6,7 @@
 // Any parameter not listed as a variation is fixed. Content is immutable.
 
 const crypto = require('crypto');
+const { openDevelopment } = require('../openDevelopment');
 const { READ_ROLES, WRITE_ROLES, codedError } = require('../policy/agentCapabilities');
 const { recordAutomationEvent } = require('../automation/automationAudit');
 const { canonicalJson, validateScalar, RESULT_ARTIFACT_TYPES } = require('../workflowTrust/catalog');
@@ -172,8 +173,18 @@ function checkCombinations(release, fixed, variations) {
 }
 
 function createStudyService({ db, withTransaction, approvals }) {
-  async function create(actor, projectId, body = {}) {
-    requireHuman(actor);
+  // People create studies. In open development mode an agent may create one
+  // in its own project too; the study belongs to its sponsor (who owns the
+  // inputs and results) and the audit records the agent.
+  async function create(caller, projectId, body = {}) {
+    const byAgent = caller?.kind === 'agent';
+    if (byAgent) {
+      if (!openDevelopment()) throw codedError('HUMAN_ACTOR_REQUIRED', 'Only a person can create a study.', 403);
+      if (String(projectId) !== caller.delegation.projectId) throw codedError('SCOPE_DENIED', 'Not this agent\'s project.', 403);
+    } else {
+      requireHuman(caller);
+    }
+    const actor = byAgent ? { kind: 'human', userId: caller.sponsorUserId } : caller;
     const allowed = ['name', 'objective', 'releaseId', 'datasetIds', 'fixedParameters', 'variations',
       'maxTrials', 'maxOutstandingRuns', 'maxCpuSeconds', 'executionTarget', 'sourceStudyId', 'sourceAnalysisObjectId', 'selectionRule'];
     if (!body || typeof body !== 'object' || Array.isArray(body)) throw codedError('INVALID_INPUT', 'A JSON object is required.', 400);
@@ -184,7 +195,8 @@ function createStudyService({ db, withTransaction, approvals }) {
     if (!name || name.length > 200) throw codedError('INVALID_INPUT', 'name must be 1-200 characters.', 400);
     const objective = body.objective === undefined ? '' : String(body.objective).slice(0, 4000);
     const releases = await approvals.ensureCatalog();
-    const release = releases.find((r) => r.id === body.releaseId);
+    await approvals.ensureOpenApprovals?.(projectId);
+    const release = releases.find((r) => r.id === body.releaseId || (byAgent && r.key === body.releaseId));
     if (!release) throw codedError('NOT_FOUND', 'Workflow release not found.', 404);
     const schema = release.definition.parameterSchema;
 
@@ -354,7 +366,7 @@ function createStudyService({ db, withTransaction, approvals }) {
           sourceStudyId, selectionRule ? canonicalJson(selectionRule) : null]
       );
       await recordAutomationEvent(client, {
-        projectId, actor, action: 'study.created', decision: 'allowed', targetType: 'study', targetId: id,
+        projectId, actor: caller, action: 'study.created', decision: 'allowed', targetType: 'study', targetId: id,
       });
       return publicStudy(rows[0]);
     });
