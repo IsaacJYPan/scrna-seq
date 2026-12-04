@@ -1212,6 +1212,8 @@ describe.skipIf(!CONFIGURED)('open development mode', () => {
       expect(code.data.entries.length).toBeGreaterThan(5);
       expect(code.data.entries.every((entry) => entry.approvedForProject)).toBe(true);
       expect(code.data.entries[0].parameters.some((p) => p.default !== undefined)).toBe(true);
+      const spatial = code.data.entries.find((entry) => entry.key === 'spatial-seurat');
+      expect(spatial?.parameters.map((p) => p.key)).toEqual(expect.arrayContaining(['samples', 'binSizeUm']));
 
       const created = await agent(ctx, '/studies', { method: 'POST', body: {
         name: 'Agent sweep', releaseId: ctx.rel.key, datasetIds: [ctx.datasetId],

@@ -242,6 +242,15 @@ const DEFINITIONS = [
     inputs: [{ name: 'dataset', fileTypes: ['visium_zip'] }],
     outputs: [{ name: 'result', kind: 'analysis_object', objectType: 'seurat' }],
     parameterSchema: SEURAT_PIPELINE_PARAM_SPEC,
+    // Accepted beside the schema above; described for agents, outside the digest.
+    extraParameters: [
+      { key: 'binSizeUm', type: 'int', min: 8, max: 100,
+        help: 'Visium HD only: the bin size in micrometres to analyse. Default: the largest bin in the upload.' },
+      { key: 'samples', type: 'list',
+        help: 'Several sections analysed together: 2-8 entries of {datasetId, sampleName}. The first datasetId must be '
+          + 'the job dataset; every one must be a validated Visium upload in the project. Names are 1-40 letters, digits, '
+          + 'spaces, dots, underscores or hyphens and must differ. Clusters are shared across sections; no batch correction.' },
+    ],
     resources: { cpus: 1, memoryMiB: 8192, maxWallSeconds: 3600 },
     validation: ['job.completed', 'result.analysis_object.present'],
     validateParameters: (params) => {
@@ -512,6 +521,7 @@ function buildRelease(definition, trust = require('./manifest').trustManifest())
     scriptTemplateSha256: definition.scriptTemplateSha256 || null,
     definition: { ...identity, title: definition.title, methodDigest },
     readableSource: definition.readableSource || null,
+    extraParameters: definition.extraParameters || null,
     validateParameters: definition.validateParameters,
   };
 }

@@ -48,7 +48,10 @@ function catalogEntry({ release, approved }) {
     ...(method?.outputs ? { methodOutputs: Object.entries(method.outputs).map(([name, output]) => ({
       name, type: output.type, label: output.label, ...(output.help ? { help: output.help } : {}),
     })) } : {}),
-    parameters: parameterSummary(definition.parameterSchema),
+    parameters: [
+      ...parameterSummary(definition.parameterSchema),
+      ...(release.extraParameters || []).map((entry) => ({ role: null, label: null, ...entry })),
+    ],
   };
 }
 
