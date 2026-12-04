@@ -18,6 +18,11 @@ const SUMMARY_KEYS = new Set([
   'nClusters',
   'clusterSizes',
   'reductions',
+  // Spatial runs: sections, tissue images, Moran's I genes, bordering clusters.
+  'nSections',
+  'images',
+  'spatiallyVariableGenes',
+  'neighbouringClusters',
   'integration',
   'clustersOneCondition',
   'clustersOneSample',
