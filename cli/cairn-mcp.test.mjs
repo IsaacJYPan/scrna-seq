@@ -78,7 +78,7 @@ describe('cairn MCP server', () => {
     const { calls, fetchImpl } = recordingFetch(200, { schema: 'x', entries: [] });
     const server = createMcpServer({ env: ENV, fetchImpl });
     await server.callTool('list_verified_code', { projectId: 'proj_1' });
-    expect(calls[0].url).toBe('http://127.0.0.1:9/api/automation/v1/projects/proj_1/verified-code');
+    expect(calls[0].url).toBe('http://127.0.0.1:9/api/automation/v1/projects/proj_1/verified-code?detail=brief');
     const missing = await server.callTool('run_r_script', { projectId: 'proj_1', sandboxId: `sbx_${'a'.repeat(24)}`, title: 't', script: 'print(1)' });
     expect(missing.result.isError).toBe(true);
     expect(calls).toHaveLength(1);

@@ -44,6 +44,10 @@ function catalogEntry({ release, approved }) {
     deviations: method?.deviations || [],
     inputs: (definition.inputs || []).map((input) => ({ name: input.name, kind: input.kind || 'dataset' })),
     outputs: (definition.outputs || []).map((output) => ({ name: output.name, kind: output.kind })),
+    // A library method's own outputs (tables, figures, R objects) as inspect_run lists them.
+    ...(method?.outputs ? { methodOutputs: Object.entries(method.outputs).map(([name, output]) => ({
+      name, type: output.type, label: output.label, ...(output.help ? { help: output.help } : {}),
+    })) } : {}),
     parameters: parameterSummary(definition.parameterSchema),
   };
 }

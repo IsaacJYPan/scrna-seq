@@ -222,6 +222,20 @@ function tableGroups(textValue, type) {
 // row objects; metrics: one object), PNG figures and RDS files.
 const TRUSTED_OUTPUT = 'trusted_method_output';
 const TRUSTED_GROUP_COLUMNS = ['cell_type', 'cluster', 'group'];
+// What a library method's output holds, from the catalog entry of the version
+// that made it. An older run gets no text, since its outputs may differ.
+function outputHelp(metadata, port) {
+  const key = metadata?.method?.key;
+  if (!port || typeof key !== 'string') return null;
+  let method;
+  try { method = require('../workflowTrust/trustedMethods').loadLibrary().methods.find((m) => m.key === key); } catch { return null; }
+  if (!method) return null;
+  if (method.version !== metadata.method.version) {
+    return `Made by ${key} ${metadata.method.version}; the library now has ${method.version}, whose outputs may differ. Read the output before relying on its layout.`;
+  }
+  return method.outputs?.[port]?.help || null;
+}
+
 function trustedOutput(row, metadata) {
   if (row.artifact_type !== TRUSTED_OUTPUT) return null;
   const kind = metadata.outputType;
@@ -367,8 +381,9 @@ function createRunInspection({ db, admission }) {
         id: row.id,
         type: row.artifact_type,
         ...(trusted?.port ? { output: trusted.port, label: row.name } : {}),
+        ...(trusted?.port && outputHelp(metadata, trusted.port) ? { about: outputHelp(metadata, trusted.port) } : {}),
         ...(trusted && metadata.outputType === 'rds'
-          ? { note: 'Saved R object for R scripts (run_r_script can read it as an input); not readable with preview_artifact.' } : {}),
+          ? { note: 'Saved R object for R scripts: pass its id in run_r_script inputArtifacts and read it with readRDS(input_path(id)); run str() on it first. Not readable with preview_artifact.' } : {}),
         mimeType: row.mime_type,
         sizeBytes: Number(row.size_bytes) || null,
         tableAvailable: TABLES.has(row.artifact_type) || named.length > 0 || Boolean(trusted?.table),
@@ -439,9 +454,11 @@ function createRunInspection({ db, admission }) {
       }
       if (table !== undefined) throw codedError('INVALID_INPUT', 'This output is a single table; omit table.', 400);
       const page = jsonTablePage((await readVerified(row, 64 * 1024 * 1024)).toString('utf8'), { offset, limit, group, sort, where });
+      const about = outputHelp(parseMetadata(row.metadata_json), trusted.port);
       return {
         artifactId,
         output: trusted.port,
+        ...(about ? { about } : {}),
         ...page,
         ...(group === undefined ? {} : { group, offsetBasis: 'matching_group_rows' }),
         rows: page.rows.map(r => r.map(tableCell))
@@ -462,7 +479,7 @@ function createRunInspection({ db, admission }) {
         a.mime_type === 'application/vnd.cairn.figure+json' && parseMetadata(a.metadata_json).kind === 'standard_figure'
       )).map(a => a.id);
       if (trusted) {
-        throw codedError('NOT_FOUND', `This output is an R data file for downloading, not a readable table or figure.${ids.length ? ` Readable: ${ids.join(', ')}.` : ''}`, 404);
+        throw codedError('NOT_FOUND', `This output is a saved R object: read it in run_r_script (inputArtifacts, then readRDS(input_path(id))), not with preview_artifact.${ids.length ? ` Readable: ${ids.join(', ')}.` : ''}`, 404);
       }
       throw codedError('NOT_FOUND', row
         ? `This artifact is the run's summary, not a readable table or figure.${ids.length ? ` Readable: ${ids.join(', ')}.` : ''} Read it with inspect_run.`

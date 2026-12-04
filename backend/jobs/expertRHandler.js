@@ -51,7 +51,12 @@ async function expertRHandler(ctx) {
   const outputStorageKey = allocateExpertRBundleStorageKey(job.projectId, job.id);
   const logConsole = async (text, level) => {
     if (typeof text !== 'string' || !text.trim() || typeof ctx.log !== 'function') return;
-    await ctx.log({ level, message: `R console (last lines):\n${text.slice(-4000)}` });
+    // Keep whole lines: a tail cut mid-row reads as a wrong value.
+    let tail = text.slice(-4000);
+    const firstBreak = tail.indexOf('\n');
+    const cut = text.length >= 4000;
+    if (cut && firstBreak >= 0 && firstBreak < tail.length - 1) tail = tail.slice(firstBreak + 1);
+    await ctx.log({ level, message: `R console (last lines${cut ? '; earlier output omitted' : ''}):\n${tail}` });
   };
   let sandbox;
   try {

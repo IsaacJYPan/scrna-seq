@@ -23,7 +23,7 @@ const TERMINAL = new Set(['completed', 'failed', 'canceled']);
 const HINTS = {
   overview: 'Cell count, gene count, QC distributions and cells per cluster. Lists the metadata columns you can group by.',
   metadata_distribution: 'Counts per value of one metadata column (or a histogram for a numeric column).',
-  group_composition: 'Fraction of each group (groupBy) within each value of metadataField, for example cell types per sample.',
+  group_composition: 'Fraction of each group (groupBy) within each value of metadataField. For cell types per sample: metadataField=sample_id, groupBy=cell_type.',
   feature_by_group: 'Average expression and percent of cells detecting each gene per group; with splitBy, per group and per sample.',
 };
 

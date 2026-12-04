@@ -37,7 +37,7 @@ const RETRY = Object.freeze({
   IDEMPOTENCY_CONFLICT: 'never',
   SERVICE_UNAVAILABLE: 'same-request-id',
   SANDBOX_CLOSED: 'never',
-  INVALID_SCRIPT: 'never',
+  INVALID_SCRIPT: 'fix_input',
 });
 
 function sendError(res, status, code, message, actor, details) {
@@ -45,7 +45,8 @@ function sendError(res, status, code, message, actor, details) {
     error: message,
     code,
     ...(details ? { details } : {}),
-    retry: RETRY[code] || (status >= 500 ? 'same-request-id' : 'never'),
+    // A 400 means the request itself was wrong: fixing it and retrying works.
+    retry: RETRY[code] || (status >= 500 ? 'same-request-id' : status === 400 ? 'fix_input' : 'never'),
     correlationId: actor?.correlationId || null,
   });
 }
@@ -257,6 +258,7 @@ function automationRoutes({
         .filter((name) => !authorizeAgentOperation(actor, name, actor.delegation.projectId)),
       disclosureProfile: actor.delegation.disclosureProfile,
       policy: actor.delegation.policy,
+      policyNote: 'allowArbitraryCode and allowCandidateCodeExecution are fixed off: no route runs agent code outside a sandbox. Your own R runs in sandboxes when the delegation has development.executeCandidate (see effectiveCapabilities).',
       expiresAt: actor.delegation.expiresAt,
     },
     credential: { id: actor.credentialId, expiresAt: actor.credentialExpiresAt },
@@ -307,10 +309,34 @@ function automationRoutes({
   }));
   // Verified code first: every reviewed workflow and library method, approved
   // here or not, so an agent checks it before writing its own R.
-  router.get('/projects/:projectId/verified-code', route('metadata.read', async (req, actor) => ({
-    schema: 'cairn.automation.verified-code.v1',
-    ...(await require('./verifiedCode').listVerifiedCode(approvals, actor.delegation.projectId)),
-  })));
+  // ?key=<entry key> returns that entry in full; ?detail=brief lists every
+  // entry without parameter schemas, deviations and upstream notes.
+  router.get('/projects/:projectId/verified-code', route('metadata.read', async (req, actor) => {
+    const listed = await require('./verifiedCode').listVerifiedCode(approvals, actor.delegation.projectId);
+    const key = typeof req.query.key === 'string' ? req.query.key : undefined;
+    if (key !== undefined) {
+      const entry = (listed.entries || []).find((item) => item.key === key);
+      if (!entry) {
+        throw codedError('NOT_FOUND', `No verified entry ${key}. Keys: ${(listed.entries || []).map((item) => item.key).join(', ')}.`, 404);
+      }
+      return { schema: 'cairn.automation.verified-code.v1', entries: [entry] };
+    }
+    if (req.query.detail === 'brief') {
+      return {
+        schema: 'cairn.automation.verified-code.v1',
+        guidance: listed.guidance,
+        entries: (listed.entries || []).map(({ parameters, deviations, upstream, inputs, outputs, methodOutputs, modalities, ...entry }) => ({
+          ...entry,
+          parameterKeys: Array.isArray(parameters) ? parameters.map((p) => p.key || p.name).filter(Boolean) : undefined,
+          outputs: Array.isArray(methodOutputs) ? methodOutputs.map((o) => o.name)
+            : Array.isArray(outputs) ? outputs.map((o) => o?.name).filter(Boolean) : undefined,
+        })),
+        workflows: (listed.workflows || []).map(({ steps, ...workflow }) => ({ ...workflow, steps: Array.isArray(steps) ? steps.length : undefined })),
+        next: 'Pass key for one entry in full (parameters, outputs, deviations).',
+      };
+    }
+    return { schema: 'cairn.automation.verified-code.v1', ...listed };
+  }));
   router.get('/projects/:projectId/targets', route('metadata.read', (req, actor) => targets.list(actor.sponsorUserId)));
   router.get('/projects/:projectId/studies', route('workflow.plan', async (req, actor) => ({
     schema: 'cairn.automation.studies.v1',

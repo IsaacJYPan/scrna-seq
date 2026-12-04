@@ -246,7 +246,10 @@ export function normalizeLedgerEntry(input, { known = new Set() } = {}) {
   if (!input || typeof input !== 'object' || Array.isArray(input)) fail('An entry must be an object.', 'entry');
   const kind = oneOf(input.kind, LEDGER_KINDS, 'kind');
   rejectUnknown(input, [...COMMON, ...KIND_FIELDS[kind]], 'entry');
-  const entry = { kind, tab: oneOf(input.tab, TABS, 'tab'), title: str(input.title, 'title', LIMITS.title) };
+  // A check entry may omit its title: it takes the checklist item's title.
+  const checklistTitle = kind === 'check' && (input.title === undefined || input.title === '')
+    ? ANALYSIS_CHECKLIST.find((item) => item.key === input.item)?.title : undefined;
+  const entry = { kind, tab: oneOf(input.tab, TABS, 'tab'), title: str(checklistTitle ?? input.title, 'title', LIMITS.title) };
   entry.evidence = normalizeEvidence(input.evidence);
   if (input.refersTo !== undefined) {
     const ref = str(input.refersTo, 'refersTo', 80);

@@ -402,7 +402,9 @@ function sanitizeExplorationSummary(body) {
       if (!row || typeof row !== 'object') continue;
       const clean = {};
       for (const key of ['label', 'feature', 'group', 'split', 'condition']) {
-        const value = sanitizeRuntimeField(row[key], 128);
+        // Metadata values are kept exactly when they fit the method library's
+        // label grammar, so they join with method outputs and R objects.
+        const value = typeof row[key] === 'string' && CELL_LEVEL.test(row[key]) ? row[key] : sanitizeRuntimeField(row[key], 128);
         if (value) clean[key] = value;
       }
       for (const key of [

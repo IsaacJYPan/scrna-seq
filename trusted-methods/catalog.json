@@ -75,7 +75,8 @@
       "outputs": {
         "analysis": {
           "type": "rds",
-          "label": "Annotated analysis"
+          "label": "Annotated analysis",
+          "help": "The saved Seurat object of the result; it becomes the result analysis and can be read in run_r_script with readRDS(input_path(id))."
         },
         "summary": {
           "type": "metrics",
@@ -190,7 +191,8 @@
       "outputs": {
         "analysis": {
           "type": "rds",
-          "label": "Subset analysis"
+          "label": "Subset analysis",
+          "help": "The saved Seurat object of the result; it becomes the result analysis and can be read in run_r_script with readRDS(input_path(id))."
         },
         "summary": {
           "type": "metrics",
@@ -328,7 +330,8 @@
       "outputs": {
         "analysis": {
           "type": "rds",
-          "label": "Clustered analysis"
+          "label": "Clustered analysis",
+          "help": "The saved Seurat object of the result; it becomes the result analysis and can be read in run_r_script with readRDS(input_path(id))."
         },
         "summary": {
           "type": "metrics",
@@ -442,7 +445,8 @@
       "outputs": {
         "analysis": {
           "type": "rds",
-          "label": "Labeled analysis"
+          "label": "Labeled analysis",
+          "help": "The saved Seurat object of the result; it becomes the result analysis and can be read in run_r_script with readRDS(input_path(id))."
         },
         "summary": {
           "type": "metrics",
@@ -571,7 +575,8 @@
       "outputs": {
         "analysis": {
           "type": "rds",
-          "label": "Scored analysis"
+          "label": "Scored analysis",
+          "help": "The saved Seurat object of the result; it becomes the result analysis and can be read in run_r_script with readRDS(input_path(id))."
         },
         "summary": {
           "type": "metrics",
@@ -700,7 +705,8 @@
       "outputs": {
         "analysis": {
           "type": "rds",
-          "label": "Scored analysis"
+          "label": "Scored analysis",
+          "help": "The saved Seurat object of the result; it becomes the result analysis and can be read in run_r_script with readRDS(input_path(id))."
         },
         "summary": {
           "type": "metrics",
@@ -708,11 +714,13 @@
         },
         "scores-by-group": {
           "type": "table",
-          "label": "Mean score per group"
+          "label": "Mean score per group",
+          "help": "Mean module score per gene_set and group (mean_score), over all cells of the group. Scores are Seurat AddModuleScore values: relative to random control genes, not log expression."
         },
         "coverage": {
           "type": "table",
-          "label": "Genes found per set"
+          "label": "Genes found per set",
+          "help": "For each gene set, how many of its genes were found in the data."
         },
         "violin": {
           "type": "figure",
@@ -824,7 +832,8 @@
         },
         "dotplot-data": {
           "type": "table",
-          "label": "Dot plot values"
+          "label": "Dot plot values",
+          "help": "Seurat DotPlot values for the requested genes only: avg_exp_scaled (mean expression per group, z-scored across groups for each gene) and pct_exp (percent of cells detecting it)."
         },
         "dotplot": {
           "type": "figure",
@@ -1099,7 +1108,8 @@
       "outputs": {
         "analysis": {
           "type": "rds",
-          "label": "Analysis with pseudotime"
+          "label": "Analysis with pseudotime",
+          "help": "The saved Seurat object of the result; it becomes the result analysis and can be read in run_r_script with readRDS(input_path(id))."
         },
         "summary": {
           "type": "metrics",
@@ -1193,7 +1203,8 @@
       "outputs": {
         "analysis": {
           "type": "rds",
-          "label": "Analysis with spatial statistics"
+          "label": "Analysis with spatial statistics",
+          "help": "The saved Seurat object of the result; it becomes the result analysis and can be read in run_r_script with readRDS(input_path(id))."
         },
         "summary": {
           "type": "metrics",
@@ -1311,7 +1322,8 @@
       "outputs": {
         "analysis": {
           "type": "rds",
-          "label": "Analysis with niches"
+          "label": "Analysis with niches",
+          "help": "The saved Seurat object of the result; it becomes the result analysis and can be read in run_r_script with readRDS(input_path(id))."
         },
         "summary": {
           "type": "metrics",
@@ -1431,7 +1443,8 @@
       "outputs": {
         "analysis": {
           "type": "rds",
-          "label": "Decontaminated analysis"
+          "label": "Decontaminated analysis",
+          "help": "The saved Seurat object of the result; it becomes the result analysis and can be read in run_r_script with readRDS(input_path(id))."
         },
         "summary": {
           "type": "metrics",
@@ -1598,19 +1611,23 @@
         },
         "overview": {
           "type": "table",
-          "label": "Cell types tested"
+          "label": "Cell types tested",
+          "help": "One row per cell type: status (tested, or why it was skipped), samples_reference, samples_test, genes_tested and significant (FDR below the threshold)."
         },
         "top-genes": {
           "type": "table",
-          "label": "Top genes per cell type"
+          "label": "Top genes per cell type",
+          "help": "A subset: only the best rows per cell type by FDR (rows-per-type, default 500). Genes not in this table may still be tested; use full-results for every gene."
         },
         "full-results": {
           "type": "table",
-          "label": "All tested genes per cell type"
+          "label": "All tested genes per cell type",
+          "help": "Every tested gene in every tested cell type, one row per cell type and gene: cell_type, gene, logFC, logCPM, F, PValue, FDR, plus donors_up, donors_down and donors_paired when the design is paired."
         },
         "sample-expression": {
           "type": "table",
-          "label": "Per-sample log2 CPM of the top genes"
+          "label": "Per-sample log2 CPM of the top genes",
+          "help": "log2 CPM (edgeR::cpm, prior count 2) per pseudobulk sample for the genes in top-genes only."
         },
         "volcano": {
           "type": "figure",
@@ -1739,7 +1756,8 @@
       "outputs": {
         "analysis": {
           "type": "rds",
-          "label": "Annotated analysis"
+          "label": "Annotated analysis",
+          "help": "The saved Seurat object of the result; it becomes the result analysis and can be read in run_r_script with readRDS(input_path(id))."
         },
         "summary": {
           "type": "metrics",
@@ -1860,7 +1878,8 @@
       "outputs": {
         "analysis": {
           "type": "rds",
-          "label": "Analysis with domains"
+          "label": "Analysis with domains",
+          "help": "The saved Seurat object of the result; it becomes the result analysis and can be read in run_r_script with readRDS(input_path(id))."
         },
         "summary": {
           "type": "metrics",
@@ -2045,7 +2064,8 @@
         },
         "signals": {
           "type": "table",
-          "label": "Strongest genes and pathways per group (for the ledger audit)"
+          "label": "Strongest genes and pathways per group (for the ledger audit)",
+          "help": "A short list: the strongest genes and pathways per group, for citing in the ledger. Use markers and enrichment for the full ranked tables."
         },
         "enrichment": {
           "type": "table",

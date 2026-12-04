@@ -50,6 +50,12 @@ function renderQuery(data) {
   if (data.failure) lines.push(`failed: ${data.failure.code || ''} ${data.failure.message}`.trim());
   if (data.next) lines.push(data.next);
   const result = data.result;
+  const recipe = data.parameters?.recipe;
+  const NOTES = {
+    feature_by_group: 'average = mean log-normalized expression (Seurat data layer, log1p of counts per 10,000) over every cell of the group; pctDetected = percent of those cells with a value above 0.',
+    group_composition: 'Each row: label = a value of metadataField, group = a value of groupBy, fraction = share of that label\'s cells in the group (fractions sum to 1 within each label). For cell types per sample, set metadataField=sample_id and groupBy=cell_type.',
+  };
+  if (result && NOTES[recipe]) lines.push(NOTES[recipe]);
   if (result) {
     if (result.nCells !== undefined) lines.push(`cells: ${result.nCells}, genes: ${result.nFeatures ?? '?'}`);
     if (result.metadataFields?.length) lines.push(`metadata columns: ${result.metadataFields.join(', ')}`);
@@ -58,7 +64,20 @@ function renderQuery(data) {
       const columns = [];
       for (const row of panel.rows || []) for (const key of Object.keys(row)) if (!columns.includes(key)) columns.push(key);
       lines.push(columns.join('\t'));
-      for (const row of panel.rows || []) {
+      // Histogram bins with no cells at either end carry nothing.
+      let rows = panel.rows || [];
+      if (rows.length && rows.every((row) => row.start !== undefined && row.count !== undefined)) {
+        let first = 0; let last = rows.length - 1;
+        while (first < last && !rows[first].count) first += 1;
+        while (last > first && !rows[last].count) last -= 1;
+        const trimmed = rows.length - (last - first + 1);
+        rows = rows.slice(first, last + 1);
+        if (trimmed) lines.push(`(${trimmed} empty bins at the ends omitted)`);
+      }
+      const groupsShown = new Set(rows.map((row) => row.group).filter(Boolean)).size;
+      const maxGroups = data.parameters?.maxGroups ?? 24;
+      if (groupsShown >= maxGroups) lines.push(`(only the ${maxGroups} largest groups are shown; raise maxGroups up to 32 for more)`);
+      for (const row of rows) {
         lines.push(columns.map((key) => {
           const value = row[key];
           if (typeof value === 'number' && !Number.isInteger(value)) return String(Number(value.toPrecision(4)));
@@ -154,6 +173,15 @@ const requestIdProp = {
 };
 const limitProp = { limit: { type: 'integer', minimum: 1, maximum: 999 } };
 
+// The agent wrote the script; echoing it (and its step breakdown) back on
+// every call only costs context. The digest identifies it.
+function compactSandboxRun(data) {
+  if (!data || typeof data !== 'object' || !data.run || typeof data.run !== 'object') return null;
+  const { script, steps, ...run } = data.run;
+  if (script === undefined && steps === undefined) return null;
+  return textResult({ ...data, run: { ...run, scriptOmitted: 'The script is not repeated; scriptSha256 identifies it.' } });
+}
+
 function tool(name, description, properties, required, build, { readOnly = true, render } = {}) {
   return {
     name, description, build, render,
@@ -196,10 +224,15 @@ export const TOOLS = [
   ),
   tool(
     'list_verified_code',
-    'List reviewed workflows, trusted methods, their approval status, and reviewed multi-step chains. Check this before writing R.',
-    projectProp,
+    'List reviewed workflows, trusted methods, their approval status, and reviewed multi-step chains. Check this before writing R. By default each entry is brief (no parameter schemas); pass key for one entry in full, or detail "full" for everything (large).',
+    { ...projectProp, key: { type: 'string', description: 'One entry key, e.g. pseudobulk-de, for its parameters, outputs and deviations.' },
+      detail: { type: 'string', enum: ['brief', 'full'] } },
     ['projectId'],
-    a => ({ method: 'GET', path: `${project(a)}/verified-code` })
+    a => {
+      if (a.key !== undefined) return { method: 'GET', path: `${project(a)}/verified-code?key=${encodeURIComponent(str(a, 'key'))}` };
+      if (a.detail !== undefined && !['brief', 'full'].includes(a.detail)) throw new ToolInputError('detail is brief or full.');
+      return { method: 'GET', path: `${project(a)}/verified-code${a.detail === 'full' ? '' : '?detail=brief'}` };
+    }
   ),
   tool(
     'list_workflows',
@@ -324,7 +357,7 @@ export const TOOLS = [
   ),
   tool(
     'query_analysis',
-    'Read-only question about a saved analysis (its analysisObjectId, e.g. a run result). Nothing is changed. recipe: "overview" (cells, genes, QC distributions, cells per cluster, and the metadata columns you can use); "metadata_distribution" (counts per value of metadataField, or a histogram if numeric); "group_composition" (fraction of each groupBy group within each value of metadataField, e.g. cell types per sample); "feature_by_group" (average expression and % of cells detecting up to 12 genes per groupBy group; add splitBy, e.g. "sample", for one row per group and sample, to check a finding donor by donor). groupBy is "seurat_clusters" (default), "ident", or any categorical metadata column such as a cell-type column. Waits up to waitSeconds (default 20) for the answer; if it is still running, call get_query.',
+    'Read-only question about a saved analysis (its analysisObjectId, e.g. a run result). Nothing is changed. recipe: "overview" (cells, genes, QC distributions, cells per cluster, and the metadata columns you can use); "metadata_distribution" (counts per value of metadataField, or a histogram if numeric); "group_composition" (fraction of each groupBy group within each value of metadataField; for cell types per sample use metadataField "sample_id" and groupBy "cell_type"); "feature_by_group" (mean log-normalized expression and % of cells detecting up to 12 genes per groupBy group; add splitBy, e.g. "sample", for one row per group and sample, to check a finding donor by donor). groupBy is "seurat_clusters" (default), "ident", or any categorical metadata column such as a cell-type column. Waits up to waitSeconds (default 20) for the answer; if it is still running, call get_query.',
     {
       ...projectProp,
       analysisObjectId: { type: 'string' },
@@ -536,14 +569,15 @@ export const TOOLS = [
           : str(a, 'requestId', ID.requestId, REQUEST_ID_HINT);
       return { method: 'POST', path: base, body };
     },
-    { readOnly: false }
+    { readOnly: false, render: compactSandboxRun }
   ),
   tool(
     'get_sandbox_run',
     'State of a sandbox run (queued, running, draft_ready, failed, ...), its output files, the last lines of the R console, and any error.',
     { ...projectProp, runId: { type: 'string' } },
     ['projectId', 'runId'],
-    a => ({ method: 'GET', path: `${project(a)}/sandbox-runs/${str(a, 'runId', ID.sandboxRun)}` })
+    a => ({ method: 'GET', path: `${project(a)}/sandbox-runs/${str(a, 'runId', ID.sandboxRun)}` }),
+    { render: compactSandboxRun }
   ),
   tool(
     'read_sandbox_file',
@@ -635,7 +669,7 @@ export const TOOLS = [
   tool(
     'record_ledger_entry',
     [
-      'Record one entry in the analysis ledger. Common fields: kind, tab, title, evidence (list of {sandboxRunId or runId, file, locator, value}: the output that supports the entry, where in it, and the number read there).',
+      'Record one entry in the analysis ledger. Common fields: kind, tab, title (a check entry may omit it: it takes the checklist item title), evidence (list of {sandboxRunId or runId, file, locator, value}: the output that supports the entry, where in it, and the number read there).',
       'decision: choice, alternatives (list), rationale, impact (high|medium|low), optional sensitivity {checked, summary} (checked needs evidence).',
       'annotation: grouping (e.g. "seurat_clusters res0.6" or "myeloid_sub res0.5"), group, label, markers (2+ genes), confidence (high|medium|low), alternatives (required unless high), optional cells; needs evidence.',
       'finding: statement, confidence, sampleSupport (all|most|one|not_checked|not_applicable), optional limitations; needs evidence with a locator or value.',
@@ -651,7 +685,7 @@ export const TOOLS = [
         type: 'object',
         description: 'The entry. kind is one of decision, annotation, finding, issue, check, interpretation, prediction; tab is an analysis tab.',
         properties: { kind: { type: 'string', enum: LEDGER_KINDS }, tab: tabProp },
-        required: ['kind', 'tab', 'title'],
+        required: ['kind', 'tab'],
       },
       requestId: requestIdProp,
     },

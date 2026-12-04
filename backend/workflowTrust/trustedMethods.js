@@ -156,9 +156,11 @@ function validateMethod(method, catalog) {
   if (outputs.length < 1 || outputs.length > 8) fail(`${method.key} needs 1-8 outputs.`);
   for (const [name, output] of outputs) {
     if (!KEY.test(name)) fail(`${method.key} output names must be lowercase identifiers.`);
-    only(output, ['type', 'label'], `${method.key} output ${name}`);
+    only(output, ['type', 'label', 'help'], `${method.key} output ${name}`);
     if (!OUTPUT_TYPES.includes(output.type)) fail(`${method.key} output ${name} type is unsupported.`);
     line(output.label, `${method.key} output ${name} label`, 100);
+    // What the output holds (columns, which rows), shown to people and agents.
+    if (output.help !== undefined) line(output.help, `${method.key} output ${name} help`, 400);
   }
   if (method.outputs[method.summaryOutput]?.type !== 'metrics') fail(`${method.key} summaryOutput must name a metrics output.`);
   if (method.outputs.analysis && method.outputs.analysis.type !== 'rds') fail(`${method.key} 'analysis' must be rds.`);

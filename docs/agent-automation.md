@@ -115,7 +115,9 @@ These apply in every mode:
   question and needs no study:
   - `overview`: cells, genes, QC distributions, and the metadata columns.
   - `metadata_distribution`: one column's values or histogram.
-  - `group_composition`: groups per value of a column.
+  - `group_composition`: the fraction of each `groupBy` group within each
+    value of `metadataField`. For cell types per sample, use
+    `metadataField=sample_id` and `groupBy=cell_type`.
   - `feature_by_group`: mean expression and percent detected, for up to 12
     genes per group. Add `splitBy` (for example the sample) to check a finding
     donor by donor.
