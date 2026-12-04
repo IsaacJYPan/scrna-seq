@@ -483,18 +483,10 @@ export default function QualityControl({ callApi, datasetInfo, currentProvId, op
 
       {/* Manual Threshold Controls */}
       <fieldset disabled={!canMutate} className="card p-6 mb-8 border-l-4 border-l-primary relative overflow-hidden disabled:opacity-60">
-        {(result || pipelineState?.qc) && (
-          <div className="absolute top-0 right-0 px-3 py-1 bg-success/10 text-success text-xs font-semibold rounded-bl-lg border-b border-l border-success/20">
-            Active Filter Applied
-          </div>
-        )}
         <div className="flex flex-col gap-3 mb-5 sm:flex-row sm:items-center sm:justify-between">
           <h3 className="font-bold flex items-center gap-2 text-text">
             Filtering thresholds
           </h3>
-          <span className="text-xs font-medium text-slate-400">
-            {pipelineState?.isSubset || datasetInfo?.parentObjId ? 'Subset Inherited Mode' : 'Manual Mode'}
-          </span>
         </div>
         <div className="grid grid-cols-1 gap-6 md:grid-cols-2 xl:grid-cols-4">
           <div>

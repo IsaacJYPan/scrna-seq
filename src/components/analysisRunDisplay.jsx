@@ -105,8 +105,12 @@ const MAX_VISIBLE_RUN_NOTES = 100;
 export function JobLogs({ logs }) {
   const rows = Array.isArray(logs) ? logs.slice(0, MAX_VISIBLE_RUN_NOTES) : [];
   if (!rows.length) return <EmptyNotice title="No run notes yet">Run notes appear after compute begins.</EmptyNotice>;
+  // Routine progress notes stay folded; a warning or error opens the log.
+  const needsAttention = rows.some(entry => entry?.level === 'error' || entry?.level === 'warn');
   return (
-    <div className="max-h-56 overflow-y-auto rounded-lg border border-border bg-black/20 custom-scrollbar">
+    <details open={needsAttention} className="text-sm">
+      <summary className="cursor-pointer text-textMuted">Run log · {rows.length}</summary>
+    <div className="mt-2 max-h-56 overflow-y-auto rounded-lg border border-border bg-black/20 custom-scrollbar">
       {rows.map((entry, index) => (
         <div key={`${entry?.ts || index}-${index}`} className="border-b border-border/40 p-3 text-xs last:border-b-0">
           <div className="mb-1 flex flex-wrap items-center gap-2">
@@ -119,5 +123,6 @@ export function JobLogs({ logs }) {
         </div>
       ))}
     </div>
+    </details>
   );
 }

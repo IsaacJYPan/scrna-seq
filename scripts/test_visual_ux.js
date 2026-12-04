@@ -772,6 +772,9 @@ async function prepareVisualPage(context, { logConsole = true, fullPipeline = fa
       })
     });
   });
+  await page.route('**/api/runners*', async route => {
+    await route.fulfill({ status: 200, contentType: 'application/json', headers: corsHeaders, body: JSON.stringify({ computeMode: 'server', runners: [] }) });
+  });
   await page.route('**/api/artifact-versions/*', async route => {
     await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ items: [], nextCursor: null }) });
   });
@@ -877,8 +880,8 @@ async function prepareVisualPage(context, { logConsole = true, fullPipeline = fa
     updatedAt: '2026-01-01 00:00:00'
   };
   const visualAnalysisObject = (overrides = {}) => ({
-    id: 'ao_visualmock0001', ownerUserId: 1, projectId: visualProject.id,
-    datasetId: null, parentObjectId: null, lineageRootId: 'ao_visualmock0001',
+    id: 'ao_0000000000000001', ownerUserId: 1, projectId: visualProject.id,
+    datasetId: null, parentObjectId: null, lineageRootId: 'ao_0000000000000001',
     objectType: 'seurat', displayName: 'PBMC_3k_Tutorial',
     metadata: { sourceType: 'pbmc3k_demo', summary: { cells: 2700, features: 13714, density: 2.59 } },
     createdByProvenanceId: null, createdAt: '2026-01-01 00:00:00', updatedAt: '2026-01-01 00:00:00',
@@ -890,6 +893,8 @@ async function prepareVisualPage(context, { logConsole = true, fullPipeline = fa
   // one that then persists across the in-test page reload (so the pipeline tabs stay
   // enabled instead of reverting to a disabled/empty state).
   let demoObjectExists = false;
+  // Figures saved to the project gallery during the save-figure flow.
+  const visualProjectFigures = [];
 
   const visualConditions = [
     { id: 'condition_control', name: 'Control' },
@@ -903,7 +908,7 @@ async function prepareVisualPage(context, { logConsole = true, fullPipeline = fa
   ];
   const visualBindings = visualSamples.map((sample, index) => ({
     id: `binding_visual_${index + 1}`,
-    analysisObjectId: 'ao_visualmock0001',
+    analysisObjectId: 'ao_0000000000000001',
     sampleId: sample.id,
     sampleName: sample.name,
     cellMetadataColumn: 'orig.ident',
@@ -911,7 +916,7 @@ async function prepareVisualPage(context, { logConsole = true, fullPipeline = fa
   }));
   const visualContrasts = [{
     id: 'contrast_visual_1',
-    analysisObjectId: 'ao_visualmock0001',
+    analysisObjectId: 'ao_0000000000000001',
     name: 'Treated vs control',
     numeratorConditionName: 'Treated',
     denominatorConditionName: 'Control',
@@ -927,8 +932,8 @@ async function prepareVisualPage(context, { logConsole = true, fullPipeline = fa
     description: 'Compare a conservative normalization strategy before project review.',
     visibility: 'private',
     status: 'active',
-    baseAnalysisObjectId: 'ao_visualmock0001',
-    headAnalysisObjectId: 'ao_visualmock0001',
+    baseAnalysisObjectId: 'ao_0000000000000001',
+    headAnalysisObjectId: 'ao_0000000000000001',
     version: 1,
   }];
 
@@ -989,21 +994,21 @@ async function prepareVisualPage(context, { logConsole = true, fullPipeline = fa
     } else if (/\/analysis-objects\/[^/]+\/lineage$/.test(path)) {
       body = {
         projectId: visualProject.id,
-        objectId: 'ao_visualmock0001',
-        rootObjectId: 'ao_visualmock0001',
+        objectId: 'ao_0000000000000001',
+        rootObjectId: 'ao_0000000000000001',
         nodes: demoObjectExists ? [
           visualAnalysisObject(),
           visualAnalysisObject({
             id: 'ao_visualfork0002',
-            parentObjectId: 'ao_visualmock0001',
-            lineageRootId: 'ao_visualmock0001',
+            parentObjectId: 'ao_0000000000000001',
+            lineageRootId: 'ao_0000000000000001',
             displayName: 'Forked PBMC branch',
             createdAt: '2026-01-02 00:00:00',
           }),
         ] : [],
         edges: demoObjectExists ? [{
           id: 'aoe_visualfork0001',
-          parentAnalysisObjectId: 'ao_visualmock0001',
+          parentAnalysisObjectId: 'ao_0000000000000001',
           childAnalysisObjectId: 'ao_visualfork0002',
           jobId: 'job_visual_fork_1',
           edgeType: 'checkpoint_fork',
@@ -1025,8 +1030,8 @@ async function prepareVisualPage(context, { logConsole = true, fullPipeline = fa
         id: 'job_visual_1',
         status: 'completed',
         jobType: 'pbmc.pipeline.v1',
-        analysisObjectId: 'ao_visualmock0001',
-        resultAnalysisObjectId: 'ao_visualmock0001',
+        analysisObjectId: 'ao_0000000000000001',
+        resultAnalysisObjectId: 'ao_0000000000000001',
         datasetId: null,
         createdAt: '2026-01-01 00:00:00'
       }] : [];
@@ -1034,12 +1039,19 @@ async function prepareVisualPage(context, { logConsole = true, fullPipeline = fa
       body = demoObjectExists ? [{
         id: 'prov_visual_1',
         operation: 'load_demo',
-        analysisObjectId: 'ao_visualmock0001',
+        analysisObjectId: 'ao_0000000000000001',
         jobId: 'job_visual_1',
         createdAt: '2026-01-01 00:00:00'
       }] : [];
     } else if (/\/figures$/.test(path)) {
-      body = [];
+      if (method === 'POST') {
+        const record = jsonBody(request);
+        status = 201;
+        body = { ...record, id: `fig_visual_${visualProjectFigures.length + 1}`, projectId: visualProject.id, createdAt: '2026-08-01T00:00:00.000Z' };
+        visualProjectFigures.push(body);
+      } else {
+        body = visualProjectFigures;
+      }
     } else if (/\/analysis-objects\/[^/]+\/summary$/.test(path)) {
       // PATCH summary — echo the persisted counts back on the object.
       const patch = jsonBody(request);
@@ -1712,7 +1724,7 @@ async function main() {
           const saveToGalleryBtn = page.getByRole('button', { name: 'Save to Figure Gallery', exact: true }).first();
           if (await saveToGalleryBtn.count() > 0) {
             await saveToGalleryBtn.click();
-            const saveFeedback = page.getByText('Saved as visual-umap.png', { exact: true }).first();
+            const saveFeedback = page.getByText(/^Saved (as visual-umap\.png|to the .+ gallery and exported as visual-umap\.png\.)$/).first();
             try {
               await saveFeedback.waitFor({ state: 'visible', timeout: 5000 });
               pass('Figure save completion is shown to the user');

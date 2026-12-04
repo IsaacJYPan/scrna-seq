@@ -247,7 +247,7 @@ export default function DifferentialExpression({
     <div className="page-scroll custom-scrollbar">
       <div className="mx-auto flex max-w-6xl flex-col gap-4">
         <PageHeader title="Markers / Differential Expression" description={<>
-          Run marker analysis with approved settings and review its saved scientific summary. Authorized result tables can be exported from Runs &amp; Results.
+          Find the genes that distinguish each cell group. Full result tables export from Runs &amp; Results.
         </>} actions={<>
 
             <button
@@ -271,11 +271,6 @@ export default function DifferentialExpression({
 
         </>} />
 
-        <dl className="grid grid-cols-2 sm:grid-cols-3 gap-x-5 gap-y-3 rounded-lg border border-border bg-surface/50 px-4 py-3 text-sm">
-          <div className="min-w-0"><dt className="text-xs text-textMuted">Project</dt><dd className="break-words font-medium text-text">{activeProject?.name || 'Selected project'}</dd></div>
-          <div className="min-w-0"><dt className="text-xs text-textMuted">Dataset</dt><dd className="break-words text-text">{selectedObjectId ? selectedAnalysisName : 'None selected'}</dd></div>
-          <div className="min-w-0 col-span-2 sm:col-span-1"><dt className="text-xs text-textMuted">Private analysis workspace</dt><dd className="text-text">Available only to the analysis owner</dd></div>
-        </dl>
         {isDbBackedObject && ownsPrivateLiveObject && !unsavedLiveChanges && <p className="text-sm text-textMuted">Runs use the saved checkpoint; live changes must be saved first.</p>}
 
         {isDbBackedObject && ownsPrivateLiveObject && unsavedLiveChanges && (

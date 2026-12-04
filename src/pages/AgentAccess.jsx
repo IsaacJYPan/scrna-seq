@@ -275,6 +275,10 @@ function AgentAccessProject({ currentWs, userId, projectId, refreshAnalysisObjec
             </div>
             <fieldset className="space-y-2">
               <legend className="text-xs font-bold text-textMuted">Capabilities</legend>
+              <div className="flex flex-wrap gap-2 pb-1">
+                <button type="button" className="btn btn-secondary text-xs" onClick={() => setForm(f => ({ ...f, capabilities: ['metadata.read', 'results.read'].filter(name => catalog.some(cap => cap.name === name)) }))}>Read only</button>
+                <button type="button" className="btn btn-secondary text-xs" onClick={() => setForm(f => ({ ...f, disclosureProfile: 'labels', capabilities: catalog.filter(cap => !role || (cap.sponsorRoles || []).includes(role)).map(cap => cap.name) }))}>Full analyst</button>
+              </div>
               {catalog.map(cap => {
                 const allowed = !role || (cap.sponsorRoles || []).includes(role);
                 return (
@@ -303,6 +307,10 @@ function AgentAccessProject({ currentWs, userId, projectId, refreshAnalysisObjec
                   {LIFETIMES.map(l => <option key={l.seconds} value={l.seconds}>{l.label}</option>)}
                 </select>
               </label>
+            </div>
+            <details className="text-xs">
+              <summary className="cursor-pointer font-bold text-textMuted">Limits · {form.maxOutstandingRuns} active run{Number(form.maxOutstandingRuns) === 1 ? '' : 's'}, {form.maxCpuHours} CPU-hours, {form.maxOpenProposals} open proposals</summary>
+            <div className="mt-2 grid grid-cols-1 gap-3 md:grid-cols-3">
               <label className="space-y-1 text-xs font-bold text-textMuted">Max active runs
                 <input type="number" min={0} max={10} value={form.maxOutstandingRuns} onChange={e => setForm(f => ({ ...f, maxOutstandingRuns: e.target.value }))}
                   className="w-full rounded border border-border bg-background px-3 py-2 text-sm font-normal text-text" />
@@ -316,6 +324,7 @@ function AgentAccessProject({ currentWs, userId, projectId, refreshAnalysisObjec
                   className="w-full rounded border border-border bg-background px-3 py-2 text-sm font-normal text-text" />
               </label>
             </div>
+            </details>
             <p className="text-xs text-textMuted">Never available to agents: data export, approving workflows, or accepting results. Their own R runs only in sandboxes you create.</p>
             <button type="submit" disabled={Boolean(busy) || !form.agentName.trim() || form.capabilities.length === 0} className="btn btn-primary inline-flex items-center gap-2 text-sm">
               {busy === 'create' ? <Loader2 size={16} className="animate-spin" /> : <Bot size={16} />} Create agent and credential

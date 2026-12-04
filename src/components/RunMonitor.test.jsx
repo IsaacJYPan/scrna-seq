@@ -17,6 +17,7 @@ it('shows honest progress, service elapsed, retained target and container observ
   expect(screen.getByRole('list', { name: 'Monitored runs' })).toBeVisible();
   expect(screen.getByRole('region', { name: 'Selected run monitoring' })).toBeVisible();
   expect(screen.getByRole('region', { name: 'Worker status' })).toHaveTextContent('Current');
+  fireEvent.click(screen.getByText('Technical details'));
   expect(screen.getByText('Last heartbeat')).toBeVisible();
   expect(screen.getByText('Lease expiry')).toBeVisible();
   expect(screen.getByText('Progress is not reported.')).toBeVisible();
@@ -68,6 +69,7 @@ it('preserves last confirmed state and frozen elapsed on SSH disconnect, then re
   const target = { id: 'lab', name: 'Current laptop profile', serviceIdentity: 'same-server', status: 'connected', sshTunnel: { state: 'connected' } };
   window.desktopShell = { getCurrentTarget: async () => target, onTargetStatus: listener => { notify = listener; return () => {}; } };
   render(<RunMonitor {...props} />); await open();
+  fireEvent.click(screen.getByText('Technical details'));
   vi.useFakeTimers();
   const elapsed = screen.getByLabelText('Run elapsed time').textContent;
   const lastObserved = screen.getByLabelText('Last run observation').textContent;

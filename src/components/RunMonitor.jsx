@@ -223,7 +223,7 @@ export default function RunMonitor({ projectId, userId }) {
           <span className="block text-sm font-medium break-words">{label(item)}</span>
           <span className="block text-xs text-textMuted">{item.kind === 'r-console' ? 'Private R command' : 'Analysis job'} · {stateLabels[item.status] || 'Unconfirmed'}</span>
           <span className="block text-xs text-textMuted">{date(item.timestamps?.createdAt)}</span>
-          <span className="block break-all text-xs">{item.id}</span>
+          <span className="sr-only"> · {item.id}</span>
         </button></li>)}
         </ul>
         {loading && <p role="status" className="text-sm">Loading run observations…</p>}
@@ -234,26 +234,37 @@ export default function RunMonitor({ projectId, userId }) {
         {checking && !visibleDetail && <p role="status" className="text-sm">Checking the selected run…</p>}
         {visibleDetail && <>
           <h4 className="font-semibold">{lastConfirmed ? 'Last confirmed server state' : 'Server state'}: {stateLabels[visibleDetail.status] || 'Unconfirmed'}</h4>
-          <p className="text-xs break-all">{label(visibleDetail)} · {visibleDetail.id}</p>
+          <p className="text-xs">{label(visibleDetail)}</p>
           <dl className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-4 gap-y-1 text-xs">
-            <dt>Last observed</dt><dd aria-label="Last run observation">{date(visibleDetail.checkedAt)}</dd>
-            <dt>Queue elapsed</dt><dd>{duration(timing?.queueElapsedMs)}</dd>
             <dt>Run elapsed</dt><dd aria-label="Run elapsed time">{duration(timing?.runElapsedMs)}</dd>
-            <dt>Total elapsed</dt><dd>{duration(timing?.totalElapsedMs)}</dd>
-            <dt>Queued</dt><dd>{date(visibleDetail.timestamps?.createdAt)}</dd>
             <dt>Started</dt><dd>{date(visibleDetail.timestamps?.startedAt)}</dd>
             <dt>Finished</dt><dd>{date(visibleDetail.timestamps?.completedAt || visibleDetail.timestamps?.canceledAt)}</dd>
           </dl>
-          <div className="rounded border border-border p-3 text-xs space-y-1">
-            <p>{visibleDetail.progress?.state === 'complete' ? 'Run completed.' : 'Progress is not reported.'}</p>
-            <p>Remaining time is unknown.</p>
-            {visibleDetail.progress?.note && <p className="text-textMuted">{visibleDetail.progress.note}</p>}
-            {activeStatuses.has(visibleDetail.status) && !lastConfirmed && <p className="text-textMuted">This selected record refreshes every five seconds while work is active.</p>}
-          </div>
-          <ExecutionTargetEvidence target={visibleDetail.target} />
-          <ResourceObservation resources={visibleDetail.resources} lastConfirmed={lastConfirmed} />
-          <WorkerObservation worker={visibleDetail.worker} />
           {visibleDetail.error?.message && <p className="rounded border border-danger/30 p-3 text-xs text-danger">{visibleDetail.error.message}</p>}
+          {activeStatuses.has(visibleDetail.status) && <>
+            <div className="rounded border border-border p-3 text-xs space-y-1">
+              <p>Progress is not reported.</p>
+              <p>Remaining time is unknown.</p>
+              {visibleDetail.progress?.note && <p className="text-textMuted">{visibleDetail.progress.note}</p>}
+              {!lastConfirmed && <p className="text-textMuted">This selected record refreshes every five seconds while work is active.</p>}
+            </div>
+            <ResourceObservation resources={visibleDetail.resources} lastConfirmed={lastConfirmed} />
+          </>}
+          <details className="text-xs"><summary className="cursor-pointer">Technical details</summary>
+            <div className="mt-2 space-y-3">
+              <dl className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-4 gap-y-1">
+                <dt>Run ID</dt><dd className="break-all">{visibleDetail.id}</dd>
+                <dt>Last observed</dt><dd aria-label="Last run observation">{date(visibleDetail.checkedAt)}</dd>
+                <dt>Queued</dt><dd>{date(visibleDetail.timestamps?.createdAt)}</dd>
+                <dt>Queue elapsed</dt><dd>{duration(timing?.queueElapsedMs)}</dd>
+                <dt>Total elapsed</dt><dd>{duration(timing?.totalElapsedMs)}</dd>
+              </dl>
+              {!activeStatuses.has(visibleDetail.status) && visibleDetail.progress?.note && <p className="text-textMuted">{visibleDetail.progress.note}</p>}
+              <ExecutionTargetEvidence target={visibleDetail.target} />
+              {!activeStatuses.has(visibleDetail.status) && <ResourceObservation resources={visibleDetail.resources} lastConfirmed={lastConfirmed} />}
+              <WorkerObservation worker={visibleDetail.worker} />
+            </div>
+          </details>
           <details className="text-xs"><summary className="cursor-pointer">Run notes{logs?.items?.length ? ` · ${Math.min(logs.items.length, 50)}` : ''}</summary>
             <div className="mt-2 max-h-64 space-y-2 overflow-auto">
               {(logs?.items || []).slice(0, 50).map((entry, index) => <div key={`${entry.ts || index}-${index}`} className="rounded border border-border p-2"><p className="text-textMuted">{date(entry.ts)} · {entry.level || 'info'}</p><p className="mt-1 whitespace-pre-wrap break-words">{entry.message}</p></div>)}

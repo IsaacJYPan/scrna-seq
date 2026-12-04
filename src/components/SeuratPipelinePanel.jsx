@@ -1021,6 +1021,8 @@ export function SeuratPipelinePanel({
               ) : (
                 <p className="text-sm text-textMuted">A summary will appear here when the analysis run finishes.</p>
               )}
+              {/* While the run is still working there is nothing to continue with yet. */}
+              {(resultObjectId || runEnded || loadJob?.id) ? (<>
               <div className="mt-3 space-y-2 text-xs text-textMuted">
                 <p>Result: <span className="text-text">{resultObject?.displayName || resultObject?.name || (resultObjectId ? 'Dataset is ready' : runEnded ? 'None' : 'Not available yet')}</span></p>
                 <p>Saved version: <span className="text-text">{checkpointArtifact ? 'Available' : runEnded ? 'None, the run did not finish' : 'Not available yet'}</span></p>
@@ -1099,6 +1101,13 @@ export function SeuratPipelinePanel({
                   Open Runs & Results
                 </button>
               </div>
+              </>) : (
+                <div className="mt-4">
+                  <button onClick={() => setActiveTab('history')} className="btn btn-secondary text-sm">
+                    Open Runs & Results
+                  </button>
+                </div>
+              )}
             </div>
 
             <details className="rounded border border-border bg-background/40 p-4 lg:col-span-2">
