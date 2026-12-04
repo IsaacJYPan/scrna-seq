@@ -110,6 +110,21 @@ few small jobs on the cluster and must pass before agents may use it; if a
 check fails, report which one (docs/agent-automation.md, "Sandboxes on
 Slurm", explains each).
 
+### 5. Turn on the R console (optional)
+
+The R console runs each script in a fresh container with no network, built
+from `r-backend/Dockerfile`. With Docker running:
+
+```
+npm run local:setup -- --r-console
+```
+
+The first build takes 30-60 minutes and ~10 GB of disk. Setup records the
+image by its sha256 id in `local/cairn.env`; `npm run local` then starts the
+sandbox broker beside the app, and the R console page shows the editor. Docker
+must be running whenever the app is. Rerun with `--r-console` after pulling
+changes to `r-backend/`, or with `--no-r-console` to turn it off.
+
 ### What does not work locally
 
 - On Windows and macOS, agent-written R runs only on the cluster (the local

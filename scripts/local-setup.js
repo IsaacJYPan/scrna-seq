@@ -12,6 +12,7 @@
 //        [--slurm-key ~/.ssh/id_ed25519] [--slurm-partition p] [--slurm-account a] [--slurm-qos q]
 //        [--slurm-rscript "apptainer exec /path/r.sif Rscript"] [--slurm-modules "R/4.5"]
 //        [--slurm-apptainer-image /scratch/me/cairn-r.sif --slurm-image-digest sha256:...]
+//   npm run local:setup -- --r-console       build the R console's sandbox image (needs Docker)
 //   npm run local:setup -- --check           report only, change nothing
 //
 // Then: `npm run local` starts the app, `npm run local:qualify` checks the cluster.
@@ -42,7 +43,8 @@ const SLURM_FLAGS = {
   'slurm-image-digest': 'SLURM_SANDBOX_IMAGE_DIGEST',
   'slurm-name': 'SLURM_TARGET_NAME',
 };
-const BOOLEAN_FLAGS = new Set(['install-r-packages', 'check', 'no-docker', 'no-slurm', 'help']);
+const BOOLEAN_FLAGS = new Set(['install-r-packages', 'check', 'no-docker', 'no-slurm', 'r-console', 'no-r-console', 'help']);
+const R_CONSOLE_IMAGE_TAG = 'cairn-r:local';
 
 function parseArgs(argv) {
   const args = {};
@@ -243,6 +245,49 @@ function checkSlurm(values) {
   }
 }
 
+// The R console and agent R run each script in a fresh no-network container
+// built from r-backend/Dockerfile. `npm run local` starts the sandbox broker
+// whenever EXPERT_R_SANDBOX_IMAGE names that image by its sha256 id.
+function imageId(tag) {
+  const inspect = run('docker', ['image', 'inspect', tag, '--format', '{{.Id}}']);
+  const id = inspect.status === 0 ? inspect.stdout.trim() : '';
+  return /^sha256:[0-9a-f]{64}$/.test(id) ? id : null;
+}
+
+function rConsoleSettings(args, existing, check) {
+  if (args['no-r-console']) {
+    step('R console (optional)', true, 'turned off');
+    return {};
+  }
+  const current = existing.EXPERT_R_SANDBOX_IMAGE;
+  if (!args['r-console']) {
+    if (!current) {
+      console.log('[note] R console: off. To turn it on (needs Docker; the first build takes 30-60 minutes):');
+      console.log('       npm run local:setup -- --r-console');
+      return {};
+    }
+    const present = run('docker', ['image', 'inspect', current, '--format', '{{.Id}}']).status === 0;
+    step('R console sandbox image', present, present ? current.slice(0, 19) : 'the recorded image is gone',
+      'Rebuild it with: npm run local:setup -- --r-console  (or turn the console off with --no-r-console)');
+    return { EXPERT_R_SANDBOX_IMAGE: current };
+  }
+  if (run('docker', ['info', '--format', '{{.ServerVersion}}']).status !== 0) {
+    step('R console sandbox image', false, 'Docker is not running', 'Start Docker Desktop (or the docker service) and rerun with --r-console.');
+    return current ? { EXPERT_R_SANDBOX_IMAGE: current } : {};
+  }
+  if (!check) {
+    console.log(`[..]   Building ${R_CONSOLE_IMAGE_TAG} from r-backend/Dockerfile (30-60 minutes the first time)…`);
+    const build = run('docker', ['build', '-t', R_CONSOLE_IMAGE_TAG, '-f', path.join('r-backend', 'Dockerfile'), 'r-backend'], { stdio: 'inherit' });
+    if (build.status !== 0) {
+      step('R console sandbox image', false, 'docker build failed', 'Read the build output above, then rerun with --r-console.');
+      return current ? { EXPERT_R_SANDBOX_IMAGE: current } : {};
+    }
+  }
+  const id = imageId(R_CONSOLE_IMAGE_TAG);
+  step('R console sandbox image', Boolean(id), id ? `${R_CONSOLE_IMAGE_TAG} ${id.slice(0, 19)}` : 'not built', 'Rerun: npm run local:setup -- --r-console');
+  return id ? { EXPERT_R_SANDBOX_IMAGE: id } : {};
+}
+
 function portFree(port) {
   return new Promise((resolve) => {
     const server = require('net').createServer();
@@ -296,9 +341,10 @@ async function main() {
   if (databaseReady) initSchema(databaseUrl, check);
 
   const slurm = slurmSettings(args, existing);
-  // Settings the user added by hand are kept; cluster settings come only from
-  // slurmSettings, so --no-slurm removes them.
-  const kept = Object.fromEntries(Object.entries(existing).filter(([key]) => !Object.values(SLURM_FLAGS).includes(key)));
+  const rConsole = rConsoleSettings(args, existing, check);
+  // Settings the user added by hand are kept; cluster and R console settings
+  // come only from their own steps, so --no-slurm and --no-r-console remove them.
+  const kept = Object.fromEntries(Object.entries(existing).filter(([key]) => !Object.values(SLURM_FLAGS).includes(key) && key !== 'EXPERT_R_SANDBOX_IMAGE'));
   const values = {
     ...kept,
     NODE_ENV: 'development',
@@ -311,11 +357,13 @@ async function main() {
     PORT: existing.PORT,
     PLUMBER_PORT: existing.PLUMBER_PORT,
     ...slurm,
+    ...rConsole,
   };
   if (!check) {
     writeLocalEnv(values, {
       CAIRN_OPEN_DEVELOPMENT: 'Every method approved; agents set up their own studies. Set to 0 to require approvals.',
       SLURM_SSH_TARGET: 'Cluster: runs chosen for "Slurm cluster" go here over SSH.',
+      EXPERT_R_SANDBOX_IMAGE: 'R console and agent R: each script runs in a fresh no-network container of this image.',
     });
     step('Settings', true, path.relative(ROOT, ENV_FILE));
   }
@@ -332,6 +380,7 @@ async function main() {
   console.log('Ready. Start the app with:  npm run local');
   console.log('Then open http://localhost:5173 and create an account (the first account is yours).');
   if (slurm.SLURM_SSH_TARGET) console.log('Check the cluster with:     npm run local:qualify');
+  if (rConsole.EXPERT_R_SANDBOX_IMAGE) console.log('The R console is on; Docker must be running while the app is.');
   return 0;
 }
 
