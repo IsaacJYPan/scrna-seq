@@ -132,7 +132,7 @@ function describeSeuratPipeline(job, cite) {
     sentences.push(`A ${formatNumber(p.umapComponents)}-dimensional UMAP embedding was computed from ${ordinalDims(p.umapDims)} (${formatNumber(p.umapNeighbors)} neighbours, minimum distance ${formatNumber(p.umapMinDist)}).`);
   }
   if (spatial && reaches(p.stopAfter, 'umap')) {
-    sentences.push("Spatially variable genes were ranked by Moran's I of normalized expression on the variable genes, using a row-standardized six-nearest-neighbour graph of spots within each section.");
+    sentences.push("Spatially variable genes were ranked by Moran's I of normalized expression on the variable genes, using a row-standardized six-nearest-neighbour graph of spots within each section. Neighbourhood enrichment between clusters was scored as z-scores of neighbouring-spot counts against 200 within-section permutations of the cluster labels.");
   }
   sentences.push(`The random seed was ${formatNumber(p.seed)}.`);
   const heading = spatial ? 'Spatial preprocessing and clustering'

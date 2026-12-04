@@ -56,6 +56,7 @@ function pipelineReceiptPayload({ checksumSha256, sizeBytes, seurat = false, spa
       ...(spatial ? {
         n_sections: 1, images: ['slice1'],
         spatially_variable_genes: [{ gene: 'GENE024', morans_i: 0.96 }],
+        neighbouring_clusters: [{ cluster_a: '0', cluster_b: '1', z: 4.2 }],
       } : {}),
     },
     ...(seurat ? { warnings: [] } : {}),

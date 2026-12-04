@@ -1339,6 +1339,20 @@ function(req, res) {
       NULL
     })
     if (!is.null(spatial_genes)) obj@misc$spatial_variable_genes <- spatial_genes
+    neighbourhood <- tryCatch(spatial_neighbourhood_enrichment(obj, as.character(obj$seurat_clusters), seed = used_seed),
+      error = function(e) {
+        warnings <<- c(warnings, "Cluster neighbourhood enrichment could not be computed.")
+        NULL
+      })
+    if (!is.null(neighbourhood)) obj@misc$cluster_neighbourhood <- neighbourhood
+    top_neighbours <- if (is.null(neighbourhood)) list() else {
+      z <- neighbourhood$z
+      upper <- which(upper.tri(z), arr.ind = TRUE)
+      upper <- upper[order(z[upper], decreasing = TRUE), , drop = FALSE]
+      lapply(seq_len(min(10L, nrow(upper))), function(i) list(
+        cluster_a = rownames(z)[upper[i, 1]], cluster_b = colnames(z)[upper[i, 2]],
+        z = round(z[upper[i, 1], upper[i, 2]], 2)))
+    }
     top_spatial <- if (is.null(spatial_genes)) list() else
       lapply(seq_len(min(20L, nrow(spatial_genes))), function(i)
         list(gene = spatial_genes$gene[i], morans_i = round(spatial_genes$moran_i[i], 4)))
@@ -1358,7 +1372,8 @@ function(req, res) {
         reductions = as.list(names(obj@reductions)), normalization_method = norm_method,
         resolution = cluster_res, used_seed = used_seed,
         n_sections = length(sections), images = as.list(Images(obj)),
-        spatially_variable_genes = top_spatial
+        spatially_variable_genes = top_spatial,
+        neighbouring_clusters = top_neighbours
       ),
       warnings = as.list(warnings),
       effective_parameters = effective,
@@ -3164,13 +3179,13 @@ restored_reduction_settings <- function(object, reduction) {
 # in different sections are never neighbours). Scored for the variable
 # features in chunks so memory stays bounded on Visium HD. I near 0 means no
 # spatial pattern; higher means neighbouring spots look alike.
-spatial_moran_genes <- function(obj, features, k = 6L, chunk = 100L) {
-  images <- Images(obj)
-  if (!length(images) || !length(features)) return(NULL)
+# Each spot's k nearest spots on its own section's tissue image, as index
+# pairs into colnames(obj). Spots in different sections are never neighbours.
+spatial_neighbour_pairs <- function(obj, k = 6L) {
   cells <- colnames(obj)
   index_of <- setNames(seq_along(cells), cells)
   rows <- integer(0); cols <- integer(0)
-  for (image in images) {
+  for (image in Images(obj)) {
     emb <- tissue_embedding(obj, image)
     if (is.null(emb) || nrow(emb) <= k) next
     nn <- RANN::nn2(emb, k = k + 1L)$nn.idx[, -1L, drop = FALSE]
@@ -3179,7 +3194,49 @@ spatial_moran_genes <- function(obj, features, k = 6L, chunk = 100L) {
     cols <- c(cols, from[as.vector(nn)])
   }
   if (!length(rows)) return(NULL)
-  w <- Matrix::sparseMatrix(i = rows, j = cols, x = 1 / k, dims = c(length(cells), length(cells)))
+  list(from = unname(rows), to = unname(cols), n = length(cells))
+}
+
+# How often spots of each cluster neighbour spots of each other cluster,
+# against cluster labels shuffled within each section: z > 0 means the two
+# clusters touch more than chance (adjacent tissue regions), z < 0 less.
+spatial_neighbourhood_enrichment <- function(obj, labels, k = 6L, permutations = 200L, seed = 42L) {
+  pairs <- spatial_neighbour_pairs(obj, k)
+  if (is.null(pairs)) return(NULL)
+  groups <- factor(labels)
+  levels_n <- nlevels(groups)
+  if (levels_n < 2L || levels_n > 64L) return(NULL)
+  codes <- as.integer(groups)
+  count <- function(codes) {
+    matrix(tabulate((codes[pairs$from] - 1L) * levels_n + codes[pairs$to], levels_n * levels_n),
+           levels_n, levels_n, byrow = TRUE)
+  }
+  observed <- count(codes)
+  section <- if (length(Images(obj)) > 1L && "sample" %in% colnames(obj@meta.data)) as.character(obj$sample) else rep("all", length(codes))
+  by_section <- split(seq_along(codes), section)
+  set.seed(seed)
+  sums <- matrix(0, levels_n, levels_n); squares <- sums
+  for (i in seq_len(permutations)) {
+    shuffled <- codes
+    for (idx in by_section) shuffled[idx] <- codes[idx][sample.int(length(idx))]
+    null <- count(shuffled)
+    sums <- sums + null; squares <- squares + null * null
+  }
+  mean_null <- sums / permutations
+  sd_null <- sqrt(pmax(squares / permutations - mean_null^2, 0))
+  z <- ifelse(sd_null > 0, (observed - mean_null) / sd_null, 0)
+  # Neighbour relations are not symmetric under kNN; average both directions.
+  z <- (z + t(z)) / 2
+  dimnames(z) <- list(levels(groups), levels(groups))
+  list(clusters = levels(groups), z = z, k = k, permutations = permutations)
+}
+
+spatial_moran_genes <- function(obj, features, k = 6L, chunk = 100L) {
+  if (!length(Images(obj)) || !length(features)) return(NULL)
+  pairs <- spatial_neighbour_pairs(obj, k)
+  if (is.null(pairs)) return(NULL)
+  cells <- colnames(obj)
+  w <- Matrix::sparseMatrix(i = pairs$from, j = pairs$to, x = 1 / k, dims = c(pairs$n, pairs$n))
   used <- Matrix::rowSums(w) > 0
   w <- w[used, used, drop = FALSE]
   data <- LayerData(obj, assay = DefaultAssay(obj), layer = "data")
@@ -3298,6 +3355,13 @@ function(res, reduction = "umap", group_by = "", image = "") {
       if (is.data.frame(scored) && nrow(scored)) {
         result$spatial_genes <- lapply(seq_len(min(12L, nrow(scored))), function(i)
           list(gene = bounded_public_labels(scored$gene[i], MAX_PUBLIC_GENE_NAME_CHARS), morans_i = round(scored$moran_i[i], 3)))
+      }
+      nh <- global_obj@misc$cluster_neighbourhood
+      if (is.list(nh) && is.matrix(nh$z) && length(nh$clusters) <= MAX_PUBLIC_CLUSTERS) {
+        result$neighbourhood <- list(
+          clusters = as.list(bounded_public_labels(paste("Cluster", nh$clusters))),
+          z = lapply(seq_len(nrow(nh$z)), function(i) round(as.numeric(nh$z[i, ]), 2)),
+          k = nh$k, permutations = nh$permutations)
       }
     }
     if (identical(reduction, "pca")) {

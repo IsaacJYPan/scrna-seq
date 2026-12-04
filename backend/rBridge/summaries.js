@@ -220,6 +220,18 @@ function sanitizePipelineSummary(body) {
     }
     if (genes.length) out.spatiallyVariableGenes = genes;
   }
+  // Cluster pairs that border each other on the tissue most, by z-score.
+  if (Array.isArray(s.neighbouring_clusters)) {
+    const pairs = [];
+    for (const row of s.neighbouring_clusters) {
+      const a = sanitizeRuntimeField(row?.cluster_a, 64);
+      const b = sanitizeRuntimeField(row?.cluster_b, 64);
+      const z = typeof row?.z === 'number' && Number.isFinite(row.z) ? row.z : null;
+      if (a && b && z !== null) pairs.push({ clusterA: a, clusterB: b, z });
+      if (pairs.length >= 10) break;
+    }
+    if (pairs.length) out.neighbouringClusters = pairs;
+  }
 
   // Cluster sizes: a bounded list of non-negative counts (never per-cell data).
   if (Array.isArray(s.cluster_sizes)) {

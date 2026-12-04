@@ -15,7 +15,9 @@ describe('sample integration in the multi-sample pipeline', () => {
     const out = sanitizePipelineSummary({ summary: {
       n_sections: 2, images: ['s1_A', 's2_B'],
       spatially_variable_genes: [{ gene: 'GENE024', morans_i: 0.96 }, { gene: 'bad', morans_i: 'x' }],
+      neighbouring_clusters: [{ cluster_a: '1', cluster_b: '2', z: 13.8 }, { cluster_a: '1' }],
     } });
+    expect(out.neighbouringClusters).toEqual([{ clusterA: '1', clusterB: '2', z: 13.8 }]);
     expect(out.nSections).toBe(2);
     expect(out.images).toEqual(['s1_A', 's2_B']);
     expect(out.spatiallyVariableGenes).toEqual([{ gene: 'GENE024', moransI: 0.96 }]);

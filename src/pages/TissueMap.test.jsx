@@ -94,6 +94,23 @@ describe('TissueMap', () => {
     expect(callApi.mock.calls.at(-1)[0]).toBe('/feature-values?gene=GENE024&reduction=spatial');
   });
 
+  it('draws which clusters neighbour each other on the tissue', async () => {
+    const callApi = vi.fn(async (url) => {
+      if (url === '/genes') return { genes: [] };
+      return { result: {
+        exists: true, reduction: 'spatial', n_cells: 2, n_points: 2, sampled: false,
+        neighbourhood: { clusters: ['Cluster 0', 'Cluster 1'], z: [[20, -15], [-15, 18]], k: 6, permutations: 200 },
+        trace_data: [{ name: 'Cluster 0', x: [1], y: [3] }, { name: 'Cluster 1', x: [2], y: [4] }],
+      } };
+    });
+    render(<TissueMap {...props(callApi)} />);
+    expect(await screen.findByText('Neighbouring clusters')).toBeInTheDocument();
+    expect(screen.getByText(/200 random shuffles/)).toBeInTheDocument();
+    const heatmap = plotRenderSpy.mock.calls.map(([traces]) => traces[0]).find(trace => trace?.type === 'heatmap');
+    expect(heatmap.z).toEqual([[20, -15], [-15, 18]]);
+    expect(heatmap.zmax).toBe(20);
+  });
+
   it('explains how to get a tissue map when the analysis has no image', async () => {
     const callApi = vi.fn(async () => ({ result: { exists: false, reduction: 'spatial' } }));
     const view = props(callApi);

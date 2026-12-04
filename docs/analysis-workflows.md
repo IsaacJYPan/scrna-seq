@@ -490,6 +490,14 @@ values near 1 mean neighbouring spots look alike). Click one to show it. The
 run summary records the top 20 as `spatially_variable_genes` for agents, and
 the saved object keeps the full ranking in `misc$spatial_variable_genes`.
 
+"Neighbouring clusters" below the map is a heatmap of which clusters sit next
+to each other on the tissue. For every pair it counts neighbouring spots (six
+nearest, within each section) and compares the count with 200 shuffles of the
+cluster labels within each section; the colour is the z-score, averaged over
+both directions. Red pairs border each other more than chance (adjacent tissue
+regions), blue pairs less. The run saves it as `misc$cluster_neighbourhood` for
+the clusters the run found; reclustering later does not update it.
+
 Xenium, arbitrary spatial layouts, and batch-corrected integration across
 spatial sections are not yet supported.
 

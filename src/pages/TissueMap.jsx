@@ -89,6 +89,30 @@ export default function TissueMap({ callApi, datasetInfo, sessionReady, rSession
   }, [data, annotations, highlight, theme]);
 
   const plotText = theme === 'dark' ? '#94a3b8' : '#475569';
+  // Which clusters border each other on the tissue, from the spatial run:
+  // permutation z-scores, positive when two clusters touch more than chance.
+  const neighbourhood = data?.result?.neighbourhood;
+  const neighbourhoodPlot = useMemo(() => {
+    if (!neighbourhood || !Array.isArray(neighbourhood.clusters) || !Array.isArray(neighbourhood.z)) return null;
+    const names = neighbourhood.clusters.map(name => annotations?.[String(name).replace('Cluster ', '')] || name);
+    const limit = Math.max(3, ...neighbourhood.z.flat().map(value => Math.abs(Number(value) || 0)));
+    return {
+      data: [{
+        type: 'heatmap', x: names, y: names, z: neighbourhood.z,
+        colorscale: 'RdBu', zmin: -limit, zmax: limit,
+        colorbar: { title: { text: 'z', side: 'right' }, thickness: 12, outlinewidth: 0 },
+        hovertemplate: '%{y} next to %{x}<br>z = %{z:.1f}<extra></extra>',
+      }],
+      layout: {
+        autosize: true, height: Math.min(520, 160 + names.length * 28),
+        margin: { l: 90, r: 10, t: 10, b: 90 },
+        paper_bgcolor: 'transparent', plot_bgcolor: 'transparent',
+        font: { color: plotText, size: 12 },
+        xaxis: { type: 'category', tickangle: -45 }, yaxis: { type: 'category', autorange: 'reversed' },
+        hoverlabel: getPlotHoverStyle(theme),
+      },
+    };
+  }, [neighbourhood, annotations, plotText, theme]);
   const geneTraces = useMemo(() => (geneData ? [{
     type: geneData.expression.length > 10000 ? 'scattergl' : 'scatter',
     mode: 'markers',
@@ -205,6 +229,17 @@ export default function TissueMap({ callApi, datasetInfo, sessionReady, rSession
               )))}
             </div>}
           </div>
+        </div>
+      )}
+      {result && neighbourhoodPlot && (
+        <div className="card p-4 mt-4 shrink-0">
+          <h4 className="font-semibold text-text text-sm">Neighbouring clusters</h4>
+          <p className="mt-1 mb-2 text-xs text-textMuted">
+            How often spots of two clusters sit next to each other ({neighbourhood.k} nearest spots, within each section), compared with
+            {' '}{neighbourhood.permutations} random shuffles of the cluster labels. Red: they border each other more than chance; blue: less.
+          </p>
+          <Plot data={neighbourhoodPlot.data} layout={neighbourhoodPlot.layout} useResizeHandler className="w-full"
+            config={{ displaylogo: false, responsive: true }} />
         </div>
       )}
     </div>
