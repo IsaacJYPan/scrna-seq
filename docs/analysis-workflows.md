@@ -445,7 +445,7 @@ hardware, or downloadable source archives. Restore the original image and verify
 its inventory with `npm run expert-r:restore-environment -- --manifest environment.json`;
 see the deployment guide for exact-image transfer and registry options.
 
-The spatial workflow currently supports one classic 10x Visium Space Ranger ZIP
+The spatial workflow takes classic 10x Visium Space Ranger ZIPs, each
 containing `filtered_feature_bc_matrix.h5` plus its `spatial/` directory. The
 server inspects a bounded archive inventory first and enables the run only after
 the matrix, positions, scalefactors, and low-resolution image pass validation.
@@ -465,14 +465,26 @@ job's checkpoint and the R worker reads it with the bin's scale factors and
 low-resolution image. Lower the detection and QC thresholds for small bins,
 which hold far fewer genes than a cell.
 
+**Several sections.** Tick two to eight Visium uploads in spatial mode and give
+each a short section name. The job's dataset is the first section; the others
+go in the `samples` parameter as `[{datasetId, sampleName}]`, and admission checks
+that every one is an uploaded, validated Visium bundle in the same project. The R
+worker loads each section with its own tissue image, prefixes barcodes by section,
+merges the counts into one object with a `sample` column, and then runs QC,
+normalization, PCA, clustering, and UMAP once on all spots. Clusters are therefore
+shared across sections. The worker does not integrate them or correct batch
+effects, so use sections from comparable runs.
+
 **Tissue map.** After a spatial run, open the result and choose Explore → Tissue
-map. Each spot is drawn at its position on the first tissue image, coloured by
-cluster or any listed metadata column, with the same colours as the UMAP. The
+map. Each spot is drawn at its position on the tissue image, coloured by
+cluster or any listed metadata column, with the same colours as the UMAP. A
+result with several sections shows a Section picker and draws one image at a time
+(`&image=<name>`). The
 page reads coordinates through the read-only `/reduction-results?reduction=spatial`
 route; it computes and records nothing. Analyses without a tissue image say so.
 
-Xenium, arbitrary spatial layouts, and multi-sample spatial integration are not
-yet supported.
+Xenium, arbitrary spatial layouts, and batch-corrected integration across
+spatial sections are not yet supported.
 
 The approved multi-condition preparation workflow accepts 2-48 separately
 uploaded, validated 10x HDF5 datasets from one project. Each dataset is bound to

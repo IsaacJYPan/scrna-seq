@@ -1203,32 +1203,69 @@ function(req, res) {
     receipt_binding <- validate_completion_receipt_binding(
       body, "spatial.seurat.v1", "r.spatial.seurat.v1", storage_key
     )
-    zip_path <- resolve_internal_storage_key(dataset_storage_key)
-    if (!file.exists(zip_path)) stop("Spatial dataset file not found.")
-    hd <- body$visium_hd
-    extracted <- if (is.list(hd)) {
-      bin_dir <- as.character(hd$bin_dir)[1]
-      if (!is_scalar_string(bin_dir) || !grepl("^[A-Za-z0-9_./-]{1,200}$", bin_dir) ||
-          any(strsplit(bin_dir, "/", fixed = TRUE)[[1]] %in% c("", ".", "..")) ||
-          !is_scalar_string(hd$positions_storage_key)) {
-        stop("Visium HD inputs are invalid.")
+    # One section, or several (body$slices): each bundle is loaded under its
+    # own image name and labelled with its section name in obj$sample.
+    # The JSON parser turns an array of objects into a data frame; read it
+    # back as one list per section so nested visium_hd rows stay intact.
+    slices <- body$slices
+    if (is.data.frame(slices)) {
+      slices <- lapply(seq_len(nrow(slices)), function(i) {
+        row <- lapply(slices, function(column) {
+          if (is.data.frame(column)) as.list(column[i, , drop = FALSE]) else column[[i]]
+        })
+        if (is.list(row$visium_hd) && all(vapply(row$visium_hd, function(v) length(v) == 1L && is.na(v), logical(1)))) {
+          row$visium_hd <- NULL
+        }
+        row
+      })
+    }
+    sections <- if (is.list(slices) && length(slices) >= 2L) slices else
+      list(list(dataset_storage_key = dataset_storage_key, sample_name = NULL, visium_hd = body$visium_hd))
+    if (length(sections) > 8L) stop("At most 8 Visium sections can be analysed together.")
+    load_section <- function(section, index) {
+      if (!is_scalar_string(section$dataset_storage_key)) stop("Missing storage key.")
+      zip_path <- resolve_internal_storage_key(section$dataset_storage_key)
+      if (!file.exists(zip_path)) stop("Spatial dataset file not found.")
+      hd <- section$visium_hd
+      extracted <- if (is.list(hd)) {
+        bin_dir <- as.character(hd$bin_dir)[1]
+        if (!is_scalar_string(bin_dir) || !grepl("^[A-Za-z0-9_./-]{1,200}$", bin_dir) ||
+            any(strsplit(bin_dir, "/", fixed = TRUE)[[1]] %in% c("", ".", "..")) ||
+            !is_scalar_string(hd$positions_storage_key)) {
+          stop("Visium HD inputs are invalid.")
+        }
+        extract_classic_visium_bundle(zip_path, bin_dir,
+          resolve_internal_storage_key(hd$positions_storage_key))
+      } else {
+        extract_classic_visium_bundle(zip_path)
       }
-      extract_classic_visium_bundle(zip_path, bin_dir,
-        resolve_internal_storage_key(hd$positions_storage_key))
-    } else {
-      extract_classic_visium_bundle(zip_path)
+      on.exit(unlink(extracted$root, recursive = TRUE, force = TRUE), add = TRUE)
+      name <- if (is.null(section$sample_name)) NULL else as.character(section$sample_name)[1]
+      if (!is.null(name) && (is.na(name) || !grepl("^[A-Za-z0-9][A-Za-z0-9 ._-]{0,39}$", name))) {
+        stop("Visium section names are invalid.")
+      }
+      image <- if (is.null(name)) "slice1" else paste0("s", index, "_", gsub("[^A-Za-z0-9]", "_", name))
+      section_obj <- Load10X_Spatial(
+        data.dir = extracted$data_dir,
+        filename = "filtered_feature_bc_matrix.h5",
+        assay = "Spatial",
+        slice = image,
+        filter.matrix = TRUE
+      )
+      if (!inherits(section_obj, "Seurat") || ncol(section_obj) < 3 || length(Images(section_obj)) < 1) {
+        stop("Visium bundle did not produce a spatial Seurat object.")
+      }
+      if (!is.null(name)) section_obj$sample <- name
+      section_obj
     }
-    on.exit(unlink(extracted$root, recursive = TRUE, force = TRUE), add = TRUE)
-    obj <- Load10X_Spatial(
-      data.dir = extracted$data_dir,
-      filename = "filtered_feature_bc_matrix.h5",
-      assay = "Spatial",
-      slice = "slice1",
-      filter.matrix = TRUE
-    )
-    if (!inherits(obj, "Seurat") || ncol(obj) < 3 || length(Images(obj)) < 1) {
-      stop("Visium bundle did not produce a spatial Seurat object.")
+    loaded <- lapply(seq_along(sections), function(index) load_section(sections[[index]], index))
+    obj <- if (length(loaded) == 1L) loaded[[1]] else {
+      # Barcodes repeat across sections, so each gets its section's prefix.
+      merged <- merge(loaded[[1]], y = loaded[-1],
+                      add.cell.ids = paste0("s", seq_along(loaded)))
+      JoinLayers(merged, assay = "Spatial")
     }
+    rm(loaded)
     min_cells <- effective$minCells
     min_features <- effective$minFeatures
     spatial_counts <- LayerData(obj, assay = "Spatial", layer = "counts")
@@ -1311,7 +1348,8 @@ function(req, res) {
         n_pcs = npcs, n_clusters = length(cluster_counts),
         cluster_sizes = as.list(as.integer(cluster_counts)),
         reductions = as.list(names(obj@reductions)), normalization_method = norm_method,
-        resolution = cluster_res, used_seed = used_seed
+        resolution = cluster_res, used_seed = used_seed,
+        n_sections = length(sections), images = as.list(Images(obj))
       ),
       warnings = as.list(warnings),
       effective_parameters = effective,
@@ -3112,10 +3150,11 @@ restored_reduction_settings <- function(object, reduction) {
 # Spot positions on the first tissue image as a two-column embedding: image
 # column across, image row down (the viewer reverses the y axis). VisiumV1
 # reports imagerow/imagecol; VisiumV2 reports x (row) and y (column).
-tissue_embedding <- function(obj) {
+tissue_embedding <- function(obj, image = NULL) {
   images <- Images(obj)
   if (!length(images)) return(NULL)
-  coords <- GetTissueCoordinates(obj, image = images[[1]])
+  if (is.null(image) || !image %in% images) image <- images[[1]]
+  coords <- GetTissueCoordinates(obj, image = image)
   if (all(c("imagerow", "imagecol") %in% colnames(coords))) {
     across <- coords$imagecol; down <- coords$imagerow
   } else if (all(c("x", "y") %in% colnames(coords))) {
@@ -3126,19 +3165,23 @@ tissue_embedding <- function(obj) {
   cells <- if ("cell" %in% colnames(coords)) as.character(coords$cell) else rownames(coords)
   emb <- cbind(tissue_1 = as.numeric(across), tissue_2 = as.numeric(down))
   rownames(emb) <- cells
-  emb[rownames(emb) %in% colnames(obj), , drop = FALSE]
+  emb <- emb[rownames(emb) %in% colnames(obj), , drop = FALSE]
+  attr(emb, "image") <- image
+  emb
 }
 
 #* Inspect an existing reduction without running an analysis or recording provenance
 #* @get /reduction-results
-function(res, reduction = "umap", group_by = "") {
+function(res, reduction = "umap", group_by = "", image = "") {
   if (!is.character(reduction) || length(reduction) != 1L ||
       !reduction %in% c("pca", "umap", "umap3d", "spatial")) {
     res$status <- 400L
     return(list(error = "Choose an existing PCA, UMAP or tissue layout."))
   }
   if (is.null(global_obj)) return(list(error = "No object loaded. Restore a saved version first."))
-  tissue <- if (identical(reduction, "spatial")) tissue_embedding(global_obj) else NULL
+  # A multi-section analysis has one image per section; image picks which.
+  chosen_image <- if (is.character(image) && length(image) == 1L && nzchar(image)) image else NULL
+  tissue <- if (identical(reduction, "spatial")) tissue_embedding(global_obj, chosen_image) else NULL
   if (identical(reduction, "spatial") && (is.null(tissue) || nrow(tissue) < 1L)) {
     return(list(result = list(exists = FALSE, reduction = reduction,
                              message = "This analysis has no tissue image. Run the spatial pipeline on a Visium dataset."),
@@ -3171,10 +3214,15 @@ function(res, reduction = "umap", group_by = "") {
       res$status <- 400L
       return(list(error = "Choose a listed metadata column to colour by."))
     }
-    identities <- if (nzchar(group_by)) meta[rownames(emb), group_by] else Idents(global_obj)[rownames(emb)]
-    labels <- as.character(identities)
-    labels[is.na(labels)] <- "Unassigned"
-    all_groups <- public_identity_levels(factor(labels, levels = unique(labels)))
+    identities_all <- if (nzchar(group_by)) meta[, group_by] else Idents(global_obj)
+    labels_all <- as.character(identities_all)
+    labels_all[is.na(labels_all)] <- "Unassigned"
+    names(labels_all) <- rownames(meta)
+    labels <- unname(labels_all[rownames(emb)])
+    # Levels come from the whole object, not just the spots drawn, so one
+    # tissue section of several keeps the colours the UMAP and other sections
+    # use; groups absent here are returned as empty traces.
+    all_groups <- public_identity_levels(factor(labels_all, levels = unique(labels_all)))
     groups <- head(all_groups, MAX_PUBLIC_CLUSTERS)
     finite <- rowSums(!is.finite(emb[, seq_len(dimensions), drop = FALSE])) == 0L
     eligible <- which(labels %in% groups & finite)
@@ -3189,13 +3237,14 @@ function(res, reduction = "umap", group_by = "") {
     })
     result <- list(exists = TRUE, restored = TRUE, reduction = reduction,
                    n_components = ncol(emb),
-                   settings = if (is.null(tissue)) restored_reduction_settings(global_obj, reduction) else list(image = Images(global_obj)[[1]]),
+                   settings = if (is.null(tissue)) restored_reduction_settings(global_obj, reduction) else list(image = attr(tissue, "image")),
                    n_cells = nrow(emb), n_points = length(selected), sampled = length(selected) < nrow(emb),
                    nonfinite_points = sum(!finite), n_clusters = length(all_groups),
                    returned_clusters = length(groups), clusters_truncated = length(groups) < length(all_groups),
                    group_by = if (nzchar(group_by)) group_by else NULL,
                    group_by_options = as.list(head(groupable, 64L)),
                    trace_data = traces)
+    if (!is.null(tissue)) result$images <- as.list(head(Images(global_obj), 16L))
     if (identical(reduction, "pca")) {
       result$npcs <- ncol(emb)
       result$stdevs <- as.numeric(head(global_obj[["pca"]]@stdev, MAX_REDUCTION_DIMS))

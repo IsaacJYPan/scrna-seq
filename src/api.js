@@ -142,14 +142,17 @@ export function buildSeuratPipelineJobPayload({ datasetId, analysisObjectId, par
   };
 }
 
-export function buildSpatialSeuratPipelineJobPayload({ datasetId, analysisObjectId, params = {} } = {}) {
-  const base = buildSeuratPipelineJobPayload({ datasetId, analysisObjectId, params });
+// sections: two or more Visium bundles analysed together; the first is the job dataset.
+export function buildSpatialSeuratPipelineJobPayload({ datasetId, analysisObjectId, params = {}, sections } = {}) {
+  const several = Array.isArray(sections) && sections.length > 1;
+  const base = buildSeuratPipelineJobPayload({ datasetId: several ? sections[0]?.datasetId : datasetId, analysisObjectId, params });
   return {
     ...base,
     jobType: SPATIAL_SEURAT_PIPELINE_JOB_TYPE,
     parameters: {
       ...base.parameters,
       ...(Number.isInteger(params?.binSizeUm) ? { binSizeUm: params.binSizeUm } : {}),
+      ...(several ? { samples: sections.map(section => ({ datasetId: section?.datasetId, sampleName: section?.sampleName })) } : {}),
     },
   };
 }
@@ -883,10 +886,10 @@ export const electronAPI = {
       method: 'POST',
       body: JSON.stringify(buildMultiSampleSeuratPipelineJobPayload({ samples, analysisObjectId, params, executionTarget })),
     }),
-  createSpatialSeuratPipelineJob: async (projectId, { datasetId, analysisObjectId, params = {} } = {}) =>
+  createSpatialSeuratPipelineJob: async (projectId, { datasetId, analysisObjectId, params = {}, sections } = {}) =>
     postProjectJob(projectId, {
       method: 'POST',
-      body: JSON.stringify(buildSpatialSeuratPipelineJobPayload({ datasetId, analysisObjectId, params })),
+      body: JSON.stringify(buildSpatialSeuratPipelineJobPayload({ datasetId, analysisObjectId, params, sections })),
     }),
   createCheckpointForkJob: async (projectId, analysisObjectId) =>
     postProjectJob(projectId, {

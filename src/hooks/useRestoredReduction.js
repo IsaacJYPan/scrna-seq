@@ -5,7 +5,7 @@ const BUSY_RETRY_ATTEMPTS = 8;
 
 // A stored browser result cannot establish what exists in the active R object.
 // Read the current reduction without entering the analysis/provenance path.
-export function useRestoredReduction({ callApi, reduction, contextKey, enabled, onResult, onReset, groupBy = '' }) {
+export function useRestoredReduction({ callApi, reduction, contextKey, enabled, onResult, onReset, groupBy = '', image = '' }) {
   const callbacks = useRef({ callApi, onResult, onReset });
   const generation = useRef(0);
   const controller = useRef(null);
@@ -28,7 +28,8 @@ export function useRestoredReduction({ callApi, reduction, contextKey, enabled, 
           // several seconds of backoff so that brief fence does not surface as
           // an error.
           for (let retry = 0; retry < BUSY_RETRY_ATTEMPTS; retry += 1) {
-            const groupQuery = groupBy ? `&group_by=${encodeURIComponent(groupBy)}` : '';
+            const groupQuery = (groupBy ? `&group_by=${encodeURIComponent(groupBy)}` : '')
+              + (image ? `&image=${encodeURIComponent(image)}` : '');
             data = await callbacks.current.callApi(`/reduction-results?reduction=${reduction}${groupQuery}`,
               { signal: request.signal }, { useCache: false });
             if (generation.current !== token || request.signal.aborted) return;
@@ -48,7 +49,7 @@ export function useRestoredReduction({ callApi, reduction, contextKey, enabled, 
       })();
     }
     return () => { request.abort(); generation.current += 1; };
-  }, [contextKey, enabled, reduction, attempt, groupBy]);
+  }, [contextKey, enabled, reduction, attempt, groupBy, image]);
 
   const invalidate = useCallback(() => {
     generation.current += 1;

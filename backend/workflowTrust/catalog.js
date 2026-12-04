@@ -245,8 +245,8 @@ const DEFINITIONS = [
     resources: { cpus: 1, memoryMiB: 8192, maxWallSeconds: 3600 },
     validation: ['job.completed', 'result.analysis_object.present'],
     validateParameters: (params) => {
-      const { params: validated, binSizeUm } = validateSpatialSeuratParams(params);
-      return binSizeUm === undefined ? validated : { ...validated, binSizeUm };
+      const { params: validated, binSizeUm, samples } = validateSpatialSeuratParams(params);
+      return { ...validated, ...(binSizeUm === undefined ? {} : { binSizeUm }), ...(samples ? { samples } : {}) };
     },
     selectableMetrics: PIPELINE_METRICS
   }

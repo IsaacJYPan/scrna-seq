@@ -512,24 +512,43 @@ async function spatialSeuratPipelineHandler(ctx) {
   ) {
     throw codedHandlerError('R_OBJECT_NOT_FOUND', 'Analysis object not found.');
   }
-  const { params, defaultsApplied, binSizeUm } = validateSpatialSeuratParams(job.parameters);
+  const { params, defaultsApplied, binSizeUm, samples } = validateSpatialSeuratParams(job.parameters);
+  const sections = samples ? resolved.datasets : [dataset];
+  if (samples && (!Array.isArray(sections) || sections.length !== samples.length
+      || sections.some((section, index) => section?.id !== samples[index].datasetId))) {
+    throw codedHandlerError('DATASET_NOT_FOUND', 'A Visium section was not found.');
+  }
+  for (const section of sections.slice(1)) {
+    try {
+      assertSupportedSpatialSeuratDataset(section);
+    } catch (error) {
+      throw codedHandlerError(error.code || 'DATASET_NOT_READY', error.message || 'A Visium section is not ready.');
+    }
+  }
   const checkpointStorageKey = allocateSpatialSeuratCheckpointStorageKey(job.projectId, job.id);
   await removeRetryOrphanOutput(ctx, checkpointStorageKey);
-  let visiumHd = null;
   // Only a bundle the server found to be Visium HD (or a requested bin size)
   // needs its positions converted; classic Visium goes to R as uploaded.
-  if (dataset.metadata?.spatial?.layout === 'visium_hd' || binSizeUm !== undefined) try {
-    visiumHd = await prepareVisiumHdInputs({
-      provider: ctx.storageProvider || storage.createLocalStorageProvider(),
-      dataset, binSizeUm, projectId: job.projectId, jobId: job.id,
-    });
-  } catch (error) {
-    throw codedHandlerError(error?.code === 'INVALID_PARAMETERS' ? 'INVALID_PARAMETERS' : 'INVALID_DATASET',
-      error?.message || 'The Visium HD bundle could not be read.');
+  const prepared = [];
+  for (const [index, section] of sections.entries()) {
+    let visiumHd = null;
+    if (section.metadata?.spatial?.layout === 'visium_hd' || binSizeUm !== undefined) try {
+      visiumHd = await prepareVisiumHdInputs({
+        provider: ctx.storageProvider || storage.createLocalStorageProvider(),
+        dataset: section, binSizeUm, projectId: job.projectId, jobId: job.id,
+        ...(index > 0 ? { fileName: `hd-tissue-positions-${index + 1}.csv` } : {}),
+      });
+    } catch (error) {
+      throw codedHandlerError(error?.code === 'INVALID_PARAMETERS' ? 'INVALID_PARAMETERS' : 'INVALID_DATASET',
+        error?.message || 'The Visium HD bundle could not be read.');
+    }
+    if (visiumHd) {
+      await ctx.log({ level: 'info', message: `spatial.seurat.v1 handler: Visium HD, ${visiumHd.binSizeUm} um bins.` });
+    }
+    prepared.push({ datasetStorageKey: section.internalStorageKey, sampleName: samples ? samples[index].sampleName : null, visiumHd });
   }
-  if (visiumHd) {
-    await ctx.log({ level: 'info', message: `spatial.seurat.v1 handler: Visium HD, ${visiumHd.binSizeUm} um bins.` });
-  }
+  const visiumHd = prepared[0].visiumHd;
+  if (samples) await ctx.log({ level: 'info', message: `spatial.seurat.v1 handler: ${samples.length} Visium sections.` });
 
   let descriptor;
   try {
@@ -543,6 +562,7 @@ async function spatialSeuratPipelineHandler(ctx) {
         datasetFileType: dataset.fileType,
         checkpointStorageKey,
         visiumHd,
+        ...(samples ? { slices: prepared } : {}),
       },
       claimContext: { workerId: ctx.workerId },
       logger: ctx.logger,
@@ -575,10 +595,11 @@ async function spatialSeuratPipelineHandler(ctx) {
   try {
     completion = await ctx.completeSeuratPipelineResult({
       source: {
-        displayName: 'Visium dataset input',
+        displayName: samples ? 'Visium sections input' : 'Visium dataset input',
         metadata: {
           source: 'dataset',
           datasetId: dataset.id,
+          ...(samples ? { datasetIds: samples.map((sample) => sample.datasetId) } : {}),
           fileType: dataset.fileType,
           modality: 'spatial',
           scientific_output: false,
@@ -586,7 +607,7 @@ async function spatialSeuratPipelineHandler(ctx) {
       },
       result: {
         objectType: 'seurat',
-        displayName: 'Spatial Seurat pipeline result',
+        displayName: samples ? `Spatial Seurat result (${samples.length} sections)` : 'Spatial Seurat pipeline result',
         metadata: {
           source: 'spatial.seurat.v1',
           operation: 'r.spatial.seurat.v1',
@@ -594,6 +615,7 @@ async function spatialSeuratPipelineHandler(ctx) {
           platform: '10x_visium',
           scientific_output: true,
           datasetId: dataset.id,
+          ...(samples ? { datasetIds: samples.map((sample) => sample.datasetId), sections: samples.map((sample) => sample.sampleName) } : {}),
           checkpoint: { available: true, storage_kind: 'local_internal', downloadable: false },
           resolvedParams: params,
           defaultsApplied,

@@ -1888,8 +1888,15 @@ async function createProjectJobInternal(userId, projectId, input = {}, retryOfJo
     if (analysisObject.datasetId !== datasetId) {
       throw codedError('INVALID_PARAMETERS', 'spatial.seurat.v1 input analysisObjectId must reference the same datasetId.');
     }
-    validateSpatialSeuratParams(parameters);
+    const { samples } = validateSpatialSeuratParams(parameters);
     assertSupportedSpatialSeuratDataset(dataset);
+    if (samples) {
+      if (samples[0].datasetId !== datasetId) {
+        throw codedError('INVALID_PARAMETERS', 'The first Visium section must be the job dataset.');
+      }
+      const sections = await Promise.all(samples.slice(1).map(sample => getDatasetRow(sample.datasetId, pid)));
+      sections.forEach(assertSupportedSpatialSeuratDataset);
+    }
   }
   if (jobType === 'checkpoint.save.v1' || jobType === 'checkpoint.load.v1' || jobType === 'checkpoint.fork.v1') {
     if (!analysisObjectId) {
@@ -2798,7 +2805,7 @@ const {
   normalizeArtifactSizeBytes, normalizeChecksumSha256, rowToJob,
   getDatasetRow, getProjectAnalysisObjectRow, getAnalysisObjectForUser, getPrivateAnalysisObjectForUser,
   resolveCheckpointArtifact, resolveExpertRPrivateInputs, resolveExpertRArtifactInput,
-  validateMultiSampleSeuratParams, assertSupportedMultiSampleDatasets, validateConditionComparisonParams,
+  validateMultiSampleSeuratParams, assertSupportedMultiSampleDatasets, validateConditionComparisonParams, validateSpatialSeuratParams,
   ALLOWED_JOB_TYPES, RETRYABLE_DURABLE_JOB_TYPES, PROJECT_JOB_WRITE_ROLES, EXPERT_R_EXECUTE_CAPABILITY,
   WORKER_CLAIM_GATE_LOCK, RECOVERY_ONLY_PENDING_CODES, COMMITTED_OUTPUT_RECOVERY_PENDING,
   R_DISPATCH_STARTED, R_RETRY_RECOVERY_PENDING, R_TIMEOUT_INDETERMINATE, R_TIMEOUT_RECOVERY_PENDING,

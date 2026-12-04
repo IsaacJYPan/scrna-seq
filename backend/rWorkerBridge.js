@@ -673,14 +673,35 @@ async function runRBridgeOperation(args = {}) {
       dataset_file_type: datasetFileType,
       storage_key: checkpointStorageKey,
     };
-    const hd = spatial.visiumHd;
-    if (hd) {
+    const visiumHdBody = (hd) => {
       if (!Number.isInteger(hd.binSizeUm) || typeof hd.binDir !== 'string' || !/^[A-Za-z0-9_./-]{1,200}$/.test(hd.binDir)
           || hd.binDir.split('/').some((part) => !part || part === '.' || part === '..')
           || typeof hd.positionsStorageKey !== 'string' || hd.positionsStorageKey === '') {
         throw codedError('R_SPATIAL_PIPELINE_PARAMS_REQUIRED', 'Visium HD inputs are invalid.');
       }
-      request.body.visium_hd = { bin_size_um: hd.binSizeUm, bin_dir: hd.binDir, positions_storage_key: hd.positionsStorageKey };
+      return { bin_size_um: hd.binSizeUm, bin_dir: hd.binDir, positions_storage_key: hd.positionsStorageKey };
+    };
+    const hd = spatial.visiumHd;
+    if (hd) {
+      request.body.visium_hd = visiumHdBody(hd);
+    }
+    // Several sections: R loads each bundle under its own name and image.
+    if (spatial.slices !== undefined) {
+      if (!Array.isArray(spatial.slices) || spatial.slices.length < 2 || spatial.slices.length > 8
+          || spatial.slices[0]?.datasetStorageKey !== datasetStorageKey) {
+        throw codedError('R_SPATIAL_PIPELINE_PARAMS_REQUIRED', 'Visium sections are invalid.');
+      }
+      request.body.slices = spatial.slices.map((slice) => {
+        if (!slice || typeof slice.datasetStorageKey !== 'string' || slice.datasetStorageKey === ''
+            || typeof slice.sampleName !== 'string' || !/^[A-Za-z0-9][A-Za-z0-9 ._-]{0,39}$/.test(slice.sampleName)) {
+          throw codedError('R_SPATIAL_PIPELINE_PARAMS_REQUIRED', 'Visium sections are invalid.');
+        }
+        return {
+          dataset_storage_key: slice.datasetStorageKey,
+          sample_name: slice.sampleName,
+          ...(slice.visiumHd ? { visium_hd: visiumHdBody(slice.visiumHd) } : {}),
+        };
+      });
     }
   }
 

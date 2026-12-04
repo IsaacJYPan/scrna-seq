@@ -10,7 +10,7 @@ function createJobWorkerStore({
   normalizeArtifactSizeBytes, normalizeChecksumSha256, rowToJob,
   getDatasetRow, getProjectAnalysisObjectRow, getAnalysisObjectForUser, getPrivateAnalysisObjectForUser,
   resolveCheckpointArtifact, resolveExpertRPrivateInputs, resolveExpertRArtifactInput,
-  validateMultiSampleSeuratParams, assertSupportedMultiSampleDatasets, validateConditionComparisonParams,
+  validateMultiSampleSeuratParams, assertSupportedMultiSampleDatasets, validateConditionComparisonParams, validateSpatialSeuratParams,
   ALLOWED_JOB_TYPES, RETRYABLE_DURABLE_JOB_TYPES, PROJECT_JOB_WRITE_ROLES, EXPERT_R_EXECUTE_CAPABILITY,
   WORKER_CLAIM_GATE_LOCK, RECOVERY_ONLY_PENDING_CODES, COMMITTED_OUTPUT_RECOVERY_PENDING,
   R_DISPATCH_STARTED, R_RETRY_RECOVERY_PENDING, R_TIMEOUT_INDETERMINATE, R_TIMEOUT_RECOVERY_PENDING,
@@ -178,7 +178,15 @@ function createJobWorkerStore({
     if (!inputObject || inputObject.datasetId !== dataset.id) {
       throw codedError('ANALYSIS_OBJECT_NOT_FOUND', 'Analysis object not found.');
     }
-    return { dataset, inputObject };
+    // Further Visium sections are read from the same project only.
+    const { samples } = validateSpatialSeuratParams(parseJson(row.parameters_json, {}));
+    if (!samples) return { dataset, datasets: [dataset], inputObject };
+    if (samples[0].datasetId !== dataset.id) {
+      throw codedError('INVALID_PARAMETERS', 'The first Visium section must be the job dataset.');
+    }
+    const others = await Promise.all(samples.slice(1).map(sample => getDatasetRow(sample.datasetId, row.project_id)));
+    if (others.some(other => !other)) throw codedError('DATASET_NOT_FOUND', 'A Visium section was not found in this project.');
+    return { dataset, datasets: [dataset, ...others], inputObject, samples };
   }
 
   async function getLoadableCheckpointForJobByWorker(jobId, workerId, claimToken, opts = {}) {

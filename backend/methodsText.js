@@ -87,7 +87,10 @@ function describeSeuratPipeline(job, cite) {
   if (pbmc) {
     sentences.push('The PBMC 3k demonstration object loaded in the session was analysed with Seurat. Any quality-control filtering applied before this step is not part of this record.');
   } else if (spatial) {
-    sentences.push('Spot-level counts from a 10x Genomics Visium (Space Ranger) output were analysed with Seurat.');
+    const sections = Array.isArray(job.parameters?.samples) ? job.parameters.samples.length : 1;
+    sentences.push(sections > 1
+      ? `Spot-level counts from ${formatNumber(sections)} 10x Genomics Visium (Space Ranger) sections were merged into one Seurat object, keeping each section's name and tissue image.`
+      : 'Spot-level counts from a 10x Genomics Visium (Space Ranger) output were analysed with Seurat.');
   } else if (multi) {
     sentences.push(`Counts from ${formatNumber(samples.length)} 10x Genomics HDF5 samples were merged into one Seurat object, keeping each sample's identity.`);
   } else {

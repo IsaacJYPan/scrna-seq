@@ -13,6 +13,7 @@ import { displayRunStatus, formatDate, parseErrorMessage, researcherRunNote } fr
 import {
   datasetReadyForWorkflow, datasetResearchStatus, summaryDisplayEntries, CLASSIC_VISIUM_REQUIRED_FILES,
   MAX_MULTI_SAMPLE_INPUTS, isValidMultiSampleLabel, datasetValidationMessages, defaultSampleName,
+  MAX_SPATIAL_SECTIONS, defaultSectionName, spatialSectionsValid,
   safeMessage, isSupportedTenxH5File, isSupportedClassicVisiumZipFile, DEFAULT_SEURAT_PIPELINE_PARAMS,
   SEURAT_NUMERIC_CONTROLS, rawDatasetObjectName, scrubEmptyParams, runInputLabel,
 } from './seuratPipelinePanelModel';
@@ -116,6 +117,8 @@ export function SeuratPipelinePanel({
   const [datasets, setDatasets] = useState([]);
   const [selectedDatasetId, setSelectedDatasetId] = useState('');
   const [multiSampleRows, setMultiSampleRows] = useState(() => readPanelDraft(userId, activeProjectId)?.multiSampleRows || []);
+  // Spatial runs take one Visium bundle, or several sections analysed together.
+  const [spatialSections, setSpatialSections] = useState([]);
   const draftProjectRef = React.useRef(activeProjectId);
   // The run status appears below the long settings form; bring it into view
   // after a submit so the researcher sees that the run started (or failed).
@@ -195,9 +198,12 @@ export function SeuratPipelinePanel({
   const activeDataset = datasets.find(dataset => dataset.id === selectedDatasetId) || null;
   const runInput = runInputLabel({ job, multiSampleMode, multiSampleRows, activeDataset });
   const selectedMultiDatasets = multiSampleRows.map(row => datasets.find(dataset => dataset.id === row.datasetId));
+  const severalSections = spatialMode && spatialSections.length > 1;
   const activeDatasetReady = multiSampleMode
     ? selectedMultiDatasets.length >= 2 && selectedMultiDatasets.every(datasetReadyForWorkflow)
-    : datasetReadyForWorkflow(activeDataset);
+    : severalSections
+      ? spatialSections.every(section => datasetReadyForWorkflow(datasets.find(dataset => dataset.id === section.datasetId)))
+      : datasetReadyForWorkflow(activeDataset);
   const multiSampleConditionCounts = multiSampleRows.reduce((counts, row) => {
     const condition = String(row.conditionName || '').trim().toLocaleLowerCase('en-US');
     if (condition) counts.set(condition, (counts.get(condition) || 0) + 1);
@@ -539,6 +545,7 @@ export function SeuratPipelinePanel({
       const created = await createJob(activeProjectId, {
         datasetId: selectedDatasetId,
         ...(multiSampleMode ? { samples: multiSampleRows } : {}),
+        ...(severalSections ? { sections: spatialSections.map(section => ({ ...section, sampleName: section.sampleName.trim() })) } : {}),
         analysisObjectId: input.id,
         params: scrubEmptyParams(runParams(params, { preview, multiSample: multiSampleMode, spatial: spatialMode })),
         ...(!spatialMode && runTarget === 'slurm' ? { executionTarget: 'slurm' } : {}),
@@ -616,6 +623,7 @@ export function SeuratPipelinePanel({
 
   const canLaunch = canWriteProject && !!activeProjectId && !!selectedDatasetId && !jobStatus.launching
     && (!spatialMode || activeDatasetReady)
+    && (!severalSections || spatialSectionsValid(spatialSections))
     && (!multiSampleMode || (activeDatasetReady && multiSampleDesignValid));
 
   const selectWorkflowMode = (nextMode) => {
@@ -624,6 +632,7 @@ export function SeuratPipelinePanel({
     setDatasets([]);
     setSelectedDatasetId('');
     setMultiSampleRows(nextMode === 'multisample' ? recordedSampleRows(currentWs.objects, activeProjectId) : []);
+    setSpatialSections([]);
     setJob(null);
     setLoadJob(null);
     setLogs([]);
@@ -660,6 +669,28 @@ export function SeuratPipelinePanel({
           batch: '',
         }];
     });
+  };
+
+  const toggleSpatialSection = (dataset) => {
+    const exists = spatialSections.some(section => section.datasetId === dataset.id);
+    if (!exists && spatialSections.length >= MAX_SPATIAL_SECTIONS) {
+      setDatasetStatus(prev => ({ ...prev, error: `A spatial run takes at most ${MAX_SPATIAL_SECTIONS} sections.` }));
+      return;
+    }
+    const next = exists
+      ? spatialSections.filter(section => section.datasetId !== dataset.id)
+      : [...spatialSections, { datasetId: dataset.id, sampleName: defaultSectionName(dataset) }];
+    setSpatialSections(next);
+    setSelectedDatasetId(next[0]?.datasetId || '');
+  };
+  // A dataset chosen elsewhere (after an upload or a refresh) counts as the one section.
+  React.useEffect(() => {
+    if (!spatialMode || !selectedDatasetId || spatialSections.length) return;
+    const dataset = datasets.find(item => item.id === selectedDatasetId);
+    if (dataset) setSpatialSections([{ datasetId: dataset.id, sampleName: defaultSectionName(dataset) }]);
+  }, [spatialMode, selectedDatasetId, spatialSections.length, datasets]);
+  const renameSpatialSection = (datasetId, sampleName) => {
+    setSpatialSections(prev => prev.map(section => (section.datasetId === datasetId ? { ...section, sampleName } : section)));
   };
 
   const [sampleSheet, setSampleSheet] = useState({ text: '', result: null });
@@ -856,19 +887,25 @@ export function SeuratPipelinePanel({
                       </div>
                     </details>
                   )}
+                  {spatialMode && datasets.length > 1 && (
+                    <p className="text-xs text-textMuted">
+                      Select one section, or up to {MAX_SPATIAL_SECTIONS} sections to analyse them together. Each section keeps its own tissue image.
+                    </p>
+                  )}
                   {datasets.map(dataset => {
                     const designRow = multiSampleRows.find(row => row.datasetId === dataset.id);
-                    const selected = multiSampleMode ? Boolean(designRow) : selectedDatasetId === dataset.id;
+                    const section = spatialSections.find(item => item.datasetId === dataset.id);
+                    const selected = multiSampleMode ? Boolean(designRow) : spatialMode ? Boolean(section) : selectedDatasetId === dataset.id;
                     return (
                       <div key={dataset.id} className="rounded border border-border bg-surface p-3 hover:border-primary/40">
                         <label className="flex cursor-pointer items-start gap-3">
                           <input
-                            type={multiSampleMode ? 'checkbox' : 'radio'}
+                            type={multiSampleMode || spatialMode ? 'checkbox' : 'radio'}
                             name="seurat-pipeline-dataset"
                             checked={selected}
                             onChange={() => (multiSampleMode
                               ? toggleMultiSampleDataset(dataset)
-                              : setSelectedDatasetId(dataset.id))}
+                              : spatialMode ? toggleSpatialSection(dataset) : setSelectedDatasetId(dataset.id))}
                             className="mt-1"
                           />
                           <span className="min-w-0 flex-1">
@@ -888,6 +925,13 @@ export function SeuratPipelinePanel({
                             )}
                           </span>
                         </label>
+                        {severalSections && section && (
+                          <label className="mt-3 block border-t border-border pt-3 text-xs text-textMuted">
+                            Section name
+                            <input className="input mt-1 w-full sm:w-72" maxLength={40} aria-label={`Section name for ${dataset.originalFilename || dataset.id}`}
+                              value={section.sampleName} onChange={event => renameSpatialSection(dataset.id, event.target.value)} />
+                          </label>
+                        )}
                         {multiSampleMode && designRow && (
                           <div className="mt-3 grid grid-cols-1 gap-2 border-t border-border pt-3 sm:grid-cols-2">
                             <label className="text-xs text-textMuted">

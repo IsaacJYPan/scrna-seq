@@ -33,6 +33,22 @@ describe('TissueMap', () => {
     await waitFor(() => expect(callApi.mock.calls.at(-1)[0]).toBe('/reduction-results?reduction=spatial&group_by=sample'));
   });
 
+  it('offers a section picker when the result holds several tissue images', async () => {
+    const callApi = vi.fn(async (url) => ({ result: {
+      exists: true, reduction: 'spatial', n_cells: 1, n_points: 1, sampled: false,
+      images: ['s1_Left', 's2_Right'], settings: { image: url.includes('s2_Right') ? 's2_Right' : 's1_Left' },
+      trace_data: [{ name: 'Cluster 0', x: [1], y: [1] }, { name: 'Cluster 1', x: [], y: [] }],
+    } }));
+    render(<TissueMap {...props(callApi)} />);
+    const picker = await screen.findByRole('combobox', { name: 'Section' });
+    // A group with no spots in this section keeps its colour slot but is not listed.
+    expect(screen.queryByText('Cluster 1')).not.toBeInTheDocument();
+    expect(picker).toHaveValue('s1_Left');
+    fireEvent.change(picker, { target: { value: 's2_Right' } });
+    await waitFor(() => expect(callApi.mock.calls.at(-1)[0]).toBe('/reduction-results?reduction=spatial&image=s2_Right'));
+    expect(await screen.findByRole('combobox', { name: 'Section' })).toHaveValue('s2_Right');
+  });
+
   it('explains how to get a tissue map when the analysis has no image', async () => {
     const callApi = vi.fn(async () => ({ result: { exists: false, reduction: 'spatial' } }));
     const view = props(callApi);

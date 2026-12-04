@@ -1,6 +1,6 @@
 'use strict';
 
-// First spatial workflow: one classic 10x Visium Space Ranger output bundle.
+// Spatial workflow: one or more 10x Visium Space Ranger output bundles.
 // The uploaded ZIP must contain filtered_feature_bc_matrix.h5 plus the spatial/
 // image/coordinate files consumed by Seurat::Load10X_Spatial. A Visium HD
 // bundle (binned_outputs/square_<NNN>um/) is analysed at one bin size.
@@ -12,15 +12,46 @@ const { codedError } = require('./codedError');
 const SPATIAL_SEURAT_JOB_TYPE = 'spatial.seurat.v1';
 const SPATIAL_SEURAT_DATASET_TYPE = 'visium_zip';
 
+const MAX_SPATIAL_SLICES = 8;
+const DATASET_ID_PATTERN = /^ds_[0-9a-f]+$/;
+const SLICE_NAME_PATTERN = /^[A-Za-z0-9][A-Za-z0-9 ._-]{0,39}$/;
+
+// Several Visium sections in one analysis: each slice is an uploaded bundle
+// with its own image and a sample name, and the first is the job's dataset.
+function validateSpatialSlices(raw) {
+  if (!Array.isArray(raw) || raw.length < 2 || raw.length > MAX_SPATIAL_SLICES) {
+    throw codedError('INVALID_PARAMETER', `samples must list 2-${MAX_SPATIAL_SLICES} Visium sections.`);
+  }
+  const datasets = new Set();
+  const names = new Set();
+  return raw.map((slice, index) => {
+    if (!slice || typeof slice !== 'object' || Array.isArray(slice)) throw codedError('INVALID_PARAMETER', `samples[${index}] must be an object.`);
+    for (const key of Object.keys(slice)) {
+      if (!['datasetId', 'sampleName'].includes(key)) throw codedError('UNKNOWN_PARAMETER', `Unknown samples[${index}] field '${key}'.`);
+    }
+    if (typeof slice.datasetId !== 'string' || !DATASET_ID_PATTERN.test(slice.datasetId)) throw codedError('INVALID_PARAMETER', `samples[${index}].datasetId is malformed.`);
+    const sampleName = typeof slice.sampleName === 'string' ? slice.sampleName.trim().replace(/\s+/g, ' ') : '';
+    if (!SLICE_NAME_PATTERN.test(sampleName)) {
+      throw codedError('INVALID_PARAMETER', `samples[${index}].sampleName must be 1-40 letters, numbers, spaces, periods, underscores or hyphens.`);
+    }
+    if (datasets.has(slice.datasetId)) throw codedError('INVALID_PARAMETER', 'Each Visium section may be used only once.');
+    if (names.has(sampleName.toLowerCase())) throw codedError('INVALID_PARAMETER', 'Section names must be unique.');
+    datasets.add(slice.datasetId); names.add(sampleName.toLowerCase());
+    return { datasetId: slice.datasetId, sampleName };
+  });
+}
+
 // binSizeUm picks the Visium HD bin (8 um or larger); classic Visium ignores it.
+// samples (optional) lists two or more sections analysed together.
 function validateSpatialSeuratParams(input) {
   const source = input && typeof input === 'object' && !Array.isArray(input) ? input : {};
-  const { binSizeUm, ...rest } = source;
+  const { binSizeUm, samples, ...rest } = source;
   if (binSizeUm !== undefined && (!Number.isInteger(binSizeUm) || binSizeUm < 8 || binSizeUm > 100)) {
     throw codedError('INVALID_PARAMETER', "Parameter 'binSizeUm' must be a whole number of micrometres from 8 to 100.");
   }
+  const slices = samples === undefined ? undefined : validateSpatialSlices(samples);
   const validated = validateSeuratPipelineParams(input === undefined ? input : rest);
-  return binSizeUm === undefined ? validated : { ...validated, binSizeUm };
+  return { ...validated, ...(binSizeUm === undefined ? {} : { binSizeUm }), ...(slices ? { samples: slices } : {}) };
 }
 
 // Visium HD stores bin positions as Parquet, which this R cannot read. The
@@ -47,7 +78,7 @@ async function visiumHdPositionsCsv(parquetBytes) {
 // Returns null for classic Visium; for Visium HD, the chosen bin folder and the
 // stored positions CSV. Without a choice the largest usable bin (fewest
 // spots) is used, which keeps memory modest.
-async function prepareVisiumHdInputs({ provider, dataset, binSizeUm, projectId, jobId }) {
+async function prepareVisiumHdInputs({ provider, dataset, binSizeUm, projectId, jobId, fileName = 'hd-tissue-positions.csv' }) {
   const { inspectZipInventory, visiumHdBins, readZipEntry, VISIUM_HD_MIN_BIN_UM, MAX_HD_POSITIONS_BYTES } = require('./datasetValidation');
   const opened = await provider.openVerifiedRead(dataset.internalStorageKey, {
     checksumSha256: dataset.sha256, sizeBytes: dataset.fileSizeBytes,
@@ -65,7 +96,7 @@ async function prepareVisiumHdInputs({ provider, dataset, binSizeUm, projectId, 
       throw codedError('INVALID_PARAMETERS', `This dataset has bins of ${bins.map((item) => item.binSizeUm).join(', ')} um.`);
     }
     const csv = await visiumHdPositionsCsv(await readZipEntry(opened.handle, bin.positions, MAX_HD_POSITIONS_BYTES));
-    const positionsStorageKey = projectStorageFileKey(String(projectId), 'checkpoints', jobId, 'hd-tissue-positions.csv');
+    const positionsStorageKey = projectStorageFileKey(String(projectId), 'checkpoints', jobId, fileName);
     // A retried attempt rewrites the table it made before.
     try { provider.remove(positionsStorageKey); } catch { /* absent */ }
     const fs = require('node:fs');

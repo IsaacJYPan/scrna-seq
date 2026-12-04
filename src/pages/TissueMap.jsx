@@ -11,11 +11,12 @@ import { interleavedScatter, orderedGroupTraces } from './UMAPView';
 // the same read-only route as the UMAP; nothing is computed or recorded here.
 export default function TissueMap({ callApi, datasetInfo, sessionReady, rSessionId, userEmail, objectId, currentWs, theme, liveUnavailable, liveReopening, uploadedOnly, setActiveTab }) {
   const [colorBy, setColorBy] = useState('');
+  const [image, setImage] = useState('');
   const [data, setData] = useState(null);
   const [highlight, setHighlight] = useState(null);
-  const contextKey = JSON.stringify([userEmail, objectId, rSessionId, sessionReady, colorBy]);
+  const contextKey = JSON.stringify([userEmail, objectId, rSessionId, sessionReady, colorBy, image]);
   const restored = useRestoredReduction({
-    callApi, reduction: 'spatial', contextKey, groupBy: colorBy,
+    callApi, reduction: 'spatial', contextKey, groupBy: colorBy, image,
     enabled: !!(datasetInfo && sessionReady),
     onReset: () => { setData(null); setHighlight(null); },
     onResult: setData,
@@ -26,6 +27,15 @@ export default function TissueMap({ callApi, datasetInfo, sessionReady, rSession
   useEffect(() => {
     if (Array.isArray(offered)) setColorOptions(offered.filter(value => typeof value === 'string'));
   }, [offered]);
+
+  // A result made from several Visium sections keeps one tissue image per
+  // section; R draws one at a time, so the reader picks which.
+  const [imageOptions, setImageOptions] = useState([]);
+  const offeredImages = data?.result?.images;
+  useEffect(() => {
+    if (Array.isArray(offeredImages)) setImageOptions(offeredImages.filter(value => typeof value === 'string'));
+  }, [offeredImages]);
+  const shownImage = image || data?.result?.settings?.image || '';
 
   const annotations = currentWs?.annotations;
   const scatter = useMemo(() => {
@@ -81,6 +91,13 @@ export default function TissueMap({ callApi, datasetInfo, sessionReady, rSession
             <p className="mb-3 text-xs text-textMuted">
               {result.n_cells.toLocaleString()} spots{result.sampled ? `, ${result.n_points.toLocaleString()} drawn` : ''}
             </p>
+            {imageOptions.length > 1 && (
+              <label className="mb-3 block text-xs font-medium text-textMuted">Section
+                <select className="input mt-1 w-full text-sm" value={shownImage} onChange={event => setImage(event.target.value)}>
+                  {imageOptions.map(name => <option key={name} value={name}>{name}</option>)}
+                </select>
+              </label>
+            )}
             {(colorOptions.length > 0 || colorBy) && (
               <label className="mb-3 block text-xs font-medium text-textMuted">Colour by
                 <select className="input mt-1 w-full text-sm" value={colorBy} onChange={event => setColorBy(event.target.value)}>
@@ -91,7 +108,7 @@ export default function TissueMap({ callApi, datasetInfo, sessionReady, rSession
             )}
             <p className="mb-2 text-xs text-textMuted">Click a group to show it over the others.</p>
             <div role="region" aria-label="Spot group counts" tabIndex={0} className="space-y-1.5 overflow-y-auto flex-1 custom-scrollbar rounded focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary">
-              {scatter.legend.map((group, i) => (
+              {scatter.legend.map((group, i) => (group.count === 0 ? null : (
                 <button key={group.name} type="button" aria-pressed={highlight === i}
                   onClick={() => setHighlight(current => (current === i ? null : i))}
                   className={`flex w-full items-center gap-2 text-left text-xs p-1.5 rounded hover:bg-white/5 ${highlight === i ? 'bg-primary/10 ring-1 ring-primary' : ''} ${highlight !== null && highlight !== i ? 'opacity-50' : ''}`}>
@@ -99,7 +116,7 @@ export default function TissueMap({ callApi, datasetInfo, sessionReady, rSession
                   <span className="text-text">{group.name}</span>
                   <span className="ml-auto text-textMuted font-mono">{group.count}</span>
                 </button>
-              ))}
+              )))}
             </div>
           </div>
         </div>

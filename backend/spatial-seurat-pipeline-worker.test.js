@@ -86,6 +86,13 @@ describe('spatial.seurat.v1 contract', () => {
     expect(validateSpatialSeuratParams({ normalizationMethod: 'SCTransform' }).params.normalizationMethod)
       .toBe('SCTransform');
     expect(() => validateSpatialSeuratParams({ arbitrary: true })).toThrow(/Unknown parameter/);
+    const pair = [{ datasetId: 'ds_a', sampleName: 'Left' }, { datasetId: 'ds_b', sampleName: 'Right' }];
+    expect(validateSpatialSeuratParams({ samples: pair }).samples).toEqual(pair);
+    expect(() => validateSpatialSeuratParams({ samples: pair.slice(0, 1) })).toThrow();
+    expect(() => validateSpatialSeuratParams({ samples: [pair[0], { ...pair[1], sampleName: 'left' }] })).toThrow();
+    expect(() => validateSpatialSeuratParams({ samples: [pair[0], { ...pair[1], datasetId: 'ds_a' }] })).toThrow();
+    expect(() => validateSpatialSeuratParams({ samples: [pair[0], { ...pair[1], sampleName: '../x' }] })).toThrow();
+    expect(() => validateSpatialSeuratParams({ samples: [pair[0], { ...pair[1], extra: 1 }] })).toThrow();
     expect(() => assertSupportedSpatialSeuratDataset({ fileType: 'tenx_h5' }))
       .toThrow(/classic 10x Visium/);
     expect(() => assertSupportedSpatialSeuratDataset({
@@ -125,6 +132,52 @@ describe.skipIf(!CONFIGURED)('spatial.seurat.v1 durable worker path', () => {
     expect(parents.map((edge) => edge.parentAnalysisObjectId)).toEqual([inputObject.id]);
     expect((await db.getJobArtifactsByJobId(job.id)).map((artifact) => artifact.artifactType).sort())
       .toEqual(['checkpoint', 'pipeline_summary']);
+  });
+
+  it('sends several sections together and records each one on the result', async () => {
+    const { owner, project, dataset, inputObject } = await seedSpatialJob();
+    // The seeded single-section job is claimed first; cancel it so the worker
+    // picks up the multi-section job below.
+    const pending = (await db.listProjectJobs(owner.id, project.id)).filter((job) => job.status === 'queued');
+    for (const job of pending) await db.cancelProjectJob(owner.id, project.id, job.id);
+    const second = await db.createDatasetForProject(owner.id, project.id, {
+      fileType: 'visium_zip', originalFilename: 'right_outs.zip',
+    });
+    const uploaded = await db.markDatasetUploaded(project.id, second.id, {
+      internalStorageKey: `projects/${project.id}/datasets/${second.id}/right_outs.zip`,
+      sha256: 'c'.repeat(64), fileSizeBytes: 4096,
+    });
+    await db.setDatasetValidationResult(project.id, second.id, 'valid');
+    const samples = [{ datasetId: dataset.id, sampleName: 'Left' }, { datasetId: second.id, sampleName: 'Right' }];
+    await expect(db.createProjectJob(owner.id, project.id, {
+      jobType: 'spatial.seurat.v1', datasetId: second.id, analysisObjectId: inputObject.id,
+      parameters: { samples },
+    })).rejects.toThrow();
+    const job = await db.createProjectJob(owner.id, project.id, {
+      jobType: 'spatial.seurat.v1', datasetId: dataset.id, analysisObjectId: inputObject.id,
+      parameters: { seed: 17, samples },
+    });
+    const calls = [];
+    const worker = createJobWorker({
+      db, now: () => T0, logger: silentLogger(),
+      callR: async (request) => {
+        calls.push(request);
+        return { status: 200, body: withEffectiveParameters(request, spatialResponse()) };
+      },
+    });
+
+    expect((await worker.runOnce()).status).toBe('completed');
+    expect(calls).toHaveLength(1);
+    expect(calls[0].body.dataset_storage_key).toBe(dataset.internalStorageKey);
+    expect(calls[0].body.slices).toEqual([
+      { dataset_storage_key: dataset.internalStorageKey, sample_name: 'Left' },
+      { dataset_storage_key: uploaded.internalStorageKey, sample_name: 'Right' },
+    ]);
+    const completed = await db.getProjectJob(owner.id, project.id, job.id);
+    expect(completed.status).toBe('completed');
+    const result = await db.getProjectAnalysisObject(owner.id, project.id, completed.resultAnalysisObjectId);
+    expect(result.displayName).toMatch(/2 sections/);
+    expect(result.metadata.datasetIds).toEqual([dataset.id, second.id]);
   });
 
   it('rejects a non-Visium dataset before any R request', async () => {

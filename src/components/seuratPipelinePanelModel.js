@@ -74,6 +74,22 @@ export function datasetValidationMessages(dataset) {
   return [];
 }
 
+// Visium section names: up to 40 characters, as the spatial job accepts.
+export const MAX_SPATIAL_SECTIONS = 8;
+export function defaultSectionName(dataset) {
+  const raw = String(dataset?.originalFilename || dataset?.name || 'section')
+    .replace(/\.zip$/i, '')
+    .replace(/[^A-Za-z0-9 ._-]+/g, '_')
+    .trim()
+    .slice(0, 40);
+  return /^[A-Za-z0-9]/.test(raw) ? raw : `section_${raw}`.slice(0, 40);
+}
+export function spatialSectionsValid(sections) {
+  return sections.length >= 2 && sections.length <= MAX_SPATIAL_SECTIONS
+    && sections.every(section => /^[A-Za-z0-9][A-Za-z0-9 ._-]{0,39}$/.test(String(section.sampleName || '').trim()))
+    && new Set(sections.map(section => String(section.sampleName).trim().toLowerCase())).size === sections.length;
+}
+
 export function defaultSampleName(dataset) {
   const raw = String(dataset?.originalFilename || dataset?.name || 'sample')
     .replace(/\.h5$/i, '')

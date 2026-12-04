@@ -115,13 +115,17 @@ function projectJobRoutes({ db, guidedDemoMode, checkObjectPlacement = null, che
       }
     }
     if (body.jobType === 'spatial.seurat.v1') {
+      let validated;
       try {
-        validateSpatialSeuratParams(body.parameters);
+        validated = validateSpatialSeuratParams(body.parameters);
       } catch (e) {
         return res.status(400).json({ error: e.message || 'Invalid spatial.seurat.v1 parameters.' });
       }
       if (body.datasetId === undefined || body.datasetId === null) {
         return res.status(400).json({ error: 'spatial.seurat.v1 requires datasetId.' });
+      }
+      if (validated.samples && validated.samples[0].datasetId !== body.datasetId) {
+        return res.status(400).json({ error: 'The first Visium section must be the job dataset.' });
       }
     }
 

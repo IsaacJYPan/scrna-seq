@@ -183,6 +183,13 @@ describe('buildSpatialSeuratPipelineJobPayload', () => {
     expect(buildSpatialSeuratPipelineJobPayload({ datasetId: 'ds_1', params: { binSizeUm: null } }).parameters).toEqual({});
     expect(buildSeuratPipelineJobPayload({ datasetId: 'ds_1', params: { binSizeUm: 8 } }).parameters).toEqual({});
   });
+  it('sends several Visium sections with the first as the job dataset', () => {
+    const sections = [{ datasetId: 'ds_a', sampleName: 'Left', extra: 1 }, { datasetId: 'ds_b', sampleName: 'Right' }];
+    const payload = buildSpatialSeuratPipelineJobPayload({ datasetId: 'ds_ignored', params: {}, sections });
+    expect(payload.datasetId).toBe('ds_a');
+    expect(payload.parameters.samples).toEqual([{ datasetId: 'ds_a', sampleName: 'Left' }, { datasetId: 'ds_b', sampleName: 'Right' }]);
+    expect(buildSpatialSeuratPipelineJobPayload({ datasetId: 'ds_a', sections: sections.slice(0, 1) }).parameters).toEqual({});
+  });
 });
 
 describe('buildSeuratPipelineJobPayload', () => {
