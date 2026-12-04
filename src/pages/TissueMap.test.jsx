@@ -24,12 +24,12 @@ describe('TissueMap', () => {
     } }));
     render(<TissueMap {...props(callApi)} />);
     expect(await screen.findByText('Cluster 0')).toBeInTheDocument();
-    expect(callApi.mock.calls[0][0]).toBe('/reduction-results?reduction=spatial');
+    expect(callApi.mock.calls.map(call => call[0])).toContain('/reduction-results?reduction=spatial');
     const [traces, layout] = plotRenderSpy.mock.calls.at(-1);
     expect(layout.yaxis).toMatchObject({ autorange: 'reversed', scaleanchor: 'x' });
     expect(traces[0].x).toHaveLength(3);
     expect(screen.getByText('3 spots')).toBeInTheDocument();
-    fireEvent.change(await screen.findByRole('combobox'), { target: { value: 'sample' } });
+    fireEvent.change(await screen.findByRole('combobox', { name: 'Colour by' }), { target: { value: 'sample' } });
     await waitFor(() => expect(callApi.mock.calls.at(-1)[0]).toBe('/reduction-results?reduction=spatial&group_by=sample'));
   });
 
@@ -47,6 +47,33 @@ describe('TissueMap', () => {
     fireEvent.change(picker, { target: { value: 's2_Right' } });
     await waitFor(() => expect(callApi.mock.calls.at(-1)[0]).toBe('/reduction-results?reduction=spatial&image=s2_Right'));
     expect(await screen.findByRole('combobox', { name: 'Section' })).toHaveValue('s2_Right');
+  });
+
+  it('shows a gene on the chosen section in place of the groups', async () => {
+    const callApi = vi.fn(async (url) => {
+      if (url === '/genes') return { genes: ['Gene1', 'Gene2'] };
+      if (url.startsWith('/feature-values')) return { gene: 'Gene2', expression: [0, 2.5], u1: [1, 2], u2: [3, 4], url };
+      return { result: {
+        exists: true, reduction: 'spatial', n_cells: 2, n_points: 2, sampled: false,
+        images: ['s1_Left', 's2_Right'], settings: { image: 's1_Left' },
+        trace_data: [{ name: 'Cluster 0', x: [1, 2], y: [3, 4] }],
+      } };
+    });
+    render(<TissueMap {...props(callApi)} />);
+    expect(await screen.findByText('Cluster 0')).toBeInTheDocument();
+    await waitFor(() => expect(callApi).toHaveBeenCalledWith('/genes', {}, { useCache: false }));
+    fireEvent.change(screen.getByLabelText('Show a gene'), { target: { value: 'gene2' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Show' }));
+    expect(await screen.findByText(/Showing Gene2 expression/)).toBeInTheDocument();
+    expect(callApi.mock.calls.at(-1)[0]).toBe('/feature-values?gene=Gene2&reduction=spatial&image=s1_Left');
+    expect(screen.queryByText('Cluster 0')).not.toBeInTheDocument();
+    const [traces] = plotRenderSpy.mock.calls.at(-1);
+    expect(traces[0].marker.color).toEqual([0, 2.5]);
+    fireEvent.change(screen.getByRole('combobox', { name: 'Section' }), { target: { value: 's2_Right' } });
+    await waitFor(() => expect(callApi.mock.calls.some(call => call[0] === '/feature-values?gene=Gene2&reduction=spatial&image=s2_Right')).toBe(true));
+    fireEvent.change(screen.getByLabelText('Show a gene'), { target: { value: 'Nope' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Show' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent('Gene "Nope" was not found.');
   });
 
   it('explains how to get a tissue map when the analysis has no image', async () => {

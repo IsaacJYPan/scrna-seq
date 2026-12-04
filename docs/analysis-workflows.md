@@ -479,7 +479,8 @@ effects, so use sections from comparable runs.
 map. Each spot is drawn at its position on the tissue image, coloured by
 cluster or any listed metadata column, with the same colours as the UMAP. A
 result with several sections shows a Section picker and draws one image at a time
-(`&image=<name>`). The
+(`&image=<name>`). Type a gene under "Show a gene" to colour the spots by its normalized
+expression instead; the values come from `/feature-values?gene=<g>&reduction=spatial`. The
 page reads coordinates through the read-only `/reduction-results?reduction=spatial`
 route; it computes and records nothing. Analyses without a tissue image say so.
 

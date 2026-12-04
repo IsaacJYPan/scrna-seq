@@ -14,6 +14,11 @@ export default function TissueMap({ callApi, datasetInfo, sessionReady, rSession
   const [image, setImage] = useState('');
   const [data, setData] = useState(null);
   const [highlight, setHighlight] = useState(null);
+  // A gene shown on the tissue replaces the group colours with expression.
+  const [geneList, setGeneList] = useState([]);
+  const [geneInput, setGeneInput] = useState('');
+  const [geneData, setGeneData] = useState(null);
+  const [geneStatus, setGeneStatus] = useState({ loading: false, error: null });
   const contextKey = JSON.stringify([userEmail, objectId, rSessionId, sessionReady, colorBy, image]);
   const restored = useRestoredReduction({
     callApi, reduction: 'spatial', contextKey, groupBy: colorBy, image,
@@ -37,6 +42,40 @@ export default function TissueMap({ callApi, datasetInfo, sessionReady, rSession
   }, [offeredImages]);
   const shownImage = image || data?.result?.settings?.image || '';
 
+  useEffect(() => {
+    if (!sessionReady || !datasetInfo) return undefined;
+    let live = true;
+    callApi('/genes', {}, { useCache: false })
+      .then(response => { if (live && Array.isArray(response?.genes)) setGeneList(response.genes); })
+      .catch(() => {});
+    return () => { live = false; };
+  }, [callApi, sessionReady, datasetInfo, objectId]);
+
+  useEffect(() => { setGeneData(null); setGeneStatus({ loading: false, error: null }); }, [objectId, rSessionId]);
+  const shownGene = geneData?.gene || '';
+  const showGene = async (requested, section = shownImage) => {
+    const wanted = String(requested || '').trim();
+    if (!wanted) { setGeneData(null); setGeneStatus({ loading: false, error: null }); return; }
+    const gene = geneList.find(item => item.toLowerCase() === wanted.toLowerCase());
+    if (!gene) { setGeneStatus({ loading: false, error: `Gene "${wanted}" was not found.` }); return; }
+    setGeneStatus({ loading: true, error: null });
+    try {
+      const imageQuery = section ? `&image=${encodeURIComponent(section)}` : '';
+      const response = await callApi(`/feature-values?gene=${encodeURIComponent(gene)}&reduction=spatial${imageQuery}`,
+        {}, { useCache: false });
+      if (response?.error) throw new Error(response.error);
+      setGeneData(response);
+      setGeneInput(gene);
+      setGeneStatus({ loading: false, error: null });
+    } catch (error) {
+      setGeneStatus({ loading: false, error: error?.message || 'The gene could not be shown. Try again.' });
+    }
+  };
+  const changeSection = (next) => {
+    setImage(next);
+    if (shownGene) showGene(shownGene, next);
+  };
+
   const annotations = currentWs?.annotations;
   const scatter = useMemo(() => {
     const groups = orderedGroupTraces(data?.result?.trace_data);
@@ -48,6 +87,17 @@ export default function TissueMap({ callApi, datasetInfo, sessionReady, rSession
   }, [data, annotations, highlight, theme]);
 
   const plotText = theme === 'dark' ? '#94a3b8' : '#475569';
+  const geneTraces = useMemo(() => (geneData ? [{
+    type: geneData.expression.length > 10000 ? 'scattergl' : 'scatter',
+    mode: 'markers',
+    x: geneData.u1, y: geneData.u2,
+    marker: {
+      size: geneData.expression.length > 20000 ? 3 : 5,
+      color: geneData.expression, colorscale: 'Viridis', showscale: true,
+      colorbar: { title: { text: geneData.gene, side: 'right' }, thickness: 12, outlinewidth: 0 },
+    },
+    hovertemplate: `<b>${geneData.gene}</b><br>Expression: %{marker.color:.2f}<extra></extra>`,
+  }] : null), [geneData]);
   const layout = useMemo(() => ({
     autosize: true,
     uirevision: 'tissue',
@@ -69,7 +119,7 @@ export default function TissueMap({ callApi, datasetInfo, sessionReady, rSession
   const result = data?.result;
   return (
     <div className="page-scroll flex flex-col custom-scrollbar">
-      <PageHeader title="Tissue Map" description="Spots in their place on the tissue, coloured by cluster or another grouping." className="mb-6" />
+      <PageHeader title="Tissue Map" description="Spots in their place on the tissue, coloured by cluster, another grouping or a gene." className="mb-6" />
       {restored.error && <div role="alert" className="card p-4 mb-4 text-danger">
         {restored.error} <button onClick={restored.retry} className="underline">Retry</button>
       </div>}
@@ -83,17 +133,17 @@ export default function TissueMap({ callApi, datasetInfo, sessionReady, rSession
       {result && (
         <div className="flex flex-col lg:flex-row gap-4 min-h-[480px] flex-1">
           <div className="card relative flex-1 min-h-[420px] p-2">
-            <Plot data={scatter.traces} layout={layout} useResizeHandler className="w-full h-full"
+            <Plot data={geneTraces || scatter.traces} layout={layout} useResizeHandler className="w-full h-full"
               config={{ displaylogo: false, responsive: true, modeBarButtonsToRemove: ['lasso2d', 'select2d'] }} />
           </div>
           <div className="card p-4 lg:w-72 flex flex-col">
-            <h4 className="font-semibold border-b border-border pb-2 mb-3 text-text text-sm">Spot groups</h4>
+            <h4 className="font-semibold border-b border-border pb-2 mb-3 text-text text-sm">{shownGene ? 'Gene expression' : 'Spot groups'}</h4>
             <p className="mb-3 text-xs text-textMuted">
               {result.n_cells.toLocaleString()} spots{result.sampled ? `, ${result.n_points.toLocaleString()} drawn` : ''}
             </p>
             {imageOptions.length > 1 && (
               <label className="mb-3 block text-xs font-medium text-textMuted">Section
-                <select className="input mt-1 w-full text-sm" value={shownImage} onChange={event => setImage(event.target.value)}>
+                <select className="input mt-1 w-full text-sm" value={shownImage} onChange={event => changeSection(event.target.value)}>
                   {imageOptions.map(name => <option key={name} value={name}>{name}</option>)}
                 </select>
               </label>
@@ -106,8 +156,28 @@ export default function TissueMap({ callApi, datasetInfo, sessionReady, rSession
                 </select>
               </label>
             )}
-            <p className="mb-2 text-xs text-textMuted">Click a group to show it over the others.</p>
-            <div role="region" aria-label="Spot group counts" tabIndex={0} className="space-y-1.5 overflow-y-auto flex-1 custom-scrollbar rounded focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary">
+            <form className="mb-3" onSubmit={event => { event.preventDefault(); showGene(geneInput); }}>
+              <label className="block text-xs font-medium text-textMuted" htmlFor="tissue-gene">Show a gene</label>
+              <div className="mt-1 flex gap-2">
+                <input id="tissue-gene" className="input w-full text-sm" list="tissue-gene-list" value={geneInput}
+                  placeholder="Gene name" onChange={event => setGeneInput(event.target.value)} />
+                <button type="submit" className="btn btn-secondary text-sm" disabled={geneStatus.loading || !geneInput.trim()}>Show</button>
+              </div>
+              <datalist id="tissue-gene-list">
+                {geneInput.length >= 2 && geneList
+                  .filter(item => item.toLowerCase().startsWith(geneInput.toLowerCase())).slice(0, 20)
+                  .map(item => <option key={item} value={item} />)}
+              </datalist>
+              {geneStatus.error && <p role="alert" className="mt-1 text-xs text-danger">{geneStatus.error}</p>}
+              {shownGene && (
+                <p className="mt-1 text-xs text-textMuted">
+                  Showing {shownGene} expression.{' '}
+                  <button type="button" className="underline" onClick={() => { setGeneData(null); setGeneInput(''); }}>Show groups</button>
+                </p>
+              )}
+            </form>
+            {!shownGene && <p className="mb-2 text-xs text-textMuted">Click a group to show it over the others.</p>}
+            {!shownGene && <div role="region" aria-label="Spot group counts" tabIndex={0} className="space-y-1.5 overflow-y-auto flex-1 custom-scrollbar rounded focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary">
               {scatter.legend.map((group, i) => (group.count === 0 ? null : (
                 <button key={group.name} type="button" aria-pressed={highlight === i}
                   onClick={() => setHighlight(current => (current === i ? null : i))}
@@ -117,7 +187,7 @@ export default function TissueMap({ callApi, datasetInfo, sessionReady, rSession
                   <span className="ml-auto text-textMuted font-mono">{group.count}</span>
                 </button>
               )))}
-            </div>
+            </div>}
           </div>
         </div>
       )}

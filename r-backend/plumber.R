@@ -3568,19 +3568,33 @@ function(res, gene) {
   result
 }
 
-#* Feature values for a gene overlaid on UMAP
+#* Feature values for a gene overlaid on UMAP, or on one tissue section
+#* (reduction=spatial, optional image) for spatial analyses.
 #* @get /feature-values
-function(res, gene) {
+function(res, gene, reduction = "umap", image = "") {
   if (is.null(global_obj)) return(list(error = "No object loaded"))
   parsed_gene <- tryCatch(public_gene_identifier(gene), error = identity)
   if (inherits(parsed_gene, "error")) return(public_validation_response(res, parsed_gene))
   gene <- parsed_gene
   if (!(gene %in% rownames(global_obj))) return(list(error = paste("Gene not found:", gene)))
-  umap_coords <- tryCatch(Embeddings(global_obj, "umap"), error = function(e) NULL)
-  if (is.null(umap_coords)) return(list(error = "UMAP not computed yet. Run the UMAP step first."))
-  total_cells <- ncol(global_obj)
+  if (!(is.character(reduction) && length(reduction) == 1L && reduction %in% c("umap", "spatial"))) {
+    res$status <- 400L
+    return(list(error = "reduction must be umap or spatial."))
+  }
+  chosen_image <- if (is.character(image) && length(image) == 1L && nzchar(image)) image else NULL
+  umap_coords <- if (identical(reduction, "spatial")) {
+    tissue_embedding(global_obj, chosen_image)
+  } else {
+    tryCatch(Embeddings(global_obj, "umap"), error = function(e) NULL)
+  }
+  if (is.null(umap_coords) || nrow(umap_coords) < 1L) {
+    return(list(error = if (identical(reduction, "spatial")) "This analysis has no tissue image." else
+      "UMAP not computed yet. Run the UMAP step first."))
+  }
+  # On a tissue section only that section's spots are drawn.
+  total_cells <- nrow(umap_coords)
   sample_idx <- bounded_sample_indices(total_cells, MAX_PUBLIC_CELL_VALUES)
-  sample_cells <- colnames(global_obj)[sample_idx]
+  sample_cells <- rownames(umap_coords)[sample_idx]
   expr_data <- FetchData(global_obj, vars = gene, cells = sample_cells)
   umap_coords <- umap_coords[rownames(expr_data), , drop = FALSE]
   expr <- as.numeric(expr_data[[gene]])
