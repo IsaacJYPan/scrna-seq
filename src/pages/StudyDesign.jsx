@@ -447,7 +447,11 @@ export default function StudyDesign({ currentWs, datasetInfo, userId, callApi })
             onSubmit={createCondition}
           />
 
-          <BiologicalSamples
+          {/* Later steps appear once what they depend on exists. */}
+          {conditions.length === 0 && (
+            <p className="text-sm text-textMuted">Add a condition to start registering samples.</p>
+          )}
+          {conditions.length > 0 && <BiologicalSamples
             formId={formId}
             samples={samples}
             conditions={conditions}
@@ -456,9 +460,9 @@ export default function StudyDesign({ currentWs, datasetInfo, userId, callApi })
             selectIds={selectIds}
             busy={busy}
             onSubmit={createSample}
-          />
+          />}
 
-          <SampleMappings
+          {samples.length > 0 && <SampleMappings
             binding={binding}
             setBinding={setBinding}
             samples={samples}
@@ -468,9 +472,9 @@ export default function StudyDesign({ currentWs, datasetInfo, userId, callApi })
             mappingsReady={mappingsReady}
             bindings={bindings}
             onSubmit={createBinding}
-          />
+          />}
 
-          <ComparisonForm
+          {conditions.length >= 2 && samples.length > 0 && <ComparisonForm
             contrast={contrast}
             setContrast={setContrast}
             conditions={conditions}
@@ -478,7 +482,12 @@ export default function StudyDesign({ currentWs, datasetInfo, userId, callApi })
             busy={busy}
             objectId={objectId}
             onSubmit={createContrast}
-          />
+          />}
+          {conditions.length > 0 && (conditions.length < 2 || samples.length === 0) && (
+            <p className="text-sm text-textMuted">
+              Comparisons become available with at least two conditions and registered samples.
+            </p>
+          )}
         </fieldset>
 
         <SavedContrasts

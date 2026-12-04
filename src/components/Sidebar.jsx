@@ -18,6 +18,8 @@ const PRIMARY_DESTINATION_IDS = new Set([
   'team', 'history', 'lineage', 'publication', 'validation',
 ]);
 
+const DEFAULT_CLOSED_GROUPS = ['pipeline-explore', 'pipeline-results'];
+
 function researcherLabel(value) {
   if (value === 'Expert R') return 'R console';
   if (/seurat/i.test(String(value || ''))) return 'Standard scRNA-seq workflow';
@@ -85,7 +87,9 @@ export default function Sidebar({
   const navigationScrollRef = useRef(null);
   const previousNarrowRef = useRef(window.innerWidth < 1024);
   const focusExpandAfterBreakpointRef = useRef(false);
-  const [closedGroups, setClosedGroups] = useState(new Set());
+  // Explore and Results start folded so the workflow steps lead; a group
+  // holding the current page always opens.
+  const [closedGroups, setClosedGroups] = useState(() => new Set(DEFAULT_CLOSED_GROUPS));
   const [isPhone, setIsPhone] = useState(() => window.innerWidth < 640);
   const expandRef = useRef(null);
   const collapseRef = useRef(null);

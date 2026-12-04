@@ -309,6 +309,8 @@ describe('StudyDesign', () => {
   });
 
   it('does not label previous-version mappings as current while another version is loading', async () => {
+    window.electronAPI.listStudyConditions.mockResolvedValue([{ id: 'treated', name: 'Treated' }]);
+    window.electronAPI.listBiologicalSamples.mockResolvedValue([{ id: 'existing', name: 'Original sample', conditionName: 'Treated' }]);
     window.electronAPI.listAnalysisObjectSampleBindings.mockResolvedValueOnce([{
       id: 'binding_1', sampleName: 'Original sample', cellMetadataColumn: 'sample_id', cellMetadataValue: 'Old value',
     }]);

@@ -73,6 +73,7 @@ describe('Sidebar component', () => {
       />
     );
 
+    for (const name of ['Explore', 'Results']) fireEvent.click(screen.getByRole('button', { name, exact: true }));
     expect(screen.getByRole('button', { name: /Pathway Enrichment/i })).not.toBeDisabled();
     expect(screen.getByRole('button', { name: /^CellChat$/i })).not.toBeDisabled();
     expect(screen.queryByRole('button', { name: /Custom Script/i })).not.toBeInTheDocument();
@@ -123,6 +124,7 @@ describe('Sidebar component', () => {
     expect(screen.getByRole('button', { name: /Collaborators, Project access/i })).not.toBeDisabled();
     expect(screen.queryByText(/Demo only/i)).not.toBeInTheDocument();
     expect(screen.getByText(/Standard scRNA-seq workflow/i)).toBeInTheDocument();
+    for (const name of ['Explore', 'Results']) fireEvent.click(screen.getByRole('button', { name, exact: true }));
     expect(screen.getByRole('button', { name: /Markers \/ DEG/i })).not.toBeDisabled();
     expect(screen.getByRole('button', { name: /Runs & Results/i })).not.toBeDisabled();
     expect(screen.queryByRole('button', { name: /Diagnostics/i })).not.toBeInTheDocument();
@@ -430,6 +432,11 @@ describe('Sidebar component', () => {
   it('lets groups collapse while retaining the active destination when it changes', () => {
     const view = render(<Sidebar {...baseProps} activeTab="workspace" selectedObjects={[{ id: 'ao_1' }]} />);
     const explore = screen.getByRole('button', { name: 'Explore', exact: true });
+    // Explore starts folded; it opens on click and folds again.
+    expect(explore).toHaveAttribute('aria-expanded', 'false');
+    fireEvent.click(explore);
+    expect(explore).toHaveAttribute('aria-expanded', 'true');
+    expect(screen.getByRole('button', { name: 'Heatmap' })).toBeInTheDocument();
     fireEvent.click(explore);
     expect(explore).toHaveAttribute('aria-expanded', 'false');
     expect(screen.queryByRole('button', { name: 'Heatmap' })).not.toBeInTheDocument();
