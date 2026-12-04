@@ -28,6 +28,9 @@ const SLURM_SANDBOX_POLICY_VERSION = 'slurm-sandbox-policy.v1';
 // Approved methods and workflow steps run on a user's compute runner in a fresh
 // R process on that computer (runner/cairn-runner.cjs, sandbox.run).
 const RUNNER_SANDBOX_POLICY_VERSION = 'runner-sandbox-policy.v1';
+// Free-form (agent-written) R on a compute runner: a scratch folder per run,
+// writes confined by Landlock (r-backend/confine.py), inputs checked after.
+const RUNNER_CONFINED_POLICY_VERSION = 'runner-confined-r.v1';
 // Policies under which an approved method or workflow step may have produced
 // its outputs. Free-form expert R is still limited to the container sandbox.
 const WORKFLOW_SANDBOX_POLICY_VERSIONS = Object.freeze([RESOURCE_POLICY_VERSION, RUNNER_SANDBOX_POLICY_VERSION]);
@@ -168,6 +171,7 @@ module.exports = {
   EXPERT_R_RESOURCE_POLICY_VERSION: RESOURCE_POLICY_VERSION,
   SLURM_SANDBOX_POLICY_VERSION,
   RUNNER_SANDBOX_POLICY_VERSION,
+  RUNNER_CONFINED_POLICY_VERSION,
   WORKFLOW_SANDBOX_POLICY_VERSIONS,
   EXPERT_R_ALLOWED_DEPLOYMENT_MODES,
   EXPERT_R_INPUT_EXTENSIONS,

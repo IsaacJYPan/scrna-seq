@@ -4,7 +4,7 @@ const storage = require('../storage');
 const { MAX_NAME_LENGTH } = require('./projectStore');
 const { validateEnvironmentReference, assertEnvironmentMatches, readEnvironmentArtifact, MAX_ENVIRONMENT_BYTES } = require('../rEnvironment');
 const {
-  MAX_EXPERT_R_OUTPUT_BYTES, MAX_EXPERT_R_BUNDLE_BYTES, EXPERT_R_RESOURCE_POLICY_VERSION,
+  MAX_EXPERT_R_OUTPUT_BYTES, MAX_EXPERT_R_BUNDLE_BYTES, EXPERT_R_RESOURCE_POLICY_VERSION, RUNNER_CONFINED_POLICY_VERSION,
 } = require('../expertR');
 const { MAX_CELLCHAT_RESULT_ROWS } = require('../cellChatInference');
 
@@ -37,7 +37,7 @@ function createJobResultStore({
   claimedJobContextByWorker, workerHoldsClaim, requireWorkerId, requireClaimToken, normalizeWorkerNow,
   getJobRowById, getDatasetRow, getProjectAnalysisObjectRow, getAnalysisObjectForUser, rowToAnalysisObject,
   generateAnalysisObjectId, generateJobArtifactId, insertJobArtifactRow, getJobArtifactRowById, rowToJobArtifact,
-  insertLineageEdgeRow, resolveCheckpointArtifact, resolveExpertRPrivateInputs,
+  insertLineageEdgeRow, resolveCheckpointArtifact, resolveExpertRPrivateInputs, resolveExpertRArtifactInput,
   assertArtifactMetadata, assertProjectArtifactStorageKey, isSafeInternalStorageKey,
   normalizeArtifactSizeBytes, normalizeChecksumSha256,
   isValidArtifactStatus, isValidArtifactStorageKind, isValidArtifactType, isValidObjectType,
@@ -581,12 +581,15 @@ function createJobResultStore({
     const expectedProfileId = jobParameters.profileId;
     const expectedScriptSha256 = jobParameters.scriptSha256;
     // Sandbox runs routed to a qualified Slurm target record the cluster policy.
+    // Runs on a compute runner record the runner's confined policy.
     const expectedPolicyVersion = row.execution_target === 'slurm'
-      ? require('../expertR').SLURM_SANDBOX_POLICY_VERSION : EXPERT_R_RESOURCE_POLICY_VERSION;
+      ? require('../expertR').SLURM_SANDBOX_POLICY_VERSION
+      : (row.runner_id ? RUNNER_CONFINED_POLICY_VERSION : EXPERT_R_RESOURCE_POLICY_VERSION);
     const expectedEnvironment = jobParameters.environment ? validateEnvironmentReference(jobParameters.environment) : null;
     const expectedPrivateInputs = (await resolveExpertRPrivateInputs(
       owner, pid, jobParameters.inputIds || []
-    )).map((input) => ({
+    )).concat(await Promise.all((Array.isArray(jobParameters.artifactInputs) ? jobParameters.artifactInputs : [])
+      .map((id) => resolveExpertRArtifactInput(id, pid)))).map((input) => ({
       id: input.id,
       sizeBytes: input.sizeBytes,
       checksumSha256: input.checksumSha256,

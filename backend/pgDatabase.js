@@ -2891,7 +2891,7 @@ const {
   claimedJobContextByWorker, workerHoldsClaim, requireWorkerId, requireClaimToken, normalizeWorkerNow,
   getJobRowById, getDatasetRow, getProjectAnalysisObjectRow, getAnalysisObjectForUser, rowToAnalysisObject,
   generateAnalysisObjectId, generateJobArtifactId, insertJobArtifactRow, getJobArtifactRowById, rowToJobArtifact,
-  insertLineageEdgeRow, resolveCheckpointArtifact, resolveExpertRPrivateInputs,
+  insertLineageEdgeRow, resolveCheckpointArtifact, resolveExpertRPrivateInputs, resolveExpertRArtifactInput,
   assertArtifactMetadata, assertProjectArtifactStorageKey, isSafeInternalStorageKey,
   normalizeArtifactSizeBytes, normalizeChecksumSha256,
   isValidArtifactStatus, isValidArtifactStorageKind, isValidArtifactType, isValidObjectType,

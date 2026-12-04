@@ -228,6 +228,9 @@ const RUNNER_SANDBOX_EXPLANATIONS = new Set([
   'The R script stopped with an error. Check input names, columns, and function arguments.',
   'The method ran longer than its time limit.',
   'The method did not produce exactly its declared outputs.',
+  'The R script ran longer than its time limit.',
+  'An input changed during the run, so its results were discarded.',
+  'The outputs exceed 50 files or 200 MB.',
 ]);
 const SANDBOX_MAX_OUTPUT_BYTES = 200 * 1024 * 1024;
 
@@ -238,10 +241,116 @@ const SANDBOX_MAX_OUTPUT_BYTES = 200 * 1024 * 1024;
 // the runner's attested R identity, the one the plan pinned.
 function createRunnerSandbox({ store, runnerId, callR, localProvider, timeoutMs = 6 * 60 * 60 * 1000 }) {
   const crypto = require('crypto');
-  const { RUNNER_SANDBOX_POLICY_VERSION } = require('../expertR');
+  const { RUNNER_SANDBOX_POLICY_VERSION, RUNNER_CONFINED_POLICY_VERSION } = require('../expertR');
+
+  async function runtimeDigest() {
+    const identity = await callR({ method: 'GET', path: '/runtime/workflow-trust', timeoutMs: 120000 });
+    const digest = identity && identity.status === 200 && identity.body ? identity.body.imageDigest : null;
+    if (!/^sha256:[a-f0-9]{64}$/.test(String(digest || ''))) {
+      throw codedError('WORKFLOW_RUNTIME_UNAVAILABLE', 'The computer did not report its R runtime.');
+    }
+    return digest;
+  }
+
+  // Agent-written R. The runner runs it in a scratch folder with writes
+  // confined by the kernel (r-backend/confine.py) and returns one archive of
+  // its outputs; the archive is fetched here, listed, unpacked into a private
+  // folder, checked file by file, and repacked before anything is stored.
+  async function runFreeForm(input) {
+    if (input.environment) throw codedError('EXPERT_R_UNAVAILABLE', 'Pinned container environments do not apply to compute runners.');
+    const privateInputs = Array.isArray(input.privateInputs) ? input.privateInputs : [];
+    const sync = [];
+    for (const item of privateInputs) sync.push(...listServerFiles(localProvider, item.internalStorageKey, 1));
+    const sandboxImageDigest = await runtimeDigest();
+    let value;
+    try {
+      value = await runTask(store, runnerId, 'sandbox.run', {
+        freeForm: true,
+        jobId: input.jobId,
+        script: input.script,
+        checkpointStorageKey: input.checkpointStorageKey,
+        checkpointChecksumSha256: input.checkpointChecksumSha256,
+        checkpointSizeBytes: input.checkpointSizeBytes,
+        inputs: privateInputs.map((item) => ({ id: item.id, name: item.originalFilename, storageKey: item.internalStorageKey,
+          sizeBytes: item.sizeBytes, checksumSha256: item.checksumSha256 })),
+        sync,
+        outputStorageKey: input.outputStorageKey,
+        timeoutMs,
+      }, timeoutMs);
+    } catch (error) {
+      if (error.code === 'CONFINEMENT_UNAVAILABLE' || RUNNER_SANDBOX_EXPLANATIONS.has(error.message)) {
+        const code = { CONFINEMENT_UNAVAILABLE: 'CONFINEMENT_UNAVAILABLE', EXPERT_R_TIMEOUT: 'EXPERT_R_TIMEOUT', INPUT_MODIFIED: 'INPUT_MODIFIED' }[error.code]
+          || 'EXPERT_R_SCRIPT_FAILED';
+        const failure = codedError(code, error.message);
+        Object.defineProperty(failure, 'publicSafeHandlerError', { value: true });
+        if (error.consoleTail) failure.consoleTail = error.consoleTail;
+        throw failure;
+      }
+      throw error;
+    }
+    const uploadKey = `${input.outputStorageKey}-upload`;
+    const bundle = value && value.bundle;
+    if (!bundle || bundle.key !== uploadKey || !Number.isSafeInteger(bundle.sizeBytes) || bundle.sizeBytes > SANDBOX_MAX_OUTPUT_BYTES + 4 * 1024 * 1024) {
+      throw codedError('EXPERT_R_RESULT_INVALID', 'The runner returned an invalid R result.');
+    }
+    await runTask(store, runnerId, 'storage.upload', { key: uploadKey, maxBytes: SANDBOX_MAX_OUTPUT_BYTES + 4 * 1024 * 1024 }, ARTIFACT_PULL_TIMEOUT_MS)
+      .catch((error) => { throw storageErrorFrom(error); });
+    await localProvider.inspect(uploadKey, { sizeBytes: bundle.sizeBytes, checksumSha256: bundle.checksumSha256 });
+    const { collectOutputs, MAX_OUTPUT_BYTES } = require('../expertSandboxBroker');
+    const { localTarCommand } = require('../localTar');
+    const { execFileSync } = require('child_process');
+    const os = require('os');
+    const local = fs.mkdtempSync(path.join(os.tmpdir(), 'tro-runner-out-'));
+    try {
+      const archive = localProvider.resolveKey(uploadKey);
+      const listing = execFileSync('tar', ['-tvzf', archive], { encoding: 'utf8', timeout: 300000, maxBuffer: 16 * 1024 * 1024 });
+      let declared = 0;
+      for (const line of listing.split('\n').filter(Boolean)) {
+        const fields = line.trim().split(/\s+/);
+        const name = fields.slice(5).join(' ');
+        if (!['-', 'd'].includes(line[0]) || name.startsWith('/') || name.split('/').includes('..')) {
+          throw codedError('EXPERT_R_RESULT_INVALID', 'The runner outputs contain a link, special file, or unsafe name.');
+        }
+        if (line[0] === '-') declared += Number(fields[2]) || 0;
+      }
+      if (declared > MAX_OUTPUT_BYTES) throw codedError('EXPERT_R_RESULT_INVALID', 'The runner outputs exceed the sandbox limits.');
+      const outputDir = path.join(local, 'output');
+      fs.mkdirSync(outputDir);
+      const extract = localTarCommand('extract', archive, outputDir, ['--no-same-owner', '--no-same-permissions']);
+      execFileSync('tar', extract.args, { cwd: extract.cwd, timeout: 300000 });
+      let outputs;
+      try { outputs = await collectOutputs(outputDir); } catch (error) {
+        throw codedError('EXPERT_R_RESULT_INVALID', `The runner outputs were rejected: ${error.message}`);
+      }
+      const reported = new Map((Array.isArray(value.files) ? value.files : []).map((file) => [file && file.name, file]));
+      if (reported.size !== outputs.files.length || outputs.files.some((file) => reported.get(file.relative)?.checksumSha256 !== file.checksumSha256)) {
+        throw codedError('EXPERT_R_RESULT_INVALID', 'The runner outputs do not match what it reported.');
+      }
+      const repacked = path.join(local, 'expert-r-outputs.tar.gz');
+      const create = localTarCommand('create', repacked, outputDir);
+      execFileSync('tar', create.args, { cwd: create.cwd, timeout: 300000 });
+      const stored = await localProvider.putFileFromPath(repacked, input.outputStorageKey);
+      return {
+        ok: true, saved: true, checksumSha256: stored.checksumSha256, sizeBytes: stored.sizeBytes,
+        nFiles: outputs.files.length, outputBytes: outputs.totalBytes,
+        files: outputs.files.map((file) => ({ name: file.relative, sizeBytes: file.sizeBytes, checksumSha256: file.checksumSha256 })),
+        scriptSha256: crypto.createHash('sha256').update(String(input.script)).digest('hex'),
+        profileId: input.profileId,
+        checkpointChecksumSha256: input.checkpointChecksumSha256,
+        privateInputs: privateInputs.map((item) => ({ id: item.id, sizeBytes: item.sizeBytes, checksumSha256: item.checksumSha256 })),
+        sandboxImageDigest,
+        resourcePolicyVersion: RUNNER_CONFINED_POLICY_VERSION,
+        ...(typeof value.consoleTail === 'string' ? { consoleTail: value.consoleTail.slice(-4000) } : {}),
+      };
+    } finally {
+      fs.rmSync(local, { recursive: true, force: true });
+      try { fs.rmSync(localProvider.resolveKey(uploadKey), { force: true }); } catch { /* best effort */ }
+    }
+  }
+
   return async function runRunnerSandbox(input = {}) {
     if (!input.workflowOutputs || typeof input.workflowOutputs !== 'object') {
-      throw codedError('EXPERT_R_UNAVAILABLE', 'Free-form R scripts do not run on compute runners yet.');
+      return runFreeForm(input);
     }
     if ((Array.isArray(input.privateInputs) && input.privateInputs.length) || input.environment) {
       throw codedError('EXPERT_R_UNAVAILABLE', 'This workflow step needs inputs that are not staged to compute runners yet.');

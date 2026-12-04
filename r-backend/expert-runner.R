@@ -88,6 +88,8 @@ analysis_environment$read_input <- read_input
 analysis_environment$write_table <- write_table
 analysis_environment$save_figure <- save_figure
 analysis_environment$save_workspace <- save_workspace
+# Relative paths resolve inside the output folder, the only writable place.
+setwd(output_dir)
 source(script_path, local = analysis_environment, echo = FALSE, chdir = FALSE,
        encoding = "UTF-8")
 

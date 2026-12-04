@@ -480,8 +480,9 @@ function automationRoutes({
       schema: 'cairn.automation.sandbox.v1', sandbox: await sandboxes.getForAgent(actor, req.params.sandboxId),
     })));
     router.post('/projects/:projectId/sandboxes/:sandboxId/runs', route('development.executeCandidate', async (req, actor) => {
-      const { run, replayed } = await sandboxes.submitRun(actor, req.params.sandboxId, req.body);
-      return { __status: replayed ? 200 : 201, body: { schema: 'cairn.automation.sandbox-run.v1', replayed, run } };
+      const { run, replayed, warnings } = await sandboxes.submitRun(actor, req.params.sandboxId, req.body);
+      return { __status: replayed ? 200 : 201,
+        body: { schema: 'cairn.automation.sandbox-run.v1', replayed, run, ...(warnings ? { warnings } : {}) } };
     }));
     router.get('/projects/:projectId/sandbox-runs/:runId', route('development.executeCandidate', async (req, actor) => ({
       schema: 'cairn.automation.sandbox-run.v1', run: await sandboxes.getRunForAgent(actor, req.params.runId),

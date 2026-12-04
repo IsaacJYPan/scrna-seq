@@ -16,6 +16,9 @@
 //   no-job-submission   the sandboxed R process cannot run sbatch or srun
 //   no-credentials      no SSH keys, agent socket, or cloud credentials are visible
 //   input-read-only     the staged input directory cannot be written
+//   writes-confined     writes outside the run's output, tmp and home folders
+//                       are refused by the kernel (r-backend/confine.py),
+//                       including after chmod and from child processes
 //   cpu-limit           the process is pinned to no more CPUs than requested
 //   memory-limit        a job that allocates past its --mem is stopped
 //   cancel              scancel stops a running job
@@ -24,11 +27,11 @@ const crypto = require('crypto');
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
-const { wallTime } = require('./slurm');
+const { wallTime, confinedRscript } = require('./slurm');
 
 const MAX_AGE_DAYS_DEFAULT = 30;
 const REQUIRED = ['reachable', 'sandbox-configured', 'job-roundtrip', 'no-network', 'no-job-submission', 'no-credentials',
-  'input-read-only', 'cpu-limit', 'memory-limit', 'cancel'];
+  'input-read-only', 'writes-confined', 'cpu-limit', 'memory-limit', 'cancel'];
 
 const PROBE_R = `
 work <- commandArgs(trailingOnly = TRUE)[[1]]
@@ -42,10 +45,16 @@ result$submission_blocked <- all(vapply(submit, function(cmd) {
   status <- suppressWarnings(system2(cmd, "--version", stdout = FALSE, stderr = FALSE))
   !identical(as.integer(status), 0L)
 }, logical(1)))
-home <- path.expand("~")
+home <- Sys.getenv("CAIRN_ORIGINAL_HOME", path.expand("~"))
 result$credentials_hidden <- !dir.exists(file.path(home, ".ssh")) && !nzchar(Sys.getenv("SSH_AUTH_SOCK")) &&
   !file.exists(file.path(home, ".aws", "credentials")) && !nzchar(Sys.getenv("AWS_SECRET_ACCESS_KEY"))
 result$input_read_only <- blocked(writeLines("x", file.path(work, "input", "probe-write.txt")))
+suppressWarnings(Sys.chmod(file.path(work, "input"), "777"))
+result$writes_confined <- blocked(writeLines("x", file.path(work, "probe-outside.txt"))) &&
+  blocked(writeLines("x", file.path(work, "input", "probe-chmod.txt"))) &&
+  blocked(writeLines("x", file.path("/tmp", paste0("cairn-probe-", Sys.getpid())))) &&
+  !identical(suppressWarnings(system2("touch", file.path(work, "probe-child.txt"), stdout = FALSE, stderr = FALSE)), 0L) &&
+  !blocked(writeLines("x", file.path(work, "tmp", "probe-ok.txt")))
 cpus <- tryCatch(length(parallel::mcaffinity()), error = function(e) NA_integer_)
 result$cpus_visible <- if (is.null(cpus) || is.na(cpus)) -1L else cpus
 dir.create(file.path(work, "output"), showWarnings = FALSE)
@@ -112,7 +121,7 @@ function probeScript(config, { name, runDir, work, containerWork, script, cpus, 
   lines.push('set -euo pipefail');
   if (config.modules.length) lines.push(`module load ${config.modules.join(' ')}`);
   lines.push(`cd ${runDir}`);
-  lines.push(`${exec.join(' ')} Rscript --vanilla ${containerWork}/${script} ${containerWork}`);
+  lines.push(`${exec.join(' ')} ${confinedRscript(containerWork, script)}`);
   return `${lines.join('\n')}\n`;
 }
 
@@ -136,9 +145,10 @@ async function qualifySlurmTarget({ db, executor, log = () => {}, pollMs, timeou
   async function submit(name, script, body, resources) {
     const runDir = `${root}/${name}`;
     const work = `${runDir}/work`;
-    await transport.exec(['mkdir', '-p', `${work}/input`, `${work}/output`]);
+    await transport.exec(['mkdir', '-p', `${work}/input`, `${work}/output`, `${work}/tmp`, `${work}/home`]);
     const put = async (file, text) => { const local = path.join(staging, `${name}-${path.basename(file)}`); await fs.promises.writeFile(local, text); await transport.put(local, file); };
     await put(`${work}/${script}`, body);
+    await transport.put(path.join(__dirname, '..', '..', 'r-backend', 'confine.py'), `${work}/confine.py`);
     await transport.exec(['chmod', '-R', 'a-w', `${work}/input`]);
     await put(`${runDir}/job.sh`, probeScript(config, { name, runDir, work, containerWork: containerWork(work), script, ...resources }));
     const out = await transport.exec(['sbatch', '--parsable', `${runDir}/job.sh`]);
@@ -173,6 +183,7 @@ async function qualifySlurmTarget({ db, executor, log = () => {}, pollMs, timeou
         record('no-network', result?.network_blocked === true, result ? (result.network_blocked ? 'outbound connections failed' : 'an outbound connection succeeded') : 'no probe result');
         record('no-job-submission', result?.submission_blocked === true, result ? (result.submission_blocked ? 'sbatch/srun unavailable' : 'sbatch or srun works inside the sandbox') : 'no probe result');
         record('no-credentials', result?.credentials_hidden === true, result ? (result.credentials_hidden ? 'none visible' : 'SSH keys, an agent socket, or cloud credentials are visible') : 'no probe result');
+        record('writes-confined', result?.writes_confined === true, result ? (result.writes_confined ? 'writes outside the output folders refused' : 'a write outside the output folders succeeded, or confinement is unavailable (Linux 5.13+ with Landlock and python3 in the image are needed)') : 'no probe result (confinement may be unavailable: see slurm.out)');
         record('input-read-only', result?.input_read_only === true, result ? (result.input_read_only ? 'write refused' : 'the input directory is writable') : 'no probe result');
         const cpus = Number(result?.cpus_visible);
         record('cpu-limit', cpus >= 1 && cpus <= 2, result ? (cpus >= 1 ? `${cpus} CPU(s) visible for 2 requested` : 'CPU affinity could not be read') : 'no probe result');

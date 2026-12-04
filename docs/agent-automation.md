@@ -129,6 +129,55 @@ These apply in every mode:
   whole lines. To get the next page, pass the returned `nextOffset` as
   `offset`.
 
+### Where sandbox R may write
+
+Free-form R can write only inside its job's own scratch folder. Everything
+else on the machine, the staged inputs included, is read-only for the whole
+job.
+
+- **The kernel enforces it.** On compute runners and Slurm nodes the script
+  runs under `r-backend/confine.py`, which applies Linux Landlock (Linux 5.13
+  or later, no root needed) before R starts.
+  - Writes are allowed only beneath the scratch folder: `output`, `tmp`, and a
+    private `home`.
+  - Creating, changing, truncating, renaming or deleting a file anywhere else
+    is refused.
+  - The rule carries over to every child process, so it also covers
+    `system()`, packages and compiled code, and it cannot be undone.
+  - Where the kernel supports it, TCP connections and signals to processes
+    outside the job are refused too.
+- **Where the scratch folders live.** A runner creates them under
+  `$CAIRN_RUNNER_HOME/scratch` (mode 700). On a Slurm target they are the
+  job's work directory.
+- **If confinement can't be applied, the job doesn't run.** A runner or
+  cluster where it can't be applied refuses free-form R with
+  `CONFINEMENT_UNAVAILABLE`.
+  - Slurm qualification has a required `writes-confined` check. On a compute
+    node it tries to write outside the work directory, into `/tmp`, through a
+    shell command, and into a chmod-ed input, and expects every attempt to be
+    refused.
+- **Inputs are checked after the run.** The runner checks input checksums
+  again after the run and fails with `INPUT_MODIFIED` if any input changed.
+- **The server collects only regular files from `output`.** At most 50 files
+  and 200 MB. The bundle is listed and extracted on the server before it is
+  stored.
+- **The static check is early feedback, not the security boundary.** Before
+  a run is queued, the script is checked:
+  - Write calls to a literal path outside the output folder (absolute, `~`,
+    or `..`) and shell commands (`system`, `system2`, `shell`, `pipe`) are
+    refused with `SCRIPT_CHECK_FAILED` and a line number.
+  - Writes to computed paths come back as `warnings`.
+
+  No static check can prove where R writes, since paths can be built at run
+  time with `paste0`, `eval(parse())` or packages. So the kernel rule above is
+  what actually holds.
+
+In open development mode with `EXPERT_R_ACCESS_POLICY` unset, the isolated R
+access policy is `project-roles`. So an agent sponsored by a project writer can
+run sandbox R without a separate approval. When the sponsor has an active
+default runner, sandbox runs go to that runner, which provides its own R
+environment, instead of the server's pinned container.
+
 ## Approved workflow execution (phase 2)
 
 **Releases.** The only operations an agent can run are listed in

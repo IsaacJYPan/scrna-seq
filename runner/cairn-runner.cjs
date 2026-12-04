@@ -460,8 +460,9 @@ const SANDBOX_MAX_OUTPUT_BYTES = 200 * 1024 * 1024;
 const SANDBOX_MAX_RUNTIME_MS = 6 * 60 * 60 * 1000;
 
 // The same R environment as the analysis R (so the same packages load), with
-// a private temp folder and without the analysis R's API token.
-function sandboxEnv(workDir) {
+// a private temp folder and without the analysis R's API token. A confined
+// run also gets a private home inside its scratch folder.
+function sandboxEnv(workDir, { confined = false } = {}) {
   const env = {};
   for (const name of ['PATH', 'Path', 'PATHEXT', 'SystemRoot', 'SYSTEMROOT', 'WINDIR', 'COMSPEC',
     'HOME', 'USERPROFILE', 'APPDATA', 'LOCALAPPDATA', 'R_HOME', 'R_USER', 'R_LIBS', 'R_LIBS_USER', 'R_LIBS_SITE',
@@ -470,14 +471,79 @@ function sandboxEnv(workDir) {
   }
   const tmp = path.join(workDir, 'tmp');
   Object.assign(env, { TMPDIR: tmp, TEMP: tmp, TMP: tmp, CAIRN_RUNTIME_LOCAL_INSTALL: '1' });
+  if (confined) {
+    const home = path.join(workDir, 'home');
+    Object.assign(env, { HOME: home, R_USER: home, XDG_CACHE_HOME: path.join(home, '.cache'), R_HISTFILE: path.join(tmp, '.Rhistory') });
+  }
   return env;
 }
 
+// ── Scratch folders and write confinement ────────────────────────────────
+// Every sandbox run works in a folder the runner creates under
+// <runner home>/scratch and deletes afterwards. Free-form (agent-written) R
+// runs under r-backend/confine.py, which uses Linux Landlock so the kernel
+// refuses any write outside that run's output, tmp and home folders, for the
+// R process and everything it starts, until it exits. Inputs are staged in a
+// folder outside those, so they are read-only too, and are checksummed again
+// after the run. Where confinement cannot be verified, free-form R is refused.
+function scratchRoot() {
+  const root = path.join(HOME, 'scratch');
+  fs.mkdirSync(root, { recursive: true, mode: 0o700 });
+  return root;
+}
+
+function makeScratch(jobLabel) {
+  const safe = String(jobLabel || 'run').replace(/[^A-Za-z0-9_-]/g, '').slice(0, 40) || 'run';
+  const dir = fs.mkdtempSync(path.join(scratchRoot(), `${safe}-`));
+  for (const sub of ['input', 'input/files', 'output', 'tmp', 'home']) fs.mkdirSync(path.join(dir, sub), { recursive: true, mode: 0o700 });
+  return dir;
+}
+
+function pythonPath() {
+  return process.env.CAIRN_PYTHON || (process.platform === 'win32' ? 'python' : 'python3');
+}
+
+const confinementByBackend = new Map();
+function confinement(rBackend) {
+  if (confinementByBackend.has(rBackend)) return confinementByBackend.get(rBackend);
+  let confinementCache;
+  const helper = path.join(rBackend, 'confine.py');
+  if (process.platform !== 'linux') {
+    confinementCache = { confined: false, reason: 'Write confinement for agent-written R needs Linux (Landlock) on this computer.' };
+  } else if (!fs.existsSync(helper)) {
+    confinementCache = { confined: false, reason: 'The confinement helper is missing from this runner.' };
+  } else {
+    const probeDir = fs.mkdtempSync(path.join(scratchRoot(), 'probe-'));
+    try {
+      const result = require('child_process').spawnSync(pythonPath(), [helper, '--probe', probeDir], { encoding: 'utf8', timeout: 30000 });
+      let parsed = null;
+      try { parsed = JSON.parse(String(result.stdout || '').trim().split('\n').pop()); } catch { parsed = null; }
+      if (result.error) confinementCache = { confined: false, reason: 'Python 3 is needed on this computer to confine agent-written R.' };
+      else if (result.status === 0 && parsed && parsed.confined === true) confinementCache = { ...parsed, helper };
+      else confinementCache = { confined: false, reason: (parsed && parsed.reason) || 'The confinement self-test failed on this computer.' };
+    } finally {
+      fs.rmSync(probeDir, { recursive: true, force: true });
+    }
+  }
+  confinementByBackend.set(rBackend, confinementCache);
+  return confinementCache;
+}
+
+function runConfinedRscript(conf, workDir, args, { env, timeoutMs }) {
+  const writable = ['output', 'tmp', 'home'].map((sub) => path.join(workDir, sub));
+  const command = [conf.helper, ...writable.flatMap((dir) => ['--write', dir]), '--', rscriptPath(), ...args];
+  return runProcess(pythonPath(), command, { cwd: path.join(workDir, 'output'), env, timeoutMs });
+}
+
 function runRscript(args, { cwd, env, timeoutMs }) {
+  return runProcess(rscriptPath(), args, { cwd, env, timeoutMs });
+}
+
+function runProcess(executable, args, { cwd, env, timeoutMs }) {
   return new Promise((resolve) => {
     let output = '';
     const keep = (chunk) => { output = (output + chunk.toString()).slice(-16000); };
-    const child = spawn(rscriptPath(), args, { cwd, env, stdio: ['ignore', 'pipe', 'pipe'] });
+    const child = spawn(executable, args, { cwd, env, stdio: ['ignore', 'pipe', 'pipe'] });
     const timer = setTimeout(() => child.kill('SIGKILL'), timeoutMs);
     child.stdout.on('data', keep);
     child.stderr.on('data', keep);
@@ -493,6 +559,7 @@ function scriptFailureExplanation(output) {
 }
 
 async function runSandbox(rBackend, payload) {
+  if (payload.freeForm === true) return runFreeFormSandbox(rBackend, payload);
   const outputs = payload.workflowOutputs && typeof payload.workflowOutputs === 'object' ? Object.values(payload.workflowOutputs) : [];
   const names = outputs.map((output) => String(output && output.name || ''));
   if (typeof payload.script !== 'string' || !payload.script || names.length < 1 || names.length > 8
@@ -502,9 +569,8 @@ async function runSandbox(rBackend, payload) {
   const checkpoint = statFile(payload.checkpointStorageKey);
   if (checkpoint.stat.size !== Number(payload.checkpointSizeBytes)) throw storageError('STORAGE_SIZE_MISMATCH', 'The checkpoint on this computer does not match its record.');
   resolveKey(payload.outputStorageKey, { create: true });
-  const workDir = fs.mkdtempSync(path.join(os.tmpdir(), 'cairn-method-'));
+  const workDir = makeScratch('method');
   try {
-    for (const dir of ['input', 'input/files', 'output', 'tmp']) fs.mkdirSync(path.join(workDir, dir), { recursive: true });
     const staged = path.join(workDir, 'input', 'checkpoint.rds');
     fs.copyFileSync(checkpoint.target, staged);
     const copied = (await inspectPath(staged)).checksumSha256;
@@ -514,7 +580,12 @@ async function runSandbox(rBackend, payload) {
     fs.writeFileSync(path.join(workDir, 'input', 'analysis.R'), payload.script);
     fs.writeFileSync(path.join(workDir, 'input', 'input-manifest.json'), '[]');
     const timeoutMs = Math.min(Math.max(Number(payload.timeoutMs) || 0, 60000), SANDBOX_MAX_RUNTIME_MS);
-    const run = await runRscript([path.join(rBackend, 'expert-runner.R'), workDir], { cwd: workDir, env: sandboxEnv(workDir), timeoutMs });
+    // Reviewed methods are confined too where the computer supports it.
+    const conf = confinement(rBackend);
+    const runnerArgs = [path.join(rBackend, 'expert-runner.R'), workDir];
+    const run = conf.confined
+      ? await runConfinedRscript(conf, workDir, runnerArgs, { env: sandboxEnv(workDir, { confined: true }), timeoutMs })
+      : await runRscript(runnerArgs, { cwd: workDir, env: sandboxEnv(workDir), timeoutMs });
     const consoleTail = run.output.slice(-4000);
     if (run.timedOut) throw Object.assign(storageError('EXPERT_R_TIMEOUT', 'The method ran longer than its time limit.'), { consoleTail });
     if (run.code !== 0) throw Object.assign(storageError('EXPERT_R_SCRIPT_FAILED', scriptFailureExplanation(run.output)), { consoleTail });
@@ -538,6 +609,95 @@ async function runSandbox(rBackend, payload) {
       workflowFiles.push({ name, storageKey, sizeBytes: inspected.sizeBytes, checksumSha256: inspected.checksumSha256 });
     }
     return { workflowFiles, consoleTail };
+  } finally {
+    fs.rmSync(workDir, { recursive: true, force: true });
+  }
+}
+
+// Free-form R written by an agent: staged inputs (checkpoint plus up to 15
+// files), confined writes, every output file collected into one archive in
+// this computer's storage for the server to fetch and check.
+const FREE_FORM_MAX_FILES = 50;
+const FREE_FORM_INPUT = /^(eri|art)_[0-9a-f]{24}$/;
+
+async function runFreeFormSandbox(rBackend, payload) {
+  const conf = confinement(rBackend);
+  if (!conf.confined) {
+    throw storageError('CONFINEMENT_UNAVAILABLE', `Agent-written R was not run: ${conf.reason} Writes could not be confined to the run's scratch folder.`);
+  }
+  if (typeof payload.script !== 'string' || !payload.script || !Array.isArray(payload.inputs) || payload.inputs.length > 15) {
+    throw storageError('SANDBOX_REQUEST_INVALID', 'The R request is malformed.');
+  }
+  const checkpoint = statFile(payload.checkpointStorageKey);
+  if (checkpoint.stat.size !== Number(payload.checkpointSizeBytes)) throw storageError('STORAGE_SIZE_MISMATCH', 'The checkpoint on this computer does not match its record.');
+  resolveKey(payload.outputStorageKey, { create: true });
+  const workDir = makeScratch(payload.jobId);
+  try {
+    const staged = [];
+    const stage = async (source, target, expected) => {
+      fs.copyFileSync(source, target);
+      const copied = (await inspectPath(target)).checksumSha256;
+      if (copied !== String(expected || '').toLowerCase()) {
+        throw storageError('STORAGE_CHECKSUM_MISMATCH', 'An input on this computer does not match its record.');
+      }
+      fs.chmodSync(target, 0o444);
+      staged.push({ target, checksumSha256: copied });
+    };
+    await stage(checkpoint.target, path.join(workDir, 'input', 'checkpoint.rds'), payload.checkpointChecksumSha256);
+    const manifest = [];
+    for (const input of payload.inputs) {
+      const ext = path.extname(String(input && input.name || '')).toLowerCase();
+      if (!input || !FREE_FORM_INPUT.test(String(input.id)) || !['.csv', '.tsv', '.txt', '.json', '.rds'].includes(ext)) {
+        throw storageError('SANDBOX_REQUEST_INVALID', 'An R input is malformed.');
+      }
+      const source = statFile(input.storageKey);
+      if (source.stat.size !== Number(input.sizeBytes)) throw storageError('STORAGE_SIZE_MISMATCH', 'An input on this computer does not match its record.');
+      const filename = `${input.id}${ext}`;
+      await stage(source.target, path.join(workDir, 'input', 'files', filename), input.checksumSha256);
+      manifest.push({ id: input.id, name: String(input.name), filename, sizeBytes: Number(input.sizeBytes), checksumSha256: input.checksumSha256 });
+    }
+    fs.writeFileSync(path.join(workDir, 'input', 'analysis.R'), payload.script);
+    fs.writeFileSync(path.join(workDir, 'input', 'input-manifest.json'), JSON.stringify(manifest));
+    const timeoutMs = Math.min(Math.max(Number(payload.timeoutMs) || 0, 60000), SANDBOX_MAX_RUNTIME_MS);
+    const run = await runConfinedRscript(conf, workDir, [path.join(rBackend, 'expert-runner.R'), workDir],
+      { env: sandboxEnv(workDir, { confined: true }), timeoutMs });
+    const consoleTail = run.output.slice(-4000);
+    if (run.code === 78) throw Object.assign(storageError('CONFINEMENT_UNAVAILABLE', 'Write confinement could not be applied, so the R script was not run.'), { consoleTail });
+    if (run.timedOut) throw Object.assign(storageError('EXPERT_R_TIMEOUT', 'The R script ran longer than its time limit.'), { consoleTail });
+    if (run.code !== 0) throw Object.assign(storageError('EXPERT_R_SCRIPT_FAILED', scriptFailureExplanation(run.output)), { consoleTail });
+    // The kernel kept the inputs read-only; confirm nothing changed anyway.
+    for (const item of staged) {
+      if ((await inspectPath(item.target)).checksumSha256 !== item.checksumSha256) {
+        throw Object.assign(storageError('INPUT_MODIFIED', 'An input changed during the run, so its results were discarded.'), { consoleTail });
+      }
+    }
+    const outputDir = path.join(workDir, 'output');
+    const files = [];
+    let total = 0;
+    const walk = async (dir, prefix) => {
+      for (const entry of fs.readdirSync(dir, { withFileTypes: true }).sort((a, b) => a.name.localeCompare(b.name))) {
+        const relative = prefix ? `${prefix}/${entry.name}` : entry.name;
+        const full = path.join(dir, entry.name);
+        if (entry.isDirectory()) { await walk(full, relative); continue; }
+        if (!entry.isFile() || !/^[A-Za-z0-9][A-Za-z0-9._/-]{0,159}$/.test(relative)) {
+          throw Object.assign(storageError('EXPERT_R_RESULT_INVALID', `Output "${relative}" is not a regular file with a plain name.`), { consoleTail });
+        }
+        const stat = fs.statSync(full);
+        total += stat.size;
+        if (files.length >= FREE_FORM_MAX_FILES || total > SANDBOX_MAX_OUTPUT_BYTES) {
+          throw Object.assign(storageError('EXPERT_R_RESULT_INVALID', 'The outputs exceed 50 files or 200 MB.'), { consoleTail });
+        }
+        files.push({ name: relative, sizeBytes: stat.size, checksumSha256: (await inspectPath(full)).checksumSha256 });
+      }
+    };
+    await walk(outputDir, '');
+    const bundleKey = `${payload.outputStorageKey}-upload`;
+    const bundle = resolveKey(bundleKey, { create: true });
+    fs.rmSync(bundle, { force: true });
+    const tar = require('child_process').spawnSync('tar', ['-czf', bundle, '-C', outputDir, '.'], { encoding: 'utf8', timeout: 300000 });
+    if (tar.status !== 0) throw Object.assign(storageError('EXPERT_R_RESULT_INVALID', 'The outputs could not be archived.'), { consoleTail });
+    const inspected = await inspectFile(bundleKey);
+    return { bundle: inspected, files, outputBytes: total, consoleTail, confinement: { mechanism: 'landlock', abi: conf.abi } };
   } finally {
     fs.rmSync(workDir, { recursive: true, force: true });
   }
@@ -567,6 +727,9 @@ async function handleTask(config, r, task) {
     case 'storage.upload':
       return uploadFile(config, task.id, payload);
     case 'sandbox.run':
+      // Inputs kept on the server (uploaded files, results copied there) are
+      // fetched first; checkpoints made here are already here.
+      if (Array.isArray(payload.sync) && payload.sync.length) await syncFromServer(config, payload.sync);
       return runSandbox(r.rBackend, payload);
     default:
       throw storageError('UNSUPPORTED_TASK', 'This runner does not support that task.');
@@ -669,4 +832,4 @@ if (require.main === module) {
   main().catch((error) => fail(error && error.message ? error.message : String(error)));
 }
 
-module.exports = { findWindowsRscript, compareVersions, rscriptPath, EVENT_PREFIX, resolveKey, relayToR, handleTask, inspectFile, removeFile, readSmallFile, syncFromServer, uploadFile, runSandbox };
+module.exports = { findWindowsRscript, compareVersions, rscriptPath, EVENT_PREFIX, resolveKey, relayToR, handleTask, inspectFile, removeFile, readSmallFile, syncFromServer, uploadFile, runSandbox, confinement };

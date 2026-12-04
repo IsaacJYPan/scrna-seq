@@ -61,9 +61,9 @@ describe('approved methods on a compute runner', () => {
     expect(WORKFLOW_SANDBOX_POLICY_VERSIONS).toContain(RUNNER_SANDBOX_POLICY_VERSION);
   });
 
-  it('refuses free-form scripts, private inputs and an unreported runtime', async () => {
+  it('refuses workflow private inputs, pinned containers for free-form R, and an unreported runtime', async () => {
     const { run, store } = sandboxWith([]);
-    await expect(run({ ...request, workflowOutputs: undefined })).rejects.toMatchObject({ code: 'EXPERT_R_UNAVAILABLE' });
+    await expect(run({ ...request, workflowOutputs: undefined, environment: { imageDigest: DIGEST } })).rejects.toMatchObject({ code: 'EXPERT_R_UNAVAILABLE' });
     await expect(run({ ...request, privateInputs: [{ name: 'x' }] })).rejects.toMatchObject({ code: 'EXPERT_R_UNAVAILABLE' });
     const silent = sandboxWith([], { identity: { status: 503, body: {} } });
     await expect(silent.run(request)).rejects.toMatchObject({ code: 'WORKFLOW_RUNTIME_UNAVAILABLE' });
@@ -87,6 +87,17 @@ describe('approved methods on a compute runner', () => {
     const plain = await other.run(request).catch((e) => e);
     expect(plain.code).toBe('RUNNER_OFFLINE');
     expect(plain.publicSafeHandlerError).toBeUndefined();
+  });
+});
+
+describe('agent-written R on a compute runner', () => {
+  it('passes a refusal to run unconfined on as a safe explanation', async () => {
+    const message = "Agent-written R was not run: Python 3 is needed on this computer to confine agent-written R. Writes could not be confined to the run's scratch folder.";
+    const { run, store } = sandboxWith([{ ok: false, error: { code: 'CONFINEMENT_UNAVAILABLE', message } }]);
+    const error = await run({ ...request, workflowOutputs: undefined, jobId: 'job_1' }).catch((e) => e);
+    expect(error).toMatchObject({ code: 'CONFINEMENT_UNAVAILABLE', message });
+    expect(error.publicSafeHandlerError).toBe(true);
+    expect(store.tasks[0]).toMatchObject({ kind: 'sandbox.run', payload: { freeForm: true, jobId: 'job_1', inputs: [] } });
   });
 });
 
@@ -172,6 +183,96 @@ for name in $(cat "$here/outputs"); do printf '{"ok":true}' > "$work/output/$nam
     expect(error).toMatchObject({ code: 'EXPERT_R_SCRIPT_FAILED', message: 'A package this method needs is not installed on this computer.' });
     expect(error.consoleTail).toContain('no package called edgeR');
     steer('fail', '');
+  });
+});
+
+// Real Landlock confinement around a stand-in Rscript that tries to write
+// everywhere it should not. Skipped where the kernel cannot confine.
+describe('confined agent-written R on the runner', () => {
+  const confineProbe = (() => {
+    if (process.platform !== 'linux') return false;
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'confine-probe-'));
+    try {
+      const result = require('child_process').spawnSync('python3', [path.join(__dirname, '..', 'r-backend', 'confine.py'), '--probe', dir], { encoding: 'utf8' });
+      return result.status === 0;
+    } catch { return false; } finally { fs.rmSync(dir, { recursive: true, force: true }); }
+  })();
+  let home;
+  let rBackend;
+  let runner;
+  const before = {};
+  const STUB = `#!/bin/sh
+work="$2"
+outside="$(dirname "$work")"
+echo "hello" > "$work/output/result.csv" || exit 6
+mkdir -p "$work/output/figs" && printf 'PNG' > "$work/output/figs/a.png"
+echo tmp > "$TMPDIR/scratch.txt" || exit 7
+echo home > "$HOME/.cache-test" || exit 8
+if echo x > "$work/input/checkpoint.rds" 2>/dev/null; then echo "input writable" > "$work/output/BREACH-input"; fi
+if chmod u+w "$work/input/checkpoint.rds" 2>/dev/null && echo x >> "$work/input/checkpoint.rds" 2>/dev/null; then echo "chmod then write" > "$work/output/BREACH-chmod"; fi
+if echo x > "$outside/escaped.txt" 2>/dev/null; then echo "scratch root writable" > "$work/output/BREACH-outside"; fi
+if echo x > "/tmp/escaped-$$" 2>/dev/null; then rm -f "/tmp/escaped-$$"; echo "tmp writable" > "$work/output/BREACH-tmp"; fi
+if (echo x > "$RUNNER_HOME_PROBE/storage/escaped.txt") 2>/dev/null; then echo "storage writable" > "$work/output/BREACH-storage"; fi
+exit 0
+`;
+
+  beforeAll(() => {
+    if (!confineProbe) return;
+    home = fs.mkdtempSync(path.join(os.tmpdir(), 'runner-confined-'));
+    rBackend = path.join(home, 'r-backend');
+    fs.mkdirSync(rBackend);
+    fs.copyFileSync(path.join(__dirname, '..', 'r-backend', 'confine.py'), path.join(rBackend, 'confine.py'));
+    fs.writeFileSync(path.join(rBackend, 'expert-runner.R'), '# stand-in');
+    const bin = path.join(home, 'Rscript');
+    fs.writeFileSync(bin, STUB, { mode: 0o755 });
+    for (const name of ['CAIRN_RUNNER_HOME', 'RSCRIPT_PATH', 'RUNNER_HOME_PROBE']) before[name] = process.env[name];
+    process.env.CAIRN_RUNNER_HOME = home;
+    process.env.RSCRIPT_PATH = bin;
+    process.env.RUNNER_HOME_PROBE = home;
+    const modulePath = require.resolve('../runner/cairn-runner.cjs');
+    delete require.cache[modulePath];
+    runner = require(modulePath);
+  });
+  afterAll(() => {
+    if (!confineProbe) return;
+    for (const [name, value] of Object.entries(before)) {
+      if (value === undefined) delete process.env[name];
+      else process.env[name] = value;
+    }
+    fs.rmSync(home, { recursive: true, force: true });
+  });
+
+  it.skipIf(!confineProbe)('runs in a scratch folder where only output, tmp and home are writable', async () => {
+    const key = 'projects/proj_1/checkpoints/ck_z/object.rds';
+    const target = runner.resolveKey(key, { create: true });
+    fs.writeFileSync(target, 'checkpoint-bytes');
+    const bytes = fs.readFileSync(target);
+    const table = 'projects/proj_1/artifacts/art_t/table.json';
+    fs.writeFileSync(runner.resolveKey(table, { create: true }), '[{"gene":"ISG15"}]');
+    const tableBytes = fs.readFileSync(runner.resolveKey(table));
+    const result = await runner.runSandbox(rBackend, {
+      freeForm: true, jobId: 'job_abc', script: 'cat(1)', timeoutMs: 60000,
+      checkpointStorageKey: key, checkpointSizeBytes: bytes.length,
+      checkpointChecksumSha256: crypto.createHash('sha256').update(bytes).digest('hex'),
+      inputs: [{ id: `art_${'1'.repeat(24)}`, name: 'table.json', storageKey: table, sizeBytes: tableBytes.length,
+        checksumSha256: crypto.createHash('sha256').update(tableBytes).digest('hex') }],
+      outputStorageKey: 'projects/proj_1/artifacts/art_z/expert-r-outputs.tar.gz',
+    });
+    expect(result.files.map((f) => f.name)).toEqual(['figs/a.png', 'result.csv']);
+    expect(result.confinement).toMatchObject({ mechanism: 'landlock' });
+    expect(result.bundle.key).toBe('projects/proj_1/artifacts/art_z/expert-r-outputs.tar.gz-upload');
+    expect(fs.readFileSync(target, 'utf8')).toBe('checkpoint-bytes');
+    expect(fs.existsSync(path.join(home, 'scratch', 'escaped.txt'))).toBe(false);
+    expect(fs.existsSync(path.join(home, 'storage', 'escaped.txt'))).toBe(false);
+    // The scratch folder is removed after the run.
+    expect(fs.readdirSync(path.join(home, 'scratch'))).toEqual([]);
+  });
+
+  it.skipIf(!confineProbe)('refuses free-form R where confinement is unavailable', async () => {
+    const bare = path.join(home, 'bare-backend');
+    fs.mkdirSync(bare, { recursive: true });
+    const error = await runner.runSandbox(bare, { freeForm: true, script: 'cat(1)', inputs: [] }).catch((e) => e);
+    expect(error).toMatchObject({ code: 'CONFINEMENT_UNAVAILABLE' });
   });
 });
 

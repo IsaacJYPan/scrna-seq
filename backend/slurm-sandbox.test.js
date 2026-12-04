@@ -108,7 +108,7 @@ describe.skipIf(!CONFIGURED || !FAKE_SLURM_SUPPORTED)('Slurm qualification', () 
   });
 
   it('fails when the sandbox can reach the network or submit jobs, and blocks cluster sandboxes', async () => {
-    process.env.FAKE_PROBE_JSON = JSON.stringify({ network_blocked: false, submission_blocked: false, credentials_hidden: true, input_read_only: true, cpus_visible: 2 });
+    process.env.FAKE_PROBE_JSON = JSON.stringify({ network_blocked: false, submission_blocked: false, credentials_hidden: true, input_read_only: true, writes_confined: true, cpus_visible: 2 });
     const result = await qualify();
     expect(result.passed).toBe(false);
     expect(result.checks.filter((c) => !c.passed).map((c) => c.name)).toEqual(['no-network', 'no-job-submission']);
@@ -161,7 +161,7 @@ describe.skipIf(!CONFIGURED || !FAKE_SLURM_SUPPORTED)('agent sandbox runs on Slu
     expect(script).toContain('#SBATCH --cpus-per-task=4');
     expect(script).toContain('#SBATCH --mem=16384M');
     expect(script).toContain('#SBATCH --time=02:00:00');
-    expect(script).toContain('fake-sandbox Rscript --vanilla');
+    expect(script).toMatch(/python3 \S+\/confine\.py --write \S+\/output --write \S+\/tmp --write \S+\/home -- Rscript --vanilla/);
     const result = await db.query("SELECT metadata_json FROM analysis_objects WHERE id = $1", [run.resultAnalysisObjectId]);
     expect(JSON.parse(result.rows[0].metadata_json)).toMatchObject({ resourcePolicyVersion: 'slurm-sandbox-policy.v1', sandboxImageDigest: `sha256:${'d'.repeat(64)}` });
   });
@@ -187,7 +187,7 @@ describe.skipIf(!CONFIGURED || !FAKE_SLURM_SUPPORTED)('agent sandbox runs on Slu
       method: 'POST', body: { requestId: 'req-hpc-00003', title: 'Link', reason: 'No verified entry covers this step: checked seurat-markers and gene-figures.', tab: 'cluster', script: 'x <- 1\n' },
     });
     // Replace the stand-in so this run leaves a symlink in its outputs.
-    fs.writeFileSync(process.env.SLURM_SANDBOX_EXEC, '#!/bin/bash\nln -s /etc/passwd "$4/output/passwd.txt"\n', { mode: 0o755 });
+    fs.writeFileSync(process.env.SLURM_SANDBOX_EXEC, '#!/bin/bash\nln -s /etc/passwd "${@: -1}/output/passwd.txt"\n', { mode: 0o755 });
     await drain();
     const run = (await ctx.agent(`/sandbox-runs/${submitted.data.run.id}`)).data.run;
     expect(run.state).toBe('failed');

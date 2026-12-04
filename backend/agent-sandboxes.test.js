@@ -133,11 +133,13 @@ async function completeSandboxJob(ctx, jobId, files, { onClaim } = {}) {
     name, sizeBytes: Buffer.byteLength(content), checksumSha256: crypto.createHash('sha256').update(content).digest('hex'),
   }));
   const checkpoint = await db.resolveCheckpointArtifact(ctx.object.id, ctx.project.id);
+  const privateInputs = (await db.getExpertRPrivateInputsForJobByWorker(jobId, 'sandbox-worker', claim.claimToken))
+    .map((input) => ({ id: input.id, sizeBytes: input.sizeBytes, checksumSha256: input.checksumSha256 }));
   const provenance = { environment: claim.parameters.environment, packageProfileId: EXPERT_R_PROFILE.id,
     sandboxImageDigest: claim.parameters.environment.imageDigest,
     resourcePolicyVersion: 'expert-r-sandbox-policy.v3', scriptSha256: claim.parameters.scriptSha256,
     input: { analysisObjectId: ctx.object.id, checkpointArtifactId: checkpoint.checkpointArtifactId,
-      checkpointChecksumSha256: checkpoint.checksumSha256, checkpointSizeBytes: checkpoint.sizeBytes, privateInputs: [] } };
+      checkpointChecksumSha256: checkpoint.checksumSha256, checkpointSizeBytes: checkpoint.sizeBytes, privateInputs } };
   const environment = claim.parameters.environment;
   const environmentKey = `${key}.environment.json`;
   const environmentFile = path.join(dir, '..', `${path.basename(dir)}.env.json`);
@@ -252,6 +254,9 @@ describe.skipIf(!CONFIGURED)('agent sandboxes', () => {
 
   it('stages stored outputs of earlier runs read-only and pages large text files', async () => {
     const ctx = await setup();
+    const refused = await submit(ctx, 'req-sandbox-0a00', { script: "write.csv(iris, '/etc/out.csv')\nsystem('ls')" });
+    expect(refused.status).toBe(400);
+    expect(refused.data).toMatchObject({ code: 'SCRIPT_CHECK_FAILED', details: { errors: [{ line: 1 }, { line: 2 }] } });
     const { checkpointArtifactId } = await db.resolveCheckpointArtifact(ctx.object.id, ctx.project.id);
     expect((await submit(ctx, 'req-sandbox-0a01', { inputArtifacts: ['nope'] })).status).toBe(400);
     const missing = await submit(ctx, 'req-sandbox-0a02', { inputArtifacts: [`art_${'0'.repeat(24)}`] });

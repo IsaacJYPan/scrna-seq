@@ -16,6 +16,7 @@ const { chargedSandboxRunCpuSql, delegationChargedCpuSql } = require('../resourc
 const { READ_ROLES, WRITE_ROLES, MANAGE_ROLES, codedError } = require('../policy/agentCapabilities');
 const { recordAutomationEvent } = require('../automation/automationAudit');
 const { validateExpertRParams, expertRSandboxEnabled, EXPERT_R_PROFILE } = require('../expertR');
+const { lintRScript } = require('./scriptLint');
 const { expertRAccessSql } = require('../expertRAccess');
 const { installationLimits } = require('../resourceAdmission/admission');
 const { readBundleFile, fileKind } = require('./bundleFiles');
@@ -585,6 +586,14 @@ function createSandboxService({ db, withTransaction, provider, getEnvironment, c
     return withRemoteAudit(actor, sandbox, 'sandbox.remote-read', () => remote().read(root, relative, { offset }));
   }
 
+  // The sponsor's selected compute runner, which their jobs are assigned to.
+  async function sponsorRunner(userId) {
+    const { rows } = await db.query(
+      `SELECT r.id FROM users u JOIN compute_runners r ON r.id = u.default_runner_id AND r.revoked_at IS NULL WHERE u.id = $1`,
+      [userId]).catch(() => ({ rows: [] }));
+    return rows[0]?.id || null;
+  }
+
   async function submitRun(actor, sandboxId, body = {}) {
     rejectUnknown(body, ['requestId', 'title', 'script', 'inputAnalysisObjectId', 'reason', 'tab', 'remoteInputs', 'inputArtifacts']);
     if (!REQUEST_ID.test(String(body.requestId))) {
@@ -613,6 +622,15 @@ function createSandboxService({ db, withTransaction, provider, getEnvironment, c
       throw codedError(body.inputArtifacts === undefined ? 'INVALID_SCRIPT' : 'INVALID_INPUT', error.message, 400);
     }
     const artifactInputs = validated.params.artifactInputs || [];
+    // A static check first, for early, line-numbered feedback. The kernel
+    // confinement of the run is what enforces where it can write.
+    const checks = lintRScript(validated.params.script);
+    if (checks.errors.length) {
+      const error = codedError('SCRIPT_CHECK_FAILED',
+        `The script was refused: ${checks.errors.map((e) => `line ${e.line}: ${e.message}`).join(' ')}`, 400);
+      error.details = { errors: checks.errors };
+      throw error;
+    }
     const requestedRemote = Array.isArray(body.remoteInputs) && body.remoteInputs.length > 0 ? body.remoteInputs : null;
     const requestSha256 = crypto.createHash('sha256')
       .update(JSON.stringify([String(sandboxId), title, validated.scriptSha256, body.inputAnalysisObjectId ?? null, tab,
@@ -666,6 +684,10 @@ function createSandboxService({ db, withTransaction, provider, getEnvironment, c
       // package lock does not describe it, so no environment is pinned.
       const readiness = await slurmReady();
       if (!readiness.ready) throw codedError('TARGET_UNQUALIFIED', readiness.reason || 'The cluster is not qualified for sandbox runs.', 409);
+    } else if (await sponsorRunner(actor.sponsorUserId)) {
+      // The job runs on the sponsor's compute runner, in a scratch folder with
+      // writes confined by the kernel (runner/cairn-runner.cjs). The
+      // runner refuses the run if it cannot confine it.
     } else {
       if (!expertRSandboxEnabled()) {
         throw codedError('TARGET_UNQUALIFIED', 'The isolated R sandbox is not enabled on this installation.', 409);
@@ -776,7 +798,7 @@ function createSandboxService({ db, withTransaction, provider, getEnvironment, c
         targetType: 'sandbox_run', targetId: runId, requestId: body.requestId,
       });
       const { rows } = await client.query(`${RUN_SELECT} WHERE sr.id = $1`, [runId]);
-      return { run: publicRun(rows[0]), replayed: false };
+      return { run: publicRun(rows[0]), replayed: false, ...(checks.warnings.length ? { warnings: checks.warnings } : {}) };
     });
   }
 

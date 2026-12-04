@@ -144,6 +144,19 @@ function jobScript(config, { jobId, runDir, resources }) {
 // Job script for an agent sandbox run. The R process runs inside the
 // operator's container command; the tarball of its output directory is made
 // outside the container, after R exits successfully.
+// Inside the container, R runs under r-backend/confine.py: the kernel
+// (Landlock) refuses writes anywhere but the run's output, tmp and home
+// folders inside its app-created work folder, for R and every process it
+// starts. If the cluster cannot confine writes, the run fails (exit 78)
+// rather than running unconfined. $HOME below is the submitting user's home
+// as the job sees it, passed so the qualification can check it is hidden.
+function confinedRscript(containerWork, script) {
+  const cw = containerWork;
+  return ['env', `TMPDIR=${cw}/tmp`, `HOME=${cw}/home`, `R_USER=${cw}/home`, 'CAIRN_ORIGINAL_HOME="$HOME"',
+    'python3', `${cw}/confine.py`, '--write', `${cw}/output`, '--write', `${cw}/tmp`, '--write', `${cw}/home`, '--',
+    'Rscript', '--vanilla', `${cw}/${script}`, cw].join(' ');
+}
+
 function sandboxJobScript(config, { jobId, runDir, work, containerWork, resources }) {
   const exec = config.sandboxExec.map((t) => t.split('{work}').join(work));
   const lines = [
@@ -160,7 +173,7 @@ function sandboxJobScript(config, { jobId, runDir, work, containerWork, resource
   lines.push('set -euo pipefail');
   if (config.modules.length) lines.push(`module load ${config.modules.join(' ')}`);
   lines.push(`cd ${runDir}`);
-  lines.push(`${exec.join(' ')} Rscript --vanilla ${containerWork}/expert-runner.R ${containerWork}`);
+  lines.push(`${exec.join(' ')} ${confinedRscript(containerWork, 'expert-runner.R')}`);
   lines.push(`tar -czf ${runDir}/outputs.tar.gz -C ${work}/output .`);
   return `${lines.join('\n')}\n`;
 }
@@ -363,8 +376,9 @@ function createSlurmExecutor({ db, env = process.env, transport: injected } = {}
     await opened.handle.close();
     const remote = await remoteInputsForJob(jobId);
     await submitAndWait({ jobId, runDir, heartbeat, log, isCanceled, failureLabel: 'R console (last lines)', stage: async (write) => {
-      await transport.exec(['mkdir', '-p', `${work}/input/files`, `${work}/output`]);
+      await transport.exec(['mkdir', '-p', `${work}/input/files`, `${work}/output`, `${work}/tmp`, `${work}/home`]);
       await transport.put(path.join(ROOT, 'r-backend/expert-runner.R'), `${work}/expert-runner.R`);
+      await transport.put(path.join(ROOT, 'r-backend/confine.py'), `${work}/confine.py`);
       await transport.put(provider.resolveKey(checkpointStorageKey), `${work}/input/checkpoint.rds`);
       await write('work/input/analysis.R', script);
       // Files from the sandbox's remote folders are copied on the cluster from
@@ -397,7 +411,7 @@ function createSlurmExecutor({ db, env = process.env, transport: injected } = {}
         }
       }
       await write('work/input/input-manifest.json', JSON.stringify(manifest));
-      await transport.exec(['chmod', '-R', 'a-w', `${work}/input`, `${work}/expert-runner.R`]);
+      await transport.exec(['chmod', '-R', 'a-w', `${work}/input`, `${work}/expert-runner.R`, `${work}/confine.py`]);
       await write('job.sh', sandboxJobScript(config, { jobId, runDir, work, containerWork, resources }));
     } });
 
@@ -470,4 +484,4 @@ function createSlurmExecutor({ db, env = process.env, transport: injected } = {}
   };
 }
 
-module.exports = { createSlurmExecutor, slurmConfig, jobScript, sandboxJobScript, wallTime, shellQuote };
+module.exports = { createSlurmExecutor, slurmConfig, jobScript, sandboxJobScript, wallTime, shellQuote, confinedRscript };

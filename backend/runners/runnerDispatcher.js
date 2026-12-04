@@ -11,8 +11,9 @@ const fs = require('fs');
 const storage = require('../storage');
 const { createRunnerRCaller, createRunnerStorageProvider, createRunnerSandbox, ARTIFACT_PULL_MAX_BYTES } = require('./remoteCompute');
 
-// Expert R runs in a separate sandbox service and is not offered on runners yet.
-const RUNNER_JOB_TYPES = Object.freeze(Object.keys(DEFAULT_HANDLERS).filter((type) => type !== 'expert.r.v1'));
+// Every job type runs on runners. Agent-written R (expert.r.v1) runs there
+// only with kernel-confined writes; the runner refuses it otherwise.
+const RUNNER_JOB_TYPES = Object.freeze(Object.keys(DEFAULT_HANDLERS));
 
 function createRunnerDispatcher({
   db, store, localProvider, deriveRObjectStateKey, logger = console,

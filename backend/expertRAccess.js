@@ -11,7 +11,11 @@ const EXECUTE_CAPABILITY = 'expert_r.execute';
 const WRITE_ROLES = Object.freeze(['owner', 'admin', 'analyst']);
 
 function expertRAccessPolicy(env = process.env) {
-  const value = env.EXPERT_R_ACCESS_POLICY || 'approved-accounts';
+  // Open development mode (backend/openDevelopment.js): every project member
+  // who may run analyses may run isolated R, unless a policy is set explicitly.
+  const open = env.CAIRN_OPEN_DEVELOPMENT === '1'
+    && !['public', 'demo'].includes(String(env.APP_DEPLOYMENT_MODE || '').toLowerCase());
+  const value = env.EXPERT_R_ACCESS_POLICY || (open ? 'project-roles' : 'approved-accounts');
   return ['approved-accounts', 'project-roles'].includes(value) ? value : 'disabled';
 }
 
