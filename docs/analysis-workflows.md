@@ -465,6 +465,12 @@ job's checkpoint and the R worker reads it with the bin's scale factors and
 low-resolution image. Lower the detection and QC thresholds for small bins,
 which hold far fewer genes than a cell.
 
+**Tissue map.** After a spatial run, open the result and choose Explore → Tissue
+map. Each spot is drawn at its position on the first tissue image, coloured by
+cluster or any listed metadata column, with the same colours as the UMAP. The
+page reads coordinates through the read-only `/reduction-results?reduction=spatial`
+route; it computes and records nothing. Analyses without a tissue image say so.
+
 Xenium, arbitrary spatial layouts, and multi-sample spatial integration are not
 yet supported.
 

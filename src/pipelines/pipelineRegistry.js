@@ -46,7 +46,7 @@ export function buildPipelineSidebarSections(manifest, pipelineState = {}) {
   } catch {
     safeManifest = resolvePipelineManifest(getDefaultPipelineManifest());
   }
-  const exploreModuleKeys = new Set(['featurePlot', 'geneExpression', 'heatmap', 'dotPlot', 'exploratoryAnalysis']);
+  const exploreModuleKeys = new Set(['featurePlot', 'tissueMap', 'geneExpression', 'heatmap', 'dotPlot', 'exploratoryAnalysis']);
   const outputModuleKeys = new Set(['differentialExpression', 'pathwayEnrichment', 'cellChat', 'projectHistory']);
   const mainTabs = safeManifest.tabs.filter(tab => !exploreModuleKeys.has(tab.moduleKey) && !outputModuleKeys.has(tab.moduleKey));
   const exploreTabs = safeManifest.tabs.filter(tab => exploreModuleKeys.has(tab.moduleKey));

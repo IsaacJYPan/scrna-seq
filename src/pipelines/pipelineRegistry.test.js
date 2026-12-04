@@ -31,6 +31,7 @@ describe('pipelineRegistry', () => {
       'cluster',
       'umap',
       'featureplot',
+      'tissue',
       'geneviewer',
       'heatmap',
       'dotplot',

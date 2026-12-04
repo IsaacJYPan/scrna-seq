@@ -29,7 +29,7 @@ const REFRESH_MS = 15000;
 const APP_TAB_TO_NOTEBOOK_TAB = Object.freeze({
   qc: 'qc', normalize: 'normalize', pca: 'pca', integrate: 'integrate', cluster: 'cluster', umap: 'umap',
   deg: 'deg', enrichment: 'enrichment', cellchat: 'cellchat', explore: 'explore',
-  featureplot: 'explore', heatmap: 'explore', dotplot: 'explore', geneviewer: 'explore',
+  featureplot: 'explore', tissue: 'explore', heatmap: 'explore', dotplot: 'explore', geneviewer: 'explore',
 });
 
 export function notebookTabForAppTab(appTab) {

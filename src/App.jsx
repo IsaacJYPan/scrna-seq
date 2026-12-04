@@ -67,6 +67,7 @@ const PCA = React.lazy(() => import('./pages/PCA'));
 const Clustering = React.lazy(() => import('./pages/Clustering'));
 const UMAPView = React.lazy(() => import('./pages/UMAPView'));
 const FeaturePlot = React.lazy(() => import('./pages/FeaturePlot'));
+const TissueMap = React.lazy(() => import('./pages/TissueMap'));
 const HeatmapPlot = React.lazy(() => import('./pages/HeatmapPlot'));
 const DotPlot = React.lazy(() => import('./pages/DotPlot'));
 const GeneViewer = React.lazy(() => import('./pages/GeneViewer'));
@@ -110,7 +111,7 @@ const TAB_TITLES = {
   'expert-r': 'R console',
   inspect: 'Inspect', lineage: 'Lineage', qc: 'Quality Control', normalize: 'Normalization',
   integrate: 'Batch Integration', pca: 'Principal Component Analysis', cluster: 'Clustering',
-  umap: 'UMAP Embedding', featureplot: 'Feature Plot', heatmap: 'Marker Heatmap',
+  umap: 'UMAP Embedding', featureplot: 'Feature Plot', tissue: 'Tissue Map', heatmap: 'Marker Heatmap',
   dotplot: 'Dot Plot', geneviewer: 'Gene Expression', deg: 'Differential Expression',
   explore: 'Exploratory Analysis',
   history: 'Runs & Results', enrichment: 'Pathway Enrichment',
@@ -1552,6 +1553,7 @@ export default function App() {
         <ErrorBoundary key="cluster" onReturn={returnToWorkspace}><TabContent id="cluster" activeTab={activeTab} contextKey={objKey}><Clustering key={objKey} {...props} /></TabContent></ErrorBoundary>
         <ErrorBoundary key="umap" onReturn={returnToWorkspace}><TabContent id="umap" activeTab={activeTab} contextKey={objKey}><UMAPView key={objKey} {...props} /></TabContent></ErrorBoundary>
         <ErrorBoundary key="featureplot" onReturn={returnToWorkspace}><TabContent id="featureplot" activeTab={activeTab} contextKey={objKey}><FeaturePlot key={objKey} {...props} /></TabContent></ErrorBoundary>
+        <ErrorBoundary key="tissue" onReturn={returnToWorkspace}><TabContent id="tissue" activeTab={activeTab} contextKey={objKey}><TissueMap key={objKey} {...props} /></TabContent></ErrorBoundary>
         <ErrorBoundary key="heatmap" onReturn={returnToWorkspace}><TabContent id="heatmap" activeTab={activeTab} contextKey={objKey}><HeatmapPlot key={objKey} {...props} /></TabContent></ErrorBoundary>
         <ErrorBoundary key="dotplot" onReturn={returnToWorkspace}><TabContent id="dotplot" activeTab={activeTab} contextKey={objKey}><DotPlot key={objKey} {...props} /></TabContent></ErrorBoundary>
         <ErrorBoundary key="explore" onReturn={returnToWorkspace}><TabContent id="explore" activeTab={activeTab} contextKey={objKey}><ExploratoryAnalysis key={objKey} {...props} /></TabContent></ErrorBoundary>

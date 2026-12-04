@@ -3109,22 +3109,48 @@ restored_reduction_settings <- function(object, reduction) {
   ))
 }
 
+# Spot positions on the first tissue image as a two-column embedding: image
+# column across, image row down (the viewer reverses the y axis). VisiumV1
+# reports imagerow/imagecol; VisiumV2 reports x (row) and y (column).
+tissue_embedding <- function(obj) {
+  images <- Images(obj)
+  if (!length(images)) return(NULL)
+  coords <- GetTissueCoordinates(obj, image = images[[1]])
+  if (all(c("imagerow", "imagecol") %in% colnames(coords))) {
+    across <- coords$imagecol; down <- coords$imagerow
+  } else if (all(c("x", "y") %in% colnames(coords))) {
+    across <- coords$y; down <- coords$x
+  } else {
+    return(NULL)
+  }
+  cells <- if ("cell" %in% colnames(coords)) as.character(coords$cell) else rownames(coords)
+  emb <- cbind(tissue_1 = as.numeric(across), tissue_2 = as.numeric(down))
+  rownames(emb) <- cells
+  emb[rownames(emb) %in% colnames(obj), , drop = FALSE]
+}
+
 #* Inspect an existing reduction without running an analysis or recording provenance
 #* @get /reduction-results
 function(res, reduction = "umap", group_by = "") {
   if (!is.character(reduction) || length(reduction) != 1L ||
-      !reduction %in% c("pca", "umap", "umap3d")) {
+      !reduction %in% c("pca", "umap", "umap3d", "spatial")) {
     res$status <- 400L
-    return(list(error = "Choose an existing PCA or UMAP reduction."))
+    return(list(error = "Choose an existing PCA, UMAP or tissue layout."))
   }
   if (is.null(global_obj)) return(list(error = "No object loaded. Restore a saved version first."))
-  if (!reduction %in% names(global_obj@reductions)) {
+  tissue <- if (identical(reduction, "spatial")) tissue_embedding(global_obj) else NULL
+  if (identical(reduction, "spatial") && (is.null(tissue) || nrow(tissue) < 1L)) {
+    return(list(result = list(exists = FALSE, reduction = reduction,
+                             message = "This analysis has no tissue image. Run the spatial pipeline on a Visium dataset."),
+                live_state = live_session_revision_state()))
+  }
+  if (is.null(tissue) && !reduction %in% names(global_obj@reductions)) {
     return(list(result = list(exists = FALSE, reduction = reduction,
                              message = paste0(toupper(reduction), " is not present in this analysis.")),
                 live_state = live_session_revision_state()))
   }
   tryCatch({
-    emb <- Embeddings(global_obj, reduction)
+    emb <- if (is.null(tissue)) Embeddings(global_obj, reduction) else tissue
     if (nrow(emb) > MAX_PUBLIC_SYNC_CELLS || ncol(emb) < 2L) {
       res$status <- 413L
       return(list(error = "This reduction exceeds the supported live preview limits."))
@@ -3162,7 +3188,8 @@ function(res, reduction = "umap", group_by = "") {
       trace
     })
     result <- list(exists = TRUE, restored = TRUE, reduction = reduction,
-                   n_components = ncol(emb), settings = restored_reduction_settings(global_obj, reduction),
+                   n_components = ncol(emb),
+                   settings = if (is.null(tissue)) restored_reduction_settings(global_obj, reduction) else list(image = Images(global_obj)[[1]]),
                    n_cells = nrow(emb), n_points = length(selected), sampled = length(selected) < nrow(emb),
                    nonfinite_points = sum(!finite), n_clusters = length(all_groups),
                    returned_clusters = length(groups), clusters_truncated = length(groups) < length(all_groups),

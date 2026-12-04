@@ -103,6 +103,14 @@
       "parameterTemplates": ["text"],
       "resultViewTemplates": ["placeholder"]
     },
+    "tissueMap": {
+      "routeId": "tissue",
+      "componentKey": "tissueMap",
+      "defaultLabel": "Tissue Map",
+      "requiresObject": true,
+      "parameterTemplates": ["text"],
+      "resultViewTemplates": ["placeholder"]
+    },
     "exploratoryAnalysis": {
       "routeId": "explore",
       "componentKey": "exploratoryAnalysis",

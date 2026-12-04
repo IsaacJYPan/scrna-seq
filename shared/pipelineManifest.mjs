@@ -318,6 +318,7 @@ export const DEFAULT_SEURAT_PIPELINE = validatePipelineManifest({
     { id: 'cluster', label: 'Cluster', moduleKey: 'seuratCluster' },
     { id: 'umap', label: 'UMAP', moduleKey: 'seuratUmap' },
     { id: 'featureplot', label: 'Feature Plot', moduleKey: 'featurePlot' },
+    { id: 'tissue', label: 'Tissue Map', moduleKey: 'tissueMap' },
     { id: 'geneviewer', label: 'Gene Expression', moduleKey: 'geneExpression' },
     { id: 'heatmap', label: 'Heatmap', moduleKey: 'heatmap' },
     { id: 'dotplot', label: 'Dot Plot', moduleKey: 'dotPlot' },
