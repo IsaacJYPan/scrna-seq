@@ -166,6 +166,53 @@ describe.skipIf(!CONFIGURED || !FAKE_SLURM_SUPPORTED)('agent sandbox runs on Slu
     expect(JSON.parse(result.rows[0].metadata_json)).toMatchObject({ resourcePolicyVersion: 'slurm-sandbox-policy.v1', sandboxImageDigest: `sha256:${'d'.repeat(64)}` });
   });
 
+  it('runs a reviewed method or workflow step on the cluster and stores exactly its declared outputs', async () => {
+    const ctx = await setup();
+    const job = await db.createProjectJob(ctx.sponsor.user.id, ctx.project.id, { jobType: 'generic', analysisObjectId: ctx.object.id });
+    const put = (key, text) => {
+      fs.mkdirSync(path.dirname(provider.resolveKey(key)), { recursive: true });
+      fs.writeFileSync(provider.resolveKey(key), text);
+      return { sizeBytes: Buffer.byteLength(text), checksumSha256: crypto.createHash('sha256').update(text).digest('hex') };
+    };
+    const checkpointKey = `projects/${ctx.project.id}/checkpoints/${job.id}/object.rds`;
+    const checkpoint = put(checkpointKey, 'checkpoint');
+    const stepInputKey = `projects/${ctx.project.id}/artifacts/${job.id}/earlier-table.rds`;
+    const stepInput = { id: `eri_${'3'.repeat(24)}`, originalFilename: `eri_${'3'.repeat(24)}.rds`, internalStorageKey: stepInputKey, ...put(stepInputKey, 'table') };
+    const outputStorageKey = `projects/${ctx.project.id}/artifacts/${job.id}/trusted-method`;
+    const executor = createSlurmExecutor({ db });
+    const request = {
+      jobId: job.id, script: '# fake-outputs: summary.json table-out.rds\n', profileId: 'reviewed', outputStorageKey,
+      checkpointStorageKey: checkpointKey, checkpointChecksumSha256: checkpoint.checksumSha256, checkpointSizeBytes: checkpoint.sizeBytes,
+      privateInputs: [stepInput], workflowOutputs: { summary: { name: 'summary.json' }, table: { name: 'table-out.rds' } },
+      resources: { cpus: 1, memoryMiB: 1024, maxWallSeconds: 600 }, provider,
+      heartbeat: async () => {}, log: async () => {}, isCanceled: async () => false,
+    };
+    const result = await executor.runExpertR(request);
+    expect(result).toMatchObject({ saved: true, profileId: 'reviewed', resourcePolicyVersion: 'slurm-sandbox-policy.v1' });
+    expect(result.workflowFiles.map((f) => f.storageKey)).toEqual([`${outputStorageKey}-summary.json`, `${outputStorageKey}-table-out.rds`]);
+    // The earlier step's output was staged under its id for the method to read.
+    expect(fs.readFileSync(provider.resolveKey(`${outputStorageKey}-summary.json`), 'utf8')).toContain(`${stepInput.id}.rds`);
+    expect(require('./expertR').WORKFLOW_SANDBOX_POLICY_VERSIONS).toContain('slurm-sandbox-policy.v1');
+
+    // Anything other than exactly the declared files is refused.
+    const extra = await executor.runExpertR({ ...request, jobId: (await db.createProjectJob(ctx.sponsor.user.id, ctx.project.id, { jobType: 'generic', analysisObjectId: ctx.object.id })).id,
+      outputStorageKey: `${outputStorageKey}-2`, workflowOutputs: { summary: { name: 'summary.json' } } }).catch((e) => e);
+    expect(extra.code).toBe('EXPERT_R_RESULT_INVALID');
+  });
+
+  it('accepts reviewed methods for the cluster only when its sandbox is configured, and keeps them off runners', async () => {
+    const ctx = await setup();
+    const submit = () => db.createProjectJob(ctx.sponsor.user.id, ctx.project.id, {
+      jobType: 'trusted.method.v1', analysisObjectId: ctx.object.id, executionTarget: 'slurm',
+      parameters: { method: require('./workflowTrust/trustedMethods').loadLibrary().methods[0].key, values: {} },
+    });
+    const queued = await submit().catch((e) => e);
+    expect(queued.code, queued.message).toBeUndefined();
+    expect((await db.query('SELECT execution_target, runner_id FROM jobs WHERE id = $1', [queued.id])).rows[0]).toEqual({ execution_target: 'slurm', runner_id: null });
+    delete process.env.SLURM_SANDBOX_EXEC;
+    await expect(submit()).rejects.toMatchObject({ code: 'TARGET_UNAVAILABLE' });
+  });
+
   it('records a failing script with the R console tail', async () => {
     await qualify();
     const ctx = await setup();

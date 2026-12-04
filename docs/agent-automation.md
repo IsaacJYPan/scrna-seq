@@ -430,8 +430,9 @@ boundary. HPC targets are phase 3.
 
 ## Slurm execution target (phase 3)
 
-Seurat pipeline runs (`seurat.pipeline.v1`, `seurat.multisample.v1`) can run on
-a Slurm cluster instead of the installation's R service. People choose **Run on →
+Seurat pipeline runs (`seurat.pipeline.v1`, `seurat.multisample.v1`) and
+reviewed library methods (`trusted.method.v1`) can run on a Slurm cluster
+instead of the installation's R service. People choose **Run on →
 Slurm cluster** in the workbench; a study created with
 `executionTarget: "slurm"` sends every agent run in it to the cluster.
 
@@ -479,9 +480,20 @@ list`) report whether the cluster is reachable, using `sinfo`.
 cluster queue never holds the local slot, and local work never delays a Slurm
 submission.
 
-**Current limits.** Of the approved workflows, only the Seurat pipelines run on
-Slurm; agent sandbox runs can also use it once the target is qualified (see
-*Sandboxes on Slurm*). Approved workflow runs on the cluster rely on the site's
+**Reviewed methods on Slurm.** A `trusted.method.v1` job with
+`executionTarget: "slurm"` runs the method's pinned script in the cluster's
+container sandbox (the same one agent runs use, so it needs
+`SLURM_SANDBOX_EXEC` and a qualified target). The run gets the default size
+`SLURM_METHOD_CPUS` (1), `SLURM_METHOD_MEMORY_MIB` (8192) and
+`SLURM_METHOD_WALL_SECONDS` (3600). The cluster must return exactly the
+method's declared output files; each is stored and checked against its
+declared type, and the result records the cluster sandbox policy version.
+Slurm jobs are never assigned to a compute runner.
+
+**Current limits.** Seurat pipelines and reviewed methods run on Slurm, and
+agent sandbox runs can also use it once the target is qualified (see
+*Sandboxes on Slurm*). Multi-step workflow packages still run on the server
+or a compute runner. Approved workflow runs on the cluster rely on the site's
 Slurm and container configuration for isolation. Remote commands are built from
 validated tokens and single-quoted; no caller text reaches the remote shell.
 

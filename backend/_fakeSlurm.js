@@ -62,6 +62,13 @@ case " $* " in *" python3 $dir/confine.py --write $dir/output --write $dir/tmp -
 case "$name" in
   expert-runner.R)
     if grep -q 'stop(' "$dir/input/analysis.R"; then echo "Error in eval(ei, envir): boom" >&2; exit 1; fi
+    # A method script names its outputs in a "# fake-outputs:" line (tests only).
+    outs=$(sed -n 's/^# fake-outputs: //p' "$dir/input/analysis.R")
+    if [ -n "$outs" ]; then
+      echo "Running the method"; ls "$dir/input/files" > "$dir/tmp/staged.txt"
+      for n in $outs; do printf '{"staged":"%s"}' "$(cat "$dir/tmp/staged.txt" | tr '\n' ' ')" > "$dir/output/$n"; done
+      exit 0
+    fi
     echo "Running the agent script"
     printf 'cluster,n\n0,40\n1,80\n' > "$dir/output/clusters.csv"
     printf 'PNGDATA' > "$dir/output/umap.png" ;;

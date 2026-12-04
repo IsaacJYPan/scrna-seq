@@ -1809,7 +1809,7 @@ async function createProjectJobInternal(userId, projectId, input = {}, retryOfJo
     throw codedError('INVALID_PARAMETERS', 'executionTarget must be local or slurm.');
   }
   if (executionTarget === 'slurm') {
-    if (!['seurat.pipeline.v1', 'seurat.multisample.v1'].includes(jobType)) {
+    if (!['seurat.pipeline.v1', 'seurat.multisample.v1', 'trusted.method.v1'].includes(jobType)) {
       throw codedError('INVALID_PARAMETERS', `${jobType} cannot run on the Slurm target yet.`);
     }
     if (!require('./executors/slurm').slurmConfig().enabled) {
@@ -1930,9 +1930,16 @@ async function createProjectJobInternal(userId, projectId, input = {}, retryOfJo
     try { storedParameters = resolveMethodParameters(method, p.values); } catch (error) {
       throw codedError('INVALID_PARAMETERS', error.message);
     }
-    expertPlacement = await expertRPlacement(query, owner, { freeForm: false, demoMode: config.demoMode() });
-    if (!expertPlacement.available) {
-      throw codedError('EXPERT_R_UNAVAILABLE', `Reviewed methods need a connected computer or the isolated R runtime. ${expertPlacement.reason}`);
+    if (executionTarget === 'slurm') {
+      // The cluster's own container sandbox runs it (SLURM_SANDBOX_EXEC).
+      if (config.demoMode() || !require('./executors/slurm').slurmConfig().sandboxConfigured) {
+        throw codedError('TARGET_UNAVAILABLE', 'Reviewed methods need the cluster sandbox, which is not configured for this installation.');
+      }
+    } else {
+      expertPlacement = await expertRPlacement(query, owner, { freeForm: false, demoMode: config.demoMode() });
+      if (!expertPlacement.available) {
+        throw codedError('EXPERT_R_UNAVAILABLE', `Reviewed methods need a connected computer or the isolated R runtime. ${expertPlacement.reason}`);
+      }
     }
   }
   if (jobType === 'expert.r.v1') {

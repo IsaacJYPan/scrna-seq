@@ -186,6 +186,14 @@ function createJobWorker(options = {}) {
          JOIN agent_sandboxes sb ON sb.id = sr.sandbox_id WHERE sr.job_id = $1`, [jobId]);
     return rows[0] ? { cpus: rows[0].reserved_cpus, memoryMiB: rows[0].reserved_memory_mib, maxWallSeconds: rows[0].max_wall_seconds } : null;
   }
+  function slurmMethodResources(env = process.env) {
+    const positive = (value, fallback) => (Number.isSafeInteger(Number(value)) && Number(value) > 0 ? Number(value) : fallback);
+    return {
+      cpus: positive(env.SLURM_METHOD_CPUS, 1),
+      memoryMiB: positive(env.SLURM_METHOD_MEMORY_MIB, 8192),
+      maxWallSeconds: positive(env.SLURM_METHOD_WALL_SECONDS, 3600),
+    };
+  }
   async function slurmCancelRequested(jobId) {
     const { rows } = await db.query(
       `SELECT (j.status = 'canceled' OR ar.cancel_requested_at IS NOT NULL OR sr.cancel_requested_at IS NOT NULL) AS canceled
@@ -470,9 +478,12 @@ function createJobWorker(options = {}) {
         return descriptor;
       }
       // A sandbox run routed to the qualified Slurm target runs its R there.
-      const slurmSandbox = jobType === 'expert.r.v1' && job.executionTarget === 'slurm'
+      // Reviewed methods (declared outputs) use the cluster's default size;
+      // agent-written R needs the reservation its sandbox made.
+      const slurmSandbox = ['expert.r.v1', 'trusted.method.v1'].includes(jobType) && job.executionTarget === 'slurm'
         ? async (input) => {
-            const resources = await slurmResourcesForJob(jobId);
+            const resources = await slurmResourcesForJob(jobId)
+              || (input && input.workflowOutputs ? slurmMethodResources() : null);
             if (!resources) throw codedHandlerError('SLURM_UNAVAILABLE', 'This run has no cluster reservation.');
             return slurmExecutor.runExpertR({
               ...input, resources, provider: storageProvider,

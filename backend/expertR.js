@@ -32,8 +32,8 @@ const RUNNER_SANDBOX_POLICY_VERSION = 'runner-sandbox-policy.v1';
 // writes confined by Landlock (r-backend/confine.py), inputs checked after.
 const RUNNER_CONFINED_POLICY_VERSION = 'runner-confined-r.v1';
 // Policies under which an approved method or workflow step may have produced
-// its outputs. Free-form expert R is still limited to the container sandbox.
-const WORKFLOW_SANDBOX_POLICY_VERSIONS = Object.freeze([RESOURCE_POLICY_VERSION, RUNNER_SANDBOX_POLICY_VERSION]);
+// its outputs: the server sandbox, a compute runner, or a qualified cluster.
+const WORKFLOW_SANDBOX_POLICY_VERSIONS = Object.freeze([RESOURCE_POLICY_VERSION, RUNNER_SANDBOX_POLICY_VERSION, SLURM_SANDBOX_POLICY_VERSION]);
 const EXPERT_R_ALLOWED_DEPLOYMENT_MODES = new Set(['private', 'byoc', 'shared-private']);
 const EXPERT_R_INPUT_EXTENSIONS = new Set(['.csv', '.tsv', '.txt', '.json', '.rds']);
 const MAX_EXPERT_R_TABULAR_INPUT_BYTES = 25 * 1024 * 1024;

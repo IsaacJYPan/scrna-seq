@@ -386,17 +386,30 @@ function createSlurmExecutor({ db, env = process.env, transport: injected } = {}
   // runner and helpers as the local Expert R container. Outputs come back as a
   // tarball that is listed, bounded, and re-validated here before anything is
   // stored; nothing on the cluster is trusted to have enforced the limits.
+  // With `workflowOutputs` (a reviewed method or a workflow step) the run must
+  // produce exactly those files; each is stored as <outputStorageKey>-<name>,
+  // as the other sandboxes do, instead of one archive.
   async function runExpertR({ jobId, script, checkpointStorageKey, checkpointChecksumSha256, checkpointSizeBytes,
-    privateInputs = [], outputStorageKey, resources, provider, heartbeat, log, isCanceled }) {
+    privateInputs = [], outputStorageKey, workflowOutputs, profileId, resources, provider, heartbeat, log, isCanceled }) {
     if (!config.sandboxConfigured) throw codedError('SLURM_UNAVAILABLE', 'The cluster sandbox is not configured for this installation.');
-    // Stored outputs of earlier runs (art_ ids) are copied up like the
-    // checkpoint; uploaded private files (eri_) stay on the server.
-    if (privateInputs.some((input) => !/^art_[0-9a-f]{24}$/.test(String(input?.id || '')))) {
+    const declared = workflowOutputs && typeof workflowOutputs === 'object'
+      ? Object.values(workflowOutputs).map((output) => String(output?.name || '')) : null;
+    if (declared && (declared.length < 1 || declared.length > 8
+        || declared.some((name) => !/^[a-z][a-z0-9-]{1,39}\.(rds|json|png)$/.test(name)))) {
+      throw codedError('SANDBOX_REQUEST_INVALID', 'The method request is malformed.');
+    }
+    // Stored outputs of earlier runs (art_ ids), and for a workflow step the
+    // earlier steps' outputs (eri_), are copied up like the checkpoint;
+    // uploaded private files stay on the server.
+    const allowedInput = declared ? /^(art|eri)_[0-9a-f]{24}$/ : /^art_[0-9a-f]{24}$/;
+    if (privateInputs.some((input) => !allowedInput.test(String(input?.id || '')))) {
       throw codedError('SLURM_UNAVAILABLE', 'Private input files are not staged to the cluster.');
     }
     const { validateExpertRParams, EXPERT_R_PROFILE, SLURM_SANDBOX_POLICY_VERSION } = require('../expertR');
     const { collectOutputs, MAX_OUTPUT_BYTES, MAX_ARCHIVE_BYTES } = require('../expertSandboxBroker');
-    const { scriptSha256 } = validateExpertRParams({ profileId: EXPERT_R_PROFILE.id, script, inputIds: [] });
+    const { scriptSha256 } = declared
+      ? { scriptSha256: crypto.createHash('sha256').update(String(script)).digest('hex') }
+      : validateExpertRParams({ profileId: EXPERT_R_PROFILE.id, script, inputIds: [] });
     const runDir = runDirFor(jobId);
     const work = `${runDir}/work`;
     const containerWork = config.sandboxExec.some((t) => t.includes('{work}')) ? '/work' : work;
@@ -445,13 +458,13 @@ function createSlurmExecutor({ db, env = process.env, transport: injected } = {}
 
     const listing = await transport.exec(['tar', '-tvzf', `${runDir}/outputs.tar.gz`], { timeoutMs: 300000 });
     let listed = 0;
-    let declared = 0;
+    let listedBytes = 0;
     for (const line of listing.split('\n').filter(Boolean)) {
       const fields = line.trim().split(/\s+/);
       if (!['-', 'd'].includes(line[0])) throw codedError('EXPERT_R_RESULT_INVALID', 'The cluster outputs contain a link or special file.');
-      if (line[0] === '-') { listed += 1; declared += Number(fields[2]) || 0; }
+      if (line[0] === '-') { listed += 1; listedBytes += Number(fields[2]) || 0; }
     }
-    if (listed > 50 || declared > MAX_OUTPUT_BYTES) throw codedError('EXPERT_R_RESULT_INVALID', 'The cluster outputs exceed the sandbox limits.');
+    if (listed > 50 || listedBytes > MAX_OUTPUT_BYTES) throw codedError('EXPERT_R_RESULT_INVALID', 'The cluster outputs exceed the sandbox limits.');
     const local = await fs.promises.mkdtemp(path.join(require('os').tmpdir(), 'tro-slurm-out-'));
     try {
       const fetched = path.join(local, 'fetched.tar.gz');
@@ -464,6 +477,26 @@ function createSlurmExecutor({ db, env = process.env, transport: injected } = {}
       let outputs;
       try { outputs = await collectOutputs(outputDir); } catch (error) {
         throw codedError('EXPERT_R_RESULT_INVALID', `The cluster outputs were rejected: ${error.message}`);
+      }
+      const consoleTailFor = async () => (await tail(runDir)).slice(-4000);
+      if (declared) {
+        const produced = outputs.files.map((file) => file.relative).sort();
+        if (produced.length !== declared.length || declared.some((name) => !produced.includes(name))) {
+          throw codedError('EXPERT_R_RESULT_INVALID', 'The method did not produce exactly its declared outputs.');
+        }
+        const workflowFiles = [];
+        for (const name of declared) {
+          const storageKey = `${outputStorageKey}-${name}`;
+          const stored = await provider.putFileFromPath(path.join(outputDir, name), storageKey);
+          workflowFiles.push({ name, storageKey, sizeBytes: stored.sizeBytes, checksumSha256: stored.checksumSha256 });
+        }
+        const consoleTail = await consoleTailFor();
+        await saveDispatch(jobId, { remoteDir: runDir, state: 'collected' });
+        return {
+          ok: true, saved: true, workflowFiles, scriptSha256, profileId, checkpointChecksumSha256,
+          sandboxImageDigest: config.sandboxImageDigest, resourcePolicyVersion: SLURM_SANDBOX_POLICY_VERSION,
+          ...(consoleTail ? { consoleTail } : {}),
+        };
       }
       const archive = path.join(local, 'expert-r-outputs.tar.gz');
       const create = localTarCommand('create', archive, outputDir);
