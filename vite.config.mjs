@@ -37,7 +37,8 @@ export default defineConfig({
     strictPort: true,
     proxy: {
       '/api': {
-        target: 'http://localhost:3000',
+        // The API server's port (PORT, default 3000).
+        target: `http://localhost:${/^\d{2,5}$/.test(process.env.PORT || '') ? process.env.PORT : 3000}`,
         changeOrigin: true
       }
     },

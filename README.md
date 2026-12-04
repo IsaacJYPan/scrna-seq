@@ -11,27 +11,26 @@ Seurat. Guest sessions expire, and uploads and custom R are disabled. See
 
 ## Run locally
 
-You need Node.js 22.15–24, Docker Desktop with Linux containers running, and R
-with the analysis packages installed. The release image uses R 4.5.3; see the
-[R image definition](r-backend/Dockerfile) for packages and installation commands.
-`Rscript` must be on your PATH, or set `RSCRIPT_PATH` to its full path.
+You need Node.js 22.15–24, R 4.5 (4.3 or newer works), and PostgreSQL, most
+easily through Docker Desktop with Linux containers running. Then:
 
-From PowerShell:
-
-```powershell
+```
 npm ci
-docker compose up -d postgres
-$env:DATABASE_URL = 'postgres://scrna:scrna@127.0.0.1:5432/scrna'
-npm run init:postgres
-npm run dev
+npm run local:setup -- --install-r-packages
+npm run local
 ```
 
-On macOS or Linux, use `export DATABASE_URL=postgres://scrna:scrna@127.0.0.1:5432/scrna`
-in place of the PowerShell assignment.
+Setup checks each requirement and says how to fix what is missing, installs
+the R packages into your user library, starts PostgreSQL in Docker, creates the
+schema and writes the settings to `local/cairn.env` (keep it private). It
+is safe to rerun. `npm run local` starts the frontend, API, local R service
+and job worker; open [localhost:5173](http://localhost:5173) and sign up. Stop
+it with `Ctrl+C`, and the database with `docker compose stop postgres`.
 
-Open [localhost:5173](http://localhost:5173) and create a development account.
-`npm run dev` starts the frontend, API, local R service, and job worker. Stop them
-with `Ctrl+C`; stop the database separately with `docker compose stop postgres`.
+A Slurm cluster can run the heavy steps over SSH:
+`npm run local:setup -- --slurm-target user@login.cluster.edu --slurm-root /scratch/user/cairn`.
+[local_setup.md](local_setup.md) has the full walkthrough, including the cluster's R
+image for agent scripts; a Claude Code session on your computer can follow it.
 
 ## Analysis tools
 

@@ -126,3 +126,6 @@ trusted-methods/dist/
 /.expert-r-work/
 /.cairn-runtime.json
 .playwright-mcp/
+
+# Local copy settings (npm run local:setup)
+local/

@@ -12,6 +12,9 @@
   },
   "scripts": {
     "dev": "node scripts/dev-runtime.js",
+    "local:setup": "node scripts/local-setup.js",
+    "local": "node scripts/local-run.js app",
+    "local:qualify": "node scripts/local-run.js qualify",
     "dev:no-worker": "concurrently \"npm run vite\" \"node server.js\"",
     "vite": "vite",
     "build": "vite build",
