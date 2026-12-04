@@ -483,6 +483,12 @@ result with several sections shows a Section picker and draws one image at a tim
 expression instead; the values come from `/feature-values?gene=<g>&reduction=spatial`. The
 page reads coordinates through the read-only `/reduction-results?reduction=spatial`
 route; it computes and records nothing. Analyses without a tissue image say so.
+Below the gene box, "Genes with a spatial pattern" lists the genes the spatial
+run ranked highest by Moran's I (normalized expression of the variable genes on
+a six-nearest-neighbour graph of spots within each section; 0 means no pattern,
+values near 1 mean neighbouring spots look alike). Click one to show it. The
+run summary records the top 20 as `spatially_variable_genes` for agents, and
+the saved object keeps the full ranking in `misc$spatial_variable_genes`.
 
 Xenium, arbitrary spatial layouts, and batch-corrected integration across
 spatial sections are not yet supported.

@@ -76,6 +76,24 @@ describe('TissueMap', () => {
     expect(await screen.findByRole('alert')).toHaveTextContent('Gene "Nope" was not found.');
   });
 
+  it('lists the genes with a spatial pattern and shows one on click', async () => {
+    const callApi = vi.fn(async (url) => {
+      if (url === '/genes') return { genes: [] };
+      if (url.startsWith('/feature-values')) return { gene: 'GENE024', expression: [0, 1], u1: [1, 2], u2: [3, 4] };
+      return { result: {
+        exists: true, reduction: 'spatial', n_cells: 2, n_points: 2, sampled: false,
+        spatial_genes: [{ gene: 'GENE024', morans_i: 0.96 }, { gene: 'GENE072', morans_i: 0.95 }],
+        trace_data: [{ name: 'Cluster 0', x: [1, 2], y: [3, 4] }],
+      } };
+    });
+    render(<TissueMap {...props(callApi)} />);
+    expect(await screen.findByText('Genes with a spatial pattern')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'GENE024' }));
+    expect(await screen.findByText(/Showing GENE024 expression/)).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'GENE024' })).toHaveAttribute('aria-pressed', 'true');
+    expect(callApi.mock.calls.at(-1)[0]).toBe('/feature-values?gene=GENE024&reduction=spatial');
+  });
+
   it('explains how to get a tissue map when the analysis has no image', async () => {
     const callApi = vi.fn(async () => ({ result: { exists: false, reduction: 'spatial' } }));
     const view = props(callApi);

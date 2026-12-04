@@ -41,6 +41,8 @@ export default function TissueMap({ callApi, datasetInfo, sessionReady, rSession
     if (Array.isArray(offeredImages)) setImageOptions(offeredImages.filter(value => typeof value === 'string'));
   }, [offeredImages]);
   const shownImage = image || data?.result?.settings?.image || '';
+  const spatialGenes = (Array.isArray(data?.result?.spatial_genes) ? data.result.spatial_genes : [])
+    .filter(entry => typeof entry?.gene === 'string');
 
   useEffect(() => {
     if (!sessionReady || !datasetInfo) return undefined;
@@ -56,7 +58,7 @@ export default function TissueMap({ callApi, datasetInfo, sessionReady, rSession
   const showGene = async (requested, section = shownImage) => {
     const wanted = String(requested || '').trim();
     if (!wanted) { setGeneData(null); setGeneStatus({ loading: false, error: null }); return; }
-    const gene = geneList.find(item => item.toLowerCase() === wanted.toLowerCase());
+    const gene = [...geneList, ...spatialGenes.map(entry => entry.gene)].find(item => item.toLowerCase() === wanted.toLowerCase());
     if (!gene) { setGeneStatus({ loading: false, error: `Gene "${wanted}" was not found.` }); return; }
     setGeneStatus({ loading: true, error: null });
     try {
@@ -176,6 +178,20 @@ export default function TissueMap({ callApi, datasetInfo, sessionReady, rSession
                 </p>
               )}
             </form>
+            {spatialGenes.length > 0 && (
+              <div className="mb-3">
+                <p className="text-xs font-medium text-textMuted" title="Scored with Moran's I when the spatial pipeline ran: higher means neighbouring spots have similar expression.">Genes with a spatial pattern</p>
+                <div className="mt-1 flex flex-wrap gap-1">
+                  {spatialGenes.map(entry => (
+                    <button key={entry.gene} type="button" aria-pressed={shownGene === entry.gene}
+                      onClick={() => { setGeneInput(entry.gene); showGene(entry.gene); }}
+                      className={`rounded border border-border px-1.5 py-0.5 text-xs hover:bg-white/5 ${shownGene === entry.gene ? 'bg-primary/10 ring-1 ring-primary' : ''}`}>
+                      {entry.gene}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            )}
             {!shownGene && <p className="mb-2 text-xs text-textMuted">Click a group to show it over the others.</p>}
             {!shownGene && <div role="region" aria-label="Spot group counts" tabIndex={0} className="space-y-1.5 overflow-y-auto flex-1 custom-scrollbar rounded focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary">
               {scatter.legend.map((group, i) => (group.count === 0 ? null : (

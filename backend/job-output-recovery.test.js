@@ -39,7 +39,7 @@ function sha256(value) {
   return crypto.createHash('sha256').update(value).digest('hex');
 }
 
-function pipelineReceiptPayload({ checksumSha256, sizeBytes, seurat = false }) {
+function pipelineReceiptPayload({ checksumSha256, sizeBytes, seurat = false, spatial = false }) {
   return {
     ok: true,
     summary: {
@@ -53,6 +53,10 @@ function pipelineReceiptPayload({ checksumSha256, sizeBytes, seurat = false }) {
       normalization_method: 'LogNormalize',
       resolution: 0.8,
       used_seed: 42,
+      ...(spatial ? {
+        n_sections: 1, images: ['slice1'],
+        spatially_variable_genes: [{ gene: 'GENE024', morans_i: 0.96 }],
+      } : {}),
     },
     ...(seurat ? { warnings: [] } : {}),
     // These jobs run with default parameters; the runtime reports them.
@@ -893,6 +897,7 @@ describe.skipIf(!CONFIGURED)('durable output crash-window recovery', () => {
       return pipelineReceiptPayload({
         ...integrity,
         seurat: jobType === 'seurat.pipeline.v1' || jobType === 'spatial.seurat.v1',
+        spatial: jobType === 'spatial.seurat.v1',
       });
     });
     const callR = async (request) => {

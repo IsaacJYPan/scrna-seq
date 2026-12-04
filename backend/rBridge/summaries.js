@@ -204,6 +204,22 @@ function sanitizePipelineSummary(body) {
   }
   const assays = sanitizeNameList(s.assays);
   if (assays.length) out.assays = assays;
+  // Spatial runs: sections, their tissue image names, and the genes ranked
+  // highest by Moran's I (spatial autocorrelation).
+  const nSections = sanitizeCount(s.n_sections);
+  if (nSections !== null) out.nSections = nSections;
+  const images = sanitizeNameList(s.images, 16, 64);
+  if (images.length) out.images = images;
+  if (Array.isArray(s.spatially_variable_genes)) {
+    const genes = [];
+    for (const row of s.spatially_variable_genes) {
+      const gene = sanitizeRuntimeField(row?.gene, 64);
+      const moransI = typeof row?.morans_i === 'number' && Number.isFinite(row.morans_i) ? row.morans_i : null;
+      if (gene && moransI !== null) genes.push({ gene, moransI });
+      if (genes.length >= 20) break;
+    }
+    if (genes.length) out.spatiallyVariableGenes = genes;
+  }
 
   // Cluster sizes: a bounded list of non-negative counts (never per-cell data).
   if (Array.isArray(s.cluster_sizes)) {

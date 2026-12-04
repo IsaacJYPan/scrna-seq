@@ -11,6 +11,16 @@ const { seuratResultDisplayName } = require('./jobs/pipelineHandlers');
 const storage = require('./storage');
 
 describe('sample integration in the multi-sample pipeline', () => {
+  it('keeps spatial sections and the spatially variable genes in a run summary', () => {
+    const out = sanitizePipelineSummary({ summary: {
+      n_sections: 2, images: ['s1_A', 's2_B'],
+      spatially_variable_genes: [{ gene: 'GENE024', morans_i: 0.96 }, { gene: 'bad', morans_i: 'x' }],
+    } });
+    expect(out.nSections).toBe(2);
+    expect(out.images).toEqual(['s1_A', 's2_B']);
+    expect(out.spatiallyVariableGenes).toEqual([{ gene: 'GENE024', moransI: 0.96 }]);
+  });
+
   it('accepts CCA, RPCA and Harmony across samples, donors or batches', () => {
     for (const integrationMethod of ['none', 'cca', 'rpca', 'harmony']) {
       expect(validateSeuratPipelineParams({ integrationMethod }).params.integrationMethod).toBe(integrationMethod);

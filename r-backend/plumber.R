@@ -1334,6 +1334,14 @@ function(req, res) {
                    n.components = effective$umapComponents, n.neighbors = neighbors,
                    min.dist = effective$umapMinDist, seed.use = used_seed,
                    verbose = FALSE)
+    spatial_genes <- tryCatch(spatial_moran_genes(obj, VariableFeatures(obj)), error = function(e) {
+      warnings <<- c(warnings, "Spatially variable genes could not be scored.")
+      NULL
+    })
+    if (!is.null(spatial_genes)) obj@misc$spatial_variable_genes <- spatial_genes
+    top_spatial <- if (is.null(spatial_genes)) list() else
+      lapply(seq_len(min(20L, nrow(spatial_genes))), function(i)
+        list(gene = spatial_genes$gene[i], morans_i = round(spatial_genes$moran_i[i], 4)))
     safe_path <- resolve_internal_storage_key(storage_key, for_write = TRUE)
     atomic_save_rds(list(global = obj, raw = raw_obj), safe_path)
     size_bytes <- as.numeric(file.info(safe_path)$size)
@@ -1349,7 +1357,8 @@ function(req, res) {
         cluster_sizes = as.list(as.integer(cluster_counts)),
         reductions = as.list(names(obj@reductions)), normalization_method = norm_method,
         resolution = cluster_res, used_seed = used_seed,
-        n_sections = length(sections), images = as.list(Images(obj))
+        n_sections = length(sections), images = as.list(Images(obj)),
+        spatially_variable_genes = top_spatial
       ),
       warnings = as.list(warnings),
       effective_parameters = effective,
@@ -3150,6 +3159,45 @@ restored_reduction_settings <- function(object, reduction) {
 # Spot positions on the first tissue image as a two-column embedding: image
 # column across, image row down (the viewer reverses the y axis). VisiumV1
 # reports imagerow/imagecol; VisiumV2 reports x (row) and y (column).
+# Genes whose expression is spatially autocorrelated: Moran's I on a
+# row-standardised k-nearest-neighbour graph built within each section (spots
+# in different sections are never neighbours). Scored for the variable
+# features in chunks so memory stays bounded on Visium HD. I near 0 means no
+# spatial pattern; higher means neighbouring spots look alike.
+spatial_moran_genes <- function(obj, features, k = 6L, chunk = 100L) {
+  images <- Images(obj)
+  if (!length(images) || !length(features)) return(NULL)
+  cells <- colnames(obj)
+  index_of <- setNames(seq_along(cells), cells)
+  rows <- integer(0); cols <- integer(0)
+  for (image in images) {
+    emb <- tissue_embedding(obj, image)
+    if (is.null(emb) || nrow(emb) <= k) next
+    nn <- RANN::nn2(emb, k = k + 1L)$nn.idx[, -1L, drop = FALSE]
+    from <- index_of[rownames(emb)]
+    rows <- c(rows, rep(from, times = k))
+    cols <- c(cols, from[as.vector(nn)])
+  }
+  if (!length(rows)) return(NULL)
+  w <- Matrix::sparseMatrix(i = rows, j = cols, x = 1 / k, dims = c(length(cells), length(cells)))
+  used <- Matrix::rowSums(w) > 0
+  w <- w[used, used, drop = FALSE]
+  data <- LayerData(obj, assay = DefaultAssay(obj), layer = "data")
+  features <- intersect(features, rownames(data))
+  data <- data[features, used, drop = FALSE]
+  scores <- numeric(0)
+  for (start in seq(1L, length(features), by = chunk)) {
+    block <- as.matrix(data[start:min(start + chunk - 1L, length(features)), , drop = FALSE])
+    block <- block - rowMeans(block)
+    lagged <- as.matrix(block %*% Matrix::t(w))
+    denominator <- rowSums(block * block)
+    scores <- c(scores, ifelse(denominator > 0, rowSums(block * lagged) / denominator, NA_real_))
+  }
+  out <- data.frame(gene = features, moran_i = as.numeric(scores), stringsAsFactors = FALSE)
+  out <- out[is.finite(out$moran_i), , drop = FALSE]
+  out[order(out$moran_i, decreasing = TRUE), , drop = FALSE]
+}
+
 tissue_embedding <- function(obj, image = NULL) {
   images <- Images(obj)
   if (!length(images)) return(NULL)
@@ -3244,7 +3292,14 @@ function(res, reduction = "umap", group_by = "", image = "") {
                    group_by = if (nzchar(group_by)) group_by else NULL,
                    group_by_options = as.list(head(groupable, 64L)),
                    trace_data = traces)
-    if (!is.null(tissue)) result$images <- as.list(head(Images(global_obj), 16L))
+    if (!is.null(tissue)) {
+      result$images <- as.list(head(Images(global_obj), 16L))
+      scored <- global_obj@misc$spatial_variable_genes
+      if (is.data.frame(scored) && nrow(scored)) {
+        result$spatial_genes <- lapply(seq_len(min(12L, nrow(scored))), function(i)
+          list(gene = bounded_public_labels(scored$gene[i], MAX_PUBLIC_GENE_NAME_CHARS), morans_i = round(scored$moran_i[i], 3)))
+      }
+    }
     if (identical(reduction, "pca")) {
       result$npcs <- ncol(emb)
       result$stdevs <- as.numeric(head(global_obj[["pca"]]@stdev, MAX_REDUCTION_DIMS))

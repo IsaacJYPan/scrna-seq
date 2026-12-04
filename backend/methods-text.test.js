@@ -21,6 +21,15 @@ function job(jobType, parameters, overrides = {}) {
 }
 
 describe('renderMethodsText', () => {
+  it('describes a two-section spatial run and its spatially variable genes', () => {
+    const text = renderMethodsText(manifest([
+      job('spatial.seurat.v1', { samples: [{ datasetId: 'ds_a', sampleName: 'A' }, { datasetId: 'ds_b', sampleName: 'B' }] }),
+    ]));
+    expect(text).toContain('## Spatial preprocessing and clustering');
+    expect(text).toContain('from 2 10x Genomics Visium (Space Ranger) sections were merged');
+    expect(text).toContain("ranked by Moran's I");
+  });
+
   it('describes a single-sample Seurat run with recorded and default parameters', () => {
     const text = renderMethodsText(manifest([
       job('seurat.pipeline.v1', { maxPercentMt: 10, clusterResolution: 0.5, seed: 7 }),
