@@ -186,7 +186,8 @@ function projectDatasetRoutes({ db, config, durableStorage, serverDataImports, u
               req.params.projectId,
               dataset.id,
               validation.validationStatus,
-              validation.validationErrors
+              validation.validationErrors,
+              validation.spatial
             );
           }
         } catch (storageErr) {
@@ -234,7 +235,7 @@ function projectDatasetRoutes({ db, config, durableStorage, serverDataImports, u
       dataset = await db.markDatasetUploaded(req.params.projectId, dataset.id, stored);
       const validation = await validateStoredDataset(durableStorage, dataset);
       if (validation.validationStatus !== 'pending') {
-        dataset = await db.setDatasetValidationResult(req.params.projectId, dataset.id, validation.validationStatus, validation.validationErrors);
+        dataset = await db.setDatasetValidationResult(req.params.projectId, dataset.id, validation.validationStatus, validation.validationErrors, validation.spatial);
       }
       return res.status(201).json(db.toPublicDataset(dataset));
     } catch (error) {

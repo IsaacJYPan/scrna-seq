@@ -143,9 +143,14 @@ export function buildSeuratPipelineJobPayload({ datasetId, analysisObjectId, par
 }
 
 export function buildSpatialSeuratPipelineJobPayload({ datasetId, analysisObjectId, params = {} } = {}) {
+  const base = buildSeuratPipelineJobPayload({ datasetId, analysisObjectId, params });
   return {
-    ...buildSeuratPipelineJobPayload({ datasetId, analysisObjectId, params }),
+    ...base,
     jobType: SPATIAL_SEURAT_PIPELINE_JOB_TYPE,
+    parameters: {
+      ...base.parameters,
+      ...(Number.isInteger(params?.binSizeUm) ? { binSizeUm: params.binSizeUm } : {}),
+    },
   };
 }
 

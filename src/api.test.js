@@ -10,6 +10,7 @@ import {
   buildEnrichmentGseaJobPayload,
   buildMultiSampleSeuratPipelineJobPayload,
   buildSeuratPipelineJobPayload,
+  buildSpatialSeuratPipelineJobPayload,
 } from './api';
 
 describe('apiUrl (VITE_API_BASE_URL resolution)', () => {
@@ -172,6 +173,15 @@ describe('buildCellChatInferenceJobPayload', () => {
       },
     });
     expect(JSON.stringify(payload)).not.toMatch(/ownerUserId|completed|vault|storageKey|stateKey|endpoint|api\/r|C:\/private/i);
+  });
+});
+
+describe('buildSpatialSeuratPipelineJobPayload', () => {
+  it('keeps a Visium HD bin size only on spatial jobs', () => {
+    const spatial = buildSpatialSeuratPipelineJobPayload({ datasetId: 'ds_1', params: { binSizeUm: 8, pcaDims: 20 } });
+    expect(spatial.parameters).toEqual({ binSizeUm: 8, pcaDims: 20 });
+    expect(buildSpatialSeuratPipelineJobPayload({ datasetId: 'ds_1', params: { binSizeUm: null } }).parameters).toEqual({});
+    expect(buildSeuratPipelineJobPayload({ datasetId: 'ds_1', params: { binSizeUm: 8 } }).parameters).toEqual({});
   });
 });
 

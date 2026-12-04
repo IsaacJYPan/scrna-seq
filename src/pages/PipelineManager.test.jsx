@@ -480,7 +480,7 @@ describe('PipelineManager', () => {
     await waitFor(() => {
       expect(window.electronAPI.listDatasets).toHaveBeenCalledWith('proj_1', { fileType: 'visium_zip' });
     });
-    expect(screen.getByTestId('seurat-pipeline-panel')).toHaveTextContent(/Visium HD and Xenium are not accepted/i);
+    expect(screen.getByTestId('seurat-pipeline-panel')).toHaveTextContent(/Xenium is not accepted/i);
 
     fireEvent.change(screen.getByTestId('seurat-pipeline-upload'), {
       target: { files: [new File(['zip'], 'sample_outs.zip', { type: 'application/zip' })] },

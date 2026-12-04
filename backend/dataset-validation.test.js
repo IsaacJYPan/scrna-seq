@@ -71,13 +71,13 @@ const VALID_VISIUM_FILES = [
 
 describe('classic Visium dataset validation', () => {
   it('accepts one nested Space Ranger output inventory', async () => {
-    await expect(inspect(VALID_VISIUM_FILES)).resolves.toEqual({ valid: true, errors: null });
+    await expect(inspect(VALID_VISIUM_FILES)).resolves.toEqual({ valid: true, errors: null, layout: 'visium' });
   });
 
   it('accepts the legacy tissue position filename', async () => {
     await expect(inspect(VALID_VISIUM_FILES.map((name) => (
       name.endsWith('tissue_positions.csv') ? name.replace('tissue_positions.csv', 'tissue_positions_list.csv') : name
-    )))).resolves.toEqual({ valid: true, errors: null });
+    )))).resolves.toEqual({ valid: true, errors: null, layout: 'visium' });
   });
 
   it('returns a useful validation reason when a required image is absent', async () => {

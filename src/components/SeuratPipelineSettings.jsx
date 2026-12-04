@@ -19,11 +19,11 @@ export const SEURAT_PARAMETER_LABELS = {
   umapDims: 'PCs for UMAP', umapNeighbors: 'Neighbors', umapMinDist: 'Minimum distance',
   stopAfter: 'Stop after step', applyQcFilter: 'Apply QC filter', minCountsFilter: 'Min UMI counts',
   integrationMethod: 'Integration method', integrationBatch: 'Integrate by', normalizationMethod: 'Normalization', scaleFactor: 'Scale factor',
-  variableFeatures: 'Variable features', umapComponents: 'UMAP components',
+  variableFeatures: 'Variable features', umapComponents: 'UMAP components', binSizeUm: 'Visium HD bin size (µm)',
 };
 const LABELS = SEURAT_PARAMETER_LABELS;
 
-export default function SeuratPipelineSettings({ params, setParams, controls, multiSample = false }) {
+export default function SeuratPipelineSettings({ params, setParams, controls, multiSample = false, spatial = false }) {
   const id = useId();
   const set = (key, value) => setParams(previous => ({ ...previous, [key]: value }));
   const field = key => {
@@ -53,6 +53,13 @@ export default function SeuratPipelineSettings({ params, setParams, controls, mu
             {step.title === 'Quality control' && !params.applyQcFilter
               ? <p className="self-center text-sm text-textMuted">Cell filtering will be skipped.</p>
               : <>
+                {step.title === 'Input' && spatial && <label className="pipeline-parameter">
+                  <span>Visium HD bin size</span>
+                  <select className="input" value={params.binSizeUm ?? ''} onChange={event => set('binSizeUm', event.target.value === '' ? null : Number(event.target.value))}>
+                    <option value="">Largest available</option><option value={8}>8 µm</option><option value={16}>16 µm</option>
+                  </select>
+                  <span className="mt-1 block text-xs font-normal text-textMuted">Visium HD only. Smaller bins give finer detail but many more spots.</span>
+                </label>}
                 {step.title === 'Normalization' && <label className="pipeline-parameter">
                   <span>Normalization</span>
                   <select className="input" value={params.normalizationMethod} onChange={event => set('normalizationMethod', event.target.value)}>

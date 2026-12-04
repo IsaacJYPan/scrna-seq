@@ -244,7 +244,10 @@ const DEFINITIONS = [
     parameterSchema: SEURAT_PIPELINE_PARAM_SPEC,
     resources: { cpus: 1, memoryMiB: 8192, maxWallSeconds: 3600 },
     validation: ['job.completed', 'result.analysis_object.present'],
-    validateParameters: params => validateSpatialSeuratParams(params).params,
+    validateParameters: (params) => {
+      const { params: validated, binSizeUm } = validateSpatialSeuratParams(params);
+      return binSizeUm === undefined ? validated : { ...validated, binSizeUm };
+    },
     selectableMetrics: PIPELINE_METRICS
   }
 ];

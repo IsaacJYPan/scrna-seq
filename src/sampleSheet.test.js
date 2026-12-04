@@ -52,5 +52,8 @@ describe('multi-condition run parameters', () => {
     expect(runParams(params, { multiSample: true, preview: true }).integrationMethod).toBeUndefined();
     expect(runParams({ ...params, normalizationMethod: 'SCTransform' }, { multiSample: true }).integrationMethod).toBeUndefined();
     expect(runParams({ ...params, integrationMethod: 'none' }, { multiSample: true }).integrationMethod).toBeUndefined();
+    expect(runParams({ ...params, binSizeUm: 8 }, { spatial: true }).binSizeUm).toBe(8);
+    expect(runParams({ ...params, binSizeUm: 8 }, {}).binSizeUm).toBeUndefined();
+    expect(runParams({ ...params, binSizeUm: null }, { spatial: true })).not.toHaveProperty('binSizeUm');
   });
 });

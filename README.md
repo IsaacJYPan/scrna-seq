@@ -34,8 +34,8 @@ image for agent scripts; a Claude Code session on your computer can follow it.
 
 ## Analysis tools
 
-- Seurat preprocessing for single-sample and multi-sample 10x data, plus classic
-  Space Ranger Visium data.
+- Seurat preprocessing for single-sample and multi-sample 10x data, plus Space
+  Ranger Visium and Visium HD (8 or 16 um bins) data.
 - QC, PCA, UMAP, gene expression, heatmaps, and marker finding.
 - Manual cluster annotation: name clusters from their markers and use the labels
   as cell types in UMAP, markers, pseudobulk, and CellChat.

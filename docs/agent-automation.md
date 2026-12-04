@@ -239,7 +239,8 @@ it runs on a clustering a person accepted (see *Follow-on studies* below). Its
 result is the marker summary artifact; the marker table itself stays internal.
 
 The `spatial-seurat` release runs the existing `spatial.seurat.v1` job on a
-validated classic Visium Space Ranger bundle with the same parameter contract.
+validated Visium or Visium HD Space Ranger bundle with the same parameter
+contract, plus an optional `binSizeUm` for Visium HD.
 `seurat-multisample` runs `seurat.multisample.v1` on several 10x HDF5 captures:
 the study pins every dataset and fixes a sample sheet (`fixedParameters.samples`,
 with sample, condition, optional donor and batch) that must list exactly those

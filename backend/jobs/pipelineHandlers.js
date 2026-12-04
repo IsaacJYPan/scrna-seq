@@ -13,9 +13,11 @@ const {
 } = require('../seuratPipeline');
 const {
   validateSpatialSeuratParams,
+  prepareVisiumHdInputs,
   allocateSpatialSeuratCheckpointStorageKey,
   assertSupportedSpatialSeuratDataset,
 } = require('../spatialPipeline');
+const storage = require('../storage');
 const { codedHandlerError, publicationIndeterminateError } = require('./jobErrors');
 const { seuratPipelineDescriptor } = require('../rWorkerBridge');
 const { removeRetryOrphanOutput, discardUnrecordedProjectOutput } = require('./completionRecovery');
@@ -510,9 +512,24 @@ async function spatialSeuratPipelineHandler(ctx) {
   ) {
     throw codedHandlerError('R_OBJECT_NOT_FOUND', 'Analysis object not found.');
   }
-  const { params, defaultsApplied } = validateSpatialSeuratParams(job.parameters);
+  const { params, defaultsApplied, binSizeUm } = validateSpatialSeuratParams(job.parameters);
   const checkpointStorageKey = allocateSpatialSeuratCheckpointStorageKey(job.projectId, job.id);
   await removeRetryOrphanOutput(ctx, checkpointStorageKey);
+  let visiumHd = null;
+  // Only a bundle the server found to be Visium HD (or a requested bin size)
+  // needs its positions converted; classic Visium goes to R as uploaded.
+  if (dataset.metadata?.spatial?.layout === 'visium_hd' || binSizeUm !== undefined) try {
+    visiumHd = await prepareVisiumHdInputs({
+      provider: ctx.storageProvider || storage.createLocalStorageProvider(),
+      dataset, binSizeUm, projectId: job.projectId, jobId: job.id,
+    });
+  } catch (error) {
+    throw codedHandlerError(error?.code === 'INVALID_PARAMETERS' ? 'INVALID_PARAMETERS' : 'INVALID_DATASET',
+      error?.message || 'The Visium HD bundle could not be read.');
+  }
+  if (visiumHd) {
+    await ctx.log({ level: 'info', message: `spatial.seurat.v1 handler: Visium HD, ${visiumHd.binSizeUm} um bins.` });
+  }
 
   let descriptor;
   try {
@@ -525,6 +542,7 @@ async function spatialSeuratPipelineHandler(ctx) {
         datasetStorageKey: dataset.internalStorageKey,
         datasetFileType: dataset.fileType,
         checkpointStorageKey,
+        visiumHd,
       },
       claimContext: { workerId: ctx.workerId },
       logger: ctx.logger,

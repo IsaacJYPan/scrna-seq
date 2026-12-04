@@ -1097,7 +1097,9 @@ function(req, res) {
 # are validated before extraction, uncompressed bytes are bounded, duplicate
 # entries are rejected, and each extracted entry is checked for links before the
 # next entry can use it as a parent.
-extract_classic_visium_bundle <- function(zip_path) {
+# For Visium HD, bin_dir names the chosen binned_outputs/square_<NNN>um folder
+# and positions_path the server's CSV conversion of its Parquet positions.
+extract_classic_visium_bundle <- function(zip_path, bin_dir = NULL, positions_path = NULL) {
   listing <- utils::unzip(zip_path, list = TRUE)
   if (!is.data.frame(listing) || !all(c("Name", "Length") %in% names(listing)) ||
       nrow(listing) < 4 || nrow(listing) > 500) stop("Visium archive inventory is invalid.")
@@ -1112,22 +1114,29 @@ extract_classic_visium_bundle <- function(zip_path) {
   if (any(invalid_name) || any(is.na(sizes)) || any(sizes < 0) || anyDuplicated(names_in_zip)) {
     stop("Visium archive inventory is invalid.")
   }
-  matrix_entries <- names_in_zip[basename(names_in_zip) == "filtered_feature_bc_matrix.h5"]
+  hd <- !is.null(bin_dir)
+  matrix_entries <- if (hd) {
+    names_in_zip[names_in_zip == paste0(bin_dir, "/filtered_feature_bc_matrix.h5")]
+  } else {
+    names_in_zip[basename(names_in_zip) == "filtered_feature_bc_matrix.h5"]
+  }
   if (length(matrix_entries) != 1L) stop("Visium archive must contain one filtered feature matrix.")
   matrix_entry <- matrix_entries[[1]]
   data_prefix <- dirname(matrix_entry)
   if (identical(data_prefix, ".")) data_prefix <- ""
   spatial_prefix <- if (nzchar(data_prefix)) paste0(data_prefix, "/spatial/") else "spatial/"
-  allowed_spatial <- c(
-    "tissue_positions.csv", "tissue_positions_list.csv", "scalefactors_json.json",
-    "tissue_lowres_image.png", "tissue_hires_image.png"
-  )
+  allowed_spatial <- if (hd) {
+    c("scalefactors_json.json", "tissue_lowres_image.png", "tissue_hires_image.png")
+  } else {
+    c("tissue_positions.csv", "tissue_positions_list.csv", "scalefactors_json.json",
+      "tissue_lowres_image.png", "tissue_hires_image.png")
+  }
   spatial_entries <- names_in_zip[startsWith(names_in_zip, spatial_prefix) &
     basename(names_in_zip) %in% allowed_spatial]
   selected <- unique(c(matrix_entry, spatial_entries))
   selected_sizes <- sizes[match(selected, names_in_zip)]
   selected_basenames <- basename(selected)
-  if (!any(selected_basenames %in% c("tissue_positions.csv", "tissue_positions_list.csv")) ||
+  if ((!hd && !any(selected_basenames %in% c("tissue_positions.csv", "tissue_positions_list.csv"))) ||
       !"scalefactors_json.json" %in% selected_basenames ||
       !"tissue_lowres_image.png" %in% selected_basenames ||
       sum(selected_sizes) > 1024^3) {
@@ -1156,6 +1165,12 @@ extract_classic_visium_bundle <- function(zip_path) {
     }
   }
   data_dir <- if (nzchar(data_prefix)) file.path(extraction_root, data_prefix) else extraction_root
+  if (hd) {
+    if (is.null(positions_path) || !file.exists(positions_path)) stop("Visium HD positions are missing.")
+    if (!file.copy(positions_path, file.path(data_dir, "spatial", "tissue_positions.csv"))) {
+      stop("Visium HD positions could not be staged.")
+    }
+  }
   cleanup_failed_extraction <- FALSE
   list(root = extraction_root, data_dir = data_dir)
 }
@@ -1190,7 +1205,19 @@ function(req, res) {
     )
     zip_path <- resolve_internal_storage_key(dataset_storage_key)
     if (!file.exists(zip_path)) stop("Spatial dataset file not found.")
-    extracted <- extract_classic_visium_bundle(zip_path)
+    hd <- body$visium_hd
+    extracted <- if (is.list(hd)) {
+      bin_dir <- as.character(hd$bin_dir)[1]
+      if (!is_scalar_string(bin_dir) || !grepl("^[A-Za-z0-9_./-]{1,200}$", bin_dir) ||
+          any(strsplit(bin_dir, "/", fixed = TRUE)[[1]] %in% c("", ".", "..")) ||
+          !is_scalar_string(hd$positions_storage_key)) {
+        stop("Visium HD inputs are invalid.")
+      }
+      extract_classic_visium_bundle(zip_path, bin_dir,
+        resolve_internal_storage_key(hd$positions_storage_key))
+    } else {
+      extract_classic_visium_bundle(zip_path)
+    }
     on.exit(unlink(extracted$root, recursive = TRUE, force = TRUE), add = TRUE)
     obj <- Load10X_Spatial(
       data.dir = extracted$data_dir,

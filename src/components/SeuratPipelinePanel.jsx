@@ -75,8 +75,9 @@ function sampleSetObjectName(rows) {
 
 
 // Integration needs several samples and LogNormalize; never send it otherwise.
-export function runParams(params, { preview = false, multiSample = false } = {}) {
+export function runParams(params, { preview = false, multiSample = false, spatial = false } = {}) {
   const next = preview ? { ...params, stopAfter: 'qc', applyQcFilter: false } : { ...params };
+  if (!spatial || next.binSizeUm == null || next.binSizeUm === '') delete next.binSizeUm;
   if (!multiSample || next.normalizationMethod !== 'LogNormalize' || !next.integrationMethod || next.integrationMethod === 'none' || preview) {
     delete next.integrationMethod;
     delete next.integrationBatch;
@@ -175,7 +176,7 @@ export function SeuratPipelinePanel({
     datasetFileType: 'visium_zip',
     jobType: 'spatial.seurat.v1',
     sourceType: 'classic_visium_dataset',
-    formatLabel: 'classic 10x Visium Space Ranger ZIP bundle',
+    formatLabel: '10x Visium or Visium HD Space Ranger output as a ZIP',
     shortFormatLabel: 'Visium ZIP',
   } : multiSampleMode ? {
     datasetFileType: 'tenx_h5',
@@ -410,7 +411,7 @@ export function SeuratPipelinePanel({
         loading: false,
         uploading: false,
         error: spatialMode
-          ? 'Unsupported for this pipeline: upload one classic 10x Visium Space Ranger output bundle as a .zip file.'
+          ? 'Unsupported for this pipeline: upload one 10x Visium or Visium HD Space Ranger output as a .zip file.'
           : 'Unsupported for this pipeline: upload a 10x Genomics filtered feature-barcode matrix HDF5 file with a .h5 extension.',
       });
       return;
@@ -539,7 +540,7 @@ export function SeuratPipelinePanel({
         datasetId: selectedDatasetId,
         ...(multiSampleMode ? { samples: multiSampleRows } : {}),
         analysisObjectId: input.id,
-        params: scrubEmptyParams(runParams(params, { preview, multiSample: multiSampleMode })),
+        params: scrubEmptyParams(runParams(params, { preview, multiSample: multiSampleMode, spatial: spatialMode })),
         ...(!spatialMode && runTarget === 'slurm' ? { executionTarget: 'slurm' } : {}),
       });
       setJob(created);
@@ -744,7 +745,7 @@ export function SeuratPipelinePanel({
                     <InfoTip label="Accepted input files">
                       <span className="block">Supported format: {workflow.formatLabel}.</span>
                       {multiSampleMode && <span className="block">Use one file per biological sample and assign its condition below.</span>}
-                      {spatialMode && <span className="block">Visium HD and Xenium are not accepted by this workflow.</span>}
+                      {spatialMode && <span className="block">For Visium HD, zip the outs folder (or binned_outputs) so it includes square_008um or square_016um. Xenium is not accepted.</span>}
                     </InfoTip>
                     <RefreshButton onClick={loadDatasets} disabled={datasetStatus.loading} loading={datasetStatus.loading} label="Refresh input files" />
                   </div>
@@ -873,7 +874,9 @@ export function SeuratPipelinePanel({
                           <span className="min-w-0 flex-1">
                             <span className="block truncate font-bold text-text">{dataset.originalFilename || dataset.name || 'Uploaded file'}</span>
                             <span className="mt-1 block text-xs text-textMuted">
-                              {workflow.shortFormatLabel} · {datasetResearchStatus(dataset)}
+                              {dataset.metadata?.spatial?.layout === 'visium_hd'
+                                ? `Visium HD · ${(dataset.metadata.spatial.binSizesUm || []).join(' and ')} µm bins`
+                                : workflow.shortFormatLabel} · {datasetResearchStatus(dataset)}
                               {dataset.storedOnRunnerId && ` · On ${dataset.storedOnRunnerId === compute?.runner?.id && compute.runner.name ? `"${compute.runner.name}"` : 'another computer'}`}
                             </span>
                             {dataset.validationStatus === 'invalid' && (
@@ -914,7 +917,7 @@ export function SeuratPipelinePanel({
 
             <div className="overflow-hidden rounded border border-border bg-surface">
               <h4 className="border-b border-border px-4 py-3 font-semibold text-text sm:px-5">Pipeline settings</h4>
-              <SeuratPipelineSettings params={params} setParams={setParams} controls={SEURAT_NUMERIC_CONTROLS} multiSample={multiSampleMode} />
+              <SeuratPipelineSettings params={params} setParams={setParams} controls={SEURAT_NUMERIC_CONTROLS} multiSample={multiSampleMode} spatial={spatialMode} />
               <div className="border-t border-border p-4 sm:p-5">
               {multiSampleMode && (
                 <div className="mt-3 rounded border border-primary/20 bg-primary/5 px-3 py-3 text-xs text-textMuted" role="status">

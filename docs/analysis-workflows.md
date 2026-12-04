@@ -452,8 +452,21 @@ the matrix, positions, scalefactors, and low-resolution image pass validation.
 The allowlisted `spatial.seurat.v1` worker independently validates and extracts
 only those required entries, loads counts/image/coordinates with Seurat, performs bounded QC,
 normalization, PCA, clustering, and UMAP, and saves a reusable checkpoint with
-lineage and provenance. Visium HD, Xenium, arbitrary spatial layouts, and
-multi-sample spatial integration are not yet supported.
+lineage and provenance.
+
+**Visium HD.** Zip Space Ranger's `outs` folder (or just `binned_outputs`) so it
+includes `binned_outputs/square_008um/` or `square_016um/`, each with its
+`filtered_feature_bc_matrix.h5` and `spatial/` files. The server records which
+bin sizes the upload holds (`metadata.spatial`); 2 um bins are ignored as too
+large. The optional `binSizeUm` parameter picks one (default: the largest, which
+has the fewest spots). Space Ranger stores HD bin positions as Parquet; the
+worker converts the chosen bin's table to `tissue_positions.csv` beside the
+job's checkpoint and the R worker reads it with the bin's scale factors and
+low-resolution image. Lower the detection and QC thresholds for small bins,
+which hold far fewer genes than a cell.
+
+Xenium, arbitrary spatial layouts, and multi-sample spatial integration are not
+yet supported.
 
 The approved multi-condition preparation workflow accepts 2-48 separately
 uploaded, validated 10x HDF5 datasets from one project. Each dataset is bound to

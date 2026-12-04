@@ -208,7 +208,9 @@ function createDatasetStore({
     return getDatasetRow(datasetId, projectId);
   }
 
-  async function setDatasetValidationResult(projectId, datasetId, validationStatus, validationErrors = null) {
+  // `spatial` (Visium HD layout and bin sizes) is recorded by the server's own
+  // inspection under metadata.spatial, replacing any earlier value.
+  async function setDatasetValidationResult(projectId, datasetId, validationStatus, validationErrors = null, spatial = undefined) {
     if (!['valid', 'invalid'].includes(validationStatus)) {
       throw codedError('INVALID_VALIDATION_STATUS', 'Dataset validation must finish as valid or invalid.');
     }
@@ -217,10 +219,14 @@ function createDatasetStore({
     if (existing.uploadStatus !== 'uploaded' || !existing.internalStorageKey) {
       throw codedError('INVALID_STATUS_COMBO', 'Only a stored dataset can receive a validation result.');
     }
+    const metadata = { ...(existing.metadata || {}) };
+    delete metadata.spatial;
+    if (spatial) metadata.spatial = { layout: String(spatial.layout), binSizesUm: (spatial.binSizesUm || []).map(Number).filter(Number.isInteger) };
     await query(
       `UPDATE datasets
           SET validation_status = $1,
               validation_errors = $2,
+              metadata = $5,
               updated_at = now()
         WHERE id = $3 AND project_id = $4`,
       [
@@ -228,6 +234,7 @@ function createDatasetStore({
         normalizeValidationErrors(validationErrors),
         String(datasetId),
         String(projectId),
+        JSON.stringify(metadata),
       ]
     );
     return getDatasetRow(datasetId, projectId);

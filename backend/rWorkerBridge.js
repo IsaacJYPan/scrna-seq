@@ -673,6 +673,15 @@ async function runRBridgeOperation(args = {}) {
       dataset_file_type: datasetFileType,
       storage_key: checkpointStorageKey,
     };
+    const hd = spatial.visiumHd;
+    if (hd) {
+      if (!Number.isInteger(hd.binSizeUm) || typeof hd.binDir !== 'string' || !/^[A-Za-z0-9_./-]{1,200}$/.test(hd.binDir)
+          || hd.binDir.split('/').some((part) => !part || part === '.' || part === '..')
+          || typeof hd.positionsStorageKey !== 'string' || hd.positionsStorageKey === '') {
+        throw codedError('R_SPATIAL_PIPELINE_PARAMS_REQUIRED', 'Visium HD inputs are invalid.');
+      }
+      request.body.visium_hd = { bin_size_um: hd.binSizeUm, bin_dir: hd.binDir, positions_storage_key: hd.positionsStorageKey };
+    }
   }
 
   // Every real output/live-state worker operation carries one deterministic,

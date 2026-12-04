@@ -116,7 +116,7 @@ async function inspectZipInventory(handle, sizeBytes) {
     const name = safeZipEntryName(central.subarray(cursor + 46, cursor + 46 + nameLength), flags);
     if (seen.has(name)) throw validationError('The ZIP archive contains duplicate entries.');
     seen.add(name);
-    entries.push({ name, uncompressedSize, localHeaderOffset, directory: name.endsWith('/') });
+    entries.push({ name, method, compressedSize, uncompressedSize, localHeaderOffset, directory: name.endsWith('/') });
     cursor = next;
   }
   if (cursor !== central.length) throw validationError('The ZIP archive inventory is invalid.');
@@ -130,9 +130,68 @@ async function inspectZipInventory(handle, sizeBytes) {
   return entries;
 }
 
+// Visium HD: Space Ranger writes one folder per bin size under
+// binned_outputs/square_<NNN>um/, each with its own matrix, scale factors,
+// images and a Parquet table of bin positions. Bins smaller than 8 um are
+// too large to analyse here.
+const VISIUM_HD_BIN = /^(?:(.*)\/)?square_(\d{3})um\/filtered_feature_bc_matrix\.h5$/;
+const VISIUM_HD_MIN_BIN_UM = 8;
+const MAX_HD_POSITIONS_BYTES = 256 * 1024 ** 2;
+
+function visiumHdBins(files) {
+  const byName = new Map(files.map((entry) => [entry.name, entry]));
+  const bins = [];
+  for (const entry of files) {
+    const match = VISIUM_HD_BIN.exec(entry.name);
+    if (!match) continue;
+    const dir = entry.name.slice(0, -'filtered_feature_bc_matrix.h5'.length);
+    const positions = byName.get(`${dir}spatial/tissue_positions.parquet`);
+    const scalefactors = byName.get(`${dir}spatial/scalefactors_json.json`);
+    const image = byName.get(`${dir}spatial/tissue_lowres_image.png`);
+    bins.push({ binSizeUm: Number(match[2]), dir, matrix: entry, positions, scalefactors, image,
+      complete: Boolean(positions && scalefactors && image) });
+  }
+  return bins.sort((a, b) => a.binSizeUm - b.binSizeUm);
+}
+
+function validateVisiumHdBins(bins) {
+  const usable = bins.filter((bin) => bin.binSizeUm >= VISIUM_HD_MIN_BIN_UM);
+  if (usable.length === 0) {
+    return { valid: false, errors: [`Include a binned output of ${VISIUM_HD_MIN_BIN_UM} um or larger (binned_outputs/square_008um or square_016um).`] };
+  }
+  if (usable.some((bin) => !bin.complete)) {
+    return { valid: false, errors: ['Each Visium HD bin folder needs spatial/tissue_positions.parquet, scalefactors_json.json and tissue_lowres_image.png.'] };
+  }
+  for (const bin of usable) {
+    const parts = [bin.matrix, bin.positions, bin.scalefactors, bin.image];
+    if (parts.some((entry) => entry.uncompressedSize < 1)) return { valid: false, errors: ['One or more required Visium HD files are empty.'] };
+    if (bin.positions.uncompressedSize > MAX_HD_POSITIONS_BYTES
+        || parts.reduce((total, entry) => total + entry.uncompressedSize, 0) > MAX_SELECTED_UNCOMPRESSED_BYTES) {
+      return { valid: false, errors: [`The ${bin.binSizeUm} um bin exceeds the supported size.`] };
+    }
+  }
+  return { valid: true, errors: null, layout: 'visium_hd', binSizesUm: usable.map((bin) => bin.binSizeUm) };
+}
+
+// Reads one stored or deflated entry found by inspectZipInventory.
+async function readZipEntry(handle, entry, maxBytes) {
+  if (entry.uncompressedSize > maxBytes) throw validationError('The ZIP entry is too large.');
+  const header = await readExact(handle, 30, entry.localHeaderOffset);
+  if (header.readUInt32LE(0) !== ZIP_LOCAL_SIGNATURE) throw validationError('The ZIP archive contains an invalid file entry.');
+  const dataStart = entry.localHeaderOffset + 30 + header.readUInt16LE(26) + header.readUInt16LE(28);
+  const compressed = await readExact(handle, entry.compressedSize, dataStart);
+  const data = entry.method === 0
+    ? compressed
+    : require('node:zlib').inflateRawSync(compressed, { maxOutputLength: entry.uncompressedSize });
+  if (data.length !== entry.uncompressedSize) throw validationError('The ZIP entry is corrupt.');
+  return data;
+}
+
 async function validateClassicVisiumZip(handle, sizeBytes) {
   const entries = await inspectZipInventory(handle, sizeBytes);
   const files = entries.filter((entry) => !entry.directory);
+  const hdBins = visiumHdBins(files);
+  if (hdBins.length > 0) return validateVisiumHdBins(hdBins);
   const matrixEntries = files.filter((entry) => entry.name.split('/').at(-1) === 'filtered_feature_bc_matrix.h5');
   if (matrixEntries.length !== 1) {
     return { valid: false, errors: ['Include exactly one filtered_feature_bc_matrix.h5 file.'] };
@@ -161,7 +220,7 @@ async function validateClassicVisiumZip(handle, sizeBytes) {
   if (!Number.isSafeInteger(uncompressedBytes) || uncompressedBytes > MAX_SELECTED_UNCOMPRESSED_BYTES) {
     return { valid: false, errors: ['The required Visium files exceed the supported uncompressed size.'] };
   }
-  return { valid: true, errors: null };
+  return { valid: true, errors: null, layout: 'visium' };
 }
 
 async function validateStoredDataset(provider, dataset) {
@@ -175,6 +234,7 @@ async function validateStoredDataset(provider, dataset) {
     return {
       validationStatus: result.valid ? 'valid' : 'invalid',
       validationErrors: result.errors,
+      spatial: result.layout === 'visium_hd' ? { layout: 'visium_hd', binSizesUm: result.binSizesUm } : null,
     };
   } catch (error) {
     if (error?.code !== 'DATASET_VALIDATION_FAILED') throw error;
@@ -186,6 +246,10 @@ async function validateStoredDataset(provider, dataset) {
 
 module.exports = {
   VISIUM_REQUIRED_FILES,
+  VISIUM_HD_MIN_BIN_UM,
+  MAX_HD_POSITIONS_BYTES,
+  visiumHdBins,
+  readZipEntry,
   inspectZipInventory,
   validateClassicVisiumZip,
   validateStoredDataset,
