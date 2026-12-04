@@ -337,6 +337,19 @@ export function SeuratPipelinePanel({
   const ensureDatasetInputObject = async () => {
     if (inputObject?.id) return inputObject;
     const api = window.electronAPI || {};
+    // The workspace list may not be loaded yet; reuse the raw input the
+    // project already has rather than saving a second copy of it.
+    if (api.listProjectAnalysisObjects) {
+      try {
+        const saved = (await api.listProjectAnalysisObjects(activeProjectId)).map(mapBackendAnalysisObject);
+        const existing = saved.find(object => isRawInput(object) && (multiSampleMode
+          ? sameSampleSet(object)
+          : object.datasetId === selectedDatasetId && !isSampleSet(object)));
+        if (existing) return upsertWorkspaceObject(existing) || existing;
+      } catch {
+        // Fall through and create the input; a duplicate is harmless.
+      }
+    }
     if (!api.createProjectAnalysisObject) {
       throw new Error('Preparing the input file is temporarily unavailable.');
     }

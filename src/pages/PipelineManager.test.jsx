@@ -515,6 +515,33 @@ describe('PipelineManager', () => {
     });
   });
 
+  it('reuses the raw input the project already saved instead of creating another', async () => {
+    window.electronAPI.listDatasets = vi.fn(async () => [{
+      id: 'ds_spatial123', fileType: 'visium_zip', originalFilename: 'sample_outs.zip',
+      uploadStatus: 'uploaded', validationStatus: 'valid',
+    }]);
+    window.electronAPI.listProjectAnalysisObjects = vi.fn(async () => [{
+      id: 'ao_saved_input', projectId: 'proj_1', datasetId: 'ds_spatial123', objectType: 'matrix',
+      displayName: 'sample_outs raw input', metadata: { source: 'dataset', scientific_output: false },
+    }]);
+    window.electronAPI.createProjectAnalysisObject = vi.fn();
+    window.electronAPI.createSpatialSeuratPipelineJob = vi.fn(async () => ({
+      id: 'job_spatial456', status: 'queued', jobType: 'spatial.seurat.v1',
+      datasetId: 'ds_spatial123', analysisObjectId: 'ao_saved_input',
+    }));
+
+    renderPipelineManager({ currentWs: { ...currentWs, objects: [], selectedObjectIds: [] }, datasetInfo: null });
+    fireEvent.click(await screen.findByRole('button', { name: /Spatial transcriptomics/i }));
+    const run = await screen.findByRole('button', { name: /Run spatial Seurat preprocessing/i });
+    await waitFor(() => expect(run).toBeEnabled());
+    fireEvent.click(run);
+    await waitFor(() => {
+      expect(window.electronAPI.createSpatialSeuratPipelineJob).toHaveBeenCalledWith(
+        'proj_1', expect.objectContaining({ analysisObjectId: 'ao_saved_input' }));
+    });
+    expect(window.electronAPI.createProjectAnalysisObject).not.toHaveBeenCalled();
+  });
+
   it('uploads a supported 10x HDF5 dataset, launches seurat.pipeline.v1, and reaches durable DEG handoff', async () => {
     window.electronAPI.uploadDataset = vi.fn(async () => ({
       id: 'ds_abc123',

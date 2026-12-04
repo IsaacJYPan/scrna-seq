@@ -105,6 +105,9 @@ export function mapBackendAnalysisObject(object, liveResult = {}) {
   return {
     id: object.id,
     projectId: object.projectId,
+    // The uploaded file this object was made from, if any; lets a pipeline
+    // reuse its raw input object instead of saving another.
+    datasetId: object.datasetId || metadata.datasetId || null,
     // This is public project metadata used only to explain whether the current
     // member can reattach a private live-R object. Authorization remains
     // enforced by the server and worker.
