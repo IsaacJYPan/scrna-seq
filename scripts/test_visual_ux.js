@@ -1539,6 +1539,10 @@ async function main() {
         }
       } else {
         const btn = page.locator(`aside button[data-destination="${tab.id}"]`).first();
+        // Sidebar groups start collapsed; open them so every destination is clickable.
+        for (const group of await page.locator('aside button[aria-expanded="false"][aria-controls^="navigation-group-"]').all()) {
+          await group.click().catch(() => {});
+        }
         if (await btn.count() === 0) {
           warn(`${tab.label}: sidebar button not found`);
           continue;

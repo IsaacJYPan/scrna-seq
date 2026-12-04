@@ -85,6 +85,7 @@ async function fixture(context) {
 async function navigate(page, destination) {
   const expand = page.getByRole('button', { name: 'Expand sidebar', exact: true });
   if (await expand.isVisible()) await expand.click();
+  for (const group of await page.locator('aside button[aria-expanded="false"][aria-controls^="navigation-group-"]').all()) await group.click().catch(() => {});
   await page.locator(`aside button[data-destination="${destination}"]`).click();
   await pause(600);
   if (await page.locator('.js-plotly-plot:visible').count()) await page.waitForFunction(() =>

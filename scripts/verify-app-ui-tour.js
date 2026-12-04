@@ -159,6 +159,7 @@ async function fixture(context, theme) {
 async function navigate(page, destination) {
   const expand = page.getByRole('button', { name: 'Expand sidebar', exact: true });
   if (await expand.isVisible()) await expand.click();
+  for (const group of await page.locator('aside button[aria-expanded="false"][aria-controls^="navigation-group-"]').all()) await group.click().catch(() => {});
   const button = destination === 'account' ? page.getByRole('button', { name: 'Account security', exact: true }).last()
     : page.locator(`aside button[data-destination="${destination}"]`).first();
   assert.equal(await button.count(), 1, 'Missing destination ' + destination);
@@ -497,6 +498,7 @@ async function walkthrough(browser) {
     } finally {await body.dispose();}
   };
   const visit=async destination=>{
+    for (const group of await page.locator('aside button[aria-expanded="false"][aria-controls^="navigation-group-"]').all()) await group.click().catch(() => {});
     const locator=destination==='account'?page.getByRole('button',{name:'Account security',exact:true}).last()
       :page.locator(`aside button[data-destination="${destination}"]`).first();
     const title=destination==='account'?'Account security':await locator.locator('span').first().innerText();
