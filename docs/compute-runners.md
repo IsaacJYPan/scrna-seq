@@ -154,6 +154,25 @@ policy `runner-sandbox-policy.v1` and the runner's attested runtime digest.
 This is process isolation on the user's own computer, not the container
 sandbox the server uses.
 
+## Adding large files from your computer
+
+Instead of uploading a large file through the browser, share a folder with
+Cairn and add files from it directly:
+
+```bash
+node runner/cairn-runner.cjs allow-folder ~/sequencing-data
+node runner/cairn-runner.cjs folders          # list shared folders
+node runner/cairn-runner.cjs forget-folder sequencing-data
+```
+
+While the runner is running, the dataset area of the Pipelines page shows
+**From your computer**, which lists `.h5`, `.h5ad`, `.h5seurat`, `.rds` and
+`.zip` files in shared folders (up to four levels deep, 1,000 files; hidden
+files and symbolic links are skipped). Choosing one copies it inside the
+runner's own storage, never through the app server, and records which computer
+holds it. Your home folder, a drive root and the runner's own folder cannot be
+shared, and a file that changes while it is copied is refused.
+
 ## Security model
 
 - Pairing uses a device code: the runner never sees the user's password, and the
@@ -195,8 +214,10 @@ seconds rather than waiting out open connections.
   offered on runners yet; they still require server-side R.
 - Downloading R-written checkpoints from the app while they live on a runner is
   not supported yet.
-- Large uploads still pass through the app server's storage before they reach
-  the runner. Direct runner-side import is planned.
+- Datasets added "From your computer" stay on that computer. Jobs that read
+  them must run there: they are refused when another computer is the default,
+  when the job targets server R or Slurm, or when the computer was disconnected.
+  Visium folders cannot be added this way yet.
 - Legacy server-folder ("vault") inputs are not copied to runners.
 - Saved versions (checkpoints) stay on the computer that wrote them unless they
   are copied to the server. A job that reads one is refused, with a message

@@ -274,6 +274,99 @@ function createRunnerIntegration({ db, localProvider, computeMode, deriveRStateK
     throw Object.assign(error, { code: 'DATA_ON_OTHER_COMPUTER', status: 409, canCopyToServer: holder.ownerUserId === Number(userId) && !holder.revoked });
   }
 
+  // Input files imported from a folder on the person's default computer. The
+  // runner lists only folders its owner shared there (allow-folder) and copies
+  // the chosen file into its own storage; the bytes never pass through here.
+  async function onlineDefaultRunner(userId) {
+    const runner = enabled ? await store.getDefaultRunnerForUser(userId) : null;
+    if (!runner) {
+      throw Object.assign(new Error('Connect a computer on the Compute page to add files from it.'), { code: 'RUNNER_REQUIRED', status: 409 });
+    }
+    if (!runner.online) {
+      throw Object.assign(new Error('Your computer is offline. Start the runner there and try again.'), { code: 'RUNNER_OFFLINE', status: 503 });
+    }
+    return runner;
+  }
+
+  const IMPORT_TASK_CODES = new Set(['IMPORT_NOT_FOUND', 'IMPORT_FOLDER_CHANGED', 'IMPORT_TOO_LARGE', 'IMPORT_SOURCE_CHANGED']);
+  const importError = (error) => (IMPORT_TASK_CODES.has(error && error.code)
+    ? Object.assign(new Error(error.message), { code: error.code, status: error.code === 'IMPORT_TOO_LARGE' ? 413 : 409 })
+    : Object.assign(new Error('Your computer did not answer. Check that the runner is running, then try again.'), { code: 'RUNNER_TASK_FAILED', status: 502 }));
+
+  async function listComputerFiles(userId, { extensions } = {}) {
+    const runner = await onlineDefaultRunner(userId);
+    let value;
+    try {
+      value = await runTask(store, runner.id, 'imports.list', Array.isArray(extensions) ? { extensions } : {}, 60000);
+    } catch (error) { throw importError(error); }
+    const name = await store.getRunnerName(runner.id).catch(() => null);
+    const folders = Array.isArray(value && value.folders) ? value.folders.slice(0, 100)
+      .filter((f) => Number.isInteger(f.id) && typeof f.name === 'string')
+      .map((f) => ({ id: f.id, name: f.name.slice(0, 200) })) : [];
+    const files = Array.isArray(value && value.files) ? value.files.slice(0, 1000)
+      .filter((f) => Number.isInteger(f.folderId) && typeof f.relativePath === 'string' && f.relativePath.length <= 1024)
+      .map((f) => ({
+        folderId: f.folderId,
+        folderName: folders.find((folder) => folder.id === f.folderId)?.name || '',
+        relativePath: f.relativePath,
+        name: String(f.name || '').slice(0, 255),
+        sizeBytes: Number(f.sizeBytes) || 0,
+        modifiedAt: typeof f.modifiedAt === 'string' ? f.modifiedAt.slice(0, 40) : null,
+      })) : [];
+    return { computer: { id: runner.id, name }, folders, files, truncated: Boolean(value && value.truncated) };
+  }
+
+  async function importFromComputer(userId, { folderId, folderName, relativePath, key, maxBytes }) {
+    const runner = await onlineDefaultRunner(userId);
+    let value;
+    try {
+      value = await runTask(store, runner.id, 'imports.copy', { folderId, folderName, relativePath, key, maxBytes }, CHECKPOINT_TRANSFER_TIMEOUT_MS);
+    } catch (error) { throw importError(error); }
+    if (!value || value.key !== key || !Number.isSafeInteger(value.sizeBytes) || value.sizeBytes <= 0 || value.sizeBytes > maxBytes
+        || !/^[a-f0-9]{64}$/.test(String(value.checksumSha256 || ''))) {
+      throw Object.assign(new Error('Your computer reported an incomplete copy. Try again.'), { code: 'RUNNER_TASK_FAILED', status: 502 });
+    }
+    return { internalStorageKey: key, sha256: value.checksumSha256, fileSizeBytes: value.sizeBytes, storedOnRunnerId: runner.id };
+  }
+
+  // Input files imported on a computer stay there, so a job that reads one
+  // must run on that computer, like a job reading a saved version.
+  async function checkDatasetPlacement(userId, projectId, datasetIds, { executionTarget } = {}) {
+    const ids = [...new Set((datasetIds || []).filter((id) => typeof id === 'string' && id))].slice(0, 200);
+    if (!enabled || !ids.length) return;
+    const { rows } = await db.query(
+      `SELECT d.stored_on_runner_id, r.name, r.revoked_at, r.owner_user_id
+         FROM datasets d JOIN compute_runners r ON r.id = d.stored_on_runner_id
+        WHERE d.project_id = $1 AND d.id = ANY($2::text[])`,
+      [String(projectId), ids]
+    );
+    if (!rows.length) return;
+    const holders = [...new Map(rows.map((row) => [row.stored_on_runner_id, row])).values()];
+    const label = (row) => (row.name ? `"${row.name}"` : 'another computer');
+    if (holders.length > 1) {
+      throw Object.assign(new Error(`These input files are kept on different computers (${holders.map(label).join(', ')}). Add them all from one computer.`),
+        { code: 'DATA_ON_OTHER_COMPUTER', status: 409 });
+    }
+    const holder = holders[0];
+    if (Number(holder.owner_user_id) !== Number(userId)) {
+      throw Object.assign(new Error("This input file is kept on another member's computer. Ask them to run this analysis, or add the file again yourself."),
+        { code: 'DATA_ON_OTHER_COMPUTER', status: 409 });
+    }
+    if (holder.revoked_at) {
+      throw Object.assign(new Error(`This input file is kept on ${label(holder)}, which is no longer connected. Add the file again.`),
+        { code: 'DATA_ON_OTHER_COMPUTER', status: 409 });
+    }
+    if (executionTarget && executionTarget !== 'local') {
+      throw Object.assign(new Error(`This input file is kept on ${label(holder)}, so it can only be analyzed there.`),
+        { code: 'DATA_ON_OTHER_COMPUTER', status: 409 });
+    }
+    const runner = await store.getDefaultRunnerForUser(userId);
+    if (!runner || runner.id !== holder.stored_on_runner_id) {
+      throw Object.assign(new Error(`This input file is kept on ${label(holder)}. Choose ${label(holder)} for new analyses on the Compute page.`),
+        { code: 'DATA_ON_OTHER_COMPUTER', status: 409 });
+    }
+  }
+
   // How the "local" compute target reads for a user whose runs go to a runner.
   async function describeLocalTarget(userId) {
     if (!enabled) return {};
@@ -299,8 +392,10 @@ function createRunnerIntegration({ db, localProvider, computeMode, deriveRStateK
     attestRuntimeForUser,
     describeLocalTarget,
     checkObjectPlacement,
+    checkDatasetPlacement,
     describeCheckpointPlacement,
     startCheckpointTransfer,
+    computerImports: enabled ? { list: listComputerFiles, importFile: importFromComputer } : null,
     awaitCheckpointTransfers: () => Promise.all([...transfers.values()].map((t) => t.promise)),
     computeMode,
     apiRouter: runnerApiRoutes({ store, localProvider }),

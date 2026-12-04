@@ -9,7 +9,7 @@ const { validateStoredDataset } = require('./datasetValidation');
 const { cleanupUploadedFiles } = require('./uploadCleanup');
 
 // Mounted at /api/projects/:projectId after authentication and JSON parsing.
-function projectDatasetRoutes({ db, config, durableStorage, serverDataImports, uploadDir }) {
+function projectDatasetRoutes({ db, config, durableStorage, serverDataImports, uploadDir, computerImports = null }) {
   const router = express.Router({ mergeParams: true });
   const UPLOAD_DIR = uploadDir;
 
@@ -246,6 +246,67 @@ function projectDatasetRoutes({ db, config, durableStorage, serverDataImports, u
       return res.status(500).json({ error: 'Dataset file storage failed.' });
     } finally {
       await opened.close();
+    }
+  });
+
+  // Input files in folders the person shared from their connected computer
+  // (the runner's allow-folder). Imported files stay on that computer; jobs
+  // that read them run there.
+  const sendComputerImportError = (res, error) => {
+    const status = Number.isInteger(error?.status) ? error.status : 500;
+    if (status >= 500 && status !== 502 && status !== 503) console.error('[Datasets] Computer import failed:', error);
+    return res.status(status).json({
+      error: status < 500 || status === 502 || status === 503 ? error.message : 'Adding the file failed.',
+      ...(error?.code ? { code: error.code } : {}),
+    });
+  };
+
+  router.get('/computer-files', async (req, res) => {
+    res.setHeader('Cache-Control', 'no-store');
+    if (!computerImports) return res.status(409).json({ error: 'This server runs analyses itself; upload the file instead.', code: 'RUNNER_REQUIRED' });
+    try {
+      await db.requireProjectRole(req.user.id, req.params.projectId, ['owner', 'admin', 'analyst']);
+      const extensions = typeof req.query.extensions === 'string'
+        ? req.query.extensions.split(',').map((ext) => ext.trim().toLowerCase()).filter((ext) => /^\.[a-z0-9]{1,8}$/.test(ext)).slice(0, 8)
+        : undefined;
+      return res.json(await computerImports.list(req.user.id, { extensions }));
+    } catch (error) {
+      if (error?.status) return sendComputerImportError(res, error);
+      return sendDatasetError(res, error);
+    }
+  });
+
+  router.post('/datasets/from-computer', requireDatasetWriterBeforeUpload, async (req, res) => {
+    if (!computerImports) return res.status(409).json({ error: 'This server runs analyses itself; upload the file instead.', code: 'RUNNER_REQUIRED' });
+    const body = req.body && typeof req.body === 'object' ? req.body : {};
+    const meta = coerceDatasetJsonField(body.metadata);
+    if (!meta.ok) return res.status(400).json({ error: 'metadata must be valid JSON.' });
+    const folderId = body.folderId;
+    const folderName = typeof body.folderName === 'string' ? body.folderName : '';
+    const relativePath = typeof body.relativePath === 'string' ? body.relativePath : '';
+    if (!Number.isInteger(folderId) || folderId < 0 || folderId > 99 || !folderName || folderName.length > 200
+        || !relativePath || relativePath.length > 1024) {
+      return res.status(400).json({ error: 'Choose a file from a shared folder.' });
+    }
+    // A Visium bundle is checked on the server before use, which needs its bytes.
+    if (body.fileType === 'visium_zip') {
+      return res.status(400).json({ error: 'Upload Visium bundles or add them from a server folder; they are checked on the server before use.' });
+    }
+    let dataset;
+    try {
+      const name = path.posix.basename(relativePath);
+      dataset = await db.createDatasetForProject(req.user.id, req.params.projectId, { fileType: body.fileType, originalFilename: name, metadata: meta.value });
+      const stored = await computerImports.importFile(req.user.id, {
+        folderId, folderName, relativePath,
+        key: datasetStorageKey(name, req.params.projectId, dataset.id),
+        maxBytes: config.maxUploadBytes(),
+      });
+      dataset = await db.markDatasetUploaded(req.params.projectId, dataset.id, stored);
+      return res.status(201).json(db.toPublicDataset(dataset));
+    } catch (error) {
+      if (dataset) await db.markDatasetUploadFailed(req.params.projectId, dataset.id).catch(() => {});
+      if (error?.status) return sendComputerImportError(res, error);
+      return sendDatasetError(res, error);
     }
   });
 

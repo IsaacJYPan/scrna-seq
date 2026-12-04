@@ -1,8 +1,10 @@
 import SeuratPipelineSettings from './SeuratPipelineSettings';
 import { applySampleSheet, sampleSheetTemplate } from '../sampleSheet';
 import React, { useState } from 'react';
-import { FileUp, Zap, Loader2, RefreshCw, Archive, FolderOpen } from 'lucide-react';
+import { FileUp, Zap, Loader2, RefreshCw, Archive, FolderOpen, Laptop } from 'lucide-react';
 import ServerDataFilePicker from './ServerDataFilePicker';
+import ComputerFilePicker from './ComputerFilePicker';
+import useComputeRunner from '../runtime/useComputeRunner';
 import InfoTip from './InfoTip';
 import { mapBackendAnalysisObject } from '../backendWorkspaceModel';
 import { publicErrorMessage } from '../publicError';
@@ -135,6 +137,10 @@ export function SeuratPipelinePanel({
   const [datasetStatus, setDatasetStatus] = useState({ loading: false, uploading: false, error: null });
   const [serverPickerOpen, setServerPickerOpen] = useState(false);
   const [serverChoice, setServerChoice] = useState(null);
+  const [computerPickerOpen, setComputerPickerOpen] = useState(false);
+  const [computerChoice, setComputerChoice] = useState(null);
+  // Files can be added from a connected computer, where they stay.
+  const compute = useComputeRunner(activeProjectId);
   const [job, setJob] = useState(null);
   const [loadJob, setLoadJob] = useState(null);
   const openedLoadJobIds = React.useRef(new Set());
@@ -163,6 +169,7 @@ export function SeuratPipelinePanel({
   const [params, setParams] = useState(() => ({ ...DEFAULT_SEURAT_PIPELINE_PARAMS }));
 
   const spatialMode = workflowMode === 'spatial';
+  const computerAvailable = Boolean(compute?.runner) && !spatialMode;
   const multiSampleMode = workflowMode === 'multisample';
   const workflow = spatialMode ? {
     datasetFileType: 'visium_zip',
@@ -474,6 +481,35 @@ export function SeuratPipelinePanel({
     }
   };
 
+  // Adds an input file from a folder shared on the person's connected
+  // computer. The file is copied there into the app's storage and stays on
+  // that computer; analyses of it run there.
+  const addFromComputer = async () => {
+    const api = window.electronAPI || {};
+    if (!computerChoice || !api.addDatasetFromComputer) return;
+    setDatasetStatus({ loading: false, uploading: true, error: null });
+    try {
+      const created = await api.addDatasetFromComputer(activeProjectId, {
+        folderId: computerChoice.folderId, folderName: computerChoice.folderName, relativePath: computerChoice.relativePath,
+      }, { supportedWorkflow: workflow.jobType, supportedFormat: workflow.formatLabel }, workflow.datasetFileType);
+      setDatasets(prev => [created, ...prev.filter(dataset => dataset.id !== created.id)]);
+      if (multiSampleMode) {
+        setMultiSampleRows(prev => prev.some(row => row.datasetId === created.id) ? prev : [...prev, {
+          datasetId: created.id, sampleName: defaultSampleName(created), conditionName: '', donorCode: '', batch: '',
+        }]);
+        setSelectedDatasetId(prev => prev || created.id);
+      } else {
+        setSelectedDatasetId(created.id);
+      }
+      setComputerChoice(null);
+      setComputerPickerOpen(false);
+    } catch (error) {
+      setDatasetStatus(prev => ({ ...prev, error: parseErrorMessage(error) }));
+    } finally {
+      setDatasetStatus(prev => ({ ...prev, uploading: false }));
+    }
+  };
+
   // preview: stop after QC without filtering, so the thresholds can be chosen
   // from this dataset's distributions before the full run.
   const launchPipeline = async ({ preview = false } = {}) => {
@@ -716,6 +752,7 @@ export function SeuratPipelinePanel({
                     {canWriteProject ? 'Uploads are turned off on this server.' : 'Read-only project; uploads are disabled for your role.'}
                   </p>}
                 </div>
+                <div className="flex flex-wrap items-center gap-2">
                 {datasetUploadsEnabled && canWriteProject ? <label className="btn btn-primary inline-flex cursor-pointer items-center gap-2 text-sm">
                   <FileUp size={16} />
                   {datasetStatus.uploading
@@ -735,11 +772,33 @@ export function SeuratPipelinePanel({
                 </label> : null}
                 {datasetUploadsEnabled && canWriteProject && (
                   <button type="button" className="btn btn-secondary inline-flex items-center gap-2 text-sm" aria-expanded={serverPickerOpen}
-                    onClick={() => { setServerPickerOpen(open => !open); setServerChoice(null); }}>
+                    onClick={() => { setServerPickerOpen(open => !open); setServerChoice(null); setComputerPickerOpen(false); }}>
                     <FolderOpen size={16} /> From a server folder
                   </button>
                 )}
+                {datasetUploadsEnabled && canWriteProject && computerAvailable && (
+                  <button type="button" className="btn btn-secondary inline-flex items-center gap-2 text-sm" aria-expanded={computerPickerOpen}
+                    onClick={() => { setComputerPickerOpen(open => !open); setComputerChoice(null); setServerPickerOpen(false); }}>
+                    <Laptop size={16} /> From your computer
+                  </button>
+                )}
+                </div>
               </div>
+              {computerPickerOpen && (
+                <div className="mb-3 space-y-3 rounded border border-border bg-background p-3">
+                  <p className="text-xs text-textMuted">
+                    Files in folders you shared from {compute?.runner?.name ? `"${compute.runner.name}"` : 'your computer'}. The file is not uploaded: it stays on that computer, and analyses of it run there.
+                  </p>
+                  <ComputerFilePicker projectId={activeProjectId} extensions={['.h5']} selected={computerChoice}
+                    onSelect={setComputerChoice} disabled={datasetStatus.uploading} />
+                  <div className="flex flex-wrap items-center gap-2">
+                    <button type="button" className="btn btn-primary text-sm" disabled={!computerChoice || datasetStatus.uploading} onClick={() => void addFromComputer()}>
+                      {datasetStatus.uploading ? 'Adding…' : computerChoice ? `Add ${computerChoice.name}` : 'Choose a file'}
+                    </button>
+                    <button type="button" className="btn btn-secondary text-sm" onClick={() => { setComputerPickerOpen(false); setComputerChoice(null); }}>Cancel</button>
+                  </div>
+                </div>
+              )}
               {serverPickerOpen && (
                 <div className="mb-3 space-y-3 rounded border border-border bg-background p-3">
                   <p className="text-xs text-textMuted">Folders on this server that an administrator shared with you for this project. The file is copied into the project like an upload.</p>
@@ -815,6 +874,7 @@ export function SeuratPipelinePanel({
                             <span className="block truncate font-bold text-text">{dataset.originalFilename || dataset.name || 'Uploaded file'}</span>
                             <span className="mt-1 block text-xs text-textMuted">
                               {workflow.shortFormatLabel} · {datasetResearchStatus(dataset)}
+                              {dataset.storedOnRunnerId && ` · On ${dataset.storedOnRunnerId === compute?.runner?.id && compute.runner.name ? `"${compute.runner.name}"` : 'another computer'}`}
                             </span>
                             {dataset.validationStatus === 'invalid' && (
                               <span className="mt-2 block text-xs text-danger">

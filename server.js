@@ -706,7 +706,7 @@ app.post('/api/upload-directory', requireAuth, requireLegacyVaultUploadsEnabled,
 // ── Datasets API (project-scoped) ───────────────────────────────────────
 // Project dataset records, uploads and server-folder imports (backend/projectDatasetRoutes.js).
 const { router: projectDatasetRouter, requireDatasetWriterBeforeUpload } = require('./backend/projectDatasetRoutes')
-  .projectDatasetRoutes({ db, config, durableStorage, serverDataImports, uploadDir: UPLOAD_DIR });
+  .projectDatasetRoutes({ db, config, durableStorage, serverDataImports, uploadDir: UPLOAD_DIR, computerImports: runnerIntegration.computerImports });
 app.use('/api/projects/:projectId', projectDatasetRouter);
 
 // ── Project-scoped Analysis Objects & Jobs API ──────────────────────────
@@ -741,7 +741,7 @@ app.use('/api/projects/:projectId', require('./backend/experimentalDesignRoutes'
 app.use('/api/projects/:projectId', require('./backend/analysisBranchRoutes').analysisBranchRoutes());
 
 // Project-scoped job submission, status, logs, retry and cancel (backend/projectJobRoutes.js).
-app.use('/api/projects/:projectId', require('./backend/projectJobRoutes').projectJobRoutes({ db, guidedDemoMode, checkObjectPlacement: runnerIntegration.checkObjectPlacement }));
+app.use('/api/projects/:projectId', require('./backend/projectJobRoutes').projectJobRoutes({ db, guidedDemoMode, checkObjectPlacement: runnerIntegration.checkObjectPlacement, checkDatasetPlacement: runnerIntegration.checkDatasetPlacement }));
 
 // ── Project-scoped provenance metadata (backend/projectProvenanceRoutes.js)
 app.use('/api/projects/:projectId/provenance', require('./backend/projectProvenanceRoutes').projectProvenanceRoutes({ db }));

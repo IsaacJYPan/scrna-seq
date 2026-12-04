@@ -227,6 +227,128 @@ async function syncFromServer(config, files) {
   }
 }
 
+// ── Imports from folders on this computer ─────────────────────────────────
+// The owner lists folders the app may import input files from (allow-folder).
+// The server can only list files in those folders and copy one of them into
+// this runner's storage; nothing outside them is reachable.
+const IMPORT_EXTENSIONS = ['.h5', '.zip', '.h5ad', '.h5seurat', '.rds'];
+const IMPORT_LIST_LIMIT = 1000;
+const IMPORT_LIST_DEPTH = 4;
+
+function importFolders() {
+  const config = readConfig();
+  return Array.isArray(config && config.importFolders) ? config.importFolders.filter((value) => typeof value === 'string') : [];
+}
+
+function listImportFiles(payload = {}) {
+  const wanted = Array.isArray(payload.extensions)
+    ? IMPORT_EXTENSIONS.filter((ext) => payload.extensions.includes(ext)) : IMPORT_EXTENSIONS;
+  const folders = importFolders();
+  const files = [];
+  folders.forEach((folder, folderId) => {
+    const walk = (dir, prefix, depth) => {
+      let entries;
+      try { entries = fs.readdirSync(dir, { withFileTypes: true }); } catch { return; }
+      entries.sort((a, b) => a.name.localeCompare(b.name));
+      for (const entry of entries) {
+        if (files.length >= IMPORT_LIST_LIMIT) return;
+        if (entry.name.startsWith('.') || entry.isSymbolicLink()) continue;
+        const relativePath = prefix ? `${prefix}/${entry.name}` : entry.name;
+        const full = path.join(dir, entry.name);
+        if (entry.isDirectory()) {
+          if (depth < IMPORT_LIST_DEPTH) walk(full, relativePath, depth + 1);
+        } else if (entry.isFile() && wanted.includes(path.extname(entry.name).toLowerCase())) {
+          let stat;
+          try { stat = fs.statSync(full); } catch { continue; }
+          files.push({ folderId, relativePath, name: entry.name, sizeBytes: stat.size, modifiedAt: stat.mtime.toISOString() });
+        }
+      }
+    };
+    walk(folder, '', 1);
+  });
+  return { folders: folders.map((folder, id) => ({ id, name: path.basename(folder) })), files, truncated: files.length >= IMPORT_LIST_LIMIT };
+}
+
+// Resolves a file inside an allowed folder, refusing anything that leaves it.
+function resolveImportSource(folderId, folderName, relativePath) {
+  const folders = importFolders();
+  const folder = Number.isInteger(folderId) ? folders[folderId] : undefined;
+  if (!folder || path.basename(folder) !== folderName) throw storageError('IMPORT_FOLDER_CHANGED', 'That folder is no longer shared from this computer.');
+  const segments = String(relativePath || '').split('/');
+  if (!segments.length || segments.some((s) => !s || s === '.' || s === '..' || s.startsWith('.') || s.includes('\\'))) {
+    throw storageError('IMPORT_NOT_FOUND', 'File not found in the shared folder.');
+  }
+  if (!IMPORT_EXTENSIONS.includes(path.extname(segments[segments.length - 1]).toLowerCase())) {
+    throw storageError('IMPORT_NOT_FOUND', 'File not found in the shared folder.');
+  }
+  let root;
+  let real;
+  try {
+    root = fs.realpathSync(folder);
+    real = fs.realpathSync(path.join(folder, ...segments));
+  } catch { throw storageError('IMPORT_NOT_FOUND', 'File not found in the shared folder.'); }
+  if (!real.startsWith(root + path.sep)) throw storageError('IMPORT_NOT_FOUND', 'File not found in the shared folder.');
+  const stat = fs.statSync(real);
+  if (!stat.isFile()) throw storageError('IMPORT_NOT_FOUND', 'File not found in the shared folder.');
+  return { source: real, stat };
+}
+
+// Copies a file from an allowed folder into this runner's storage under the
+// key the server chose, and reports its size and checksum.
+async function importCopy(payload = {}) {
+  const { source, stat } = resolveImportSource(payload.folderId, payload.folderName, payload.relativePath);
+  const maxBytes = Number(payload.maxBytes) || 0;
+  if (stat.size <= 0 || stat.size > maxBytes) throw storageError('IMPORT_TOO_LARGE', 'That file is larger than the server accepts for input files.');
+  const target = resolveKey(payload.key, { create: true });
+  if (fs.existsSync(target)) throw storageError('STORAGE_OBJECT_EXISTS', 'Durable storage object already exists.');
+  const partial = `${target}.import-${crypto.randomBytes(6).toString('hex')}`;
+  const hash = crypto.createHash('sha256');
+  let copied = 0;
+  try {
+    await new Promise((resolve, reject) => {
+      const input = fs.createReadStream(source);
+      const out = fs.createWriteStream(partial, { flags: 'wx', mode: 0o600 });
+      input.on('data', (chunk) => { hash.update(chunk); copied += chunk.length; });
+      input.on('error', reject);
+      out.on('error', reject);
+      out.on('finish', resolve);
+      input.pipe(out);
+    });
+    const after = fs.statSync(source);
+    if (copied !== stat.size || after.size !== stat.size || after.mtimeMs !== stat.mtimeMs) {
+      throw storageError('IMPORT_SOURCE_CHANGED', 'The file changed while it was copied. Try again once it is complete.');
+    }
+    fs.renameSync(partial, target);
+  } finally {
+    try { fs.unlinkSync(partial); } catch { /* already moved */ }
+  }
+  return { key: payload.key, sizeBytes: copied, checksumSha256: hash.digest('hex'), name: path.basename(source) };
+}
+
+function allowFolder(dir) {
+  const config = readConfig();
+  if (!config) fail('Connect this computer first: pair --server <address>', 'NOT_PAIRED');
+  let real;
+  try { real = fs.realpathSync(path.resolve(String(dir || ''))); } catch { fail('That folder does not exist.', 'FOLDER_NOT_FOUND'); }
+  if (!fs.statSync(real).isDirectory()) fail('That is not a folder.', 'FOLDER_NOT_FOUND');
+  if (real === path.parse(real).root || real === fs.realpathSync(os.homedir()) || real.startsWith(HOME) || HOME.startsWith(real)) {
+    fail('Choose a specific data folder, not your home folder, a drive root or the runner folder.', 'FOLDER_TOO_BROAD');
+  }
+  const folders = (Array.isArray(config.importFolders) ? config.importFolders : []).filter((f) => f !== real);
+  if (folders.some((f) => path.basename(f) === path.basename(real))) fail('Another shared folder has the same name. Rename one of them first.', 'FOLDER_NAME_TAKEN');
+  writeConfig({ ...config, importFolders: [...folders, real] });
+  log(`The app can now import files from ${real}.`);
+}
+
+function forgetFolder(dir) {
+  const config = readConfig();
+  if (!config) fail('Connect this computer first: pair --server <address>', 'NOT_PAIRED');
+  let real = path.resolve(String(dir || ''));
+  try { real = fs.realpathSync(real); } catch { /* removed folder */ }
+  writeConfig({ ...config, importFolders: (config.importFolders || []).filter((f) => f !== real) });
+  log(`The app can no longer import files from ${real}.`);
+}
+
 // ── Local R service ──────────────────────────────────────────────────────
 function findRBackend(args) {
   const candidates = [
@@ -734,6 +856,10 @@ async function handleTask(config, r, task) {
       return readSmallFile(payload.key, payload.maxBytes);
     case 'storage.upload':
       return uploadFile(config, task.id, payload);
+    case 'imports.list':
+      return listImportFiles(payload);
+    case 'imports.copy':
+      return importCopy(payload);
     case 'sandbox.run':
       // Inputs kept on the server (uploaded files, results and saved versions
       // copied there) are fetched first; checkpoints made here are already here.
@@ -827,12 +953,19 @@ async function main() {
   if (command === 'find-r') { process.stdout.write(`${rscriptPath()}\n`); return undefined; }
   if (command === 'start') return start(args);
   if (command === 'status') return status();
+  if (command === 'allow-folder') return allowFolder(args._[1]);
+  if (command === 'forget-folder') return forgetFolder(args._[1]);
+  if (command === 'folders') {
+    const folders = importFolders();
+    log(folders.length ? folders.join('\n') : 'No folders are shared with the app. Add one with: allow-folder <folder>');
+    return undefined;
+  }
   if (command === 'unpair') {
     try { fs.unlinkSync(CONFIG_PATH); } catch { /* nothing to remove */ }
     log('Disconnected. Click Disconnect on the Compute page to revoke it on the server too.');
     return undefined;
   }
-  process.stdout.write('Usage: cairn-runner pair --server <url> [--name <label>] | start [--r-backend <dir>] | status | unpair\n');
+  process.stdout.write('Usage: cairn-runner pair --server <url> [--name <label>] | start [--r-backend <dir>] | status | unpair | allow-folder <dir> | forget-folder <dir> | folders\n');
   return undefined;
 }
 
@@ -840,4 +973,4 @@ if (require.main === module) {
   main().catch((error) => fail(error && error.message ? error.message : String(error)));
 }
 
-module.exports = { findWindowsRscript, compareVersions, rscriptPath, EVENT_PREFIX, resolveKey, relayToR, handleTask, inspectFile, removeFile, readSmallFile, syncFromServer, uploadFile, runSandbox, confinement };
+module.exports = { listImportFiles, importCopy, allowFolder, forgetFolder, findWindowsRscript, compareVersions, rscriptPath, EVENT_PREFIX, resolveKey, relayToR, handleTask, inspectFile, removeFile, readSmallFile, syncFromServer, uploadFile, runSandbox, confinement };

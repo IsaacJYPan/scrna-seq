@@ -15,7 +15,7 @@ const { rejectProjectResourceFields, sendProjectResourceError } = require('./pro
 // Mounted at /api/projects/:projectId after authentication and JSON body
 // parsing. Status, owners and storage are server-managed; a submission is
 // idempotent by its client request id.
-function projectJobRoutes({ db, guidedDemoMode, checkObjectPlacement = null }) {
+function projectJobRoutes({ db, guidedDemoMode, checkObjectPlacement = null, checkDatasetPlacement = null }) {
   const router = express.Router({ mergeParams: true });
 
   router.post('/jobs', async (req, res) => {
@@ -213,6 +213,12 @@ function projectJobRoutes({ db, guidedDemoMode, checkObjectPlacement = null }) {
       // Saving reads the live session, not a stored checkpoint.
       if (checkObjectPlacement && body.analysisObjectId && body.jobType !== 'checkpoint.save.v1') {
         await checkObjectPlacement(req.user.id, req.params.projectId, body.analysisObjectId);
+      }
+      if (checkDatasetPlacement) {
+        const samples = Array.isArray(body.parameters?.samples) ? body.parameters.samples : [];
+        await checkDatasetPlacement(req.user.id, req.params.projectId,
+          [body.datasetId, ...samples.map((sample) => sample && sample.datasetId)],
+          { executionTarget: body.executionTarget });
       }
       const created = await db.createProjectJob(req.user.id, req.params.projectId, {
         analysisObjectId: body.analysisObjectId,

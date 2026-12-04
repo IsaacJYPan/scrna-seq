@@ -360,6 +360,60 @@ describe.skipIf(!CONFIGURED)('compute runners', () => {
     }
   });
 
+  it('adds an input file from a folder shared on the person\'s computer and keeps jobs on that computer', async () => {
+    const alice = await createUserWithToken({ email: 'alice@example.com' });
+    const laptop = await pairRunner(server, alice, 'dana-laptop');
+    const org = await dbmod.createOrganizationForUser(alice.user.id, { name: 'Lab' });
+    const project = await dbmod.createProjectForUser(alice.user.id, { organizationId: org.id, name: 'P' });
+    const checksum = 'b'.repeat(64);
+    const seen = [];
+    const runner = fakeRunner(server, laptop.runnerToken, async (task) => {
+      seen.push(task);
+      if (task.kind === 'imports.list') {
+        return { folders: [{ id: 0, name: 'sequencing' }], files: [{ folderId: 0, relativePath: 'run1/sample.h5', name: 'sample.h5', sizeBytes: 8, modifiedAt: '2026-01-01T00:00:00.000Z' }] };
+      }
+      if (task.kind === 'imports.copy') {
+        if (task.payload.relativePath !== 'run1/sample.h5') throw Object.assign(new Error('File not found in the shared folder.'), { code: 'IMPORT_NOT_FOUND' });
+        return { key: task.payload.key, sizeBytes: 8, checksumSha256: checksum, name: 'sample.h5' };
+      }
+      throw Object.assign(new Error('nope'), { code: 'UNSUPPORTED_TASK' });
+    });
+    try {
+      const listed = await api(server, `/api/projects/${project.id}/computer-files?extensions=.h5`, { token: alice.token });
+      expect(listed.status).toBe(200);
+      expect(listed.data).toMatchObject({ computer: { name: 'dana-laptop' }, files: [{ folderName: 'sequencing', relativePath: 'run1/sample.h5', sizeBytes: 8 }] });
+      expect(seen[0].payload).toEqual({ extensions: ['.h5'] });
+
+      const missing = await api(server, `/api/projects/${project.id}/datasets/from-computer`, {
+        method: 'POST', token: alice.token, body: { folderId: 0, folderName: 'sequencing', relativePath: '../etc/passwd.h5', fileType: 'tenx_h5' },
+      });
+      expect(missing.status).toBe(409);
+      expect(missing.data.code).toBe('IMPORT_NOT_FOUND');
+
+      const added = await api(server, `/api/projects/${project.id}/datasets/from-computer`, {
+        method: 'POST', token: alice.token, body: { folderId: 0, folderName: 'sequencing', relativePath: 'run1/sample.h5', fileType: 'tenx_h5' },
+      });
+      expect(added.status).toBe(201);
+      expect(added.data).toMatchObject({ originalFilename: 'sample.h5', uploadStatus: 'uploaded', sha256: checksum, fileSizeBytes: 8, storedOnRunnerId: laptop.runnerId });
+      expect(added.data.internalStorageKey).toBeUndefined();
+      const copyTask = seen.find((task) => task.kind === 'imports.copy' && task.payload.relativePath === 'run1/sample.h5');
+      expect(copyTask.payload.key).toMatch(new RegExp(`^projects/${project.id}/datasets/${added.data.id}/sample\\.h5$`));
+
+      // Jobs reading it run on that computer; another default computer is refused.
+      const { createRunnerIntegration } = require('./runners');
+      const integration = createRunnerIntegration({ db: dbmod, computeMode: 'hybrid', logger: silentLogger() });
+      await expect(integration.checkDatasetPlacement(alice.user.id, project.id, [added.data.id])).resolves.toBeUndefined();
+      await expect(integration.checkDatasetPlacement(alice.user.id, project.id, [added.data.id], { executionTarget: 'slurm' }))
+        .rejects.toMatchObject({ code: 'DATA_ON_OTHER_COMPUTER' });
+      const desk = await pairRunner(server, alice, 'vm');
+      await getRunnerStore(dbmod).setDefaultRunner(alice.user.id, desk.runnerId);
+      await expect(integration.checkDatasetPlacement(alice.user.id, project.id, [added.data.id, 'ds_other']))
+        .rejects.toMatchObject({ code: 'DATA_ON_OTHER_COMPUTER', message: expect.stringContaining('"dana-laptop"') });
+    } finally {
+      await runner.stop();
+    }
+  });
+
   it('offers the runner download to signed-in users', async () => {
     const alice = await createUserWithToken({ email: 'alice@example.com' });
     expect((await api(server, '/api/runners/download')).status).toBe(401);

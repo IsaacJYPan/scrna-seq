@@ -715,6 +715,13 @@ export const electronAPI = {
   addDatasetFromServerFolder: async (projectId, source, metadata = {}, fileType) =>
     req(`/api/projects/${projectId}/datasets/from-server-folder`, { method: 'POST', body: JSON.stringify({ source, fileType, metadata }) }),
 
+  // Input files in folders shared from the person's connected computer; an
+  // added file stays on that computer.
+  listComputerFiles: async (projectId, extensions = []) =>
+    req(`/api/projects/${projectId}/computer-files${extensions.length ? `?extensions=${encodeURIComponent(extensions.join(','))}` : ''}`),
+  addDatasetFromComputer: async (projectId, source, metadata = {}, fileType) =>
+    req(`/api/projects/${projectId}/datasets/from-computer`, { method: 'POST', body: JSON.stringify({ ...source, fileType, metadata }) }),
+
   // Project-scoped analysis objects & jobs (project metadata/history; ids/owner/
   // project/status are server-controlled). R execution/state is unchanged here —
   // these are metadata APIs only.

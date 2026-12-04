@@ -26,6 +26,8 @@ function createDatasetStore({
       validationStatus: row.validation_status,
       validationErrors: row.validation_errors ? JSON.parse(row.validation_errors) : null,
       metadata: parseJson(row.metadata, {}),
+      // Set when the file lives only on the computer (runner) that imported it.
+      storedOnRunnerId: row.stored_on_runner_id || null,
       createdAt: row.created_at,
       updatedAt: row.updated_at
     };
@@ -170,7 +172,7 @@ function createDatasetStore({
     return getDatasetRow(datasetId, projectId);
   }
 
-  async function markDatasetUploaded(projectId, datasetId, { internalStorageKey, storageUri = null, sha256, fileSizeBytes }) {
+  async function markDatasetUploaded(projectId, datasetId, { internalStorageKey, storageUri = null, sha256, fileSizeBytes, storedOnRunnerId = null }) {
     await query(
       `UPDATE datasets
           SET upload_status = 'uploaded',
@@ -178,6 +180,7 @@ function createDatasetStore({
               storage_uri = $2,
               sha256 = $3,
               file_size_bytes = $4,
+              stored_on_runner_id = $7,
               updated_at = now()
         WHERE id = $5 AND project_id = $6`,
       [
@@ -186,7 +189,8 @@ function createDatasetStore({
         sha256 != null ? String(sha256) : null,
         Number.isFinite(fileSizeBytes) ? fileSizeBytes : null,
         String(datasetId),
-        String(projectId)
+        String(projectId),
+        storedOnRunnerId ? String(storedOnRunnerId) : null,
       ]
     );
     return getDatasetRow(datasetId, projectId);

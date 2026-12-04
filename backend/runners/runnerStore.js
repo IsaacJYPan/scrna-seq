@@ -11,7 +11,7 @@ const { EventEmitter } = require('events');
 const PAIRING_TTL_MS = 10 * 60 * 1000;
 const ONLINE_WINDOW_MS = 60 * 1000;
 const MAX_TASK_TIMEOUT_MS = 2 * 60 * 60 * 1000 + 60 * 1000;
-const TASK_KINDS = new Set(['r.http', 'storage.inspect', 'storage.remove', 'storage.read', 'storage.upload', 'sandbox.run']);
+const TASK_KINDS = new Set(['r.http', 'storage.inspect', 'storage.remove', 'storage.read', 'storage.upload', 'sandbox.run', 'imports.list', 'imports.copy']);
 const USER_CODE_ALPHABET = 'BCDFGHJKLMNPQRSTVWXZ23456789';
 const RUNNER_TOKEN_PREFIX = 'trr_';
 
