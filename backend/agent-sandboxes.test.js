@@ -118,7 +118,7 @@ function submit(ctx, requestId = 'req-sandbox-0001', extra = {}) {
 }
 
 // Completes a claimed sandbox job like the worker: real tar.gz bundle in storage.
-async function completeSandboxJob(ctx, jobId, files, { onClaim } = {}) {
+async function completeSandboxJob(ctx, jobId, files, { onClaim, policy = 'expert-r-sandbox-policy.v3' } = {}) {
   const claim = await db.claimNextJob('sandbox-worker', { allowedJobTypes: ['expert.r.v1'], leaseSeconds: 30 });
   expect(claim?.id).toBe(jobId);
   if (onClaim) await onClaim(claim);
@@ -137,7 +137,7 @@ async function completeSandboxJob(ctx, jobId, files, { onClaim } = {}) {
     .map((input) => ({ id: input.id, sizeBytes: input.sizeBytes, checksumSha256: input.checksumSha256 }));
   const provenance = { environment: claim.parameters.environment, packageProfileId: EXPERT_R_PROFILE.id,
     sandboxImageDigest: claim.parameters.environment.imageDigest,
-    resourcePolicyVersion: 'expert-r-sandbox-policy.v3', scriptSha256: claim.parameters.scriptSha256,
+    resourcePolicyVersion: policy, scriptSha256: claim.parameters.scriptSha256,
     input: { analysisObjectId: ctx.object.id, checkpointArtifactId: checkpoint.checkpointArtifactId,
       checkpointChecksumSha256: checkpoint.checksumSha256, checkpointSizeBytes: checkpoint.sizeBytes, privateInputs } };
   const environment = claim.parameters.environment;
@@ -169,6 +169,30 @@ async function jobIdOf(runId) {
 }
 
 describe.skipIf(!CONFIGURED)('agent sandboxes', () => {
+  it('refuses the server sandbox policy for a job that ran on a compute runner', async () => {
+    const ctx = await setup();
+    const first = await submit(ctx, 'req-sandbox-r001');
+    expect(first.status, JSON.stringify(first.data)).toBe(201);
+    const jobId = await jobIdOf(first.data.run.id);
+    const runnerId = `runner_${crypto.randomBytes(12).toString('hex')}`;
+    await db.query(`INSERT INTO compute_runners (id, owner_user_id, name, token_hash, r_api_token)
+      VALUES ($1, $2, 'test runner', $3, 'x')`, [runnerId, ctx.sponsor.user.id, crypto.randomBytes(16).toString('hex')]);
+    const onRunner = async () => { await db.query('UPDATE jobs SET runner_id = $1 WHERE id = $2', [runnerId, jobId]); };
+    await expect(completeSandboxJob(ctx, jobId, { 'a.csv': 'x\n1\n' }, { onClaim: onRunner })).rejects.toMatchObject({ code: 'INVALID_EXPERT_R_RESULT' });
+  });
+
+  it('records the runner-confined policy for runner jobs', async () => {
+    const ctx = await setup();
+    const first = await submit(ctx, 'req-sandbox-r002');
+    const jobId = await jobIdOf(first.data.run.id);
+    const runnerId = `runner_${crypto.randomBytes(12).toString('hex')}`;
+    await db.query(`INSERT INTO compute_runners (id, owner_user_id, name, token_hash, r_api_token)
+      VALUES ($1, $2, 'test runner', $3, 'x')`, [runnerId, ctx.sponsor.user.id, crypto.randomBytes(16).toString('hex')]);
+    const onRunner = async () => { await db.query('UPDATE jobs SET runner_id = $1 WHERE id = $2', [runnerId, jobId]); };
+    const completion = await completeSandboxJob(ctx, jobId, { 'a.csv': 'x\n1\n' }, { policy: 'runner-confined-r.v1', onClaim: onRunner });
+    expect(completion.resultObject.id).toMatch(/^ao_/);
+  });
+
   it('runs an agent script on a read-only pinned input and keeps the output as a draft until promoted', async () => {
     const ctx = await setup();
     const listed = await ctx.agent('/sandboxes');
