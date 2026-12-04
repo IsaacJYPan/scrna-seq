@@ -185,7 +185,9 @@ export function runInputLabel({ job, multiSampleMode, multiSampleRows = [], acti
     const conditions = new Set(samples
       .map(sample => String(sample?.conditionName || '').trim().toLocaleLowerCase('en-US'))
       .filter(Boolean));
-    const sampleText = `${samples.length} ${samples.length === 1 ? 'sample' : 'samples'}`;
+    // Spatial runs take several tissue sections, not biological samples.
+    const unit = job?.jobType === 'spatial.seurat.v1' ? 'section' : 'sample';
+    const sampleText = `${samples.length} ${unit}${samples.length === 1 ? '' : 's'}`;
     const conditionText = conditions.size ? ` across ${conditions.size} ${conditions.size === 1 ? 'condition' : 'conditions'}` : '';
     return { label: 'Input', value: `${sampleText}${conditionText}` };
   }

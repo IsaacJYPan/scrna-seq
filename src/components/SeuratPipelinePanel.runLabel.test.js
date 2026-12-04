@@ -15,6 +15,11 @@ describe('runInputLabel', () => {
     expect(result).toEqual({ label: 'Input', value: '2 samples across 1 condition' });
   });
 
+  it('counts sections for a spatial run', () => {
+    const job = { jobType: 'spatial.seurat.v1', parameters: { samples: [sample('A', ''), sample('B', '')] } };
+    expect(runInputLabel({ job, multiSampleMode: false }).value).toBe('2 sections');
+  });
+
   it('keeps the file name for a single-dataset run', () => {
     const result = runInputLabel({ job: { parameters: {} }, multiSampleMode: false, activeDataset: { originalFilename: 'pbmc3k.h5' } });
     expect(result).toEqual({ label: 'Dataset', value: 'pbmc3k.h5' });
