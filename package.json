@@ -195,6 +195,13 @@
     },
     "minimatch@3": {
       "brace-expansion": "^1.1.21"
+    },
+    "tar": "^8.1.2",
+    "@electron/universal": {
+      "minimatch@9": "^11.0.10"
+    },
+    "app-builder-lib": {
+      "minimatch@10": "^11.0.10"
     }
   }
 }
