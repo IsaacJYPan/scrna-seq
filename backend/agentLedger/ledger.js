@@ -224,27 +224,65 @@ function createAgentLedgerService({ db, withTransaction, sandboxes, admission, p
   // With a report, gaps that only concern entries recorded before the report
   // and not cited by it are earlier work: they are counted, not listed, so the
   // agent sees what this report still needs. `full` returns everything.
-  async function auditForAgent(actor, { reportText, reportCreatedAt, detail = 'summary' } = {}) {
+  // `since` (a report's creation time, or the start of the agent's session)
+  // separates earlier work from the current pass: review and info gaps that
+  // concern only entries and runs from before it, and that the report does not
+  // cite, are counted in earlierWork instead of listed. Blockers always stay.
+  async function auditForAgent(actor, { reportText, reportCreatedAt, since: sinceArg, detail = 'summary' } = {}) {
     const runs = await runsOf(actor.delegation.projectId, actor.delegation.id);
     const signals = await signalsOf(actor.delegation.projectId, actor.delegation.id);
     const entries = await entriesForAgent(db, actor);
-    const audit = auditLedger(entries, { reportText, runs, signals });
+    const sinceValue = reportCreatedAt || sinceArg || null;
+    const since = sinceValue ? new Date(sinceValue).getTime() : NaN;
+    const runCreated = new Map((runs || []).map((run) => [run.id, new Date(run.createdAt).getTime()]));
+    // Signals from earlier runs are earlier work too.
+    const currentSignals = Number.isFinite(since) && signals
+      ? signals.filter((signal) => {
+        const runId = String(signal.source || '').split(':')[0];
+        return !runCreated.has(runId) || runCreated.get(runId) >= since;
+      })
+      : signals;
+    const audit = auditLedger(entries, { reportText, runs, signals: detail === 'full' ? signals : currentSignals });
     if (detail === 'full') return audit;
     let { gaps } = audit;
     let earlierWork = null;
-    if (typeof reportText === 'string' && reportCreatedAt) {
-      const since = new Date(reportCreatedAt).getTime();
-      const cited = new Set([...reportText.matchAll(/\[(?:F|A|D|I|C|N|P):([A-Za-z0-9_-]{1,80})\]/g)].map((m) => m[1]));
-      const recordedAt = new Map(entries.map((entry) => [entry.id, new Date(entry.createdAt).getTime()]));
-      const earlier = (gap) => gap.severity !== 'blocker' && gap.entryIds.length > 0
-        && gap.entryIds.every((id) => recordedAt.has(id) && recordedAt.get(id) < since && !cited.has(id));
-      const old = gaps.filter(earlier);
-      gaps = gaps.filter((gap) => !earlier(gap));
+    const recordedAt = new Map(entries.map((entry) => [entry.id, new Date(entry.createdAt).getTime()]));
+    if (Number.isFinite(since)) {
+      const cited = new Set(typeof reportText === 'string'
+        ? [...reportText.matchAll(/\[(?:F|A|D|I|C|N|P):([A-Za-z0-9_-]{1,80})\]/g)].map((m) => m[1]) : []);
+      // A run stays current while a current or report-cited entry uses it.
+      const usedRuns = new Set(entries
+        .filter((entry) => recordedAt.get(entry.id) >= since || cited.has(entry.id))
+        .flatMap((entry) => (entry.evidence || []).map((ref) => ref.sandboxRunId || ref.runId)).filter(Boolean));
+      const before = (id) => {
+        const at = recordedAt.has(id) ? recordedAt.get(id) : runCreated.get(id);
+        return at !== undefined && at < since && !cited.has(id) && !usedRuns.has(id);
+      };
+      const earlier = (gap) => gap.severity !== 'blocker' && gap.entryIds.length > 0 && gap.entryIds.every(before);
+      // A run gap lists every uncited run; keep it, but only for current runs.
+      const current = [];
+      const old = [];
+      for (const gap of gaps) {
+        if (earlier(gap)) { old.push(gap); continue; }
+        if (gap.severity !== 'blocker' && /^RUN_NOT_/.test(gap.code) && gap.entryIds.some(before)) {
+          const fresh = gap.entryIds.filter((id) => !before(id));
+          old.push({ ...gap, entryIds: gap.entryIds.filter(before) });
+          const names = fresh.slice(0, 10).map((id) => (runs || []).find((run) => run.id === id)?.title || id).join('; ');
+          current.push({ ...gap, entryIds: fresh,
+            message: `${fresh.length} finished run(s) from this pass ${gap.code === 'RUN_NOT_IN_LEDGER' ? 'are not cited by any ledger entry' : 'have no interpretation entry'}: ${names}${fresh.length > 10 ? '; …' : ''}` });
+          continue;
+        }
+        current.push(gap);
+      }
+      gaps = current;
       if (old.length) {
         earlierWork = {
+          since: new Date(since).toISOString(),
           review: old.filter((gap) => gap.severity === 'review').length,
           info: old.filter((gap) => gap.severity === 'info').length,
-          note: 'Gaps about entries recorded before this report and not cited by it. Add ?detail=full to list them.',
+          note: reportCreatedAt
+            ? 'Gaps about entries and runs from before this report that it does not cite. Add ?detail=full to list them.'
+            : 'Gaps about entries and runs from earlier sessions. Omit since (allSessions: true in the MCP tool) to list them.',
         };
       }
     }
@@ -252,8 +290,12 @@ function createAgentLedgerService({ db, withTransaction, sandboxes, admission, p
     for (const gap of gaps) counts[gap.severity] += 1;
     return {
       schema: audit.schema, counts, gaps, earlierWork,
-      checklist: audit.checklist.map((item) => ({ ...item,
-        recordedAt: item.entryId ? entries.find((entry) => entry.id === item.entryId)?.createdAt || null : null })),
+      checklist: audit.checklist.map((item) => {
+        const at = item.entryId ? recordedAt.get(item.entryId) : undefined;
+        const recorded = item.entryId ? entries.find((entry) => entry.id === item.entryId)?.createdAt || null : null;
+        return { ...item, recordedAt: recorded,
+          ...(Number.isFinite(since) && at !== undefined && at < since ? { earlierSession: true } : {}) };
+      }),
       citations: audit.citations, uncitedRuns: audit.uncitedRuns, signalCoverage: audit.signalCoverage,
       entryCounts: { findings: audit.findings.length, labels: audit.labels.length, decisions: audit.decisions.length,
         interpretations: audit.interpretations.length, predictions: audit.predictions.length },

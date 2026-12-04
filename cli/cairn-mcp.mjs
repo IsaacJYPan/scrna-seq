@@ -15,6 +15,9 @@ import { pathToFileURL } from 'node:url';
 import { defaultRequestId, readToken, sendRequest } from './cairn.mjs';
 
 const SERVER_INFO = { name: 'cairn', version: '1.0.0' };
+// The ledger audit separates this session's work from earlier sessions'.
+const SESSION_STARTED_AT = new Date().toISOString();
+const ISO_TIME = /^\d{4}-\d{2}-\d{2}(T[0-9:.]+(Z|[+-]\d{2}:?\d{2})?)?$/;
 
 // Verified code first. Every script an agent writes needs a person to review
 // it, while reviewed workflows and library methods do not, so the server tells
@@ -214,11 +217,13 @@ export const TOOLS = [
   ),
   tool(
     'list_runs',
-    "Completed project analyses (job_ ids, including people's), or with mine=true only your study runs (run_ ids, for get_run and inspect_run).",
-    { ...projectProp, ...limitProp, mine: { type: 'boolean' } },
+    "Completed project analyses, newest first (job_ ids, including people's): each names its method or script title, the analysis it read (analysisObjectId, analysisName) and the one it produced, and madeAs (the run_/sbr_ id) when an agent made it. Pass analysisObjectId for only the runs that read or produced that analysis. With mine=true, only your study runs (run_ ids, for get_run and inspect_run).",
+    { ...projectProp, ...limitProp, mine: { type: 'boolean' }, analysisObjectId: { type: 'string', description: 'An ao_ id: only runs that read or produced it.' } },
     ['projectId'],
     a => {
-      const q = [a.mine === true ? 'scope=mine' : '', optionalLimit(a)].filter(Boolean).join('&');
+      const q = [a.mine === true ? 'scope=mine' : '', optionalLimit(a),
+        a.analysisObjectId !== undefined ? `analysisObjectId=${encodeURIComponent(str(a, 'analysisObjectId', /^ao_[0-9a-f]{24}$/))}` : '']
+        .filter(Boolean).join('&');
       return { method: 'GET', path: `${project(a)}/runs${q ? `?${q}` : ''}` };
     }
   ),
@@ -652,9 +657,18 @@ export const TOOLS = [
   ),
 
   // The agent notebook: cells filed by analysis tab, read top to bottom.
-  tool('get_notebook', 'Your cells in the project notebook, oldest first: verified runs, your own scripts and your notes, each under its analysis tab. Pass `tab` for one tab only.',
-    { ...projectProp, tab: tabProp }, ['projectId'],
-    (a) => ({ method: 'GET', path: `${project(a)}/notebook${a.tab === undefined ? '' : `?tab=${encodeURIComponent(tabArg(a))}`}` })),
+  tool('get_notebook', 'Your cells in the project notebook, oldest first: verified runs, your own scripts, your notes and ledger entries, each under its analysis tab. By default each cell is one line (kind, id, title, short text, state, analysis object ids); pass detail "full" for whole cells (choices, steps, files, evidence), best with `tab` and `limit`. `limit` keeps only the most recent cells.',
+    { ...projectProp, tab: tabProp, detail: { type: 'string', enum: ['brief', 'full'] },
+      limit: { type: 'integer', minimum: 1, maximum: 5000 } }, ['projectId'],
+    (a) => {
+      if (a.detail !== undefined && !['brief', 'full'].includes(a.detail)) throw new ToolInputError('detail is brief or full.');
+      if (a.limit !== undefined && (!Number.isInteger(a.limit) || a.limit < 1 || a.limit > 5000)) throw new ToolInputError('limit must be an integer from 1 to 5000.');
+      const query = new URLSearchParams();
+      if (a.tab !== undefined) query.set('tab', tabArg(a));
+      query.set('detail', a.detail === 'full' ? 'full' : 'brief');
+      if (a.limit !== undefined) query.set('limit', String(a.limit));
+      return { method: 'GET', path: `${project(a)}/notebook?${query}` };
+    }),
   tool('add_notebook_note', 'Add a short Markdown note to the notebook under an analysis tab, like a text cell: what the next step does and why, or what a result shows. Append-only; at most 8000 characters. Repeating the same call returns the original note.',
     { ...projectProp, tab: tabProp, markdown: { type: 'string', description: 'Markdown, at most 8000 characters.' }, requestId: requestIdProp },
     ['projectId', 'tab', 'markdown'],
@@ -711,19 +725,22 @@ export const TOOLS = [
       if (a.kind !== undefined && !LEDGER_KINDS.includes(a.kind)) throw new ToolInputError(`kind must be one of: ${LEDGER_KINDS.join(', ')}.`);
       const query = new URLSearchParams();
       if (a.kind) query.set('kind', a.kind);
-      if (a.since !== undefined) query.set('since', str(a, 'since', /^\d{4}-\d{2}-\d{2}(T[0-9:.]+(Z|[+-]\d{2}:?\d{2})?)?$/));
+      if (a.since !== undefined) query.set('since', str(a, 'since', ISO_TIME));
       const qs = query.toString();
       return { method: 'GET', path: `${project(a)}/ledger${qs ? `?${qs}` : ''}` };
     }
   ),
   tool(
     'get_ledger_audit',
-    'The audit reviewers read before your report: blocking gaps (open issues, checklist items not addressed, report claims without ledger citations), items to review (single-sample findings, low-confidence labels, untested high-impact decisions), and the checklist with when each item was last recorded. Pass reportId to check the report against the ledger: review items about older entries the report does not cite are then only counted (earlierWork). Close every blocking gap before asking for review. full: true returns every gap and entry.',
-    { ...projectProp, reportId: { type: 'string' }, full: { type: 'boolean' } },
+    'The audit reviewers read before your report: blocking gaps (open issues, checklist items not addressed, report claims without ledger citations), items to review (single-sample findings, low-confidence labels, untested high-impact decisions), and the checklist with when each item was last recorded. Review items that concern only entries and runs from before this session (or, with reportId, from before the report and not cited by it) are counted in earlierWork instead of listed; blockers are always listed. since sets that cut-off yourself; allSessions: true lists everything. Close every blocking gap before asking for review. full: true returns every gap and entry.',
+    { ...projectProp, reportId: { type: 'string' }, since: { type: 'string', description: 'ISO date and time; defaults to when this session started.' },
+      allSessions: { type: 'boolean' }, full: { type: 'boolean' } },
     ['projectId'],
     (a) => {
       const query = new URLSearchParams();
       if (a.reportId !== undefined) query.set('reportId', str(a, 'reportId', ID.report));
+      if (a.since !== undefined) query.set('since', str(a, 'since', ISO_TIME));
+      else if (a.allSessions !== true && a.reportId === undefined) query.set('since', SESSION_STARTED_AT);
       if (a.full === true) query.set('detail', 'full');
       const qs = query.toString();
       return { method: 'GET', path: `${project(a)}/ledger/audit${qs ? `?${qs}` : ''}` };

@@ -281,7 +281,7 @@ function automationRoutes({
   // otherwise bounded project history.
   router.get('/projects/:projectId/runs', route('results.read', async (req, actor) => (req.query.scope === 'mine'
     ? { schema: 'cairn.automation.agent-runs.v1', runs: await admission.listRunsForAgent(actor, { limit: req.query.limit }) }
-    : readModels.listRuns(actor, { limit: req.query.limit }))));
+    : readModels.listRuns(actor, { limit: req.query.limit, analysisObjectId: analysisObjectFilter(req.query.analysisObjectId) }))));
 
   router.post('/projects/:projectId/proposals', route('proposal.create', async (req, actor) => {
     const { proposal, replayed } = await proposals.createForAgent(actor, req.body);
@@ -557,8 +557,18 @@ function automationRoutes({
   // The agent notebook: this agent's cells by analysis tab, and Markdown notes
   // it places between them.
   if (notebook) {
-    router.get('/projects/:projectId/notebook', route('metadata.read', async (req, actor) =>
-      notebook.readForAgent(actor, { tab: typeof req.query.tab === 'string' ? req.query.tab : undefined })));
+    router.get('/projects/:projectId/notebook', route('metadata.read', async (req, actor) => {
+      let limit;
+      if (req.query.limit !== undefined) {
+        limit = Number(req.query.limit);
+        if (!Number.isInteger(limit) || limit < 1 || limit > 5000) throw codedError('INVALID_INPUT', 'limit must be 1-5000.', 400);
+      }
+      return notebook.readForAgent(actor, {
+        tab: typeof req.query.tab === 'string' ? req.query.tab : undefined,
+        detail: req.query.detail === 'brief' ? 'brief' : 'full',
+        limit,
+      });
+    }));
     router.post('/projects/:projectId/notebook/notes', route('report.write', async (req, actor) => {
       const { note, replayed } = await notebook.addNoteForAgent(actor, req.body);
       return { __status: replayed ? 200 : 201, body: { schema: 'cairn.automation.notebook-note.v1', replayed, note } };
@@ -587,7 +597,14 @@ function automationRoutes({
         reportCreatedAt = report.createdAt;
       }
       const detail = req.query.detail === 'full' ? 'full' : 'summary';
-      return { ...(await ledger.auditForAgent(actor, { reportText, reportCreatedAt, detail })), schema: 'cairn.automation.ledger-audit.v1' };
+      let since;
+      if (typeof req.query.since === 'string') {
+        if (!/^\d{4}-\d{2}-\d{2}(T[0-9:.]+(Z|[+-]\d{2}:?\d{2})?)?$/.test(req.query.since) || Number.isNaN(Date.parse(req.query.since))) {
+          throw codedError('INVALID_INPUT', 'since must be an ISO date and time.', 400);
+        }
+        since = req.query.since;
+      }
+      return { ...(await ledger.auditForAgent(actor, { reportText, reportCreatedAt, since, detail })), schema: 'cairn.automation.ledger-audit.v1' };
     }));
   }
 
@@ -625,6 +642,14 @@ function agentCredentialGuard({ hasSessionCookie }) {
     }
     return next();
   };
+}
+
+function analysisObjectFilter(value) {
+  if (value === undefined) return undefined;
+  if (typeof value !== 'string' || !/^ao_[0-9a-f]{24}$/.test(value)) {
+    throw codedError('INVALID_INPUT', 'analysisObjectId must be an ao_ id.', 400);
+  }
+  return value;
 }
 
 const RUN_NEXT_STEP = Object.freeze({

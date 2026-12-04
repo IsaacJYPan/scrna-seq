@@ -432,7 +432,7 @@ function createSandboxService({ db, withTransaction, provider, getEnvironment, c
     const { rows } = await runner.query(
       `${RUN_SELECT} WHERE sr.project_id = $1 AND sr.delegation_id = $2 ORDER BY sr.created_at, sr.id LIMIT 2000`,
       [String(projectId), delegationId]);
-    return rows.filter((row) => runState(row) === 'draft_ready').map((row) => ({ id: row.id, title: row.title }));
+    return rows.filter((row) => runState(row) === 'draft_ready').map((row) => ({ id: row.id, title: row.title, createdAt: row.created_at }));
   }
 
   // The signals tables (files ending in signals.csv) of one delegation's

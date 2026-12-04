@@ -130,9 +130,27 @@ describe('cairn MCP server', () => {
     expect((await server.callTool('add_notebook_note', { ...note, tab: 'nope' })).result.isError).toBe(true);
 
     await server.callTool('get_notebook', { projectId: 'proj_1', tab: 'deg' });
-    expect(calls.at(-1).url).toBe('http://127.0.0.1:9/api/automation/v1/projects/proj_1/notebook?tab=deg');
+    expect(calls.at(-1).url).toBe('http://127.0.0.1:9/api/automation/v1/projects/proj_1/notebook?tab=deg&detail=brief');
     await server.callTool('get_notebook', { projectId: 'proj_1' });
-    expect(calls.at(-1).url).toBe('http://127.0.0.1:9/api/automation/v1/projects/proj_1/notebook');
+    expect(calls.at(-1).url).toBe('http://127.0.0.1:9/api/automation/v1/projects/proj_1/notebook?detail=brief');
+    await server.callTool('get_notebook', { projectId: 'proj_1', detail: 'full', limit: 20 });
+    expect(calls.at(-1).url).toBe('http://127.0.0.1:9/api/automation/v1/projects/proj_1/notebook?detail=full&limit=20');
+    expect((await server.callTool('get_notebook', { projectId: 'proj_1', limit: 0 })).result.isError).toBe(true);
+  });
+
+  it('scopes the ledger audit to this session unless asked for all, and filters runs by analysis', async () => {
+    const { calls, fetchImpl } = recordingFetch(200);
+    const server = createMcpServer({ env: ENV, fetchImpl });
+    await server.callTool('get_ledger_audit', { projectId: 'proj_1' });
+    expect(calls.at(-1).url).toMatch(/\/ledger\/audit\?since=\d{4}-\d{2}-\d{2}T/);
+    await server.callTool('get_ledger_audit', { projectId: 'proj_1', allSessions: true });
+    expect(calls.at(-1).url).toMatch(/\/ledger\/audit$/);
+    await server.callTool('get_ledger_audit', { projectId: 'proj_1', reportId: 'rep_0123456789abcdef01234567' });
+    expect(calls.at(-1).url).toContain('reportId=rep_');
+    expect(calls.at(-1).url).not.toContain('since=');
+    await server.callTool('list_runs', { projectId: 'proj_1', analysisObjectId: 'ao_0123456789abcdef01234567' });
+    expect(calls.at(-1).url).toMatch(/\/runs\?analysisObjectId=ao_0123456789abcdef01234567$/);
+    expect((await server.callTool('list_runs', { projectId: 'proj_1', analysisObjectId: 'x' })).result.isError).toBe(true);
   });
 
   it('writes report sections with figures', async () => {

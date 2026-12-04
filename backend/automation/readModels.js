@@ -69,28 +69,55 @@ function createAutomationReadModels({ db }) {
     };
   }
 
-  async function listRuns(actor, { limit } = {}) {
+  // Project history, newest first. analysisObjectId keeps the runs that read
+  // or produced that analysis object. Each run names its method (trusted
+  // method key, or the agent script's title) and, when an agent made it, the
+  // run_/sbr_ id it was submitted as.
+  async function listRuns(actor, { limit, analysisObjectId } = {}) {
     const bounded = boundedLimit(limit);
+    const labels = actor.delegation.disclosureProfile === 'labels';
+    const params = [actor.delegation.projectId, bounded + 1];
+    let filter = '';
+    if (analysisObjectId !== undefined) {
+      params.push(String(analysisObjectId));
+      filter = 'AND (j.analysis_object_id = $3 OR j.result_analysis_object_id = $3)';
+    }
     const { rows } = await db.query(
-      `SELECT id, job_type, status, dataset_id, analysis_object_id, result_analysis_object_id,
-              created_at, started_at, completed_at, canceled_at
-         FROM jobs WHERE project_id = $1 AND status IN ('completed', 'failed', 'canceled')
-        ORDER BY created_at DESC, id DESC LIMIT $2`,
-      [actor.delegation.projectId, bounded + 1]
+      `SELECT j.id, j.job_type, j.status, j.dataset_id, j.analysis_object_id, j.result_analysis_object_id,
+              j.created_at, j.started_at, j.completed_at, j.canceled_at,
+              j.parameters_json::jsonb ->> 'method' AS method_key,
+              j.parameters_json::jsonb ->> 'methodVersion' AS method_version,
+              ar.id AS agent_run_id, sr.id AS sandbox_run_id, sr.title AS sandbox_title,
+              ia.display_name AS input_name, ra.display_name AS result_name
+         FROM jobs j
+         LEFT JOIN agent_runs ar ON ar.job_id = j.id
+         LEFT JOIN agent_sandbox_runs sr ON sr.job_id = j.id
+         LEFT JOIN analysis_objects ia ON ia.id = j.analysis_object_id
+         LEFT JOIN analysis_objects ra ON ra.id = j.result_analysis_object_id
+        WHERE j.project_id = $1 AND j.status IN ('completed', 'failed', 'canceled') ${filter}
+        ORDER BY j.created_at DESC, j.id DESC LIMIT $2`,
+      params
     );
     return {
       schema: 'cairn.automation.runs.v1',
       truncated: rows.length > bounded,
-      // Runs listed here were submitted outside the delegated path; they are
-      // labeled so an agent cannot present them as its own managed execution.
+      ...(analysisObjectId !== undefined ? { analysisObjectId: String(analysisObjectId) } : {}),
+      // Runs listed here were submitted outside the delegated path, or are
+      // the jobs behind an agent's runs (madeAs names the agent's run id), so
+      // an agent cannot present a person's run as its own.
       runs: rows.slice(0, bounded).map((row) => ({
         id: row.id,
-        origin: 'project-history',
+        origin: row.agent_run_id || row.sandbox_run_id ? 'agent' : 'project-history',
+        ...(row.agent_run_id || row.sandbox_run_id ? { madeAs: row.agent_run_id || row.sandbox_run_id } : {}),
         jobType: row.job_type,
+        ...(row.method_key ? { method: row.method_key, methodVersion: row.method_version || null } : {}),
+        ...(labels && row.sandbox_title ? { title: truncate(row.sandbox_title, 200) } : {}),
         status: row.status,
         datasetId: row.dataset_id,
         analysisObjectId: row.analysis_object_id,
+        ...(labels && row.input_name ? { analysisName: truncate(row.input_name, 200) } : {}),
         resultAnalysisObjectId: row.result_analysis_object_id,
+        ...(labels && row.result_name ? { resultName: truncate(row.result_name, 200) } : {}),
         createdAt: row.created_at,
         startedAt: row.started_at,
         completedAt: row.completed_at,

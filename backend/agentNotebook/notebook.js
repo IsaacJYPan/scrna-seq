@@ -189,14 +189,48 @@ function filterTab(cells, tab) {
   return cells.filter((cell) => cell.tab === tab);
 }
 
-function notebook(cells, { tab, hiddenSandboxRuns = 0 } = {}) {
-  const selected = ordered(filterTab(cells, tab));
+function clip(text, max = 240) {
+  if (typeof text !== 'string' || !text) return null;
+  const flat = text.replace(/\s+/g, ' ').trim();
+  return flat.length > max ? `${flat.slice(0, max - 1)}…` : flat;
+}
+
+// One line per cell: enough to find the cell and the ids to follow it up.
+function briefCell(cell) {
+  const base = { kind: cell.kind, id: cell.id, tab: cell.tab, createdAt: cell.createdAt };
+  switch (cell.kind) {
+    case 'verified':
+      return { ...base, title: cell.release?.title || cell.release?.key || null, release: cell.release?.key || null,
+        state: cell.state, inputAnalysisObjectId: cell.inputAnalysisObjectId, resultAnalysisObjectId: cell.resultAnalysisObjectId };
+    case 'agent_code':
+      return { ...base, title: cell.title, state: cell.state, files: (cell.files || []).length,
+        inputAnalysisObjectId: cell.inputAnalysisObjectId, resultAnalysisObjectId: cell.resultAnalysisObjectId,
+        ...(cell.error ? { error: clip(typeof cell.error === 'string' ? cell.error : cell.error.message || JSON.stringify(cell.error)) } : {}) };
+    case 'note':
+      return { ...base, text: clip(cell.markdown) };
+    case 'ledger':
+      // The ledger itself is read with get_ledger; here only what and where.
+      return { ...base, entryKind: cell.entryKind, title: cell.title,
+        ...(cell.status ? { status: cell.status } : {}), ...(cell.outcome ? { outcome: cell.outcome } : {}) };
+    default:
+      return base;
+  }
+}
+
+function notebook(cells, { tab, hiddenSandboxRuns = 0, detail = 'full', limit } = {}) {
+  let selected = ordered(filterTab(cells, tab));
+  const total = selected.length;
+  // The most recent `limit` cells, still oldest first.
+  if (Number.isInteger(limit) && limit > 0 && selected.length > limit) selected = selected.slice(-limit);
+  if (detail === 'brief') selected = selected.map(briefCell);
   const counts = Object.fromEntries(AGENT_NOTEBOOK_TAB_IDS.map((id) => [id, 0]));
   for (const cell of cells) counts[cell.tab] = (counts[cell.tab] || 0) + 1;
   return {
     schema: 'cairn.agent-notebook.v1',
     tabs: AGENT_NOTEBOOK_TABS.map((entry) => ({ ...entry, cellCount: counts[entry.id] || 0 })),
     tab: tab || null,
+    detail,
+    ...(selected.length < total ? { omitted: total - selected.length, note: 'Older cells omitted; raise limit or filter by tab.' } : {}),
     cells: selected,
     hiddenSandboxRuns,
   };
@@ -247,7 +281,7 @@ function createAgentNotebookService({ db, withTransaction, admission, sandboxes 
 
   // An agent reads back its cells, and those of earlier agents the same sponsor
   // delegated in this project, to continue where the work left off.
-  async function readForAgent(actor, { tab } = {}) {
+  async function readForAgent(actor, { tab, detail = 'full', limit } = {}) {
     const projectId = actor.delegation.projectId;
     const verified = admission ? await admission.listRunsForAgent(actor, { limit: 100 }) : [];
     const sandbox = sandboxes ? await sandboxes.notebookRunsForAgent(actor) : { runs: [] };
@@ -263,7 +297,7 @@ function createAgentNotebookService({ db, withTransaction, admission, sandboxes 
       ...sandbox.runs.map(agentCodeCell),
       ...notes.map(noteCell),
       ...ledger.map(ledgerCell),
-    ], { tab });
+    ], { tab, detail, limit });
   }
 
   async function addNoteForAgent(actor, body = {}) {

@@ -703,7 +703,11 @@ once written. People read the notebook at `GET /api/projects/:projectId/agent-no
 (`?tab=` for one tab) on the **Agent notebook** page, and each analysis tab
 shows its own cells in an **Agent work in this step** side panel. An agent
 reads back its cells, and those of earlier agents of the same sponsor, with
-`GET …/projects/:projectId/notebook` (`metadata.read`).
+`GET …/projects/:projectId/notebook` (`metadata.read`). `?detail=brief` (the
+MCP default) returns one line per cell: kind, id, title, short text, state and
+analysis object ids; ledger cells carry only their title, since `get_ledger`
+reads the entries. `?limit=N` keeps the N most recent cells and reports how many
+were omitted.
 
 ## Agent reports (phase 5)
 
@@ -867,6 +871,14 @@ In the summary, review and info gaps that concern only entries recorded before
 the report and not cited by it are counted in `earlierWork` instead of listed;
 blockers are always listed.
 
+Without `reportId`, `?since=<ISO time>` applies the same cut-off to earlier
+sessions: gaps about entries and runs from before it are counted in
+`earlierWork`, signals from earlier runs are not listed, and checklist items
+answered before it carry `earlierSession: true`. A run stays current while an
+entry recorded after the cut-off, or cited by the report, uses it as evidence.
+The MCP tool sends the time its session started unless given `since`, a
+`reportId`, or `allSessions: true`.
+
 **People** see each agent's ledger and audit at `GET
 /api/projects/:projectId/agent-ledgers`. Under *Agent access → Reports*, the
 audit of the delegation that wrote the report is shown above its sections.
@@ -912,7 +924,7 @@ used. A study allows at most as many failed runs as it has trials
 | Identity, sponsor, effective capabilities, limits | `GET /api/automation/v1/context` | — |
 | Project summary | `GET /api/automation/v1/projects/:projectId` | `metadata.read` |
 | Datasets | `GET /api/automation/v1/projects/:projectId/datasets?limit=` | `metadata.read` |
-| Completed project runs, or `?scope=mine` for runs by this sponsor's agents | `GET /api/automation/v1/projects/:projectId/runs` | `results.read` |
+| Completed project runs (method or script title, input and result analysis, and `madeAs`, the agent's run id, when an agent made it); `?analysisObjectId=` for the runs that read or produced one analysis; `?scope=mine` for runs by this sponsor's agents | `GET /api/automation/v1/projects/:projectId/runs` | `results.read` |
 | Submit a proposal | `POST /api/automation/v1/projects/:projectId/proposals` | `proposal.create` |
 | This agent's proposals | `GET /api/automation/v1/projects/:projectId/proposals[/:proposalId]` | `proposal.create` |
 | Verified code: every reviewed release and library method, approved here or not | `GET …/projects/:projectId/verified-code` | `metadata.read` |

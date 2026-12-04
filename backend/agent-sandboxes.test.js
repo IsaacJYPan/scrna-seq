@@ -750,6 +750,49 @@ describe.skipIf(!CONFIGURED)('analysis ledger', () => {
     expect((await ctx.agent('/ledger?since=yesterday')).data.code).toBe('INVALID_INPUT');
   });
 
+  it('separates earlier sessions in the audit, files runs by analysis, and keeps the notebook brief', async () => {
+    const ctx = await setup({ limits: { maxOutstandingRuns: 3 }, sandbox: { maxRuns: 5 } });
+    const oldRun = await withRun(ctx);
+    const evidence = [{ sandboxRunId: oldRun.id, file: 'clusters.csv', locator: 'row cluster=2, column n', value: '12' }];
+    const old = await record(ctx, 'ledger-0000040', { kind: 'finding', tab: 'cluster', title: 'Earlier claim',
+      statement: 'Seen once.', confidence: 'medium', sampleSupport: 'one', evidence });
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    const since = new Date().toISOString();
+
+    const all = (await ctx.agent('/ledger/audit')).data;
+    expect(all.gaps.some((gap) => gap.code === 'FINDING_SINGLE_SAMPLE')).toBe(true);
+    expect(all.earlierWork).toBeNull();
+    const session = (await ctx.agent(`/ledger/audit?since=${encodeURIComponent(since)}`)).data;
+    expect(session.gaps.some((gap) => gap.entryIds.includes(old.data.entry.id) || gap.entryIds.includes(oldRun.id))).toBe(false);
+    expect(session.earlierWork).toMatchObject({ since, review: 2 });
+    expect(session.gaps.some((gap) => gap.severity === 'blocker')).toBe(true);
+    expect((await ctx.agent('/ledger/audit?since=yesterday')).data.code).toBe('INVALID_INPUT');
+
+    // A run from this session is listed again; the earlier one is not.
+    const newRun = (await submit(ctx, 'req-sandbox-0040')).data.run;
+    await completeSandboxJob(ctx, await jobIdOf(newRun.id), { 'clusters.csv': 'cluster,n\n1,10\n' });
+    const later = (await ctx.agent(`/ledger/audit?since=${encodeURIComponent(since)}`)).data;
+    const runGap = later.gaps.find((gap) => gap.code === 'RUN_NOT_INTERPRETED');
+    expect(runGap.entryIds).toEqual([newRun.id]);
+
+    const runs = (await ctx.agent(`/runs?analysisObjectId=${ctx.object.id}`)).data;
+    expect(runs.runs.map((item) => item.madeAs)).toEqual(expect.arrayContaining([oldRun.id, newRun.id]));
+    expect(runs.runs.every((item) => item.analysisObjectId === ctx.object.id || item.resultAnalysisObjectId === ctx.object.id)).toBe(true);
+    expect((await ctx.agent('/runs?analysisObjectId=ao_000000000000000000000000')).data.runs).toEqual([]);
+    const listed = (await ctx.agent('/runs')).data.runs.find((item) => item.madeAs === newRun.id);
+    expect(listed).toMatchObject({ origin: 'agent', jobType: 'expert.r.v1' });
+    expect((await ctx.agent('/runs?analysisObjectId=nope')).data.code).toBe('INVALID_INPUT');
+
+    const brief = (await ctx.agent('/notebook?detail=brief')).data;
+    expect(brief.detail).toBe('brief');
+    const ledgerCell = brief.cells.find((cell) => cell.kind === 'ledger');
+    expect(ledgerCell).toMatchObject({ id: old.data.entry.id, entryKind: 'finding', title: 'Earlier claim' });
+    expect(ledgerCell.evidence).toBeUndefined();
+    const latest = (await ctx.agent('/notebook?detail=brief&limit=1')).data;
+    expect(latest.cells).toHaveLength(1);
+    expect(latest.omitted).toBe(brief.cells.length - 1);
+  });
+
   it('appends the audit to the report export and asks the reviewer to acknowledge open gaps before finalizing', async () => {
     const ctx = await setup();
     const run = await withRun(ctx);
