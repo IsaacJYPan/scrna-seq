@@ -114,6 +114,7 @@ function automationRoutes({
   db, delegations, proposals, readModels, studies, admission, approvals, targets, sandboxes, reports, notebook, ledger
 }) {
   const inspection = require('./inspection').createRunInspection({ db, admission });
+  const analysisQuery = require('./analysisQuery').createAnalysisQuery({ db });
   const router = express.Router();
   const rateLimit = createRateLimiter();
 
@@ -376,6 +377,15 @@ function automationRoutes({
       return { schema: 'cairn.automation.inspection.v1', ...result, followOns: await followOnsForRun({ approvals, studies }, actor, result.run) };
     })
   );
+  // Read-only aggregate questions about a saved analysis (backend/automation/analysisQuery.js).
+  router.post('/projects/:projectId/analysis-objects/:objectId/query', route('results.inspect', async (req, actor) => ({
+    schema: 'cairn.automation.analysis-query.v1', ...(await analysisQuery.ask(actor, req.params.objectId, req.body)),
+  })));
+  router.get('/projects/:projectId/queries/:queryId', route('results.inspect', async (req, actor) => ({
+    schema: 'cairn.automation.analysis-query.v1',
+    ...(await analysisQuery.get(actor, req.params.queryId,
+      { waitSeconds: req.query.waitSeconds === undefined ? 0 : Number(req.query.waitSeconds) })),
+  })));
   router.get(
     '/projects/:projectId/runs/:runId/artifacts/:artifactId',
     route('results.inspect', async (req, actor) => ({

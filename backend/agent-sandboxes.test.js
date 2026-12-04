@@ -289,6 +289,47 @@ describe.skipIf(!CONFIGURED)('agent sandboxes', () => {
     expect((await ctx.agent(`/sandbox-runs/${first.data.run.id}/files/all.csv?offset=99999999`)).status).toBe(400);
   });
 
+  it('answers read-only aggregate queries about a saved analysis', async () => {
+    const ctx = await setup();
+    const delegation = await api(server, `${ctx.base}/agent-delegations`, {
+      method: 'POST', token: ctx.sponsor.token,
+      body: { agentName: 'Reader', capabilities: [...CAPS, 'results.inspect'], disclosureProfile: 'labels' },
+    });
+    expect(delegation.status, JSON.stringify(delegation.data)).toBe(201);
+    const reader = (p, options = {}) => api(server, `/api/automation/v1/projects/${ctx.project.id}${p}`, {
+      ...options, headers: { Authorization: `Bearer ${delegation.data.credential.token}`, ...(options.headers || {}) },
+    });
+    const ask = (body) => reader(`/analysis-objects/${ctx.object.id}/query`, { method: 'POST', body });
+
+    // The first agent has no labels disclosure or inspect capability.
+    expect((await ctx.agent(`/analysis-objects/${ctx.object.id}/query`, { method: 'POST', body: {} })).status).toBe(403);
+    expect((await ask({ recipe: 'study_de' })).data.code).toBe('INVALID_INPUT');
+    expect((await ask({ recipe: 'overview', splitBy: 'sample' })).data.code).toBe('INVALID_INPUT');
+    expect((await ask({ recipe: 'feature_by_group' })).data.code).toBe('INVALID_INPUT');
+    expect((await reader('/analysis-objects/obj_missing/query', { method: 'POST', body: {} })).status).toBe(404);
+
+    const asked = await ask({ recipe: 'feature_by_group', features: ['ISG15'], groupBy: 'cell_type', splitBy: 'sample', waitSeconds: 0 });
+    expect(asked.status, JSON.stringify(asked.data)).toBe(200);
+    expect(asked.data).toMatchObject({ state: 'queued', queryId: expect.stringMatching(/^aq_/),
+      parameters: { recipe: 'feature_by_group', features: ['ISG15'], groupBy: 'cell_type', splitBy: 'sample' } });
+
+    // The worker runs the job as the sponsor and records the aggregate summary.
+    const claim = await db.claimNextJob('query-worker', { allowedJobTypes: ['explore.summarize.v1'], leaseSeconds: 30 });
+    expect(claim.analysisObjectId).toBe(ctx.object.id);
+    expect(Number(claim.ownerUserId)).toBe(Number(ctx.sponsor.user.id));
+    const summary = { recipe: 'feature_by_group', nCells: 10, panels: [{ type: 'feature_group', title: 'ISG15 by group and sample', field: 'sample',
+      rows: [{ feature: 'ISG15', group: 'T', split: 'd1', average: 1.5, pctDetected: 40, count: 5 }] }] };
+    await db.createJobArtifactByWorker(claim.id, 'query-worker', claim.claimToken, {
+      artifactType: 'exploration_summary', name: 'Exploration', storageKind: 'metadata_only', metadata: { summary },
+    });
+    await db.completeJobByWorker(claim.id, 'query-worker', claim.claimToken);
+    const answer = await reader(`/queries/${asked.data.queryId}`);
+    expect(answer.data).toMatchObject({ state: 'completed', result: summary });
+    expect((await ctx.agent(`/queries/${asked.data.queryId}`)).status).toBe(403);
+    const audit = await db.query("SELECT target_id FROM automation_audit_events WHERE action = 'analysis.queried'");
+    expect(audit.rows.map((r) => r.target_id)).toEqual([ctx.object.id]);
+  });
+
   it('lists verified code for the agent before it writes its own', async () => {
     const ctx = await setup();
     const verified = await ctx.agent('/verified-code');

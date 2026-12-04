@@ -1572,6 +1572,24 @@ function(req, res) {
          rows = rows_list(data.frame(start = head(h$breaks, -1),
            end = tail(h$breaks, -1), count = as.numeric(h$counts), check.names = FALSE)))
   }
+  # Cell groups: clusters, the active identity, or any categorical metadata
+  # column (cell type, sample, condition).
+  group_by_label <- function(params) {
+    value <- if (is.null(params$groupBy)) "seurat_clusters" else as.character(params$groupBy)[1]
+    if (is.na(value)) "seurat_clusters" else value
+  }
+  explore_groups <- function(group_by) {
+    meta <- global_obj@meta.data
+    if (is.na(group_by) || identical(group_by, "seurat_clusters")) {
+      if (!("seurat_clusters" %in% colnames(meta))) stop("cluster groups unavailable")
+      return(as.character(meta$seurat_clusters))
+    }
+    if (identical(group_by, "ident")) return(as.character(Idents(global_obj)))
+    if (!grepl("^[A-Za-z0-9_.:-]{1,128}$", group_by) || !(group_by %in% colnames(meta))) stop("group column unavailable")
+    values <- meta[[group_by]]
+    if (is.numeric(values) && !is.factor(values) && length(unique(values)) > 64L) stop("group column must be categorical")
+    as.character(values)
+  }
   tryCatch({
     if (!inherits(global_obj, "Seurat")) stop("Seurat object required")
     if(startsWith(recipe,"figure_"))return(standard_study_figure(global_obj,recipe,params$featureNames))
@@ -1600,11 +1618,7 @@ function(req, res) {
       splits <- meta[[field]]
       if (is.numeric(splits) && !is.factor(splits)) stop("metadata field must be categorical")
       splits <- as.character(splits)
-      group_by <- as.character(params$groupBy)[1]
-      groups <- if (identical(group_by, "ident")) as.character(Idents(global_obj)) else {
-        if (!("seurat_clusters" %in% colnames(meta))) stop("cluster groups unavailable")
-        as.character(meta$seurat_clusters)
-      }
+      groups <- explore_groups(as.character(params$groupBy)[1])
       keep <- !is.na(splits) & nzchar(splits) & !is.na(groups) & nzchar(groups)
       splits <- splits[keep]
       groups <- groups[keep]
@@ -1647,26 +1661,59 @@ function(req, res) {
       features <- unique(as.character(unlist(params$features, use.names = FALSE)))
       features <- intersect(features[grepl("^[A-Za-z0-9_.:-]{1,128}$", features)], rownames(global_obj))
       if (length(features) < 1L || length(features) > 12L) stop("features unavailable")
-      group_by <- as.character(params$groupBy)[1]
-      groups <- if (identical(group_by, "ident")) as.character(Idents(global_obj)) else {
-        if (!("seurat_clusters" %in% colnames(meta))) stop("cluster groups unavailable")
-        as.character(meta$seurat_clusters)
-      }
-      keep_groups <- names(head(sort(table(groups), decreasing = TRUE), max_groups))
+      groups <- explore_groups(as.character(params$groupBy)[1])
+      keep_groups <- names(head(sort(table(groups[!is.na(groups) & nzchar(groups)]), decreasing = TRUE), max_groups))
       keep <- which(groups %in% keep_groups)
-      if (length(keep) > 20000L) {
-        keep <- keep[unique(as.integer(round(seq(1, length(keep), length.out = 20000L))))]
+      split_by <- if (is.null(params$splitBy)) NA_character_ else as.character(params$splitBy)[1]
+      splits <- NULL
+      if (!is.na(split_by)) {
+        if (!grepl("^[A-Za-z0-9_.:-]{1,128}$", split_by) || !(split_by %in% colnames(meta))) stop("split column unavailable")
+        splits <- as.character(meta[[split_by]])
+        keep <- keep[!is.na(splits[keep]) & nzchar(splits[keep])]
+        split_levels <- sort(unique(splits[keep]))
+        if (length(split_levels) < 1L || length(split_levels) > 64L) stop("split column must have 1-64 values")
+        if (length(split_levels) * length(keep_groups) > 512L) stop("expression table exceeds the summary budget")
+      }
+      # Every cell of the kept groups (up to 200,000), so per-group and
+      # per-sample averages are exact.
+      if (length(keep) > 200000L) {
+        keep <- keep[unique(as.integer(round(seq(1, length(keep), length.out = 200000L))))]
       }
       fetched <- FetchData(global_obj, vars = features, cells = colnames(global_obj)[keep])
-      fetched$.group <- groups[keep]
-      output_rows <- list()
-      for (feature in features) for (group in keep_groups) {
-        values <- as.numeric(fetched[fetched$.group == group, feature])
+      cell_group <- groups[keep]
+      summarize_cells <- function(values) {
+        values <- as.numeric(values)
         values <- values[is.finite(values)]
-        if (length(values) > 0) output_rows[[length(output_rows) + 1L]] <- list(
-          feature = feature, group = group, average = mean(values), pct_detected = mean(values > 0) * 100)
+        if (length(values) == 0) return(NULL)
+        list(average = mean(values), pct_detected = mean(values > 0) * 100, count = length(values))
       }
-      panels[[1]] <- list(type = "feature_group", title = "Feature expression by group", rows = output_rows)
+      if (is.null(splits)) {
+        output_rows <- list()
+        for (feature in features) for (group in keep_groups) {
+          stats <- summarize_cells(fetched[cell_group == group, feature])
+          if (!is.null(stats)) output_rows[[length(output_rows) + 1L]] <- c(list(feature = feature, group = group), stats)
+        }
+        panels[[1]] <- list(type = "feature_group", title = "Feature expression by group", field = group_by_label(params), rows = output_rows)
+      } else {
+        cell_split <- splits[keep]
+        split_condition <- NULL
+        if (!identical(split_by, "condition") && "condition" %in% colnames(meta)) {
+          pairs <- unique(data.frame(split = cell_split, condition = as.character(meta$condition[keep]), stringsAsFactors = FALSE))
+          if (!anyDuplicated(pairs$split) && !anyNA(pairs$condition)) split_condition <- setNames(pairs$condition, pairs$split)
+        }
+        for (feature in features) {
+          output_rows <- list()
+          for (group in keep_groups) for (split in split_levels) {
+            stats <- summarize_cells(fetched[cell_group == group & cell_split == split, feature])
+            if (is.null(stats)) next
+            row <- c(list(feature = feature, group = group, split = split), stats)
+            if (!is.null(split_condition)) row$condition <- split_condition[[split]]
+            output_rows[[length(output_rows) + 1L]] <- row
+          }
+          panels[[length(panels) + 1L]] <- list(type = "feature_group", title = paste(feature, "by group and", split_by),
+            field = split_by, rows = output_rows)
+        }
+      }
     }
     panels <- Filter(Negate(is.null), panels)
     if (length(panels) == 0) stop("no exploratory summary available")
@@ -1683,6 +1730,17 @@ function(req, res) {
     }
     if (grepl("Expression table exceeds budget", conditionMessage(e), fixed = TRUE)) {
       return(list(error = "exploratory analysis failed", code = "EXPLORATION_TABLE_TOO_LARGE"))
+    }
+    input_codes <- c(
+      "group column unavailable" = "GROUP_COLUMN_INVALID", "group column must be categorical" = "GROUP_COLUMN_INVALID",
+      "cluster groups unavailable" = "GROUP_COLUMN_INVALID",
+      "split column unavailable" = "SPLIT_COLUMN_INVALID", "split column must have 1-64 values" = "SPLIT_COLUMN_INVALID",
+      "metadata field unavailable" = "METADATA_FIELD_INVALID", "metadata field must be categorical" = "METADATA_FIELD_INVALID",
+      "metadata field must have 1-32 values" = "METADATA_FIELD_INVALID",
+      "expression table exceeds the summary budget" = "EXPLORATION_SUMMARY_TOO_LARGE",
+      "composition table exceeds the summary budget" = "EXPLORATION_SUMMARY_TOO_LARGE")
+    if (conditionMessage(e) %in% names(input_codes)) {
+      return(list(error = "exploratory analysis failed", code = unname(input_codes[[conditionMessage(e)]])))
     }
     list(error = "exploratory analysis failed")
   })

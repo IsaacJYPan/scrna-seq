@@ -14,6 +14,7 @@ const EXPLORATORY_ANALYSIS_PARAM_NAMES = Object.freeze([
   'recipe',
   'features',
   'groupBy',
+  'splitBy',
   'metadataField',
   'maxGroups',
   'histogramBins',
@@ -105,10 +106,12 @@ function validateExploratoryAnalysisParams(input) {
   }
 
   if (recipe === 'feature_by_group' || recipe === 'group_composition') {
-    params.groupBy = raw.groupBy === undefined ? 'seurat_clusters' : String(raw.groupBy).trim();
-    if (!['seurat_clusters', 'ident'].includes(params.groupBy)) {
-      throw codedError('INVALID_PARAMETER', 'groupBy must be seurat_clusters or ident.');
-    }
+    // Clusters, the active identity, or any categorical cell metadata column.
+    params.groupBy = raw.groupBy === undefined ? 'seurat_clusters' : safeFieldName(raw.groupBy, 'groupBy');
+  }
+  if (raw.splitBy !== undefined) {
+    if (recipe !== 'feature_by_group') throw codedError('INVALID_PARAMETER', 'splitBy applies only to feature_by_group.');
+    params.splitBy = safeFieldName(raw.splitBy, 'splitBy');
   }
   if (recipe === 'group_composition') {
     // The categorical column that splits cells, usually the sample or condition.

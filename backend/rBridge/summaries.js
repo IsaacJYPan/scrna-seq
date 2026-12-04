@@ -401,7 +401,7 @@ function sanitizeExplorationSummary(body) {
     for (const row of rows.slice(0, 512)) {
       if (!row || typeof row !== 'object') continue;
       const clean = {};
-      for (const key of ['label', 'feature', 'group', 'condition']) {
+      for (const key of ['label', 'feature', 'group', 'split', 'condition']) {
         const value = sanitizeRuntimeField(row[key], 128);
         if (value) clean[key] = value;
       }

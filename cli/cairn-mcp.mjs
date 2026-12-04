@@ -23,6 +23,7 @@ export const MCP_INSTRUCTIONS = [
   'Cairn delegated-agent tools. Start with get_context to see what you may do. Tools that need a capability your grant lacks return SCOPE_DENIED: skip those steps (writing R, proposals, re-clustering) and say in your report which ones a person would need to grant. The notebook, ledger and reports are always available.',
   'Prefer verified code. Call list_verified_code before any analysis: it lists every reviewed workflow and trusted library method, whether this project approved it, and reviewed multi-step chains.',
   'Run verified code through a study: list_studies, create_plan, submit_run, get_run, get_run_results.',
+  'For quick read-only questions about a saved result (cells per sample or cell type, a gene by group and by sample), use query_analysis; it needs no study and changes nothing. Full method tables and .rds results can be read inside run_r_script with inputArtifacts.',
   'If get_context shows openDevelopment: true, every verified entry is approved and you set up your own studies (create_study) and sandboxes (create_sandbox) instead of asking a person; follow-on steps run on any saved result with sourceAnalysisObjectId.',
   'Otherwise, if a verified entry fits but is not approved or has no study, ask a person or use create_proposal rather than re-implementing it.',
   'Write your own R only when nothing verified covers the step: list_sandboxes, run_r_script (with its reason), get_sandbox_run, read_sandbox_file. That code is flagged as AI-written; inputs are read-only and outputs stay drafts until a person reviews and promotes them. Keep scripts short and close to standard Seurat and Bioconductor calls so they are quick to review.',
@@ -41,6 +42,33 @@ export const MCP_INSTRUCTIONS = [
   'Column settings (cell type, sample, condition, cluster columns) must name a column of the input; inspect_run on the input result lists its cellMetadata columns and their values.',
 ].join(' ');
 const PROTOCOL_VERSIONS = ['2025-06-18', '2025-03-26', '2024-11-05'];
+
+// Query answers as compact tab-separated tables, one per panel.
+function renderQuery(data) {
+  if (!data || typeof data !== 'object' || !data.queryId) return null;
+  const lines = [`query ${data.queryId} on ${data.analysisObjectId}: ${data.state}`];
+  if (data.failure) lines.push(`failed: ${data.failure.code || ''} ${data.failure.message}`.trim());
+  if (data.next) lines.push(data.next);
+  const result = data.result;
+  if (result) {
+    if (result.nCells !== undefined) lines.push(`cells: ${result.nCells}, genes: ${result.nFeatures ?? '?'}`);
+    if (result.metadataFields?.length) lines.push(`metadata columns: ${result.metadataFields.join(', ')}`);
+    for (const panel of result.panels || []) {
+      lines.push('', `## ${panel.title}${panel.field ? ` (${panel.field})` : ''}`);
+      const columns = [];
+      for (const row of panel.rows || []) for (const key of Object.keys(row)) if (!columns.includes(key)) columns.push(key);
+      lines.push(columns.join('\t'));
+      for (const row of panel.rows || []) {
+        lines.push(columns.map((key) => {
+          const value = row[key];
+          if (typeof value === 'number' && !Number.isInteger(value)) return String(Number(value.toPrecision(4)));
+          return value === undefined || value === null ? '' : String(value);
+        }).join('\t'));
+      }
+    }
+  }
+  return { content: [{ type: 'text', text: lines.join('\n') }] };
+}
 
 // Analysis tabs of the agent notebook; must match shared/agentNotebookTabs.mjs
 // (checked by the tests). The CLI is standalone, so the list is repeated here.
@@ -76,6 +104,7 @@ const ID = {
   dataset: /^[A-Za-z0-9_-]{1,80}$/,
   figure: /^fig_[0-9a-f]+$/,
   root: /^[a-z][a-z0-9_-]{0,31}$/,
+  query: /^aq_[0-9a-f]{24}$/,
 };
 
 // Remote paths are relative to a folder a person pinned to the sandbox. The
@@ -292,6 +321,37 @@ export const TOOLS = [
     { ...projectProp, runId: { type: 'string' } },
     ['projectId', 'runId'],
     a => ({ method: 'GET', path: `${project(a)}/runs/${str(a, 'runId', ID.inspectableRun, HISTORY_RUN_HINT)}/inspection` })
+  ),
+  tool(
+    'query_analysis',
+    'Read-only question about a saved analysis (its analysisObjectId, e.g. a run result). Nothing is changed. recipe: "overview" (cells, genes, QC distributions, cells per cluster, and the metadata columns you can use); "metadata_distribution" (counts per value of metadataField, or a histogram if numeric); "group_composition" (fraction of each groupBy group within each value of metadataField, e.g. cell types per sample); "feature_by_group" (average expression and % of cells detecting up to 12 genes per groupBy group; add splitBy, e.g. "sample", for one row per group and sample, to check a finding donor by donor). groupBy is "seurat_clusters" (default), "ident", or any categorical metadata column such as a cell-type column. Waits up to waitSeconds (default 20) for the answer; if it is still running, call get_query.',
+    {
+      ...projectProp,
+      analysisObjectId: { type: 'string' },
+      recipe: { type: 'string', enum: ['overview', 'metadata_distribution', 'group_composition', 'feature_by_group'] },
+      features: { type: 'array', items: { type: 'string' }, maxItems: 12, description: 'Genes for feature_by_group.' },
+      groupBy: { type: 'string', description: 'Grouping column (default seurat_clusters).' },
+      splitBy: { type: 'string', description: 'feature_by_group only: second column, usually the sample.' },
+      metadataField: { type: 'string', description: 'Column for metadata_distribution and group_composition.' },
+      maxGroups: { type: 'integer', minimum: 2, maximum: 32 },
+      waitSeconds: { type: 'integer', minimum: 0, maximum: 25 }
+    },
+    ['projectId', 'analysisObjectId'],
+    a => {
+      const body = {};
+      for (const key of ['recipe', 'features', 'groupBy', 'splitBy', 'metadataField', 'maxGroups', 'waitSeconds'])
+        if (a[key] !== undefined) body[key] = a[key];
+      return { method: 'POST', path: `${project(a)}/analysis-objects/${str(a, 'analysisObjectId', ID.object)}/query`, body };
+    },
+    { readOnly: false, render: renderQuery }
+  ),
+  tool(
+    'get_query',
+    'Answer of a query_analysis call that was still running.',
+    { ...projectProp, queryId: { type: 'string' }, waitSeconds: { type: 'integer', minimum: 0, maximum: 25 } },
+    ['projectId', 'queryId'],
+    a => ({ method: 'GET', path: `${project(a)}/queries/${str(a, 'queryId', ID.query)}${Number.isInteger(a.waitSeconds) && a.waitSeconds > 0 ? `?waitSeconds=${a.waitSeconds}` : ''}` }),
+    { render: renderQuery }
   ),
   tool(
     'preview_artifact',

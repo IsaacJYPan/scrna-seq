@@ -49,6 +49,14 @@ const SAFE_HANDLER_DOMAIN_MESSAGES = Object.freeze({
     'A package this analysis needs is not installed in the analysis runtime. Ask an operator to update the runtime image; retrying will fail the same way.',
   FEATURES_NOT_FOUND:
     'None of the requested genes are in this dataset. Check the gene symbols (for example CD3E for human, Cd3e for mouse) and try again.',
+  GROUP_COLUMN_INVALID:
+    'groupBy must name a categorical cell metadata column (seurat_clusters, ident, or a column listed by the overview recipe).',
+  SPLIT_COLUMN_INVALID:
+    'splitBy must name a cell metadata column with 1-64 values (for example the sample column listed by the overview recipe).',
+  METADATA_FIELD_INVALID:
+    'metadataField must name a cell metadata column listed by the overview recipe; group_composition needs a categorical one with 1-32 values.',
+  EXPLORATION_SUMMARY_TOO_LARGE:
+    'The answer would exceed 512 rows (groups x values). Lower maxGroups or use a column with fewer values.',
   EXPLORATION_TABLE_TOO_LARGE:
     'The requested genes across every sample and population make a table larger than this figure allows. Request fewer genes, or merge populations, and run again.',
   SEURAT_PIPELINE_FAILED:

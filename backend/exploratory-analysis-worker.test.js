@@ -147,8 +147,15 @@ describe('exploratory analysis validation and sanitization', () => {
     }).params).toEqual({
       recipe: 'group_composition', metadataField: 'sample_id', groupBy: 'ident', maxGroups: 24, histogramBins: 24,
     });
-    expect(() => validateExploratoryAnalysisParams({ recipe: 'group_composition', metadataField: 'sample_id', groupBy: 'donor' }))
-      .toThrowError(/groupBy must be/i);
+    // Any categorical metadata column may group cells; unsafe names are refused.
+    expect(validateExploratoryAnalysisParams({ recipe: 'group_composition', metadataField: 'sample_id', groupBy: 'cell_type' })
+      .params.groupBy).toBe('cell_type');
+    expect(() => validateExploratoryAnalysisParams({ recipe: 'group_composition', metadataField: 'sample_id', groupBy: 'a b' }))
+      .toThrowError(/groupBy contains unsupported/i);
+    expect(validateExploratoryAnalysisParams({ recipe: 'feature_by_group', features: ['ISG15'], groupBy: 'cell_type', splitBy: 'sample' })
+      .params).toMatchObject({ groupBy: 'cell_type', splitBy: 'sample' });
+    expect(() => validateExploratoryAnalysisParams({ recipe: 'group_composition', metadataField: 'sample_id', splitBy: 'sample' }))
+      .toThrowError(/splitBy applies only/i);
     const safe = sanitizeExplorationSummary({
       ...explorationBody(),
       recipe: 'group_composition',

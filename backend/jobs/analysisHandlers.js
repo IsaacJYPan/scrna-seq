@@ -551,7 +551,8 @@ async function exploratoryAnalysisHandler(ctx) {
       callR: ctx.callR,
     });
   } catch (error) {
-    if (error && ['R_PACKAGE_UNAVAILABLE', 'FEATURES_NOT_FOUND', 'EXPLORATION_TABLE_TOO_LARGE'].includes(error.rCode)) {
+    if (error && ['R_PACKAGE_UNAVAILABLE', 'FEATURES_NOT_FOUND', 'EXPLORATION_TABLE_TOO_LARGE', 'GROUP_COLUMN_INVALID',
+      'SPLIT_COLUMN_INVALID', 'METADATA_FIELD_INVALID', 'EXPLORATION_SUMMARY_TOO_LARGE'].includes(error.rCode)) {
       throw codedHandlerError(error.rCode, SAFE_HANDLER_DOMAIN_MESSAGES[error.rCode]);
     }
     throw error;

@@ -110,6 +110,21 @@ These apply in every mode:
   with `input_path("<artifactId>")`. The worker checks each file's checksum
   before staging it. Slurm targets copy them to the cluster, like the
   checkpoint.
+- `query_analysis` (`POST …/analysis-objects/:id/query`, `results.inspect`
+  and the labels disclosure) asks a saved analysis a read-only aggregate
+  question and needs no study:
+  - `overview`: cells, genes, QC distributions, and the metadata columns.
+  - `metadata_distribution`: one column's values or histogram.
+  - `group_composition`: groups per value of a column.
+  - `feature_by_group`: mean expression and percent detected, for up to 12
+    genes per group. Add `splitBy` (for example the sample) to check a finding
+    donor by donor.
+
+  `groupBy` can be any categorical metadata column. Each query runs as an
+  `explore.summarize.v1` job owned by the sponsor on the saved checkpoint, and
+  nothing is written back. It is recorded in `agent_queries`, and the audit
+  log records `analysis.queried`. An agent may have 3 queries running at
+  once. The call waits up to 25 seconds; `get_query` fetches a later answer.
 - `read_sandbox_file` reads text files up to 20 MiB in pages of 256 KiB of
   whole lines. To get the next page, pass the returned `nextOffset` as
   `offset`.
