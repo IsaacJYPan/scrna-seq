@@ -342,6 +342,23 @@ describe.skipIf(!CONFIGURED)('agent sandboxes', () => {
     expect(pages).toBeGreaterThan(1);
     expect(text).toBe(big);
     expect((await ctx.agent(`/sandbox-runs/${first.data.run.id}/files/all.csv?offset=99999999`)).status).toBe(400);
+
+    // A later run builds on an output file of this one.
+    const fromRun = { runId: first.data.run.id, file: 'all.csv' };
+    expect((await submit(ctx, 'req-sandbox-0a04', { inputFiles: [{ runId: first.data.run.id, file: 'nope.csv' }] })).data.code)
+      .toBe('INPUT_NOT_FOUND');
+    const chained = await submit(ctx, 'req-sandbox-0a05', { inputFiles: [fromRun] });
+    expect(chained.status, JSON.stringify(chained.data)).toBe(201);
+    const chainedJob = (await db.query('SELECT parameters_json FROM jobs WHERE id = $1', [await jobIdOf(chained.data.run.id)])).rows[0];
+    const [fileArtifact] = JSON.parse(chainedJob.parameters_json).artifactInputs;
+    expect(fileArtifact).toMatch(/^art_[0-9a-f]{24}$/);
+    const resolved = await db.resolveExpertRArtifactInput(fileArtifact, ctx.project.id);
+    expect(resolved).toMatchObject({ originalFilename: 'all.csv', sizeBytes: Buffer.byteLength(big),
+      checksumSha256: crypto.createHash('sha256').update(big).digest('hex') });
+    // The copy is made once and reused, even when a later submission is refused.
+    expect((await submit(ctx, 'req-sandbox-0a06', { inputFiles: [fromRun] })).data.code).toBe('BUDGET_EXCEEDED');
+    const copies = await db.query(`SELECT id FROM job_artifacts WHERE job_id = $1 AND artifact_type = 'sandbox_output_file'`, [jobId]);
+    expect(copies.rows.map((row) => row.id)).toEqual([fileArtifact]);
   });
 
   it('answers read-only aggregate queries about a saved analysis', async () => {

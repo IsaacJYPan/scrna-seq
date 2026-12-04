@@ -545,6 +545,8 @@ export const TOOLS = [
         items: { type: 'object', properties: { root: { type: 'string' }, path: { type: 'string' } }, required: ['root', 'path'], additionalProperties: false } },
       inputArtifacts: { type: 'array', maxItems: 10, items: { type: 'string' },
         description: 'Stored outputs of earlier runs in this project (artifactId values from inspect_run: full tables as JSON, .rds results, other checkpoints) to copy in read-only. Read one in R with input_path("<artifactId>"); JSON tables load with jsonlite::fromJSON(input_path(id)).' },
+      inputFiles: { type: 'array', maxItems: 10, description: 'Output files of your earlier sandbox runs (draft_ready) to copy in read-only, so one run can build on the last: { runId, file } with file as listed by get_sandbox_run. Read one in R with input_path("<file name without folders>"). Counts toward the 10 inputs shared with inputArtifacts.',
+        items: { type: 'object', properties: { runId: { type: 'string' }, file: { type: 'string' } }, required: ['runId', 'file'], additionalProperties: false } },
       requestId: requestIdProp
     },
     ['projectId', 'sandboxId', 'title', 'script', 'reason', 'tab'],
@@ -567,10 +569,22 @@ export const TOOLS = [
           return id;
         });
       }
+      if (a.inputFiles !== undefined) {
+        if (!Array.isArray(a.inputFiles) || a.inputFiles.length > 10) throw new ToolInputError('inputFiles must list at most 10 files.');
+        body.inputFiles = a.inputFiles.map((entry) => {
+          if (!entry || typeof entry !== 'object') throw new ToolInputError('Each input file needs runId and file.');
+          const file = typeof entry.file === 'string' ? entry.file : '';
+          if (!/^[A-Za-z0-9][A-Za-z0-9._/-]{0,159}$/.test(file) || file.split('/').includes('..')) {
+            throw new ToolInputError('file is an output file name as listed by get_sandbox_run, such as markers.csv.');
+          }
+          return { runId: str(entry, 'runId', ID.sandboxRun), file };
+        });
+      }
       body.requestId =
         a.requestId === undefined
           ? defaultRequestId([base, body.title, body.script, body.inputAnalysisObjectId ?? '', body.tab, ...(body.remoteInputs?.length ? [JSON.stringify(body.remoteInputs)] : []),
-            ...(body.inputArtifacts?.length ? [JSON.stringify(body.inputArtifacts)] : [])])
+            ...(body.inputArtifacts?.length ? [JSON.stringify(body.inputArtifacts)] : []),
+            ...(body.inputFiles?.length ? [JSON.stringify(body.inputFiles)] : [])])
           : str(a, 'requestId', ID.requestId, REQUEST_ID_HINT);
       return { method: 'POST', path: base, body };
     },

@@ -110,6 +110,14 @@ These apply in every mode:
   with `input_path("<artifactId>")`. The worker checks each file's checksum
   before staging it. Slurm targets copy them to the cluster, like the
   checkpoint.
+- A sandbox run can also build on files written by earlier sandbox runs in
+  the project: `inputFiles: [{ runId, file }]` names a `draft_ready` run and
+  an output file listed by `get_sandbox_run`. The first use copies the file
+  out of that run's output archive into a stored output of the run that
+  wrote it (type `sandbox_output_file`); later uses reuse the copy. It is
+  staged like `inputArtifacts` (checksum checked, read-only) and read with
+  `input_path("<file name>")` or `read_input("<file name>")`. `inputFiles`
+  and `inputArtifacts` together take at most 10 files.
 - `query_analysis` (`POST …/analysis-objects/:id/query`, `results.inspect`
   and the labels disclosure) asks a saved analysis a read-only aggregate
   question and needs no study:
@@ -1144,10 +1152,9 @@ cannot obtain human credentials. Before issuing agent credentials:
 
 ## Not yet implemented
 
-Slurm for approved job types other than the Seurat pipelines, chaining one
-sandbox run's outputs into the next run's inputs (each run starts from a pinned
-saved analysis), per-run OS isolation for approved workflow runs in the shared R
-service, composition beyond one follow-on step, and standing acceptance rules.
+Slurm for approved job types other than the Seurat pipelines, per-run OS
+isolation for approved workflow runs in the shared R service, composition
+beyond one follow-on step, and standing acceptance rules.
 Agent-specific limits do not change what people can do with their own
 sessions.
 

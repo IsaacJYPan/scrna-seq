@@ -15,7 +15,10 @@ const { openDevelopment } = require('../openDevelopment');
 const { chargedSandboxRunCpuSql, delegationChargedCpuSql } = require('../resourceAdmission/cpuCharge');
 const { READ_ROLES, WRITE_ROLES, MANAGE_ROLES, codedError } = require('../policy/agentCapabilities');
 const { recordAutomationEvent } = require('../automation/automationAudit');
-const { validateExpertRParams, expertRSandboxEnabled, EXPERT_R_PROFILE } = require('../expertR');
+const {
+  validateExpertRParams, expertRSandboxEnabled, EXPERT_R_PROFILE,
+  sanitizeExpertRInputFilename, maxExpertRInputBytesForFilename,
+} = require('../expertR');
 const { lintRScript } = require('./scriptLint');
 const { expertRAccessSql } = require('../expertRAccess');
 const { installationLimits } = require('../resourceAdmission/admission');
@@ -599,8 +602,89 @@ function createSandboxService({ db, withTransaction, provider, getEnvironment, c
     return { id: rows[0].id, canConfine: /^linux/i.test(String(rows[0].platform || '')) };
   }
 
+  // Earlier sandbox runs keep their outputs inside one archive. To use one of
+  // those files as an input, it is copied out once into a stored output of the
+  // run that wrote it; the input staging then treats it like any other
+  // stored output (checksum checked, read-only under input/files).
+  const SANDBOX_OUTPUT_FILE_TYPE = 'sandbox_output_file';
+  function normalizeInputFiles(raw) {
+    if (raw === undefined) return [];
+    if (!Array.isArray(raw) || raw.length > 10) {
+      throw codedError('INVALID_INPUT', 'inputFiles must be a list of at most 10 { runId, file } entries.', 400);
+    }
+    const seen = new Set();
+    return raw.map((entry) => {
+      if (!entry || typeof entry !== 'object' || Array.isArray(entry)) {
+        throw codedError('INVALID_INPUT', 'Each inputFiles entry is { runId, file }.', 400);
+      }
+      rejectUnknown(entry, ['runId', 'file']);
+      const runId = String(entry.runId || '');
+      const file = String(entry.file || '');
+      if (!/^[A-Za-z0-9_-]{3,128}$/.test(runId) || !file || file.length > 160) {
+        throw codedError('INVALID_INPUT', 'Each inputFiles entry needs a sandbox runId and an output file name from get_sandbox_run.', 400);
+      }
+      const key = `${runId}\u0000${file}`;
+      if (seen.has(key)) throw codedError('INVALID_INPUT', `${file} from ${runId} is listed twice.`, 400);
+      seen.add(key);
+      return { runId, file };
+    });
+  }
+
+  async function storedOutputForRunFile(actor, { runId, file }) {
+    const projectId = actor.delegation.projectId;
+    const { rows } = await db.query(`${RUN_SELECT} WHERE sr.id = $1 AND sb.project_id = $2`, [runId, projectId]);
+    const row = rows[0];
+    if (!row) throw codedError('INPUT_NOT_FOUND', `No sandbox run ${runId} in this project.`, 404);
+    if (runState(row) !== 'draft_ready') {
+      throw codedError('INVALID_INPUT', `Run ${runId} has no outputs to use (it is ${runState(row)}).`, 409);
+    }
+    const bundle = bundleOf(row);
+    const listed = bundle && bundle.files.find((entry) => entry.name === file);
+    if (!listed) throw codedError('INPUT_NOT_FOUND', `Run ${runId} has no output named ${file}.`, 404);
+    const existing = await db.query(
+      `SELECT id FROM job_artifacts WHERE job_id = $1 AND artifact_type = $2 AND name = $3 AND status = 'available'
+          AND storage_kind = 'local_internal' ORDER BY created_at, id LIMIT 1`,
+      [row.job_id, SANDBOX_OUTPUT_FILE_TYPE, file]);
+    if (existing.rows[0]) return existing.rows[0].id;
+    let filename;
+    try {
+      filename = sanitizeExpertRInputFilename(file.split('/').pop());
+    } catch (error) {
+      throw codedError('INVALID_INPUT', `${file}: ${error.message}`, 400);
+    }
+    const maxBytes = maxExpertRInputBytesForFilename(filename);
+    if (!fileKind(filename) || listed.sizeBytes > maxBytes) {
+      throw codedError('INVALID_INPUT', `${file} cannot be used as an input (type or size).`, 400);
+    }
+    const { content } = await readBundleFile(provider, bundle, file, { maxBytes });
+    const storage = require('../storage');
+    const artifactId = `art_${crypto.randomBytes(12).toString('hex')}`;
+    const key = storage.projectStorageFileKey(projectId, 'artifacts', artifactId, filename);
+    const fs = require('fs');
+    const os = require('os');
+    const path = require('path');
+    const staging = await fs.promises.mkdtemp(path.join(os.tmpdir(), 'cairn-run-file-'));
+    const temp = path.join(staging, filename);
+    let stored;
+    try {
+      await fs.promises.writeFile(temp, content, { flag: 'wx', mode: 0o600 });
+      stored = await provider.putFileFromPath(temp, key);
+    } finally {
+      await fs.promises.rm(staging, { recursive: true, force: true });
+    }
+    await db.query(
+      `INSERT INTO job_artifacts (id, project_id, job_id, created_by_user_id, artifact_type, name, mime_type,
+          storage_kind, storage_uri, checksum_sha256, size_bytes, status, metadata_json)
+        VALUES ($1, $2, $3, $4, $5, $6, $7, 'local_internal', $8, $9, $10, 'available', $11)`,
+      [artifactId, projectId, row.job_id, actor.sponsorUserId, SANDBOX_OUTPUT_FILE_TYPE, file, fileKind(filename).mimeType,
+        stored.key, stored.checksumSha256, stored.sizeBytes,
+        JSON.stringify({ sourceSandboxRunId: row.id, sourceBundleId: bundle.id, file })]);
+    return artifactId;
+  }
+
   async function submitRun(actor, sandboxId, body = {}) {
-    rejectUnknown(body, ['requestId', 'title', 'script', 'inputAnalysisObjectId', 'reason', 'tab', 'remoteInputs', 'inputArtifacts']);
+    rejectUnknown(body, ['requestId', 'title', 'script', 'inputAnalysisObjectId', 'reason', 'tab', 'remoteInputs', 'inputArtifacts', 'inputFiles']);
+    const inputFiles = normalizeInputFiles(body.inputFiles);
     if (!REQUEST_ID.test(String(body.requestId))) {
       throw codedError('INVALID_REQUEST_ID', 'requestId must be 8-80 letters, digits, "-" or "_".', 400);
     }
@@ -626,7 +710,10 @@ function createSandboxService({ db, withTransaction, provider, getEnvironment, c
     } catch (error) {
       throw codedError(body.inputArtifacts === undefined ? 'INVALID_SCRIPT' : 'INVALID_INPUT', error.message, 400);
     }
-    const artifactInputs = validated.params.artifactInputs || [];
+    let artifactInputs = validated.params.artifactInputs || [];
+    if (artifactInputs.length + inputFiles.length > 10) {
+      throw codedError('INVALID_INPUT', 'Use at most 10 earlier outputs (inputArtifacts and inputFiles together).', 400);
+    }
     // A static check first, for early, line-numbered feedback. The kernel
     // confinement of the run is what enforces where it can write.
     const checks = lintRScript(validated.params.script);
@@ -640,7 +727,8 @@ function createSandboxService({ db, withTransaction, provider, getEnvironment, c
     const requestSha256 = crypto.createHash('sha256')
       .update(JSON.stringify([String(sandboxId), title, validated.scriptSha256, body.inputAnalysisObjectId ?? null, tab,
         ...(requestedRemote ? [requestedRemote.map((entry) => [entry?.root ?? null, entry?.path ?? null])] : []),
-        ...(artifactInputs.length ? [['artifacts', ...artifactInputs]] : [])])).digest('hex');
+        ...(artifactInputs.length ? [['artifacts', ...artifactInputs]] : []),
+        ...(inputFiles.length ? [['files', ...inputFiles.map((entry) => [entry.runId, entry.file])]] : [])])).digest('hex');
 
     // Replays return the original run before any other check.
     const prior = await db.query(
@@ -664,6 +752,12 @@ function createSandboxService({ db, withTransaction, provider, getEnvironment, c
         const root = target.remote_roots_json.find((candidate) => candidate.name === entry.root);
         await remote().resolve(root, entry.path);
       }
+    }
+    if (inputFiles.length > 0) {
+      const fromRuns = [];
+      for (const entry of inputFiles) fromRuns.push(await storedOutputForRunFile(actor, entry));
+      artifactInputs = [...new Set([...artifactInputs, ...fromRuns])];
+      validated = validateExpertRParams({ profileId: EXPERT_R_PROFILE.id, script: body.script, inputIds: [], artifactInputs });
     }
     if (artifactInputs.length > 0) {
       // Fail now on an unreadable output; the worker resolves and verifies
