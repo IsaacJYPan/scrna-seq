@@ -379,6 +379,7 @@ describe.skipIf(!CONFIGURED)('compute runners', () => {
       throw Object.assign(new Error('nope'), { code: 'UNSUPPORTED_TASK' });
     });
     try {
+      await vi.waitFor(async () => expect(await getRunnerStore(dbmod).listActiveRunnerIds()).toContain(laptop.runnerId));
       const listed = await api(server, `/api/projects/${project.id}/computer-files?extensions=.h5`, { token: alice.token });
       expect(listed.status).toBe(200);
       expect(listed.data).toMatchObject({ computer: { name: 'dana-laptop' }, files: [{ folderName: 'sequencing', relativePath: 'run1/sample.h5', sizeBytes: 8 }] });

@@ -57,8 +57,9 @@ const { validateConditionComparisonParams } = require('./conditionComparison');
 const { codedError } = require('./codedError');
 const {
   storedExpertRParams,
-  expertRSandboxEnabled,
+  expertRPolicyEnabled,
 } = require('./expertR');
+const { expertRPlacement } = require('./expertRPlacement');
 const {
   validateCellChatInferenceParams,
 } = require('./cellChatInference');
@@ -1818,6 +1819,7 @@ async function createProjectJobInternal(userId, projectId, input = {}, retryOfJo
   const parameters = input.parameters === undefined ? {} : input.parameters;
   assertPlainObject(parameters, 'INVALID_PARAMETERS', 'parameters must be a plain JSON object.');
   let storedParameters = parameters;
+  let expertPlacement = null;
   let analysisObjectId = null;
   let analysisObject = null;
   if (input.analysisObjectId !== undefined && input.analysisObjectId !== null) {
@@ -1928,14 +1930,17 @@ async function createProjectJobInternal(userId, projectId, input = {}, retryOfJo
     try { storedParameters = resolveMethodParameters(method, p.values); } catch (error) {
       throw codedError('INVALID_PARAMETERS', error.message);
     }
-    if (!expertRSandboxEnabled() || config.demoMode()) {
-      throw codedError('EXPERT_R_UNAVAILABLE', 'Trusted methods need the isolated R runtime, which is not enabled here.');
+    expertPlacement = await expertRPlacement(query, owner, { freeForm: false, demoMode: config.demoMode() });
+    if (!expertPlacement.available) {
+      throw codedError('EXPERT_R_UNAVAILABLE', `Reviewed methods need a connected computer or the isolated R runtime. ${expertPlacement.reason}`);
     }
   }
   if (jobType === 'expert.r.v1') {
     storedParameters = storedExpertRParams(parameters);
-    if (!expertRSandboxEnabled() || config.demoMode()) {
-      throw codedError('EXPERT_R_UNAVAILABLE', 'Expert R sandbox is not enabled for this deployment.');
+    expertPlacement = await expertRPlacement(query, owner, { demoMode: config.demoMode() });
+    if (!expertPlacement.available) throw codedError('EXPERT_R_UNAVAILABLE', expertPlacement.reason);
+    if (expertPlacement.onRunner && storedParameters.environment) {
+      throw codedError('INVALID_PARAMETERS', 'Pinned container environments do not apply to compute runners.');
     }
     if (!(await hasExpertRExecuteCapability(owner, pid))) {
       throw codedError('FORBIDDEN', 'Expert R access is not approved for this account.');
@@ -1979,6 +1984,12 @@ async function createProjectJobInternal(userId, projectId, input = {}, retryOfJo
       [id, Number(owner), pid, retryOfJobId, analysisObjectId, resultAnalysisObjectId, datasetId,
         jobType, INITIAL_JOB_STATUS, JSON.stringify(storedParameters), maxAttemptsForJobType(jobType, pid), executionTarget]
     );
+    // The runner trigger gives every new job the owner's default runner; R
+    // that runner cannot confine runs in the server's sandbox instead.
+    if (expertPlacement && !expertPlacement.onRunner && rows[0].runner_id) {
+      await (client ? client.query.bind(client) : query)('UPDATE jobs SET runner_id = NULL WHERE id = $1', [rows[0].id]);
+      rows[0].runner_id = null;
+    }
     const job = rowToJob(rows[0]);
     if (requestId) {
       const receipt = await client.query(`INSERT INTO project_job_submissions
@@ -1996,7 +2007,7 @@ async function createProjectJobInternal(userId, projectId, input = {}, retryOfJo
     if (jobType === 'expert.r.v1') {
       await client.query('SELECT id FROM users WHERE id=$1 FOR UPDATE', [Number(owner)]);
       const access = await client.query(`SELECT 1 WHERE ${expertRAccessSql('$1', '$2')}`, [Number(owner),pid]);
-      if (!access.rows[0] || !expertRSandboxEnabled() || config.demoMode()) throw codedError('FORBIDDEN', 'Expert R access is not approved for this account.');
+      if (!access.rows[0] || !expertRPolicyEnabled() || config.demoMode()) throw codedError('FORBIDDEN', 'Expert R access is not approved for this account.');
     }
     return null;
   } } : {});

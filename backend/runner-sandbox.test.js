@@ -61,10 +61,23 @@ describe('approved methods on a compute runner', () => {
     expect(WORKFLOW_SANDBOX_POLICY_VERSIONS).toContain(RUNNER_SANDBOX_POLICY_VERSION);
   });
 
-  it('refuses workflow private inputs, pinned containers for free-form R, and an unreported runtime', async () => {
+  it('stages earlier steps\' outputs as inputs, fetching them from the server', async () => {
+    const file = { name: 'summary.json', storageKey: `${OUT}-summary.json`, sizeBytes: 12, checksumSha256: 'c'.repeat(64) };
+    const { run, store } = sandboxWith([
+      { ok: true, value: { workflowFiles: [file] } },
+      { ok: true, value: { sizeBytes: 12 } },
+    ]);
+    const stepInput = { id: `eri_${'1'.repeat(24)}`, originalFilename: `eri_${'1'.repeat(24)}.rds`,
+      internalStorageKey: 'projects/proj_1/artifacts/art_0/workflow-output-table.rds', sizeBytes: 5, checksumSha256: 'd'.repeat(64) };
+    await run({ ...request, privateInputs: [stepInput] });
+    expect(store.tasks[0].payload.inputs).toEqual([{ id: stepInput.id, name: stepInput.originalFilename,
+      storageKey: stepInput.internalStorageKey, sizeBytes: 5, checksumSha256: 'd'.repeat(64) }]);
+  });
+
+  it('refuses pinned containers and an unreported runtime', async () => {
     const { run, store } = sandboxWith([]);
     await expect(run({ ...request, workflowOutputs: undefined, environment: { imageDigest: DIGEST } })).rejects.toMatchObject({ code: 'EXPERT_R_UNAVAILABLE' });
-    await expect(run({ ...request, privateInputs: [{ name: 'x' }] })).rejects.toMatchObject({ code: 'EXPERT_R_UNAVAILABLE' });
+    await expect(run({ ...request, environment: { imageDigest: DIGEST } })).rejects.toMatchObject({ code: 'EXPERT_R_UNAVAILABLE' });
     const silent = sandboxWith([], { identity: { status: 503, body: {} } });
     await expect(silent.run(request)).rejects.toMatchObject({ code: 'WORKFLOW_RUNTIME_UNAVAILABLE' });
     expect(store.tasks).toEqual([]);
@@ -116,6 +129,10 @@ if [ -s "$here/fail" ]; then cat "$here/fail" >&2; exit 1; fi
 test -f "$work/input/checkpoint.rds" || exit 3
 test -f "$work/input/analysis.R" || exit 4
 test -n "$TMPDIR" || exit 5
+if [ -s "$here/expect-input" ]; then
+  test -f "$work/input/files/$(cat "$here/expect-input")" || exit 6
+  grep -q "$(cat "$here/expect-input")" "$work/input/input-manifest.json" || exit 7
+fi
 for name in $(cat "$here/outputs"); do printf '{"ok":true}' > "$work/output/$name"; done
 `;
   const steer = (name, text) => fs.writeFileSync(path.join(home, name), text);
@@ -174,6 +191,27 @@ for name in $(cat "$here/outputs"); do printf '{"ok":true}' > "$work/output/$nam
       .rejects.toMatchObject({ code: 'STORAGE_CHECKSUM_MISMATCH' });
     await expect(runner.runSandbox(home, payload({ ...staged, workflowOutputs: { x: { name: '../escape.json' } } })))
       .rejects.toMatchObject({ code: 'SANDBOX_REQUEST_INVALID' });
+  });
+
+  it('stages earlier steps\' outputs read-only with a manifest R can look them up in', async () => {
+    steer('outputs', 'summary.json table-out.json');
+    const id = `eri_${'2'.repeat(24)}`;
+    const key = 'projects/proj_1/artifacts/art_1/workflow-output-table.rds';
+    fs.writeFileSync(runner.resolveKey(key, { create: true }), 'table-bytes');
+    const input = { id, name: `${id}.rds`, storageKey: key, sizeBytes: 11,
+      checksumSha256: crypto.createHash('sha256').update('table-bytes').digest('hex') };
+    steer('expect-input', `${id}.rds`);
+    try {
+      const staged = stageCheckpoint('projects/proj_1/checkpoints/ck_d/object.rds');
+      const result = await runner.runSandbox(home, payload({ ...staged, outputStorageKey: 'projects/proj_1/artifacts/art_5/result', inputs: [input] }));
+      expect(result.workflowFiles).toHaveLength(2);
+      await expect(runner.runSandbox(home, payload({ ...staged, outputStorageKey: 'projects/proj_1/artifacts/art_6/result',
+        inputs: [{ ...input, checksumSha256: '0'.repeat(64) }] }))).rejects.toMatchObject({ code: 'STORAGE_CHECKSUM_MISMATCH' });
+      await expect(runner.runSandbox(home, payload({ ...staged, outputStorageKey: 'projects/proj_1/artifacts/art_7/result',
+        inputs: [{ ...input, id: 'x_1' }] }))).rejects.toMatchObject({ code: 'SANDBOX_REQUEST_INVALID' });
+    } finally {
+      steer('expect-input', '');
+    }
   });
 
   it('explains a failed script and keeps its console output', async () => {

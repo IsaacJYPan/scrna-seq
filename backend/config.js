@@ -679,15 +679,22 @@ function validateProductionConfig(options = {}) {
     errors.push('STORAGE_ROOT and VAULT_ROOT must be separate non-overlapping directories.');
   }
   if (process.env.EXPERT_R_ENABLED === 'true') {
-    let sandboxUrl;
-    try { sandboxUrl = new URL(trimmed(process.env.EXPERT_R_SANDBOX_URL)); } catch { /* checked below */ }
-    if (!sandboxUrl || !['http:', 'https:'].includes(sandboxUrl.protocol)
-        || !isLoopbackHost(sandboxUrl.hostname) || sandboxUrl.username || sandboxUrl.password
-        || (sandboxUrl.pathname && sandboxUrl.pathname !== '/') || sandboxUrl.search || sandboxUrl.hash) {
-      errors.push('EXPERT_R_SANDBOX_URL must be an internal loopback HTTP(S) origin when Expert R is enabled.');
-    }
-    if (!/^[0-9a-f]{64}$/.test(trimmed(process.env.EXPERT_R_SANDBOX_TOKEN))) {
-      errors.push('EXPERT_R_SANDBOX_TOKEN must be 64 lowercase hexadecimal characters when Expert R is enabled.');
+    // With compute runners, custom R can run on users' computers alone; the
+    // server sandbox is then optional, but must be valid when configured.
+    let runnersOn = false;
+    try { runnersOn = computeMode() !== 'server'; } catch { /* reported elsewhere */ }
+    const sandboxConfigured = Boolean(trimmed(process.env.EXPERT_R_SANDBOX_URL) || trimmed(process.env.EXPERT_R_SANDBOX_TOKEN));
+    if (sandboxConfigured || !runnersOn) {
+      let sandboxUrl;
+      try { sandboxUrl = new URL(trimmed(process.env.EXPERT_R_SANDBOX_URL)); } catch { /* checked below */ }
+      if (!sandboxUrl || !['http:', 'https:'].includes(sandboxUrl.protocol)
+          || !isLoopbackHost(sandboxUrl.hostname) || sandboxUrl.username || sandboxUrl.password
+          || (sandboxUrl.pathname && sandboxUrl.pathname !== '/') || sandboxUrl.search || sandboxUrl.hash) {
+        errors.push('EXPERT_R_SANDBOX_URL must be an internal loopback HTTP(S) origin when Expert R is enabled.');
+      }
+      if (!/^[0-9a-f]{64}$/.test(trimmed(process.env.EXPERT_R_SANDBOX_TOKEN))) {
+        errors.push('EXPERT_R_SANDBOX_TOKEN must be 64 lowercase hexadecimal characters when Expert R is enabled.');
+      }
     }
     if (!EXPERT_R_DEPLOYMENT_MODES.has(deploymentMode())) {
       errors.push('EXPERT_R_ENABLED requires APP_DEPLOYMENT_MODE=private, byoc, or shared-private.');

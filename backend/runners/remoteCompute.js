@@ -354,9 +354,13 @@ function createRunnerSandbox({ store, runnerId, callR, localProvider, timeoutMs 
     if (!input.workflowOutputs || typeof input.workflowOutputs !== 'object') {
       return runFreeForm(input);
     }
-    if ((Array.isArray(input.privateInputs) && input.privateInputs.length) || input.environment) {
-      throw codedError('EXPERT_R_UNAVAILABLE', 'This workflow step needs inputs that are not staged to compute runners yet.');
+    if (input.environment) {
+      throw codedError('EXPERT_R_UNAVAILABLE', 'Pinned container environments do not apply to compute runners.');
     }
+    // Earlier steps' outputs live on the server; the runner fetches and stages them.
+    const stepInputs = Array.isArray(input.privateInputs) ? input.privateInputs : [];
+    const sync = input.checkpointStorageKey && localProvider ? listServerFiles(localProvider, input.checkpointStorageKey, 1) : [];
+    for (const item of stepInputs) if (localProvider) sync.push(...listServerFiles(localProvider, item.internalStorageKey, 1));
     const identity = await callR({ method: 'GET', path: '/runtime/workflow-trust', timeoutMs: 120000 });
     const sandboxImageDigest = identity && identity.status === 200 && identity.body ? identity.body.imageDigest : null;
     if (!/^sha256:[a-f0-9]{64}$/.test(String(sandboxImageDigest || ''))) {
@@ -371,8 +375,10 @@ function createRunnerSandbox({ store, runnerId, callR, localProvider, timeoutMs 
         checkpointSizeBytes: input.checkpointSizeBytes,
         outputStorageKey: input.outputStorageKey,
         workflowOutputs: input.workflowOutputs,
+        inputs: stepInputs.map((item) => ({ id: item.id, name: item.originalFilename, storageKey: item.internalStorageKey,
+          sizeBytes: item.sizeBytes, checksumSha256: item.checksumSha256 })),
         timeoutMs,
-        sync: input.checkpointStorageKey && localProvider ? listServerFiles(localProvider, input.checkpointStorageKey, 1) : [],
+        sync,
       }, timeoutMs);
     } catch (error) {
       if (RUNNER_SANDBOX_EXPLANATIONS.has(error.message)) {

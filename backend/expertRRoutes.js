@@ -4,11 +4,12 @@ const path = require('path');
 const express = require('express');
 const multer = require('multer');
 const {
-  expertRSandboxEnabled, EXPERT_R_PROFILE, MAX_EXPERT_R_INPUT_BYTES, EXPERT_R_INPUT_EXTENSIONS,
+  EXPERT_R_PROFILE, MAX_EXPERT_R_INPUT_BYTES, EXPERT_R_INPUT_EXTENSIONS,
   maxExpertRInputBytesForFilename, generateExpertRInputId, sanitizeExpertRInputFilename,
   allocateExpertRInputStorageKey,
 } = require('./expertR');
 const { sendProjectResourceError } = require('./projectResourceHttp');
+const { expertRPlacement } = require('./expertRPlacement');
 const { cleanupUploadedFiles } = require('./uploadCleanup');
 
 // Mounted at /api/expert-r after authentication. Private R requires a
@@ -28,7 +29,12 @@ function expertRRoutes({ db, config, durableStorage, uploadDir }) {
       }
       const { probeExpertRRuntime, expertRStatus } = require('./expertRAccess');
       const { effectivePrivateRArtifactPolicy } = require('./privateRArtifactPolicy');
-      const runtime = config.demoMode() ? { state: 'not-configured' } : await probeExpertRRuntime();
+      let runtime = config.demoMode() ? { state: 'not-configured' } : await probeExpertRRuntime();
+      // Without the server sandbox, custom R can still run on the user's runner.
+      if (runtime.state !== 'ready' && !config.demoMode()) {
+        const placement = await expertRPlacement(db.query, req.user.id);
+        if (placement.onRunner) runtime = { state: 'ready', location: 'runner', computer: placement.runner.name };
+      }
       const { canExecuteExpertR, expertRAccessRevoked } = await db.getExpertRCapabilities(req.user.id, projectId || null);
       const enabled = !config.demoMode() && runtime.state === 'ready' && canExecuteExpertR;
       res.json({
@@ -81,10 +87,9 @@ function expertRRoutes({ db, config, durableStorage, uploadDir }) {
   });
 
   async function requireExpertRInputWriter(req, res, next) {
-    if (!expertRSandboxEnabled()) {
-      return res.status(403).json({ error: 'Expert R is not available for this deployment.' });
-    }
     try {
+      const placement = await expertRPlacement(db.query, req.user.id);
+      if (!placement.available) return res.status(403).json({ error: placement.reason });
       await db.requireProjectRole(req.user.id, req.params.projectId, ['owner', 'admin', 'analyst']);
       if (!(await db.hasExpertRExecuteCapability(req.user.id, req.params.projectId))) {
         return res.status(403).json({ error: 'Expert R access is not approved for this account.' });

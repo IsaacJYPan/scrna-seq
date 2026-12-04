@@ -26,7 +26,7 @@ const KEYS = [
   'PG_CONNECT_TIMEOUT_MS', 'PG_IDLE_TIMEOUT_MS', 'PORT', 'WEB_HOST',
   'TRUST_PROXY_HOPS', 'WEB_SHUTDOWN_TIMEOUT_MS', 'WEB_DRAIN_DELAY_MS'
   , 'APP_DEPLOYMENT_MODE', 'DEMO_GUEST_TTL_SECONDS', 'DEMO_TEMPLATE_PROJECT_ID',
-  'EXPERT_R_ENABLED', 'EXPERT_R_SANDBOX_URL', 'EXPERT_R_SANDBOX_TOKEN',
+  'EXPERT_R_ENABLED', 'EXPERT_R_SANDBOX_URL', 'EXPERT_R_SANDBOX_TOKEN', 'CAIRN_COMPUTE_MODE',
   'DATABASE_SCHEMA_MANAGED_EXTERNALLY', 'DEMO_MAX_GLOBAL_HEAVY_JOBS',
   'PRIVATE_R_MAX_OUTPUT_BYTES', 'PRIVATE_R_MAX_INPUT_FILE_BYTES', 'PRIVATE_R_MAX_INPUT_TOTAL_BYTES',
   'PRIVATE_R_MANAGED_QUOTA_BYTES', 'PRIVATE_R_DISK_RESERVE_BYTES', 'PRIVATE_R_TRANSFER_TIMEOUT_SECONDS'
@@ -379,6 +379,16 @@ describe('production validation gate', () => {
 
     process.env.EXPERT_R_SANDBOX_URL = 'http://127.0.0.1:8090';
     expect(config.validateProductionConfig()).toEqual([]);
+  });
+
+  it('lets custom R run on compute runners alone, but needs the sandbox when only the server computes', () => {
+    setValidProduction({ EXPERT_R_ENABLED: 'true', CAIRN_COMPUTE_MODE: 'hybrid' });
+    expect(config.validateProductionConfig().join(' ')).not.toMatch(/EXPERT_R_SANDBOX/);
+    process.env.CAIRN_COMPUTE_MODE = 'server';
+    expect(config.validateProductionConfig().join(' ')).toMatch(/EXPERT_R_SANDBOX_URL/);
+    // A half-configured sandbox is still an error with runners on.
+    Object.assign(process.env, { CAIRN_COMPUTE_MODE: 'runner', EXPERT_R_SANDBOX_URL: 'http://broker.example:8090' });
+    expect(config.validateProductionConfig().join(' ')).toMatch(/internal loopback/);
   });
 });
 

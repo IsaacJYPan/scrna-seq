@@ -196,11 +196,14 @@ function projectJobRoutes({ db, guidedDemoMode, checkObjectPlacement = null, che
         await db.requireProjectRole(req.user.id, req.params.projectId, ['owner', 'admin', 'analyst']);
         const access = await db.getExpertRCapabilities(req.user.id, req.params.projectId);
         if (!access.canExecuteExpertR) return res.status(403).json({ error: 'Expert R access is not enabled for this account and project.' });
-        if (!require('./expertR').expertRSandboxEnabled()) return res.status(403).json({ error: 'Expert R is disabled for this installation.' });
+        const placement = await require('./expertRPlacement').expertRPlacement(db.query, req.user.id);
+        if (!placement.available) return res.status(403).json({ error: placement.reason });
         let validated;
         try { validated = require('./expertR').validateExpertRParams(body.parameters).params; }
         catch { return res.status(400).json({ error: 'Expert R parameters are invalid. Check the script, input references and environment.' }); }
-        try {
+        // On a runner the script runs with that computer's R; no container is pinned.
+        if (placement.onRunner) jobParameters = validated;
+        else try {
           const manifest = await require('./expertSandboxClient').getExpertREnvironment();
           jobParameters = require('./rEnvironment').pinExpertREnvironment(validated, manifest);
         } catch (error) {

@@ -90,7 +90,15 @@ function createDevRuntime(options = {}) {
     EXPERT_R_SANDBOX_URL: `http://127.0.0.1:${sandbox.port}`,
     EXPERT_R_SANDBOX_TOKEN: sandbox.token,
   } : {};
-  const common = { ...env, R_API_TOKEN: sharedToken, ...sandboxEnv };
+  // Without the image, custom R can still run on a connected Linux computer
+  // (compute runners confine it there), so it stays on unless turned off.
+  const runnersOn = String(env.CAIRN_COMPUTE_MODE || 'hybrid').trim().toLowerCase() !== 'server';
+  const runnerOnlyEnv = !sandbox && runnersOn && env.EXPERT_R_ENABLED !== 'false' ? {
+    APP_DEPLOYMENT_MODE: env.APP_DEPLOYMENT_MODE || 'private',
+    EXPERT_R_ENABLED: 'true',
+    EXPERT_R_ACCESS_POLICY: env.EXPERT_R_ACCESS_POLICY || 'project-roles',
+  } : {};
+  const common = { ...env, R_API_TOKEN: sharedToken, ...sandboxEnv, ...runnerOnlyEnv };
   const configuredWorkerMinFreeMemoryMb = env.JOB_WORKER_MIN_FREE_MEMORY_MB;
   const devWorkerMinFreeMemoryMb = configuredWorkerMinFreeMemoryMb === undefined
     || configuredWorkerMinFreeMemoryMb === null

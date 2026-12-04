@@ -148,10 +148,16 @@ function isTrustedExpertRSandboxUrl(raw) {
   }
 }
 
-function expertRSandboxEnabled(env = process.env) {
+// The installation allows custom R at all. Where it runs is decided per job:
+// the server's container sandbox (expertRSandboxEnabled) or a user's runner.
+function expertRPolicyEnabled(env = process.env) {
   return EXPERT_R_ALLOWED_DEPLOYMENT_MODES.has(String(env.APP_DEPLOYMENT_MODE || '').trim().toLowerCase())
     && env.EXPERT_R_ENABLED === 'true'
-    && ['approved-accounts', 'project-roles'].includes(env.EXPERT_R_ACCESS_POLICY || 'approved-accounts')
+    && ['approved-accounts', 'project-roles'].includes(env.EXPERT_R_ACCESS_POLICY || 'approved-accounts');
+}
+
+function expertRSandboxEnabled(env = process.env) {
+  return expertRPolicyEnabled(env)
     && isTrustedExpertRSandboxUrl(env.EXPERT_R_SANDBOX_URL)
     && /^[0-9a-f]{64}$/.test(String(env.EXPERT_R_SANDBOX_TOKEN || ''));
 }
@@ -185,6 +191,7 @@ module.exports = {
   MAX_EXPERT_R_PRIVATE_INPUT_STORAGE_BYTES,
   validateExpertRParams,
   storedExpertRParams,
+  expertRPolicyEnabled,
   allocateExpertRBundleStorageKey,
   generateExpertRInputId,
   sanitizeExpertRInputFilename,

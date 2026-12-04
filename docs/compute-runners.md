@@ -210,8 +210,13 @@ seconds rather than waiting out open connections.
 
 ## Current limitations
 
-- Free-form expert R scripts, private inputs and Slurm submission are not
-  offered on runners yet; they still require server-side R.
+- Slurm submission is not offered on runners yet. Custom R (the R console,
+  agent R, reviewed methods and workflow steps, with private input files and
+  earlier steps' outputs) runs on a runner without any server sandbox when
+  `EXPERT_R_ENABLED=true`: free-form R only on a Linux runner, where its
+  writes are confined; reviewed code on any runner. The interactive console
+  (a persistent R session) still needs the server's container sandbox, and
+  pinned container environments do not apply on runners.
 - Downloading R-written checkpoints from the app while they live on a runner is
   not supported yet.
 - Datasets added "From your computer" stay on that computer. Jobs that read

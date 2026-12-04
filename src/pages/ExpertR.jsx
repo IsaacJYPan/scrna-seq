@@ -194,7 +194,7 @@ export default function ExpertR({ currentWs, datasetInfo, deploymentPolicy = {},
       } />
       <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-border bg-surface px-4 py-3 text-sm">
         <p className="flex items-center gap-2"><ShieldCheck size={18} className="shrink-0 text-success" />Private, isolated runs · results stay private until shared.</p>
-        {policy.expertRStatus?.state === 'ready' && <p role="status" className="text-textMuted">Isolated R runtime ready · {policy.expertRStatus.accessPolicy === 'project-roles' ? 'Project-role access' : 'Approved-account access'}</p>}
+        {policy.expertRStatus?.state === 'ready' && <p role="status" className="text-textMuted">{policy.expertRStatus.runtime?.location === 'runner' ? `Runs on "${policy.expertRStatus.runtime.computer}"` : 'Isolated R runtime ready'} · {policy.expertRStatus.accessPolicy === 'project-roles' ? 'Project-role access' : 'Approved-account access'}</p>}
         <button type="button" className="btn btn-secondary text-sm" disabled={checkingRuntime || typeof window.electronAPI?.getExpertRCapabilities !== 'function'} onClick={refreshCapability}>{checkingRuntime ? 'Checking R availability…' : 'Check R availability'}</button>
       </div>
       {error && <div role="alert" className="text-sm text-red-300">{error}</div>}

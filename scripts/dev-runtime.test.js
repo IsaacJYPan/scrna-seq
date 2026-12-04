@@ -93,7 +93,14 @@ describe('local development sandbox broker', () => {
   it('starts no broker unless a sandbox image is configured', () => {
     const { launches } = startRuntime();
     expect(launches.some((l) => String(l.args[0]).includes('expertSandboxBroker'))).toBe(false);
-    expect(launches.find((l) => String(l.args[0]).includes('server.js')).options.env.EXPERT_R_ENABLED).toBeUndefined();
+    // Custom R stays on for connected computers, with no server sandbox URL.
+    const web = launches.find((l) => String(l.args[0]).includes('server.js')).options.env;
+    expect(web).toMatchObject({ EXPERT_R_ENABLED: 'true', APP_DEPLOYMENT_MODE: 'private' });
+    expect(web.EXPERT_R_SANDBOX_URL).toBeUndefined();
+    const serverOnly = startRuntime({ CAIRN_COMPUTE_MODE: 'server' }).launches;
+    expect(serverOnly.find((l) => String(l.args[0]).includes('server.js')).options.env.EXPERT_R_ENABLED).toBeUndefined();
+    const off = startRuntime({ EXPERT_R_ENABLED: 'false' }).launches;
+    expect(off.find((l) => String(l.args[0]).includes('server.js')).options.env.EXPERT_R_ENABLED).toBe('false');
   });
 
   it('starts the broker with the pinned image and points web and worker at it with one token', () => {

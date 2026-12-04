@@ -2,7 +2,8 @@
 
 const crypto = require('node:crypto');
 const storage = require('./storage');
-const { EXPERT_R_PROFILE, expertRSandboxEnabled, storedExpertRParams } = require('./expertR');
+const { EXPERT_R_PROFILE, storedExpertRParams } = require('./expertR');
+const { expertRPlacement } = require('./expertRPlacement');
 const { expertRAccessSql } = require('./expertRAccess');
 const { getExpertREnvironment } = require('./expertSandboxClient');
 const { pinExpertREnvironment } = require('./rEnvironment');
@@ -29,7 +30,10 @@ async function transaction(db, callback) {
 }
 async function authorize(db, userId, projectId, execute = false) {
   await db.requireProjectRole(userId, projectId, ['owner', 'admin', 'analyst']);
-  if (execute && (!expertRSandboxEnabled() || !(await db.hasExpertRExecuteCapability(userId, projectId)))) throw error('Custom R execution is unavailable for this account.', 403);
+  if (!execute) return;
+  const placement = await expertRPlacement(db.query, userId, { freeForm: false });
+  if (!placement.available) throw error(placement.reason, 403);
+  if (!(await db.hasExpertRExecuteCapability(userId, projectId))) throw error('Custom R execution is unavailable for this account.', 403);
 }
 async function lockExecutionAccess(client, userId, projectId) {
   const membership = await client.query('SELECT role FROM project_members WHERE project_id=$1 AND user_id=$2 FOR SHARE', [projectId, userId]);
@@ -205,11 +209,18 @@ function createWorkflowRuntime(db, provider = storage.createLocalStorageProvider
       const state = api.beginWorkflowRun(row.package_json, row.state_json, { id: identifier('job'), ...request });
       delete state.error;
       const compiled = compileStep(row.package_json, state);
-      const environmentManifest = await getEnvironment();
-      const parameters = storedExpertRParams(pinExpertREnvironment({ profileId: row.package_json.runtime.profileId, script: compiled.script, inputIds: [],
-        ...(row.state_json.environment ? { environment: row.state_json.environment } : {}) }, environmentManifest));
-      state.environment = parameters.environment;
-      state.active.environment = parameters.environment;
+      // A step that runs on the owner's computer uses that computer's R; only
+      // the server's container sandbox has an environment to pin.
+      const placement = await expertRPlacement(client.query.bind(client), userId, { freeForm: false });
+      const base = { profileId: row.package_json.runtime.profileId, script: compiled.script, inputIds: [] };
+      const parameters = placement.onRunner && !row.state_json.environment
+        ? storedExpertRParams(base)
+        : storedExpertRParams(pinExpertREnvironment({ ...base,
+          ...(row.state_json.environment ? { environment: row.state_json.environment } : {}) }, await getEnvironment()));
+      if (parameters.environment) {
+        state.environment = parameters.environment;
+        state.active.environment = parameters.environment;
+      }
       const exactCheckpoint = await db.getLoadableCheckpointForAnalysisObject(projectId, row.analysis_object_id, userId);
       if (exactCheckpoint.checkpointArtifactId !== row.state_json.root.id || exactCheckpoint.checksumSha256 !== row.state_json.root.sha256
           || exactCheckpoint.sizeBytes !== row.state_json.root.sizeBytes) throw Object.assign(error('The exact workflow input changed. Review its saved source before starting another step.', 409), { code: 'WORKFLOW_ROOT_UNAVAILABLE' });
@@ -220,6 +231,7 @@ function createWorkflowRuntime(db, provider = storage.createLocalStorageProvider
           SELECT 'src_' || id,project_id,owner_user_id,id,'R',parameters_json::jsonb->>'script',parameters_json::jsonb->>'scriptSha256'
           FROM new_job RETURNING id
         ) SELECT id FROM new_job`, [state.active.id, userId, projectId, row.analysis_object_id, JSON.stringify(parameters)]);
+      if (!placement.onRunner) await client.query('UPDATE jobs SET runner_id = NULL WHERE id = $1', [state.active.id]);
       await client.query(`INSERT INTO workflow_runs (job_id,instance_id,original_instance_id,request_id,request_hash,request_json,step_id,generation,output_names_json)
         VALUES ($1,$2,$2,$3,$4,$5,$6,$7,$8)`, [state.active.id, id, input.requestId, requestHash, request, request.stepId, state.generation, JSON.stringify(Object.values(compiled.outputs).map(output => output.name))]);
       await client.query('UPDATE workflow_instances SET state_json=$2,updated_at=now() WHERE id=$1', [id, state]);

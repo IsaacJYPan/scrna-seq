@@ -693,7 +693,8 @@ async function runSandbox(rBackend, payload) {
   const outputs = payload.workflowOutputs && typeof payload.workflowOutputs === 'object' ? Object.values(payload.workflowOutputs) : [];
   const names = outputs.map((output) => String(output && output.name || ''));
   if (typeof payload.script !== 'string' || !payload.script || names.length < 1 || names.length > 8
-      || names.some((name) => !/^[a-z][a-z0-9-]{1,39}\.(rds|json|png)$/.test(name))) {
+      || names.some((name) => !/^[a-z][a-z0-9-]{1,39}\.(rds|json|png)$/.test(name))
+      || (payload.inputs !== undefined && (!Array.isArray(payload.inputs) || payload.inputs.length > 15))) {
     throw storageError('SANDBOX_REQUEST_INVALID', 'The method request is malformed.');
   }
   const checkpoint = statFile(payload.checkpointStorageKey);
@@ -707,8 +708,10 @@ async function runSandbox(rBackend, payload) {
     if (copied !== String(payload.checkpointChecksumSha256 || '').toLowerCase()) {
       throw storageError('STORAGE_CHECKSUM_MISMATCH', 'The checkpoint on this computer does not match its record.');
     }
+    // Earlier workflow steps' outputs, staged read-only like free-form inputs.
+    const inputs = await stageInputs(workDir, payload.inputs || [], async () => {});
     fs.writeFileSync(path.join(workDir, 'input', 'analysis.R'), payload.script);
-    fs.writeFileSync(path.join(workDir, 'input', 'input-manifest.json'), '[]');
+    fs.writeFileSync(path.join(workDir, 'input', 'input-manifest.json'), JSON.stringify(inputs.manifest));
     const timeoutMs = Math.min(Math.max(Number(payload.timeoutMs) || 0, 60000), SANDBOX_MAX_RUNTIME_MS);
     // Reviewed methods are confined too where the computer supports it.
     const conf = confinement(rBackend);
@@ -750,6 +753,33 @@ async function runSandbox(rBackend, payload) {
 const FREE_FORM_MAX_FILES = 50;
 const FREE_FORM_INPUT = /^(eri|art)_[0-9a-f]{24}$/;
 
+// Copies each declared input into the run's input/files folder, checks its
+// checksum, makes it read-only and returns the manifest expert-runner.R reads.
+// `onStaged` sees each staged file (free-form runs re-check them afterwards).
+async function stageInputs(workDir, inputs, onStaged) {
+  const manifest = [];
+  for (const input of inputs) {
+    const ext = path.extname(String(input && input.name || '')).toLowerCase();
+    if (!input || !FREE_FORM_INPUT.test(String(input.id)) || !['.csv', '.tsv', '.txt', '.json', '.rds'].includes(ext)
+        || manifest.some((item) => item.id === input.id)) {
+      throw storageError('SANDBOX_REQUEST_INVALID', 'An R input is malformed.');
+    }
+    const source = statFile(input.storageKey);
+    if (source.stat.size !== Number(input.sizeBytes)) throw storageError('STORAGE_SIZE_MISMATCH', 'An input on this computer does not match its record.');
+    const filename = `${input.id}${ext}`;
+    const target = path.join(workDir, 'input', 'files', filename);
+    fs.copyFileSync(source.target, target);
+    const copied = (await inspectPath(target)).checksumSha256;
+    if (copied !== String(input.checksumSha256 || '').toLowerCase()) {
+      throw storageError('STORAGE_CHECKSUM_MISMATCH', 'An input on this computer does not match its record.');
+    }
+    fs.chmodSync(target, 0o444);
+    await onStaged(target, copied);
+    manifest.push({ id: input.id, name: String(input.name), filename, sizeBytes: Number(input.sizeBytes), checksumSha256: input.checksumSha256 });
+  }
+  return { manifest };
+}
+
 async function runFreeFormSandbox(rBackend, payload) {
   const conf = confinement(rBackend);
   if (!conf.confined) {
@@ -774,18 +804,8 @@ async function runFreeFormSandbox(rBackend, payload) {
       staged.push({ target, checksumSha256: copied });
     };
     await stage(checkpoint.target, path.join(workDir, 'input', 'checkpoint.rds'), payload.checkpointChecksumSha256);
-    const manifest = [];
-    for (const input of payload.inputs) {
-      const ext = path.extname(String(input && input.name || '')).toLowerCase();
-      if (!input || !FREE_FORM_INPUT.test(String(input.id)) || !['.csv', '.tsv', '.txt', '.json', '.rds'].includes(ext)) {
-        throw storageError('SANDBOX_REQUEST_INVALID', 'An R input is malformed.');
-      }
-      const source = statFile(input.storageKey);
-      if (source.stat.size !== Number(input.sizeBytes)) throw storageError('STORAGE_SIZE_MISMATCH', 'An input on this computer does not match its record.');
-      const filename = `${input.id}${ext}`;
-      await stage(source.target, path.join(workDir, 'input', 'files', filename), input.checksumSha256);
-      manifest.push({ id: input.id, name: String(input.name), filename, sizeBytes: Number(input.sizeBytes), checksumSha256: input.checksumSha256 });
-    }
+    const { manifest } = await stageInputs(workDir, payload.inputs,
+      async (target, checksumSha256) => { staged.push({ target, checksumSha256 }); });
     fs.writeFileSync(path.join(workDir, 'input', 'analysis.R'), payload.script);
     fs.writeFileSync(path.join(workDir, 'input', 'input-manifest.json'), JSON.stringify(manifest));
     const timeoutMs = Math.min(Math.max(Number(payload.timeoutMs) || 0, 60000), SANDBOX_MAX_RUNTIME_MS);
