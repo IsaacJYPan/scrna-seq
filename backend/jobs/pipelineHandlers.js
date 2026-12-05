@@ -47,6 +47,13 @@ function seuratResultDisplayName(dataset, params = {}, samples = null) {
   return `${file} · ${stage}`;
 }
 
+// Named after the input so results from different sections can be told apart.
+function spatialResultDisplayName(dataset, samples = null) {
+  if (Array.isArray(samples) && samples.length) return `Spatial Seurat result (${samples.length} sections)`;
+  const file = typeof dataset?.originalFilename === 'string' ? dataset.originalFilename.trim().replace(/\.zip$/i, '') : '';
+  return file ? `${file.slice(0, 120)} · spatial clusters` : 'Spatial Seurat pipeline result';
+}
+
 async function pbmcPipelineHandler(ctx) {
   await ctx.heartbeat();
   await ctx.log({
@@ -607,7 +614,7 @@ async function spatialSeuratPipelineHandler(ctx) {
       },
       result: {
         objectType: 'seurat',
-        displayName: samples ? `Spatial Seurat result (${samples.length} sections)` : 'Spatial Seurat pipeline result',
+        displayName: spatialResultDisplayName(dataset, samples),
         metadata: {
           source: 'spatial.seurat.v1',
           operation: 'r.spatial.seurat.v1',
@@ -681,4 +688,5 @@ module.exports = {
   seuratPipelineHandler,
   spatialSeuratPipelineHandler,
   seuratResultDisplayName,
+  spatialResultDisplayName,
 };

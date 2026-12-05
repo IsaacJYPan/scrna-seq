@@ -539,7 +539,13 @@ export default function Workspace({
                           const size = Number.isFinite(obj.cells) && Number.isFinite(obj.features)
                             ? `${obj.cells.toLocaleString()} cells × ${obj.features.toLocaleString()} features`
                             : obj.metadata?.source === 'dataset' && obj.metadata?.scientific_output === false
-                              ? `${Array.isArray(obj.metadata?.sampleDatasetIds) ? 'Uploaded files' : 'Uploaded file'} · not analyzed yet`
+                              ? (() => {
+                                const files = Array.isArray(obj.metadata?.sampleDatasetIds) ? 'Input files' : 'Input file';
+                                const used = activeProjectObjects.filter(other => other.parentObjId === obj.id).length;
+                                return used > 0
+                                  ? `${files} · used by ${used} ${used === 1 ? 'result' : 'results'}`
+                                  : `${files} · not analyzed yet`;
+                              })()
                               : '';
                           return size ? <>
                             <span className="text-xs text-primary font-medium">{size}</span>

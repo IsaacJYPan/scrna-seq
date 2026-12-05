@@ -188,6 +188,29 @@ describe('Workspace backend-backed project/object UI', () => {
     expect(container.textContent).not.toMatch(/ao_abc123|pbmc3k_demo|DB-backed|Live R/i);
   });
 
+  it('says when an input file already has results instead of calling it not analyzed', () => {
+    const input = (id, name) => ({
+      id, projectId: 'proj_1', name, objectType: 'seurat', source: 'dataset', timestamp: '2026-06-30T00:00:00.000Z',
+      isBackendAnalysisObject: true, liveState: 'unknown', metadata: { source: 'dataset', scientific_output: false },
+    });
+    renderWorkspace({
+      currentWs: {
+        ...baseWorkspace,
+        projects: [{ id: 'proj_1', name: 'Spatial', role: 'owner', isBackendProject: true }],
+        selectedProjectId: 'proj_1',
+        objects: [
+          input('ao_used', 'sectionA raw input'),
+          input('ao_fresh', 'sectionB raw input'),
+          { id: 'ao_result', projectId: 'proj_1', name: 'Spatial result', objectType: 'seurat', cells: 576, features: 500,
+            parentObjId: 'ao_used', timestamp: '2026-06-30T00:00:00.000Z', isBackendAnalysisObject: true, liveState: 'attached' },
+        ],
+        selectedObjectIds: ['ao_result'],
+      },
+    });
+    expect(screen.getByText('Input file · used by 1 result')).toBeInTheDocument();
+    expect(screen.getByText('Input file · not analyzed yet')).toBeInTheDocument();
+  });
+
   it('shows workspace readiness without exposing runtime implementation state', () => {
     renderWorkspace({
       currentWs: {

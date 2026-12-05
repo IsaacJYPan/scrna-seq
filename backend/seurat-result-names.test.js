@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 
-const { seuratResultDisplayName } = require('./jobs/pipelineHandlers');
+const { seuratResultDisplayName, spatialResultDisplayName } = require('./jobs/pipelineHandlers');
 
 describe('Seurat result names', () => {
   it('names single-file results after the file and stage', () => {
@@ -13,5 +13,11 @@ describe('Seurat result names', () => {
     expect(seuratResultDisplayName({ originalFilename: 'a.h5' }, { stopAfter: 'qc' }, samples)).toBe('3 samples, 2 conditions · QC preview');
     expect(seuratResultDisplayName({}, { clusterResolution: 0.8, integrationMethod: 'rpca' }, samples))
       .toBe('3 samples, 2 conditions · clusters (resolution 0.8, RPCA-integrated)');
+  });
+
+  it('names spatial results after the Visium bundle so sections can be told apart', () => {
+    expect(spatialResultDisplayName({ originalFilename: 'sectionA.zip' })).toBe('sectionA · spatial clusters');
+    expect(spatialResultDisplayName({}, [{}, {}])).toBe('Spatial Seurat result (2 sections)');
+    expect(spatialResultDisplayName({})).toBe('Spatial Seurat pipeline result');
   });
 });
