@@ -103,12 +103,31 @@ export default function TissueMap({ callApi, datasetInfo, sessionReady, rSession
         body: JSON.stringify({ column: regionColumn.trim(), label: regionName.trim(), x: region.x, y: region.y, image: shownImage || undefined }),
       }, { useCache: false });
       if (response?.error) throw new Error(response.error);
-      setRegionStatus({ saving: false, error: null, message: response?.message || 'Region saved.' });
+      setRegionStatus({ saving: false, error: null, message: response?.message || 'Region saved.', undoable: true });
       setRegion(null); setDrawing(false); setRegionName('');
       setColorOptions(options => (options.includes(response.column) ? options : [...options, response.column]));
       if (colorBy === response.column) restored.retry?.(); else setColorBy(response.column);
     } catch (error) {
       setRegionStatus({ saving: false, error: error?.message || 'The region could not be saved. Try again.', message: null });
+    }
+  };
+
+  const undoRegion = async () => {
+    setRegionStatus(status => ({ ...status, saving: true, error: null }));
+    try {
+      const response = await callApi('/undo-region', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}',
+      }, { useCache: false });
+      if (response?.error) throw new Error(response.error);
+      setRegionStatus({ saving: false, error: null, message: response?.message || 'Region removed.' });
+      if (response?.column_removed) {
+        setColorOptions(options => options.filter(option => option !== response.column));
+        if (colorBy === response.column) setColorBy('');
+      } else if (colorBy === response?.column) {
+        restored.retry?.();
+      }
+    } catch (error) {
+      setRegionStatus({ saving: false, error: null, message: error?.message || 'The region could not be undone.' });
     }
   };
 
@@ -229,7 +248,14 @@ export default function TissueMap({ callApi, datasetInfo, sessionReady, rSession
                 </div>
               </form>
             )}
-            {regionStatus.message && !region && <p role="status" className="absolute bottom-3 left-3 rounded bg-surface/90 px-2 py-1 text-xs text-text shadow">{regionStatus.message}</p>}
+            {regionStatus.message && !region && (
+              <p role="status" className="absolute bottom-3 left-3 rounded bg-surface/90 px-2 py-1 text-xs text-text shadow">
+                <span>{regionStatus.message}</span>
+                {regionStatus.undoable && (
+                  <button type="button" className="ml-2 underline disabled:opacity-60" disabled={regionStatus.saving} onClick={undoRegion}>Undo</button>
+                )}
+              </p>
+            )}
           </div>
           <div className="card p-4 lg:w-72 flex flex-col">
             <h4 className="font-semibold border-b border-border pb-2 mb-3 text-text text-sm">{shownGene ? 'Gene expression' : 'Spot groups'}</h4>

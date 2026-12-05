@@ -513,7 +513,10 @@ coordinates of the shown section) and keeps earlier labels in that column;
 spots outside every region read `Outside`. The map then colours by the column,
 so the neighbourhood heatmap compares the regions, and the column can be used
 as a Group by choice for markers (save the analysis first: marker runs read the saved version). It is a live
-change until you save the analysis.
+change until you save the analysis. "Undo" next to the confirmation
+(`POST /undo-region`) restores the column as it was before the last region,
+and removes the column if that region created it; it is refused once the
+column has changed since.
 
 Xenium and arbitrary spatial layouts are not yet supported, and spatial
 sections can be integrated with Harmony only (not Seurat CCA or RPCA).

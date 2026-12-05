@@ -735,4 +735,12 @@ notch <- list(x = c(0, 10, 10, 6, 6, 4, 4, 0), y = c(0, 0, 10, 10, 4, 4, 10, 10)
 stopifnot(identical(points_in_polygon(c(5, 2, 8, 5), c(8, 8, 8, 2), notch$x, notch$y),
                     c(FALSE, TRUE, TRUE, TRUE)))
 
+# Undo applies only while the column still holds what the last save wrote.
+edit <- list(column = "region", after = c("Outside", "Edge"), cells = c("a", "b"))
+stopifnot(region_edit_undoable(edit, c("a", "b"), factor(c("Outside", "Edge"))))
+stopifnot(!region_edit_undoable(edit, c("a", "b"), c("Edge", "Edge")))
+stopifnot(!region_edit_undoable(edit, c("a", "c"), c("Outside", "Edge")))
+stopifnot(!region_edit_undoable(edit, c("a", "b"), NULL))
+stopifnot(!region_edit_undoable(NULL, c("a", "b"), c("Outside", "Edge")))
+
 cat("Public R endpoint bounds: OK\n")

@@ -2461,6 +2461,15 @@ points_in_polygon <- function(px, py, x, y) {
   inside
 }
 
+# The most recent region labelling, kept so the person can undo it while the
+# column still holds exactly what that save wrote.
+last_region_edit <- NULL
+
+region_edit_undoable <- function(edit, cells, current) {
+  !is.null(edit) && !is.null(current) && identical(edit$cells, cells) &&
+    identical(as.character(current), edit$after)
+}
+
 #* Label the spots inside a region drawn on the tissue map
 #* @post /add-region
 #* @parser json
@@ -2503,11 +2512,41 @@ function(res, req) {
     values[rownames(tissue)[inside]] <- parsed$label
     mark_live_session_changed()
     global_obj[[parsed$column]] <<- unname(values)
+    last_region_edit <<- list(column = parsed$column, label = parsed$label, previous = existing,
+                              after = unname(values), cells = colnames(global_obj))
     list(
       message = paste0("Labelled ", sum(inside), " spots as ", parsed$label, " in ", parsed$column, "."),
       column = parsed$column,
       region_spots = sum(inside),
       groups = as.list(bounded_public_labels(unique(unname(values)))),
+      live_state = live_session_revision_state()
+    )
+  }, error = function(e) public_validation_response(res, e))
+}
+
+
+#* Undo the most recent tissue region label
+#* @post /undo-region
+#* @parser json
+function(res, req) {
+  if (is.null(global_obj)) return(list(error = "No object loaded"))
+  admission <- tryCatch(public_compute_admission(global_obj, "Tissue region"), error = identity)
+  if (inherits(admission, "error")) return(public_compute_admission_response(res, admission))
+  edit <- last_region_edit
+  current <- if (is.null(edit)) NULL else global_obj@meta.data[[edit$column]]
+  if (!region_edit_undoable(edit, colnames(global_obj), current)) {
+    return(public_validation_response(res, simpleError("There is no region to undo.")))
+  }
+  tryCatch({
+    mark_live_session_changed()
+    global_obj[[edit$column]] <<- if (is.null(edit$previous)) NULL else edit$previous
+    last_region_edit <<- NULL
+    remaining <- global_obj@meta.data[[edit$column]]
+    list(
+      message = paste0("Removed region ", edit$label, " from ", edit$column, "."),
+      column = edit$column,
+      column_removed = is.null(remaining),
+      groups = if (is.null(remaining)) list() else as.list(bounded_public_labels(unique(as.character(remaining)))),
       live_state = live_session_revision_state()
     )
   }, error = function(e) public_validation_response(res, e))

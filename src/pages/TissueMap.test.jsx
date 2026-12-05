@@ -152,6 +152,29 @@ describe('TissueMap', () => {
     expect(await screen.findByText('Labelled 2 spots as Edge in region.')).toBeInTheDocument();
   });
 
+  it('undoes the last saved region and drops a column it created', async () => {
+    const callApi = vi.fn(async (url) => {
+      if (url === '/genes') return { genes: [] };
+      if (url === '/add-region') return { message: 'Labelled 2 spots as Edge in region.', column: 'region', region_spots: 2 };
+      if (url === '/undo-region') return { message: 'Removed region Edge from region.', column: 'region', column_removed: true };
+      return { result: {
+        exists: true, reduction: 'spatial', n_cells: 3, n_points: 3, sampled: false, settings: { image: 'slice1' },
+        group_by_options: ['seurat_clusters'],
+        trace_data: [{ name: 'Cluster 0', x: [1, 2], y: [3, 4] }, { name: 'Cluster 1', x: [9], y: [9] }],
+      } };
+    });
+    render(<TissueMap {...props(callApi)} />);
+    fireEvent.click(await screen.findByRole('button', { name: 'Draw a region' }));
+    await React.act(async () => plotSelect.current({ lassoPoints: { x: [0, 5, 5, 0], y: [0, 0, 5, 5] } }));
+    fireEvent.change(screen.getByLabelText('Region name'), { target: { value: 'Edge' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Save region' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Undo' }));
+    expect(await screen.findByText('Removed region Edge from region.')).toBeInTheDocument();
+    expect(callApi).toHaveBeenCalledWith('/undo-region', expect.objectContaining({ method: 'POST', body: '{}' }), { useCache: false });
+    await waitFor(() => expect(callApi.mock.calls.at(-1)[0]).toBe('/reduction-results?reduction=spatial'));
+    expect(screen.queryByRole('button', { name: 'Undo' })).not.toBeInTheDocument();
+  });
+
   it('says the analysis is still opening instead of showing an empty page', () => {
     const view = { ...props(vi.fn()), sessionReady: false };
     render(<TissueMap {...view} />);
