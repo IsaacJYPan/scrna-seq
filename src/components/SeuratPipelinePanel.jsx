@@ -166,6 +166,10 @@ export function SeuratPipelinePanel({
   React.useEffect(() => { setRunTarget('local'); }, [activeProjectId]);
   const [loadStatus, setLoadStatus] = useState({ launching: false, refreshing: false, error: null });
   const [params, setParams] = useState(() => ({ ...DEFAULT_SEURAT_PIPELINE_PARAMS }));
+  // Settings start folded behind a summary so a first run is upload, then run.
+  const [settingsOpen, setSettingsOpen] = useState(false);
+  const changedSettingCount = Object.entries(DEFAULT_SEURAT_PIPELINE_PARAMS)
+    .filter(([key, value]) => String(params[key] ?? '') !== String(value ?? '')).length;
 
   const spatialMode = workflowMode === 'spatial';
   const computerAvailable = Boolean(compute?.runner);
@@ -766,7 +770,7 @@ export function SeuratPipelinePanel({
           )}
           <div role="tabpanel" id={`${approachId}-automatic-panel`} aria-labelledby={`${approachId}-automatic-tab`}
             hidden={analysisApproach !== 'automatic'} className="space-y-4">
-            <p className="text-sm text-textMuted">Set every step below, then submit one job from input to UMAP. Inspect the results when it finishes.</p>
+            <p className="text-sm text-textMuted">Add your files, then run every step from quality control to UMAP in one job. Open the result when it finishes.</p>
             <div className="flex flex-wrap items-center justify-between gap-3">
               <div className="flex flex-wrap items-center gap-3"><span className="text-sm text-textMuted" aria-hidden="true">Data type</span><div className="segmented" role="group" aria-label="Data type">
             <button
@@ -882,7 +886,9 @@ export function SeuratPipelinePanel({
               )}
               {datasets.length === 0 ? (
                 <p className="text-sm text-textMuted">
-                  This project has no {workflow.shortFormatLabel} files yet.
+                  {spatialMode
+                    ? 'No files yet. Upload a Visium bundle for each tissue section.'
+                    : 'No files yet. Upload the filtered_feature_bc_matrix.h5 file from each Cell Ranger sample.'}
                 </p>
               ) : (
                 <div className="space-y-2">
@@ -1008,8 +1014,25 @@ export function SeuratPipelinePanel({
             </div>
 
             <div className="overflow-hidden rounded border border-border bg-surface">
-              <h4 className="border-b border-border px-4 py-3 font-semibold text-text sm:px-5">Pipeline settings</h4>
-              <SeuratPipelineSettings params={params} setParams={setParams} controls={SEURAT_NUMERIC_CONTROLS} multiSample={multiSampleMode || severalSections} spatial={spatialMode} />
+              <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border px-4 py-3 sm:px-5">
+                <div>
+                  <h4 className="font-semibold text-text">Pipeline settings</h4>
+                  <p className="mt-0.5 text-xs text-textMuted">
+                    {changedSettingCount === 0
+                      ? 'Standard Seurat defaults: keep cells with 200-2,500 genes and under 5% mitochondrial RNA, 2,000 variable genes, resolution 0.8.'
+                      : `${changedSettingCount} setting${changedSettingCount === 1 ? '' : 's'} changed from the defaults.`}
+                  </p>
+                </div>
+                <div className="flex items-center gap-2">
+                  {changedSettingCount > 0 && (
+                    <button type="button" className="btn btn-ghost text-xs" onClick={() => setParams({ ...DEFAULT_SEURAT_PIPELINE_PARAMS })}>Reset to defaults</button>
+                  )}
+                  <button type="button" className="btn btn-secondary text-xs" aria-expanded={settingsOpen} onClick={() => setSettingsOpen(open => !open)}>
+                    {settingsOpen ? 'Hide settings' : 'Change settings'}
+                  </button>
+                </div>
+              </div>
+              {settingsOpen && <SeuratPipelineSettings params={params} setParams={setParams} controls={SEURAT_NUMERIC_CONTROLS} multiSample={multiSampleMode || severalSections} spatial={spatialMode} />}
               <div className="border-t border-border p-4 sm:p-5">
               {multiSampleMode && (
                 <div className="mt-3 rounded border border-primary/20 bg-primary/5 px-3 py-3 text-xs text-textMuted" role="status">

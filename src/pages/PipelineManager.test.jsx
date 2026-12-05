@@ -134,6 +134,9 @@ describe('PipelineManager', () => {
     const panel = await screen.findByTestId('seurat-pipeline-panel');
     const ui = within(panel);
     expect(ui.queryByRole('heading', { name: 'Run status' })).not.toBeInTheDocument();
+    expect(ui.getByText(/Standard Seurat defaults/)).toBeInTheDocument();
+    expect(ui.queryByLabelText('Resolution')).not.toBeInTheDocument();
+    fireEvent.click(ui.getByRole('button', { name: 'Change settings' }));
     expect(ui.getAllByRole('group').map(group => group.getAttribute('aria-labelledby')).filter(Boolean)).toHaveLength(6);
     expect(within(ui.getByRole('group', { name: 'Quality control' })).getByLabelText('Max mitochondrial RNA (%)')).toBeInTheDocument();
     expect(within(ui.getByRole('group', { name: 'PCA' })).getByLabelText('PCA components')).toBeInTheDocument();
@@ -197,8 +200,10 @@ describe('PipelineManager', () => {
     renderPipelineManager({ currentWs: { ...currentWs, objects: [object] } });
     const ui = within(await screen.findByTestId('seurat-pipeline-panel'));
     await ui.findByText('PBMC.h5');
+    fireEvent.click(ui.getByRole('button', { name: 'Change settings' }));
     fireEvent.change(ui.getByLabelText('Resolution'), { target: { value: '0.65' } });
     fireEvent.change(ui.getByLabelText('PCA components'), { target: { value: '35' } });
+    expect(ui.getByText('2 settings changed from the defaults.')).toBeInTheDocument();
     fireEvent.change(ui.getByLabelText('Minimum distance'), { target: { value: '0.25' } });
     fireEvent.click(ui.getByLabelText('Apply QC filter'));
     fireEvent.click(ui.getByText('Reproducibility'));
