@@ -1003,7 +1003,7 @@ export default function App() {
         options.headers['X-Object-ID'] = datasetInfo.id;
       }
       const data = await window.electronAPI.apiRequest(path, options);
-      if (data?.error === 'No object loaded') setLiveObjectLost(value => value + 1);
+      if (data?.code === 'LIVE_OBJECT_MISSING') setLiveObjectLost(value => value + 1);
       if (!workflowContext.active) return data;
       if (data.execution_history?.status === 'unavailable') {
         setHistoryPersistenceNotice(HISTORY_PERSISTENCE_NOTICE);

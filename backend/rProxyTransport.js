@@ -186,12 +186,12 @@ function createRProxyTransport({ config, db, rRuntimeConfig, apiToken, deriveRSt
     return middleware;
   }
 
-  function sendRProxyFailure(res, status, message) {
+  function sendRProxyFailure(res, status, message, code) {
     if (res.headersSent || res.writableEnded) return;
     res.statusCode = status;
     res.setHeader('Content-Type', 'application/json; charset=utf-8');
     res.setHeader('X-Content-Type-Options', 'nosniff');
-    res.end(JSON.stringify({ error: message }));
+    res.end(JSON.stringify(code ? { error: message, code } : { error: message }));
   }
 
   const R_PROXY_MAX_REQUEST_BYTES = 256 * 1024;
@@ -354,6 +354,12 @@ function createRProxyTransport({ config, db, rRuntimeConfig, apiToken, deriveRSt
         return;
       }
       if (parsed && typeof parsed === 'object' && !Array.isArray(parsed) && parsed.error !== undefined) {
+        // R restarted (or its computer did) and no longer holds the open
+        // analysis; the app reloads the saved version when it sees this code.
+        if (parsed.error === 'No object loaded') {
+          sendRProxyFailure(res, 409, 'The open analysis is being reloaded. Try again in a moment.', 'LIVE_OBJECT_MISSING');
+          return;
+        }
         sendRProxyFailure(res, 502, 'R request failed.');
         return;
       }

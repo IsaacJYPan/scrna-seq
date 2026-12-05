@@ -53,3 +53,10 @@ describe('publicErrorMessage', () => {
     expect(isTransientComputeBusy('R request failed.')).toBe(false);
   });
 });
+
+describe('live reload message', () => {
+  it('tells the person the open analysis is being reloaded', () => {
+    expect(publicErrorMessage('The open analysis is being reloaded. Try again in a moment.'))
+      .toBe('The open analysis is being reloaded. Try again in a moment.');
+  });
+});

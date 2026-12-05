@@ -404,6 +404,20 @@ describe('bounded authenticated R proxy policy', () => {
     expect(res.headers['content-type']).toBe('application/json; charset=utf-8');
   });
 
+  it('says when R no longer holds the open analysis so the app can reload it', () => {
+    process.env.R_PROXY_MAX_RESPONSE_BYTES = '256';
+    const proxyRes = new EventEmitter();
+    proxyRes.statusCode = 200;
+    proxyRes.headers = { 'content-type': 'application/json' };
+    proxyRes.destroy = vi.fn();
+    const res = fakeResponse();
+    handleBoundedRProxyResponse(proxyRes, {}, res);
+    proxyRes.emit('data', Buffer.from('{"error":"No object loaded"}'));
+    proxyRes.emit('end');
+    expect(res.statusCode).toBe(409);
+    expect(JSON.parse(res.rawBody.toString('utf8')).code).toBe('LIVE_OBJECT_MISSING');
+  });
+
   it('turns a top-level R error object with a 2xx status into a generic failure', () => {
     process.env.R_PROXY_MAX_RESPONSE_BYTES = '256';
     const proxyRes = new EventEmitter();

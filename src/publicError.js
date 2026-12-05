@@ -1,6 +1,7 @@
 import { TARGET_CHANGED_MESSAGE, TARGET_CHECKING_MESSAGE, TARGET_DISCONNECTED_MESSAGE, TARGET_UNCONFIRMED_MESSAGE } from './runtime/executionTarget';
 import { SUBMISSION_RECOVERY_MESSAGES } from './executions/submissionRecoveryMessages';
 
+const LIVE_RELOAD_MESSAGE = 'The open analysis is being reloaded. Try again in a moment.';
 const DEFAULT_PUBLIC_ERROR = 'We could not complete this request. Please review the settings and try again.';
 
 const UNSAFE_ERROR_DETAIL = /(?:[A-Za-z]:[\\/]|(?:https?|file):\/\/|\/__private_vault__\/|\bvault\/|\bstorage_?(?:uri|key)\b|\b(?:claim_?token|state_?key)\b|\b(?:rscript|plumber|postgres|docker|compose|node_modules)\b|\b(?:traceback|stack trace|execution halted|internal server|exception)\b|\b(?:job|art|ao|proj|br|rev|aud|com)_[A-Za-z0-9_-]+\b|\buser-\d+:obj-)/i;
@@ -47,6 +48,7 @@ export function publicErrorMessage(value, fallback = DEFAULT_PUBLIC_ERROR) {
   const message = unpackError(value).replace(/\s+/g, ' ').trim();
   if (!message || message.length > 240 || UNSAFE_ERROR_DETAIL.test(message)) return fallback;
   if (message === 'Invalid email or password.') return message;
+  if (message === LIVE_RELOAD_MESSAGE) return message;
   if (COMPUTE_PLACEMENT_CODES.has(value?.code)) return message;
   // Account form validation tells the person which field to change.
   if (ACCOUNT_FORM_MESSAGE.test(message)) return message;
