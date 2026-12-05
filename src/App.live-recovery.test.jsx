@@ -94,9 +94,9 @@ describe('App live analysis recovery', () => {
     window.electronAPI.apiRequest.mockImplementation(async path => path === '/pipeline-state'
       ? (reopened ? clean : { exists: false }) : path === '/session-id' ? { sessionId: 'new-runtime' } : {});
     render(<App />);
-    expect(await screen.findByText(/Loading this saved version into your live session/)).toBeInTheDocument();
+    expect(await screen.findByText("Opening your latest version…")).toBeInTheDocument();
     await waitFor(() => expect(screen.getByTestId('live-object')).toHaveTextContent('ao_aaaaaaaaaaaaaaaaaaaaaaaa:attached'), { timeout: 5000 });
-    expect(screen.queryByText(/Live analysis is unavailable|Reopening|Loading this saved version/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/Live analysis is unavailable|Reopening|Loading this saved version|Opening your latest version/)).not.toBeInTheDocument();
     expect(window.electronAPI.createProjectJob).toHaveBeenCalledTimes(1);
     expect(window.electronAPI.createProjectJob).toHaveBeenCalledWith('proj_test', expect.objectContaining({
       jobType: 'checkpoint.load.v1', analysisObjectId: 'ao_aaaaaaaaaaaaaaaaaaaaaaaa' }));

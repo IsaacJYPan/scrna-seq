@@ -11,14 +11,17 @@ const PHASE_LABEL = {
   pending: 'Still saving…', completed: 'All changes saved', error: 'Changes not saved',
 };
 
-export default function AnalysisStatusBar({ datasetInfo, unsavedLiveChanges, checkpointSaveState, checkpointSaveBusy, onSave, onOpenHistory }) {
+export default function AnalysisStatusBar({ datasetInfo, unsavedLiveChanges, checkpointSaveState, checkpointSaveBusy, onSave, onOpenHistory, reopening = false }) {
   if (!datasetInfo) return null;
   const phase = checkpointSaveState.phase;
   const liveAttached = datasetInfo.liveState === 'attached';
   const savedButNotOpened = phase === 'error' && checkpointSaveState.durableSaved;
   // Uploaded files before any pipeline run: nothing to save or open yet.
   const rawInput = datasetInfo.objectType === 'matrix' && !liveAttached;
-  const status = rawInput ? 'Uploaded files, not analyzed yet' : savedButNotOpened ? 'Saved; opening failed' : PHASE_LABEL[phase] || (unsavedLiveChanges ? 'Changes will save in a moment' : liveAttached ? 'All changes saved' : 'Viewing a saved version');
+  // While the app reopens the saved version by itself, say so rather than
+  // offering an Open button that looks like a manual step.
+  const opening = reopening && !liveAttached && !rawInput;
+  const status = rawInput ? 'Uploaded files, not analyzed yet' : opening ? 'Opening your latest version…' : savedButNotOpened ? 'Saved; opening failed' : PHASE_LABEL[phase] || (unsavedLiveChanges ? 'Changes will save in a moment' : liveAttached ? 'All changes saved' : 'Viewing a saved version');
   const attention = phase === 'error' || phase === 'pending';
   return <section aria-label="Analysis status" className={`shrink-0 h-16 border-b border-border px-4 flex items-center justify-between gap-3 ${attention ? 'bg-amber-500/10' : 'bg-surface'}`}>
     <div className="min-w-0 flex-1">
@@ -36,7 +39,7 @@ export default function AnalysisStatusBar({ datasetInfo, unsavedLiveChanges, che
       </DetailsPopover>
       {phase === 'error' && !savedButNotOpened && unsavedLiveChanges
         ? <button type="button" className="btn btn-primary" disabled={checkpointSaveBusy} onClick={onSave} aria-label="Try saving again">Try again</button>
-        : !rawInput && (savedButNotOpened || (!liveAttached && !unsavedLiveChanges)) && <button type="button" className="btn btn-secondary" aria-label="Open dataset from Runs & Results" onClick={onOpenHistory}>Open</button>}
+        : !rawInput && !opening && (savedButNotOpened || (!liveAttached && !unsavedLiveChanges)) && <button type="button" className="btn btn-secondary" aria-label="Open dataset from Runs & Results" onClick={onOpenHistory}>Open</button>}
     </div>
   </section>;
 }

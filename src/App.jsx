@@ -1709,24 +1709,24 @@ export default function App() {
               <button type="button" onClick={() => setHistoryPersistenceNotice('')} className="btn btn-secondary ml-2 text-xs">Dismiss history notice</button>
             </div>
           )}
-          {liveRecoveryNotice && !['analyses', 'pipeline-manager'].includes(activeTab) && !activeTab.startsWith('workflow:') && (
+          {liveRecoveryNotice && !liveReopening && !['analyses', 'pipeline-manager'].includes(activeTab) && !activeTab.startsWith('workflow:') && (
             <div role="status" className="pointer-events-auto rounded-lg border border-border bg-surface px-4 py-2 text-xs text-text shadow-lg">
-              {liveReopening && <Loader2 size={12} className="mr-1 inline animate-spin" aria-hidden="true" />}
               {liveRecoveryNotice}
-              {!liveReopening && liveRecoveryCopy && (
+              {liveRecoveryCopy && (
                 <button type="button" className="ml-2 font-bold underline" onClick={() => void handleCopySavedVersion()}>Copy to server</button>
               )}
-              {!liveReopening && (liveRecoveryOnOtherComputer
+              {(liveRecoveryOnOtherComputer
                 ? <button type="button" className="ml-2 font-bold underline" onClick={() => setActiveTab('compute')}>Open Compute</button>
                 : <button type="button" className="ml-2 font-bold underline" onClick={() => setActiveTab('history')}>Open Runs &amp; Results</button>)}
-              {!liveReopening && <button type="button" className="ml-2 underline opacity-70" onClick={() => setLiveRecoveryNotice('')}>Dismiss</button>}
+              <button type="button" className="ml-2 underline opacity-70" onClick={() => setLiveRecoveryNotice('')}>Dismiss</button>
             </div>
           )}
         </div>
         {/* Always shown while an object is selected, so pages keep one top edge. */}
         <AnalysisStatusBar datasetInfo={datasetInfo} unsavedLiveChanges={unsavedLiveChanges}
           checkpointSaveState={checkpointSaveState} checkpointSaveBusy={checkpointSaveBusy}
-          onSave={() => void handleSaveLiveAnalysis()} onOpenHistory={() => setActiveTab('history')} />
+          onSave={() => void handleSaveLiveAnalysis()} onOpenHistory={() => setActiveTab('history')}
+          reopening={liveReopening} />
         <FigureProjectProvider value={figureProjectValue}>
           <div className="min-h-0 flex-1">{renderContent()}</div>
         </FigureProjectProvider>
