@@ -98,6 +98,27 @@ function contrastConditionIds(row) {
   return [row.denominator_condition_id, row.numerator_condition_id];
 }
 
+const LEGACY_VALIDATION_TEXT = [
+  [/^Only two replication units are present in at least one condition.*$/, (unit) => `A condition has only two ${unit}; three or more give more reliable results.`],
+  [/^Each condition needs at least two replication units.*$/, (unit) => `Each condition needs at least two ${unit}.`],
+];
+
+// Comparisons saved before the wording change keep their old message text in
+// the database; show them in the current plain wording.
+function plainValidation(validation) {
+  if (!validation || typeof validation !== 'object') return validation;
+  const rewrite = (list) => Array.isArray(list) ? list.map((text) => {
+    if (typeof text !== 'string') return text;
+    const unit = /donor/i.test(text) ? 'donors' : 'samples';
+    const match = LEGACY_VALIDATION_TEXT.find(([pattern]) => pattern.test(text));
+    return match ? match[1](unit) : text;
+  }) : list;
+  const out = { ...validation };
+  if ('warnings' in out) out.warnings = rewrite(out.warnings);
+  if ('issues' in out) out.issues = rewrite(out.issues);
+  return out;
+}
+
 function contrastFromRow(row) {
   return row && {
     id: row.id, projectId: row.project_id, analysisObjectId: row.analysis_object_id,
@@ -116,7 +137,7 @@ function contrastFromRow(row) {
       covariates: typeof row.covariates_json === 'string' ? JSON.parse(row.covariates_json) : row.covariates_json || [],
     }),
     status: row.status,
-    validation: typeof row.validation_json === 'string' ? JSON.parse(row.validation_json) : row.validation_json || {},
+    validation: plainValidation(typeof row.validation_json === 'string' ? JSON.parse(row.validation_json) : row.validation_json || {}),
     createdByUserId: Number(row.created_by_user_id), createdAt: row.created_at,
   };
 }

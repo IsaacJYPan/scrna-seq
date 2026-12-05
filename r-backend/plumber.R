@@ -2206,6 +2206,8 @@ function(req, res) {
   storage_key <- if (is.list(body)) body$storage_key else NULL
   design <- tryCatch(normalize_condition_pseudobulk_design(body$design), error = identity)
   if (inherits(design, "error") || !is_scalar_string(storage_key)) {
+    message(sprintf("[object/condition-pseudobulk-de] rejected input: %s",
+                    if (inherits(design, "error")) conditionMessage(design) else "storage key"))
     res$status <- 400L
     return(list(error = "Invalid condition-comparison input."))
   }

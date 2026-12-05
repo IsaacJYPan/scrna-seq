@@ -80,7 +80,7 @@ describe('StudyDesign', () => {
     }] : []));
     window.electronAPI.listProjectJobArtifacts = vi.fn(async () => []);
     render(<StudyDesign currentWs={workspace} datasetInfo={{ id: 'ao_private_1', projectId: 'proj_private_1' }} />);
-    expect(await screen.findByText(/Latest run did not finish.*Choose the saved version that contains the "cell_type" column/)).toBeInTheDocument();
+    expect(await screen.findByText(/Last run failed.*Choose the saved version that contains the "cell_type" column/)).toBeInTheDocument();
   });
 
   it('shows the newest pseudobulk summary for a saved contrast', async () => {
@@ -100,8 +100,8 @@ describe('StudyDesign', () => {
       <StudyDesign currentWs={workspace} datasetInfo={{ id: 'ao_private_1', projectId: 'proj_private_1' }} />
     );
     const result = await screen.findByTestId('contrast-result');
-    expect(result).toHaveTextContent('7 gene–cell type results at FDR ≤ 0.05');
-    expect(result).toHaveTextContent('Skipped (too few cells or replicates): pDC');
+    expect(result).toHaveTextContent('7 significant gene changes across');
+    expect(result).toHaveTextContent('Not tested, too few cells in some samples: pDC');
     expect(within(result).getByText('IFIT3')).toBeInTheDocument();
     expect(within(result).getByText('2.27e-5')).toBeInTheDocument();
     expect(window.electronAPI.listProjectJobs).toHaveBeenCalledWith('proj_private_1', { jobType: 'condition.pseudobulk_de.v1', status: 'completed' });

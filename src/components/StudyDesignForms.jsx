@@ -499,25 +499,28 @@ export function ContrastResult({ result }) {
   if (result?.failure) {
     return (
       <p role="alert" className="mt-3 rounded border border-red-500/30 bg-red-500/10 p-2 text-xs text-red-700 dark:text-red-300">
-        Latest run did not finish{result.completedAt ? ` (${formatDate(result.completedAt)})` : ''}: {result.failure}
+        Last run failed{result.completedAt ? ` (${formatDate(result.completedAt)})` : ''}: {result.failure}
       </p>
     );
   }
   const summary = result?.summary;
   if (!summary) return null;
   const rows = Array.isArray(summary.topResults) ? summary.topResults.slice(0, 15) : [];
+  const skipped = Array.isArray(summary.skippedCellTypes)
+    ? [...summary.skippedCellTypes].map(String).sort((a, b) => a.localeCompare(b, undefined, { numeric: true }))
+    : [];
   return (
     <div className="mt-3 rounded border border-border bg-background/60 p-3" data-testid="contrast-result">
       <p className="text-xs font-semibold text-text">
         Latest result{result.completedAt ? ` · ${formatDate(result.completedAt)}` : ''}
       </p>
-      <p className="mt-1 text-xs text-textMuted">
-        {summary.method || 'Pseudobulk'} · {summary.sampleCount ?? 'NA'} samples · {summary.testedCellTypeCount ?? 0} cell
-        types tested · {summary.significantResultCount ?? 0} gene–cell type results at FDR ≤ 0.05
+      <p className="mt-1 text-xs text-textMuted" title={summary.method || undefined}>
+        {summary.significantResultCount ?? 0} significant gene changes across {summary.testedCellTypeCount ?? 0} cell
+        {summary.testedCellTypeCount === 1 ? ' type' : ' types'}, using {summary.sampleCount ?? 'NA'} samples.
       </p>
-      {Array.isArray(summary.skippedCellTypes) && summary.skippedCellTypes.length > 0 && (
+      {skipped.length > 0 && (
         <p className="mt-1 text-xs text-amber-700 dark:text-amber-300">
-          Skipped (too few cells or replicates): {summary.skippedCellTypes.join(', ')}
+          Not tested, too few cells in some samples: {skipped.join(', ')}
         </p>
       )}
       {rows.length > 0 && (
@@ -527,9 +530,9 @@ export function ContrastResult({ result }) {
               <tr>
                 <th className="py-1 pr-3">Cell type</th>
                 <th className="py-1 pr-3">Gene</th>
-                <th className="py-1 pr-3">log2FC</th>
-                <th className="py-1 pr-3">p</th>
-                <th className="py-1 pr-3">FDR</th>
+                <th className="py-1 pr-3" title="log2 fold change. Positive means higher in the first condition.">Change</th>
+                <th className="py-1 pr-3" title="Raw p-value">p-value</th>
+                <th className="py-1 pr-3" title="False discovery rate: the p-value adjusted for testing many genes. Below 0.05 counts as significant.">Adjusted p</th>
               </tr>
             </thead>
             <tbody>
@@ -547,7 +550,7 @@ export function ContrastResult({ result }) {
         </div>
       )}
       <p className="mt-2 text-xs text-textMuted">
-        Download the complete table from Runs &amp; Results (Condition comparison results).
+        Top 15 shown. The full table is in Runs &amp; results.
       </p>
     </div>
   );

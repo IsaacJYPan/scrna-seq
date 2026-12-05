@@ -29,6 +29,12 @@ normalize_condition_pseudobulk_design <- function(value) {
   required <- c("sample_id", "condition", "donor_code", "unit_id",
                 "cell_metadata_column", "cell_metadata_value", if (by_batch) "batch")
   samples <- lapply(samples_value, function(sample) {
+    # A JSON null donor code arrives as NA when the samples were simplified
+    # into a table; it means the same as no donor code.
+    if (is.list(sample) && length(sample$donor_code) == 1L && is.atomic(sample$donor_code) &&
+        is.na(sample$donor_code)) {
+      sample["donor_code"] <- list(NULL)
+    }
     if (!is.list(sample) || !setequal(names(sample), required) ||
         (by_batch && (!is_scalar_string(sample$batch) || !nzchar(sample$batch) ||
                       nchar(sample$batch, type = "bytes") > 200L)) ||

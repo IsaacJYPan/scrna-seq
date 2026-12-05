@@ -1083,6 +1083,15 @@ run_test("pseudobulk design normalizes Plumber data-frame sample arrays", functi
     FALSE
   }, error = function(e) TRUE)
   assert("unsupported condition formulas fail closed", rejected)
+  no_donor <- samples
+  no_donor$donor_code <- NA
+  parsed_no_donor <- normalize_design(list(
+    unit_of_replication = "sample", paired = FALSE,
+    model_formula = "~ condition",
+    cell_type_column = "seurat_clusters", samples = no_donor
+  ))
+  assert("samples without donor codes are accepted", length(parsed_no_donor$samples) == 4L)
+  assert("a missing donor code reads as none", is.null(parsed_no_donor$samples[[1]]$donor_code))
 })
 
 # SUMMARY

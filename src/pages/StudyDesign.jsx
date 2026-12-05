@@ -124,7 +124,7 @@ export default function StudyDesign({ currentWs, datasetInfo, userId, callApi })
         // A newer failed run is reported beside its contrast, with the reason.
         if (job.status === 'failed') {
           return [contrastId, { jobId: job.id, completedAt: job.completedAt || job.updatedAt || job.createdAt,
-            failure: publicErrorMessage(job.error, 'The latest run did not finish. Open Runs & Results for details.') }];
+            failure: publicErrorMessage(job.error, 'The comparison stopped with an error. Runs & results has the details.') }];
         }
         const artifacts = await api.listProjectJobArtifacts(projectId, job.id).catch(() => []);
         const summaryArtifact = (Array.isArray(artifacts) ? artifacts : [])
