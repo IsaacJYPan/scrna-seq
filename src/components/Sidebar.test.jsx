@@ -64,6 +64,17 @@ describe('Sidebar component', () => {
     expect(qcButton).not.toBeDisabled();
   });
 
+  it('offers the tissue map only for spatial datasets', () => {
+    const { unmount } = render(<Sidebar activeTab="workspace" {...baseProps} selectedObjects={[{ id: 'ao_sc', metadata: { source: 'seurat.pipeline.v1' } }]} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Explore', exact: true }));
+    expect(screen.getByRole('button', { name: /Feature plot/i })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /Tissue map/i })).not.toBeInTheDocument();
+    unmount();
+    render(<Sidebar activeTab="workspace" {...baseProps} selectedObjects={[{ id: 'ao_sp', metadata: { modality: 'spatial' } }]} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Explore', exact: true }));
+    expect(screen.getByRole('button', { name: /Tissue map/i })).toBeInTheDocument();
+  });
+
   it('shows integrated downstream-analysis modules while keeping unsupported scientific features hidden', () => {
     render(
       <Sidebar
@@ -75,7 +86,7 @@ describe('Sidebar component', () => {
 
     for (const name of ['Explore', 'Results']) fireEvent.click(screen.getByRole('button', { name, exact: true }));
     expect(screen.getByRole('button', { name: /Pathway Enrichment/i })).not.toBeDisabled();
-    expect(screen.getByRole('button', { name: /^CellChat$/i })).not.toBeDisabled();
+    expect(screen.getByRole('button', { name: /^Cell communication$/i })).not.toBeDisabled();
     expect(screen.queryByRole('button', { name: /Custom Script/i })).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /Cell Annotation/i })).not.toBeInTheDocument();
   });
@@ -125,7 +136,7 @@ describe('Sidebar component', () => {
     expect(screen.queryByText(/Demo only/i)).not.toBeInTheDocument();
     expect(screen.getByText(/Standard scRNA-seq workflow/i)).toBeInTheDocument();
     for (const name of ['Explore', 'Results']) fireEvent.click(screen.getByRole('button', { name, exact: true }));
-    expect(screen.getByRole('button', { name: /Markers \/ DEG/i })).not.toBeDisabled();
+    expect(screen.getByRole('button', { name: /Marker genes/i })).not.toBeDisabled();
     expect(screen.getByRole('button', { name: /Runs & Results/i })).not.toBeDisabled();
     expect(screen.queryByRole('button', { name: /Diagnostics/i })).not.toBeInTheDocument();
   });

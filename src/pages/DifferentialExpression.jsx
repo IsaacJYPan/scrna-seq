@@ -2,12 +2,10 @@ import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   AlertTriangle,
   Ban,
-  CheckCircle2,
   FileText,
   Loader2,
   Play,
   RefreshCw,
-  ShieldCheck,
 } from 'lucide-react';
 import { useTabParams } from '../hooks/useTabParams';
 import { publicErrorMessage } from '../publicError';
@@ -91,49 +89,90 @@ function SummaryMetric({ label, value, detail }) {
   );
 }
 
+function percent(value) {
+  const number = Number(value);
+  if (!Number.isFinite(number)) return 'NA';
+  return `${Math.round(number * 100)}%`;
+}
+
+const ALL_GROUPS = Symbol('all groups');
+
+// One group at a time, so the table stays short; "All groups" shows them all.
 function TopMarkersTable({ markers }) {
   const rows = Array.isArray(markers) ? markers : [];
+  const groups = [...new Set(rows.map(marker => String(marker.group ?? 'NA')))];
+  const [shown, setShown] = useState(null);
+  const active = shown === ALL_GROUPS ? null : (shown !== null && groups.includes(shown) ? shown : (groups.length > 1 ? groups[0] : null));
   if (!rows.length) {
     return (
-      <EmptyNotice title="No top-marker preview">
-        The saved summary did not include a top-marker preview.
+      <EmptyNotice title="No top genes saved">
+        This run did not save a preview of its top genes. The full table is in Runs &amp; Results.
       </EmptyNotice>
     );
   }
+  const visible = active === null ? rows : rows.filter(marker => String(marker.group ?? 'NA') === active);
+  const pill = (value, label) => (
+    <button
+      key={label}
+      type="button"
+      aria-pressed={active === value}
+      onClick={() => setShown(value === null ? ALL_GROUPS : value)}
+      className={`rounded border px-2.5 py-1 text-xs ${active === value ? 'border-primary bg-primary/10 text-text' : 'border-border text-textMuted hover:text-text'}`}
+    >
+      {label}
+    </button>
+  );
 
   return (
-    <div className="overflow-x-auto rounded-lg border border-border">
-      <table className="w-full min-w-[680px] text-left text-xs">
-        <thead className="bg-background text-xs font-medium text-textMuted">
-          <tr>
-            <th className="p-3">Group</th>
-            <th className="p-3">Gene</th>
-            <th className="p-3">avg log2FC</th>
-            <th className="p-3">pct 1</th>
-            <th className="p-3">pct 2</th>
-            <th className="p-3">p adj</th>
-            <th className="p-3">Rank</th>
-          </tr>
-        </thead>
-        <tbody className="divide-y divide-border/40 bg-surface/70">
-          {rows.map((marker, index) => (
-            <tr key={`${marker.group || 'group'}-${marker.gene || 'gene'}-${index}`}>
-              <td className="p-3 font-mono text-textMuted">{marker.group || 'NA'}</td>
-              <td className="p-3 font-bold text-text">{marker.gene || 'NA'}</td>
-              <td className="p-3 font-mono text-textMuted">{formatNumber(marker.avgLog2FC)}</td>
-              <td className="p-3 font-mono text-textMuted">{formatNumber(marker.pct1)}</td>
-              <td className="p-3 font-mono text-textMuted">{formatNumber(marker.pct2)}</td>
-              <td className="p-3 font-mono text-textMuted">{formatNumber(marker.pValAdj)}</td>
-              <td className="p-3 font-mono text-textMuted">{formatNumber(marker.rank)}</td>
+    <div className="space-y-3">
+      {groups.length > 1 && (
+        <div className="flex flex-wrap gap-2" role="group" aria-label="Group shown">
+          {groups.map(group => pill(group, group))}
+          {pill(null, 'All groups')}
+        </div>
+      )}
+      <div className="overflow-x-auto rounded-lg border border-border">
+        <table className="w-full min-w-[620px] text-left text-xs">
+          <thead className="bg-background text-xs font-medium text-textMuted">
+            <tr>
+              {active === null && <th className="p-3">Group</th>}
+              <th className="p-3">Gene</th>
+              <th className="p-3" title="Average log2 fold change: how much higher the gene is in the group than in all other cells. 1 means twice as high.">Fold change (log2)</th>
+              <th className="p-3" title="pct.1: share of cells in the group with any expression of the gene.">Cells in group</th>
+              <th className="p-3" title="pct.2: share of all other cells with any expression of the gene.">Other cells</th>
+              <th className="p-3" title="p-value adjusted for testing many genes (Bonferroni).">Adjusted p-value</th>
             </tr>
-          ))}
-        </tbody>
-      </table>
+          </thead>
+          <tbody className="divide-y divide-border/40 bg-surface/70">
+            {visible.map((marker, index) => (
+              <tr key={`${marker.group || 'group'}-${marker.gene || 'gene'}-${index}`}>
+                {active === null && <td className="p-3 font-mono text-textMuted">{marker.group || 'NA'}</td>}
+                <td className="p-3 font-bold text-text">{marker.gene || 'NA'}</td>
+                <td className="p-3 font-mono text-textMuted">{formatNumber(marker.avgLog2FC)}</td>
+                <td className="p-3 font-mono text-textMuted">{percent(marker.pct1)}</td>
+                <td className="p-3 font-mono text-textMuted">{percent(marker.pct2)}</td>
+                <td className="p-3 font-mono text-textMuted">{formatNumber(marker.pValAdj)}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
     </div>
   );
 }
 
 const DEG_ASSAYS = ['RNA', 'SCT', 'Spatial'];
+
+function testLabel(value) {
+  const names = { wilcox: 'Wilcoxon', wilcox_limma: 'Wilcoxon', t: 't-test', MAST: 'MAST', LR: 'Logistic regression', roc: 'ROC' };
+  return names[value || 'wilcox'] || value;
+}
+
+function groupByLabel(value) {
+  if (!value || value === 'seurat_clusters') return 'Clusters';
+  if (value === 'ident') return 'Current labels';
+  return value;
+}
 
 export default function DifferentialExpression({
   callApi,
@@ -264,8 +303,8 @@ export default function DifferentialExpression({
   return (
     <div className="page-scroll custom-scrollbar">
       <div className="mx-auto flex max-w-6xl flex-col gap-4">
-        <PageHeader title="Markers / Differential Expression" description={<>
-          Find the genes that distinguish each cell group. Full result tables export from Runs &amp; Results.
+        <PageHeader title="Marker genes" description={<>
+          Find the genes that are higher in each group of cells than in the rest.
         </>} actions={<>
 
             <button
@@ -276,7 +315,7 @@ export default function DifferentialExpression({
               {loading ? <Loader2 size={16} className="animate-spin" /> : <Play size={16} />}
               Run marker analysis
             </button>
-            {job?.id && (
+            {job?.id && !terminal && (
               <button
                 onClick={() => refreshJobState(job.id)}
                 disabled={refreshing}
@@ -322,7 +361,7 @@ export default function DifferentialExpression({
 
         {isDbBackedObject && canWriteProject && ownsPrivateLiveObject && (!sessionReady || !liveObjectAttached) && (
           <div className="rounded-lg border border-amber-500/30 bg-amber-500/10 p-4 text-sm text-amber-900 dark:text-amber-200">
-            Interactive plots are not available until this dataset is open in your private workspace. Marker analysis can still run from its private saved checkpoint.
+            Interactive plots need this dataset open in your workspace. Marker analysis can still run from the saved version.
             <button onClick={() => setActiveTab?.(datasetInfo?.source === 'pbmc3k_demo' ? 'workspace' : 'history')} className="btn btn-secondary ml-3 text-xs">
               {datasetInfo?.source === 'pbmc3k_demo' ? 'Open workspace' : 'Open Runs & Results'}
             </button>
@@ -336,76 +375,29 @@ export default function DifferentialExpression({
         )}
 
         <section className="rounded-lg border border-border bg-surface/50 p-5">
-          <div className="mb-4 flex flex-wrap items-start justify-between gap-3">
-            <div>
-              <h3 className="text-lg font-bold text-text">Approved settings</h3>
-              <p className="mt-1 text-sm text-textMuted">
-                Compare gene expression between cell groups using the Wilcoxon test.
-              </p>
-            </div>
-            {!sessionReady || !liveObjectAttached ? (
-              <StatusBadge tone="blue">saved checkpoint</StatusBadge>
-            ) : pipelineState?.cluster ? (
-              <StatusBadge tone="green">cluster groups ready</StatusBadge>
-            ) : (
-              <StatusBadge tone="amber">cluster groups required</StatusBadge>
-            )}
-          </div>
-
-          <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-4">
+          {sessionReady && liveObjectAttached && !pipelineState?.cluster && (
+            <p className="mb-4 rounded border border-amber-500/30 bg-amber-500/10 p-3 text-sm text-amber-900 dark:text-amber-200">
+              Cluster the cells first, or group them by another label below.
+            </p>
+          )}
+          <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
             <label className="block">
-              <span className="mb-1.5 block text-xs font-medium text-textMuted">Group by</span>
+              <span className="mb-1.5 block text-xs font-medium text-textMuted">Compare groups of</span>
               <select
                 value={params.groupBy}
                 onChange={event => setParam('groupBy', event.target.value)}
                 className="w-full rounded border border-border bg-surface p-2.5 text-sm text-text focus:border-primary focus:outline-none"
               >
-                <option value="seurat_clusters">seurat_clusters</option>
-                <option value="ident">Current identities</option>
+                <option value="seurat_clusters">Clusters</option>
+                <option value="ident">Current labels</option>
                 {[...new Set([...groupColumns, ...(params.groupBy && !['seurat_clusters', 'ident'].includes(params.groupBy) ? [params.groupBy] : [])])]
+                  .filter(name => name !== 'seurat_clusters')
                   .map(name => <option key={name} value={name}>{name}</option>)}
               </select>
             </label>
 
             <label className="block">
-              <span className="mb-1.5 block text-xs font-medium text-textMuted">Assay</span>
-              <select
-                value={params.assay}
-                onChange={event => setParam('assay', event.target.value)}
-                className="w-full rounded border border-border bg-surface p-2.5 text-sm text-text focus:border-primary focus:outline-none"
-              >
-                {(objectAssays.length ? objectAssays : ['RNA', 'SCT']).map(name => <option key={name} value={name}>{name}</option>)}
-              </select>
-            </label>
-
-            <label className="block">
-              <span className="mb-1.5 block text-xs font-medium text-textMuted">min.pct</span>
-              <input
-                type="number"
-                min="0"
-                max="1"
-                step="0.01"
-                value={params.minPct}
-                onChange={event => setParam('minPct', event.target.value)}
-                className="w-full rounded border border-border bg-surface p-2.5 text-sm text-text focus:border-primary focus:outline-none"
-              />
-            </label>
-
-            <label className="block">
-              <span className="mb-1.5 block text-xs font-medium text-textMuted">logfc threshold</span>
-              <input
-                type="number"
-                min="0"
-                max="10"
-                step="0.05"
-                value={params.logfcThreshold}
-                onChange={event => setParam('logfcThreshold', event.target.value)}
-                className="w-full rounded border border-border bg-surface p-2.5 text-sm text-text focus:border-primary focus:outline-none"
-              />
-            </label>
-
-            <label className="block">
-              <span className="mb-1.5 block text-xs font-medium text-textMuted">Top markers / group</span>
+              <span className="mb-1.5 block text-xs font-medium text-textMuted">Genes to show per group</span>
               <input
                 type="number"
                 min="5"
@@ -417,24 +409,59 @@ export default function DifferentialExpression({
               />
             </label>
 
-            <label className="flex items-center gap-3 rounded border border-border bg-black/10 p-3">
+            <label className="flex items-center gap-3 self-end rounded border border-border bg-black/10 p-3">
               <input
                 type="checkbox"
                 checked={params.onlyPositive !== false}
                 onChange={event => setParam('onlyPositive', event.target.checked)}
                 className="h-4 w-4 rounded border-border bg-surface text-primary"
               />
-              <span>
-                <span className="block text-sm font-bold text-text">Only positive markers</span>
-                <span className="block text-xs text-textMuted">Report genes expressed more strongly in each group.</span>
-              </span>
+              <span className="text-sm text-text">Only genes higher in the group</span>
             </label>
 
-            <details className="md:col-span-2 xl:col-span-4">
-              <summary className="cursor-pointer text-xs font-medium text-textMuted hover:text-text">Advanced</summary>
-              <div className="mt-3 grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-4">
+            <details className="md:col-span-3">
+              <summary className="cursor-pointer text-xs font-medium text-textMuted hover:text-text">Advanced options</summary>
+              <p className="mt-2 text-xs text-textMuted">Each group is compared with all other cells using the Wilcoxon rank-sum test.</p>
+              <div className="mt-3 grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">
                 <label className="block">
-                  <span className="mb-1.5 block text-xs font-medium text-textMuted">Max cells / ident</span>
+                  <span className="mb-1.5 block text-xs font-medium text-textMuted">Expression values (assay)</span>
+                  <select
+                    value={params.assay}
+                    onChange={event => setParam('assay', event.target.value)}
+                    className="w-full rounded border border-border bg-surface p-2.5 text-sm text-text focus:border-primary focus:outline-none"
+                  >
+                    {(objectAssays.length ? objectAssays : ['RNA', 'SCT']).map(name => <option key={name} value={name}>{name}</option>)}
+                  </select>
+                </label>
+
+                <label className="block" title="min.pct: a gene is tested only if at least this share of cells in either group express it.">
+                  <span className="mb-1.5 block text-xs font-medium text-textMuted">Minimum share of cells expressing the gene</span>
+                  <input
+                    type="number"
+                    min="0"
+                    max="1"
+                    step="0.01"
+                    value={params.minPct}
+                    onChange={event => setParam('minPct', event.target.value)}
+                    className="w-full rounded border border-border bg-surface p-2.5 text-sm text-text focus:border-primary focus:outline-none"
+                  />
+                </label>
+
+                <label className="block" title="logfc.threshold: genes with a smaller average log2 fold change are not tested.">
+                  <span className="mb-1.5 block text-xs font-medium text-textMuted">Minimum difference (log fold change)</span>
+                  <input
+                    type="number"
+                    min="0"
+                    max="10"
+                    step="0.05"
+                    value={params.logfcThreshold}
+                    onChange={event => setParam('logfcThreshold', event.target.value)}
+                    className="w-full rounded border border-border bg-surface p-2.5 text-sm text-text focus:border-primary focus:outline-none"
+                  />
+                </label>
+
+                <label className="block">
+                  <span className="mb-1.5 block text-xs font-medium text-textMuted">Most cells used per group</span>
                   <input
                     type="number"
                     min="1"
@@ -442,8 +469,8 @@ export default function DifferentialExpression({
                     step="1"
                     value={params.maxCellsPerIdent}
                     onChange={event => setParam('maxCellsPerIdent', event.target.value)}
-                    placeholder="No cap"
-                    className="w-full rounded border border-border bg-surface p-2.5 text-sm text-text placeholder:text-slate-500 focus:border-primary focus:outline-none"
+                    placeholder="All cells"
+                    className="w-full rounded border border-border bg-surface p-2.5 text-sm text-text focus:border-primary focus:outline-none placeholder:text-slate-500"
                   />
                 </label>
 
@@ -457,7 +484,7 @@ export default function DifferentialExpression({
                     value={params.randomSeed}
                     onChange={event => setParam('randomSeed', event.target.value)}
                     placeholder="None"
-                    className="w-full rounded border border-border bg-surface p-2.5 text-sm text-text placeholder:text-slate-500 focus:border-primary focus:outline-none"
+                    className="w-full rounded border border-border bg-surface p-2.5 text-sm text-text focus:border-primary focus:outline-none placeholder:text-slate-500"
                   />
                 </label>
               </div>
@@ -466,15 +493,13 @@ export default function DifferentialExpression({
           </div>
         </section>
 
+        {job && job.status !== 'completed' && (
         <section className="rounded-lg border border-border bg-surface/50 p-5">
           <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
             <div>
               <h3 className="flex items-center gap-2 text-lg font-bold text-text">
                 Run status
               </h3>
-              <p className="mt-1 text-sm text-textMuted">
-                Compute is allocated when available. When demand is high, a new analysis waits for compute.
-              </p>
             </div>
             <div className="flex items-center gap-2">
               {job?.status && <StatusBadge tone={statusTone(job.status)}>{displayRunStatus(job.status)}</StatusBadge>}
@@ -491,11 +516,7 @@ export default function DifferentialExpression({
             </div>
           </div>
 
-          {!job ? (
-            <EmptyNotice title="No marker analysis run yet">
-              Configure the scientific parameters and run marker analysis when compute is available.
-            </EmptyNotice>
-          ) : (
+          {(
             <div className="space-y-4">
               <div className="grid grid-cols-1 gap-3 text-sm md:grid-cols-2">
                 <div>
@@ -518,32 +539,30 @@ export default function DifferentialExpression({
             </div>
           )}
         </section>
+        )}
 
         <section className="rounded-lg border border-border bg-surface/50 p-5">
           <div className="mb-4 flex flex-wrap items-start justify-between gap-3">
             <div>
               <h3 className="flex items-center gap-2 text-lg font-bold text-text">
-                Marker analysis summary
+                Results
               </h3>
-              <p className="mt-1 text-sm text-textMuted">
-                Review the top markers here. Export the full table from Runs &amp; Results.
-              </p>
+              {summary && <p className="mt-1 text-sm text-textMuted">The top genes for each group. The full table is in Runs &amp; Results.</p>}
             </div>
-            {summaryArtifact && <StatusBadge tone="green">summary available</StatusBadge>}
           </div>
 
           {summary ? (
             <div className="space-y-5">
               <div className="grid grid-cols-1 gap-3 md:grid-cols-4">
                 <SummaryMetric label="Groups" value={summary.nGroups ?? summary.groups?.length ?? 'NA'} detail={(summary.groups || []).join(', ') || 'Not reported'} />
-                <SummaryMetric label="Markers" value={summary.nMarkersTotal ?? 'NA'} detail="Bounded public count" />
-                <SummaryMetric label="Assay" value={summary.assay || resolvedParams.assay || 'RNA'} detail={`Group by ${summary.groupBy || resolvedParams.groupBy || 'seurat_clusters'}`} />
-                <SummaryMetric label="Test" value={summary.testUse || resolvedParams.testUse || 'wilcox'} detail="Approved settings" />
+                <SummaryMetric label="Marker genes" value={summary.nMarkersTotal ?? 'NA'} detail="Across all groups" />
+                <SummaryMetric label="Grouped by" value={groupByLabel(summary.groupBy || resolvedParams.groupBy)} detail={`Expression values: ${summary.assay || resolvedParams.assay || 'RNA'}`} />
+                <SummaryMetric label="Test" value={testLabel(summary.testUse || resolvedParams.testUse)} detail="Each group against all other cells" />
               </div>
 
               {Array.isArray(summary.markersPerGroup) && summary.markersPerGroup.length > 0 && (
                 <div className="rounded border border-border bg-black/10 p-4">
-                  <h4 className="mb-3 text-sm font-bold text-text">Marker Counts By Group</h4>
+                  <h4 className="mb-3 text-sm font-bold text-text">Marker genes found per group</h4>
                   <div className="flex flex-wrap gap-2">
                     {summary.markersPerGroup.map(row => (
                       <span key={row.group} className="rounded border border-border bg-surface px-3 py-1 text-xs text-textMuted">
@@ -555,32 +574,26 @@ export default function DifferentialExpression({
               )}
 
               <div>
-                <h4 className="mb-3 text-sm font-bold text-text">Top Marker Preview</h4>
+                <h4 className="mb-3 text-sm font-bold text-text">Top genes per group</h4>
                 <TopMarkersTable markers={summary.topMarkers} />
               </div>
 
-              <div className="rounded-lg border border-primary/20 bg-primary/5 p-4 text-sm text-textMuted">
-                <div className="mb-1 flex items-center gap-2 font-bold text-text">
-                  <CheckCircle2 size={16} className="text-primary" />
-                  Marker analysis complete
-                </div>
-                A saved summary is available. The full marker table is a private, audited export in Runs &amp; Results.
-              </div>
             </div>
           ) : job?.status === 'completed' ? (
             <EmptyNotice title="Marker analysis completed without a summary">
               Review the run notes. If the private marker table completed, its authorized export is available in Runs &amp; Results.
             </EmptyNotice>
           ) : (
-            <EmptyNotice title="No DEG summary yet">
-              A scientific summary will appear here after the analysis completes successfully.
+            <EmptyNotice title="No marker genes yet">
+              Choose what to compare above, then press Run marker analysis.
             </EmptyNotice>
           )}
 
           {markersArtifact && (
-            <div className="mt-4 rounded-lg border border-amber-500/30 bg-amber-500/10 p-4 text-sm text-amber-900 dark:text-amber-200">
-              A private marker table is available through the authorized, audited export in Runs &amp; Results.
-            </div>
+            <p className="mt-4 text-sm text-textMuted">
+              The full marker table can be downloaded from{' '}
+              <button type="button" className="underline" onClick={() => setActiveTab?.('history')}>Runs &amp; Results</button>.
+            </p>
           )}
         </section>
 
@@ -595,13 +608,6 @@ export default function DifferentialExpression({
           />
         )}
 
-        <div className="rounded-lg border border-primary/20 bg-primary/5 p-4 text-sm text-textMuted">
-          <div className="mb-1 flex items-center gap-2 font-bold text-text">
-            <ShieldCheck size={16} className="text-primary" />
-            Boundary note
-          </div>
-          Project membership shows metadata only. A dataset can be opened only in its owner&apos;s private analysis workspace. Result exports require authorization and visibility checks; saved versions are never downloadable.
-        </div>
       </div>
     </div>
   );

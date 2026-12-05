@@ -138,9 +138,9 @@ describe('DifferentialExpression durable worker UI', () => {
     expect(window.electronAPI.listProjectJobArtifacts).toHaveBeenCalledWith('proj_1', 'job_abc123');
 
     expect(await screen.findByText('CD3D')).toBeInTheDocument();
-    expect(screen.getByText(/summary available/i)).toBeInTheDocument();
-    expect(screen.getByText(/A saved summary is available/i)).toBeInTheDocument();
-    expect(screen.getByText(/private marker table is available/i)).toBeInTheDocument();
+    expect(screen.getByText(/Top genes per group/i)).toBeInTheDocument();
+    expect(screen.getByText(/The top genes for each group/i)).toBeInTheDocument();
+    expect(screen.getByText(/full marker table can be downloaded/i)).toBeInTheDocument();
     expect(screen.queryByText(/art_summary|art_markers/i)).not.toBeInTheDocument();
   });
 
@@ -151,7 +151,7 @@ describe('DifferentialExpression durable worker UI', () => {
       { name: 'barcode_like', type: 'character', n_unique: 500 },
     ] }));
     renderDeg({ callApi });
-    const select = screen.getByRole('combobox', { name: 'Group by' });
+    const select = screen.getByRole('combobox', { name: 'Compare groups of' });
     expect(await screen.findByRole('option', { name: 'region' })).toBeInTheDocument();
     expect(screen.queryByRole('option', { name: 'nCount_RNA' })).not.toBeInTheDocument();
     expect(screen.queryByRole('option', { name: 'barcode_like' })).not.toBeInTheDocument();
@@ -171,7 +171,7 @@ describe('DifferentialExpression durable worker UI', () => {
         : { assays: ['Spatial'], active_assay: 'Spatial', meta_cols: [{ name: 'region', type: 'character', n_unique: 2 }] };
     });
     renderDeg({ callApi });
-    const assay = screen.getByRole('combobox', { name: 'Assay' });
+    const assay = screen.getByRole('combobox', { name: 'Expression values (assay)' });
     await waitFor(() => expect(assay).toHaveValue('Spatial'), { timeout: 3000 });
     expect(objectReads).toBeGreaterThanOrEqual(2);
     expect(screen.getByRole('option', { name: 'region' })).toBeInTheDocument();
@@ -237,8 +237,7 @@ describe('DifferentialExpression durable worker UI', () => {
 
     const launch = screen.getByRole('button', { name: /Run marker analysis/i });
     expect(launch).toBeEnabled();
-    expect(screen.getByText(/can still run from its private saved checkpoint/i)).toBeInTheDocument();
-    expect(screen.getByText('saved checkpoint', { exact: true })).toBeInTheDocument();
+    expect(screen.getByText(/can still run from the saved version/i)).toBeInTheDocument();
     expect(screen.queryByText('cluster groups required', { exact: true })).not.toBeInTheDocument();
     fireEvent.click(launch);
     await waitFor(() => expect(window.electronAPI.createDegFindMarkersJob).toHaveBeenCalledTimes(1));

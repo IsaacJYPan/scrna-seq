@@ -125,7 +125,7 @@
     "differentialExpression": {
       "routeId": "deg",
       "componentKey": "differentialExpression",
-      "defaultLabel": "Markers / DEG",
+      "defaultLabel": "Marker genes",
       "jobType": "deg.find_markers.v1",
       "executable": true,
       "requiresObject": true,

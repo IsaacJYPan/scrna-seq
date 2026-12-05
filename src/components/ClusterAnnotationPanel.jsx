@@ -164,8 +164,7 @@ export default function ClusterAnnotationPanel({
             <Tags size={18} className="text-primary" /> Annotate clusters
           </h3>
           <p className="mt-1 max-w-3xl text-sm text-textMuted">
-            Name each cluster from its marker genes. The labels are added as a new metadata column; the numeric clusters stay unchanged.
-            Labels are your interpretation and are recorded as such.
+            Name each cluster from its marker genes. The names are saved as a new label next to the cluster numbers, which stay as they are.
           </p>
         </div>
         <button type="button" className="btn btn-secondary inline-flex items-center gap-2 text-sm" onClick={loadClusters} disabled={loading || !liveObjectAttached}>

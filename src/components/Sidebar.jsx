@@ -20,6 +20,17 @@ const PRIMARY_DESTINATION_IDS = new Set([
 
 const DEFAULT_CLOSED_GROUPS = ['pipeline-explore', 'pipeline-results'];
 
+// The tissue map only means something for spatial data. Objects saved before
+// modality was recorded are recognised by their spatial assay or source.
+export function isSpatialDataset(object) {
+  if (!object) return false;
+  const metadata = object.metadata || {};
+  if (metadata.modality === 'spatial') return true;
+  if (metadata.supportedWorkflow === 'spatial.seurat.v1' || metadata.source === 'spatial.seurat.v1') return true;
+  if (/visium/i.test(String(metadata.sourceType || metadata.platform || ''))) return true;
+  return Array.isArray(object.assays) && object.assays.includes('Spatial');
+}
+
 function researcherLabel(value) {
   if (value === 'Expert R') return 'R console';
   if (/seurat/i.test(String(value || ''))) return 'Standard scRNA-seq workflow';
@@ -180,6 +191,10 @@ export default function Sidebar({
     .map((section) => ({
       ...section,
       items: activeWorkflow || hasData ? section.items : section.items.filter((item) => !item.requiresObject),
+    }))
+    .map((section) => ({
+      ...section,
+      items: hasData && !isSpatialDataset(selectedObjects[0]) ? section.items.filter((item) => item.id !== 'tissue') : section.items,
     }))
     .filter((section) => section.items.length > 0);
   const groupActive = items => items.some(item => item.id === activeTab);
