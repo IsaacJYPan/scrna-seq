@@ -83,7 +83,7 @@ async function main() {
     await step('normalize', async () => {
       await nav('Normalize');
       const done = rCall(/\/api\/r\/normalize/);
-      await page.getByRole('button', { name: 'Run Normalization' }).click();
+      await page.getByRole('button', { name: 'Run normalization' }).click();
       await done;
       await page.getByText(/variable features identified/).waitFor({ timeout: STEP_TIMEOUT });
     });
