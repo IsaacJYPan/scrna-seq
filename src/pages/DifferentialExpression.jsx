@@ -163,11 +163,6 @@ function TopMarkersTable({ markers }) {
 
 const DEG_ASSAYS = ['RNA', 'SCT', 'Spatial'];
 
-function testLabel(value) {
-  const names = { wilcox: 'Wilcoxon', wilcox_limma: 'Wilcoxon', t: 't-test', MAST: 'MAST', LR: 'Logistic regression', roc: 'ROC' };
-  return names[value || 'wilcox'] || value;
-}
-
 function groupByLabel(value) {
   if (!value || value === 'seurat_clusters') return 'Clusters';
   if (value === 'ident') return 'Current labels';
@@ -553,11 +548,10 @@ export default function DifferentialExpression({
 
           {summary ? (
             <div className="space-y-5">
-              <div className="grid grid-cols-1 gap-3 md:grid-cols-4">
+              <div className="grid grid-cols-1 gap-3 md:grid-cols-3">
                 <SummaryMetric label="Groups" value={summary.nGroups ?? summary.groups?.length ?? 'NA'} detail={(summary.groups || []).join(', ') || 'Not reported'} />
                 <SummaryMetric label="Marker genes" value={summary.nMarkersTotal ?? 'NA'} detail="Across all groups" />
-                <SummaryMetric label="Grouped by" value={groupByLabel(summary.groupBy || resolvedParams.groupBy)} detail={`Expression values: ${summary.assay || resolvedParams.assay || 'RNA'}`} />
-                <SummaryMetric label="Test" value={testLabel(summary.testUse || resolvedParams.testUse)} detail="Each group against all other cells" />
+                <SummaryMetric label="Grouped by" value={groupByLabel(summary.groupBy || resolvedParams.groupBy)} detail="Each group compared with all other cells" />
               </div>
 
               {Array.isArray(summary.markersPerGroup) && summary.markersPerGroup.length > 0 && (
