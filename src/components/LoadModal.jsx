@@ -37,7 +37,7 @@ export default function LoadModal({
   legacyLocalImportsEnabled = false,
   onOpenPipelineManager,
 }) {
-  const [showFilters, setShowFilters] = useState(false);
+  const [showMore, setShowMore] = useState(false);
   const [minCells, setMinCells] = useState(3);
   const [minFeatures, setMinFeatures] = useState(200);
   const [error, setError] = useState(null);
@@ -302,51 +302,54 @@ export default function LoadModal({
   const options = [
     {
       id: 'demo',
+      common: true,
       icon: <FlaskConical size={22} className="text-primary" />,
       title: 'PBMC 3k Demo Dataset',
       desc: demoInstalled === false
         ? 'The demo data is not installed on this analysis server.'
-        : '2,700 peripheral blood mononuclear cells from 10X Genomics. Great for exploring the pipeline.',
+        : '2,700 blood immune cells from 10x Genomics. A quick way to try every step.',
       unavailable: demoInstalled === false,
       action: loadDemo,
     },
     {
       id: 'pipeline-manager',
       icon: <Archive size={22} className="text-blue-400" />,
-      title: '10X H5 analysis workflow',
-      desc: 'Upload a 10X filtered feature-barcode .h5 file and run the approved Seurat workflow.',
+      title: 'Upload 10x .h5 files',
+      common: true,
+      desc: 'One or more filtered_feature_bc_matrix.h5 files from Cell Ranger. Cairn runs the standard Seurat steps on them.',
       action: onOpenPipelineManager,
     },
     {
       id: '10x',
       legacy: true,
       icon: <FolderOpen size={22} className="text-emerald-400" />,
-      title: 'Local 10X Directory',
-      desc: 'Select a folder containing barcodes.tsv, features.tsv (or genes.tsv), and matrix.mtx.',
+      title: '10x folder on this computer',
+      desc: 'A folder with barcodes.tsv, features.tsv (or genes.tsv) and matrix.mtx.',
       action: load10X,
     },
     {
       id: 'multi10x',
       legacy: true,
       icon: <FolderTree size={22} className="text-cyan-400" />,
-      title: 'Multiple 10X Directories',
-      desc: 'Load several Cell Ranger output folders and merge them into one object. Sample names become a metadata column.',
+      title: 'Several 10x folders',
+      desc: 'Merge several Cell Ranger folders into one dataset, one sample per folder.',
       action: openMulti10X,
     },
     {
       id: 'scan-root',
       legacy: true,
       icon: <Search size={22} className="text-violet-400" />,
-      title: 'Scan Root Folder for Samples',
-      desc: 'Select a parent folder and automatically discover all nested 10X data directories. Perfect for standard Cell Ranger project layouts.',
+      title: 'Find samples in a folder',
+      desc: 'Pick a parent folder and Cairn finds every 10x sample inside it.',
       action: scanRoot10X,
     },
     {
       id: 'rds',
       legacy: true,
       icon: <HardDrive size={22} className="text-violet-400" />,
-      title: 'Dataset file (.rds)',
-      desc: 'Load a trusted local dataset file. This option is available only in approved local environments.',
+      title: 'Seurat object (.rds)',
+      common: true,
+      desc: 'A Seurat object saved with saveRDS. Only open files you made or trust.',
       action: loadRds,
     },
     {
@@ -354,10 +357,51 @@ export default function LoadModal({
       legacy: true,
       icon: <Database size={22} className="text-amber-400" />,
       title: 'H5AD / H5Seurat',
-      desc: 'AnnData or H5Seurat format. Requires the SeuratDisk R package to be installed.',
+      desc: 'AnnData (.h5ad) or .h5seurat files. Needs the SeuratDisk R package.',
       action: loadH5,
     },
   ];
+
+  const shownOptions = options.filter(opt => legacyLocalImportsEnabled || !opt.legacy);
+  // Common, usable sources lead; a source this server cannot offer drops
+  // into "More sources", still shown so people know it exists.
+  const primaryOptions = shownOptions.filter(opt => opt.common && !opt.unavailable);
+  const moreOptions = shownOptions
+    .filter(opt => !primaryOptions.includes(opt))
+    .sort((a, b) => Number(Boolean(a.unavailable)) - Number(Boolean(b.unavailable)));
+  const showFilterControls = demoInstalled !== false || legacyLocalImportsEnabled;
+  const renderOption = (opt) => {
+    const active = loadingId === opt.id;
+    return (
+      <button
+        key={opt.id}
+        onClick={opt.action}
+        disabled={isLoading || opt.unavailable}
+        className={`w-full flex items-center gap-4 p-4 rounded-xl border text-left transition-colors group ${
+          active
+            ? 'bg-primary/10 border-primary'
+            : 'bg-slate-800/60 border-slate-700/50 hover:border-slate-600 hover:bg-slate-800'
+        } ${(isLoading && !active) || opt.unavailable ? 'opacity-50 cursor-not-allowed' : ''}`}
+      >
+        <div className="w-10 h-10 rounded-lg bg-background border border-border flex items-center justify-center flex-shrink-0 transition-colors">
+          {active
+            ? <Loader2 size={20} aria-hidden="true" className="text-primary animate-spin" />
+            : opt.icon}
+        </div>
+        <div className="flex-1 min-w-0">
+          <div className="flex flex-wrap items-center gap-2 mb-0.5">
+            <span className="font-bold text-text text-sm">{opt.title}</span>
+            {active && (
+              <span role="status" className="text-xs font-semibold px-1.5 py-0.5 rounded border text-primary bg-primary/10 border-primary/20">
+                Loading…<span className="sr-only"> {opt.title}</span>
+              </span>
+            )}
+          </div>
+          <p className="text-xs text-slate-400 leading-snug">{opt.desc}</p>
+        </div>
+      </button>
+    );
+  };
 
   // ── Multi-10X Setup Step ─────────────────────────────────────────
   if (multiStep === 'setup') {
@@ -540,9 +584,9 @@ export default function LoadModal({
           <div className="flex items-center justify-between px-7 pt-7 pb-5 border-b border-slate-800">
             <div>
               <h3 id="dataset-loader-title" className="text-lg font-semibold text-white tracking-tight">Load dataset</h3>
-              <p className="text-xs text-slate-400 mt-0.5">Choose a source to create a dataset and open a private analysis workspace.</p>
+              <p className="text-xs text-slate-400 mt-0.5">Where is your data? Most people start with Cell Ranger .h5 files.</p>
             </div>
-            <button onClick={requestClose} disabled={isLoading} aria-label="Close demo loader" className="p-2 rounded-lg hover:bg-slate-800 text-slate-400 hover:text-white transition">
+            <button onClick={requestClose} disabled={isLoading} aria-label="Close dataset loader" className="p-2 rounded-lg hover:bg-slate-800 text-slate-400 hover:text-white transition">
               <X size={16} />
             </button>
           </div>
@@ -555,72 +599,58 @@ export default function LoadModal({
             </div>
           )}
 
-          {/* Filter params (collapsible) */}
-          <div className="px-7 pt-4">
-            <button
-              onClick={() => setShowFilters(v => !v)}
-              className="flex items-center gap-1.5 text-xs font-medium text-slate-400 hover:text-white transition"
-            >
-              <SlidersHorizontal size={11} />
-              Filter Parameters
-              {showFilters ? <ChevronUp size={11} /> : <ChevronDown size={11} />}
-            </button>
-            {showFilters && (
-              <div className="flex flex-col sm:flex-row gap-3 mt-3 mb-1">
-                <div className="flex-1 flex items-center justify-between bg-slate-800 rounded-lg px-3 py-2 border border-slate-700">
-                  <span className="text-xs text-slate-400 font-medium">min.cells</span>
-                  <input
-                    type="number" min="0" value={minCells}
-                    onChange={e => setMinCells(parseInt(e.target.value) || 0)}
-                    className="w-16 bg-transparent text-xs text-white text-right focus:outline-none"
-                  />
-                </div>
-                <div className="flex-1 flex items-center justify-between bg-slate-800 rounded-lg px-3 py-2 border border-slate-700">
-                  <span className="text-xs text-slate-400 font-medium">min.features</span>
-                  <input
-                    type="number" min="0" value={minFeatures}
-                    onChange={e => setMinFeatures(parseInt(e.target.value) || 0)}
-                    className="w-16 bg-transparent text-xs text-white text-right focus:outline-none"
-                  />
-                </div>
-              </div>
-            )}
-          </div>
-
-          {/* Option cards */}
+          {/* Common sources first; rarer ones and the starting filters wait under "More sources". */}
           <div className="p-7 pt-4 space-y-3">
-            {options.filter(opt => legacyLocalImportsEnabled || !opt.legacy).map(opt => {
-              const active = loadingId === opt.id;
-              return (
-                <button
-                  key={opt.id}
-                  onClick={opt.action}
-                  disabled={isLoading || opt.unavailable}
-                className={`w-full flex items-center gap-4 p-4 rounded-xl border text-left transition-colors group ${
-                    active
-                      ? 'bg-primary/10 border-primary'
-                      : 'bg-slate-800/60 border-slate-700/50 hover:border-slate-600 hover:bg-slate-800'
-                  } ${(isLoading && !active) || opt.unavailable ? 'opacity-50 cursor-not-allowed' : ''}`}
-                >
-                  <div className="w-10 h-10 rounded-lg bg-background border border-border flex items-center justify-center flex-shrink-0 transition-colors">
-                    {active
-                      ? <Loader2 size={20} aria-hidden="true" className="text-primary animate-spin" />
-                      : opt.icon}
-                  </div>
-                  <div className="flex-1 min-w-0">
-                    <div className="flex flex-wrap items-center gap-2 mb-0.5">
-                      <span className="font-bold text-text text-sm">{opt.title}</span>
-                      {active && (
-                        <span role="status" className="text-xs font-semibold px-1.5 py-0.5 rounded border text-primary bg-primary/10 border-primary/20">
-                          Loading…<span className="sr-only"> {opt.title}</span>
-                        </span>
-                      )}
+            {primaryOptions.map(renderOption)}
+            {(moreOptions.length > 0 || showFilterControls) && (
+              <button
+                type="button"
+                onClick={() => setShowMore(v => !v)}
+                aria-expanded={showMore}
+                className="flex items-center gap-1.5 text-xs font-medium text-slate-400 hover:text-white transition pt-1"
+              >
+                {showMore ? <ChevronUp size={12} /> : <ChevronDown size={12} />}
+                More sources and options
+              </button>
+            )}
+            {showMore && (
+              <>
+                {moreOptions.map(renderOption)}
+                {showFilterControls && (
+                  <div className="rounded-xl border border-slate-700/50 bg-slate-800/40 p-4">
+                    <div className="flex items-center gap-1.5 text-xs font-medium text-slate-300">
+                      <SlidersHorizontal size={12} />
+                      Starting filters
                     </div>
-                    <p className="text-xs text-slate-400 leading-snug">{opt.desc}</p>
+                    <p className="text-xs text-slate-400 mt-1">Used for the demo and folder imports. Uploaded .h5 files set these in their workflow.</p>
+                    <div className="flex flex-col sm:flex-row gap-3 mt-3">
+                      <label className="flex-1 flex items-center justify-between gap-2 bg-slate-800 rounded-lg px-3 py-2 border border-slate-700">
+                        <span className="text-xs text-slate-400">Keep genes found in at least</span>
+                        <span className="flex items-center gap-1 text-xs text-slate-400">
+                          <input
+                            type="number" min="0" value={minCells}
+                            onChange={e => setMinCells(parseInt(e.target.value) || 0)}
+                            className="w-12 bg-transparent text-xs text-white text-right focus:outline-none"
+                          />
+                          cells
+                        </span>
+                      </label>
+                      <label className="flex-1 flex items-center justify-between gap-2 bg-slate-800 rounded-lg px-3 py-2 border border-slate-700">
+                        <span className="text-xs text-slate-400">Keep cells with at least</span>
+                        <span className="flex items-center gap-1 text-xs text-slate-400">
+                          <input
+                            type="number" min="0" value={minFeatures}
+                            onChange={e => setMinFeatures(parseInt(e.target.value) || 0)}
+                            className="w-12 bg-transparent text-xs text-white text-right focus:outline-none"
+                          />
+                          genes
+                        </span>
+                      </label>
+                    </div>
                   </div>
-                </button>
-              );
-            })}
+                )}
+              </>
+            )}
           </div>
         </div>
       </div>

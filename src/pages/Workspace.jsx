@@ -444,7 +444,7 @@ export default function Workspace({
                     {pendingUploads.length > 0
                       ? <>Uploaded but not analyzed yet: <span className="font-medium text-text">{pendingUploads.map(row => row.originalFilename || row.id).join(', ')}</span>. Run the Seurat workflow on {pendingUploads.length === 1 ? 'it' : 'them'} to create a dataset you can open.</>
                       : canWriteProject
-                        ? 'No datasets yet. Start from the PBMC demo dataset or an approved workflow.'
+                        ? 'No datasets yet. Choose Add dataset to upload Cell Ranger .h5 files.'
                         : 'No datasets yet. Your project role is read-only; an owner, administrator, or analyst can add one.'}
                   </p>
                   <div className="flex flex-wrap gap-2">

@@ -319,7 +319,10 @@ describe('Workspace backend-backed project/object UI', () => {
       },
     });
     fireEvent.click(screen.getAllByRole('button', { name: /Add dataset/i })[0]);
-    await waitFor(() => expect(screen.getByRole('button', { name: /PBMC 3k Demo Dataset/i })).toBeDisabled());
+    // An unavailable demo moves out of the way, under More sources.
+    await waitFor(() => expect(screen.queryByRole('button', { name: /PBMC 3k Demo Dataset/i })).not.toBeInTheDocument());
+    fireEvent.click(screen.getByRole('button', { name: /More sources and options/i }));
+    expect(screen.getByRole('button', { name: /PBMC 3k Demo Dataset/i })).toBeDisabled();
     expect(screen.getByText(/demo data is not installed/i)).toBeInTheDocument();
   });
 
@@ -440,13 +443,16 @@ describe('Workspace backend-backed project/object UI', () => {
 
     fireEvent.click(screen.getAllByRole('button', { name: /Add dataset/i })[0]);
     expect(screen.getByRole('button', { name: /PBMC 3k Demo Dataset/i })).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: /10X H5 analysis workflow/i })).toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: /Local 10X Directory/i })).not.toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: /Multiple 10X Directories/i })).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /Upload 10x .h5 files/i })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /10x folder on this computer/i })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /Several 10x folders/i })).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /Seurat RDS Object/i })).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /H5AD \/ H5Seurat/i })).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: /More sources and options/i }));
+    expect(screen.queryByRole('button', { name: /10x folder on this computer/i })).not.toBeInTheDocument();
+    expect(screen.getByText('Keep genes found in at least')).toBeInTheDocument();
 
-    fireEvent.click(screen.getByRole('button', { name: /10X H5 analysis workflow/i }));
+    fireEvent.click(screen.getByRole('button', { name: /Upload 10x .h5 files/i }));
     expect(props.setActiveTab).toHaveBeenCalledWith('pipeline-manager');
   });
 
