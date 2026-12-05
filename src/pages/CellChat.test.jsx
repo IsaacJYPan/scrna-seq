@@ -273,6 +273,13 @@ describe('CellChat durable worker UI', () => {
     expect(screen.getByText(/project role is read-only/i)).toBeInTheDocument();
   });
 
+  it('says up front when the CellChat package is not installed', () => {
+    renderPage({ computeStatus: { status: 'ready', capabilities: { cellChat: false } } });
+
+    expect(screen.getByRole('button', { name: /Run cell communication/i })).toBeDisabled();
+    expect(screen.getByText(/not available on this analysis server/i)).toBeInTheDocument();
+  });
+
   it('does not start work until the selected object is attached to private R state', () => {
     renderPage({
       datasetInfo: {

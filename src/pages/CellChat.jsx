@@ -412,8 +412,12 @@ export default function CellChat({
   // capability we only expose cancellation to project-wide privileged roles.
   const canCancelJob = activeProject?.role === 'owner' || activeProject?.role === 'admin';
   const safeParams = useMemo(() => buildCellChatParams(params), [params]);
+  // Only an explicit "not installed" report blocks the run; an unknown report
+  // still lets the job queue and fail with its own message.
+  const cellChatMissing = computeStatus?.capabilities?.cellChat === false;
   const canLaunch = Boolean(
-    userEmail
+    !cellChatMissing
+      && userEmail
       && activeProjectId
       && isDbBackedObject
       && canWriteProject
@@ -583,6 +587,13 @@ export default function CellChat({
           <div className="rounded-lg border border-danger/30 bg-danger/10 p-4 text-danger" role="alert">
             <div className="flex items-center gap-2 font-bold"><AlertTriangle size={18} /> Cell communication could not start</div>
             <p className="mt-1 text-sm">{publicErrorMessage(error, 'This analysis needs attention. Review the settings and try again.')}</p>
+          </div>
+        )}
+
+        {isDbBackedObject && cellChatMissing && !error && (
+          <div className="rounded-lg border border-amber-500/30 bg-amber-500/10 p-4 text-sm text-amber-900 dark:text-amber-200" role="alert">
+            <p className="font-bold">Cell communication is not available on this analysis server.</p>
+            <p className="mt-1">The CellChat R package it needs is not installed. Whoever runs the server can install it.</p>
           </div>
         )}
 
