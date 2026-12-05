@@ -471,6 +471,35 @@ function rChildEnv(config, port, analysisRoot) {
   return env;
 }
 
+// ── Confining the long-running analysis R ────────────────────────────────
+// On Linux the analysis R service runs under confine.py too: it can write only
+// the runner's storage folder and its own service folder, read only system
+// folders, R and its libraries, the runner's R scripts and that storage, listen
+// only on its own port and open no outbound connections. In particular it
+// cannot read the account's SSH keys, cloud logins or this runner's token file.
+// CAIRN_RUNNER_CONFINE_R=0 turns this off; =require refuses to start without it.
+function rServiceConfinement(rBackend) {
+  const setting = process.env.CAIRN_RUNNER_CONFINE_R || 'auto';
+  if (setting === '0') return { confined: false, reason: 'confinement is turned off (CAIRN_RUNNER_CONFINE_R=0).' };
+  const conf = confinement(rBackend);
+  if (!conf.confined && setting === 'require') {
+    throw Object.assign(new Error(`Analysis R cannot be confined here: ${conf.reason}`), { code: 'R_CONFINEMENT_REQUIRED' });
+  }
+  return conf;
+}
+
+function confinedRServiceCommand(conf, rBackend, port, baseEnv) {
+  const serviceDir = path.join(HOME, 'r-service');
+  const home = path.join(serviceDir, 'home');
+  const tmp = path.join(serviceDir, 'tmp');
+  for (const dir of [storageRoot(), home, tmp]) fs.mkdirSync(dir, { recursive: true, mode: 0o700 });
+  const env = { ...baseEnv, HOME: home, R_USER: home, TMPDIR: tmp, TEMP: tmp, TMP: tmp,
+    XDG_CACHE_HOME: path.join(home, '.cache'), R_HISTFILE: path.join(tmp, '.Rhistory'), CAIRN_ORIGINAL_HOME: os.homedir() };
+  const command = [conf.helper, '--write', storageRoot(), '--write', serviceDir, '--confine-reads',
+    '--read', path.dirname(rBackend), '--bind-port', String(port), '--', rscriptPath(), path.join(rBackend, 'run.R')];
+  return { command, env };
+}
+
 function startR(config, rBackend) {
   let child = null;
   let port = null;
@@ -479,10 +508,21 @@ function startR(config, rBackend) {
 
   async function launch() {
     port = await freePort();
-    child = spawn(rscriptPath(), [path.join(rBackend, 'run.R')], {
-      stdio: ['ignore', 'pipe', 'pipe'],
-      env: rChildEnv(config, port, path.dirname(rBackend)),
-    });
+    const env = rChildEnv(config, port, path.dirname(rBackend));
+    const confined = rServiceConfinement(rBackend);
+    if (confined.confined) {
+      const { command, env: confinedEnv } = confinedRServiceCommand(confined, rBackend, port, env);
+      child = spawn(pythonPath(), command, { stdio: ['ignore', 'pipe', 'pipe'], env: confinedEnv });
+    } else {
+      child = spawn(rscriptPath(), [path.join(rBackend, 'run.R')], { stdio: ['ignore', 'pipe', 'pipe'], env });
+    }
+    if (!launch.reported) {
+      launch.reported = true;
+      log(confined.confined
+        ? 'Analysis R is confined to the runner storage folder (no other files, no outbound network).'
+        : `Analysis R runs with this account's full access: ${confined.reason}`);
+      emit('r-confinement', { confined: Boolean(confined.confined), reason: confined.reason || null });
+    }
     // R prints its banner before Plumber is listening, so readiness comes
     // only from an authenticated /health probe.
     const onText = (chunk) => {
@@ -1025,4 +1065,4 @@ if (require.main === module) {
   main().catch((error) => fail(error && error.message ? error.message : String(error)));
 }
 
-module.exports = { listImportFiles, importCopy, allowFolder, forgetFolder, findWindowsRscript, compareVersions, rscriptPath, EVENT_PREFIX, resolveKey, relayToR, handleTask, inspectFile, removeFile, readSmallFile, readFileRange, syncFromServer, uploadFile, runSandbox, confinement };
+module.exports = { confinedRServiceCommand, rServiceConfinement, listImportFiles, importCopy, allowFolder, forgetFolder, findWindowsRscript, compareVersions, rscriptPath, EVENT_PREFIX, resolveKey, relayToR, handleTask, inspectFile, removeFile, readSmallFile, readFileRange, syncFromServer, uploadFile, runSandbox, confinement };

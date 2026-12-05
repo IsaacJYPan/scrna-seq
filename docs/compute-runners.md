@@ -152,7 +152,8 @@ declared outputs are accepted; the server checks their names and total size
 (200 MB), copies each back and verifies it. The run is recorded with resource
 policy `runner-sandbox-policy.v1` and the runner's attested runtime digest.
 This is process isolation on the user's own computer, not the container
-sandbox the server uses.
+sandbox the server uses. On Linux these processes, and the long-running R
+service itself, are also confined with Landlock (see Security model).
 
 ## Adding large files from your computer
 
@@ -185,6 +186,18 @@ shared, and a file that changes while it is copied is refused.
   member of, and only the R endpoints on the server's allowlist are relayed.
 - Runner tasks expire if they are not answered in time; a revoked runner's
   pending tasks fail immediately.
+- On Linux the runner's long-running analysis R service runs confined with
+  Landlock (kernel 5.13 or later; network limits need 6.7 or later). It can
+  write only the runner's `storage` folder and its own `r-service` folder,
+  read only system and R library folders, the app's `r-backend` and that
+  storage, listen only on its own local port and open no outbound
+  connections. It cannot read `runner.json`, SSH keys or other files in the
+  account that runs the runner, which matters on shared HPC logins where a
+  separate account is hard to get. `CAIRN_RUNNER_CONFINE_R` controls this:
+  `auto` (default) confines when the kernel supports it and otherwise logs that
+  R runs with the account's full access, `require` refuses to start R without
+  confinement, and `0` turns it off. Older kernels such as RHEL 8 (4.18) have no
+  Landlock; use `require` to make that visible rather than silent.
 
 ## Low-cost hosting
 

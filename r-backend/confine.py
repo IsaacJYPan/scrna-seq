@@ -2,7 +2,7 @@
 """Run a command that can write only inside the given folders.
 
     confine.py --write DIR [--write DIR ...] [--confine-reads [--read DIR ...]]
-               [--contained-ok] -- COMMAND [ARGS...]
+               [--bind-port PORT] [--contained-ok] -- COMMAND [ARGS...]
     confine.py --probe DIR
 
 Free-form R written by an agent runs under this launcher on compute runners
@@ -18,7 +18,9 @@ opened). Processes outside the job cannot be traced or have their /proc
 entries read. The restriction is inherited by every child process (system(), packages, compiled
 code) and cannot be lifted, so it holds for the whole job, whatever the script
 does. Where the kernel supports it, outbound and listening TCP are refused
-too, and signals to processes outside the job are blocked.
+too, and signals to processes outside the job are blocked. --bind-port lets
+a service (the runner's analysis R) listen on that one port; it still cannot
+open outbound connections.
 
 Exit status 78 means confinement is not available here; callers must then
 refuse to run the command rather than run it unconfined. The one exception is
@@ -78,6 +80,15 @@ class RulesetAttr(ctypes.Structure):
     _fields_ = [('handled_access_fs', ctypes.c_uint64),
                 ('handled_access_net', ctypes.c_uint64),
                 ('scoped', ctypes.c_uint64)]
+
+
+class NetPortAttr(ctypes.Structure):
+    _pack_ = 1
+    _fields_ = [('allowed_access', ctypes.c_uint64),
+                ('port', ctypes.c_uint64)]
+
+
+RULE_NET_PORT = 2
 
 
 class PathBeneathAttr(ctypes.Structure):
@@ -151,7 +162,7 @@ def r_paths(command):
     return [lines[0]] + own + lines[1:], lines[1:]
 
 
-def restrict(write_dirs, read_dirs=None):
+def restrict(write_dirs, read_dirs=None, bind_port=None):
     """Apply the ruleset. read_dirs None leaves reading unrestricted."""
     abi = abi_version()
     write = (WRITE_FILE | REMOVE_DIR | REMOVE_FILE | MAKE_CHAR | MAKE_DIR | MAKE_REG
@@ -202,6 +213,11 @@ def restrict(write_dirs, read_dirs=None):
                     allow(directory, read)
                 except OSError:
                     pass
+        if bind_port is not None and abi >= 4:
+            rule = NetPortAttr(allowed_access=NET_BIND_TCP, port=bind_port)
+            if libc.syscall(SYS_ADD_RULE, ctypes.c_int(ruleset), ctypes.c_int(RULE_NET_PORT),
+                            ctypes.byref(rule), ctypes.c_uint32(0)) != 0:
+                raise Unavailable('Could not allow listening on port %d (%s).' % (bind_port, os.strerror(ctypes.get_errno())))
         if libc.prctl(PR_SET_NO_NEW_PRIVS, 1, 0, 0, 0) != 0:
             raise Unavailable('Could not set no_new_privs (%s).' % os.strerror(ctypes.get_errno()))
         if libc.syscall(SYS_RESTRICT_SELF, ctypes.c_int(ruleset), ctypes.c_uint32(0)) != 0:
@@ -270,11 +286,14 @@ def main(argv):
         return probe(argv[1])
     write_dirs, extra_reads = [], []
     confine_reads = contained_ok = False
+    bind_port = None
     rest = list(argv)
     while rest and rest[0] != '--':
         if rest[0] in ('--write', '--read') and len(rest) > 1:
             (write_dirs if rest[0] == '--write' else extra_reads).append(os.path.abspath(rest[1]))
             rest = rest[2:]
+        elif rest[0] == '--bind-port' and len(rest) > 1 and rest[1].isdigit() and 0 < int(rest[1]) < 65536:
+            bind_port, rest = int(rest[1]), rest[2:]
         elif rest[0] == '--confine-reads':
             confine_reads, rest = True, rest[1:]
         elif rest[0] == '--contained-ok':
@@ -299,7 +318,7 @@ def main(argv):
             if root:
                 read_dirs.append(root)
     try:
-        restrict(write_dirs, read_dirs)
+        restrict(write_dirs, read_dirs, bind_port)
     except Unavailable as error:
         if contained_ok and os.environ.get('CAIRN_CONTAINED') == '1':
             sys.stderr.write('confine: %s The container is the boundary for this run.\n' % error)
