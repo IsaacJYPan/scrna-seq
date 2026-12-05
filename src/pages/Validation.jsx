@@ -85,7 +85,7 @@ export default function Validation({ callApi, datasetInfo, currentWs: _currentWs
            <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4 sm:gap-6">
               {[
                 { label: 'Cells', value: metrics.cell_count?.toLocaleString(), icon: Database },
-                { label: 'Features', value: metrics.feature_count?.toLocaleString(), icon: Table },
+                { label: 'Genes', value: metrics.feature_count?.toLocaleString(), icon: Table },
                 { label: 'Median Genes/Cell', value: metrics.median_genes?.toLocaleString(), icon: Info },
                 { label: 'Sparsity', value: metrics.sparsity, icon: CheckCircle }
               ].map((stat, i) => (

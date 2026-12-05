@@ -18,13 +18,16 @@ const PLOT_TYPE_COLORS = {
   Unknown:     { bg: 'bg-slate-500/15',  text: 'text-slate-400',  border: 'border-slate-500/30'  },
 };
 const ALL_TYPES = ['UMAP', 'FeaturePlot', 'DotPlot', 'Heatmap', 'Violin'];
+// Saved figures keep their internal type names; people see these.
+const TYPE_LABELS = { UMAP: 'UMAP', FeaturePlot: 'Feature plot', DotPlot: 'Dot plot', Heatmap: 'Heatmap', Violin: 'Violin plot', All: 'All' };
+const typeLabel = type => TYPE_LABELS[type] || type;
 const UNFILED = '__unfiled__';
 
 function PlotTypeBadge({ plotType }) {
   const c = PLOT_TYPE_COLORS[plotType] || PLOT_TYPE_COLORS.Unknown;
   return (
     <span className={`inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium border ${c.bg} ${c.text} ${c.border}`}>
-      {plotType}
+      {typeLabel(plotType)}
     </span>
   );
 }
@@ -525,7 +528,7 @@ export default function Publication({
         </div>
       </>} />
 
-      <div className="px-4 sm:px-8 py-3 border-b border-border/50 flex items-center gap-2 flex-wrap shrink-0 bg-surface/40">
+      {figures.length > 0 && <div className="px-4 sm:px-8 py-3 border-b border-border/50 flex items-center gap-2 flex-wrap shrink-0 bg-surface/40">
         <label className="relative">
           <span className="sr-only">Search figures</span>
           <Search size={14} className="absolute left-2 top-1/2 -translate-y-1/2 text-textMuted" />
@@ -535,7 +538,7 @@ export default function Publication({
         {['All', ...ALL_TYPES].map((type) => (
           <button key={type} onClick={() => setFilterType(type)} aria-pressed={filterType === type}
             className={`px-3 py-1 rounded-full text-xs font-medium border transition-all ${filterType === type ? 'bg-primary text-white border-primary' : 'border-border text-textMuted hover:text-text hover:border-primary/40'}`}>
-            {type}
+            {typeLabel(type)}
             {type !== 'All' && <span className="ml-1 text-slate-400">({figures.filter((f) => f.plotType === type).length})</span>}
           </button>
         ))}
@@ -550,13 +553,14 @@ export default function Publication({
             </select>
           </label>
         )}
-        {isProject && (
+        {/* Only offered once a figure has been saved again over an earlier one. */}
+        {isProject && [...chains.values()].some((chain) => chain.length > 1) && (
           <label className="text-xs text-textMuted inline-flex items-center gap-1">
-            <input type="checkbox" checked={showAllVersions} onChange={(e) => setShowAllVersions(e.target.checked)} /> All versions
+            <input type="checkbox" checked={showAllVersions} onChange={(e) => setShowAllVersions(e.target.checked)} /> Show earlier saves too
           </label>
         )}
         <span className="ml-auto text-xs text-textMuted">{visible.length} shown</span>
-      </div>
+      </div>}
 
       {isProject && selected.size > 0 && (
         <div className="px-4 sm:px-8 py-2 border-b border-primary/30 bg-primary/5 flex items-center gap-2 flex-wrap text-xs">

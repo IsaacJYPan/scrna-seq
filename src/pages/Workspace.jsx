@@ -411,7 +411,7 @@ export default function Workspace({
                   <dl className="flex flex-wrap gap-x-8 gap-y-3">
                     {[
                       { label: 'Cells', value: displayObject.cells },
-                      { label: 'Features', value: displayObject.features },
+                      { label: 'Genes', value: displayObject.features },
                     ].filter((stat) => Number.isFinite(stat.value)).map((stat) => ({ ...stat, value: stat.value.toLocaleString() })).map(stat => <div key={stat.label}>
                       <dt className="text-xs text-textMuted">{stat.label}</dt>
                       <dd className="mt-1 text-xl font-semibold tabular-nums text-text">{stat.value}</dd>

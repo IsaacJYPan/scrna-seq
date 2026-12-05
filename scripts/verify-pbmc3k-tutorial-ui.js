@@ -69,7 +69,7 @@ async function main() {
       await page.getByText('PBMC 3k Demo Dataset', { exact: true }).click();
       await loaded;
       await page.getByRole('button', { name: 'Open Quality Control' }).waitFor({ timeout: STEP_TIMEOUT });
-      return { summary: (await page.locator('main').innerText()).match(/Cells\s+([\d,]+)\s+Features\s+([\d,]+)/)?.slice(1) };
+      return { summary: (await page.locator('main').innerText()).match(/Cells\s+([\d,]+)\s+Genes\s+([\d,]+)/)?.slice(1) };
     });
     await step('quality-control', async () => {
       await page.getByRole('button', { name: 'Open Quality Control' }).click();
