@@ -222,7 +222,7 @@ export default function DifferentialExpression({
       return;
     }
     if (unsavedLiveChanges) {
-      setError('Save the current analysis before starting this durable run. Unsaved live steps are not included in saved-checkpoint jobs.');
+      setError('Your latest steps are still saving. Try again once the bar at the top says All changes saved.');
       return;
     }
     const api = window.electronAPI || {};

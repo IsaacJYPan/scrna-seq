@@ -47,9 +47,9 @@ export default function WorkflowLibrary({ userEmail, projectId, selectedObject, 
     } catch (error) { if (error.name !== 'AbortError') setError(error.message); }
     finally { setBusy(false); }
   };
-  return <section className="rounded-xl border border-border bg-surface/50 p-5" aria-label="Workflow pipelines">
+  return <section className="rounded-xl border border-border bg-surface/50 p-5" aria-label="Workflow files">
     <div className="flex items-center justify-between gap-4">
-      <h3 className="text-lg font-semibold">Workflow pipelines</h3>
+      <h3 className="text-lg font-semibold">Workflow files</h3>
       <label className="btn btn-secondary cursor-pointer text-sm">Import workflow
         <input aria-label="Workflow package file" type="file" accept=".json" className="sr-only" onChange={async event => {
           const file = event.target.files?.[0]; event.target.value = ''; setPending(null); setError('');
@@ -61,7 +61,7 @@ export default function WorkflowLibrary({ userEmail, projectId, selectedObject, 
         }} />
       </label>
     </div>
-    <p className="mt-2 text-sm text-textMuted">Review and share versioned methods, inputs, analysis steps, and results. Supported workflows open on a dataset.</p>
+    <p className="mt-2 text-sm text-textMuted">Workflow files describe a whole analysis: its inputs, steps and settings. Import one to rerun it on your dataset.</p>
     {error && <p role="alert" className="mt-3 text-danger">{error}</p>}
     {pending && <div className="mt-4 border-t border-border pt-4">
       <p className="font-medium">{pending.name} · {pending.version}</p><p className="text-sm text-textMuted">{pending.description}</p>
@@ -98,6 +98,6 @@ export default function WorkflowLibrary({ userEmail, projectId, selectedObject, 
       </div>
     </div>;
     })}
-    {(!enabled || unsavedLiveChanges) && <p className="mt-3 text-sm text-textMuted">{unsavedLiveChanges ? 'Save your current analysis before opening a workflow.' : 'Running custom workflows requires access to the isolated R runtime.'}</p>}
+    {(!enabled || unsavedLiveChanges) && <p className="mt-3 text-sm text-textMuted">{unsavedLiveChanges ? 'Your latest steps are still saving. Try again once the bar at the top says All changes saved.' : 'Running imported workflows needs the R console, which is off on this server. You can still import and export files.'}</p>}
   </section>;
 }

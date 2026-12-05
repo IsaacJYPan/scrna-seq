@@ -498,7 +498,7 @@ export default function CellChat({
       return setError('Open this dataset in your private analysis workspace before starting CellChat inference.');
     }
     if (unsavedLiveChanges) {
-      return setError('Save the current analysis before starting this durable run. Unsaved clustering or other live steps are not included.');
+      return setError('Your latest steps are still saving. Try again once the bar at the top says All changes saved.');
     }
     if (!safeParams.groupBy || !safeParams.species || !safeParams.databaseCategory || !safeParams.analysisIntent) {
       return setError('Choose a grouping, species, CellChat database category, and the single-context analysis intent.');

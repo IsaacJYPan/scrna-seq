@@ -57,7 +57,7 @@ describe('PipelineTemplatePreview', () => {
 
     const { container } = render(<PipelineTemplatePreview manifest={manifest} />);
 
-    expect(screen.getByText(/available in the approved workflow/i)).toBeInTheDocument();
+    expect(screen.getByText(/To run a step, open the pipeline/i)).toBeInTheDocument();
     expect(screen.getByRole('checkbox', { name: 'Enabled' })).toBeChecked();
     expect(screen.getByRole('checkbox', { name: 'Enabled' })).toBeDisabled();
     expect(screen.getAllByRole('spinbutton')).toHaveLength(2);

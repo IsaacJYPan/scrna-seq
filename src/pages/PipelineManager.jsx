@@ -241,12 +241,13 @@ export default function PipelineManager({
 
   const hasSeuratPanel = manifest.id === DEFAULT_PIPELINE_ID;
   const sectionTabs = [
-    ...(hasSeuratPanel ? [{ id: 'run', label: 'Seurat workflow' }] : []),
-    { id: 'catalog', label: 'Pipeline catalog' },
-    { id: 'workflows', label: 'Workflow pipelines' },
-    { id: 'r-pipelines', label: 'R pipelines' },
+    ...(hasSeuratPanel ? [{ id: 'run', label: 'Run analysis' }] : []),
+    { id: 'catalog', label: 'Choose a pipeline' },
+    { id: 'imported', label: 'Imported pipelines' },
   ];
-  const activeSection = sectionTabs.some(tab => tab.id === section) ? section : sectionTabs[0].id;
+  // Workflow files and R pipeline files used to be separate tabs.
+  const requestedSection = section === 'workflows' || section === 'r-pipelines' ? 'imported' : section;
+  const activeSection = sectionTabs.some(tab => tab.id === requestedSection) ? requestedSection : sectionTabs[0].id;
 
   return (
     <div className="page-scroll custom-scrollbar">
@@ -305,14 +306,13 @@ export default function PipelineManager({
                   : setActiveTab(manifest.tabs[0]?.routeId || 'workspace')}
               />
             </TabPanel>
-            <TabPanel idPrefix="pipelines" id="workflows" selected={activeSection}>
+            <TabPanel idPrefix="pipelines" id="imported" selected={activeSection}>
+              <div className="space-y-6">
               <WorkflowLibrary key={`workflow:${userEmail}:${activeProjectId}`}
                 userEmail={userEmail} projectId={activeProjectId} selectedObject={selectedObject}
                 runtimeProfileId={deploymentPolicy.expertRProfile?.id}
                 enabled={deploymentPolicy.expertREnabled === true && canWriteProject && Number(selectedObject?.ownerUserId) === Number(userId)}
                 unsavedLiveChanges={unsavedLiveChanges} onOpen={onOpenWorkflow} />
-            </TabPanel>
-            <TabPanel idPrefix="pipelines" id="r-pipelines" selected={activeSection}>
               <ExecutablePipelines
                 key={`${userEmail}:${activeProjectId}`}
                 userEmail={userEmail}
@@ -325,6 +325,7 @@ export default function PipelineManager({
                 onSubmitted={onExpertRSubmitted}
                 setActiveTab={setActiveTab}
               />
+              </div>
             </TabPanel>
           </>
         )}

@@ -284,7 +284,7 @@ export default function PathwayEnrichment({
       return setError('Pathway enrichment is unavailable in the current compute profile. Ask an operator to install the approved enrichment package profile.');
     }
     if (unsavedLiveChanges) {
-      return setError('Save the current analysis before starting this durable run. Unsaved clustering or other live steps are not included.');
+      return setError('Your latest steps are still saving. Try again once the bar at the top says All changes saved.');
     }
     if (!safeParams.species) return setError('Choose whether the data are human or mouse.');
     if (!targetGroupIsValid) {

@@ -151,7 +151,7 @@ export default function ExecutablePipelines({
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
           <h3 id="installed-pipelines-heading" className="text-lg font-semibold text-text">
-            Installed R pipelines
+            R pipelines
           </h3>
           <p className="mt-1 text-sm text-textMuted">
             Import a versioned pipeline file, then run it on a dataset. Installed files stay
@@ -180,14 +180,15 @@ export default function ExecutablePipelines({
         <p className="mt-3 text-sm text-textMuted">
           {deploymentPolicy.demoMode
             ? 'The public demo runs built-in pipelines only.'
-            : 'Running imported code requires R console access on a private deployment.'}{' '}
+            : 'Running imported R code needs the R console, which is off on this server.'}{' '}
           You can still install and export pipeline files here.
         </p>
       )}
       {enabled && (!ownsObject || !canWriteProject || unsavedLiveChanges) && (
         <p className="mt-3 text-sm text-textMuted">
-          Select a dataset you own in a project you can edit. Save any pending analysis
-          changes before running a pipeline.
+          {unsavedLiveChanges
+            ? 'Your latest steps are still saving. Run a pipeline once the bar at the top says All changes saved.'
+            : 'Select a dataset you own in a project you can edit.'}
         </p>
       )}
       {library.error && (

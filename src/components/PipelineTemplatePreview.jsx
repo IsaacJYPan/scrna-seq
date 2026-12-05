@@ -103,7 +103,7 @@ export default function PipelineTemplatePreview({ manifest }) {
           Workflow preview
         </h3>
         <p className="mt-1 max-w-4xl text-sm text-textMuted">
-          These settings and result cards are available in the approved workflow. This is a read-only preview; start the workflow from its analysis step when you are ready.
+          The settings and results each step offers. To run a step, open the pipeline.
         </p>
       </div>
 

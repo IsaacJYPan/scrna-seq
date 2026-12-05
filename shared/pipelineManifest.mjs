@@ -307,7 +307,7 @@ export const DEFAULT_SEURAT_PIPELINE = validatePipelineManifest({
   schemaVersion: PIPELINE_CONTRACT.schemaVersion,
   id: DEFAULT_PIPELINE_ID,
   name: 'Default Seurat scRNA-seq Pipeline',
-  description: 'Dataset-backed Seurat preprocessing, exploration, DEG, pathway enrichment, CellChat candidate inference, and project history using registered modules.',
+  description: 'Quality control, clustering and cell-type markers, then comparisons between conditions, pathways and cell-to-cell signaling.',
   modality: 'scrna',
   tabs: [
     { id: 'inspect', label: 'Inspect', moduleKey: 'inspectObject' },
