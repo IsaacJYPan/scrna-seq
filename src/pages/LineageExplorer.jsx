@@ -23,8 +23,10 @@ function formatObjectLabel(node) {
 function compactRecordedDate(value) {
   const date = value ? new Date(value) : null;
   if (!date || Number.isNaN(date.getTime())) return '';
+  // Saved versions of one dataset are often made on the same day, so the time tells them apart.
   return new Intl.DateTimeFormat(undefined, {
-    year: 'numeric', month: 'short', day: 'numeric',
+    ...(date.getFullYear() === new Date().getFullYear() ? {} : { year: 'numeric' }),
+    month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit',
   }).format(date);
 }
 
@@ -326,7 +328,8 @@ export default function LineageExplorer({ currentWs, datasetInfo, theme }) {
         target: edge.childAnalysisObjectId,
         type: 'smoothstep',
         animated: false,
-        label: describeRelationship(edge).label,
+        // A plain arrow already reads as "saved after"; label only the other relationships.
+        label: edge.edgeType === 'checkpoint' ? undefined : describeRelationship(edge).label,
         labelStyle: { fill: theme === 'dark' ? '#e2e8f0' : '#0f172a', fontSize: 12, fontWeight: 600 },
         labelBgStyle: { fill: theme === 'dark' ? '#0f172a' : '#f8fafc', fillOpacity: 0.88 },
         style: { stroke: '#3b82f6', strokeWidth: 2 },
