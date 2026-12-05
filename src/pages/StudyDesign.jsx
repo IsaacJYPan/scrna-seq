@@ -318,6 +318,19 @@ export default function StudyDesign({ currentWs, datasetInfo, userId, callApi })
   const importRecordedSamples = () => {
     if (recordedDesign) applySampleDesign(recordedDesign);
   };
+  // A study with nothing set up yet takes the samples and conditions the
+  // person entered when they ran the pipeline, without another click. Once
+  // per saved version, and never over entries someone already made.
+  const autoImportedFor = useRef('');
+  useEffect(() => {
+    if (!recordedDesign || !recordedPlan || !canWriteStudyDesign || busy) return;
+    if (autoImportedFor.current === objectId) return;
+    if (conditions.length || samples.length || recordedPlan.conflicts.length || planIsEmpty(recordedPlan)) return;
+    autoImportedFor.current = objectId;
+    applySampleDesign(recordedDesign);
+  // applySampleDesign is recreated each render; the plan and counts cover what it reads.
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [recordedDesign, recordedPlan, canWriteStudyDesign, busy, objectId, conditions.length, samples.length]);
   const mappedColumn = [...new Set(bindings.map((item) => item.cellMetadataColumn).filter(Boolean))];
 
   const createCondition = (event) => {
@@ -464,20 +477,20 @@ export default function StudyDesign({ currentWs, datasetInfo, userId, callApi })
             data-testid="recorded-sample-import"
           >
             <h2 id={`${formId}-recorded-heading`} className="font-bold text-text">
-              Samples recorded when this analysis was prepared
+              1. Samples and conditions
             </h2>
             <p className="mt-1 text-textMuted">
               {recordedDesign.samples.length} samples across{' '}
               {new Set(recordedDesign.samples.map((row) => row.conditionName.toLocaleLowerCase('en-US'))).size}{' '}
-              conditions, identified by the <code>{recordedDesign.sampleColumn}</code> column.
+              conditions, as entered when this analysis was prepared (<code>{recordedDesign.sampleColumn}</code> column).
             </p>
             {planIsEmpty(recordedPlan) ? (
-              <p className="mt-2 text-textMuted">These samples are already registered and mapped for this saved version.</p>
+              <p className="mt-2 text-textMuted">These are set up for this saved version. To change them, use Set up conditions and samples by hand below.</p>
             ) : (
               <>
                 <p className="mt-2 text-textMuted">
                   Adds {recordedPlan.conditionsToCreate.length} condition(s), {recordedPlan.samplesToCreate.length} sample(s)
-                  {' '}and {recordedPlan.bindingsToCreate.length} cell mapping(s). Existing entries are kept unchanged.
+                  {' '}and links them to this analysis's cells. Entries you already made are kept.
                 </p>
                 <button
                   type="button"

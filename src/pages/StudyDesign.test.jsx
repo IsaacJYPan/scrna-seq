@@ -135,8 +135,9 @@ describe('StudyDesign', () => {
       ],
     };
     render(<StudyDesign currentWs={ws} datasetInfo={{ id: 'ao_saved', projectId: 'proj_private_1' }} />);
-    fireEvent.click(await screen.findByRole('button', { name: 'Use recorded samples' }));
-    expect(await screen.findByText(/already registered and mapped/)).toBeInTheDocument();
+    // An empty study takes the recorded samples without a click.
+    expect(await screen.findByText(/These are set up for this saved version/)).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Use recorded samples' })).not.toBeInTheDocument();
     expect(window.electronAPI.createBiologicalSample).toHaveBeenCalledWith('proj_private_1', expect.objectContaining({
       name: 'd2', conditionId: 'c_stim', donorCode: 'D2', modality: 'scrna',
     }));
@@ -144,6 +145,26 @@ describe('StudyDesign', () => {
       sampleId: 's_d1', cellMetadataColumn: 'sample_id', cellMetadataValue: 'd1',
     });
     expect(bindings).toHaveLength(2);
+  });
+
+  it('asks before adding recorded samples to a study that already has entries', async () => {
+    Object.assign(window.electronAPI, {
+      listStudyConditions: vi.fn(async () => [{ id: 'c_other', name: 'other' }]),
+      listBiologicalSamples: vi.fn(async () => []),
+      listAnalysisObjectSampleBindings: vi.fn(async () => []),
+      listConditionContrasts: vi.fn(async () => []),
+      createStudyCondition: vi.fn(async () => {}),
+    });
+    const ws = {
+      ...workspace,
+      objects: [{ id: 'ao_prepared', projectId: 'proj_private_1', displayName: 'Prepared', metadata: {
+        sampleMetadataColumn: 'sample_id',
+        sampleDesign: [{ sampleName: 'd1', conditionName: 'ctrl' }, { sampleName: 'd2', conditionName: 'stim' }],
+      } }],
+    };
+    render(<StudyDesign currentWs={ws} datasetInfo={{ id: 'ao_prepared', projectId: 'proj_private_1' }} />);
+    expect(await screen.findByRole('button', { name: 'Use recorded samples' })).toBeInTheDocument();
+    expect(window.electronAPI.createStudyCondition).not.toHaveBeenCalled();
   });
 
   it('replaces a hostile study-design error with researcher-safe recovery text', async () => {
