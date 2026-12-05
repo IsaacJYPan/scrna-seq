@@ -70,7 +70,7 @@ export default function PCA({ callApi, datasetInfo, currentProvId: _currentProvI
       <div className="h-full flex items-center justify-center p-8 bg-background">
         <div className="text-center max-w-sm">
           <BarChart3 size={48} className="mx-auto text-slate-400 mb-4 opacity-50" />
-          <h2 className="text-xl font-bold text-text mb-2">No Dataset Loaded</h2>
+          <h2 className="text-xl font-bold text-text mb-2">No dataset open</h2>
         </div>
       </div>
     );
@@ -83,8 +83,9 @@ export default function PCA({ callApi, datasetInfo, currentProvId: _currentProvI
       <div className="h-full flex items-center justify-center p-8 bg-background">
         <div className="text-center max-w-sm">
           <AlertTriangle size={48} className="mx-auto text-amber-500 mb-4" />
-          <h2 className="text-xl font-bold text-text mb-2">Normalization Required</h2>
-          <p className="text-textMuted">Complete the Normalization step before running PCA. PCA on unnormalized data will produce unreliable components.</p>
+          <h2 className="text-xl font-bold text-text mb-2">Normalize first</h2>
+          <p className="text-textMuted">PCA works on normalized data.</p>
+          {setActiveTab && <button type="button" className="btn btn-secondary mt-4" onClick={() => setActiveTab('normalize')}>Go to normalization</button>}
         </div>
       </div>
     );
@@ -112,20 +113,20 @@ export default function PCA({ callApi, datasetInfo, currentProvId: _currentProvI
     paper_bgcolor: 'transparent', plot_bgcolor: 'transparent',
     font: { color: plotText, size: 12 },
     hoverlabel: getPlotHoverStyle(theme),
-    xaxis: { title: { text: 'Principal Component' }, automargin: true, gridcolor: plotGrid, zeroline: false },
-    yaxis: { title: { text: 'Standard Deviation' }, automargin: true, gridcolor: plotGrid, zeroline: false },
+    xaxis: { title: { text: 'Component' }, automargin: true, gridcolor: plotGrid, zeroline: false },
+    yaxis: { title: { text: 'Variation explained (standard deviation)' }, automargin: true, gridcolor: plotGrid, zeroline: false },
     showlegend: false
   };
 
   const viewTabs = [
-    { id: 'elbow', label: 'Elbow Plot' },
-    { id: 'loadings', label: 'Gene Loadings' },
-    ...(result?.result?.trace_data?.length ? [{ id: 'embedding', label: 'PC1 vs PC2' }] : [])
+    { id: 'elbow', label: 'Variation per component' },
+    { id: 'loadings', label: 'Top genes' },
+    ...(result?.result?.trace_data?.length ? [{ id: 'embedding', label: 'Cells on components 1 and 2' }] : [])
   ];
 
   return (
     <div className="page-scroll custom-scrollbar">
-      <PageHeader title="Principal Component Analysis" description="Scale data and compute PCA for dimensionality reduction." className="mb-6" actions={<>
+      <PageHeader title="Principal Component Analysis" description="Summarize thousands of genes into a few dozen main patterns of variation (principal components). Clustering and UMAP use these." className="mb-6" actions={<>
           {result?.provenance?.id && (
             <button
               className="text-primary border border-primary/50 hover:bg-primary/10 px-3 py-2 rounded text-sm flex items-center gap-2 transition"
@@ -138,7 +139,7 @@ export default function PCA({ callApi, datasetInfo, currentProvId: _currentProvI
             className="btn btn-primary flex items-center gap-2"
           >
             {running && <span className="animate-spin border-2 border-white border-t-transparent rounded-full w-4 h-4"></span>}
-            {result ? 'Re-compute PCA' : 'Run PCA'}
+            {result ? 'Run again' : 'Run PCA'}
           </button>
         </>} />
 
@@ -149,25 +150,25 @@ export default function PCA({ callApi, datasetInfo, currentProvId: _currentProvI
         </div>
       )}
       {pcaValidationError && <div className="card p-4 mb-6 bg-danger/10 border-danger text-danger text-sm" role="alert">{pcaValidationError}</div>}
-      {restored.loading && <p role="status" className="text-sm text-textMuted mb-4">Loading the existing PCA result...</p>}
+      {restored.loading && <p role="status" className="text-sm text-textMuted mb-4">Loading the saved PCA…</p>}
       {!pipelineState?.normalize && <p role="status" className="text-sm text-textMuted mb-4">
-        The existing PCA can be inspected. Normalization is required to compute PCA again.
+        You can look at the saved PCA. To run it again, normalize first.
       </p>}
       {restored.error && <div role="alert" className="card p-4 mb-4 text-danger">
-        {restored.error} <button onClick={restored.retry} className="underline">Retry loading result</button>
+        {restored.error} <button onClick={restored.retry} className="underline">Try again</button>
       </div>}
       {restored.missing && !result && <p role="status" className="text-sm text-textMuted mb-4">
-        No PCA reduction is present in this analysis. Run PCA to create one.
+        This dataset has no PCA yet. Run PCA to create one.
       </p>}
       {result?.result?.restored && <p role="note" className="text-sm text-textMuted mb-4">
-        Showing the saved PCA result.
+        Showing the saved PCA. Running it again means clustering and UMAP need to run again too.
       </p>}
       {result?.result?.restored && <details className="mb-4 text-sm text-textMuted">
-        <summary className="w-fit cursor-pointer rounded px-1 py-1 hover:text-text focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary">Original computation settings</summary>
+        <summary className="w-fit cursor-pointer rounded px-1 py-1 hover:text-text focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary">Settings used</summary>
         <p className="mt-2 pl-1">
           {Object.keys(result.result.settings || {}).length
-            ? <>{result.result.settings.npcs != null && `Components: ${result.result.settings.npcs}. `}{result.result.settings.seed != null && `Seed: ${result.result.settings.seed}.`}</>
-            : 'Settings were not recorded for this PCA result.'}
+            ? <>{result.result.settings.npcs != null && `Components: ${result.result.settings.npcs}. `}{result.result.settings.seed != null && `Random seed: ${result.result.settings.seed}.`}</>
+            : 'The settings were not recorded.'}
         </p>
       </details>}
 
@@ -175,10 +176,10 @@ export default function PCA({ callApi, datasetInfo, currentProvId: _currentProvI
       {!result && !running && (
         <div className="card p-3 sm:p-6 mb-8 border-l-4 border-l-primary">
           <h3 className="font-bold flex items-center gap-2 text-text mb-5">
-            PCA parameters
+            Settings
           </h3>
           <div className="max-w-xs">
-            <label htmlFor="pca-npcs" className="block text-xs text-textMuted mb-1.5 font-medium">Number of PCs</label>
+            <label htmlFor="pca-npcs" className="block text-xs text-textMuted mb-1.5 font-medium">Number of components</label>
             <input
               id="pca-npcs"
               type="number" value={inputNpcs} min={5} max={100} step={1}
@@ -191,7 +192,7 @@ export default function PCA({ callApi, datasetInfo, currentProvId: _currentProvI
               className="w-full bg-surface border border-border rounded p-2.5 text-sm text-text focus:outline-none focus:border-primary"
               aria-invalid={Boolean(pcaValidationError)}
             />
-            <p className="text-xs text-textMuted mt-1">Standard: 50. Use elbow plot to determine how many to keep downstream.</p>
+            <p className="text-xs text-textMuted mt-1">50 is standard. Afterwards, the chart shows how many are worth using for clustering.</p>
           </div>
         </div>
       )}
@@ -203,13 +204,13 @@ export default function PCA({ callApi, datasetInfo, currentProvId: _currentProvI
             <div className="w-3 h-3 rounded-full bg-primary animate-bounce" style={{ animationDelay: '150ms' }}></div>
             <div className="w-3 h-3 rounded-full bg-primary animate-bounce" style={{ animationDelay: '300ms' }}></div>
           </div>
-          <p className="text-textMuted font-medium animate-pulse">Computing ScaleData + RunPCA ({npcs} components)...</p>
+          <p className="text-textMuted font-medium animate-pulse">Computing {npcs} components…</p>
         </div>
       )}
 
       {result && (
         <div className="space-y-6">
-          <p className="text-sm text-textMuted">{stdevs.length} principal components computed</p>
+          <p className="text-sm text-textMuted">{stdevs.length} components</p>
 
           {/* View tabs */}
           <div className="flex flex-wrap bg-black/5 dark:bg-slate-800 rounded-lg p-1 border border-border w-fit max-w-full">
@@ -226,7 +227,7 @@ export default function PCA({ callApi, datasetInfo, currentProvId: _currentProvI
 
           {activeView === 'elbow' && (
             <div className="card p-3 sm:p-6">
-              <h3 className="font-semibold text-text mb-4">Elbow Plot — Variance per PC</h3>
+              <h3 className="font-semibold text-text mb-4">How much variation each component captures</h3>
               <div className="h-[320px] sm:h-[400px]">
                 <Plot
                   preferSvg
@@ -238,26 +239,26 @@ export default function PCA({ callApi, datasetInfo, currentProvId: _currentProvI
                 />
               </div>
               <p className="text-xs text-textMuted mt-3 italic">
-                Look for the "elbow" where variance drops off — PCs beyond that point capture noise.
+                Look for where the curve flattens (the "elbow"). Components after that point mostly capture noise, so clustering usually uses the ones before it.
               </p>
             </div>
           )}
 
           {activeView === 'embedding' && (
             <div className="card p-3 sm:p-6">
-              <h3 className="font-semibold text-text mb-4">Existing PCA coordinates</h3>
+              <h3 className="font-semibold text-text mb-4">Cells on the first two components</h3>
               <div className="h-[320px] sm:h-[400px]">
                 <Plot preferSvg useResizeHandler className="w-full h-full"
                   data={result.result.trace_data.map(trace => ({ ...trace, type: 'scatter', mode: 'markers',
                     marker: { size: 4 }, hovertemplate: '<b>%{fullData.name}</b><extra></extra>' }))}
                   layout={{ ...elbowLayout,
-                    xaxis: { ...elbowLayout.xaxis, title: { text: 'PC 1' } },
-                    yaxis: { ...elbowLayout.yaxis, title: { text: 'PC 2' }, scaleanchor: 'x', scaleratio: 1 } }}
+                    xaxis: { ...elbowLayout.xaxis, title: { text: 'Component 1' } },
+                    yaxis: { ...elbowLayout.yaxis, title: { text: 'Component 2' }, scaleanchor: 'x', scaleratio: 1 } }}
                   config={{ displayModeBar: 'hover', displaylogo: false, modeBarButtonsToRemove: ['select2d', 'lasso2d'], responsive: true }} />
               </div>
               {result.result.sampled && <p role="note" className="text-xs text-textMuted mt-3">
                 Preview shows {result.result.n_points?.toLocaleString()} of {result.result.n_cells?.toLocaleString()} cells.
-                {result.result.clusters_truncated && ' Some cell groups are omitted by the preview limit.'}
+                {result.result.clusters_truncated && ' Some small groups are left out of the preview.'}
               </p>}
             </div>
           )}
@@ -265,7 +266,7 @@ export default function PCA({ callApi, datasetInfo, currentProvId: _currentProvI
           {activeView === 'loadings' && (
             <div className="card overflow-hidden">
               <div className="p-4 border-b border-border bg-black/5 dark:bg-slate-800/40">
-                <h4 className="font-medium text-text text-xs">Top Gene Loadings per PC</h4>
+                <h4 className="font-medium text-text text-xs">Genes that drive each component most</h4>
               </div>
               <div className="overflow-x-auto">
                 <table className="w-full text-left text-xs">
@@ -280,7 +281,7 @@ export default function PCA({ callApi, datasetInfo, currentProvId: _currentProvI
                   <tbody className="divide-y divide-border/30">
                     {Array.from({ length: 10 }).map((_, rank) => (
                       <tr key={rank} className="hover:bg-white/5">
-                        <td className="p-3 font-mono text-slate-400">{rank + 1}</td>
+                        <td className="p-3 font-mono text-textMuted">{rank + 1}</td>
                         {Object.values(loadings).map((genes, pi) => (
                           <td key={pi} className="p-3 text-center font-mono text-text text-xs">
                             {genes[rank] || '—'}
