@@ -134,7 +134,8 @@ export default function TissueMap({ callApi, datasetInfo, sessionReady, rSession
     const limit = Math.max(3, ...neighbourhood.z.flat().map(value => Math.abs(Number(value) || 0)));
     return {
       data: [{
-        type: 'heatmap', x: names, y: names, z: neighbourhood.z,
+        // Pairs that never share a section come back empty and stay blank.
+        type: 'heatmap', x: names, y: names, z: neighbourhood.z.map(row => (Array.isArray(row) ? row : []).map(value => (typeof value === 'number' ? value : null))),
         colorscale: [[0, '#2166ac'], [0.5, theme === 'dark' ? '#2a2f3a' : '#f7f7f7'], [1, '#b2182b']], zmin: -limit, zmax: limit,
         colorbar: { title: { text: 'z', side: 'right' }, thickness: 12, outlinewidth: 0 },
         hovertemplate: '%{y} next to %{x}<br>z = %{z:.1f}<extra></extra>',
@@ -193,6 +194,12 @@ export default function TissueMap({ callApi, datasetInfo, sessionReady, rSession
         </div>
       )}
       {restored.loading && !result && <div className="card p-6 text-sm text-textMuted" role="status">Loading tissue positions…</div>}
+      {!result && !restored.loading && !restored.error && !restored.missing && (
+        <div className="card p-6 text-sm text-textMuted" role="status">
+          {datasetInfo ? 'Waiting for the analysis to open. If this does not change, open the result again from Projects.' : 'Select a spatial result in Projects to see its tissue map.'}
+          <div className="mt-3"><button type="button" className="btn btn-secondary" onClick={() => setActiveTab?.('workspace')}>Open Projects</button></div>
+        </div>
+      )}
       {result && (
         <div className="flex flex-col lg:flex-row gap-4 min-h-[480px] flex-1">
           <div className="card relative flex-1 min-h-[420px] p-2">
@@ -298,7 +305,7 @@ export default function TissueMap({ callApi, datasetInfo, sessionReady, rSession
           <h4 className="font-semibold text-text text-sm">{neighbourGroups ? `Neighbouring ${neighbourGroups} groups` : 'Neighbouring clusters'}</h4>
           <p className="mt-1 mb-2 text-xs text-textMuted">
             How often spots of two {neighbourGroups ? 'groups' : 'clusters'} sit next to each other ({neighbourhood.k} nearest spots, within each section), compared with
-            {' '}{neighbourhood.permutations} random shuffles of the labels. Red: they border each other more than chance; blue: less.
+            {' '}{neighbourhood.permutations} random shuffles of the labels. Red: they border each other more than chance; blue: less; blank: never in the same section.
           </p>
           <Plot data={neighbourhoodPlot.data} layout={neighbourhoodPlot.layout} useResizeHandler className="w-full"
             config={{ displaylogo: false, responsive: true }} />

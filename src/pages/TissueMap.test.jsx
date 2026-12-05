@@ -131,7 +131,7 @@ describe('TissueMap', () => {
   });
 
   it('labels the spots inside a drawn region and colours the map by that column', async () => {
-    const callApi = vi.fn(async (url, options) => {
+    const callApi = vi.fn(async (url) => {
       if (url === '/genes') return { genes: [] };
       if (url === '/add-region') return { message: 'Labelled 2 spots as Edge in region.', column: 'region', region_spots: 2 };
       return { result: {
@@ -150,6 +150,14 @@ describe('TissueMap', () => {
     const saved = callApi.mock.calls.find(([url]) => url === '/add-region');
     expect(JSON.parse(saved[1].body)).toEqual({ column: 'region', label: 'Edge', x: [0, 5, 5, 0], y: [0, 0, 5, 5], image: 'slice1' });
     expect(await screen.findByText('Labelled 2 spots as Edge in region.')).toBeInTheDocument();
+  });
+
+  it('says the analysis is still opening instead of showing an empty page', () => {
+    const view = { ...props(vi.fn()), sessionReady: false };
+    render(<TissueMap {...view} />);
+    expect(screen.getByRole('status')).toHaveTextContent('Waiting for the analysis to open');
+    fireEvent.click(screen.getByRole('button', { name: 'Open Projects' }));
+    expect(view.setActiveTab).toHaveBeenCalledWith('workspace');
   });
 
   it('explains how to get a tissue map when the analysis has no image', async () => {

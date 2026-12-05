@@ -1363,7 +1363,7 @@ function(req, res) {
     if (!is.null(neighbourhood)) obj@misc$cluster_neighbourhood <- c(neighbourhood, list(labels = unname(as.character(obj$seurat_clusters))))
     top_neighbours <- if (is.null(neighbourhood)) list() else {
       z <- neighbourhood$z
-      upper <- which(upper.tri(z), arr.ind = TRUE)
+      upper <- which(upper.tri(z) & !is.na(z), arr.ind = TRUE)
       upper <- upper[order(z[upper], decreasing = TRUE), , drop = FALSE]
       lapply(seq_len(min(10L, nrow(upper))), function(i) list(
         cluster_a = rownames(z)[upper[i, 1]], cluster_b = colnames(z)[upper[i, 2]],
@@ -1770,14 +1770,11 @@ function(req, res) {
       nh <- current_cluster_neighbourhood(unname(labels))
       if (!is.list(nh) || !is.matrix(nh$z)) stop("spatial neighbourhood needs 2-64 groups with tissue coordinates")
       spots <- table(labels)
-      # Groups that never share a section cannot neighbour; their z of 0 means
-      # nothing, so those pairs are left out.
-      section <- if (length(Images(global_obj)) > 1L && "sample" %in% colnames(meta)) as.character(meta$sample) else rep("all", length(labels))
-      shared <- table(labels, section) > 0
+      # Groups that never share a section cannot neighbour; those pairs are left out.
       output_rows <- list()
       for (i in seq_along(nh$clusters)) for (j in seq(i, length(nh$clusters))) {
         a <- nh$clusters[i]; b <- nh$clusters[j]
-        if (!any(shared[a, ] & shared[b, ])) next
+        if (is.na(nh$z[i, j])) next
         output_rows[[length(output_rows) + 1L]] <- list(label = a, group = b,
           z = round(nh$z[i, j], 3), count = as.numeric(spots[[a]]))
       }
@@ -3344,7 +3341,20 @@ spatial_neighbourhood_enrichment <- function(obj, labels, k = 6L, permutations =
   # Neighbour relations are not symmetric under kNN; average both directions.
   z <- (z + t(z)) / 2
   dimnames(z) <- list(levels(groups), levels(groups))
-  list(clusters = levels(groups), z = z, k = k, permutations = permutations)
+  list(clusters = levels(groups), z = mask_unshared_pairs(z, labels, section), k = k, permutations = permutations)
+}
+
+# Two groups that never share a tissue section cannot neighbour, so their
+# z-score (0 by construction) says nothing; it becomes NA.
+mask_unshared_pairs <- function(z, labels, section) {
+  present <- table(factor(labels, levels = rownames(z)), section) > 0
+  shared <- (present + 0) %*% t(present + 0) > 0
+  z[!shared] <- NA_real_
+  z
+}
+
+neighbourhood_sections <- function(obj) {
+  if (length(Images(obj)) > 1L && "sample" %in% colnames(obj@meta.data)) as.character(obj$sample) else rep("all", ncol(obj))
 }
 
 # Neighbourhood enrichment for the labels the tissue map is coloured by. The
@@ -3354,11 +3364,17 @@ spatial_neighbourhood_enrichment <- function(obj, labels, k = 6L, permutations =
 current_cluster_neighbourhood <- function(labels) {
   for (key in c("cluster_neighbourhood", "cluster_neighbourhood_view")) {
     nh <- global_obj@misc[[key]]
-    if (is.list(nh) && identical(nh$labels, labels)) return(nh)
+    if (is.list(nh) && identical(nh$labels, labels)) {
+      nh$z <- mask_unshared_pairs(nh$z, labels, neighbourhood_sections(global_obj))
+      return(nh)
+    }
   }
   stored <- global_obj@misc$cluster_neighbourhood
   if (is.list(stored) && is.null(stored$labels) && "seurat_clusters" %in% colnames(global_obj@meta.data) &&
-      identical(unname(as.character(global_obj$seurat_clusters)), labels)) return(stored)
+      identical(unname(as.character(global_obj$seurat_clusters)), labels)) {
+    stored$z <- mask_unshared_pairs(stored$z, labels, neighbourhood_sections(global_obj))
+    return(stored)
+  }
   permutations <- if (length(labels) > 50000L) 100L else 200L
   nh <- spatial_neighbourhood_enrichment(global_obj, labels, permutations = permutations)
   if (is.null(nh)) return(NULL)
