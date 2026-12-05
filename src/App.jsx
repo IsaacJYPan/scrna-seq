@@ -1177,6 +1177,7 @@ export default function App() {
   // treated as attached until the current R process confirms it.
 
   const verifiedRSessionRef = React.useRef(null);
+  const SESSION_PROBE_MAX_RETRIES = 8;
   useEffect(() => {
     let active = true;
     setLiveRecoveryNotice('');
@@ -1209,25 +1210,45 @@ export default function App() {
           : object),
       }));
     }
-    window.electronAPI.apiRequest('/session-id')
-      .then(data => {
-        if (!active || !data?.sessionId) return;
-        const previous = verifiedRSessionRef.current;
-        if (previous?.email === user.email && previous.sessionId !== data.sessionId) {
-          setUnsavedLiveChanges(false);
-          setCheckpointSaveState({ phase: 'idle', message: '', durableSaved: false });
-        }
-        verifiedRSessionRef.current = { email: user.email, sessionId: data.sessionId };
-        setRSessionId(data.sessionId);
-      })
-      .catch(e => {
-        if (!active) return;
-        console.warn('[Session] R session probe failed:', e);
-        setRSessionId(null);
-        resetPipelineState();
-      })
-      .finally(() => { if (active) setSessionCheckDone(true); });
-    return () => { active = false; };
+    // Right after the server restarts, R can still be reloading the last
+    // analysis and answer this probe with an error or not at all. Retry for a
+    // while instead of leaving every page waiting for a session that is there.
+    let retryTimer = null;
+    const probeSession = (attempt) => {
+      window.electronAPI.apiRequest('/session-id')
+        .then(data => {
+          if (!active) return;
+          if (!data?.sessionId) {
+            if (attempt < SESSION_PROBE_MAX_RETRIES) {
+              retryTimer = window.setTimeout(() => probeSession(attempt + 1), Math.min(500 * 2 ** attempt, 5000));
+              return;
+            }
+            setSessionCheckDone(true);
+            return;
+          }
+          const previous = verifiedRSessionRef.current;
+          if (previous?.email === user.email && previous.sessionId !== data.sessionId) {
+            setUnsavedLiveChanges(false);
+            setCheckpointSaveState({ phase: 'idle', message: '', durableSaved: false });
+          }
+          verifiedRSessionRef.current = { email: user.email, sessionId: data.sessionId };
+          setRSessionId(data.sessionId);
+          setSessionCheckDone(true);
+        })
+        .catch(e => {
+          if (!active) return;
+          if (attempt < SESSION_PROBE_MAX_RETRIES) {
+            retryTimer = window.setTimeout(() => probeSession(attempt + 1), Math.min(500 * 2 ** attempt, 5000));
+            return;
+          }
+          console.warn('[Session] R session probe failed:', e);
+          setRSessionId(null);
+          resetPipelineState();
+          setSessionCheckDone(true);
+        });
+    };
+    probeSession(0);
+    return () => { active = false; if (retryTimer) window.clearTimeout(retryTimer); };
   }, [user?.email, datasetInfo?.id, resetPipelineState, patchActiveWorkspace]);
 
   const datasetUploadedOnly = datasetInfo?.metadata?.source === 'dataset' && datasetInfo?.metadata?.scientific_output === false;

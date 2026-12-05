@@ -82,6 +82,23 @@ describe('App session resolution and refresh recovery', () => {
     await waitForReady();
   });
 
+  it('keeps asking for the R session while R is still starting after a server restart', async () => {
+    const answer = window.electronAPI.apiRequest.getMockImplementation();
+    let sessionProbes = 0;
+    window.electronAPI.apiRequest.mockImplementation(async (path, ...rest) => {
+      if (path === '/session-id') {
+        sessionProbes += 1;
+        if (sessionProbes === 1) return { error: 'R service is busy' };
+        if (sessionProbes === 2) throw new Error('connection refused');
+      }
+      return answer(path, ...rest);
+    });
+    render(<App />);
+    await screen.findByTestId('workspace');
+    await waitFor(() => expect(screen.getByLabelText('Live readiness')).toHaveTextContent('ready'), { timeout: 4000 });
+    expect(sessionProbes).toBeGreaterThanOrEqual(3);
+  });
+
   it('shows sign-in only after the server confirms no valid session', async () => {
     window.electronAPI.restoreSession.mockResolvedValue(null);
     render(<App />);
