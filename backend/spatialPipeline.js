@@ -43,6 +43,8 @@ function validateSpatialSlices(raw) {
 
 // binSizeUm picks the Visium HD bin (8 um or larger); classic Visium ignores it.
 // samples (optional) lists two or more sections analysed together.
+const SPATIAL_QC_DEFAULTS = Object.freeze({ maxFeaturesFilter: 50000, maxPercentMt: 25 });
+
 function validateSpatialSeuratParams(input) {
   const source = input && typeof input === 'object' && !Array.isArray(input) ? input : {};
   const { binSizeUm, samples, ...rest } = source;
@@ -50,7 +52,9 @@ function validateSpatialSeuratParams(input) {
     throw codedError('INVALID_PARAMETER', "Parameter 'binSizeUm' must be a whole number of micrometres from 8 to 100.");
   }
   const slices = samples === undefined ? undefined : validateSpatialSlices(samples);
-  const validated = validateSeuratPipelineParams(input === undefined ? input : rest);
+  // Spots hold several cells: no single-cell upper gene cap, and a more
+  // lenient mitochondrial cutoff, unless the caller sets them.
+  const validated = validateSeuratPipelineParams({ ...SPATIAL_QC_DEFAULTS, ...(input === undefined ? {} : rest) });
   // Sections are corrected against each other with Harmony only, by section.
   const { integrationMethod, integrationBatch, normalizationMethod } = validated.params;
   if (integrationMethod !== 'none') {
