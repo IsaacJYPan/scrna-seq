@@ -249,6 +249,19 @@ bounded_marker_features <- function(markers, top_n,
     valid <- is.finite(scores) & !is.na(genes) & nzchar(genes) &
       nchar(genes, type = "chars") <= MAX_PUBLIC_GENE_NAME_CHARS &
       !grepl("[[:cntrl:]]", genes)
+    # Fold change alone favours genes made by a handful of cells. Prefer
+    # genes that at least a quarter of the cluster's cells make and that
+    # pass the adjusted p-value cut-off; fall back when none do.
+    if ("pct.1" %in% names(markers)) {
+      pct <- suppressWarnings(as.numeric(markers[["pct.1"]][rows]))
+      padj <- if ("p_val_adj" %in% names(markers)) {
+        suppressWarnings(as.numeric(markers[["p_val_adj"]][rows]))
+      } else {
+        rep(0, length(rows))
+      }
+      common <- valid & is.finite(pct) & pct >= 0.25 & (!is.finite(padj) | padj < 0.05)
+      if (any(common)) valid <- common
+    }
     if (!any(valid)) next
     scores <- scores[valid]
     genes <- genes[valid]

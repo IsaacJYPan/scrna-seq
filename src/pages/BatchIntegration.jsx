@@ -135,8 +135,8 @@ function LiveBatchIntegration({
       <div className="h-full flex items-center justify-center p-8 bg-background">
         <div className="text-center max-w-sm">
           <Layers size={48} className="mx-auto text-slate-400 mb-4 opacity-50" />
-          <h2 className="text-xl font-bold text-white mb-2">No Dataset Loaded</h2>
-          <p className="text-textMuted text-sm">Load a dataset from the Workspace tab to begin.</p>
+          <h2 className="text-xl font-bold text-text mb-2">No dataset open</h2>
+          <p className="text-textMuted text-sm">Open a dataset from Projects first.</p>
         </div>
       </div>
     );

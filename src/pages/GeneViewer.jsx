@@ -120,7 +120,7 @@ export default function GeneViewer({ datasetInfo, pipelineState, userEmail, obje
       <div className="h-full flex items-center justify-center p-8 bg-background">
         <div className="text-center max-w-sm">
           <BarChart3 size={48} className="mx-auto text-slate-400 mb-4 opacity-50" />
-          <h2 className="text-xl font-bold text-text mb-2">No Dataset Loaded</h2>
+          <h2 className="text-xl font-bold text-text mb-2">No dataset open</h2>
         </div>
       </div>
     );

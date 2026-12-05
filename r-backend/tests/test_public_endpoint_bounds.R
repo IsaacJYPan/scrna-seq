@@ -301,6 +301,10 @@ markers <- data.frame(
 )
 stopifnot(identical(bounded_marker_features(markers, 2, maximum = 3), c("A", "B", "D")))
 expect_error(bounded_marker_features(markers, 21), "top_n must be a whole number")
+# Genes made by few of the cluster's cells give way to common ones.
+markers$pct.1 <- c(0.9, 0.05, 0.6, 0.8, 0.8)
+markers$p_val_adj <- c(0.001, 0.001, 0.001, 0.001, 0.2)
+stopifnot(identical(bounded_marker_features(markers, 2, maximum = 4), c("B", "C", "D")))
 
 # Extract an annotated Plumber handler without starting a server. This keeps the
 # test focused on endpoint behavior while using the exact functions in plumber.R.

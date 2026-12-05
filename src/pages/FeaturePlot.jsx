@@ -177,8 +177,8 @@ export default function FeaturePlot({ datasetInfo, pipelineState, sessionReady, 
       <div className="h-full flex items-center justify-center bg-background">
         <div className="text-center">
           <Palette size={48} className="mx-auto text-slate-400 mb-4 opacity-50" />
-          <h2 className="text-xl font-bold text-text mb-2">No Dataset Loaded</h2>
-          <p className="text-textMuted">Load a dataset in the Workspace first.</p>
+          <h2 className="text-xl font-bold text-text mb-2">No dataset open</h2>
+          <p className="text-textMuted">Open a dataset from Projects first.</p>
         </div>
       </div>
     );

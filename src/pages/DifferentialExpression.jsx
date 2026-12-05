@@ -293,8 +293,8 @@ export default function DifferentialExpression({
       <div className="flex h-full items-center justify-center bg-background p-8 text-center">
         <div className="max-w-sm">
           <FileText size={48} className="mx-auto mb-4 text-slate-400 opacity-50" />
-          <h2 className="mb-2 text-xl font-bold text-text">No Dataset Loaded</h2>
-          <p className="text-sm text-textMuted">Load or select a dataset before running marker analysis.</p>
+          <h2 className="mb-2 text-xl font-bold text-text">No dataset open</h2>
+          <p className="text-sm text-textMuted">Open a dataset from Projects first.</p>
         </div>
       </div>
     );

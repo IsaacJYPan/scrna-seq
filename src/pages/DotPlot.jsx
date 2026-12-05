@@ -6,6 +6,7 @@ import { CircleDot, AlertTriangle, ImageDown } from 'lucide-react';
 import FigureSavePanel from '../components/FigureSavePanel';
 import { publicErrorMessage } from '../publicError';
 import { findGeneSuggestions } from '../geneSuggestions';
+import { orderGenesByCluster, scaleRows } from './HeatmapPlot';
 
 // Removed API constant
 export default function DotPlot({ datasetInfo, pipelineState, sessionReady, userEmail, objectId, callApi, theme, deploymentPolicy }) {
@@ -49,18 +50,37 @@ export default function DotPlot({ datasetInfo, pipelineState, sessionReady, user
 
   const removeGene = (g) => setGenes(prev => prev.filter(x => x !== g));
 
-  const fetchDotPlot = async () => {
-    if (genes.length === 0) return;
+  const fetchDotPlot = async (chosen = genes) => {
+    if (chosen.length === 0) return;
     setLoading(true);
     setError(null);
     try {
-      const data = await callApi(`/dot-plot?genes=${encodeURIComponent(genes.join(','))}`, {}, { useCache: false });
+      const data = await callApi(`/dot-plot?genes=${encodeURIComponent(chosen.join(','))}`, {}, { useCache: false });
       if (data.error) throw new Error(data.error);
       setDotData(data);
     } catch (e) {
       setError(publicErrorMessage(e, 'The dot plot could not be prepared. Please try again.'));
     }
     setLoading(false);
+  };
+
+  // A starting set for people who do not yet know which genes to look at:
+  // the two genes that most set each cluster apart, grouped by cluster.
+  const [starting, setStarting] = useState(false);
+  const startWithClusterGenes = async () => {
+    setStarting(true);
+    setError(null);
+    try {
+      const data = await callApi('/heatmap?top_n=2', {}, { useCache: false });
+      if (data.error) throw new Error(data.error);
+      const order = orderGenesByCluster(data.genes, scaleRows(data.z));
+      const chosen = [...new Set(order.map((index) => data.genes[index]))];
+      setGenes(chosen);
+      await fetchDotPlot(chosen);
+    } catch (e) {
+      setError(publicErrorMessage(e, 'The genes for each cluster could not be found. Add genes by name instead.'));
+    }
+    setStarting(false);
   };
 
   const plottedGenes = dotData?.genes == null ? [] : Array.isArray(dotData.genes) ? dotData.genes : [dotData.genes];
@@ -157,15 +177,17 @@ export default function DotPlot({ datasetInfo, pipelineState, sessionReady, user
     hoverlabel: getPlotHoverStyle(theme),
     margin: grid.margin, // top room for the hover toolbar
     xaxis: { 
-      title: { text: 'Cluster ID', font: { size: 13, color: axisTitle }, standoff: 20 },
+      title: { text: 'Cluster', font: { size: 13, color: axisTitle }, standoff: 20 },
       type: 'category',
       tickangle: grid.tickangle,
       gridcolor: plotGrid,
       zeroline: false
     },
     yaxis: { 
-      title: { text: 'Gene Symbol', font: { size: 13, color: axisTitle }, standoff: 20 },
-      automargin: true, 
+      title: { text: 'Gene', font: { size: 13, color: axisTitle }, standoff: 20 },
+      automargin: true,
+      autorange: 'reversed', // the first gene added sits at the top
+      
       gridcolor: plotGrid,
       zeroline: false
     },
@@ -177,8 +199,8 @@ export default function DotPlot({ datasetInfo, pipelineState, sessionReady, user
       <div className="h-full flex items-center justify-center bg-background">
         <div className="text-center">
           <CircleDot size={48} className="mx-auto text-slate-400 mb-4 opacity-50" />
-          <h2 className="text-xl font-bold text-text mb-2">No Dataset Loaded</h2>
-          <p className="text-textMuted">Load a dataset in the Workspace first.</p>
+          <h2 className="text-xl font-bold text-text mb-2">No dataset open</h2>
+          <p className="text-textMuted">Open a dataset from Projects first.</p>
         </div>
       </div>
     );
@@ -189,8 +211,8 @@ export default function DotPlot({ datasetInfo, pipelineState, sessionReady, user
       <div className="h-full flex items-center justify-center bg-background">
         <div className="text-center max-w-sm">
           <AlertTriangle size={48} className="mx-auto text-amber-500 mb-4" />
-          <h2 className="text-xl font-bold text-text mb-2">Clustering Required</h2>
-          <p className="text-textMuted">Run clustering first to group cells into identities for dot plot visualization.</p>
+          <h2 className="text-xl font-bold text-text mb-2">Run clustering first</h2>
+          <p className="text-textMuted">The dot plot compares genes across clusters, so it needs clusters. Open Cluster in the sidebar.</p>
         </div>
       </div>
     );
@@ -198,7 +220,7 @@ export default function DotPlot({ datasetInfo, pipelineState, sessionReady, user
 
   return (
     <div className="h-full w-full flex flex-col bg-background overflow-y-auto custom-scrollbar">
-      <PageHeader title="Dot Plot" description="Bubble size represents the percentage of cells expressing a gene; color represents average expression." className="px-4 sm:px-8 pt-6 sm:pt-8 pb-4 border-b border-border" actions={
+      <PageHeader title="Dot plot" description="Compare a few genes across clusters at once. A bigger dot means more of the cluster's cells make the gene; a lighter colour means they make more of it." className="px-4 sm:px-8 pt-6 sm:pt-8 pb-4 border-b border-border" actions={
 <div className="flex min-w-0 flex-col gap-2 items-start sm:items-end">
           <div className="relative flex flex-wrap items-center gap-2">
           {/* Leftmost, so the input and Plot button stay put when it appears. */}
@@ -215,23 +237,23 @@ export default function DotPlot({ datasetInfo, pipelineState, sessionReady, user
                 value={geneInput}
                 onChange={e => handleInputChange(e.target.value)}
                 onKeyDown={e => e.key === 'Enter' && addGene()}
-                placeholder="Add gene…"
+                placeholder="Gene name, e.g. CD3E"
                 className="bg-surface border border-border text-text text-sm px-3 py-2 rounded-lg w-44 focus:outline-none focus:border-primary"
               />
               {suggestions.length > 0 && (
-                <div className="absolute top-full left-0 mt-1 w-full bg-slate-800 border border-slate-700 rounded-lg shadow-2xl z-50 overflow-hidden">
+                <div className="absolute top-full left-0 mt-1 w-full bg-surface border border-border rounded-lg shadow-2xl z-50 overflow-hidden">
                   {suggestions.map(s => (
-                    <button key={s} onClick={() => addGene(s)} className="w-full text-left px-3 py-1.5 text-sm text-slate-300 hover:bg-slate-700 hover:text-white">
+                    <button key={s} onClick={() => addGene(s)} className="w-full text-left px-3 py-1.5 text-sm text-text hover:bg-primary/10">
                       {s}
                     </button>
                   ))}
                 </div>
               )}
             </div>
-            <button onClick={() => addGene()} disabled={!geneInput.trim()} className="btn btn-ghost border border-border text-sm px-3 py-2 text-slate-400 hover:text-white">
+            <button onClick={() => addGene()} disabled={!geneInput.trim()} className="btn btn-ghost border border-border text-sm px-3 py-2 text-textMuted hover:text-text">
               Add
             </button>
-            <button onClick={fetchDotPlot} disabled={loading || genes.length === 0} className="btn btn-primary text-sm px-4 py-2">
+            <button onClick={() => fetchDotPlot()} disabled={loading || genes.length === 0} className="btn btn-primary text-sm px-4 py-2">
               {loading ? <span className="animate-spin border-2 border-white border-t-transparent rounded-full w-4 h-4 inline-block" /> : 'Plot'}
             </button>
           </div>
@@ -256,29 +278,42 @@ export default function DotPlot({ datasetInfo, pipelineState, sessionReady, user
         </div>
       )}
 
-      {dotData && grid.width > chart.width - 48 && <p role="note" className="mx-4 sm:mx-6 mt-3 text-xs text-textMuted">Scroll horizontally to inspect all clusters; hover a cell for its values.</p>}
+      {dotData && grid.width > chart.width - 48 && <p role="note" className="mx-4 sm:mx-6 mt-3 text-xs text-textMuted">Scroll sideways to see all clusters; point at a dot for its values.</p>}
 
       <div ref={chart.ref} className="min-w-0 p-3 sm:px-8 sm:py-6 overflow-x-auto" style={{ flex: '1 0 auto', minHeight: dotData ? grid.height + 48 : 380 }}>
         {loading ? (
           <div className="h-full flex items-center justify-center">
             <div className="text-center text-slate-400">
               <span className="animate-spin border-2 border-primary border-t-transparent rounded-full w-8 h-8 inline-block mb-3" />
-              <p className="text-sm">Fetching expression data…</p>
+              <p className="text-sm">{starting ? 'Finding the genes that set each cluster apart…' : 'Measuring the genes in each cluster…'}</p>
             </div>
           </div>
         ) : dotData ? (
-          <Plot
-            data={traces}
-            layout={layout}
-            config={plotConfig}
-            style={{ width: grid.width, height: grid.height }}
-            className="mx-auto"
-          />
+          <div className="mx-auto" style={{ width: grid.width }}>
+            <Plot
+              data={traces}
+              layout={layout}
+              config={plotConfig}
+              style={{ width: grid.width, height: grid.height }}
+            />
+            <div className="flex items-center gap-3 text-xs text-textMuted pl-4" aria-label="Dot size key">
+              <span>Share of the cluster's cells that make the gene:</span>
+              {[0.25, 0.5, 1].map((share) => (
+                <span key={share} className="inline-flex items-center gap-1.5">
+                  <span aria-hidden="true" className="inline-block rounded-full border border-textMuted/60 bg-textMuted/30" style={{ width: Math.max(4, share * 28), height: Math.max(4, share * 28) }} />
+                  {share * 100}%
+                </span>
+              ))}
+            </div>
+          </div>
         ) : (
           <div className="h-full flex items-center justify-center">
-            <div className="text-center text-slate-400">
+            <div className="text-center text-textMuted max-w-sm">
               <CircleDot size={48} className="mx-auto mb-4 opacity-30" />
-              <p className="text-sm">Add genes and click Plot to visualize expression.</p>
+              <p className="text-sm mb-4">Type gene names above, or start with the genes that most set each cluster apart.</p>
+              <button type="button" onClick={startWithClusterGenes} disabled={starting} className="btn btn-primary text-sm px-4 py-2">
+                Start with each cluster's top genes
+              </button>
             </div>
           </div>
         )}

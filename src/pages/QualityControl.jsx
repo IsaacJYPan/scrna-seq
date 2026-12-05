@@ -39,7 +39,7 @@ const PLOT_TABS = [
 ];
 
 function qcUnavailableMessage(rawError, { datasetInfo, sessionReady } = {}) {
-  if (!datasetInfo) return 'Load a dataset in the Workspace first.';
+  if (!datasetInfo) return 'Open a dataset from Projects first.';
   if (!sessionReady) {
     return 'A dataset is selected, but the private analysis workspace is not ready. Reload or open the saved version before running QC.';
   }
@@ -233,8 +233,8 @@ export default function QualityControl({ callApi, datasetInfo, currentProvId, op
       <div className="h-full flex items-center justify-center p-8 bg-background">
         <div className="text-center max-w-sm">
           <Activity size={48} className="mx-auto text-slate-400 mb-4 opacity-50" />
-          <h2 className="text-xl font-bold text-text mb-2">No Dataset Loaded</h2>
-          <p className="text-textMuted">Load a dataset in the Workspace first.</p>
+          <h2 className="text-xl font-bold text-text mb-2">No dataset open</h2>
+          <p className="text-textMuted">Open a dataset from Projects first.</p>
         </div>
       </div>
     );

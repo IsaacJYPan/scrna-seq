@@ -74,7 +74,7 @@ describe('QualityControl', () => {
       rerender(<QualityControl {...baseProps({ datasetInfo: null })} />);
     }).not.toThrow();
 
-    expect(screen.getByText('No Dataset Loaded')).toBeInTheDocument();
+    expect(screen.getByText('No dataset open')).toBeInTheDocument();
   });
 
   it('starts a new distribution request on session change and ignores the old response', async () => {

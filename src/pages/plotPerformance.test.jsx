@@ -149,7 +149,7 @@ it('does not redraw a heatmap when opening export, while theme and refresh still
     type: 'heatmap', x: firstResult.clusters, y: firstResult.genes,
     // Each gene is scaled by default; hover keeps the raw average.
     z: scaleRows(firstResult.z), customdata: firstResult.z, zmid: 0,
-    hovertemplate: '<b>%{y}</b><br>Cluster: %{x}<br>Average expression: %{customdata:.2f}<br>Scaled: %{z:.2f}<extra></extra>',
+    hovertemplate: '<b>%{y}</b><br>Cluster: %{x}<br>Average expression: %{customdata:.2f}<br>Compared with other clusters: %{z:.2f}<extra></extra>',
   }));
   fireEvent.click(screen.getByRole('button', { name: 'Save figure' }));
   await settlePlot();
@@ -160,8 +160,8 @@ it('does not redraw a heatmap when opening export, while theme and refresh still
   const darkFigure = plotlyReact.mock.calls.at(-1)[1];
   expect(darkFigure.data).toBe(initialFigure.data);
   expect(darkFigure.layout.font.color).toBe('#94a3b8');
-  fireEvent.click(screen.getByRole('button', { name: 'Refresh' }));
-  await waitFor(() => expect(plotlyReact.mock.calls.at(-1)[1].data[0].customdata).toBe(secondResult.z));
+  fireEvent.click(screen.getByRole('button', { name: 'Update' }));
+  await waitFor(() => expect(plotlyReact.mock.calls.at(-1)[1].data[0].customdata).toEqual(secondResult.z));
   expect(callApi.mock.calls.map(([path]) => path)).toEqual(['/heatmap?top_n=5', '/heatmap?top_n=5']);
 });
 
@@ -209,10 +209,10 @@ it.each([
   const callApi = vi.fn(async path => path === '/genes' ? { genes: ['CD3E'] }
     : { genes: ['CD3E'], clusters: ['0'], avg_expr: [1], pct_expr: [0.5], z: [[1]], u1: [0], u2: [1], expression: [2] });
   const { rerender } = render(<Page datasetInfo={null} pipelineState={{}} callApi={callApi} />);
-  expect(screen.getByText('No Dataset Loaded')).toBeInTheDocument();
+  expect(screen.getByText('No dataset open')).toBeInTheDocument();
   const datasetInfo = { id: 'ao_transition' };
   rerender(<Page datasetInfo={datasetInfo} pipelineState={{}} callApi={callApi} />);
-  expect(screen.getByText(name === 'feature' ? 'UMAP Required' : 'Clustering Required')).toBeInTheDocument();
+  expect(screen.getByText(name === 'feature' ? 'UMAP Required' : 'Run clustering first')).toBeInTheDocument();
   rerender(<Page datasetInfo={datasetInfo} pipelineState={{ [prerequisite]: true }} sessionReady callApi={callApi} />);
   if (name !== 'heatmap') {
     await waitFor(() => expect(callApi).toHaveBeenCalledWith('/genes', {}, { useCache: false }));
