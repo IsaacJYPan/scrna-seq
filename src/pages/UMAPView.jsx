@@ -1,7 +1,7 @@
 import PageHeader from '../components/PageHeader';
 import { clusterPalette } from '../clusterColors';
 import React, { useState, useCallback, useEffect } from 'react';
-import { Layers, AlertTriangle, ImageDown, FileText, ChevronRight } from 'lucide-react';
+import { Layers, AlertTriangle, ImageDown, FileText } from 'lucide-react';
 import LiveUnavailable from '../components/LiveUnavailable';
 import Plot, { getPlotHoverStyle, supportsWebGL } from '../components/Plot';
 import { useTabParams } from '../hooks/useTabParams';
@@ -482,9 +482,8 @@ export default function UMAPView({ callApi, datasetInfo, pcaProvId, clusterProvI
               top of the page. Wider screens always show them inline. */}
           <button type="button" className="flex items-center gap-2 self-start rounded px-1 py-1 text-left text-sm text-textMuted hover:text-text focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary sm:mt-6 xl:col-span-3"
             aria-expanded={showSettings} aria-controls="umap-settings" onClick={() => setSettingsOpen(open => !open)}>
-            <ChevronRight size={14} className={`shrink-0 text-primary transition-transform ${showSettings ? 'rotate-90' : ''}`} aria-hidden="true" />
             <span className="disclosure-title shrink-0 whitespace-nowrap font-medium text-text">Advanced options</span>
-            <span className="min-w-0 truncate text-xs">{nNeighborsInput} neighbours · spread {minDistInput} · {dimsInput} components</span>
+            <span className="min-w-0 truncate text-xs">{nNeighborsInput} neighbours · minimum distance {minDistInput} · {dimsInput} components</span>
           </button>
           <div id="umap-settings" className={`${showSettings ? 'grid' : 'hidden'} col-span-full grid-cols-1 gap-5 sm:grid-cols-3`}>
           <div>
