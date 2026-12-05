@@ -1,6 +1,9 @@
 import React from 'react';
 import { Loader2 } from 'lucide-react';
 import { formatDate, parseServerTime } from './analysisRunDisplay';
+import { friendlyColumnName } from '../columnLabels';
+
+const columnOptionLabel = (name) => friendlyColumnName(name) || name;
 
 // Plain words for a saved comparison's check result.
 function groupingName(column) {
@@ -383,8 +386,8 @@ export function ComparisonForm({
             value={contrast.cellTypeColumn}
             onChange={(event) => setContrast({ ...contrast, cellTypeColumn: event.target.value })}
           >
-            {!cellTypeColumns.includes(contrast.cellTypeColumn) && <option value={contrast.cellTypeColumn}>{contrast.cellTypeColumn}</option>}
-            {cellTypeColumns.map((name) => <option key={name} value={name}>{name}</option>)}
+            {!cellTypeColumns.includes(contrast.cellTypeColumn) && <option value={contrast.cellTypeColumn}>{columnOptionLabel(contrast.cellTypeColumn)}</option>}
+            {cellTypeColumns.map((name) => <option key={name} value={name}>{columnOptionLabel(name)}</option>)}
           </select>
         ) : (
           <input

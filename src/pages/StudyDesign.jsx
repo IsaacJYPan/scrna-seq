@@ -421,6 +421,8 @@ export default function StudyDesign({ currentWs, datasetInfo, userId, callApi })
   if (!projectId)
     return <div className="p-8 text-slate-400">Select a project to define its study design.</div>;
 
+  const branchChoices = latestVersions(objects, [objectId, datasetInfo?.id]);
+
   return (
     <div className="page-scroll custom-scrollbar text-text">
       <div className="page-column space-y-5">
@@ -457,24 +459,26 @@ export default function StudyDesign({ currentWs, datasetInfo, userId, callApi })
             Condition comparison started. Track it in Runs &amp; Results.
           </div>
         )}
-        <div className="block text-sm">
-          <label className="block" htmlFor={selectIds.savedVersion}>
-            Saved version
-          </label>
-          <select
-            id={selectIds.savedVersion}
-            className="input mt-1 w-full max-w-md"
-            value={objectId}
-            onChange={(event) => setObjectId(event.target.value)}
-          >
-            <option value="">Select a saved version</option>
-            {latestVersions(objects, [objectId, datasetInfo?.id]).map((object) => (
-              <option key={object.id} value={object.id}>
-                {object.displayName || object.name || 'Saved version'}
-              </option>
-            ))}
-          </select>
-        </div>
+        {branchChoices.length > 1 && (
+          <div className="block text-sm">
+            <label className="block" htmlFor={selectIds.savedVersion}>
+              Branch
+            </label>
+            <select
+              id={selectIds.savedVersion}
+              className="input mt-1 w-full max-w-md"
+              value={objectId}
+              onChange={(event) => setObjectId(event.target.value)}
+            >
+              <option value="">Select a branch</option>
+              {branchChoices.map((object) => (
+                <option key={object.id} value={object.id}>
+                  {object.displayName || object.name || 'Branch'}
+                </option>
+              ))}
+            </select>
+          </div>
+        )}
 
         {recordedDesign && recordedPlan && (
           <section
@@ -488,10 +492,10 @@ export default function StudyDesign({ currentWs, datasetInfo, userId, callApi })
             <p className="mt-1 text-textMuted">
               {recordedDesign.samples.length} samples across{' '}
               {new Set(recordedDesign.samples.map((row) => row.conditionName.toLocaleLowerCase('en-US'))).size}{' '}
-              conditions, as entered when this analysis was prepared (<code>{recordedDesign.sampleColumn}</code> column).
+              conditions, as entered when this analysis was prepared.
             </p>
             {planIsEmpty(recordedPlan) ? (
-              <p className="mt-2 text-textMuted">These are set up for this saved version. To change them, use Set up conditions and samples by hand below.</p>
+              <p className="mt-2 text-textMuted">These are already set up. To change them, use Set up conditions and samples by hand below.</p>
             ) : (
               <>
                 <p className="mt-2 text-textMuted">

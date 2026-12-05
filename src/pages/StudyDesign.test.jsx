@@ -41,8 +41,8 @@ describe('StudyDesign', () => {
       <StudyDesign currentWs={workspace} datasetInfo={{ id: 'ao_private_1', projectId: 'proj_private_1' }} />
     );
 
-    expect(await screen.findByText('PBMC cohort')).toBeInTheDocument();
-    expect(screen.getByText('Saved version', { selector: 'label' })).toBeInTheDocument();
+    expect(await screen.findByText('Runs on: PBMC cohort')).toBeInTheDocument();
+    expect(screen.queryByText('Branch', { selector: 'label' })).not.toBeInTheDocument();
     expect(screen.getByText('Saved comparisons')).toBeInTheDocument();
     expect(screen.getByTitle(/Model: ~ condition/)).toBeInTheDocument();
     expect(screen.getByText('Runs on: PBMC cohort')).toBeInTheDocument();
@@ -136,7 +136,7 @@ describe('StudyDesign', () => {
     };
     render(<StudyDesign currentWs={ws} datasetInfo={{ id: 'ao_saved', projectId: 'proj_private_1' }} />);
     // An empty study takes the recorded samples without a click.
-    expect(await screen.findByText(/These are set up for this saved version/)).toBeInTheDocument();
+    expect(await screen.findByText(/These are already set up/)).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Use recorded samples' })).not.toBeInTheDocument();
     expect(window.electronAPI.createBiologicalSample).toHaveBeenCalledWith('proj_private_1', expect.objectContaining({
       name: 'd2', conditionId: 'c_stim', donorCode: 'D2', modality: 'scrna',
@@ -314,7 +314,7 @@ describe('StudyDesign', () => {
 
     await screen.findByRole('status');
     callApi.mockClear();
-    fireEvent.change(screen.getByLabelText('Saved version'), { target: { value: 'ao_other' } });
+    fireEvent.change(screen.getByLabelText('Branch'), { target: { value: 'ao_other' } });
     await waitFor(() => expect(window.electronAPI.listAnalysisObjectSampleBindings)
       .toHaveBeenLastCalledWith('proj_private_1', 'ao_other'));
     await waitFor(() => expect(screen.queryByRole('status')).not.toBeInTheDocument());
@@ -385,7 +385,7 @@ describe('StudyDesign', () => {
     await waitFor(() => expect(screen.getByLabelText('Current sample mappings')).toHaveTextContent('Old value'));
     let finish;
     window.electronAPI.listAnalysisObjectSampleBindings.mockImplementationOnce(() => new Promise((resolve) => { finish = resolve; }));
-    fireEvent.change(screen.getByLabelText('Saved version'), { target: { value: 'ao_other' } });
+    fireEvent.change(screen.getByLabelText('Branch'), { target: { value: 'ao_other' } });
     await waitFor(() => expect(finish).toBeTypeOf('function'));
     expect(screen.getByLabelText('Current sample mappings')).not.toHaveTextContent('Old value');
     expect(screen.getByLabelText('Current sample mappings')).toHaveTextContent('Loading mappings');
