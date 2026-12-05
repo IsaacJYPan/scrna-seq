@@ -49,17 +49,17 @@ describe('QualityControl', () => {
     localStorage.clear();
     const qcThresholds = { mtCutoff: 10, minFeatures: 200, maxFeatures: 6000, minCounts: 0 };
     render(<QualityControl {...baseProps({ objectId: 'ao_recorded', pipelineState: { qc: true, qcThresholds } })} />);
-    await waitFor(() => expect(screen.getByLabelText('Max Features')).toHaveValue(6000));
-    expect(screen.getByLabelText('Max MT %')).toHaveValue(10);
+    await waitFor(() => expect(screen.getByLabelText('Most genes')).toHaveValue(6000));
+    expect(screen.getByLabelText('Most mitochondrial RNA (%)')).toHaveValue(10);
     expect(screen.getByText(/filtered at: mitochondrial RNA ≤ 10% · genes 200–6000/)).toBeInTheDocument();
   });
 
   it('starts from the same thresholds as the pipeline form', async () => {
     localStorage.clear();
     render(<QualityControl {...baseProps({ objectId: 'ao_defaults' })} />);
-    expect(await screen.findByLabelText('Max Features')).toHaveValue(2500);
-    expect(screen.getByLabelText('Min Features')).toHaveValue(200);
-    expect(screen.getByLabelText('Max MT %')).toHaveValue(5);
+    expect(await screen.findByLabelText('Most genes')).toHaveValue(2500);
+    expect(screen.getByLabelText('Fewest genes')).toHaveValue(200);
+    expect(screen.getByLabelText('Most mitochondrial RNA (%)')).toHaveValue(5);
   });
 
   // Regression: hooks (usePipelineStep + the jitter useMemo calls) must run on
@@ -93,17 +93,17 @@ describe('QualityControl', () => {
 
     resolveOldSession({ percent_mt: [1], nFeature_RNA: [100], nCount_RNA: [1000] });
     await waitFor(() => expect(plotSpy.mock.calls.at(-1)?.[0].data[1].y).toEqual([9]));
-    expect(screen.queryByText(/Computing QC distributions/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/Measuring cell quality/)).not.toBeInTheDocument();
   });
 
   it('blocks impossible filter ranges before calling the analysis endpoint', async () => {
     const callApi = vi.fn(async () => ({ percent_mt: [1], nFeature_RNA: [100], nCount_RNA: [200] }));
     render(<QualityControl {...baseProps({ callApi })} />);
     await screen.findByText('Quality control');
-    fireEvent.change(screen.getByLabelText('Min Features'), { target: { value: '6000' } });
-    fireEvent.change(screen.getByLabelText('Max Features'), { target: { value: '5000' } });
-    expect(screen.getByText(/Max Features must be/i)).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: /Apply QC Filters/i })).toBeDisabled();
+    fireEvent.change(screen.getByLabelText('Fewest genes'), { target: { value: '6000' } });
+    fireEvent.change(screen.getByLabelText('Most genes'), { target: { value: '5000' } });
+    expect(screen.getByText(/Most genes must be/i)).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /^Filter cells$/i })).toBeDisabled();
     expect(callApi).toHaveBeenCalledTimes(1);
   });
 
@@ -115,8 +115,8 @@ describe('QualityControl', () => {
     })} />);
 
     expect(await screen.findByText(/Read-only project view/i)).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: /Apply QC Filters/i })).toBeDisabled();
-    expect(screen.getByLabelText('Max MT %')).toBeDisabled();
+    expect(screen.getByRole('button', { name: /^Filter cells$/i })).toBeDisabled();
+    expect(screen.getByLabelText('Most mitochondrial RNA (%)')).toBeDisabled();
     expect(screen.getByText(/Detailed distributions and plots stay private/i)).toBeInTheDocument();
     expect(screen.queryByText(/QC distribution data is unavailable/i)).not.toBeInTheDocument();
     expect(callApi).not.toHaveBeenCalled();
@@ -139,7 +139,7 @@ describe('QualityControl', () => {
     plot = plotSpy.mock.calls.at(-1)[0];
     expect(plot.data[1].hovertemplate).toBe('<b>Genes detected: %{y:,.0f}</b><extra></extra>');
 
-    fireEvent.click(screen.getByRole('button', { name: 'Feature Scatter' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Compare two measures' }));
     plot = plotSpy.mock.calls.at(-1)[0];
     expect(plot.data[0].hovertemplate).toBe('RNA counts: %{x:,.0f}<br>Mitochondrial RNA: %{y:.2f}%<extra></extra>');
   });
@@ -172,11 +172,11 @@ describe('QualityControl', () => {
       pipelineState: { qc: true, qcSummary: { post_filter_cells: 2300, removed_mt: 100, removed_features: 200, removed_counts: 50, median_mt: 4.2, message: 'Filtering complete.' } },
     })} />);
 
-    expect(await screen.findByText('QC Metrics Applied')).toBeInTheDocument();
+    expect(await screen.findByText('Filtering done')).toBeInTheDocument();
     expect(screen.getByText('2,300')).toBeInTheDocument();
-    expect(screen.getByText(/Removed 100 mitochondrial · 200 gene range · 50 RNA counts/)).toBeInTheDocument();
+    expect(screen.getByText(/Removed 100 for high mitochondrial RNA · 200 for too few or too many genes · 50 for too few RNA counts/)).toBeInTheDocument();
     expect(screen.queryByText(/nFeature_RNA lower bound/)).not.toBeInTheDocument();
-    expect(screen.getByText('Cells with fewer detected genes are removed')).toBeInTheDocument();
-    expect(screen.getByText('Cells with fewer RNA counts are removed')).toBeInTheDocument();
+    expect(screen.getByText('Cells with fewer genes detected are removed')).toBeInTheDocument();
+    expect(screen.getByText('Cells with fewer RNA molecules are removed')).toBeInTheDocument();
   });
 });

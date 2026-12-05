@@ -8,7 +8,6 @@ import {
   Scissors,
   Check,
   FileText,
-  ChevronRight,
 } from 'lucide-react';
 import Plot, { getPlotHoverStyle } from '../components/Plot';
 import { useTabParams } from '../hooks/useTabParams';
@@ -32,11 +31,11 @@ function qcMetricHover(metric, axis) {
 }
 
 const PLOT_TABS = [
-  { id: 'mt', label: 'Mitochondrial %' },
+  { id: 'mt', label: 'Mitochondrial RNA' },
   { id: 'features', label: 'Detected genes' },
   { id: 'counts', label: 'RNA counts' },
-  { id: 'scatter', label: 'Feature Scatter' },
-  { id: 'stats', label: 'Distribution Summary' },
+  { id: 'scatter', label: 'Compare two measures' },
+  { id: 'stats', label: 'Summary table' },
 ];
 
 function qcUnavailableMessage(rawError, { datasetInfo, sessionReady } = {}) {
@@ -78,7 +77,7 @@ export default function QualityControl({ callApi, datasetInfo, currentProvId, op
     minCounts: 0,
   };
   const [params, setParam, setParams] = useTabParams('qc', userEmail, objectId, genericQcDefaults);
-  const { mtCutoff, minFeatures, maxFeatures, minCounts, removeDoublets, filterFeatures } = params;
+  const { mtCutoff, minFeatures, maxFeatures, minCounts } = params;
   // A queued pipeline records the thresholds it filtered with. Start from those
   // rather than generic defaults, unless the person has already edited them.
   const recordedThresholds = pipelineState?.qcThresholds || null;
@@ -157,13 +156,13 @@ export default function QualityControl({ callApi, datasetInfo, currentProvId, op
   const maxFeatNum = Number(maxFeatures);
   const minCountsNum = Number(minCounts);
   const validationError = !Number.isFinite(mtCutoffNum) || mtCutoffNum <= 0 || mtCutoffNum > 100
-    ? 'Max MT % must be greater than 0 and no more than 100.'
+    ? 'Most mitochondrial RNA must be greater than 0 and no more than 100.'
     : !Number.isInteger(minFeatNum) || minFeatNum < 0
-      ? 'Min Features must be a whole number of 0 or more.'
+      ? 'Fewest genes must be a whole number of 0 or more.'
       : !Number.isInteger(maxFeatNum) || maxFeatNum <= minFeatNum
-        ? 'Max Features must be a whole number greater than Min Features.'
+        ? 'Most genes must be a whole number greater than Fewest genes.'
         : !Number.isInteger(minCountsNum) || minCountsNum < 0
-          ? 'Min Counts must be a whole number of 0 or more.'
+          ? 'Fewest RNA counts must be a whole number of 0 or more.'
           : null;
 
   const endpoint = '/qc';
@@ -174,9 +173,7 @@ export default function QualityControl({ callApi, datasetInfo, currentProvId, op
       mt_threshold: mtCutoffNum,
       min_features: minFeatNum,
       max_features: maxFeatNum,
-      min_counts: minCountsNum,
-      remove_doublets: removeDoublets,
-      filter_features: filterFeatures
+      min_counts: minCountsNum
     })
   };
 
@@ -189,7 +186,7 @@ export default function QualityControl({ callApi, datasetInfo, currentProvId, op
       step: 'qc',
       parentIds: currentProvId ? [currentProvId] : [],
       useCache: false,
-      cacheParams: { type: 'qc', mtCutoffNum, minFeatNum, maxFeatNum, minCountsNum, removeDoublets, filterFeatures }
+      cacheParams: { type: 'qc', mtCutoffNum, minFeatNum, maxFeatNum, minCountsNum }
     },
     autoHydrate: false, // QC is manually triggered
     sessionReady,
@@ -253,7 +250,7 @@ export default function QualityControl({ callApi, datasetInfo, currentProvId, op
     mt: [
       { label: 'Median', value: median(mtValues).toFixed(2) + '%' },
       { label: 'Mean', value: mean(mtValues).toFixed(2) + '%' },
-      { label: 'Above Cutoff', value: mtValues.filter(v => v > mtCutoffNum).length }
+      { label: 'Above the limit', value: mtValues.filter(v => v > mtCutoffNum).length }
     ],
     features: [
       { label: 'Median', value: Math.round(median(featureValues)).toLocaleString() },
@@ -347,7 +344,7 @@ export default function QualityControl({ callApi, datasetInfo, currentProvId, op
         yaxis: yAxis('% MT', mtValues, [Number(mtCutoff)]),
         shapes: [cutoffLine(mtCutoff)]
       },
-      title: 'Mitochondrial Content', color: '#22c55e', hint: 'Cells extending past the upper cutoff (red bounds) are removed.'
+      title: 'Mitochondrial RNA per cell', color: '#22c55e', hint: 'A high share often means a damaged or dying cell. Cells above the red line are removed.'
     },
     features: {
       data: [...seuratViolin('features', featureValues, '#a855f7', `<b>${qcMetricHover('nFeature_RNA', 'y')}</b><extra></extra>`, featureJitter)],
@@ -358,7 +355,7 @@ export default function QualityControl({ callApi, datasetInfo, currentProvId, op
         yaxis: yAxis('Genes detected per cell', featureValues, [Number(maxFeatures)]),
         shapes: [cutoffLine(minFeatures), cutoffLine(maxFeatures)]
       },
-      title: 'Genes detected per cell', color: '#a855f7', hint: 'Cells falling outside the min/max bounds are removed.'
+      title: 'Genes detected per cell', color: '#a855f7', hint: 'Very few genes can mean an empty droplet; very many can mean two cells captured together. Cells outside the red lines are removed.'
     },
     counts: {
       data: [...seuratViolin('counts', countValues, '#3b82f6', `<b>${qcMetricHover('nCount_RNA', 'y')}</b><extra></extra>`, countJitter)],
@@ -369,7 +366,7 @@ export default function QualityControl({ callApi, datasetInfo, currentProvId, op
         yaxis: yAxis('RNA counts per cell', countValues, [Number(minCounts)]),
         shapes: [cutoffLine(minCounts)]
       },
-      title: 'RNA counts per cell', color: '#3b82f6', hint: 'Low count cells (left tail) are likely empty droplets or debris.'
+      title: 'RNA counts per cell', color: '#3b82f6', hint: 'Cells with very few RNA molecules are likely empty droplets or debris. Cells below the red line are removed.'
     },
     scatter: {
       data: [{
@@ -380,10 +377,10 @@ export default function QualityControl({ callApi, datasetInfo, currentProvId, op
       }],
       layout: {
         ...baseLayout,
-        xaxis: { title: qcMetricLabel(scatterX) },
-        yaxis: { title: qcMetricLabel(scatterY) },
+        xaxis: { title: { text: qcMetricLabel(scatterX) + (scatterX === 'percent.mt' ? ' (%)' : '') } },
+        yaxis: { title: { text: qcMetricLabel(scatterY) + (scatterY === 'percent.mt' ? ' (%)' : '') } },
       },
-      title: 'Feature Relationships', color: '#f43f5e', hint: 'Scatter plots reveal correlations between sequencing depth and cell quality.'
+      title: 'Two measures side by side', color: '#f43f5e', hint: 'Each dot is a cell. Most cells form one main group; cells that sit apart from it are worth a look.'
     }
   } : {};
 
@@ -397,7 +394,7 @@ export default function QualityControl({ callApi, datasetInfo, currentProvId, op
   return (
     <div className="page-scroll custom-scrollbar">
       {/* Header */}
-      <PageHeader title="Quality Control" description="Set filtering thresholds and inspect cell quality distributions." className="mb-6" actions={<>
+      <PageHeader title="Quality control" description="Remove damaged cells and empty droplets before analysis. Look at the plots below to choose the limits." className="mb-6" actions={<>
           {result && (
             <button
               className="btn btn-secondary"
@@ -412,7 +409,7 @@ export default function QualityControl({ callApi, datasetInfo, currentProvId, op
             {filtering && <span className="animate-spin border-2 border-white border-t-transparent rounded-full w-4 h-4"></span>}
             {!filtering && (result || pipelineState?.qc) && <ShieldCheck size={18} />}
             {!filtering && !result && !pipelineState?.qc && <SlidersHorizontal size={18} />}
-            {filtering ? 'Applying...' : (result || pipelineState?.qc) ? 'Re-run QC Filters' : 'Apply QC Filters'}
+            {filtering ? 'Filtering…' : (result || pipelineState?.qc) ? 'Filter again' : 'Filter cells'}
           </button>
         </>} />
 
@@ -436,9 +433,9 @@ export default function QualityControl({ callApi, datasetInfo, currentProvId, op
         const summary = result?.result || pipelineState?.qcSummary;
         const count = summary?.post_filter_cells ?? distributions?.n_cells;
         const removed = [
-          ['mitochondrial', summary?.removed_mt],
-          ['gene range', summary?.removed_features],
-          ['RNA counts', summary?.removed_counts],
+          ['for high mitochondrial RNA', summary?.removed_mt],
+          ['for too few or too many genes', summary?.removed_features],
+          ['for too few RNA counts', summary?.removed_counts],
         ].filter(([, value]) => Number.isFinite(Number(value)) && Number(value) > 0);
         const medians = [
           ['mitochondrial RNA', summary?.median_mt != null ? `${summary.median_mt}%` : stats?.mt[0].value],
@@ -448,21 +445,21 @@ export default function QualityControl({ callApi, datasetInfo, currentProvId, op
         return (
           <div className={`card px-4 py-3 mb-4 border-t-4 ${result ? 'border-t-success' : 'border-t-primary/50'}`}>
             <div className="flex flex-wrap items-center gap-x-5 gap-y-2">
-              <h3 className="text-sm font-semibold text-text">{result ? 'QC Filtering Summary' : 'QC Metrics Applied'}</h3>
+              <h3 className="text-sm font-semibold text-text">Filtering done</h3>
               <div className="flex items-baseline gap-2">
-                <span className="text-xs text-textMuted">{summary?.post_filter_cells != null ? 'Post-filter cells' : 'Total cells'}</span>
+                <span className="text-xs text-textMuted">Cells kept</span>
                 <strong className="text-lg font-semibold text-success">{count?.toLocaleString() || '—'}</strong>
               </div>
               {(pipelineState?.isSubset || datasetInfo?.parentObjId) && !result && (
                 <span className="inline-flex items-center gap-1.5 px-2 py-0.5 bg-primary/10 text-primary text-xs font-medium rounded border border-primary/20">
-                  <Scissors size={10} /> Subset inherited
+                  <Scissors size={10} /> Subset of a larger dataset
                 </span>
               )}
               {Number.isFinite(distributions?.n_features) && <span className="text-xs text-textMuted">{distributions.n_features.toLocaleString()} genes measured</span>}
             </div>
             {(medians.length > 0 || removed.length > 0) && (
               <div className="mt-2 pt-2 border-t border-border/70 flex flex-wrap gap-x-4 gap-y-1 text-xs text-textMuted">
-                {medians.length > 0 && <span>Medians: {medians.map(([label, value]) => `${label} ${value}`).join(' · ')}</span>}
+                {medians.length > 0 && <span>Typical cell: {medians.map(([label, value]) => `${label} ${value}`).join(' · ')}</span>}
                 {removed.length > 0 && <span className="text-danger">Removed {removed.map(([label, value]) => `${Number(value).toLocaleString()} ${label}`).join(' · ')}</span>}
               </div>
             )}
@@ -474,7 +471,7 @@ export default function QualityControl({ callApi, datasetInfo, currentProvId, op
             {(summary?.message || (!result && pipelineState?.qc)) && (
               <p className="text-xs text-textMuted mt-2 flex items-center gap-2">
                 <Check size={14} className="text-success" />
-                <span>{summary?.message || <>Thresholds applied. Adjust values and click <strong>Re-run QC Filters</strong> to re-filter from raw baseline.</>}</span>
+                <span>{summary?.message || <>Filtering is done. To use different limits, change them below and click <strong>Filter again</strong>; it starts from all the original cells.</>}</span>
               </p>
             )}
           </div>
@@ -490,69 +487,36 @@ export default function QualityControl({ callApi, datasetInfo, currentProvId, op
         </div>
         <div className="grid grid-cols-1 gap-6 md:grid-cols-2 xl:grid-cols-4">
           <div>
-            <label htmlFor="qc-mt" className="block text-xs text-textMuted mb-1.5 font-medium">Max MT %</label>
+            <label htmlFor="qc-mt" className="block text-xs text-textMuted mb-1.5 font-medium">Most mitochondrial RNA (%)</label>
             <input id="qc-mt" type="number" min="0.1" max="100" step="0.5" value={mtCutoff} aria-invalid={Boolean(validationError)}
               onChange={e => setParam('mtCutoff', e.target.value)}
               className="w-full bg-surface border border-border rounded p-2.5 text-sm text-text focus:outline-none focus:border-primary transition-colors" />
-            <p className="text-xs text-slate-400 mt-1">Cells above this % are removed</p>
+            <p className="text-xs text-slate-400 mt-1">Cells above this are removed</p>
           </div>
           <div>
-            <label htmlFor="qc-minf" className="block text-xs text-textMuted mb-1.5 font-medium">Min Features</label>
+            <label htmlFor="qc-minf" className="block text-xs text-textMuted mb-1.5 font-medium">Fewest genes</label>
             <input id="qc-minf" type="number" min="0" step="1" value={minFeatures} aria-invalid={Boolean(validationError)}
               onChange={e => setParam('minFeatures', e.target.value)}
               className="w-full bg-surface border border-border rounded p-2.5 text-sm text-text focus:outline-none focus:border-primary transition-colors" />
-            <p className="text-xs text-slate-400 mt-1">Cells with fewer detected genes are removed</p>
+            <p className="text-xs text-slate-400 mt-1">Cells with fewer genes detected are removed</p>
           </div>
           <div>
-            <label htmlFor="qc-maxf" className="block text-xs text-textMuted mb-1.5 font-medium">Max Features</label>
+            <label htmlFor="qc-maxf" className="block text-xs text-textMuted mb-1.5 font-medium">Most genes</label>
             <input id="qc-maxf" type="number" min="1" step="1" value={maxFeatures} aria-invalid={Boolean(validationError)}
               onChange={e => setParam('maxFeatures', e.target.value)}
               className="w-full bg-surface border border-border rounded p-2.5 text-sm text-text focus:outline-none focus:border-primary transition-colors" />
-            <p className="text-xs text-slate-400 mt-1">Cells with more detected genes are removed</p>
+            <p className="text-xs text-slate-400 mt-1">Cells with more genes detected are removed</p>
           </div>
           <div>
-            <label htmlFor="qc-minc" className="block text-xs text-textMuted mb-1.5 font-medium">Min Counts</label>
+            <label htmlFor="qc-minc" className="block text-xs text-textMuted mb-1.5 font-medium">Fewest RNA counts</label>
             <input id="qc-minc" type="number" min="0" step="1" value={minCounts} aria-invalid={Boolean(validationError)}
               onChange={e => setParam('minCounts', e.target.value)}
               className="w-full bg-surface border border-border rounded p-2.5 text-sm text-text focus:outline-none focus:border-primary transition-colors" />
-            <p className="text-xs text-slate-400 mt-1">Cells with fewer RNA counts are removed</p>
+            <p className="text-xs text-slate-400 mt-1">Cells with fewer RNA molecules are removed</p>
           </div>
         </div>
         {validationError && <p className="mt-4 text-sm text-danger" role="alert">{validationError}</p>}
 
-        <details className="mt-6 border-t border-border/50 pt-4 group">
-          <summary className="text-sm font-bold flex items-center gap-2 cursor-pointer text-slate-400 hover:text-white transition-colors list-none">
-            <ChevronRight size={14} className="text-primary group-open:rotate-90 transition-transform" aria-hidden="true" />
-            <span>Advanced options</span>
-          </summary>
-          <div className="mt-4 p-4 bg-black/10 rounded-lg border border-border/50 grid grid-cols-1 gap-6 md:grid-cols-2">
-            <div>
-              <label htmlFor="qc-filter-features" className="block text-xs text-textMuted mb-1.5 font-medium">Filter Features</label>
-              <input
-                id="qc-filter-features"
-                type="text" 
-                value={filterFeatures || ''}
-                onChange={e => setParam('filterFeatures', e.target.value)}
-                placeholder="e.g. TRBV, IGH, IGK"
-                className="w-full bg-surface border border-border rounded p-2.5 text-sm text-white focus:outline-none focus:border-primary"
-              />
-              <p className="text-xs text-slate-400 mt-1">Regex patterns of features/genes to remove before clustering</p>
-            </div>
-            <div>
-              <label className="block text-xs text-textMuted mb-3 font-medium">Doublet Detection</label>
-              <label className="flex items-center gap-3 cursor-pointer">
-                <input
-                  type="checkbox"
-                  checked={!!removeDoublets}
-                  onChange={e => setParam('removeDoublets', e.target.checked)}
-                  className="w-4 h-4 rounded border-slate-600 bg-surface text-primary focus:ring-primary focus:ring-offset-slate-900"
-                />
-                <span className="text-sm text-white font-medium">Remove Doublets (scDblFinder)</span>
-              </label>
-              <p className="text-xs text-slate-400 mt-1 ml-7">Increases runtime significantly</p>
-            </div>
-          </div>
-        </details>
       </fieldset>
 
       {/* Tabbed Plot Viewer */}
@@ -584,7 +548,7 @@ export default function QualityControl({ callApi, datasetInfo, currentProvId, op
                 <div className="w-3 h-3 rounded-full bg-primary animate-bounce" style={{ animationDelay: '150ms' }}></div>
                 <div className="w-3 h-3 rounded-full bg-primary animate-bounce" style={{ animationDelay: '300ms' }}></div>
               </div>
-              <p className="text-textMuted font-medium animate-pulse">Computing QC distributions from the selected analysis...</p>
+              <p className="text-textMuted font-medium animate-pulse">Measuring cell quality…</p>
             </div>
           ) : !distributions ? (
             <div className="flex items-center justify-center h-[420px] text-slate-400 text-sm">
@@ -595,7 +559,7 @@ export default function QualityControl({ callApi, datasetInfo, currentProvId, op
           ) : activePlot === 'stats' ? (
             <div>
               <h3 className="text-sm font-bold text-text mb-6 flex items-center gap-2">
-                Distribution Summary
+                Summary table
               </h3>
 
               <div className="space-y-6">
@@ -697,17 +661,17 @@ export default function QualityControl({ callApi, datasetInfo, currentProvId, op
                     )}
                     {activePlot === 'scatter' && (
                       <div className="grid grid-cols-[auto_minmax(0,1fr)] sm:flex items-center gap-2 sm:gap-3 text-xs text-textMuted font-medium">
-                        <span>X Axis:</span>
+                        <span>Across:</span>
                         <select aria-label="Scatter X axis" className="bg-surface border border-border rounded text-text p-1 px-2 focus:ring-1 focus:ring-primary focus:outline-none" value={scatterX} onChange={e => setScatterX(e.target.value)}>
                           <option value="nCount_RNA">RNA counts</option>
-                          <option value="nFeature_RNA">Detected genes</option>
-                          <option value="percent.mt">Mitochondrial %</option>
+                          <option value="nFeature_RNA">Genes detected</option>
+                          <option value="percent.mt">Mitochondrial RNA</option>
                         </select>
-                        <span>Y Axis:</span>
+                        <span>Up:</span>
                         <select aria-label="Scatter Y axis" className="bg-surface border border-border rounded text-text p-1 px-2 focus:ring-1 focus:ring-primary focus:outline-none" value={scatterY} onChange={e => setScatterY(e.target.value)}>
                           <option value="nCount_RNA">RNA counts</option>
-                          <option value="nFeature_RNA">Detected genes</option>
-                          <option value="percent.mt">Mitochondrial %</option>
+                          <option value="nFeature_RNA">Genes detected</option>
+                          <option value="percent.mt">Mitochondrial RNA</option>
                         </select>
                       </div>
                     )}
@@ -730,7 +694,7 @@ export default function QualityControl({ callApi, datasetInfo, currentProvId, op
               {['mt', 'features', 'counts'].includes(activePlot) && (
                 <div className="w-full lg:w-64 lg:flex-shrink-0 flex flex-col gap-3">
                   <h3 className="text-sm font-bold text-text mb-2 flex items-center gap-2">
-                    Related Statistics
+                    Numbers for this plot
                   </h3>
                   <dl className="divide-y divide-border/70 text-xs">
                     {stats[activePlot]?.map((s, i) => (

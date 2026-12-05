@@ -198,7 +198,7 @@ async function workbench(browser, theme, width) {
         await page.getByLabel('Show dots', { exact: true }).uncheck();
         check(name + ': hidden dots remove cell hover targets', await page.locator('.js-plotly-plot:visible').evaluate(el => el._fullData.every(trace => trace.hoverinfo === 'skip')));
         await page.getByLabel('Show dots', { exact: true }).check();
-        for (const tab of ['Detected genes', 'RNA counts', 'Feature Scatter']) {
+        for (const tab of ['Detected genes', 'RNA counts', 'Compare two measures']) {
           await page.getByRole('button', { name: tab, exact: true }).click();
           await pause(250);
           await hoverPlot(page, name + '-' + tab.replaceAll(' ', '-'), /Genes detected:|RNA counts:/);

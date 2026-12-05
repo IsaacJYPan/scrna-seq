@@ -318,7 +318,7 @@ async function main() {
 
     await page.getByRole('button', { name: /^Quality Control$/i }).click();
     await page.getByRole('heading', { name: /Quality control/i }).waitFor({ timeout: 10_000 });
-    const applyButton = page.getByRole('button', { name: /Apply QC Filters/i });
+    const applyButton = page.getByRole('button', { name: /^Filter cells$/i });
     await waitUntil('enabled QC button', async () => applyButton.isEnabled(), 10_000);
 
     await page.reload({ waitUntil: 'networkidle' });

@@ -74,7 +74,7 @@ async function main() {
     await step('quality-control', async () => {
       await page.getByRole('button', { name: 'Open Quality Control' }).click();
       const done = rCall(/\/api\/r\/qc(\?|$)/);
-      await page.getByRole('button', { name: /Apply QC Filters/ }).click();
+      await page.getByRole('button', { name: /^Filter cells$/ }).click();
       await done;
       await page.getByText('Post-filter cells').waitFor({ timeout: STEP_TIMEOUT });
       const text = await page.getByText('Post-filter cells').locator('..').innerText();

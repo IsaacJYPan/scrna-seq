@@ -341,7 +341,7 @@ async function interactionTour(browser,theme,width) {
       await hoverPlot(page,name,pattern);
       await navigate(page,destination);
       check(name+': returning does not restore stale hover',await page.locator('.hovertext:visible').count()===0);
-      if (destination==='qc') for (const view of ['Mitochondrial %','RNA counts','Feature Scatter']) {
+      if (destination==='qc') for (const view of ['Mitochondrial RNA','RNA counts','Compare two measures']) {
         const button=page.getByRole('button',{name:view,exact:true});
         if (!await button.count()) continue;
         await button.click(); await pause(250);
@@ -534,7 +534,7 @@ async function walkthrough(browser) {
         await page.getByPlaceholder('Filter columns…').fill('');
         for(const name of ['Overview','Add Metadata','Subset'])await subview(label+' · '+name,name);
       }else if(destination==='qc'){
-        for(const name of ['Mitochondrial %','RNA counts','Feature Scatter','Distribution Summary'])await subview(label+' · '+name,name);
+        for(const name of ['Mitochondrial RNA','RNA counts','Compare two measures','Summary table'])await subview(label+' · '+name,name);
       }else if(destination==='pca'){
         for(const name of ['Variation per component','Top genes'])await subview(label+' · '+name,name);
       }else if(destination==='umap'){
