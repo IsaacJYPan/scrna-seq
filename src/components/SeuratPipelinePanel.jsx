@@ -1,4 +1,5 @@
 import SeuratPipelineSettings from './SeuratPipelineSettings';
+import { guessDonors } from './guessDonors';
 import { applySampleSheet, sampleSheetTemplate } from '../sampleSheet';
 import React, { useState } from 'react';
 import { FileUp, Zap, Loader2, RefreshCw, Archive, FolderOpen, Laptop } from 'lucide-react';
@@ -723,6 +724,11 @@ export function SeuratPipelinePanel({
   // Donor and batch are optional; show them when asked for or already filled.
   const [extraSampleFieldsOpen, setExtraSampleFieldsOpen] = useState(false);
   const showExtraSampleFields = extraSampleFieldsOpen || multiSampleRows.some(row => row.donorCode || row.batch);
+  const donorGuess = multiSampleMode ? guessDonors(multiSampleRows) : null;
+  const applyDonorGuess = () => {
+    setMultiSampleRows(prev => prev.map(row => (donorGuess.has(row.datasetId) ? { ...row, donorCode: donorGuess.get(row.datasetId) } : row)));
+    setExtraSampleFieldsOpen(true);
+  };
   const knownConditionNames = [...new Set(multiSampleRows.map(row => row.conditionName.trim()).filter(Boolean))];
   const conditionListId = `${approachId}-condition-names`;
   const applyPastedSampleSheet = () => {
@@ -933,6 +939,15 @@ export function SeuratPipelinePanel({
                       </datalist>
                     </div>
                   )}
+                  {donorGuess && (
+                    <div role="status" className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-primary/30 bg-primary/5 px-3 py-2 text-xs text-text">
+                      <span>
+                        The same donors appear in more than one condition ({[...new Set(donorGuess.values())].join(', ')}).
+                        Recording them lets comparisons look at changes within each donor.
+                      </span>
+                      <button type="button" className="btn btn-secondary text-xs" onClick={applyDonorGuess}>Record donors</button>
+                    </div>
+                  )}
                   {multiSampleMode && multiSampleRows.length > 0 && (
                     <div aria-hidden="true" className="hidden px-3 text-xs font-medium text-textMuted sm:flex sm:gap-3">
                       <span className="w-[34%] pl-7">File</span>
@@ -1072,7 +1087,7 @@ export function SeuratPipelinePanel({
                       Each condition has at least two samples, so conditions can be compared across samples.
                     </p>
                   )}
-                  <p className="mt-2">The saved object will contain <code>sample_id</code>, <code>condition</code>, <code>donor_code</code>, and <code>batch</code> metadata.</p>
+                  <p className="mt-2" title="Cell columns: sample_id, condition, donor_code, batch">Every cell is labeled with its sample, condition, donor and batch.</p>
                 </div>
               )}
               {spatialMode && activeDataset && !activeDatasetReady && (
