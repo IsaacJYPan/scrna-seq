@@ -16,7 +16,9 @@ export default function AnalysisStatusBar({ datasetInfo, unsavedLiveChanges, che
   const phase = checkpointSaveState.phase;
   const liveAttached = datasetInfo.liveState === 'attached';
   const savedButNotOpened = phase === 'error' && checkpointSaveState.durableSaved;
-  const status = savedButNotOpened ? 'Saved; opening failed' : PHASE_LABEL[phase] || (unsavedLiveChanges ? 'Changes will save in a moment' : liveAttached ? 'All changes saved' : 'Viewing a saved version');
+  // Uploaded files before any pipeline run: nothing to save or open yet.
+  const rawInput = datasetInfo.objectType === 'matrix' && !liveAttached;
+  const status = rawInput ? 'Uploaded files, not analyzed yet' : savedButNotOpened ? 'Saved; opening failed' : PHASE_LABEL[phase] || (unsavedLiveChanges ? 'Changes will save in a moment' : liveAttached ? 'All changes saved' : 'Viewing a saved version');
   const attention = phase === 'error' || phase === 'pending';
   return <section aria-label="Analysis status" className={`shrink-0 h-16 border-b border-border px-4 flex items-center justify-between gap-3 ${attention ? 'bg-amber-500/10' : 'bg-surface'}`}>
     <div className="min-w-0 flex-1">
@@ -29,12 +31,12 @@ export default function AnalysisStatusBar({ datasetInfo, unsavedLiveChanges, che
     <div className="shrink-0 flex items-center gap-2">
       <DetailsPopover label={<><Info size={16} aria-hidden="true" /><span className="sr-only sm:not-sr-only">Status details</span></>}>
         {phase !== 'idle' && <p className="mb-3" role={phase === 'error' ? 'alert' : undefined}>{checkpointSaveState.message}</p>}
-        <p>{liveAttached ? 'Your work saves automatically a few seconds after each step finishes. Each save is kept in the history, so you can go back to any earlier point.' : 'This saved version is available for review. Open it from Runs & Results to continue analysis.'}</p>
+        <p>{rawInput ? 'Run a pipeline on these files from Pipelines. The result becomes a dataset you can explore, and your work then saves automatically.' : liveAttached ? 'Your work saves automatically a few seconds after each step finishes. Each save is kept in the history, so you can go back to any earlier point.' : 'This saved version is available for review. Open it from Runs & Results to continue analysis.'}</p>
         <button type="button" data-close-popover className="btn btn-secondary mt-3" onClick={onOpenHistory}>View history</button>
       </DetailsPopover>
       {phase === 'error' && !savedButNotOpened && unsavedLiveChanges
         ? <button type="button" className="btn btn-primary" disabled={checkpointSaveBusy} onClick={onSave} aria-label="Try saving again">Try again</button>
-        : (savedButNotOpened || (!liveAttached && !unsavedLiveChanges)) && <button type="button" className="btn btn-secondary" aria-label="Open dataset from Runs & Results" onClick={onOpenHistory}>Open</button>}
+        : !rawInput && (savedButNotOpened || (!liveAttached && !unsavedLiveChanges)) && <button type="button" className="btn btn-secondary" aria-label="Open dataset from Runs & Results" onClick={onOpenHistory}>Open</button>}
     </div>
   </section>;
 }

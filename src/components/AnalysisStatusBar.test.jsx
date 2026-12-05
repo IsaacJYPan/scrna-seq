@@ -43,6 +43,12 @@ describe('Analysis status', () => {
     expect(onOpenHistory).toHaveBeenCalledOnce();
   });
 
+  it('describes uploaded files as not analyzed yet rather than a saved version', () => {
+    render(<AnalysisStatusBar {...base} datasetInfo={{ ...base.datasetInfo, objectType: 'matrix', liveState: 'unknown' }} onOpenHistory={vi.fn()} />);
+    expect(screen.getByRole('status')).toHaveTextContent('Uploaded files, not analyzed yet');
+    expect(screen.queryByRole('button', { name: 'Open dataset from Runs & Results' })).not.toBeInTheDocument();
+  });
+
   it('recovers an already saved version when opening failed, without encouraging duplicate saves', () => {
     const onSave = vi.fn(), onOpenHistory = vi.fn();
     render(<AnalysisStatusBar {...base} unsavedLiveChanges onSave={onSave} onOpenHistory={onOpenHistory}
