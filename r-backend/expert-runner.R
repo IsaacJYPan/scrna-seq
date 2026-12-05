@@ -4,6 +4,7 @@
 suppressPackageStartupMessages({
   library(Seurat)
   library(Matrix)
+  library(ggplot2)
   library(jsonlite)
 })
 

@@ -533,7 +533,7 @@ export const TOOLS = [
   ),
   tool(
     'run_r_script',
-    'Last resort: use only when list_verified_code has nothing that covers this step. Your script is flagged as AI-written code for a person to review. Give `reason`: which verified entries you checked and why none fits. Runs once in the sandbox: no network, a read-only copy of the input analysis as `obj` (a Seurat object). Save outputs with write_table(df, "name.csv"), save_figure(plot, "name.png"), or save_workspace(value, "name.rds"). Mark steps with "# ---- Step name ----" lines and keep error handling minimal: people read the steps. Outputs stay drafts until a person promotes them. Uses compute budget; repeating the same call returns the original run.',
+    'Last resort: use only when list_verified_code has nothing that covers this step. Your script is flagged as AI-written code for a person to review. Give `reason`: which verified entries you checked and why none fits. Runs once in the sandbox: no network, a read-only copy of the input analysis as `obj` (a Seurat object); Seurat, Matrix and ggplot2 are attached, other packages need library(). To build on an earlier run, pass its files in inputFiles. Save outputs with write_table(df, "name.csv"), save_figure(plot, "name.png"), or save_workspace(value, "name.rds"). Mark steps with "# ---- Step name ----" lines and keep error handling minimal: people read the steps. Outputs stay drafts until a person promotes them. Uses compute budget; repeating the same call returns the original run.',
     {
       ...projectProp,
       sandboxId: { type: 'string' },

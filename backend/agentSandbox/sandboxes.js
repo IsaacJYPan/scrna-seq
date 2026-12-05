@@ -204,6 +204,8 @@ function publicSandbox(row, runs = null, { forAgent = false } = {}) {
       packages: [...EXPERT_R_PROFILE.packages],
       network: 'none',
       input: 'read-only copy of the pinned analysis object, available as `obj` (a Seurat object)',
+      attached: ['Seurat', 'Matrix', 'ggplot2', 'jsonlite'],
+      otherPackages: 'Load with library(name) or call as name::function.',
       helpers: ['write_table(df, "name.csv")', 'save_figure(plot, "name.png")', 'save_workspace(value, "name.rds")',
         'read_input(name)', 'input_path("root/relative/path") for staged remoteInputs'],
       outputLimits: { files: 50, totalBytes: 200 * 1024 * 1024 },
