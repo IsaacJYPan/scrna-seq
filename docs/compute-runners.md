@@ -224,8 +224,9 @@ seconds rather than waiting out open connections.
   when the job targets server R or Slurm, or when the computer was disconnected.
   A Visium ZIP added this way is checked where it is kept: the server reads its
   file list from the computer in slices of at most 1 MiB (`storage.readRange`)
-  and copies nothing. Visium HD bundles must still be uploaded or added from a
-  server folder, because their spot positions are prepared on the server.
+  and copies nothing. For a Visium HD bundle, the job reads the chosen bin's
+  positions table the same way, converts it on the server to the CSV Seurat
+  reads, and sends only that small file to the computer.
 - Legacy server-folder ("vault") inputs are not copied to runners.
 - Saved versions (checkpoints) stay on the computer that wrote them unless they
   are copied to the server. A job that reads one is refused, with a message

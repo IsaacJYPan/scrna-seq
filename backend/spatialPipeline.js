@@ -88,9 +88,19 @@ async function visiumHdPositionsCsv(parquetBytes) {
 // spots) is used, which keeps memory modest.
 async function prepareVisiumHdInputs({ provider, dataset, binSizeUm, projectId, jobId, fileName = 'hd-tissue-positions.csv' }) {
   const { inspectZipInventory, visiumHdBins, readZipEntry, VISIUM_HD_MIN_BIN_UM, MAX_HD_POSITIONS_BYTES } = require('./datasetValidation');
-  const opened = await provider.openVerifiedRead(dataset.internalStorageKey, {
-    checksumSha256: dataset.sha256, sizeBytes: dataset.fileSizeBytes,
-  });
+  // A bundle kept on a computer is read there in ranges; the job runs on that
+  // computer, so its storage provider is the runner's.
+  let opened;
+  if (dataset.storedOnRunnerId) {
+    if (typeof provider.openRunnerRead !== 'function' || provider.runnerId !== dataset.storedOnRunnerId) {
+      throw codedError('INVALID_DATASET', 'This Visium HD bundle is kept on a computer; run it there.');
+    }
+    opened = provider.openRunnerRead(dataset.internalStorageKey, { sizeBytes: dataset.fileSizeBytes });
+  } else {
+    opened = await provider.openVerifiedRead(dataset.internalStorageKey, {
+      checksumSha256: dataset.sha256, sizeBytes: dataset.fileSizeBytes,
+    });
+  }
   try {
     const entries = await inspectZipInventory(opened.handle, opened.stat.size);
     const bins = visiumHdBins(entries.filter((entry) => !entry.directory))
@@ -106,7 +116,7 @@ async function prepareVisiumHdInputs({ provider, dataset, binSizeUm, projectId, 
     const csv = await visiumHdPositionsCsv(await readZipEntry(opened.handle, bin.positions, MAX_HD_POSITIONS_BYTES));
     const positionsStorageKey = projectStorageFileKey(String(projectId), 'checkpoints', jobId, fileName);
     // A retried attempt rewrites the table it made before.
-    try { provider.remove(positionsStorageKey); } catch { /* absent */ }
+    try { await provider.remove(positionsStorageKey); } catch { /* absent */ }
     const fs = require('node:fs');
     const os = require('node:os');
     const path = require('node:path');

@@ -415,7 +415,7 @@ describe.skipIf(!CONFIGURED)('compute runners', () => {
     }
   });
 
-  it('checks a Visium ZIP added from a computer through bounded reads of the file there', async () => {
+  it('checks a Visium or Visium HD ZIP added from a computer through bounded reads of the file there', async () => {
     const { makeStoredZip } = require('./_testZip');
     const alice = await createUserWithToken({ email: 'alice@example.com' });
     const laptop = await pairRunner(server, alice, 'dana-laptop');
@@ -458,7 +458,7 @@ describe.skipIf(!CONFIGURED)('compute runners', () => {
       const partial = await add('partial.zip');
       expect(partial.data).toMatchObject({ validationStatus: 'invalid', validationErrors: [expect.stringMatching(/missing/)] });
       const hd = await add('hd.zip');
-      expect(hd.data).toMatchObject({ validationStatus: 'invalid', validationErrors: [expect.stringMatching(/Visium HD bundles must be uploaded/)] });
+      expect(hd.data).toMatchObject({ validationStatus: 'valid', metadata: { spatial: { layout: 'visium_hd', binSizesUm: [8] } } });
     } finally {
       await runner.stop();
     }

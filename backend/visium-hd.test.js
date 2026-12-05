@@ -75,4 +75,36 @@ describe('Visium HD bundles', () => {
     await expect(prepareVisiumHdInputs({ provider, dataset, binSizeUm: 24, projectId: 7, jobId: 'job_ab' }))
       .rejects.toThrow('bins of 8, 16 um');
   });
+
+  it('reads a bundle kept on a computer through the runner in small ranges', async () => {
+    const root = fs.mkdtempSync(path.join(os.tmpdir(), 'hd-store-'));
+    const local = storage.createLocalStorageProvider({ root });
+    const buffer = await hdBundle({ bins: ['016'] });
+    const reads = [];
+    const provider = {
+      ...local,
+      runnerId: 'run_1',
+      openRunnerRead: (key, { sizeBytes }) => ({
+        stat: { size: sizeBytes },
+        handle: {
+          async read(out, offset, length, position) {
+            const n = Math.min(length, 4096, buffer.length - position);
+            reads.push(n);
+            buffer.copy(out, offset, position, position + n);
+            return { bytesRead: Math.max(n, 0), buffer: out };
+          },
+          async close() {},
+        },
+      }),
+    };
+    const dataset = { internalStorageKey: 'projects/7/datasets/ds_2/bundle.zip', fileSizeBytes: buffer.length, storedOnRunnerId: 'run_1' };
+    const chosen = await prepareVisiumHdInputs({ provider, dataset, projectId: 7, jobId: 'job_cd' });
+    expect(chosen.binSizeUm).toBe(16);
+    expect(fs.readFileSync(local.resolveKey(chosen.positionsStorageKey), 'utf8').trim().split('\n')).toHaveLength(7);
+    expect(reads.every((n) => n <= 4096)).toBe(true);
+
+    // Kept on another computer than the one running the job: refused.
+    await expect(prepareVisiumHdInputs({ provider, dataset: { ...dataset, storedOnRunnerId: 'run_2' }, projectId: 7, jobId: 'job_cd' }))
+      .rejects.toThrow(/kept on a computer/);
+  });
 });

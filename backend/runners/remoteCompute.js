@@ -142,6 +142,34 @@ function createRunnerRCaller({ store, runnerId, rApiToken, localProvider, maxRes
   return callR;
 }
 
+const RANGE_READ_MAX_BYTES = 1024 * 1024;
+
+// A file handle (read/close) over a file kept on a computer, read in bounded
+// ranges through the runner. Used to check and inspect large inputs (Visium
+// ZIPs) without copying them to the server. A size change means the file was
+// replaced after it was added.
+function runnerRangeReader({ store, runnerId, key, sizeBytes, timeoutMs = 120000, mapError = (error) => error }) {
+  const size = Number(sizeBytes);
+  return {
+    async read(buffer, offset, length, position) {
+      const want = Math.min(length, RANGE_READ_MAX_BYTES);
+      if (want < 1 || position >= size) return { bytesRead: 0, buffer };
+      let value;
+      try {
+        value = await runTask(store, runnerId, 'storage.readRange', { key, offset: position, length: want }, timeoutMs);
+      } catch (error) { throw mapError(error); }
+      if (Number(value?.size) !== size || typeof value?.base64 !== 'string') {
+        throw Object.assign(new Error('The file on your computer changed after it was added. Add it again.'), { code: 'RUNNER_TASK_FAILED', status: 409 });
+      }
+      const chunk = Buffer.from(value.base64, 'base64');
+      const n = Math.min(chunk.length, want);
+      chunk.copy(buffer, offset, 0, n);
+      return { bytesRead: n, buffer };
+    },
+    async close() {},
+  };
+}
+
 const ARTIFACT_PULL_MAX_BYTES = 64 * 1024 * 1024;
 const ARTIFACT_PULL_TIMEOUT_MS = 10 * 60 * 1000;
 
@@ -172,6 +200,14 @@ function createRunnerStorageProvider({ store, runnerId, localProvider, timeoutMs
     openVerifiedRead: (...args) => localProvider.openVerifiedRead(...args),
     copyVerified: (...args) => localProvider.copyVerified(...args),
     removeImportSnapshot: (...args) => localProvider.removeImportSnapshot(...args),
+    // An input file kept on this computer, read in ranges (see runnerRangeReader).
+    openRunnerRead(key, { sizeBytes }) {
+      storage.assertSafeStorageKey(key);
+      return {
+        handle: runnerRangeReader({ store, runnerId, key, sizeBytes, timeoutMs, mapError: storageErrorFrom }),
+        stat: { size: Number(sizeBytes) },
+      };
+    },
     async inspect(key, expected = {}) {
       storage.assertSafeStorageKey(key);
       if (hasLocal(key)) return localProvider.inspect(key, expected);
@@ -424,5 +460,6 @@ module.exports = {
   listServerFiles,
   storageKeysInBody,
   runTask,
+  runnerRangeReader,
   ARTIFACT_PULL_MAX_BYTES,
 };

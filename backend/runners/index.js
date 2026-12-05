@@ -9,7 +9,7 @@ const { Readable } = require('stream');
 const { createRunnerStore } = require('./runnerStore');
 const { runnerApiRoutes, runnerAccountRoutes } = require('./runnerRoutes');
 const { createRunnerDispatcher } = require('./runnerDispatcher');
-const { listServerFiles, storageKeysInBody, createRunnerRCaller, runTask } = require('./remoteCompute');
+const { listServerFiles, storageKeysInBody, createRunnerRCaller, runTask, runnerRangeReader } = require('./remoteCompute');
 const { validateClassicVisiumZip } = require('../datasetValidation');
 
 // Saved versions can be copied from the computer that wrote them to the
@@ -338,30 +338,9 @@ function createRunnerIntegration({ db, localProvider, computeMode, deriveRStateK
     const runnerId = dataset.storedOnRunnerId;
     const key = dataset.internalStorageKey;
     const size = Number(dataset.fileSizeBytes);
-    const handle = {
-      async read(buffer, offset, length, position) {
-        const want = Math.min(length, 1024 * 1024);
-        if (want < 1 || position >= size) return { bytesRead: 0, buffer };
-        let value;
-        try {
-          value = await runTask(store, runnerId, 'storage.readRange', { key, offset: position, length: want }, 120000);
-        } catch (error) { throw importError(error); }
-        if (Number(value?.size) !== size || typeof value?.base64 !== 'string') {
-          throw Object.assign(new Error('The file on your computer changed after it was added. Add it again.'), { code: 'RUNNER_TASK_FAILED', status: 409 });
-        }
-        const chunk = Buffer.from(value.base64, 'base64');
-        const n = Math.min(chunk.length, want);
-        chunk.copy(buffer, offset, 0, n);
-        return { bytesRead: n, buffer };
-      },
-    };
+    const handle = runnerRangeReader({ store, runnerId, key, sizeBytes: size, mapError: importError });
     try {
       const result = await validateClassicVisiumZip(handle, size);
-      // Visium HD positions are converted on the server while the job runs,
-      // which needs the bundle there.
-      if (result.valid && result.layout === 'visium_hd') {
-        return { validationStatus: 'invalid', validationErrors: ['Visium HD bundles must be uploaded or added from a server folder; their spot positions are prepared on the server.'] };
-      }
       return {
         validationStatus: result.valid ? 'valid' : 'invalid',
         validationErrors: result.errors,
