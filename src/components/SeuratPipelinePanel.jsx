@@ -16,7 +16,7 @@ import {
   datasetReadyForWorkflow, datasetResearchStatus, summaryDisplayEntries, CLASSIC_VISIUM_REQUIRED_FILES,
   MAX_MULTI_SAMPLE_INPUTS, isValidMultiSampleLabel, datasetValidationMessages, defaultSampleName,
   MAX_SPATIAL_SECTIONS, defaultSectionName, spatialSectionsValid,
-  safeMessage, isSupportedTenxH5File, isSupportedClassicVisiumZipFile, DEFAULT_SEURAT_PIPELINE_PARAMS,
+  safeMessage, isSupportedTenxH5File, isSupportedClassicVisiumZipFile, DEFAULT_SEURAT_PIPELINE_PARAMS, pipelineDefaults, pipelineDefaultsSummary,
   SEURAT_NUMERIC_CONTROLS, rawDatasetObjectName, scrubEmptyParams, runInputLabel,
 } from './seuratPipelinePanelModel';
 
@@ -169,10 +169,19 @@ export function SeuratPipelinePanel({
   const [params, setParams] = useState(() => ({ ...DEFAULT_SEURAT_PIPELINE_PARAMS }));
   // Settings start folded behind a summary so a first run is upload, then run.
   const [settingsOpen, setSettingsOpen] = useState(false);
-  const changedSettingCount = Object.entries(DEFAULT_SEURAT_PIPELINE_PARAMS)
-    .filter(([key, value]) => String(params[key] ?? '') !== String(value ?? '')).length;
-
   const spatialMode = workflowMode === 'spatial';
+  const modeDefaults = pipelineDefaults(spatialMode);
+  const changedSettingCount = Object.entries(modeDefaults)
+    .filter(([key, value]) => String(params[key] ?? '') !== String(value ?? '')).length;
+  // Switching between cells and tissue spots swaps the defaults, unless the
+  // person already changed a setting.
+  React.useEffect(() => {
+    setParams(prev => {
+      const other = pipelineDefaults(!spatialMode);
+      const untouched = Object.entries(other).every(([key, value]) => String(prev[key] ?? '') === String(value ?? ''));
+      return untouched ? { ...pipelineDefaults(spatialMode) } : prev;
+    });
+  }, [spatialMode]);
   const computerAvailable = Boolean(compute?.runner);
   const multiSampleMode = workflowMode === 'multisample';
   const workflow = spatialMode ? {
@@ -1043,13 +1052,13 @@ export function SeuratPipelinePanel({
                   <h4 className="font-semibold text-text">Pipeline settings</h4>
                   <p className="mt-0.5 text-xs text-textMuted">
                     {changedSettingCount === 0
-                      ? 'Standard Seurat defaults: keep cells with 200-2,500 genes and under 5% mitochondrial RNA, 2,000 variable genes, resolution 0.8.'
+                      ? pipelineDefaultsSummary(spatialMode)
                       : `${changedSettingCount} setting${changedSettingCount === 1 ? '' : 's'} changed from the defaults.`}
                   </p>
                 </div>
                 <div className="flex items-center gap-2">
                   {changedSettingCount > 0 && (
-                    <button type="button" className="btn btn-ghost text-xs" onClick={() => setParams({ ...DEFAULT_SEURAT_PIPELINE_PARAMS })}>Reset to defaults</button>
+                    <button type="button" className="btn btn-ghost text-xs" onClick={() => setParams({ ...modeDefaults })}>Reset to defaults</button>
                   )}
                   <button type="button" className="btn btn-secondary text-xs" aria-expanded={settingsOpen} onClick={() => setSettingsOpen(open => !open)}>
                     {settingsOpen ? 'Hide settings' : 'Change settings'}
@@ -1123,7 +1132,7 @@ export function SeuratPipelinePanel({
               >
                 {jobStatus.launching ? <Loader2 size={16} className="animate-spin" /> : <Zap size={16} />}
                 {spatialMode
-                  ? 'Run spatial Seurat preprocessing'
+                  ? 'Run spatial pipeline'
                   : multiSampleMode ? 'Prepare multi-condition analysis' : 'Run Seurat preprocessing'}
               </button>
               {!spatialMode && (

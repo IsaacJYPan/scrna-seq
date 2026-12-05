@@ -26,11 +26,13 @@ const LABELS = SEURAT_PARAMETER_LABELS;
 export default function SeuratPipelineSettings({ params, setParams, controls, multiSample = false, spatial = false }) {
   const id = useId();
   const set = (key, value) => setParams(previous => ({ ...previous, [key]: value }));
+  // Spatial data is measured in spots, not single cells.
+  const unit = text => (spatial ? text.replace(/\bcells\b/g, 'spots').replace(/\bcell\b/g, 'spot') : text);
   const field = key => {
     const control = controls.find(control => control.key === key);
     if (!control) return null;
     return <label key={key} className="pipeline-parameter">
-      <span>{LABELS[key] || control.label}</span>
+      <span>{unit(LABELS[key] || control.label)}</span>
       <input type="number" min={control.min} max={control.max} step={control.step}
         data-parameter={key} className="input tabular-nums"
         value={params[key]} onChange={event => set(key, event.target.value)} />
@@ -43,7 +45,7 @@ export default function SeuratPipelineSettings({ params, setParams, controls, mu
           <div className="pipeline-step-heading">
             <span className="pipeline-step-number" aria-hidden="true">{index + 1}.</span>
             <div><h5 id={`${id}-${index}`} className="font-semibold text-text">{step.title}</h5>
-              <p className="mt-1 text-xs leading-relaxed text-textMuted">{step.description}</p></div>
+              <p className="mt-1 text-xs leading-relaxed text-textMuted">{unit(step.description)}</p></div>
           </div>
           <div className="pipeline-step-fields">
             {step.title === 'Quality control' && <label className="pipeline-qc-toggle">
@@ -51,7 +53,7 @@ export default function SeuratPipelineSettings({ params, setParams, controls, mu
               Apply QC filter
             </label>}
             {step.title === 'Quality control' && !params.applyQcFilter
-              ? <p className="self-center text-sm text-textMuted">Cell filtering will be skipped.</p>
+              ? <p className="self-center text-sm text-textMuted">{spatial ? 'Spot' : 'Cell'} filtering will be skipped.</p>
               : <>
                 {step.title === 'Input' && spatial && <label className="pipeline-parameter">
                   <span>Visium HD bin size</span>

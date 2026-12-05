@@ -498,7 +498,7 @@ describe('PipelineManager', () => {
       'visium_zip'
     );
 
-    fireEvent.click(screen.getByRole('button', { name: /Run spatial Seurat preprocessing/i }));
+    fireEvent.click(screen.getByRole('button', { name: /Run spatial pipeline/i }));
     await waitFor(() => {
       expect(window.electronAPI.createProjectAnalysisObject).toHaveBeenCalledWith(
         'proj_1',
@@ -518,6 +518,10 @@ describe('PipelineManager', () => {
         })
       );
     });
+    // Spots carry several cells' worth of genes: no single-cell upper cap.
+    const payload = window.electronAPI.createSpatialSeuratPipelineJob.mock.calls[0][1];
+    expect(JSON.stringify(payload)).toMatch(/"maxFeaturesFilter":50000/);
+    expect(JSON.stringify(payload)).toMatch(/"maxPercentMt":25/);
   });
 
   it('reuses the raw input the project already saved instead of creating another', async () => {
@@ -537,7 +541,7 @@ describe('PipelineManager', () => {
 
     renderPipelineManager({ currentWs: { ...currentWs, objects: [], selectedObjectIds: [] }, datasetInfo: null });
     fireEvent.click(await screen.findByRole('button', { name: /Spatial transcriptomics/i }));
-    const run = await screen.findByRole('button', { name: /Run spatial Seurat preprocessing/i });
+    const run = await screen.findByRole('button', { name: /Run spatial pipeline/i });
     await waitFor(() => expect(run).toBeEnabled());
     fireEvent.click(run);
     await waitFor(() => {

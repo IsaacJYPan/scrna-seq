@@ -141,6 +141,25 @@ export const DEFAULT_SEURAT_PIPELINE_PARAMS = Object.freeze({
   seed: null,
 });
 
+// Visium spots hold several cells, so they carry far more genes than one
+// cell; a single-cell upper gene cap would drop most of the tissue. Tissue
+// spots also run higher in mitochondrial RNA than dissociated cells.
+export const DEFAULT_SPATIAL_PIPELINE_PARAMS = Object.freeze({
+  ...DEFAULT_SEURAT_PIPELINE_PARAMS,
+  maxFeaturesFilter: 50000,
+  maxPercentMt: 25,
+});
+
+export function pipelineDefaults(spatial) {
+  return spatial ? DEFAULT_SPATIAL_PIPELINE_PARAMS : DEFAULT_SEURAT_PIPELINE_PARAMS;
+}
+
+export function pipelineDefaultsSummary(spatial) {
+  return spatial
+    ? 'Standard defaults for tissue spots: keep spots with at least 200 genes and under 25% mitochondrial RNA, 2,000 variable genes, resolution 0.8.'
+    : 'Standard Seurat defaults: keep cells with 200-2,500 genes and under 5% mitochondrial RNA, 2,000 variable genes, resolution 0.8.';
+}
+
 export const SEURAT_NUMERIC_CONTROLS = Object.freeze([
   { key: 'minCells', label: 'Min cells', min: 0, max: 10000, step: 1 },
   { key: 'minFeatures', label: 'Min features', min: 0, max: 100000, step: 1 },
