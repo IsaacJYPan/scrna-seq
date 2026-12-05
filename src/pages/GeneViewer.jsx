@@ -48,6 +48,8 @@ function formatViolinData(data) {
       x: pts.map(() => name),
       y: pts,
       name,
+      // Expression is never negative, so the curve stops at the data.
+      spanmode: 'hard',
       box: { visible: true },
       meanline: { visible: true },
       line: { color: COLORS[i % COLORS.length] },
@@ -332,7 +334,7 @@ export default function GeneViewer({ datasetInfo, pipelineState, userEmail, obje
         isOpen={savePanelOpen}
         onClose={() => setSavePanelOpen(false)}
         plotType={viewMode === 'violin' ? 'Violin' : 'FeaturePlot'}
-        baseParams={{ features: activeGene ? [activeGene] : [], groupBy: 'seurat_clusters' }}
+        baseParams={{ features: activeGene ? [activeGene] : [], groupBy: 'seurat_clusters', groupCount: new Set(geneData?.clusters || []).size }}
         userEmail={userEmail || ''}
         objectId={objectId || ''}
         deploymentPolicy={deploymentPolicy}

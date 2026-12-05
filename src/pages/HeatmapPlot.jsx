@@ -6,12 +6,24 @@ import { Grid3x3, AlertTriangle, ImageDown } from 'lucide-react';
 import FigureSavePanel from '../components/FigureSavePanel';
 import { publicErrorMessage } from '../publicError';
 
-// Removed API constant
+// Each gene scaled across clusters (z-score), as marker heatmaps are usually
+// shown: otherwise one highly expressed gene sets the colour range and every
+// other row reads as flat. A gene with no spread across clusters stays 0.
+export function scaleRows(z) {
+  return (z || []).map((row) => {
+    const values = row.map(Number);
+    const mean = values.reduce((sum, value) => sum + value, 0) / (values.length || 1);
+    const sd = Math.sqrt(values.reduce((sum, value) => sum + (value - mean) ** 2, 0) / Math.max(1, values.length - 1));
+    return values.map((value) => (sd > 0 ? (value - mean) / sd : 0));
+  });
+}
+
 export default function HeatmapPlot({ datasetInfo, pipelineState, sessionReady, userEmail, objectId, callApi, theme, deploymentPolicy }) {
   const [heatmapData, setHeatmapData] = useState(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState(null);
   const [topN, setTopN] = useState(5);
+  const [scaled, setScaled] = useState(true);
   const chart = usePlotGeometry();
   const [savePanelOpen, setSavePanelOpen] = useState(false);
   // The toolbar appears while the pointer is over the plot so it never sits on data.
@@ -38,13 +50,18 @@ export default function HeatmapPlot({ datasetInfo, pipelineState, sessionReady, 
 
   const trace = React.useMemo(() => heatmapData ? [{
     type: 'heatmap',
-    z: heatmapData.z,
+    z: scaled ? scaleRows(heatmapData.z) : heatmapData.z,
+    customdata: heatmapData.z,
     x: heatmapData.clusters,
     y: heatmapData.genes,
-    colorscale: 'Viridis',
-    hovertemplate: '<b>%{y}</b><br>Cluster: %{x}<br>Average expression: %{z:.2f}<extra></extra>',
-    colorbar: { thickness: 14, outlinewidth: 0, y: 1, yanchor: 'top', lenmode: 'pixels', len: Math.max(110, Math.min(260, (heatmapData.genes?.length || 1) * 36)), title: { text: 'Average<br>expression', side: 'top' } },
-  }] : [], [heatmapData]);
+    ...(scaled
+      ? { colorscale: [[0, '#2166ac'], [0.5, '#f7f7f7'], [1, '#b2182b']], zmid: 0 }
+      : { colorscale: 'Viridis' }),
+    hovertemplate: scaled
+      ? '<b>%{y}</b><br>Cluster: %{x}<br>Average expression: %{customdata:.2f}<br>Scaled: %{z:.2f}<extra></extra>'
+      : '<b>%{y}</b><br>Cluster: %{x}<br>Average expression: %{z:.2f}<extra></extra>',
+    colorbar: { thickness: 14, outlinewidth: 0, y: 1, yanchor: 'top', lenmode: 'pixels', len: Math.max(110, Math.min(260, (heatmapData.genes?.length || 1) * 36)), title: { text: scaled ? 'Scaled<br>expression' : 'Average<br>expression', side: 'top' } },
+  }] : [], [heatmapData, scaled]);
 
   // Cells stay square and the plot keeps its natural size; a 2 x 3 grid is
   // not stretched to the page like a 12 x 12 one.
@@ -96,6 +113,10 @@ export default function HeatmapPlot({ datasetInfo, pipelineState, sessionReady, 
     <div className="h-full w-full flex flex-col bg-background overflow-y-auto custom-scrollbar">
       <PageHeader title="Marker Heatmap" description="Average expression of top marker genes per cluster." className="px-4 sm:px-8 pt-6 sm:pt-8 pb-4 border-b border-border" actions={
 <div className="flex flex-wrap items-center gap-3">
+          <label className="inline-flex items-center gap-2 text-xs text-textMuted font-medium" title="Each gene shown relative to its own mean across clusters">
+            <input type="checkbox" checked={scaled} onChange={e => setScaled(e.target.checked)} />
+            Scale each gene
+          </label>
           <label htmlFor="heatmap-top-n" className="text-xs text-textMuted font-medium">Top N per cluster</label>
           <input
             id="heatmap-top-n"

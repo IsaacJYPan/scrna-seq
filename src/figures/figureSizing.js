@@ -36,10 +36,14 @@ function fittedWidth(plotType, { features = [], groups = 0, ncol } = {}) {
     case 'Heatmap':
       // Cells along x; a heatmap reads best wide.
       return clamp(6);
-    case 'FeaturePlot':
-    case 'Violin': {
+    case 'FeaturePlot': {
       const { cols } = panelGrid(nFeatures, ncol);
       return clamp(cols * 2.6);
+    }
+    case 'Violin': {
+      // Each panel: the y axis, then ~0.35 in per group of violins.
+      const { cols } = panelGrid(nFeatures, ncol);
+      return clamp(cols * Math.max(2.2, 0.9 + 0.35 * (groups > 0 ? groups : 6)));
     }
     default:
       return clamp(groups > 12 ? 6 : 5);
@@ -63,8 +67,10 @@ export function suggestedHeight(plotType, width, { features = [], groups = 0, pa
       return clamp((rows * width) / cols * 0.85);
     }
     case 'Violin': {
-      const { cols, rows } = panelGrid(nFeatures, ncol);
-      return clamp((rows * width) / cols * 0.75);
+      // Violins read by height, so each row of panels keeps ~2.2 in whatever
+      // the width, plus room for slanted group names when there are many.
+      const { rows } = panelGrid(nFeatures, ncol);
+      return clamp(rows * (2.2 + (nGroups > 8 ? 0.4 : 0)) * Math.max(1, fontSize / 11));
     }
     default: {
       // UMAP: square panels; a legend on the right takes ~1.3 in of width.

@@ -4333,7 +4333,9 @@ build_pub_plot <- function(params) {
     }
     valid_features <- intersect(features, rownames(global_obj))
     if (length(valid_features) == 0) stop("None of the requested features found in dataset")
-    p <- DoHeatmap(global_obj, features = valid_features, group.by = group_by)
+    # Group names sit flat and centred over their columns.
+    p <- DoHeatmap(global_obj, features = valid_features, group.by = group_by,
+                   angle = 0, hjust = 0.5, size = font_size / ggplot2::.pt)
 
   } else if (plot_type == "Violin") {
     if (is.null(features) || length(features) == 0) stop("Features required for Violin")
@@ -4354,8 +4356,10 @@ build_pub_plot <- function(params) {
     stop(paste("Unsupported plot type:", plot_type))
   }
 
-  # Apply publication theme + labels
-  p <- p + theme_classic(base_size = font_size) +
+  # Apply publication theme + labels. Several genes come back as a patchwork,
+  # where `+` would style only the last panel; `&` styles every panel.
+  multi_panel <- inherits(p, "patchwork")
+  pub_theme <- theme_classic(base_size = font_size) +
     theme(
       legend.position  = legend_pos,
       plot.title       = element_text(face = "bold", hjust = 0.5),
@@ -4365,6 +4369,24 @@ build_pub_plot <- function(params) {
       plot.background  = element_rect(fill = "white", color = NA),
       legend.background = element_rect(fill = "white", color = NA)
     )
+  p <- if (multi_panel) p & pub_theme else p + pub_theme
+  # A violin's groups are already named along x, so its legend only repeats
+  # them; keep it when the violins are split by a second variable.
+  if (plot_type == "Violin" && is.null(split_by)) {
+    p <- if (multi_panel) p & theme(legend.position = "none") else p + theme(legend.position = "none")
+  }
+  # A heatmap's x axis is one column per cell: the classic theme would print
+  # every cell name there. Scaled expression gets a diverging blue-white-red
+  # scale centred on the gene's mean instead of Seurat's magenta and yellow.
+  if (plot_type == "Heatmap") {
+    p <- suppressMessages(p +
+      theme(axis.text.x = element_blank(), axis.ticks.x = element_blank(),
+            axis.line = element_blank(), axis.title.x = element_blank()) +
+      scale_fill_gradient2(low = "#2166ac", mid = "white", high = "#b2182b", midpoint = 0,
+                           na.value = "white", name = "Scaled") +
+      # The groups are named above their columns; that legend only repeats them.
+      guides(colour = "none"))
+  }
   # Gene names along x are slanted so they never overlap; set after the theme
   # above, which would otherwise put them back flat.
   if (plot_type == "DotPlot") {
@@ -4383,9 +4405,26 @@ build_pub_plot <- function(params) {
   x_final     <- x_label
   y_final     <- y_label
 
-  p <- p + labs(title = title_final, subtitle = sub_final)
-  if (!is.null(x_final)) p <- p + xlab(x_final)
-  if (!is.null(y_final)) p <- p + ylab(y_final)
+  # Seurat titles each violin or feature panel with its gene; an empty title
+  # field keeps those rather than blanking them.
+  if (multi_panel) {
+    if (!is.null(title_final) || !is.null(sub_final)) {
+      p <- p + patchwork::plot_annotation(title = title_final, subtitle = sub_final,
+        theme = theme(plot.title = element_text(face = "bold", hjust = 0.5, size = font_size * 1.2),
+                      plot.subtitle = element_text(hjust = 0.5, color = "grey40")))
+    }
+    if (!is.null(x_final)) p <- p & xlab(x_final)
+    if (!is.null(y_final)) p <- p & ylab(y_final)
+  } else if (plot_type %in% c("Violin", "FeaturePlot")) {
+    if (!is.null(title_final)) p <- p + labs(title = title_final)
+    if (!is.null(sub_final)) p <- p + labs(subtitle = sub_final)
+    if (!is.null(x_final)) p <- p + xlab(x_final)
+    if (!is.null(y_final)) p <- p + ylab(y_final)
+  } else {
+    p <- p + labs(title = title_final, subtitle = sub_final)
+    if (!is.null(x_final)) p <- p + xlab(x_final)
+    if (!is.null(y_final)) p <- p + ylab(y_final)
+  }
 
   return(p)
 }

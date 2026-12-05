@@ -38,3 +38,14 @@ describe('figure sizing', () => {
     expect(previewResolution(12, 12)).toBe(91);
   });
 });
+
+describe('violin sizing', () => {
+  it('widens with groups and keeps a fixed row height', () => {
+    const few = presetSize('auto', 'Violin', { features: ['A'], groups: 2 });
+    const many = presetSize('auto', 'Violin', { features: ['A'], groups: 12 });
+    expect(few.width).toBeLessThan(many.width);
+    expect(few.height).toBeCloseTo(2.2);
+    const twoRows = presetSize('auto', 'Violin', { features: ['A', 'B', 'C', 'D'], groups: 2, ncol: 2 });
+    expect(twoRows.height).toBeCloseTo(4.4);
+  });
+});
