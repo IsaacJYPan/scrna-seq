@@ -34,6 +34,9 @@ function messageFor(error) {
   return publicErrorMessage(error, 'Could not queue Expert R. Review the dataset and script, then try again.');
 }
 
+// Problems a project collaborator change cannot fix.
+const SERVER_SIDE_STATES = new Set(['not-configured', 'unreachable', 'incompatible', 'demo-disabled']);
+
 const ACCESS_MESSAGES = {
   'not-configured': 'R console is not set up on this server. Ask your administrator to turn it on.',
   unreachable: 'The isolated R runtime is unavailable. Ask the installation administrator to start or reconnect it, then check again.',
@@ -175,7 +178,7 @@ export default function ExpertR({ currentWs, datasetInfo, deploymentPolicy = {},
               <p className="mt-3">The setup preflight checks the runtime before enabling it. New private installations use owner, admin, and analyst project roles. Administrators can explicitly revoke account access.</p>
             </details>
           </>}
-          {projectId && (
+          {projectId && !SERVER_SIDE_STATES.has(status) && (
             <button type="button" className="btn btn-secondary mt-4" onClick={() => setActiveTab?.('team')}>
               Open project collaborators
             </button>
