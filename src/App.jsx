@@ -113,7 +113,7 @@ const TAB_TITLES = {
   'expert-r': 'R console',
   inspect: 'Inspect', lineage: 'Lineage', qc: 'Quality control', normalize: 'Normalize',
   integrate: 'Integration', pca: 'PCA', cluster: 'Cluster',
-  umap: 'UMAP', featureplot: 'Feature Plot', tissue: 'Tissue Map', heatmap: 'Marker Heatmap',
+  umap: 'UMAP', featureplot: 'Feature Plot', tissue: 'Tissue Map', heatmap: 'Heatmap',
   dotplot: 'Dot Plot', geneviewer: 'Gene Expression', deg: 'Differential Expression',
   explore: 'Exploratory Analysis',
   history: 'Runs & Results', enrichment: 'Pathway enrichment',
