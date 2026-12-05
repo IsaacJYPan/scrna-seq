@@ -58,7 +58,7 @@ normalize_enrichment_gsea_params <- function(p) {
   }
 
   if (!scalar_choice(p$groupBy, c("seurat_clusters", "ident")) ||
-      !scalar_choice(p$assay, c("RNA", "SCT")) ||
+      !scalar_choice(p$assay, c("RNA", "SCT", "Spatial")) ||
       !scalar_choice(p$species, c("human", "mouse")) ||
       !scalar_choice(p$geneSetCollection, c("GO_BP"))) {
     enrichment_gsea_input_error("Invalid ranked enrichment parameters.")

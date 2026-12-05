@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo } from 'react';
 import {
   AlertTriangle,
   Ban,
@@ -10,7 +10,8 @@ import {
   ShieldCheck,
 } from 'lucide-react';
 import { useTabParams } from '../hooks/useTabParams';
-import { isTransientComputeBusy, publicErrorMessage } from '../publicError';
+import { publicErrorMessage } from '../publicError';
+import { availableAssays, categoricalColumns, useObjectInfo } from '../hooks/useObjectInfo';
 import PageHeader from '../components/PageHeader';
 import useProjectAnalysisJob from '../hooks/useProjectAnalysisJob';
 import ClusterAnnotationPanel from '../components/ClusterAnnotationPanel';
@@ -179,37 +180,12 @@ export default function DifferentialExpression({
   );
 
   const safeParams = useMemo(() => buildDegParams(params), [params]);
-  // Categorical metadata columns (cell types, samples, drawn tissue regions) to group by.
-  const [groupColumns, setGroupColumns] = useState([]);
-  // Assays the open analysis actually has (a Visium result has Spatial, not RNA).
-  const [objectAssays, setObjectAssays] = useState([]);
-  useEffect(() => {
-    if (!sessionReady || !datasetInfo || typeof callApi !== 'function') { setGroupColumns([]); setObjectAssays([]); return undefined; }
-    let alive = true;
-    let timer = null;
-    // Opening this page often coincides with other reads of the live analysis;
-    // a brief "compute is busy" answer is retried rather than leaving the
-    // grouping list without the object's own columns.
-    const load = (attempt) => {
-      Promise.resolve(callApi('/object-info', {}, { useCache: false })).then(info => {
-        if (!alive) return;
-        if (isTransientComputeBusy(info?.error) && attempt < 8) {
-          timer = window.setTimeout(() => load(attempt + 1), Math.min(400 * (attempt + 1), 2500));
-          return;
-        }
-        const columns = (info?.meta_cols || [])
-          .filter(col => (col.type === 'factor' || col.type === 'character') && col.n_unique >= 2 && col.n_unique <= 64)
-          .map(col => col.name)
-          .filter(name => typeof name === 'string' && name !== 'seurat_clusters' && /^[A-Za-z][A-Za-z0-9_.-]{0,63}$/.test(name));
-        setGroupColumns(columns);
-        const assays = Array.isArray(info?.assays) ? info.assays.filter(name => DEG_ASSAYS.includes(name)) : [];
-        if (info?.active_assay && assays.includes(info.active_assay)) assays.sort((a, b) => (b === info.active_assay) - (a === info.active_assay));
-        setObjectAssays(assays);
-      }).catch(() => { if (alive) { setGroupColumns([]); setObjectAssays([]); } });
-    };
-    load(0);
-    return () => { alive = false; if (timer) window.clearTimeout(timer); };
-  }, [callApi, sessionReady, datasetInfo, objectId]);
+  // Categorical metadata columns (cell types, samples, drawn tissue regions)
+  // to group by, and the assays the open analysis actually has (a Visium
+  // result has Spatial, not RNA).
+  const objectInfo = useObjectInfo({ callApi, enabled: !!(sessionReady && datasetInfo), objectKey: objectId });
+  const groupColumns = useMemo(() => categoricalColumns(objectInfo, { exclude: ['seurat_clusters'] }), [objectInfo]);
+  const objectAssays = useMemo(() => availableAssays(objectInfo, DEG_ASSAYS), [objectInfo]);
   useEffect(() => {
     if (objectAssays.length && !objectAssays.includes(params.assay)) setParam('assay', objectAssays[0]);
   }, [objectAssays, params.assay, setParam]);

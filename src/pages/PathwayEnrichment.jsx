@@ -9,6 +9,7 @@ import {
   ShieldCheck,
 } from 'lucide-react';
 import { useTabParams } from '../hooks/useTabParams';
+import { availableAssays, readWhileBusy, useObjectInfo } from '../hooks/useObjectInfo';
 import { hasAttachedLiveRObject } from '../liveRState';
 import { publicErrorMessage } from '../publicError';
 import PageHeader from '../components/PageHeader';
@@ -59,7 +60,7 @@ function buildEnrichmentParams(params) {
   const maxGeneSetSize = Math.trunc(clampNumber(params.maxGeneSetSize, 50, 2000, 500));
   return {
     groupBy: allowedValue(params.groupBy, ['seurat_clusters', 'ident'], 'seurat_clusters'),
-    assay: allowedValue(params.assay, ['RNA', 'SCT'], 'RNA'),
+    assay: allowedValue(params.assay, ENRICHMENT_ASSAYS, 'RNA'),
     targetGroup: String(params.targetGroup ?? '').trim().slice(0, 80),
     species: allowedValue(params.species, ['human', 'mouse'], ''),
     geneSetCollection: 'GO_BP',
@@ -139,6 +140,8 @@ function PathwayTable({ pathways }) {
   );
 }
 
+const ENRICHMENT_ASSAYS = ['RNA', 'SCT', 'Spatial'];
+
 export default function PathwayEnrichment({
   callApi,
   datasetInfo,
@@ -156,6 +159,12 @@ export default function PathwayEnrichment({
 }) {
   const [params, setParam] = useTabParams('enrichment', userEmail, objectId, DEFAULT_PARAMS);
   const [targetGroups, setTargetGroups] = useState([]);
+  // Offer only the assays the open analysis has (a Visium result has Spatial, not RNA).
+  const objectInfo = useObjectInfo({ callApi, enabled: !!(sessionReady && datasetInfo), objectKey: objectId });
+  const objectAssays = useMemo(() => availableAssays(objectInfo, ENRICHMENT_ASSAYS), [objectInfo]);
+  useEffect(() => {
+    if (objectAssays.length && !objectAssays.includes(params.assay)) setParam('assay', objectAssays[0]);
+  }, [objectAssays, params.assay, setParam]);
   const [targetGroupsLoading, setTargetGroupsLoading] = useState(false);
 
   const activeProjectId = datasetInfo?.projectId || currentWs?.selectedProjectId || currentWs?.projects?.[0]?.id || null;
@@ -233,7 +242,7 @@ export default function PathwayEnrichment({
       return () => { canceled = true; };
     }
     setTargetGroupsLoading(true);
-    callApi('/meta-values?column=seurat_clusters')
+    readWhileBusy(callApi, '/meta-values?column=seurat_clusters', () => !canceled)
       .then(response => {
         if (canceled || response?.error || !Array.isArray(response?.values)) return;
         const values = response.values
@@ -435,8 +444,7 @@ export default function PathwayEnrichment({
             <label className="block">
               <span className="mb-1.5 block text-xs font-medium text-textMuted">Assay</span>
               <select value={params.assay} onChange={event => setParam('assay', event.target.value)} className="w-full rounded border border-border bg-surface p-2.5 text-sm text-text">
-                <option value="RNA">RNA</option>
-                <option value="SCT">SCT</option>
+                {(objectAssays.length ? objectAssays : ['RNA', 'SCT']).map(name => <option key={name} value={name}>{name}</option>)}
               </select>
             </label>
             <label className="block">

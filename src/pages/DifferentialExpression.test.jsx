@@ -160,14 +160,19 @@ describe('DifferentialExpression durable worker UI', () => {
   });
 
   it('retries a busy object read and offers the spatial assay a Visium result has', async () => {
-    const callApi = vi.fn()
-      .mockResolvedValueOnce({ error: 'Analysis compute is busy. Wait a moment and try again.' })
-      .mockResolvedValue({ assays: ['Spatial'], active_assay: 'Spatial', meta_cols: [{ name: 'region', type: 'character', n_unique: 2 }] });
+    let objectReads = 0;
+    const callApi = vi.fn(async path => {
+      if (path !== '/object-info') return {};
+      objectReads += 1;
+      return objectReads === 1
+        ? { error: 'Analysis compute is busy. Wait a moment and try again.' }
+        : { assays: ['Spatial'], active_assay: 'Spatial', meta_cols: [{ name: 'region', type: 'character', n_unique: 2 }] };
+    });
     renderDeg({ callApi });
-    expect(await screen.findByRole('option', { name: 'region' }, { timeout: 3000 })).toBeInTheDocument();
-    expect(callApi).toHaveBeenCalledTimes(2);
     const assay = screen.getByRole('combobox', { name: 'Assay' });
-    await waitFor(() => expect(assay).toHaveValue('Spatial'));
+    await waitFor(() => expect(assay).toHaveValue('Spatial'), { timeout: 3000 });
+    expect(objectReads).toBeGreaterThanOrEqual(2);
+    expect(screen.getByRole('option', { name: 'region' })).toBeInTheDocument();
     expect(screen.queryByRole('option', { name: 'RNA' })).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: /Run marker analysis/i }));
     await waitFor(() => expect(window.electronAPI.createDegFindMarkersJob)

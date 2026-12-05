@@ -20,7 +20,7 @@ function enumSpec(values, defaultValue) {
 
 const ENRICHMENT_GSEA_PARAM_SPEC = Object.freeze({
   groupBy: enumSpec(['seurat_clusters', 'ident'], 'seurat_clusters'),
-  assay: enumSpec(['RNA', 'SCT'], 'RNA'),
+  assay: enumSpec(['RNA', 'SCT', 'Spatial'], 'RNA'),
   targetGroup: Object.freeze({
     type: 'safeLabel',
     required: true,
