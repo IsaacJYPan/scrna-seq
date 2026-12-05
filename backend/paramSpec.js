@@ -1,6 +1,12 @@
 'use strict';
 
-const { codedError } = require('./codedError');
+const { codedError: baseCodedError } = require('./codedError');
+
+// These messages name only the method's own parameters and allowed values, so
+// the job can show them instead of a generic failure.
+function codedError(code, message) {
+  return Object.assign(baseCodedError(code, message), { publicSafeHandlerError: true });
+}
 
 // Validates job parameters against a declarative spec of the form
 // { name: { type: 'enum'|'column'|'bool'|'int'|'intOrNull'|'number', default, min, max, values } }.

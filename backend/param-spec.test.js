@@ -19,6 +19,7 @@ function rejects(input, code, message) {
   expect(error).toBeInstanceOf(Error);
   expect(error.code).toBe(code);
   if (message) expect(error.message).toBe(message);
+  return error;
 }
 
 describe('validateParamsAgainstSpec', () => {
@@ -34,6 +35,11 @@ describe('validateParamsAgainstSpec', () => {
   it('accepts values of every supported type', () => {
     const { params } = validateParamsAgainstSpec({ method: 'b', enabled: false, count: 10, limit: null, ratio: 0 }, SPEC, NAMES);
     expect(params).toEqual({ method: 'b', enabled: false, count: 10, limit: null, ratio: 0 });
+  });
+
+  it('marks a rejected setting as safe to show on the failed job', () => {
+    const error = rejects({ method: 'c' }, 'INVALID_PARAMETER', "Parameter 'method' must be one of: a, b.");
+    expect(error.publicSafeHandlerError).toBe(true);
   });
 
   it('rejects non-object input and unknown or prototype keys', () => {

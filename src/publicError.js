@@ -63,6 +63,8 @@ export function publicErrorMessage(value, fallback = DEFAULT_PUBLIC_ERROR) {
     return 'Too many analysis requests were started. Wait a moment and try again.';
   }
 
+  // Method settings the server rejected name the setting and what it accepts.
+  if (/^Parameter '[A-Za-z][A-Za-z0-9_]{0,63}' must be (?:one of: [A-Za-z0-9_., -]{1,160}|a boolean|a finite number|an integer|between -?[0-9.e+]+ and -?[0-9.e+]+|[A-Za-z0-9_, ]{0,120}a metadata column name \(letters, digits, _ \. -\))\.$/.test(message)) return message;
   if (/^no (?:cells|features|samples|biological samples)\b/i.test(message)) return message;
   if (/^(?:select|choose|enter|provide|add|set)\b/i.test(message)) return message;
   if (/^(?:at least|exactly) \d+\b/i.test(message)) return message;

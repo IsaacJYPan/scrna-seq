@@ -9,6 +9,12 @@ describe('publicErrorMessage', () => {
     expect(publicErrorMessage('Invalid email or password. Internal server diagnostic')).toBe(DEFAULT_PUBLIC_ERROR);
     expect(publicErrorMessage('Account ui-review@example.invalid was not found')).not.toContain('ui-review@example.invalid');
   });
+  it('names a method setting the server rejected', () => {
+    expect(publicErrorMessage({ code: 'HANDLER_ERROR', message: "Parameter 'assay' must be one of: RNA, SCT, Spatial." }))
+      .toBe("Parameter 'assay' must be one of: RNA, SCT, Spatial.");
+    expect(publicErrorMessage("Parameter 'x' must be a file at /home/user/data.rds", 'fallback')).toBe('fallback');
+  });
+
   it('tells the person which sign-up field the server rejected', () => {
     for (const message of [
       'Password must not contain your name or email username.',
