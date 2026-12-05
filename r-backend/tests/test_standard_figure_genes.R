@@ -27,3 +27,15 @@ check(length(fallback$features) == 8L && fallback$scientificSummary$geneSource =
 
 none <- tryCatch(standard_study_figure(obj, "figure_dot", "NOPE1,NOPE2"), error = conditionMessage)
 check(identical(none, "None of the requested genes are in this dataset"), "no matching genes is a clear error")
+
+no_tissue <- tryCatch(standard_study_figure(obj, "figure_spatial", NULL), error = conditionMessage)
+check(identical(no_tissue, "This analysis has no tissue images"), "a tissue map of a result without sections is a clear error")
+check(identical(standard_qc_columns(obj), c("nCount_RNA", "nFeature_RNA")), "QC violins use the RNA count columns that exist")
+spatial_meta <- obj
+spatial_meta$nCount_Spatial <- spatial_meta$nCount_RNA
+spatial_meta$nFeature_Spatial <- spatial_meta$nFeature_RNA
+spatial_meta$percent.mt <- 1
+spatial_meta[["Spatial"]] <- spatial_meta[["RNA"]]
+DefaultAssay(spatial_meta) <- "Spatial"
+check(identical(standard_qc_columns(spatial_meta), c("nCount_Spatial", "nFeature_Spatial", "percent.mt")),
+      "QC violins on a spatial result use its Spatial count columns")

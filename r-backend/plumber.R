@@ -1664,7 +1664,7 @@ function(req, res) {
   recipe <- if (is.list(params)) as.character(params$recipe)[1] else "overview"
   max_groups <- if (is.list(params)) suppressWarnings(as.integer(params$maxGroups)[1]) else 24L
   histogram_bins <- if (is.list(params)) suppressWarnings(as.integer(params$histogramBins)[1]) else 24L
-  if (!(recipe %in% c("overview", "feature_by_group", "metadata_distribution", "group_composition", "spatial_neighbourhood", "figure_qc", "figure_pca", "figure_umap", "figure_heatmap", "figure_dot", "figure_feature", "study_composition", "study_expression", "study_qc", "study_de", "study_pathways", "study_communication")) ||
+  if (!(recipe %in% c("overview", "feature_by_group", "metadata_distribution", "group_composition", "spatial_neighbourhood", "figure_qc", "figure_pca", "figure_umap", "figure_heatmap", "figure_dot", "figure_feature", "figure_spatial", "study_composition", "study_expression", "study_qc", "study_de", "study_pathways", "study_communication")) ||
       is.na(max_groups) || max_groups < 2L || max_groups > 32L ||
       is.na(histogram_bins) || histogram_bins < 8L || histogram_bins > 50L) {
     res$status <- 400

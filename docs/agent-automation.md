@@ -1095,7 +1095,7 @@ id, digest and choices with the `runs submit` command to run next.
    to fetch every page.
 3. Marker tables and figures come from those follow-on releases
    (`seurat-markers`, `standard-figures` with recipes such as `figure_umap`,
-   `figure_qc`, `figure_dot`). They run on a clustering a person accepted, in a
+   `figure_qc`, `figure_dot`, and `figure_spatial` for a tissue map of a spatial result). They run on a clustering a person accepted, in a
    study the sponsor opens; `followOns[].openStudies` lists any that exist.
    Then `runs artifact` reads a marker table page (`--group <cluster>`) or saves
    a figure (`--format png --out file.png`); the MCP tool `preview_artifact`

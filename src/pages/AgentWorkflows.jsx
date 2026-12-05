@@ -80,7 +80,7 @@ const FIGURE_SETTING_HINTS = {
 const ENUM_LABELS = {
   recipe: {
     figure_umap: 'UMAP', figure_dot: 'Dot plot', figure_feature: 'Feature plot', figure_heatmap: 'Heatmap',
-    figure_qc: 'QC violins', figure_pca: 'PCA elbow',
+    figure_qc: 'QC violins', figure_pca: 'PCA elbow', figure_spatial: 'Tissue map',
     study_composition: 'Cell-type composition', study_expression: 'Expression by condition', study_qc: 'QC by sample',
     study_de: 'Condition DE figures', study_pathways: 'Pathways', study_communication: 'Cell communication',
   },

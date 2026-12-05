@@ -275,12 +275,13 @@ DEFINITIONS.push(
     jobType: 'explore.summarize.v1',
     handlerFiles: ['backend/jobs/analysisHandlers.js', 'r-backend/plumber.R', 'r-backend/lib/standardFigures.R'],
     readableSource: 'r-backend/lib/standardFigures.R',
-    inputs: [{ name: 'clustering', kind: 'analysis_object', fromReleases: CLUSTERED_SOURCES, requiresStage: 'cluster' }],
+    // figure_spatial draws on the tissue sections of a spatial result.
+    inputs: [{ name: 'clustering', kind: 'analysis_object', fromReleases: [...CLUSTERED_SOURCES, 'spatial-seurat'], requiresStage: 'cluster' }],
     outputs: [{ name: 'result', kind: 'artifact', artifactType: 'exploration_summary' }],
     parameterSchema: {
       recipe: {
         type: 'enum',
-        values: ['figure_qc', 'figure_pca', 'figure_umap', 'figure_heatmap', 'figure_dot', 'figure_feature'],
+        values: ['figure_qc', 'figure_pca', 'figure_umap', 'figure_heatmap', 'figure_dot', 'figure_feature', 'figure_spatial'],
         default: 'figure_umap'
       },
       // Genes for the dot, heatmap and feature figures (up to 12). A study may

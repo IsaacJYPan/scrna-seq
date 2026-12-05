@@ -37,7 +37,7 @@ The complete, generated list of releases is in [workflow-releases.md](workflow-r
 - `pathway-gsea`: ranked GO enrichment for one group, with mapping statistics and warnings. Group, species, gene-set collection and cutoff are design choices a person fixes.
 - `cellchat-single-context`: bounded single-context candidate ligand–receptor inference. It does not establish physical interaction, causality or condition differences. Grouping, species, database and cell limits are design choices.
 - `condition-pseudobulk`: replicate-aware condition DE on a sponsor-registered contrast on the accepted object. The contrast is a design choice, pinned by digest when a plan is created. It requires biological replication and usable cell/sample metadata; the count-only import workflow does not create these labels.
-- `standard-figures`: fixed QC violin, PCA elbow, UMAP, variable-gene heatmap/dot/feature panels; 300 dpi PNG plus SVG/PDF. Feature panels currently use predetermined top variable features, not arbitrary agent-selected genes.
+- `standard-figures`: fixed QC violin, PCA elbow, UMAP, heatmap/dot/feature panels, and a tissue map (`figure_spatial`: clusters, or up to four requested genes, drawn on every section of a spatial result); 300 dpi PNG plus SVG/PDF. Gene panels draw the genes a study or agent requests, or the top variable genes when none are given.
 
 The original six recipes are standard scientific views, not a complete publication layout system. The workbench below adds targeted expression, DE volcano, enrichment and candidate-signaling panels. MA plots, full communication-network layouts, panel assembly and journal-specific typography remain gaps. GWAS is not part of the exposed workflow catalog.
 

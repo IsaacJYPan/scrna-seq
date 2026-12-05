@@ -3,7 +3,7 @@
 const { codedError } = require('./codedError');
 
 const EXPLORATORY_ANALYSIS_RECIPES = Object.freeze([
-  'figure_qc','figure_pca','figure_umap','figure_heatmap','figure_dot','figure_feature',
+  'figure_qc','figure_pca','figure_umap','figure_heatmap','figure_dot','figure_feature','figure_spatial',
   'overview',
   'feature_by_group',
   'metadata_distribution',
