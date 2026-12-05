@@ -174,7 +174,7 @@ describe('ProjectHistory', () => {
     expect(screen.getByText('The R script referenced an object or function that is not available.')).toBeInTheDocument();
     expect(screen.getByText('At least two groups must meet the minimum cell threshold. Lower the threshold or revise the grouping.')).toBeInTheDocument();
     expect(screen.getByText('UMAP overview')).toBeInTheDocument();
-    expect(screen.getByText(/Source analysis → derived analysis/i)).toBeInTheDocument();
+    expect(screen.getByText("PBMC 3k → Normalized PBMC")).toBeInTheDocument();
 
     await waitFor(() => {
       expect(window.electronAPI.listProjectJobs).toHaveBeenCalledWith('proj_1');

@@ -101,6 +101,7 @@ const JOB_LABELS = {
 const ARTIFACT_LABELS = {
   checkpoint: 'Saved version',
   checkpoint_save: 'Saved-version summary',
+  checkpoint_load: 'Restore record',
   deg_markers: 'Marker results',
   deg_summary: 'Marker summary',
   enrichment_results: 'Pathway enrichment results',
@@ -154,4 +155,18 @@ export function displayStatus(status) {
     canceled: 'Canceled',
   };
   return labels[status] || 'Unknown';
+}
+
+const VERSION_JOB_TYPES = new Set(['checkpoint.save.v1', 'checkpoint.load.v1']);
+
+/** Saves and restores that finished or are still going: version bookkeeping, not analysis. Failures stay visible. */
+export function isRoutineVersionJob(job) {
+  return VERSION_JOB_TYPES.has(job?.jobType) && !['failed', 'cancelled'].includes(job?.status);
+}
+
+const VERSION_ARTIFACT_TYPES = new Set(['checkpoint_save', 'checkpoint_load']);
+
+/** Records left by saves and restores, shown with version history rather than results. */
+export function isVersionArtifact(artifact, versionJobIds = new Set()) {
+  return VERSION_ARTIFACT_TYPES.has(artifact?.artifactType) || versionJobIds.has(artifact?.jobId);
 }

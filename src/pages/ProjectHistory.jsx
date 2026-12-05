@@ -9,7 +9,7 @@ import PageHeader from '../components/PageHeader';
 import RefreshButton from '../components/RefreshButton';
 
 import {
-  formatApiError, isProjectAccessError, loadableCheckpointCandidates, emptyHistoryState, displayStatus,
+  formatApiError, isProjectAccessError, loadableCheckpointCandidates, emptyHistoryState, displayStatus, isRoutineVersionJob, isVersionArtifact,
 } from './projectHistory/historyDisplay';
 import { Section, EmptyState, JobList, ArtifactList, ProvenanceList, LineageSummary, FigureList } from './projectHistory/HistoryLists';
 
@@ -74,6 +74,8 @@ export default function ProjectHistory({
     ))
     : [];
   const selectedJobIds = new Set(selectedJobs.map((job) => job.id));
+  const analysisRuns = selectedJobs.filter((job) => !isRoutineVersionJob(job));
+  const versionJobs = selectedJobs.filter(isRoutineVersionJob);
   const selectedArtifacts = selectedObjectId
     ? historyState.artifacts.filter((artifact) => (
       artifact.analysisObjectId === selectedObjectId
@@ -81,6 +83,9 @@ export default function ProjectHistory({
       || selectedJobIds.has(artifact.jobId)
     ))
     : [];
+  const versionJobIds = new Set(versionJobs.map((job) => job.id));
+  const resultArtifacts = selectedArtifacts.filter((artifact) => !isVersionArtifact(artifact, versionJobIds));
+  const versionArtifacts = selectedArtifacts.filter((artifact) => isVersionArtifact(artifact, versionJobIds));
   const otherJobs = historyState.jobs.filter((job) => !selectedJobIds.has(job.id));
   const selectedArtifactIds = new Set(selectedArtifacts.map((artifact) => artifact.id));
   const otherArtifacts = historyState.artifacts.filter((artifact) => !selectedArtifactIds.has(artifact.id));
@@ -436,17 +441,48 @@ export default function ProjectHistory({
 
             <Section title="Runs for this dataset">
               <JobList
-                jobs={selectedJobs}
+                jobs={analysisRuns}
                 analysisObjects={currentWs?.objects || []}
                 userId={userId}
                 onRetry={launchJobRetry}
                 retryState={retryState?.projectId === activeProjectId ? retryState : null}
               />
+              {(versionJobs.length > 0 || versionArtifacts.length > 0) && (
+                <details className="mt-3">
+                  <summary className="cursor-pointer text-sm text-textMuted">
+                    Version history ({versionJobs.length} {versionJobs.length === 1 ? 'save or restore' : 'saves and restores'}, {versionArtifacts.length} {versionArtifacts.length === 1 ? 'record' : 'records'})
+                  </summary>
+                  <div className="mt-3">
+                    {versionJobs.length > 0 && <JobList
+                      jobs={versionJobs}
+                      analysisObjects={currentWs?.objects || []}
+                      userId={userId}
+                      onRetry={launchJobRetry}
+                      retryState={retryState?.projectId === activeProjectId ? retryState : null}
+                    />}
+                    {versionArtifacts.length > 0 && (
+                      <div className="mt-3">
+                        <ArtifactList
+                          artifacts={versionArtifacts}
+                          jobs={historyState.jobs}
+                          analysisObjects={currentWs?.objects || []}
+                          canFork={canFork}
+                          forkBusy={forkBusy}
+                          forkState={activeForkState}
+                          onFork={launchCheckpointFork}
+                          onOpenFork={openFork}
+                          onDownload={(artifact) => window.electronAPI.downloadProjectArtifact(activeProjectId, artifact.id)}
+                        />
+                      </div>
+                    )}
+                  </div>
+                </details>
+              )}
             </Section>
 
             <Section title="Saved results for this dataset">
               <ArtifactList
-                artifacts={selectedArtifacts}
+                artifacts={resultArtifacts}
                 jobs={historyState.jobs}
                 analysisObjects={currentWs?.objects || []}
                 canFork={canFork}

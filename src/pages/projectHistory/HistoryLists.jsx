@@ -303,13 +303,15 @@ export function LineageSummary({ lineage, selectedObjectId }) {
 
   const nodes = Array.isArray(lineage.nodes) ? lineage.nodes : [];
   const edges = Array.isArray(lineage.edges) ? lineage.edges : [];
+  const labels = new Map(nodes.map(node => [node.id, node.label || 'Dataset']));
+  const nodeLabel = id => labels.get(id) || 'Dataset';
 
   return (
     <div className="grid grid-cols-1 gap-4 xl:grid-cols-2">
       <div className="panel">
         <div className="mb-3 flex items-center justify-between gap-3">
           <h4 className="text-sm font-bold text-text">Datasets</h4>
-          <StatusBadge tone={lineage.truncated ? 'amber' : 'green'}>{lineage.truncated ? 'truncated' : 'bounded'}</StatusBadge>
+          {lineage.truncated && <StatusBadge tone="amber">Showing the most recent</StatusBadge>}
         </div>
         {nodes.length === 0 ? (
           <p className="text-sm text-textMuted">No lineage nodes returned.</p>
@@ -325,15 +327,14 @@ export function LineageSummary({ lineage, selectedObjectId }) {
         )}
       </div>
       <div className="panel">
-        <h4 className="mb-3 text-sm font-bold text-text">Edges</h4>
+        <h4 className="mb-3 text-sm font-bold text-text">Made from</h4>
         {edges.length === 0 ? (
           <p className="text-sm text-textMuted">No recorded relationships for this analysis.</p>
         ) : (
           <div className="space-y-2">
             {edges.map(edge => (
               <div key={edge.id} className="rounded border border-border/60 bg-black/10 p-3 text-xs">
-                <div className="font-bold text-text">Source analysis → derived analysis</div>
-                <div className="mt-1 text-textMuted">Recorded lineage relationship</div>
+                <div className="font-bold text-text">{nodeLabel(edge.parentAnalysisObjectId)} → {nodeLabel(edge.childAnalysisObjectId)}</div>
                 {edge.createdAt && <div className="mt-1 text-textMuted">Recorded: {formatDate(edge.createdAt)}</div>}
               </div>
             ))}

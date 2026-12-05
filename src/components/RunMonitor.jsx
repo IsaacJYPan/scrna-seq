@@ -17,6 +17,8 @@ const operationLabels = {
   'condition.pseudobulk_de.v1': 'Condition comparison', 'explore.summarize.v1': 'Exploratory analysis',
   'expert.r.v1': 'R analysis',
 };
+const versionOperations = new Set(['checkpoint.save.v1', 'checkpoint.load.v1']);
+const isRoutineVersionItem = item => versionOperations.has(item.operation) && !['failed', 'canceled'].includes(item.status);
 const label = item => operationLabels[item.operation] || item.operation || 'Analysis run';
 const date = value => value && Number.isFinite(Date.parse(value)) ? new Date(value).toLocaleString() : 'Not reported';
 const number = value => typeof value === 'number' && Number.isFinite(value) && value >= 0;
@@ -86,7 +88,10 @@ export default function RunMonitor({ projectId, userId }) {
   const [expired, setExpired] = useState(false);
   const listRequest = useRef(null); const detailRequest = useRef(null);
   const scopeMatches = dataScope === scope;
-  const visibleItems = scopeMatches ? items : [];
+  const [showVersionItems, setShowVersionItems] = useState(false);
+  const scopedItems = scopeMatches ? items : [];
+  const hiddenVersionCount = scopedItems.filter(isRoutineVersionItem).length;
+  const visibleItems = showVersionItems ? scopedItems : scopedItems.filter(item => !isRoutineVersionItem(item));
   const visibleDetail = scopeMatches ? detail : null;
   const observedId = visibleDetail?.id;
   const observedStatus = visibleDetail?.status;
@@ -227,7 +232,8 @@ export default function RunMonitor({ projectId, userId }) {
         </button></li>)}
         </ul>
         {loading && <p role="status" className="text-sm">Loading run observations…</p>}
-        {!loading && !visibleItems.length && <p className="text-sm text-textMuted">You have no server jobs or R commands in this project.</p>}
+        {!loading && !visibleItems.length && <p className="text-sm text-textMuted">{hiddenVersionCount ? 'No analysis runs in this project yet.' : 'You have no server jobs or R commands in this project.'}</p>}
+        {hiddenVersionCount > 0 && <button type="button" className="text-xs text-textMuted underline" onClick={() => setShowVersionItems(value => !value)}>{showVersionItems ? 'Hide saves and restores' : `Show saves and restores (${hiddenVersionCount})`}</button>}
         {scopeMatches && cursor && <button type="button" className="btn btn-secondary text-xs" disabled={connection.blocked || loading} onClick={() => readList(cursor)}>More monitored runs</button>}
       </div>
       <section aria-label="Selected run monitoring" className="min-w-0 space-y-3">
