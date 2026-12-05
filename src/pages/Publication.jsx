@@ -600,7 +600,7 @@ export default function Publication({
             <p className="text-textMuted text-sm max-w-xs">
               {figures.length > 0
                 ? 'Clear the search or choose another type or collection.'
-                : 'Click "Save Figure" in any plot (UMAP, Feature plot, Dot plot, Heatmap, or Violin) to add figures here.'}
+                : 'Click "Save figure" on any plot (UMAP, Feature plot, Dot plot, Heatmap, or Violin) to add figures here.'}
             </p>
           </div>
         ) : (

@@ -45,7 +45,7 @@ async function assertRestoredAnalysisResults({ page, objectId, artifactDirectory
 
     await navigate(page, 'PCA');
     await page.getByText(/Showing the saved PCA result/).waitFor();
-    await page.getByRole('button', { name: 'PC1 vs PC2', exact: true }).click();
+    await page.getByRole('button', { name: 'Cells on components 1 and 2', exact: true }).click();
     const pcaPlot = await plottedCoordinates(page);
     assert(JSON.stringify(pcaPlot) === JSON.stringify(pca.result.trace_data.map(trace => ({ x: trace.x, y: trace.y }))),
       'The PCA viewer changed the existing coordinates.');

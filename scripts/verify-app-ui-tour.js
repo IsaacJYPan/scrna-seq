@@ -197,7 +197,7 @@ async function prepareView(page, destination) {
     await page.getByRole('button', { name: 'Plot', exact: true }).click();
   } else if (destination === 'validation') await page.getByRole('button', { name: 'Run Validation', exact: true }).click();
   else if (destination === 'qc') await page.getByRole('button', { name: 'Detected genes', exact: true }).click();
-  else if (destination === 'pca') await page.getByRole('button', { name: 'PC1 vs PC2', exact: true }).click();
+  else if (destination === 'pca') await page.getByRole('button', { name: 'Cells on components 1 and 2', exact: true }).click();
   else if (destination === 'inspect') { await page.getByRole('button', { name: 'Metadata', exact: true }).click(); await page.getByPlaceholder('Filter columns…').fill('count'); }
   else if (destination === 'cluster') await page.getByLabel('PC Dimensions', { exact: true }).fill('12');
   else if (destination === 'expert-r') {
@@ -209,14 +209,11 @@ async function prepareView(page, destination) {
   else if (destination === 'enrichment' && phase === 'after') {
     await page.getByRole('combobox', { name: /Target cluster or group/i }).selectOption('0');
     await page.getByRole('combobox', { name: /Species \(required\)/i }).selectOption('human');
-    await page.getByRole('button', { name: 'Start Pathway Enrichment', exact: true }).click();
+    await page.getByRole('button', { name: 'Run pathway enrichment', exact: true }).click();
   }
   else if (destination === 'cellchat' && phase === 'after') {
-    await page.getByRole('combobox', { name: /Group labels \(required\)/i }).selectOption('seurat_clusters');
-    await page.getByRole('combobox', { name: /Species \(required\)/i }).selectOption('human');
-    await page.getByRole('combobox', { name: /Database category \(required\)/i }).selectOption('all');
-    await page.getByRole('combobox', { name: /Analysis intent \(required\)/i }).selectOption('single_context');
-    await page.getByRole('button', { name: 'Start CellChat Inference', exact: true }).click();
+    await page.getByRole('combobox', { name: /Species/i }).selectOption('human');
+    await page.getByRole('button', { name: 'Run cell communication', exact: true }).click();
   }
   else if (destination === 'team') {
     const email = page.getByPlaceholder('researcher@lab.edu'); if (await email.count()) await email.fill('draft@review.invalid');
@@ -376,7 +373,7 @@ async function interactionTour(browser,theme,width) {
         // Reuse the measured plot's exported pixels in the simulated figure-preview response.
         await page.route('**/export-preview*', route => route.fulfill({json:{result:{base64:'data:image/png;base64,'+fs.readFileSync(filePath).toString('base64')}}}));
         await scrollBody(page,false);
-        const save=page.getByRole('button',{name:'Save Figure',exact:true}); await save.click();
+        const save=page.getByRole('button',{name:'Save figure',exact:true}); await save.click();
         const dialog=page.getByRole('dialog',{name:'Save to Figure Gallery',exact:true}); await dialog.waitFor();
         const preview=dialog.getByRole('img',{name:'Plot preview',exact:true}); await preview.waitFor();
         check(name+': figure preview shows the measured plot',await preview.evaluate(el=>el.complete&&el.naturalWidth>100));
@@ -539,12 +536,12 @@ async function walkthrough(browser) {
       }else if(destination==='qc'){
         for(const name of ['Mitochondrial %','RNA counts','Feature Scatter','Distribution Summary'])await subview(label+' · '+name,name);
       }else if(destination==='pca'){
-        for(const name of ['Elbow Plot','Gene Loadings'])await subview(label+' · '+name,name);
+        for(const name of ['Variation per component','Top genes'])await subview(label+' · '+name,name);
       }else if(destination==='umap'){
         await chapter(label+' · Cell hover');const point=page.locator('.js-plotly-plot:visible .scatterlayer .point').first();
         await point.scrollIntoViewIfNeeded();const pointBox=await point.boundingBox();assert.ok(pointBox);
         await page.mouse.move(pointBox.x+pointBox.width/2,pointBox.y+pointBox.height/2,{steps:24});await pause(1800);await read(1200);
-        await scrollBody(page,false);await humanClick(page.getByRole('button',{name:'Save Figure',exact:true}));
+        await scrollBody(page,false);await humanClick(page.getByRole('button',{name:'Save figure',exact:true}));
         await chapter(label+' · Figure editor');const dialog=page.getByRole('dialog',{name:'Save to Figure Gallery',exact:true});
         await dialog.getByRole('img',{name:'Plot preview',exact:true}).waitFor();await read(3500);await scrollThrough(dialog);await page.keyboard.press('Escape');
       }else if(destination==='geneviewer'){

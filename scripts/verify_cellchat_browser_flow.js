@@ -142,7 +142,7 @@ async function main() {
       modality: 'scrna',
       tabs: [
         { id: 'workspace', label: 'Workspace', moduleKey: 'workspace', optional: false, parameterSchema: [], resultArtifactTypes: [], resultViews: [] },
-        { id: 'cellchat', label: 'CellChat', moduleKey: 'cellChat', optional: false, parameterSchema: [], resultArtifactTypes: [], resultViews: [] },
+        { id: 'cellchat', label: 'Cell communication', moduleKey: 'cellChat', optional: false, parameterSchema: [], resultArtifactTypes: [], resultViews: [] },
       ],
     };
     const pipelineDefinition = {
@@ -302,23 +302,22 @@ async function main() {
 
     await page.goto(origin, { waitUntil: 'networkidle' });
     await page.getByRole('button', { name: 'Log out', exact: true }).waitFor({ state: 'visible', timeout: 15000 });
-    const cellChatTab = page.locator('aside button:has-text("CellChat")').first();
+    const cellChatTab = page.locator('aside button:has-text("Cell communication")').first();
     await revealSidebarItem(page, cellChatTab, 15000);
     await cellChatTab.click();
-    await page.getByRole('heading', { name: /CellChat communication candidates/i }).waitFor({ state: 'visible' });
+    await page.getByRole('heading', { name: /^Cell communication$/i }).waitFor({ state: 'visible' });
 
-    const start = page.getByRole('button', { name: 'Start CellChat Inference', exact: true });
-    assert.equal(await start.isDisabled(), true, 'CellChat starts disabled until every scientific choice is explicit.');
+    const start = page.getByRole('button', { name: 'Run cell communication', exact: true });
+    assert.equal(await start.isDisabled(), true, 'Cell communication starts disabled until a species is chosen.');
     // Other hidden tabs may render similarly named template controls. Scope to
     // visible required fields from the active CellChat panel.
-    await page.locator('label').filter({ hasText: 'Group labels (required)' }).locator('select:visible').selectOption('seurat_clusters');
-    await page.locator('label').filter({ hasText: 'Species (required)' }).locator('select:visible').selectOption('human');
-    await page.locator('label').filter({ hasText: 'Database category (required)' }).locator('select:visible').selectOption('secreted_signaling');
-    await page.locator('label').filter({ hasText: 'Analysis intent (required)' }).locator('select:visible').selectOption('single_context');
-    assert.equal(await start.isDisabled(), false, 'CellChat enables only after its fixed scope is confirmed.');
+    await page.locator('label').filter({ hasText: 'Compare groups of' }).locator('select:visible').selectOption('seurat_clusters');
+    await page.locator('label').filter({ hasText: 'Species' }).locator('select:visible').selectOption('human');
+    await page.locator('label').filter({ hasText: 'Kinds of signals' }).locator('select:visible').selectOption('secreted_signaling');
+    assert.equal(await start.isDisabled(), false, 'Cell communication enables once the species is chosen.');
     await start.click();
 
-    await page.getByRole('heading', { name: 'Recorded run settings', exact: true })
+    await page.getByRole('heading', { name: 'Strongest signals', exact: true })
       .waitFor({ state: 'visible', timeout: 15000 });
     assert.equal(launchBodies.length, 1, 'CellChat created exactly one durable job.');
     const { requestId: launchRequestId, ...launchBody } = launchBodies[0];
@@ -346,7 +345,7 @@ async function main() {
         objectId: object.id,
       },
     ], 'CellChat preflight and the owner-local group key stay scoped to the selected analysis object.');
-    await page.getByText(/does not prove that cells communicated, physically contacted, or caused a response/i).waitFor({ state: 'visible' });
+    await page.getByText(/do not show that the cells actually signalled to each other/i).waitFor({ state: 'visible' });
     const text = await page.locator('body').innerText();
     assert.doesNotMatch(text, /art_cellchat_(?:summary|results)_browser|job_cellchat_browser/i);
     assert.doesNotMatch(text, /storage[_-]?(?:key|uri)|projects\/|user-\d+:obj-/i);

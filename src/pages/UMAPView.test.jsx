@@ -62,7 +62,7 @@ describe('UMAPView', () => {
 
   it('shows the cluster identity without coordinates or Plotly trace boxes', async () => {
     render(<UMAPView {...baseProps()} />);
-    await screen.findByRole('button', { name: /Re-compute UMAP/i });
+    await screen.findByRole('button', { name: /Run again/i });
 
     const [trace] = plotRenderSpy.mock.calls.at(-1)[0];
     expect(trace.hovertemplate).toBe('<b>%{text}</b><extra></extra>');
@@ -84,8 +84,8 @@ describe('UMAPView', () => {
     await waitFor(() => expect(callApi).toHaveBeenCalledTimes(1));
     callApi.mockClear();
 
-    fireEvent.change(screen.getByLabelText(/Number of Neighbors/i), { target: { value: '42' } });
-    fireEvent.change(screen.getByLabelText(/Minimum Distance/i), { target: { value: '0.5' } });
+    fireEvent.change(screen.getByLabelText(/Neighbours per cell/i), { target: { value: '42' } });
+    fireEvent.change(screen.getByLabelText(/Minimum distance/i), { target: { value: '0.5' } });
     fireEvent.click(screen.getByRole('button', { name: /Run 2D UMAP/i }));
 
     await waitFor(() => {
@@ -97,18 +97,18 @@ describe('UMAPView', () => {
     });
     expect(callApi.mock.calls[0][0]).toContain('min_dist=0.5');
 
-    expect(await screen.findByRole('button', { name: /Re-compute UMAP/i })).toBeInTheDocument();
+    expect(await screen.findByRole('button', { name: /Run again/i })).toBeInTheDocument();
     expect(screen.getByText('Cluster 0')).toBeInTheDocument();
   });
 
   it('preserves an in-progress decimal minimum distance while it is edited', async () => {
     const callApi = vi.fn(async () => resultPayload());
     render(<UMAPView {...baseProps({ callApi })} />);
-    await screen.findByRole('button', { name: /Re-compute UMAP/i });
+    await screen.findByRole('button', { name: /Run again/i });
     callApi.mockClear();
 
-    const minDist = screen.getByLabelText(/Minimum Distance/i);
-    const run = screen.getByRole('button', { name: /Re-compute UMAP/i });
+    const minDist = screen.getByLabelText(/Minimum distance/i);
+    const run = screen.getByRole('button', { name: /Run again/i });
     fireEvent.change(minDist, { target: { value: '' } });
     expect(minDist.value).toBe('');
     expect(minDist).toHaveAttribute('aria-invalid', 'true');
@@ -133,9 +133,9 @@ describe('UMAPView', () => {
     render(<UMAPView {...baseProps({ callApi })} />);
     await waitFor(() => expect(callApi).toHaveBeenCalledTimes(1));
     callApi.mockClear();
-    fireEvent.change(screen.getByLabelText(/Input Dimensions/), { target: { value: String(dims) } });
-    fireEvent.change(screen.getByLabelText(/Number of Neighbors/), { target: { value: '2' } });
-    fireEvent.change(screen.getByLabelText(/Minimum Distance/), { target: { value: '0' } });
+    fireEvent.change(screen.getByLabelText(/PCA components used/), { target: { value: String(dims) } });
+    fireEvent.change(screen.getByLabelText(/Neighbours per cell/), { target: { value: '2' } });
+    fireEvent.change(screen.getByLabelText(/Minimum distance/), { target: { value: '0' } });
     const run = screen.getByRole('button', { name: /Run 2D UMAP/i });
     expect(run).toBeEnabled();
     fireEvent.click(run);
@@ -151,10 +151,10 @@ describe('UMAPView', () => {
     const callApi = vi.fn(async () => ({ result: { ...resultPayload().result, exists: true,
       restored: true, n_components: 2, settings: { dims: 2, n_neighbors: 2, min_dist: 0, seed: 42 } } }));
     render(<UMAPView {...baseProps({ callApi })} />);
-    await screen.findByText(/Showing the saved UMAP result/);
-    expect(screen.getByLabelText(/Minimum Distance/)).toHaveValue(0);
-    expect(screen.getByLabelText(/Minimum Distance/)).toHaveAttribute('aria-invalid', 'false');
-    expect(screen.getByRole('button', { name: /Re-compute UMAP/i })).toBeEnabled();
+    await screen.findByText(/Showing the saved UMAP/);
+    expect(screen.getByLabelText(/Minimum distance/)).toHaveValue(0);
+    expect(screen.getByLabelText(/Minimum distance/)).toHaveAttribute('aria-invalid', 'false');
+    expect(screen.getByRole('button', { name: /Run again/i })).toBeEnabled();
     expect(screen.queryByText(/Showing a previous calculation/)).not.toBeInTheDocument();
     expect(callApi).toHaveBeenCalledTimes(1);
   });
@@ -163,7 +163,7 @@ describe('UMAPView', () => {
     const callApi = vi.fn(async () => ({}));
     render(<UMAPView {...baseProps({ callApi })} />);
     await waitFor(() => expect(callApi).toHaveBeenCalled());
-    expect(screen.queryByRole('button', { name: /Save Figure/i })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /Save figure/i })).not.toBeInTheDocument();
     expect(screen.queryByTestId('plot-stub')).not.toBeInTheDocument();
   });
 
@@ -185,7 +185,7 @@ describe('UMAPView', () => {
       const explicitCalls = callApi.mock.calls.filter(([endpoint]) => !endpoint.startsWith('/reduction-results'));
       expect(explicitCalls).toHaveLength(2);
     }, { timeout: 2_000 });
-    expect(await screen.findByRole('button', { name: /Re-compute UMAP/i })).toBeInTheDocument();
+    expect(await screen.findByRole('button', { name: /Run again/i })).toBeInTheDocument();
   });
 
   it('does not invent provenance parents when an attached session has no local history', async () => {
@@ -200,7 +200,7 @@ describe('UMAPView', () => {
 
     await waitFor(() => expect(callApi).toHaveBeenCalledTimes(1));
     expect(callApi.mock.calls[0][2].parentIds).toEqual([]);
-    expect(await screen.findByRole('button', { name: /Re-compute UMAP/i })).toBeInTheDocument();
+    expect(await screen.findByRole('button', { name: /Run again/i })).toBeInTheDocument();
   });
 
   it('keeps a renderer without WebGL in the usable 2D mode', async () => {
@@ -261,33 +261,33 @@ describe('UMAPView', () => {
     expect(screen.getByRole('note')).toHaveTextContent('measured gene expression');
     expect(screen.getByRole('note')).not.toHaveTextContent('simulated');
     await waitFor(() => expect(callApi).toHaveBeenCalled());
-    fireEvent.click(await screen.findByRole('button', { name: /Re-compute UMAP/i }));
+    fireEvent.click(await screen.findByRole('button', { name: /Run again/i }));
     await waitFor(() => expect(callApi.mock.calls.some(([path]) => path.includes('dims=10') && path.includes('seed=42'))).toBe(true));
   });
 
   it('discloses simulated input and distinguishes edited settings from the plotted calculation', async () => {
     render(<UMAPView {...baseProps({ deploymentPolicy: { demoMode: true } })} />);
     expect(screen.getByRole('note')).toHaveTextContent('800 simulated cells');
-    await screen.findByRole('button', { name: /Re-compute UMAP/i });
-    fireEvent.change(screen.getByLabelText(/Number of Neighbors/i), { target: { value: '42' } });
+    await screen.findByRole('button', { name: /Run again/i });
+    fireEvent.change(screen.getByLabelText(/Neighbours per cell/i), { target: { value: '42' } });
     expect(screen.getByRole('status')).toHaveTextContent('Showing a previous calculation');
-    expect(screen.queryByRole('button', { name: /Save Figure/i })).not.toBeInTheDocument();
-    fireEvent.click(screen.getByRole('button', { name: /Re-compute UMAP/i }));
+    expect(screen.queryByRole('button', { name: /Save figure/i })).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: /Run again/i }));
     await waitFor(() => expect(screen.queryByText(/Showing a previous calculation/)).not.toBeInTheDocument());
   });
   it('reads an existing reduction in a new browser session without a computation or invented provenance', async () => {
     const callApi = vi.fn(async () => ({ result: { ...resultPayload().result, exists: true,
       restored: true, n_components: 2, settings: { dims: 10, n_neighbors: 20, min_dist: 0.25, seed: 42 } } }));
     render(<UMAPView {...baseProps({ callApi })} />);
-    await screen.findByText(/Showing the saved UMAP result/);
-    expect(screen.getByText('Original computation settings').closest('details')).not.toHaveAttribute('open');
-    fireEvent.click(screen.getByText('Original computation settings'));
-    expect(screen.getByText('Original computation settings').parentElement).toHaveTextContent('Input PCs: 10. Neighbors: 20. Minimum distance: 0.25. Seed: 42.');
+    await screen.findByText(/Showing the saved UMAP/);
+    expect(screen.getByText('Settings used').closest('details')).not.toHaveAttribute('open');
+    fireEvent.click(screen.getByText('Settings used'));
+    expect(screen.getByText('Settings used').parentElement).toHaveTextContent('PCA components: 10. Neighbours: 20. Minimum distance: 0.25. Random seed: 42.');
     expect(callApi).toHaveBeenCalledTimes(1);
     expect(callApi).toHaveBeenCalledWith('/reduction-results?reduction=umap', expect.any(Object), { useCache: false });
-    expect(screen.getByLabelText(/Input Dimensions/)).toHaveValue(10);
-    expect(screen.getByLabelText(/Number of Neighbors/)).toHaveValue(20);
-    expect(screen.getByLabelText(/Minimum Distance/)).toHaveValue(0.25);
+    expect(screen.getByLabelText(/PCA components used/)).toHaveValue(10);
+    expect(screen.getByLabelText(/Neighbours per cell/)).toHaveValue(20);
+    expect(screen.getByLabelText(/Minimum distance/)).toHaveValue(0.25);
     expect(screen.queryByRole('button', { name: /View recorded analysis/ })).not.toBeInTheDocument();
     expect(plotRenderSpy.mock.calls.flatMap(([data]) => data).some(trace => trace.x?.includes(1))).toBe(true);
     expect(screen.queryByText(/Showing a previous calculation/)).not.toBeInTheDocument();
@@ -342,8 +342,8 @@ describe('UMAPView', () => {
     const callApi = vi.fn(async () => ({ result: { ...resultPayload().result, exists: true,
       restored: true, n_components: 2, settings: {} } }));
     render(<UMAPView {...baseProps({ callApi, pipelineState: { pca: false, umap: true } })} />);
-    await screen.findByText(/Showing the saved UMAP result/);
-    expect(screen.getByRole('button', { name: /Re-compute UMAP/ })).toBeDisabled();
+    await screen.findByText(/Showing the saved UMAP/);
+    expect(screen.getByRole('button', { name: /Run again/ })).toBeDisabled();
     // Only read-only reads of the saved 2D and 3D embeddings; nothing is recomputed.
     expect(callApi.mock.calls.map(([path]) => path.split('&')[0]).sort())
       .toEqual(['/reduction-results?reduction=umap', '/reduction-results?reduction=umap3d']);

@@ -60,7 +60,7 @@ it('keeps the feature plot unchanged while typing or opening export, but redraws
   }));
 
   fireEvent.change(input, { target: { value: 'MS' } });
-  fireEvent.click(screen.getByRole('button', { name: 'Save Figure' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Save figure' }));
   await settlePlot();
   expect(plotlyReact).toHaveBeenCalledTimes(initialDraws);
 
@@ -116,7 +116,7 @@ it('keeps every dot value unchanged while editing pending genes or opening expor
 
   fireEvent.change(input, { target: { value: 'LYZ' } });
   fireEvent.click(screen.getByRole('button', { name: 'Add', exact: true }));
-  fireEvent.click(screen.getByRole('button', { name: 'Save Figure' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Save figure' }));
   await settlePlot();
   expect(plotlyReact).toHaveBeenCalledTimes(initialDraws);
 
@@ -149,7 +149,7 @@ it('does not redraw a heatmap when opening export, while theme and refresh still
     z: scaleRows(firstResult.z), customdata: firstResult.z, zmid: 0,
     hovertemplate: '<b>%{y}</b><br>Cluster: %{x}<br>Average expression: %{customdata:.2f}<br>Scaled: %{z:.2f}<extra></extra>',
   }));
-  fireEvent.click(screen.getByRole('button', { name: 'Save Figure' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Save figure' }));
   await settlePlot();
   expect(plotlyReact).toHaveBeenCalledTimes(initialDraws);
 

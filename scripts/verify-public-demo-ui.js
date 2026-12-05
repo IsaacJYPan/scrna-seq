@@ -182,12 +182,12 @@ async function runPublicDemoAcceptance({ origin, artifactDirectory, allowLoopbac
       .waitFor({ state: 'detached', timeout: 30_000 });
 
     await openSidebarPage(page, 'UMAP');
-    await page.getByRole('heading', { name: 'UMAP Embedding', exact: true })
+    await page.getByRole('heading', { name: 'UMAP', exact: true })
       .waitFor({ state: 'visible', timeout: 30_000 });
     try {
       await waitForVisibleUmap(page, 5_000);
     } catch {
-      const runUmap = page.getByRole('button', { name: /Run 2D UMAP|Re-compute UMAP/ }).first();
+      const runUmap = page.getByRole('button', { name: /Run 2D UMAP|Run again/ }).first();
       await runUmap.waitFor({ state: 'visible', timeout: 30_000 });
       await runUmap.click();
       await waitForVisibleUmap(page, 180_000);

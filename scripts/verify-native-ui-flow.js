@@ -354,8 +354,8 @@ async function runSpatialSeuratPipeline(page, lane, spatialInputPath, runDirecto
 
 async function saveCurrentAnalysis(page, lane, sourceObjectId) {
   await openSidebarPage(page, 'UMAP');
-  await page.getByRole('heading', { name: 'UMAP Embedding', exact: true }).waitFor({ timeout: 30_000 });
-  const recompute = page.getByRole('button', { name: 'Re-compute UMAP', exact: true });
+  await page.getByRole('heading', { name: 'UMAP', exact: true }).waitFor({ timeout: 30_000 });
+  const recompute = page.getByRole('button', { name: 'Run again', exact: true });
   await recompute.waitFor({ state: 'visible', timeout: 60_000 });
   await recompute.click();
   const save = page.getByRole('button', { name: 'Save current analysis', exact: true });
@@ -445,7 +445,7 @@ async function attachCheckpoint(page, lane, runDirectory, label) {
     // projected the private attachment into App state. Reloading causes the
     // authoritative pipeline-state probe to rebuild that projection.
     await page.reload({ waitUntil: 'domcontentloaded', timeout: 60_000 });
-    await openSidebarPage(page, 'Markers / DEG');
+    await openSidebarPage(page, 'Marker genes');
     await page.getByRole('heading', { name: 'Markers / Differential Expression', exact: true })
       .waitFor({ timeout: 30_000 });
     await page.getByText('cluster groups ready', { exact: true }).waitFor({ state: 'visible', timeout: 60_000 });
@@ -469,7 +469,7 @@ async function attachCheckpoint(page, lane, runDirectory, label) {
 
 async function showUmap(page) {
   await openSidebarPage(page, 'UMAP');
-  await page.getByRole('heading', { name: 'UMAP Embedding', exact: true }).waitFor({ timeout: 30_000 });
+  await page.getByRole('heading', { name: 'UMAP', exact: true }).waitFor({ timeout: 30_000 });
   const hasVisiblePlotData = () => page.evaluate(() => (
     [...document.querySelectorAll('.js-plotly-plot')].some(element => {
       const rectangle = element.getBoundingClientRect();
@@ -482,7 +482,7 @@ async function showUmap(page) {
   try {
     await waitFor(hasVisiblePlotData, 5_000, 'No hydrated UMAP plot data was available.');
   } catch {
-    const run = page.getByRole('button', { name: /Run 2D UMAP|Re-compute UMAP/ }).first();
+    const run = page.getByRole('button', { name: /Run 2D UMAP|Run again/ }).first();
     for (let attempt = 0; attempt < 3; attempt += 1) {
       await run.click();
       try {
@@ -521,16 +521,15 @@ async function runOverview(page, lane) {
 }
 
 async function runCellChat(page, lane, runDirectory) {
-  await openSidebarPage(page, 'CellChat');
-  await page.getByRole('heading', { name: 'CellChat communication candidates', exact: true })
+  await openSidebarPage(page, 'Cell communication');
+  await page.getByRole('heading', { name: 'Cell communication', exact: true })
     .waitFor({ state: 'visible', timeout: 30_000 });
 
-  const launch = page.getByRole('button', { name: 'Start CellChat Inference', exact: true });
+  const launch = page.getByRole('button', { name: 'Run cell communication', exact: true });
   assert(await launch.isDisabled(), 'CellChat launch was enabled before the required scientific choices were explicit.');
-  await page.getByRole('combobox', { name: /Group labels \(required\)/i }).selectOption('seurat_clusters');
-  await page.getByRole('combobox', { name: /Species \(required\)/i }).selectOption('human');
-  await page.getByRole('combobox', { name: /Database category \(required\)/i }).selectOption('secreted_signaling');
-  await page.getByRole('combobox', { name: /Analysis intent \(required\)/i }).selectOption('single_context');
+  await page.getByRole('combobox', { name: /Compare groups of/i }).selectOption('seurat_clusters');
+  await page.getByRole('combobox', { name: /Species/i }).selectOption('human');
+  await page.getByRole('combobox', { name: /Kinds of signals/i }).selectOption('secreted_signaling');
   await waitFor(() => launch.isEnabled(), 30_000,
     'CellChat launch did not enable after every required scientific choice was confirmed.');
   await launch.click();
@@ -580,7 +579,7 @@ async function runCellChat(page, lane, runDirectory) {
 }
 
 async function prepareDegLaunch(page, lane, runDirectory) {
-  await openSidebarPage(page, 'Markers / DEG');
+  await openSidebarPage(page, 'Marker genes');
   await page.getByRole('heading', { name: 'Markers / Differential Expression', exact: true })
     .waitFor({ timeout: 30_000 });
   const launch = page.getByRole('button', { name: 'Run marker analysis', exact: true });

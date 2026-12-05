@@ -206,11 +206,11 @@ async function workbench(browser, theme, width) {
       }
       if (destination === 'pca') {
         await hoverPlot(page, name + '-elbow', /Standard deviation:/);
-        await page.getByRole('button', { name: 'PC1 vs PC2', exact: true }).click();
+        await page.getByRole('button', { name: 'Cells on components 1 and 2', exact: true }).click();
         await pause(250); await hoverPlot(page, name + '-embedding', /^Cluster \d+$/);
       }
       if (destination === 'umap') {
-        const distance = page.getByLabel('Minimum Distance', { exact: true });
+        const distance = page.getByLabel('Minimum distance', { exact: true });
         await distance.fill('');
         check(name + ': blank input blocks compute', await page.getByRole('button', { name: /compute UMAP|Run 2D UMAP/ }).isDisabled());
         await distance.pressSequentially('0.35', { delay: 60 });
@@ -289,8 +289,8 @@ async function extraInteractions(browser) {
     const connection = page.getByRole('button', { name: 'Connection details', exact: true });
     check('Reduced motion removes prolonged transitions', await connection.evaluate(el => getComputedStyle(el).transitionDuration.split(',').every(value => parseFloat(value) <= 0.01)));
     await page.getByRole('button', { name: '2D', exact: true }).click();
-    const minDistance = page.getByLabel('Minimum Distance', { exact: true });
-    const rerunUmap = page.getByRole('button', { name: /Re-compute UMAP|^Run UMAP$/ });
+    const minDistance = page.getByLabel('Minimum distance', { exact: true });
+    const rerunUmap = page.getByRole('button', { name: /Run again|^Run UMAP$/ });
     await minDistance.fill('');
     check('Blank minimum distance prevents UMAP submission', await rerunUmap.isDisabled());
     await minDistance.fill('0');

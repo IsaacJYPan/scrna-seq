@@ -103,7 +103,7 @@ async function runAnalysisIntegrityAcceptance({ origin, restartInteractiveRuntim
 
     await navigate(page, 'UMAP');
     const umapResponse = page.waitForResponse(response => new URL(response.url()).pathname === '/api/r/umap' && response.status() === 200);
-    await page.getByRole('button', { name: /Run 2D UMAP|Re-compute UMAP/ }).first().click();
+    await page.getByRole('button', { name: /Run 2D UMAP|Run again/ }).first().click();
     const umapExecution = await (await umapResponse).json();
     assert(umapExecution.execution_history?.status === 'recorded' && /^lex_[a-f0-9]{24}$/.test(umapExecution.execution_history.id),
       'The actual R mutation was not recorded at the server boundary.');
@@ -187,7 +187,7 @@ async function runAnalysisIntegrityAcceptance({ origin, restartInteractiveRuntim
       'A lost R session retained a misleading dirty flag.');
     await navigate(page, 'UMAP');
     await page.getByRole('heading', { name: 'PCA Required', exact: true }).waitFor();
-    assert(await page.getByRole('button', { name: /Run 2D UMAP|Re-compute UMAP/ }).count() === 0,
+    assert(await page.getByRole('button', { name: /Run 2D UMAP|Run again/ }).count() === 0,
       'The UMAP compute action remained available after its live object was lost.');
     await page.screenshot({ path: path.join(output, 'runtime-recovery.png') });
     checks.push('runtime loss clears live availability and offers recovery');

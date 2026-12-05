@@ -23,7 +23,7 @@ it('handles a single-gene response and exports the plotted data even when the pe
   fireEvent.change(input, { target: { value: 'MS4A1' } });
   fireEvent.click(screen.getByRole('button', { name: 'Add', exact: true }));
   expect(screen.getByRole('status')).toHaveTextContent('last plotted gene set');
-  fireEvent.click(screen.getByRole('button', { name: 'Save Figure' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Save figure' }));
   expect(saveSpy.mock.calls.at(-1)[0].baseParams.features).toEqual(['CD3E']);
   expect(callApi).toHaveBeenCalledTimes(1);
 });

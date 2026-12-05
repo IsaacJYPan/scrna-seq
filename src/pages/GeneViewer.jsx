@@ -255,7 +255,7 @@ export default function GeneViewer({ datasetInfo, pipelineState, userEmail, obje
                 onClick={() => setSavePanelOpen(true)}
                 className="flex items-center gap-1.5 px-3 py-2 rounded-lg border border-primary/50 text-primary hover:bg-primary/10 transition-colors text-xs font-bold"
               >
-                <ImageDown size={14} /> Save Figure
+                <ImageDown size={14} /> Save figure
               </button>
             </div>
           )}

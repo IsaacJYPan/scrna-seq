@@ -1,7 +1,7 @@
 import PageHeader from '../components/PageHeader';
 import { clusterPalette } from '../clusterColors';
 import React, { useState, useCallback, useEffect } from 'react';
-import { Layers, AlertTriangle, ImageDown, FileText } from 'lucide-react';
+import { Layers, AlertTriangle, ImageDown, FileText, ChevronRight } from 'lucide-react';
 import LiveUnavailable from '../components/LiveUnavailable';
 import Plot, { getPlotHoverStyle, supportsWebGL } from '../components/Plot';
 import { useTabParams } from '../hooks/useTabParams';
@@ -377,7 +377,7 @@ export default function UMAPView({ callApi, datasetInfo, pcaProvId, clusterProvI
       <div className="h-full flex items-center justify-center p-8 bg-background">
         <div className="text-center max-w-sm">
           <Layers size={48} className="mx-auto text-slate-400 mb-4 opacity-50" />
-          <h2 className="text-xl font-bold text-text mb-2">No Dataset Loaded</h2>
+          <h2 className="text-xl font-bold text-text mb-2">No dataset open</h2>
         </div>
       </div>
     );
@@ -392,8 +392,9 @@ export default function UMAPView({ callApi, datasetInfo, pcaProvId, clusterProvI
       <div className="h-full flex items-center justify-center p-8 bg-background">
         <div className="text-center max-w-sm">
           <AlertTriangle size={48} className="mx-auto text-amber-500 mb-4" />
-          <h2 className="text-xl font-bold text-text mb-2">PCA Required</h2>
-          <p className="opacity-80">UMAP requires Principal Component Analysis (PCA) to be completed.</p>
+          <h2 className="text-xl font-bold text-text mb-2">Run PCA first</h2>
+          <p className="text-textMuted">The UMAP map is built from the PCA components.</p>
+          {setActiveTab && <button type="button" className="btn btn-secondary mt-4" onClick={() => setActiveTab('pca')}>Go to PCA</button>}
         </div>
       </div>
     );
@@ -401,13 +402,13 @@ export default function UMAPView({ callApi, datasetInfo, pcaProvId, clusterProvI
 
   return (
     <div className="page-scroll flex flex-col custom-scrollbar">
-      <PageHeader title="UMAP Embedding" description="Uniform Manifold Approximation and Projection for visualization." className="mb-6" actions={<>
+      <PageHeader title="UMAP" description="A map of the cells: cells with similar gene activity sit close together. Good for looking at the data, but distances between groups that are far apart do not mean much." className="mb-6" actions={<>
 {/* Saved figures render the 2D embedding on the server; a 3D view is
             exported from the plot's own camera button instead. */}
 {nComponents === 2 && displayedResult && !settingsChanged && activeTraces.length > 0 && <button
               className="text-blue-500 dark:text-blue-400 border border-blue-500/50 hover:bg-blue-500/10 px-3 py-2 rounded text-sm flex items-center gap-2 transition"
               onClick={() => setSavePanelOpen(true)}
-            ><ImageDown size={15} /> Save Figure</button>}
+            ><ImageDown size={15} /> Save figure</button>}
           {displayedResult?.provenance?.id && (
             <button
               className="text-blue-500 dark:text-blue-400 border border-blue-500/50 hover:bg-blue-500/10 px-3 py-2 rounded text-sm flex items-center gap-2 transition"
@@ -424,7 +425,7 @@ export default function UMAPView({ callApi, datasetInfo, pcaProvId, clusterProvI
           >
             {running && <span className="animate-spin border-2 border-white border-t-transparent rounded-full w-4 h-4"></span>}
             {result && resultNComponents === nComponents
-              ? 'Re-compute UMAP'
+              ? 'Run again'
               : `Run ${nComponents}D UMAP`}
           </button>}
         </>} />
@@ -443,7 +444,7 @@ export default function UMAPView({ callApi, datasetInfo, pcaProvId, clusterProvI
         </p>
       )}
       {restored.error && <div role="alert" className="card p-4 mb-4 text-danger">
-        {restored.error} <button onClick={restored.retry} className="underline">Retry loading result</button>
+        {restored.error} <button onClick={restored.retry} className="underline">Try again</button>
       </div>}
       {error && (
         <div className="card p-4 mb-4 bg-danger/10 border-danger text-danger flex items-center gap-3">
@@ -470,7 +471,7 @@ export default function UMAPView({ callApi, datasetInfo, pcaProvId, clusterProvI
                 className={`flex-1 py-2 rounded-md text-xs font-bold transition-all ${nComponents === 3 ? 'bg-primary text-white shadow' : 'text-textMuted'} ${!canUse3D ? 'cursor-not-allowed opacity-50' : ''}`}
               >3D</button>
             </div>
-            <p className="text-xs text-textMuted mt-1">{nComponents === 3 ? '3D for exploring structure' : '2D for publications'}</p>
+            <p className="text-xs text-textMuted mt-1">{nComponents === 3 ? 'Rotate to explore' : 'Best for figures'}</p>
             {!canUse3D && (
               <p id="umap-3d-unavailable" role="status" className="text-xs text-textMuted mt-1.5">
                 3D UMAP requires WebGL. This renderer supports the 2D view only.
@@ -479,14 +480,15 @@ export default function UMAPView({ callApi, datasetInfo, pcaProvId, clusterProvI
           </div>
           {/* Phones: the numeric settings fold away so the embedding is near the
               top of the page. Wider screens always show them inline. */}
-          <button type="button" className="flex items-center justify-between gap-3 rounded px-1 py-1 text-left text-sm text-textMuted hover:text-text focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary sm:hidden"
+          <button type="button" className="flex items-center gap-2 self-start rounded px-1 py-1 text-left text-sm text-textMuted hover:text-text focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary sm:mt-6 xl:col-span-3"
             aria-expanded={showSettings} aria-controls="umap-settings" onClick={() => setSettingsOpen(open => !open)}>
-            <span className="disclosure-title shrink-0 whitespace-nowrap font-medium text-text">Settings</span>
-            <span className="min-w-0 truncate text-xs">{nNeighborsInput} neighbors · min. dist. {minDistInput} · {dimsInput} PCs</span>
+            <ChevronRight size={14} className={`shrink-0 text-primary transition-transform ${showSettings ? 'rotate-90' : ''}`} aria-hidden="true" />
+            <span className="disclosure-title shrink-0 whitespace-nowrap font-medium text-text">Advanced options</span>
+            <span className="min-w-0 truncate text-xs">{nNeighborsInput} neighbours · spread {minDistInput} · {dimsInput} components</span>
           </button>
-          <div id="umap-settings" className={`${showSettings ? 'grid' : 'hidden'} grid-cols-1 gap-5 sm:contents`}>
+          <div id="umap-settings" className={`${showSettings ? 'grid' : 'hidden'} col-span-full grid-cols-1 gap-5 sm:grid-cols-3`}>
           <div>
-            <label htmlFor="umap-neighbors" className="block text-xs text-textMuted mb-1.5 font-medium">Number of Neighbors</label>
+            <label htmlFor="umap-neighbors" className="block text-xs text-textMuted mb-1.5 font-medium">Neighbours per cell</label>
             <input
               id="umap-neighbors"
               type="number" value={nNeighborsInput} min={2} max={100} step={1}
@@ -494,10 +496,10 @@ export default function UMAPView({ callApi, datasetInfo, pcaProvId, clusterProvI
               onChange={e => setNNeighborsInput(e.target.value)}
               className="w-full bg-surface border border-border rounded p-2.5 text-sm text-text focus:outline-none focus:border-blue-500"
             />
-            <p className="text-xs text-textMuted mt-1">Local vs global structure</p>
+            <p className="text-xs text-textMuted mt-1">Higher keeps more of the overall layout; lower shows more local detail.</p>
           </div>
           <div>
-            <label htmlFor="umap-dist" className="block text-xs text-textMuted mb-1.5 font-medium">Minimum Distance</label>
+            <label htmlFor="umap-dist" className="block text-xs text-textMuted mb-1.5 font-medium">Minimum distance</label>
             <input
               id="umap-dist"
               type="number" value={minDistInput} min={0} max={1.0} step={0.05}
@@ -505,10 +507,10 @@ export default function UMAPView({ callApi, datasetInfo, pcaProvId, clusterProvI
               onChange={e => setMinDistInput(e.target.value)}
               className="w-full bg-surface border border-border rounded p-2.5 text-sm text-text focus:outline-none focus:border-blue-500"
             />
-            <p className="text-xs text-textMuted mt-1">Packing density</p>
+            <p className="text-xs text-textMuted mt-1">How tightly similar cells are packed together.</p>
           </div>
           <div>
-            <label htmlFor="umap-dims" className="block text-xs text-textMuted mb-1.5 font-medium">Input Dimensions (PCs)</label>
+            <label htmlFor="umap-dims" className="block text-xs text-textMuted mb-1.5 font-medium">PCA components used</label>
             <input
               id="umap-dims"
               type="number" value={dimsInput} min={1} max={100} step={1}
@@ -516,7 +518,7 @@ export default function UMAPView({ callApi, datasetInfo, pcaProvId, clusterProvI
               onChange={e => setDimsInput(e.target.value)}
               className="w-full bg-surface border border-border rounded p-2.5 text-sm text-text focus:outline-none focus:border-blue-500"
             />
-            <p className="text-xs text-textMuted mt-1">From PCA</p>
+            <p className="text-xs text-textMuted mt-1">Usually the same number used for clustering.</p>
           </div>
           </div>
         </div>
@@ -526,20 +528,20 @@ export default function UMAPView({ callApi, datasetInfo, pcaProvId, clusterProvI
       {/* Result status sits below the controls and keeps its height so the
           2D/3D toggle and the plot never jump when the view changes. */}
       <div className="mb-3 min-h-7 flex flex-wrap items-center gap-x-4 gap-y-1 text-sm text-textMuted">
-        {restored.loading && <p role="status">Loading the existing UMAP result...</p>}
+        {restored.loading && <p role="status">Loading the saved UMAP…</p>}
         {!pipelineState?.pca && <p role="status">
-          The existing UMAP can be inspected. PCA is required to compute another embedding.
+          You can look at the saved UMAP. To make a new one, run PCA first.
         </p>}
         {displayedResult?.result?.restored && <p role="note">
-          Showing the saved UMAP result.
+          Showing the saved UMAP.
           {displayedResult.projectedFrom3D && ' Showing the first two coordinates of the saved 3D embedding.'}
         </p>}
         {displayedResult?.result?.restored && <details className="group">
-          <summary className="w-fit cursor-pointer rounded px-1 py-0.5 transition-colors hover:text-text focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary">Original computation settings</summary>
+          <summary className="w-fit cursor-pointer rounded px-1 py-0.5 transition-colors hover:text-text focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary">Settings used</summary>
           <p className="mt-1 pl-1">
             {Object.keys(displayedResult.result.settings || {}).length
-              ? <>{displayedResult.result.settings.dims != null && `Input PCs: ${displayedResult.result.settings.dims}. `}{displayedResult.result.settings.n_neighbors != null && `Neighbors: ${displayedResult.result.settings.n_neighbors}. `}{displayedResult.result.settings.min_dist != null && `Minimum distance: ${displayedResult.result.settings.min_dist}. `}{displayedResult.result.settings.seed != null && `Seed: ${displayedResult.result.settings.seed}.`}</>
-              : 'Settings were not recorded for this UMAP result.'}
+              ? <>{displayedResult.result.settings.dims != null && `PCA components: ${displayedResult.result.settings.dims}. `}{displayedResult.result.settings.n_neighbors != null && `Neighbours: ${displayedResult.result.settings.n_neighbors}. `}{displayedResult.result.settings.min_dist != null && `Minimum distance: ${displayedResult.result.settings.min_dist}. `}{displayedResult.result.settings.seed != null && `Random seed: ${displayedResult.result.settings.seed}.`}</>
+              : 'The settings were not recorded.'}
           </p>
         </details>}
         {displayedResult?.result?.sampled && <p role="note">
@@ -578,7 +580,7 @@ export default function UMAPView({ callApi, datasetInfo, pcaProvId, clusterProvI
                 <div className="w-3 h-3 rounded-full bg-primary animate-bounce" style={{ animationDelay: '150ms' }}></div>
                 <div className="w-3 h-3 rounded-full bg-primary animate-bounce" style={{ animationDelay: '300ms' }}></div>
               </div>
-              <p className="text-textMuted animate-pulse">Computing {nComponents}D UMAP...</p>
+              <p className="text-textMuted animate-pulse">Making the {nComponents}D map…</p>
             </div>
           )}
 
@@ -659,7 +661,7 @@ export default function UMAPView({ callApi, datasetInfo, pcaProvId, clusterProvI
               {(colorOptions.length > 0 || colorBy) && (
                 <label className="mb-3 block text-xs font-medium text-textMuted">Colour by
                   <select className="input mt-1 w-full text-sm" value={colorBy} onChange={event => setColorBy(event.target.value)}>
-                    <option value="">Current identities</option>
+                    <option value="">Current labels</option>
                     {colorOptions.map(column => <option key={column} value={column}>{column}</option>)}
                   </select>
                 </label>

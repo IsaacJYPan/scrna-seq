@@ -204,7 +204,7 @@ export default function DotPlot({ datasetInfo, pipelineState, sessionReady, user
           {/* Leftmost, so the input and Plot button stay put when it appears. */}
           {dotData && (
               <button onClick={() => setSavePanelOpen(true)} className="btn btn-ghost border border-border text-sm px-3 py-2 text-primary hover:bg-primary/10 flex items-center gap-1.5">
-                <ImageDown size={14} /> Save Figure
+                <ImageDown size={14} /> Save figure
               </button>
             )}
 

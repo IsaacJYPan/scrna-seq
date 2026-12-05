@@ -1673,7 +1673,7 @@ async function main() {
         await umapBtn.click();
         await sleep(PAGE_SETTLE_MS);
         
-        const saveFigBtn = page.getByRole('button', { name: 'Save Figure', exact: true }).first();
+        const saveFigBtn = page.getByRole('button', { name: 'Save figure', exact: true }).first();
         let saveFigureReady = await saveFigBtn.count() > 0;
         let savePanelOpened = false;
 
@@ -1682,7 +1682,7 @@ async function main() {
         // exists, so exercise that user workflow rather than treating the
         // deliberately empty initial state as a missing control.
         if (!saveFigureReady) {
-          const runUmapBtn = page.getByRole('button', { name: /^(Run 2D UMAP|Re-compute UMAP)$/ }).first();
+          const runUmapBtn = page.getByRole('button', { name: /^(Run 2D UMAP|Run again)$/ }).first();
           if (await runUmapBtn.count() === 0) {
             await page.screenshot({ path: path.join(REPORT_DIR, 'umap-save-unavailable.png') });
             info((await page.locator('main').innerText()).slice(0, 1800));

@@ -131,7 +131,7 @@ export default function HeatmapPlot({ datasetInfo, pipelineState, sessionReady, 
           </button>
           {heatmapData && (
             <button onClick={() => setSavePanelOpen(true)} className="btn btn-ghost border border-border text-sm px-3 py-2 text-primary hover:bg-primary/10 flex items-center gap-1.5">
-              <ImageDown size={14} /> Save Figure
+              <ImageDown size={14} /> Save figure
             </button>
           )}
         </div>
