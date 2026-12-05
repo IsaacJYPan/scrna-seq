@@ -370,7 +370,7 @@ async function checkValidationRecovery(page) {
         await page.getByRole('button', { name: 'Check again', exact: true }).click();
         const alert = page.getByRole('alert');
         await alert.waitFor();
-        assert(`${label}: explains retained measurements`, (await alert.innerText()).includes('This refresh did not update them.'));
+        assert(`${label}: explains retained measurements`, (await alert.innerText()).includes('Showing the numbers from the last successful check.'));
         assert(`${label}: retains previous values`, await page.getByText('2,700', { exact: true }).filter({ visible: true }).count() === 1);
         const contained = await alert.evaluate(el => {
           const bounds = el.getBoundingClientRect();
@@ -390,7 +390,7 @@ async function checkValidationRecovery(page) {
         await retryButton.focus();
         assert(`${label}: retry is keyboard reachable`, await retryButton.evaluate(el => el === document.activeElement));
         await page.keyboard.press('Enter');
-        await page.getByRole('status').filter({ hasText: 'Previously validated values remain visible below.' }).waitFor();
+        await page.getByRole('status').filter({ hasText: 'Checking again. The last numbers stay visible below.' }).waitFor();
         assert(`${label}: blocks duplicate refresh while retry is pending`, await page.getByRole('button', { name: 'Checking…', exact: true }).isDisabled());
         assert(`${label}: preserves values during retry`, await page.getByText('2,700', { exact: true }).filter({ visible: true }).count() === 1);
         // Waiting for the status also gives the intercepted request time to start.
