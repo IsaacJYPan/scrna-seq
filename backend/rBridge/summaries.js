@@ -402,7 +402,7 @@ function sanitizeExplorationSummary(body) {
   const source = body && typeof body === 'object' ? body : {};
   const recipe = sanitizeRuntimeField(source.recipe, 64);
   const out = {
-    recipe: ['overview', 'feature_by_group', 'metadata_distribution', 'group_composition'].includes(recipe)
+    recipe: ['overview', 'feature_by_group', 'metadata_distribution', 'group_composition', 'spatial_neighbourhood'].includes(recipe)
       ? recipe
       : 'overview',
     panels: [],
@@ -417,7 +417,7 @@ function sanitizeExplorationSummary(body) {
   for (const panel of panels.slice(0, 24)) {
     if (!panel || typeof panel !== 'object') continue;
     const type = sanitizeRuntimeField(panel.type, 32);
-    if (!['histogram', 'bar', 'feature_group', 'composition'].includes(type)) continue;
+    if (!['histogram', 'bar', 'feature_group', 'composition', 'neighbourhood', 'spatial_genes'].includes(type)) continue;
     const safe = {
       type,
       title: sanitizeRuntimeField(panel.title, 160) || 'Exploratory summary',
@@ -445,9 +445,11 @@ function sanitizeExplorationSummary(body) {
         'median',
         'q75',
         'fraction',
+        'z',
+        'morans_i',
       ]) {
         const value = sanitizeStatNumber(row[key]);
-        if (value !== null) clean[key === 'pct_detected' ? 'pctDetected' : key] = value;
+        if (value !== null) clean[{ pct_detected: 'pctDetected', morans_i: 'moransI' }[key] || key] = value;
       }
       if (Object.keys(clean).length > 0) safe.rows.push(clean);
     }

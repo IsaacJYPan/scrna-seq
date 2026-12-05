@@ -166,6 +166,24 @@ describe('exploratory analysis validation and sanitization', () => {
     expect(safe.recipe).toBe('group_composition');
     expect(safe.panels[0].rows[0]).toEqual({ label: 'C141', group: 'FCN1+ macrophages', condition: 'mild', count: 40, fraction: 0.4 });
   });
+
+  it('keeps the neighbourhood z-scores and spatial genes of a spatial result', () => {
+    expect(validateExploratoryAnalysisParams({ recipe: 'spatial_neighbourhood', groupBy: 'region' }).params)
+      .toEqual({ recipe: 'spatial_neighbourhood', groupBy: 'region', maxGroups: 24, histogramBins: 24 });
+    const safe = sanitizeExplorationSummary({
+      ...explorationBody(),
+      recipe: 'spatial_neighbourhood',
+      panels: [
+        { type: 'neighbourhood', title: 'Neighbourhood enrichment', field: 'region', rows: [
+          { label: 'Edge', group: 'Outside', z: -12.5, count: 48, x: 3 },
+        ] },
+        { type: 'spatial_genes', title: "Genes with a spatial pattern (Moran's I)", rows: [{ feature: 'GENE024', morans_i: 0.96 }] },
+      ],
+    });
+    expect(safe.recipe).toBe('spatial_neighbourhood');
+    expect(safe.panels[0].rows[0]).toEqual({ label: 'Edge', group: 'Outside', z: -12.5, count: 48 });
+    expect(safe.panels[1].rows[0]).toEqual({ feature: 'GENE024', moransI: 0.96 });
+  });
 });
 
 describe.skipIf(!CONFIGURED)('explore.summarize.v1 worker contract', () => {

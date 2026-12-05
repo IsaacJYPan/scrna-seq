@@ -8,6 +8,7 @@ const EXPLORATORY_ANALYSIS_RECIPES = Object.freeze([
   'feature_by_group',
   'metadata_distribution',
   'group_composition',
+  'spatial_neighbourhood',
   'study_composition','study_expression','study_qc','study_de','study_pathways','study_communication',
 ]);
 const EXPLORATORY_ANALYSIS_PARAM_NAMES = Object.freeze([
@@ -69,7 +70,7 @@ function validateExploratoryAnalysisParams(input) {
 
   const recipe = raw.recipe === undefined ? 'overview' : String(raw.recipe).trim();
   if (!EXPLORATORY_ANALYSIS_RECIPES.includes(recipe)) {
-    throw codedError('INVALID_PARAMETER', 'recipe must be overview, feature_by_group, metadata_distribution, or group_composition.');
+    throw codedError('INVALID_PARAMETER', 'recipe must be overview, feature_by_group, metadata_distribution, group_composition, or spatial_neighbourhood.');
   }
 
   const params = {
@@ -105,7 +106,7 @@ function validateExploratoryAnalysisParams(input) {
     throw codedError('INVALID_PARAMETER', `species applies only to ${SPECIES_RECIPES.join(' and ')}.`);
   }
 
-  if (recipe === 'feature_by_group' || recipe === 'group_composition') {
+  if (recipe === 'feature_by_group' || recipe === 'group_composition' || recipe === 'spatial_neighbourhood') {
     // Clusters, the active identity, or any categorical cell metadata column.
     params.groupBy = raw.groupBy === undefined ? 'seurat_clusters' : safeFieldName(raw.groupBy, 'groupBy');
   }

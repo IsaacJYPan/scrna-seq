@@ -1664,7 +1664,7 @@ function(req, res) {
   recipe <- if (is.list(params)) as.character(params$recipe)[1] else "overview"
   max_groups <- if (is.list(params)) suppressWarnings(as.integer(params$maxGroups)[1]) else 24L
   histogram_bins <- if (is.list(params)) suppressWarnings(as.integer(params$histogramBins)[1]) else 24L
-  if (!(recipe %in% c("overview", "feature_by_group", "metadata_distribution", "group_composition", "figure_qc", "figure_pca", "figure_umap", "figure_heatmap", "figure_dot", "figure_feature", "study_composition", "study_expression", "study_qc", "study_de", "study_pathways", "study_communication")) ||
+  if (!(recipe %in% c("overview", "feature_by_group", "metadata_distribution", "group_composition", "spatial_neighbourhood", "figure_qc", "figure_pca", "figure_umap", "figure_heatmap", "figure_dot", "figure_feature", "study_composition", "study_expression", "study_qc", "study_de", "study_pathways", "study_communication")) ||
       is.na(max_groups) || max_groups < 2L || max_groups > 32L ||
       is.na(histogram_bins) || histogram_bins < 8L || histogram_bins > 50L) {
     res$status <- 400
@@ -1759,6 +1759,36 @@ function(req, res) {
         output_rows[[length(output_rows) + 1L]] <- row
       }
       panels[[1]] <- list(type = "composition", title = paste("Group composition by", field), field = field, rows = output_rows)
+    } else if (identical(recipe, "spatial_neighbourhood")) {
+      # Which groups border each other on the tissue (z-scores against label
+      # shuffles within each section), plus the genes the spatial run ranked
+      # highest by Moran's I.
+      if (length(Images(global_obj)) < 1L) stop("spatial coordinates unavailable")
+      labels <- explore_groups(group_by_label(params))
+      labels[is.na(labels) | !nzchar(labels)] <- "Unassigned"
+      if (length(unique(labels)) > max_groups) stop("groupBy has more groups than maxGroups")
+      nh <- current_cluster_neighbourhood(unname(labels))
+      if (!is.list(nh) || !is.matrix(nh$z)) stop("spatial neighbourhood needs 2-64 groups with tissue coordinates")
+      spots <- table(labels)
+      # Groups that never share a section cannot neighbour; their z of 0 means
+      # nothing, so those pairs are left out.
+      section <- if (length(Images(global_obj)) > 1L && "sample" %in% colnames(meta)) as.character(meta$sample) else rep("all", length(labels))
+      shared <- table(labels, section) > 0
+      output_rows <- list()
+      for (i in seq_along(nh$clusters)) for (j in seq(i, length(nh$clusters))) {
+        a <- nh$clusters[i]; b <- nh$clusters[j]
+        if (!any(shared[a, ] & shared[b, ])) next
+        output_rows[[length(output_rows) + 1L]] <- list(label = a, group = b,
+          z = round(nh$z[i, j], 3), count = as.numeric(spots[[a]]))
+      }
+      panels[[1]] <- list(type = "neighbourhood", field = group_by_label(params), rows = output_rows,
+        title = sprintf("Neighbourhood enrichment, %d nearest spots, %d shuffles", as.integer(nh$k), as.integer(nh$permutations)))
+      scored <- global_obj@misc$spatial_variable_genes
+      if (is.data.frame(scored) && nrow(scored)) {
+        top <- head(scored[order(-scored$moran_i), , drop = FALSE], 50L)
+        panels[[2]] <- list(type = "spatial_genes", title = "Genes with a spatial pattern, highest Moran I first",
+          rows = lapply(seq_len(nrow(top)), function(i) list(feature = top$gene[i], morans_i = round(top$moran_i[i], 4))))
+      }
     } else if (identical(recipe, "metadata_distribution")) {
       field <- as.character(params$metadataField)[1]
       if (is.na(field) || !grepl("^[A-Za-z0-9_.:-]{1,128}$", field) || !(field %in% colnames(meta))) stop("metadata field unavailable")

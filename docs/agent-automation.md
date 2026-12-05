@@ -129,6 +129,13 @@ These apply in every mode:
   - `feature_by_group`: mean expression and percent detected, for up to 12
     genes per group. Add `splitBy` (for example the sample) to check a finding
     donor by donor.
+  - `spatial_neighbourhood` (spatial results): for each pair of `groupBy`
+    groups, a z-score of how often their spots are among each other's six
+    nearest neighbours compared with label shuffles within each section
+    (positive: they border each other), plus up to 50 genes ranked by Moran's
+    I. Pairs that never share a section are left out. Regions drawn on the
+    Tissue map and saved are ordinary columns, so `groupBy=region` compares
+    them.
 
   `groupBy` can be any categorical metadata column. Each query runs as an
   `explore.summarize.v1` job owned by the sponsor on the saved checkpoint, and

@@ -12,7 +12,7 @@ const { codedError } = require('../codedError');
 const { validateExploratoryAnalysisParams } = require('../exploratoryAnalysis');
 const { recordAutomationEvent } = require('./automationAudit');
 
-const QUERY_RECIPES = Object.freeze(['overview', 'metadata_distribution', 'group_composition', 'feature_by_group']);
+const QUERY_RECIPES = Object.freeze(['overview', 'metadata_distribution', 'group_composition', 'feature_by_group', 'spatial_neighbourhood']);
 const QUERY_ID = /^aq_[0-9a-f]{24}$/;
 const MAX_OUTSTANDING_QUERIES = 3;
 // Agent clients give up on a request after about 30 seconds.
@@ -24,6 +24,7 @@ const HINTS = {
   overview: 'Cell count, gene count, QC distributions and cells per cluster. Lists the metadata columns you can group by.',
   metadata_distribution: 'Counts per value of one metadata column (or a histogram for a numeric column).',
   group_composition: 'Fraction of each group (groupBy) within each value of metadataField. For cell types per sample: metadataField=sample_id, groupBy=cell_type.',
+  spatial_neighbourhood: 'Spatial results only: for each pair of groups (groupBy), a z-score of how often their spots neighbour each other compared with shuffled labels (positive: they border each other), plus the genes ranked highest by Moran\'s I.',
   feature_by_group: 'Average expression and percent of cells detecting each gene per group; with splitBy, per group and per sample.',
 };
 
