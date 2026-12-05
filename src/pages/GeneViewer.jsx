@@ -9,14 +9,14 @@ import FigureSavePanel from '../components/FigureSavePanel';
 import UmapPrerequisiteNotice, { hasUmapResult } from '../components/UmapPrerequisiteNotice';
 
 const GENE_CATEGORIES = {
-  'T-Cell': ['CD3E','CD3D','CD3G','CD4','CD8A','CD8B','IL7R','CCR7','TCF7','LEF1','CD2','CD27','CD28','ICOS','CTLA4','PDCD1','IL2RA','IFNG','TNF','GZMA','GZMB','GZMK','PRF1'],
-  'B-Cell': ['CD79A','CD79B','MS4A1','CD19','CD22','CD40','PAX5','TCL1A','VPREB3','FCER2','IGHM','IGHD','IGKC','BLK','BANK1','LINC00926'],
-  'Monocyte / Macrophage': ['LYZ','CD14','FCGR3A','S100A8','S100A9','S100A12','CST3','FCN1','VCAN','MNDA','CD68','CD163','AIF1','FTL','TYROBP','FCER1G','LGALS1','CFD'],
-  'NK Cell': ['GNLY','NKG7','KLRD1','KLRB1','KLRC1','KLRF1','NCAM1','FGFBP2','SPON2','XCL1','CTSW','GZMB'],
-  'Dendritic': ['FCER1A','CD1C','CLEC4C','CLEC10A','IRF4','IRF8','JCHAIN','IL3RA','NRP1','LILRA4','PLD4','TCF4'],
-  'Platelet': ['PPBP','PF4','GP9','NRGN','TUBB1','SPARC','GNG11','SDPR','CLU'],
+  'T cells': ['CD3E','CD3D','CD3G','CD4','CD8A','CD8B','IL7R','CCR7','TCF7','LEF1','CD2','CD27','CD28','ICOS','CTLA4','PDCD1','IL2RA','IFNG','TNF','GZMA','GZMB','GZMK','PRF1'],
+  'B cells': ['CD79A','CD79B','MS4A1','CD19','CD22','CD40','PAX5','TCL1A','VPREB3','FCER2','IGHM','IGHD','IGKC','BLK','BANK1','LINC00926'],
+  'Monocytes and macrophages': ['LYZ','CD14','FCGR3A','S100A8','S100A9','S100A12','CST3','FCN1','VCAN','MNDA','CD68','CD163','AIF1','FTL','TYROBP','FCER1G','LGALS1','CFD'],
+  'NK cells': ['GNLY','NKG7','KLRD1','KLRB1','KLRC1','KLRF1','NCAM1','FGFBP2','SPON2','XCL1','CTSW','GZMB'],
+  'Dendritic cells': ['FCER1A','CD1C','CLEC4C','CLEC10A','IRF4','IRF8','JCHAIN','IL3RA','NRP1','LILRA4','PLD4','TCF4'],
+  'Platelets': ['PPBP','PF4','GP9','NRGN','TUBB1','SPARC','GNG11','SDPR','CLU'],
   'Housekeeping': ['ACTB','GAPDH','B2M','MALAT1','TMSB4X','EEF1A1','RPL13','RPS27'],
-  'Proliferation': ['MKI67','TOP2A','STMN1','HMGB2','TYMS','CDK1','PCNA','MCM5'],
+  'Dividing cells': ['MKI67','TOP2A','STMN1','HMGB2','TYMS','CDK1','PCNA','MCM5'],
   'Mitochondrial': ['MT-CO1','MT-CO2','MT-ND1','MT-ND4','MT-ATP6','MT-CYB','MT-RNR1','MT-RNR2'],
 };
 
@@ -31,15 +31,20 @@ function median(sorted) {
 function formatViolinData(data) {
   if (!data) return [];
   const { expression, clusters } = data;
-  const uniqueClusters = [...new Set(clusters)].sort();
+  // Numeric cluster ids sort as numbers (0, 1, 2, …, 10), not as text.
+  const uniqueClusters = [...new Set(clusters)].sort((a, b) => {
+    const na = Number(a); const nb = Number(b);
+    return Number.isFinite(na) && Number.isFinite(nb) ? na - nb : String(a).localeCompare(String(b));
+  });
   const violins = [];
   const summary = { type: 'scatter', mode: 'markers', x: [], y: [], customdata: [], showlegend: false,
     marker: { size: 1, opacity: 0 },
-    hovertemplate: '<b>%{x}</b><br>Median %{customdata[0]:.2f} · mean %{customdata[1]:.2f}<br>%{customdata[2]:.0f}% of %{customdata[3]:,} cells express<extra></extra>' };
+    hovertemplate: '<b>Cluster %{x}</b><br>Median %{customdata[0]:.2f} · mean %{customdata[1]:.2f}<br>%{customdata[2]:.0f}% of %{customdata[3]:,} cells express<extra></extra>' };
 
   uniqueClusters.forEach((cl, i) => {
     const pts = expression.filter((_, idx) => clusters[idx] === cl);
-    const name = `Cluster ${cl}`;
+    // The axis is titled Cluster, so each tick is just the cluster's name.
+    const name = String(cl);
     // Plotly's violin hover lists every statistic (min, q1, median, kde, ...)
     // as separate overlapping labels. Skip it and give each cluster one
     // concise summary label instead.
@@ -108,7 +113,7 @@ export default function GeneViewer({ datasetInfo, pipelineState, userEmail, obje
   const [geneData, setGeneData] = useState(null);
   const [loading, setLoading] = useState(false);
   const [viewMode, setViewMode] = useState('violin');
-  const [expandedCats, setExpandedCats] = useState({ 'T-Cell': true });
+  const [expandedCats, setExpandedCats] = useState({ 'T cells': true });
   const [suggestions, setSuggestions] = useState([]);
   const [error, setError] = useState(null);
 
@@ -237,7 +242,7 @@ export default function GeneViewer({ datasetInfo, pipelineState, userEmail, obje
         </div>
 
         <div className="p-3 border-t border-border text-xs text-slate-400 text-center">
-          {allGenes.length} common blood-cell markers below. Any gene in the dataset can be searched.
+          {allGenes.length} common blood-cell markers above. Any gene in the dataset can be searched.
         </div>
       </div>
 
@@ -303,9 +308,6 @@ export default function GeneViewer({ datasetInfo, pipelineState, userEmail, obje
           <div className="flex-1">
             <div className="card p-3 sm:p-6 bg-surface">
               <div className="flex items-center gap-3 mb-4">
-                <span className="text-xs font-semibold text-primary">
-                  {viewMode === 'violin' ? 'By cluster' : 'On the map'}
-                </span>
                 <span className="text-lg font-semibold text-text">{activeGene}</span>
               </div>
               <div ref={chart.ref} className="w-full h-[340px] sm:h-[440px]">
@@ -321,7 +323,7 @@ export default function GeneViewer({ datasetInfo, pipelineState, userEmail, obje
                     hoverlabel: getPlotHoverStyle(theme),
                     ...(viewMode === 'violin' ? {
                       hovermode: 'x',
-                      xaxis: { showgrid: false, title: { text: 'Cluster' }, automargin: true, showspikes: false },
+                      xaxis: { showgrid: false, title: { text: 'Cluster' }, automargin: true, showspikes: false, type: 'category' },
                       yaxis: { title: { text: 'Expression' }, automargin: true, gridcolor: plotGrid },
                       showlegend: false
                     } : {
