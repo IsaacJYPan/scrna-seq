@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { Download, GitBranch, Loader2, RefreshCw, ShieldCheck } from 'lucide-react';
 import { publicErrorMessage } from '../publicError';
 import PageHeader from '../components/PageHeader';
+import { latestVersions } from './latestVersions';
 
 function messageFor(error, fallback) {
   return publicErrorMessage(error, fallback);
@@ -279,8 +280,8 @@ export default function AnalysisBranches({ currentWs, datasetInfo, userId, setAc
                         }))}
                       >
                         <option value="">Select a newer dataset</option>
-                        {objects.filter((object) => Number(object.ownerUserId) === Number(userId)
-                          && object.id !== branch.headAnalysisObjectId)
+                        {latestVersions(ownedObjects, [headSelections[branch.id]])
+                          .filter((object) => object.id !== branch.headAnalysisObjectId)
                           .map((object) => <option key={object.id} value={object.id} title={savedAnalysisLabel(object)}>{savedAnalysisLabel(object)}</option>)}
                       </select>
                       <button
@@ -306,10 +307,10 @@ export default function AnalysisBranches({ currentWs, datasetInfo, userId, setAc
               <label className="block space-y-1 text-sm"><span>Description</span><textarea className="input w-full min-h-20" value={description} onChange={(event) => setDescription(event.target.value)} placeholder="What are you testing?" maxLength={1000} /></label>
               <label className="block space-y-1 text-sm"><span>Source saved version</span><select aria-label="Branch source dataset" className="input w-full" value={baseObjectId} onChange={(event) => setBaseObjectId(event.target.value)}>
                 <option value="">Select an owned dataset</option>
-                {ownedObjects.map((object) => <option key={object.id} value={object.id} title={savedAnalysisLabel(object)}>{savedAnalysisLabel(object)}</option>)}
+                {latestVersions(ownedObjects, [baseObjectId, datasetInfo?.id]).map((object) => <option key={object.id} value={object.id} title={savedAnalysisLabel(object)}>{savedAnalysisLabel(object)}</option>)}
               </select></label>
               <button className="btn btn-primary w-full" disabled={!name.trim() || !baseObjectId || !!busy}>{busy === 'create' ? 'Creating…' : 'Create private branch'}</button>
-              {objects.length > ownedObjects.length && (
+              {objects.some((object) => Number(object.ownerUserId) !== Number(userId)) && (
                 <div className="rounded-lg border border-primary/25 bg-primary/5 p-3 text-xs text-textMuted">
                   To continue from a collaborator&apos;s dataset, first create your private checkpoint copy in Runs &amp; Results.
                   {setActiveTab && (
