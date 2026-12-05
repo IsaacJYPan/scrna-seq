@@ -8,11 +8,11 @@ const props = { datasetInfo: { cells: 100 }, pipelineState: { pca: true }, userE
 it('keeps parameter editing manual and sends the selected values with provenance/cache context', async () => {
   const callApi = vi.fn(async () => ({ result: { n_clusters: 2, cluster_names: ['0', '1'], cluster_sizes: [60, 40] }, provenance: { id: 'cluster-result' } }));
   render(<Clustering {...props} pcaProvId="pca-source" callApi={callApi} />);
-  fireEvent.change(screen.getByLabelText('Algorithm'), { target: { value: '4' } });
+  fireEvent.change(screen.getByLabelText('Method'), { target: { value: '4' } });
   fireEvent.change(screen.getByLabelText('Resolution'), { target: { value: '0.75' } });
   fireEvent.change(screen.getByLabelText('Principal components used'), { target: { value: '12' } });
   expect(callApi).not.toHaveBeenCalled();
-  fireEvent.click(screen.getByRole('button', { name: 'Run Clustering' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Run clustering' }));
   await waitFor(() => expect(callApi).toHaveBeenCalledOnce());
   expect(callApi.mock.calls[0][0]).toContain('dims=12&resolution=0.75&algorithm=4');
   expect(callApi.mock.calls[0][2]).toEqual(expect.objectContaining({ parentIds: ['pca-source'], onlyIfCached: false, useCache: true, cacheParams: expect.objectContaining({ dims: 12, resolution: 0.75, algorithm: 4 }) }));
@@ -23,10 +23,10 @@ it('blocks incomplete or out-of-range numeric parameters instead of submitting N
   const dims = screen.getByLabelText('Principal components used');
   fireEvent.change(dims, { target: { value: '' } });
   expect(screen.getByRole('alert')).toHaveTextContent('Principal components used');
-  expect(screen.getByRole('button', { name: 'Run Clustering' })).toBeDisabled();
+  expect(screen.getByRole('button', { name: 'Run clustering' })).toBeDisabled();
   fireEvent.change(dims, { target: { value: '12' } });
   fireEvent.change(screen.getByLabelText('Number of starts'), { target: { value: '0' } });
-  expect(screen.getByRole('button', { name: 'Run Clustering' })).toBeDisabled();
+  expect(screen.getByRole('button', { name: 'Run clustering' })).toBeDisabled();
   expect(callApi).not.toHaveBeenCalled();
 });
 it('shows an existing clustering from the analysis without running it again', async () => {
@@ -35,7 +35,7 @@ it('shows an existing clustering from the analysis without running it again', as
     : {});
   render(<Clustering {...props} sessionReady pipelineState={{ pca: true, cluster: true }} callApi={callApi} />);
   const saved = await screen.findByRole('region', { name: 'Saved clustering' });
-  await waitFor(() => expect(saved).toHaveTextContent('Showing the saved clustering.'));
+  await waitFor(() => expect(saved).toHaveTextContent('Showing the saved clusters.'));
   expect(saved).toHaveTextContent('Clusters3');
   expect(saved).toHaveTextContent('Cells705');
   // Only a cached lookup may touch /cluster; nothing is recomputed.

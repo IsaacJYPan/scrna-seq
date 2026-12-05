@@ -129,13 +129,13 @@ export default function Clustering({ callApi, datasetInfo, currentProvId: _curre
     paper_bgcolor: 'transparent', plot_bgcolor: 'transparent',
     font: { color: plotText, size: 12 },
     xaxis: { title: { text: 'Cluster' }, type: 'category', automargin: true, showgrid: false, zeroline: false },
-    yaxis: { title: { text: 'Cell Count' }, automargin: true, gridcolor: plotGrid, zeroline: false },
+    yaxis: { title: { text: 'Cells' }, automargin: true, gridcolor: plotGrid, zeroline: false },
     showlegend: false
   };
 
   return (
     <div className="page-scroll custom-scrollbar">
-      <PageHeader title="Clustering" description="Group cells with similar expression into clusters." className="mb-6" actions={<>
+      <PageHeader title="Cluster" description="Group cells whose genes behave alike. Clusters are a starting point for naming cell types, not the answer: compare several resolutions below before settling on one." className="mb-6" actions={<>
           {result && (
             <button
               className="text-primary border border-primary/50 hover:bg-primary/10 px-3 py-2 rounded text-sm flex items-center gap-2 transition"
@@ -148,7 +148,7 @@ export default function Clustering({ callApi, datasetInfo, currentProvId: _curre
             className={`btn ${result || hasSavedClusters ? 'btn-secondary border-primary text-primary' : 'btn-primary'} flex items-center gap-2`}
           >
             {running && <span className="animate-spin border-2 border-white border-t-transparent rounded-full w-4 h-4"></span>}
-            {result || hasSavedClusters ? 'Re-Cluster' : 'Run Clustering'}
+            {result || hasSavedClusters ? 'Run again' : 'Run clustering'}
           </button>
         </>} />
 
@@ -164,7 +164,7 @@ export default function Clustering({ callApi, datasetInfo, currentProvId: _curre
       {/* Parameters — always visible so user can re-cluster */}
       <div className="analysis-parameter-card card p-4 sm:p-6 mb-8 border-l-4 border-l-primary">
         <h3 className="font-bold flex items-center gap-2 text-text mb-5">
-          Clustering parameters
+          Settings
         </h3>
         <div className="analysis-parameter-grid">
           <div>
@@ -178,7 +178,7 @@ export default function Clustering({ callApi, datasetInfo, currentProvId: _curre
               />
               <output htmlFor="cluster-res" className="text-sm font-mono text-text font-bold">{resolution}</output>
             </div>
-            <p className="text-xs text-slate-400 mt-1">Higher splits cells into more, smaller clusters. Most datasets look sensible between 0.4 and 1.2.</p>
+            <p className="text-xs text-textMuted mt-1">Higher splits cells into more, smaller clusters. Most datasets look sensible between 0.4 and 1.2.</p>
           </div>
         </div>
 
@@ -188,7 +188,7 @@ export default function Clustering({ callApi, datasetInfo, currentProvId: _curre
           </summary>
           <div className="mt-4 p-4 bg-black/10 rounded-lg border border-border/50 analysis-advanced-grid">
             <div>
-              <label htmlFor="cluster-algo" className="block text-xs text-textMuted mb-1.5 font-medium">Algorithm</label>
+              <label htmlFor="cluster-algo" className="block text-xs text-textMuted mb-1.5 font-medium">Method</label>
               <select
                 id="cluster-algo"
                 value={algorithm}
@@ -208,7 +208,7 @@ export default function Clustering({ callApi, datasetInfo, currentProvId: _curre
                 onChange={e => setParam('dims', e.target.value === '' ? '' : Number(e.target.value))}
                 className="w-full bg-surface border border-border rounded p-2.5 text-sm text-text focus:outline-none focus:border-primary"
               />
-              <p className="text-xs text-slate-400 mt-1">How many PCA components to build the neighbor graph from (see the PCA page)</p>
+              <p className="text-xs text-textMuted mt-1">How many PCA components to compare cells on (see the PCA page)</p>
             </div>
             <div>
               <label htmlFor="cluster-k" className="block text-xs text-textMuted mb-1.5 font-medium">Neighbors per cell</label>
@@ -218,7 +218,7 @@ export default function Clustering({ callApi, datasetInfo, currentProvId: _curre
                 onChange={e => setParam('kParam', e.target.value === '' ? '' : Number(e.target.value))}
                 className="w-full bg-surface border border-border rounded p-2.5 text-sm text-text focus:outline-none focus:border-primary"
               />
-              <p className="text-xs text-slate-400 mt-1">How many similar cells each cell links to (default 20)</p>
+              <p className="text-xs text-textMuted mt-1">How many similar cells each cell links to (default 20)</p>
             </div>
             <div>
               <label htmlFor="cluster-nstart" className="block text-xs text-textMuted mb-1.5 font-medium">Number of starts</label>
@@ -228,7 +228,7 @@ export default function Clustering({ callApi, datasetInfo, currentProvId: _curre
                 onChange={e => setParam('nStart', e.target.value === '' ? '' : Number(e.target.value))}
                 className="w-full bg-surface border border-border rounded p-2.5 text-sm text-text focus:outline-none focus:border-primary"
               />
-              <p className="text-xs text-slate-400 mt-1">Repeats of the clustering, keeping the best (default 10)</p>
+              <p className="text-xs text-textMuted mt-1">Repeats of the clustering, keeping the best (default 10)</p>
             </div>
           </div>
         </details>
@@ -252,7 +252,7 @@ export default function Clustering({ callApi, datasetInfo, currentProvId: _curre
             {saved.error} <button type="button" className="underline" onClick={() => setSavedReload(count => count + 1)}>Try again</button>
           </p>}
           {saved.status === 'ready' && saved.values.length > 0 && <>
-            <p role="note" className="text-sm text-textMuted">Showing the saved clustering. Re-cluster to change it.</p>
+            <p role="note" className="text-sm text-textMuted">Showing the saved clusters. To change them, adjust the settings and click Run again.</p>
             <div className="analysis-metrics">
               <div className="card p-4 bg-black/5 dark:bg-black/20 text-center shadow-inner">
                 <div className="text-xs text-textMuted font-medium mb-1">Clusters</div>
@@ -272,7 +272,7 @@ export default function Clustering({ callApi, datasetInfo, currentProvId: _curre
               </div>
             </div>
             <div className="card p-6">
-              <h3 className="font-semibold text-text mb-4">Cluster Size Distribution</h3>
+              <h3 className="font-semibold text-text mb-4">Cells per cluster</h3>
               <div className="h-[300px]">
                 <Plot
                   data={barTrace(saved.values.map(row => row.value), saved.values.map(row => row.count))}
@@ -296,7 +296,7 @@ export default function Clustering({ callApi, datasetInfo, currentProvId: _curre
               <div className="text-2xl font-semibold text-primary">{result.result?.n_clusters}</div>
             </div>
             <div className="card p-4 bg-black/5 dark:bg-black/20 text-center shadow-inner">
-              <div className="text-xs text-textMuted font-medium mb-1">Algorithm</div>
+              <div className="text-xs text-textMuted font-medium mb-1">Method</div>
               <div className="text-lg font-bold text-text">{result.result?.algorithm}</div>
             </div>
             <div className="card p-4 bg-black/5 dark:bg-black/20 text-center shadow-inner">
@@ -311,7 +311,7 @@ export default function Clustering({ callApi, datasetInfo, currentProvId: _curre
 
           {/* Cluster size distribution */}
           <div className="card p-6">
-            <h3 className="font-semibold text-text mb-4">Cluster Size Distribution</h3>
+            <h3 className="font-semibold text-text mb-4">Cells per cluster</h3>
             <div className="h-[300px]">
               <Plot
                 data={barData}

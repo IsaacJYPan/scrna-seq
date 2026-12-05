@@ -101,7 +101,7 @@ async function main() {
       await page.locator('#cluster-dims').waitFor();
       const settings = { resolution: await page.locator('#cluster-res').inputValue(), dims: await page.locator('#cluster-dims').inputValue() };
       const done = rCall(/\/api\/r\/cluster/);
-      await page.getByRole('button', { name: /^(Run Clustering|Re-Cluster)$/ }).click();
+      await page.getByRole('button', { name: /^(Run clustering|Run again)$/ }).click();
       const response = await done;
       return { settings, url: response.url().replace(/^.*\/api\/r/, ''), status: response.status() };
     });

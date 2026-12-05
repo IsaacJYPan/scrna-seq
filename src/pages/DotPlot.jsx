@@ -190,7 +190,7 @@ export default function DotPlot({ datasetInfo, pipelineState, sessionReady, user
         <div className="text-center max-w-sm">
           <AlertTriangle size={48} className="mx-auto text-amber-500 mb-4" />
           <h2 className="text-xl font-bold text-text mb-2">Clustering Required</h2>
-          <p className="text-textMuted">Run Clustering first to group cells into identities for dot plot visualization.</p>
+          <p className="text-textMuted">Run clustering first to group cells into identities for dot plot visualization.</p>
         </div>
       </div>
     );
