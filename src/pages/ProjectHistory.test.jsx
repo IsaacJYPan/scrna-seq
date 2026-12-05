@@ -55,7 +55,7 @@ describe('ProjectHistory', () => {
         createdAt: '2026-06-30T00:01:30.000Z',
         error: {
           code: 'CELLCHAT_MIN_GROUP_CELLS',
-          message: 'At least two groups must meet the minimum cell threshold. Lower the threshold or revise the grouping.',
+          message: 'At least two groups must meet the minimum cell threshold. Lower Minimum cells per group under Advanced options, or choose other groups.',
         },
       }]),
       listProjectArtifacts: vi.fn(async () => [{
@@ -172,7 +172,7 @@ describe('ProjectHistory', () => {
     expect(screen.getByText('Cluster marker analysis')).toBeInTheDocument();
     expect(screen.getByText('This analysis needs attention. Review the settings and try again.')).toBeInTheDocument();
     expect(screen.getByText('The R script referenced an object or function that is not available.')).toBeInTheDocument();
-    expect(screen.getByText('At least two groups must meet the minimum cell threshold. Lower the threshold or revise the grouping.')).toBeInTheDocument();
+    expect(screen.getByText('At least two groups must meet the minimum cell threshold. Lower Minimum cells per group under Advanced options, or choose other groups.')).toBeInTheDocument();
     expect(screen.getByText('UMAP overview')).toBeInTheDocument();
     expect(screen.getByText("PBMC 3k → Normalized PBMC")).toBeInTheDocument();
 

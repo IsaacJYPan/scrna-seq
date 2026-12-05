@@ -16,14 +16,14 @@ const EXPERT_R_OWNER_MESSAGES = new Set([
   'Expert R storage capacity is temporarily unavailable. Try again later.',
 ]);
 const CELLCHAT_OWNER_MESSAGES = new Set([
-  'CellChat is unavailable in the current analysis runtime. Ask an operator to enable the required package profile.',
-  'CellChat needs valid clustering or identity labels. Run clustering or choose current identities and try again.',
-  'CellChat needs between two and 32 populated groups. Review the selected grouping and try again.',
-  'At least two groups must meet the minimum cell threshold. Lower the threshold or revise the grouping.',
-  'CellChat requires an RNA assay in the dataset.',
-  'CellChat requires normalized RNA data. Run normalization and try again.',
-  'Too few signaling genes overlap the selected CellChat database. Check the species and RNA assay.',
-  'CellChat could not construct a valid input. Review the grouping, assay, species, and dataset.',
+  'Cell communication is not available on this analysis server: the CellChat R package is not installed. Whoever runs the server can install it.',
+  'Cell communication needs clusters or labels. Run clustering first, or choose Current labels.',
+  'Cell communication needs between 2 and 32 groups with cells in them.',
+  'At least two groups must meet the minimum cell threshold. Lower Minimum cells per group under Advanced options, or choose other groups.',
+  'Cell communication needs RNA measurements, and this dataset has none.',
+  'Normalize the data first, then try again.',
+  'Too few of the known signaling genes were found in this dataset. Check that the species is right.',
+  'The analysis could not be set up from this dataset. Check the groups and species.',
 ]);
 
 // Codes whose server message tells the person where their analyses run and

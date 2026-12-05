@@ -19,22 +19,23 @@ const SAFE_HANDLER_DOMAIN_MESSAGES = Object.freeze({
   CHECKPOINT_INTEGRITY_FAILED: 'The cluster result did not match its recorded checksum and was discarded.',
   JOB_CANCELED: 'The job was canceled.',
   CELLCHAT_PACKAGES_UNAVAILABLE:
-    'CellChat is unavailable in the current analysis runtime. Ask an operator to enable the required package profile.',
+    'Cell communication is not available on this analysis server: the CellChat R package is not installed. Whoever runs the server can install it.',
   CELLCHAT_GROUPING_UNAVAILABLE:
-    'CellChat needs valid clustering or identity labels. Run clustering or choose current identities and try again.',
+    'Cell communication needs clusters or labels. Run clustering first, or choose Current labels.',
   CELLCHAT_GROUP_COUNT_INVALID:
-    'CellChat needs between two and 32 populated groups. Review the selected grouping and try again.',
+    'Cell communication needs between 2 and 32 groups with cells in them.',
   CELLCHAT_MIN_GROUP_CELLS:
-    'At least two groups must meet the minimum cell threshold. Lower the threshold or revise the grouping.',
-  CELLCHAT_ASSAY_UNAVAILABLE: 'CellChat requires an RNA assay in the saved analysis.',
+    'At least two groups must meet the minimum cell threshold. Lower Minimum cells per group under Advanced options, or choose other groups.',
+  CELLCHAT_ASSAY_UNAVAILABLE:
+    'Cell communication needs RNA measurements, and this dataset has none.',
   CELLCHAT_NORMALIZED_DATA_REQUIRED:
-    'CellChat requires normalized RNA data. Run normalization and try again.',
+    'Normalize the data first, then try again.',
   CELLCHAT_DATABASE_OVERLAP_LOW:
-    'Too few signaling genes overlap the selected CellChat database. Check the species and RNA assay.',
+    'Too few of the known signaling genes were found in this dataset. Check that the species is right.',
   CELLCHAT_NO_ELIGIBLE_INTERACTIONS:
-    'No eligible ligand-receptor pairs remain for this input and database. No communication result was calculated.',
+    'None of the known signal and receiver pairs could be tested in this dataset, so there is no result. Check that the species is right.',
   CELLCHAT_INPUT_INVALID:
-    'CellChat could not construct a valid input. Review the grouping, assay, species, and saved analysis.',
+    'The analysis could not be set up from this dataset. Check the groups and species.',
   SEURAT_QC_FILTER_EMPTY:
     'The QC filter removed almost every cell (fewer than 3 were left). Loosen the QC thresholds or turn off QC filtering, then run again.',
   SEURAT_MT_GENES_MISSING:

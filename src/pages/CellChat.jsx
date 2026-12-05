@@ -7,7 +7,6 @@ import {
   MessageSquare,
   Play,
   RefreshCw,
-  ShieldCheck,
 } from 'lucide-react';
 import { useTabParams } from '../hooks/useTabParams';
 import { hasAttachedLiveRObject } from '../liveRState';
@@ -23,29 +22,31 @@ const MAX_VISIBLE_ROWS = 100;
 const OPAQUE_GROUP_RE = /^Group ([1-9]\d*)$/;
 
 const GROUP_BY_OPTIONS = [
-  ['seurat_clusters', 'Seurat clusters'],
-  ['ident', 'Current identities'],
+  ['seurat_clusters', 'Clusters'],
+  ['ident', 'Current labels'],
 ];
 const SPECIES_OPTIONS = [
   ['human', 'Human'],
   ['mouse', 'Mouse'],
 ];
 const DATABASE_CATEGORY_OPTIONS = [
-  ['all', 'All CellChatDB categories'],
-  ['secreted_signaling', 'Secreted signaling'],
-  ['ecm_receptor', 'ECM–receptor'],
-  ['cell_cell_contact', 'Cell–cell contact'],
+  ['all', 'All kinds'],
+  ['secreted_signaling', 'Secreted signals'],
+  ['ecm_receptor', 'Signals through the surrounding tissue (ECM–receptor)'],
+  ['cell_cell_contact', 'Direct cell–cell contact'],
 ];
 const ANALYSIS_INTENT_OPTIONS = [
   ['single_context', 'One biological context only'],
 ];
 
 const DEFAULT_PARAMS = {
-  groupBy: '',
+  groupBy: 'seurat_clusters',
   assay: 'RNA',
   species: '',
-  databaseCategory: '',
-  analysisIntent: '',
+  databaseCategory: 'all',
+  // Only one scope exists; it is recorded with each run so results say what
+  // they cover.
+  analysisIntent: 'single_context',
   minCellsPerGroup: 10,
   maxCellsPerGroup: 5000,
   maxTotalCells: 10000,
@@ -81,11 +82,11 @@ function buildCellChatParams(params) {
     clampInteger(params.maxTotalCells, 1000, 10000, 10000)
   );
   return {
-    groupBy: allowedValue(params.groupBy, GROUP_BY_OPTIONS),
+    groupBy: allowedValue(params.groupBy, GROUP_BY_OPTIONS, DEFAULT_PARAMS.groupBy),
     assay: 'RNA',
     species: allowedValue(params.species, SPECIES_OPTIONS),
-    databaseCategory: allowedValue(params.databaseCategory, DATABASE_CATEGORY_OPTIONS),
-    analysisIntent: allowedValue(params.analysisIntent, ANALYSIS_INTENT_OPTIONS),
+    databaseCategory: allowedValue(params.databaseCategory, DATABASE_CATEGORY_OPTIONS, DEFAULT_PARAMS.databaseCategory),
+    analysisIntent: allowedValue(params.analysisIntent, ANALYSIS_INTENT_OPTIONS, 'single_context'),
     minCellsPerGroup,
     maxCellsPerGroup,
     maxTotalCells,
@@ -98,14 +99,14 @@ function buildCellChatParams(params) {
 
 function cellChatReasonMessage(code) {
   const messages = {
-    CELLCHAT_PACKAGES_UNAVAILABLE: 'CellChat is unavailable in the current analysis runtime. Ask an operator to enable the required package profile.',
-    CELLCHAT_GROUPING_UNAVAILABLE: 'CellChat needs valid clustering or identity labels. Run clustering or choose current identities and try again.',
-    CELLCHAT_GROUP_COUNT_INVALID: 'CellChat needs between two and 32 populated groups. Review the selected grouping and try again.',
-    CELLCHAT_MIN_GROUP_CELLS: 'At least two groups must meet the minimum cell threshold. Lower the threshold or revise the grouping.',
-    CELLCHAT_ASSAY_UNAVAILABLE: 'CellChat requires an RNA assay in the dataset.',
-    CELLCHAT_NORMALIZED_DATA_REQUIRED: 'CellChat requires normalized RNA data. Run normalization and try again.',
-    CELLCHAT_DATABASE_OVERLAP_LOW: 'Too few signaling genes overlap the selected CellChat database. Check the species and RNA assay.',
-    CELLCHAT_INPUT_INVALID: 'CellChat could not construct a valid input. Review the grouping, assay, species, and dataset.',
+    CELLCHAT_PACKAGES_UNAVAILABLE: 'Cell communication is not available on this analysis server: the CellChat R package is not installed. Whoever runs the server can install it.',
+    CELLCHAT_GROUPING_UNAVAILABLE: 'Cell communication needs clusters or labels. Run clustering first, or choose Current labels.',
+    CELLCHAT_GROUP_COUNT_INVALID: 'Cell communication needs between 2 and 32 groups with cells in them.',
+    CELLCHAT_MIN_GROUP_CELLS: 'At least two groups must meet the minimum cell threshold. Lower Minimum cells per group under Advanced options, or choose other groups.',
+    CELLCHAT_ASSAY_UNAVAILABLE: 'Cell communication needs RNA measurements, and this dataset has none.',
+    CELLCHAT_NORMALIZED_DATA_REQUIRED: 'Normalize the data first, then try again.',
+    CELLCHAT_DATABASE_OVERLAP_LOW: 'Too few of the known signaling genes were found in this dataset. Check that the species is right.',
+    CELLCHAT_INPUT_INVALID: 'The analysis could not be set up from this dataset. Check the groups and species.',
   };
   return messages[code] || null;
 }
@@ -295,18 +296,18 @@ function GroupCell({ group, labels }) {
 
 function InteractionTable({ interactions, labels }) {
   if (!interactions.length) {
-    return <EmptyNotice title="No retained interactions in the safe preview">The private result table may contain no retained candidates for the configured thresholds.</EmptyNotice>;
+    return <EmptyNotice title="No signals passed the cutoff">Try a looser p-value cutoff under Advanced options.</EmptyNotice>;
   }
   return (
     <div className="overflow-x-auto rounded-lg border border-border">
       <table className="w-full min-w-[760px] text-left text-xs">
         <thead className="bg-background text-xs font-medium text-textMuted">
           <tr>
-            <th className="p-3">Source group</th>
-            <th className="p-3">Target group</th>
-            <th className="p-3">Ligand–receptor candidate</th>
+            <th className="p-3" title="The group making the signal (ligand)">From</th>
+            <th className="p-3" title="The group receiving the signal (receptor)">To</th>
+            <th className="p-3" title="Ligand–receptor pair">Signal → receiver gene</th>
             <th className="p-3">Pathway</th>
-            <th className="p-3">Probability</th>
+            <th className="p-3" title="Communication probability">Strength</th>
             <th className="p-3">p-value</th>
           </tr>
         </thead>
@@ -329,17 +330,17 @@ function InteractionTable({ interactions, labels }) {
 
 function PathwayTable({ pathways, labels }) {
   if (!pathways.length) {
-    return <EmptyNotice title="No pathway preview returned">No pathway-level candidate rows were retained in the bounded public summary.</EmptyNotice>;
+    return <EmptyNotice title="No pathways passed the cutoff">Try a looser p-value cutoff under Advanced options.</EmptyNotice>;
   }
   return (
     <div className="overflow-x-auto rounded-lg border border-border">
       <table className="w-full min-w-[680px] text-left text-xs">
         <thead className="bg-background text-xs font-medium text-textMuted">
           <tr>
-            <th className="p-3">Signaling pathway</th>
-            <th className="p-3">Source group</th>
-            <th className="p-3">Target group</th>
-            <th className="p-3">Probability</th>
+            <th className="p-3">Pathway</th>
+            <th className="p-3" title="The group making the signal">From</th>
+            <th className="p-3" title="The group receiving the signal">To</th>
+            <th className="p-3" title="Communication probability">Strength</th>
             <th className="p-3">p-value</th>
           </tr>
         </thead>
@@ -368,8 +369,8 @@ function GroupList({ groups, title, emptyText, showReason = false }) {
         {groups.map(group => (
           <li key={group.key} className="rounded border border-border bg-surface/60 px-3 py-2 text-xs">
             <div className="font-bold text-text">{group.name}</div>
-            {group.inputCells !== undefined && <div className="mt-1 font-mono text-textMuted">{formatNumber(group.inputCells, 0)} input cells</div>}
-            {group.analyzedCells !== undefined && <div className="mt-1 font-mono text-textMuted">{formatNumber(group.analyzedCells, 0)} analyzed cells</div>}
+            {group.inputCells !== undefined && <div className="mt-1 font-mono text-textMuted">{formatNumber(group.inputCells, 0)} cells</div>}
+            {group.analyzedCells !== undefined && <div className="mt-1 font-mono text-textMuted">{formatNumber(group.analyzedCells, 0)} used</div>}
             {showReason && group.reason && <div className="mt-1 text-textMuted">{group.reason}</div>}
           </li>
         ))}
@@ -401,10 +402,6 @@ export default function CellChat({
     terminal, refreshJobState, submitJob, cancelJob: cancelActiveJob,
   } = useProjectAnalysisJob({ jobType: CELLCHAT_JOB_TYPE, activeProjectId, selectedObjectId });
   const activeProject = (currentWs?.projects || []).find(project => project.id === activeProjectId) || null;
-  const selectedAnalysis = (currentWs?.objects || []).find(object => object.id === selectedObjectId)
-    || datasetInfo
-    || null;
-  const selectedAnalysisName = selectedAnalysis?.displayName || selectedAnalysis?.name || 'Selected analysis';
   const isDbBackedObject = typeof selectedObjectId === 'string' && /^ao_[0-9a-f]+$/i.test(selectedObjectId);
   const liveObjectAttached = hasAttachedLiveRObject(datasetInfo);
   const canWriteProject = JOB_WRITE_ROLES.has(activeProject?.role);
@@ -427,17 +424,14 @@ export default function CellChat({
       && safeParams.groupBy
       && safeParams.species
       && safeParams.databaseCategory
-      && safeParams.analysisIntent
       && !loading
   );
   const missingChoices = [
-    !safeParams.groupBy && 'group labels',
+    !safeParams.groupBy && 'which groups to compare',
     !safeParams.species && 'a species',
-    !safeParams.databaseCategory && 'a database category',
-    !safeParams.analysisIntent && 'the analysis intent',
+    !safeParams.databaseCategory && 'the kinds of signals',
   ].filter(Boolean);
   const summaryArtifact = artifacts.find(artifact => artifact.artifactType === 'cellchat_summary') || null;
-  const resultsArtifact = artifacts.find(artifact => artifact.artifactType === 'cellchat_results') || null;
   const summary = useMemo(
     () => sanitizeSummary(summaryArtifact?.metadata?.summary),
     [summaryArtifact]
@@ -485,31 +479,31 @@ export default function CellChat({
 
   const launchJob = useCallback(async () => {
     setError(null);
-    if (!userEmail) return setError('Sign in before starting CellChat inference.');
-    if (!activeProjectId) return setError('Select a project before starting CellChat inference.');
+    if (!userEmail) return setError('Sign in before running cell communication.');
+    if (!activeProjectId) return setError('Select a project first.');
     if (!selectedObjectId || !isDbBackedObject) {
-      return setError('Select a dataset before starting CellChat inference.');
+      return setError('Select a dataset first.');
     }
     if (!canWriteProject) return setError('Your project role can view results but cannot start analysis jobs.');
     if (!ownsPrivateLiveObject) {
-      return setError('This analysis belongs to another member. Create a branch from its saved version in your private analysis workspace before starting CellChat inference.');
+      return setError('This analysis belongs to another member. Create a branch from its saved version before running this analysis.');
     }
     if (!sessionReady || !liveObjectAttached) {
-      return setError('Open this dataset in your private analysis workspace before starting CellChat inference.');
+      return setError('Open this dataset first. Runs & Results lists its saved versions.');
     }
     if (unsavedLiveChanges) {
       return setError('Your latest steps are still saving. Try again once the bar at the top says All changes saved.');
     }
     if (!safeParams.groupBy || !safeParams.species || !safeParams.databaseCategory || !safeParams.analysisIntent) {
-      return setError('Choose a grouping, species, CellChat database category, and the single-context analysis intent.');
+      return setError('Choose the groups to compare, a species and the kinds of signals.');
     }
 
     const api = window.electronAPI || {};
     if (!api.createCellChatInferenceJob) {
-      return setError('CellChat analysis is temporarily unavailable.');
+      return setError('Cell communication is temporarily unavailable.');
     }
     if (typeof callApi !== 'function') {
-      return setError('CellChat validation is temporarily unavailable.');
+      return setError('Cell communication is temporarily unavailable.');
     }
 
     await submitJob(async () => {
@@ -519,7 +513,7 @@ export default function CellChat({
         { useCache: false }
       );
       if (preflight?.ready !== true) {
-        throw Object.assign(new Error(cellChatReasonMessage(preflight?.code) || 'CellChat could not validate this dataset.'), {
+        throw Object.assign(new Error(cellChatReasonMessage(preflight?.code) || 'This dataset could not be checked for cell communication.'), {
           code: preflight?.code,
         });
       }
@@ -553,7 +547,7 @@ export default function CellChat({
         <div className="max-w-sm">
           <FileText size={48} className="mx-auto mb-4 text-slate-400 opacity-50" />
           <h2 className="mb-2 text-xl font-bold text-text">No dataset selected</h2>
-          <p className="text-sm text-textMuted">Select a saved, clustered analysis before running CellChat inference.</p>
+          <p className="text-sm text-textMuted">Open a clustered dataset to look for signals between groups of cells.</p>
         </div>
       </div>
     );
@@ -562,31 +556,24 @@ export default function CellChat({
   return (
     <div className="page-scroll custom-scrollbar">
       <div className="mx-auto flex max-w-6xl flex-col gap-4">
-        <PageHeader title="CellChat communication candidates" icon={MessageSquare} description={<>
-          Find candidate signaling between cell groups using CellChat&apos;s ligand–receptor database.
-        </>} actions={<>
-
+        <PageHeader title="Cell communication" icon={MessageSquare} description={<>
+          Find likely signals between groups of cells: one group makes a signal molecule and another group makes its receiver.
+        </>} actions={<div className="flex flex-col items-end gap-1.5"><div className="flex flex-wrap justify-end gap-2">
             <button onClick={launchJob} disabled={!canLaunch} aria-describedby={!loading && missingChoices.length ? 'cellchat-start-requirements' : undefined} className="btn btn-primary inline-flex items-center gap-2 text-sm disabled:opacity-50">
               {loading ? <Loader2 size={16} className="animate-spin" /> : <Play size={16} />}
-              Start CellChat Inference
+              Run cell communication
             </button>
-            {!loading && missingChoices.length > 0 && <p id="cellchat-start-requirements" className="w-full text-right text-xs text-textMuted">
-              Choose {missingChoices.length > 1 ? `${missingChoices.slice(0, -1).join(', ')} and ${missingChoices.at(-1)}` : missingChoices[0]} to start.
-            </p>}
-            {job?.id && (
+            {job?.id && !terminal && (
               <button onClick={() => refreshJobState(job.id)} disabled={refreshing} className="btn btn-secondary inline-flex items-center gap-2 text-sm">
                 {refreshing ? <Loader2 size={16} className="animate-spin" /> : <RefreshCw size={16} />}
                 Refresh
               </button>
             )}
-
-        </>} />
-
-        <dl className="grid grid-cols-2 sm:grid-cols-3 gap-x-5 gap-y-3 rounded-lg border border-border bg-surface/50 px-4 py-3 text-sm">
-          <div className="min-w-0"><dt className="text-xs text-textMuted">Project</dt><dd className="break-words font-medium text-text">{activeProject?.name || 'Selected project'}</dd></div>
-          <div className="min-w-0"><dt className="text-xs text-textMuted">Dataset</dt><dd className="break-words text-text">{selectedObjectId ? selectedAnalysisName : 'None selected'}</dd></div>
-          <div className="min-w-0 col-span-2 sm:col-span-1"><dt className="text-xs text-textMuted">Assay</dt><dd className="text-text">RNA</dd></div>
-        </dl>
+            </div>
+            {!loading && missingChoices.length > 0 && <p id="cellchat-start-requirements" className="max-w-[18rem] text-right text-xs text-textMuted">
+              Choose {missingChoices.length > 1 ? `${missingChoices.slice(0, -1).join(', ')} and ${missingChoices.at(-1)}` : missingChoices[0]} to start.
+            </p>}
+        </div>} />
 
         {isDbBackedObject && ownsPrivateLiveObject && unsavedLiveChanges && (
           <p role="status" className="rounded-lg border border-border bg-surface p-3 text-sm text-textMuted">Saving your latest steps. Runs use the saved analysis, so start this run once the bar at the top says All changes saved.</p>
@@ -594,7 +581,7 @@ export default function CellChat({
 
         {error && (
           <div className="rounded-lg border border-danger/30 bg-danger/10 p-4 text-danger" role="alert">
-            <div className="flex items-center gap-2 font-bold"><AlertTriangle size={18} /> CellChat analysis unavailable</div>
+            <div className="flex items-center gap-2 font-bold"><AlertTriangle size={18} /> Cell communication could not start</div>
             <p className="mt-1 text-sm">{publicErrorMessage(error, 'This analysis needs attention. Review the settings and try again.')}</p>
           </div>
         )}
@@ -607,7 +594,7 @@ export default function CellChat({
 
         {isDbBackedObject && !canWriteProject && (
           <div className="rounded-lg border border-amber-500/30 bg-amber-500/10 p-4 text-sm text-amber-900 dark:text-amber-200">
-            Your project role is read-only. You can inspect saved CellChat summaries, but only an owner, administrator, or analyst can start a new analysis.
+            Your project role is read-only. You can look at saved results, but only an owner, administrator or analyst can start a new run.
           </div>
         )}
 
@@ -629,52 +616,37 @@ export default function CellChat({
 
         {isDbBackedObject && canWriteProject && sessionReady && liveObjectAttached && ownsPrivateLiveObject && !computeReady && (
           <div className="rounded-lg border border-amber-500/30 bg-amber-500/10 p-4 text-sm text-amber-900 dark:text-amber-200">
-            Compute is temporarily unavailable. You can submit this analysis now; it will wait in the durable queue until compute is available.
+            The analysis server is busy or offline. You can start the run now; it waits in line until the server is free.
           </div>
         )}
 
         <section className="rounded-lg border border-border bg-surface/50 p-5">
-          <h3 className="text-lg font-bold text-text">New run settings</h3>
-          <p className="mt-1 max-w-4xl text-sm text-textMuted">
-            Select every biological choice deliberately. This workflow is limited to one biological context; it does not perform a treated-versus-control or other between-condition comparison.
-          </p>
-          <div className="mt-4 grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-4">
+          <h3 className="text-lg font-bold text-text">Settings</h3>
+          <div className="mt-4 grid grid-cols-1 gap-4 md:grid-cols-3">
             <label className="block">
-              <span className="mb-1.5 block text-xs font-medium text-textMuted">Group labels (required)</span>
-              <select value={params.groupBy} onChange={event => setParam('groupBy', event.target.value)} className="w-full rounded border border-border bg-surface p-2.5 text-sm text-text">
-                <option value="">Choose grouping</option>
+              <span className="mb-1.5 block text-xs font-medium text-textMuted">Compare groups of</span>
+              <select value={safeParams.groupBy} onChange={event => setParam('groupBy', event.target.value)} className="w-full rounded border border-border bg-surface p-2.5 text-sm text-text">
                 {GROUP_BY_OPTIONS.map(([value, label]) => <option value={value} key={value} title={label}>{label}</option>)}
               </select>
             </label>
             <label className="block">
-              <span className="mb-1.5 block text-xs font-medium text-textMuted">Assay</span>
-              <input value="RNA" readOnly aria-label="Assay" className="w-full cursor-not-allowed rounded border border-border bg-surface/70 p-2.5 text-sm text-textMuted" />
-            </label>
-            <label className="block">
-              <span className="mb-1.5 block text-xs font-medium text-textMuted">Species (required)</span>
+              <span className="mb-1.5 block text-xs font-medium text-textMuted" title="Needed because human and mouse genes use different signal databases.">Species</span>
               <select value={params.species} onChange={event => setParam('species', event.target.value)} className="w-full rounded border border-border bg-surface p-2.5 text-sm text-text">
                 <option value="">Choose species</option>
                 {SPECIES_OPTIONS.map(([value, label]) => <option value={value} key={value} title={label}>{label}</option>)}
               </select>
             </label>
             <label className="block">
-              <span className="mb-1.5 block text-xs font-medium text-textMuted">Database category (required)</span>
-              <select value={params.databaseCategory} onChange={event => setParam('databaseCategory', event.target.value)} className="w-full rounded border border-border bg-surface p-2.5 text-sm text-text">
-                <option value="">Choose database category</option>
+              <span className="mb-1.5 block text-xs font-medium text-textMuted">Kinds of signals</span>
+              <select value={safeParams.databaseCategory} onChange={event => setParam('databaseCategory', event.target.value)} className="w-full rounded border border-border bg-surface p-2.5 text-sm text-text">
                 {DATABASE_CATEGORY_OPTIONS.map(([value, label]) => <option value={value} key={value} title={label}>{label}</option>)}
               </select>
             </label>
-            <label className="block">
-              <span className="mb-1.5 block text-xs font-medium text-textMuted">Analysis intent (required)</span>
-              <select value={params.analysisIntent} onChange={event => setParam('analysisIntent', event.target.value)} className="w-full rounded border border-border bg-surface p-2.5 text-sm text-text">
-                <option value="">Confirm analysis scope</option>
-                {ANALYSIS_INTENT_OPTIONS.map(([value, label]) => <option value={value} key={value} title={label}>{label}</option>)}
-              </select>
-            </label>
           </div>
+          <p className="mt-3 text-xs text-textMuted">All cells are analyzed together as one sample. Comparing conditions (for example treated against control) is not available here yet.</p>
           <details className="mt-4 rounded-lg border border-border bg-background/30 p-4">
             <summary className="cursor-pointer text-sm font-bold text-text">Advanced options</summary>
-            <p className="mt-2 text-xs text-textMuted">Sampling bounds, display limits, statistical cutoff, and reproducibility seed.</p>
+            <p className="mt-2 text-xs text-textMuted">Uses the CellChat method and its ligand–receptor database on the RNA measurements.</p>
             <div className="mt-4 grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-4">
             <label className="block">
               <span className="mb-1.5 block text-xs font-medium text-textMuted">Minimum cells per group</span>
@@ -705,19 +677,17 @@ export default function CellChat({
               <input type="number" min="0" max="2147483647" value={params.randomSeed} onChange={event => setParam('randomSeed', event.target.value)} className="w-full rounded border border-border bg-surface p-2.5 text-sm text-text" />
             </label>
             </div>
-            <p className="mt-3 text-xs text-textMuted">Runs include up to 10,000 cells. The random seed makes sampling repeatable.</p>
+            <p className="mt-3 text-xs text-textMuted">Large groups are randomly sampled down to these limits. The random seed makes that sampling repeatable.</p>
           </details>
         </section>
 
+        {job && job.status !== 'completed' && (
         <section className="rounded-lg border border-border bg-surface/50 p-5">
           <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
-            <div>
-              <h3 className="flex items-center gap-2 text-lg font-bold text-text">Run status</h3>
-              <p className="mt-1 text-sm text-textMuted">Compute is allocated when available. When demand is high, a new analysis waits for compute.</p>
-            </div>
+            <h3 className="flex items-center gap-2 text-lg font-bold text-text">Run status</h3>
             <div className="flex items-center gap-2">
-              {job?.status && <StatusBadge tone={runStatusTone(job.status)}>{displayRunStatus(job.status)}</StatusBadge>}
-              {job?.id && !terminal && canCancelJob && (
+              <StatusBadge tone={runStatusTone(job.status)}>{displayRunStatus(job.status)}</StatusBadge>
+              {job.id && !terminal && canCancelJob && (
                 <button
                   onClick={cancelJob}
                   disabled={canceling}
@@ -729,121 +699,85 @@ export default function CellChat({
               )}
             </div>
           </div>
-          {!job ? (
-            <EmptyNotice title="No CellChat analysis run yet">Choose the required study choices above, then start CellChat inference.</EmptyNotice>
-          ) : (
-            <div className="space-y-4">
-              <div className="grid grid-cols-1 gap-3 text-sm md:grid-cols-2">
-                <div><div className="text-xs font-medium text-textMuted">Outcome</div><div className="mt-1 text-text">{displayRunStatus(job.status)}</div></div>
-                <div><div className="text-xs font-medium text-textMuted">Last refreshed</div><div className="mt-1 text-text">{formatDate(lastRefreshedAt)}</div></div>
-              </div>
-              {job.error?.message && <div className="rounded border border-danger/30 bg-danger/10 px-3 py-2 text-sm text-danger">{publicErrorMessage(job.error, 'This analysis needs attention. Review the settings and try again.')}</div>}
-              <JobLogs logs={visibleLogs} />
-            </div>
-          )}
+          <div className="space-y-4">
+            {!terminal && <p className="text-sm text-textMuted">Last checked {formatDate(lastRefreshedAt)}. When the server is busy, a new run waits in line.</p>}
+            {job.error?.message && <div className="rounded border border-danger/30 bg-danger/10 px-3 py-2 text-sm text-danger">{publicErrorMessage(job.error, 'This analysis needs attention. Review the settings and try again.')}</div>}
+            <JobLogs logs={visibleLogs} />
+          </div>
         </section>
+        )}
 
         <section className="rounded-lg border border-border bg-surface/50 p-5">
-          <div className="mb-4 flex flex-wrap items-start justify-between gap-3">
-            <div>
-              <h3 className="flex items-center gap-2 text-lg font-bold text-text">CellChat summary</h3>
-              <p className="mt-1 text-sm text-textMuted">This page shows a bounded candidate summary for interpretation. The complete interaction table is available through authorized export.</p>
-            </div>
-            {summaryArtifact && <StatusBadge tone="green">summary available</StatusBadge>}
-          </div>
+          <h3 className="mb-1 text-lg font-bold text-text">Results</h3>
+          <p className="mb-4 text-sm text-textMuted">
+            These are likely signals predicted from which genes each group makes, using a database of known signal and receiver pairs. They suggest where to look; they do not show that the cells actually signalled to each other.
+          </p>
 
           {summary ? (
             <div className="space-y-6">
               <div className="grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-4">
-                <Metric label="Cells analyzed" value={`${formatNumber(summary.analyzedCellCount, 0)} / ${formatNumber(summary.inputCellCount, 0)}`} detail="After bounded sampling" />
-                <Metric label="Groups analyzed" value={`${formatNumber(summary.analyzedGroupCount, 0)} / ${formatNumber(summary.inputGroupCount, 0)}`} detail={`${formatNumber(summary.excludedGroupCount, 0)} excluded`} />
-                <Metric label="Candidate interactions" value={formatNumber(summary.candidateInteractionCount, 0)} detail="Before retention cutoff" />
-                <Metric label="Retained interactions" value={formatNumber(summary.retainedInteractionCount, 0)} detail={`${formatNumber(summary.retainedPathwayCount, 0)} signaling pathways`} />
+                <Metric label="Cells used" value={`${formatNumber(summary.analyzedCellCount, 0)} / ${formatNumber(summary.inputCellCount, 0)}`} detail="Large groups are sampled" />
+                <Metric label="Groups used" value={`${formatNumber(summary.analyzedGroupCount, 0)} / ${formatNumber(summary.inputGroupCount, 0)}`} detail={`${formatNumber(summary.excludedGroupCount, 0)} too small`} />
+                <Metric label="Signals tested" value={formatNumber(summary.candidateInteractionCount, 0)} detail="Signal and receiver pairs" />
+                <Metric label="Signals found" value={formatNumber(summary.retainedInteractionCount, 0)} detail={`in ${formatNumber(summary.retainedPathwayCount, 0)} pathways`} />
               </div>
 
-              <h4 className="text-sm font-bold text-text">Recorded run settings</h4>
-              <div className="grid grid-cols-1 gap-3 text-sm md:grid-cols-2 xl:grid-cols-4">
-                <div className="rounded border border-border bg-surface/60 p-3"><div className="text-xs font-medium text-textMuted">Grouping</div><div className="mt-1 font-bold text-text">{formatGroupBy(summary.groupBy || resolvedParams.groupBy)}</div></div>
-                <div className="rounded border border-border bg-surface/60 p-3"><div className="text-xs font-medium text-textMuted">Species / assay</div><div className="mt-1 font-bold text-text">{summary.species || resolvedParams.species || 'Not recorded'} / {summary.assay || resolvedParams.assay || 'RNA'}</div></div>
-                <div className="rounded border border-border bg-surface/60 p-3"><div className="text-xs font-medium text-textMuted">Database category</div><div className="mt-1 font-bold text-text">{formatCategory(summary.databaseCategory || resolvedParams.databaseCategory)}</div></div>
-                <div className="rounded border border-border bg-surface/60 p-3"><div className="text-xs font-medium text-textMuted">Analysis scope</div><div className="mt-1 font-bold text-text">{(summary.analysisIntent || resolvedParams.analysisIntent) === 'single_context' ? 'One biological context' : 'Not recorded'}</div></div>
-              </div>
+              <p className="text-xs text-textMuted">
+                {formatGroupBy(summary.groupBy || resolvedParams.groupBy)} · {(summary.species || resolvedParams.species || 'species not recorded')} · {formatCategory(summary.databaseCategory || resolvedParams.databaseCategory)}
+              </p>
 
               {summary.warnings.length > 0 && (
                 <div className="rounded-lg border border-amber-500/30 bg-amber-500/10 p-4 text-sm text-amber-900 dark:text-amber-200">
-                  <div className="mb-2 font-bold">Analysis notes</div>
+                  <div className="mb-2 font-bold">Notes from this run</div>
                   <ul className="list-disc space-y-1 pl-5">
                     {summary.warnings.map((warning, index) => <li key={`${warning}-${index}`}>{warning}</li>)}
                   </ul>
                 </div>
               )}
 
-              <div className="grid grid-cols-1 gap-6 xl:grid-cols-2">
-                <GroupList groups={summary.groups} title="Analyzed groups" emptyText="No group rows were included in the bounded summary." />
-                <GroupList groups={summary.excludedGroups} title="Excluded groups" emptyText="No groups were excluded in the bounded summary." showReason />
+              <div>
+                <h4 className="mb-2 text-sm font-bold text-text">Strongest signals</h4>
+                <InteractionTable interactions={summary.topInteractions} labels={ownerGroupLabels} />
+                <p className="mt-2 text-xs text-textMuted">
+                  Strength compares signals within this run. Large groups were sampled down, so it does not reflect how many cells each group has.
+                  {!ownerGroupLabels && ownerGroupKeyUnavailable && ' Group names appear here while the dataset is open; they are not saved with the shared result.'}
+                </p>
               </div>
 
-              <div className="rounded-lg border border-border bg-surface/60 p-4 text-sm">
-                <h4 className="font-bold text-text">Group labels in this private analysis workspace</h4>
-                <p className="mt-1 text-textMuted">
-                  Group labels are available only while the owner&apos;s dataset is open in their private analysis workspace; they are not saved with the shared result. If identities changed after this analysis ran, rerun it before interpreting the mapping.
-                </p>
-                {ownerGroupKey?.groups?.length ? (
+              <div>
+                <h4 className="mb-2 text-sm font-bold text-text">Strongest pathways</h4>
+                <PathwayTable pathways={summary.topPathways} labels={ownerGroupLabels} />
+              </div>
+
+              <details className="rounded-lg border border-border bg-background/30 p-4 text-sm">
+                <summary className="cursor-pointer font-bold text-text">Groups used</summary>
+                {ownerGroupKey?.groups?.length > 0 && (
                   <ul className="mt-3 grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-3">
                     {ownerGroupKey.groups.map(row => (
                       <li key={row.group} className="rounded border border-border/70 bg-background/30 px-3 py-2 text-xs">
                         <span className="font-mono font-bold text-text">{row.group}</span>
                         <span className="mx-2 text-textMuted">→</span>
                         <span className="font-bold text-text">{row.label}</span>
-                        <span className="ml-2 font-mono text-textMuted">({formatNumber(row.inputCells, 0)} input cells)</span>
+                        <span className="ml-2 font-mono text-textMuted">({formatNumber(row.inputCells, 0)} cells)</span>
                       </li>
                     ))}
                   </ul>
-                ) : (
-                  <p className="mt-3 text-xs text-textMuted">
-                    {ownerGroupKeyUnavailable
-                      ? 'The group-label mapping is unavailable. Open the source dataset in your private analysis workspace to recover it.'
-                      : 'Loading group labels from the attached private analysis workspace…'}
-                  </p>
                 )}
-              </div>
+                <p className="mt-3 text-xs text-textMuted">Group names are shown only while your dataset is open; they are not saved with the shared result. If the labels changed after this run, run it again.</p>
+                <div className="mt-4 grid grid-cols-1 gap-6 xl:grid-cols-2">
+                  <GroupList groups={summary.groups} title="Included" emptyText="No groups were recorded." />
+                  <GroupList groups={summary.excludedGroups} title="Left out (too few cells)" emptyText="No groups were left out." showReason />
+                </div>
+              </details>
 
-              <p className="rounded border border-border bg-surface/40 p-3 text-xs text-textMuted">
-                Communication probabilities use capped per-group expression and do not encode original population abundance. Compare candidates within this configured run; do not interpret probability as an abundance-weighted communication rate.
-              </p>
-
-              <div>
-                <h4 className="mb-2 text-sm font-bold text-text">Top candidate interactions</h4>
-                <p className="mb-3 text-xs text-textMuted">These are database-guided ligand–receptor predictions, not observations of direct physical contact or causal signaling.</p>
-                <InteractionTable interactions={summary.topInteractions} labels={ownerGroupLabels} />
-              </div>
-
-              <div>
-                <h4 className="mb-2 text-sm font-bold text-text">Top candidate signaling pathways</h4>
-                <PathwayTable pathways={summary.topPathways} labels={ownerGroupLabels} />
-              </div>
-
-              <div className="rounded-lg border border-primary/20 bg-primary/5 p-4 text-sm text-textMuted">
-                A saved summary is available. The full interaction table is available only through its authorized export.
-              </div>
+              <p className="text-xs text-textMuted">The full table of signals can be downloaded from Runs &amp; Results.</p>
             </div>
           ) : job?.status === 'completed' ? (
-            <EmptyNotice title="Analysis completed without a summary">Review the recorded analysis details. If a result completed, its authorized export is available in Runs &amp; Results.</EmptyNotice>
+            <EmptyNotice title="The run finished without results">Check Runs &amp; Results for details.</EmptyNotice>
           ) : (
-            <EmptyNotice title="No CellChat summary yet">A bounded summary appears here after the analysis finishes successfully.</EmptyNotice>
-          )}
-
-          {resultsArtifact && (
-            <div className="mt-4 rounded-lg border border-amber-500/30 bg-amber-500/10 p-4 text-sm text-amber-900 dark:text-amber-200">
-              A detailed result table is available through the authorized export in Runs &amp; Results.
-            </div>
+            <EmptyNotice title="No results yet">Results appear here after you run cell communication.</EmptyNotice>
           )}
         </section>
-
-        <div className="rounded-lg border border-primary/20 bg-primary/5 p-4 text-sm text-textMuted">
-          <div className="mb-1 flex items-center gap-2 font-bold text-text"><ShieldCheck size={16} className="text-primary" /> How to interpret this result</div>
-          CellChat produces candidate predictions from expression patterns and a curated ligand–receptor database. It does not prove that cells communicated, physically contacted, or caused a response. This v1 supports one biological context only; condition or patient comparisons require sample-aware study metadata and are not available here.
-        </div>
       </div>
     </div>
   );

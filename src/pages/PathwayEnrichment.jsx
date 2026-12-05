@@ -350,21 +350,20 @@ export default function PathwayEnrichment({
       <div className="mx-auto flex max-w-6xl flex-col gap-4">
         <PageHeader title="Pathway enrichment" description={<>
           Find biological processes whose genes are unusually high or low in one cluster compared with all other cells.
-        </>} actions={<>
-
+        </>} actions={<div className="flex flex-col items-end gap-1.5"><div className="flex flex-wrap justify-end gap-2">
             <button onClick={launchJob} disabled={!canLaunch} aria-describedby={!loading && missingChoices.length ? 'enrichment-start-requirements' : undefined} className="btn btn-primary inline-flex items-center gap-2 text-sm disabled:opacity-50">
               {loading ? <Loader2 size={16} className="animate-spin" /> : <Play size={16} />}
               Run pathway enrichment
             </button>
-            {!loading && enrichmentAvailable && missingChoices.length > 0 && <p id="enrichment-start-requirements" className="w-full text-right text-xs text-textMuted">Choose {missingChoices.join(' and ')} to start.</p>}
             {job?.id && !terminal && (
               <button onClick={() => refreshJobState(job.id)} disabled={refreshing} className="btn btn-secondary inline-flex items-center gap-2 text-sm">
                 {refreshing ? <Loader2 size={16} className="animate-spin" /> : <RefreshCw size={16} />}
                 Refresh
               </button>
             )}
-
-        </>} />
+            </div>
+            {!loading && enrichmentAvailable && missingChoices.length > 0 && <p id="enrichment-start-requirements" className="max-w-[18rem] text-right text-xs text-textMuted">Choose {missingChoices.join(' and ')} to start.</p>}
+        </div>} />
 
         {isDbBackedObject && ownsPrivateLiveObject && unsavedLiveChanges && (
           <p role="status" className="rounded-lg border border-border bg-surface p-3 text-sm text-textMuted">Saving your latest steps. Runs use the saved analysis, so start this run once the bar at the top says All changes saved.</p>

@@ -156,13 +156,13 @@ describe('CellChat durable worker UI', () => {
 
   it('requires explicit scientific choices and launches only the fixed CellChat v1 contract', async () => {
     const { container } = renderPage();
-    const launchButton = screen.getByRole('button', { name: /Start CellChat Inference/i });
+    const launchButton = screen.getByRole('button', { name: /Run cell communication/i });
     expect(launchButton).toBeDisabled();
+    expect(screen.getByText(/Choose a species to start/i)).toBeInTheDocument();
 
-    fireEvent.change(screen.getByRole('combobox', { name: /Group labels/i }), { target: { value: 'seurat_clusters' } });
+    fireEvent.change(screen.getByRole('combobox', { name: /Compare groups of/i }), { target: { value: 'seurat_clusters' } });
     fireEvent.change(screen.getByRole('combobox', { name: /Species/i }), { target: { value: 'human' } });
-    fireEvent.change(screen.getByRole('combobox', { name: /Database category/i }), { target: { value: 'all' } });
-    fireEvent.change(screen.getByRole('combobox', { name: /Analysis intent/i }), { target: { value: 'single_context' } });
+    fireEvent.change(screen.getByRole('combobox', { name: /Kinds of signals/i }), { target: { value: 'all' } });
     expect(launchButton).not.toBeDisabled();
 
     fireEvent.click(launchButton);
@@ -190,12 +190,12 @@ describe('CellChat durable worker UI', () => {
 
     expect((await screen.findAllByText('IL7')).length).toBeGreaterThan(0);
     expect(screen.getByText('IL7–IL7R')).toBeInTheDocument();
-    expect(screen.getByText('600 input cells')).toBeInTheDocument();
-    expect(screen.getByText('500 analyzed cells')).toBeInTheDocument();
+    expect(screen.getByText('600 cells')).toBeInTheDocument();
+    expect(screen.getByText('500 used')).toBeInTheDocument();
     expect(screen.getAllByRole('cell', { name: 'Group 1' }).length).toBeGreaterThan(0);
     expect(screen.getAllByRole('cell', { name: 'Group 2' }).length).toBeGreaterThan(0);
-    expect(screen.getByText(/A saved summary is available/i)).toBeInTheDocument();
-    expect(screen.getByText(/full interaction table is available only through its authorized export/i)).toBeInTheDocument();
+    expect(screen.getByText(/full table of signals can be downloaded from Runs & Results/i)).toBeInTheDocument();
+    expect(screen.queryByRole('heading', { name: /Run status/i })).not.toBeInTheDocument();
     expect(screen.queryByText(/art_cellchat_summary|art_cellchat_results/i)).not.toBeInTheDocument();
 
     const text = container.textContent || '';
@@ -219,11 +219,10 @@ describe('CellChat durable worker UI', () => {
         ],
       }));
     renderPage({ callApi });
-    const launchButton = screen.getByRole('button', { name: /Start CellChat Inference/i });
-    fireEvent.change(screen.getByRole('combobox', { name: /Group labels/i }), { target: { value: 'seurat_clusters' } });
+    const launchButton = screen.getByRole('button', { name: /Run cell communication/i });
+    fireEvent.change(screen.getByRole('combobox', { name: /Compare groups of/i }), { target: { value: 'seurat_clusters' } });
     fireEvent.change(screen.getByRole('combobox', { name: /Species/i }), { target: { value: 'human' } });
-    fireEvent.change(screen.getByRole('combobox', { name: /Database category/i }), { target: { value: 'all' } });
-    fireEvent.change(screen.getByRole('combobox', { name: /Analysis intent/i }), { target: { value: 'single_context' } });
+    fireEvent.change(screen.getByRole('combobox', { name: /Kinds of signals/i }), { target: { value: 'all' } });
     fireEvent.click(launchButton);
 
     await waitFor(() => expect(callApi).toHaveBeenCalledWith(
@@ -244,11 +243,10 @@ describe('CellChat durable worker UI', () => {
   it('shows a specific preflight remediation and does not queue an invalid run', async () => {
     const callApi = vi.fn(async () => ({ ready: false, code: 'CELLCHAT_MIN_GROUP_CELLS' }));
     renderPage({ callApi });
-    fireEvent.change(screen.getByRole('combobox', { name: /Group labels/i }), { target: { value: 'seurat_clusters' } });
+    fireEvent.change(screen.getByRole('combobox', { name: /Compare groups of/i }), { target: { value: 'seurat_clusters' } });
     fireEvent.change(screen.getByRole('combobox', { name: /Species/i }), { target: { value: 'human' } });
-    fireEvent.change(screen.getByRole('combobox', { name: /Database category/i }), { target: { value: 'all' } });
-    fireEvent.change(screen.getByRole('combobox', { name: /Analysis intent/i }), { target: { value: 'single_context' } });
-    fireEvent.click(screen.getByRole('button', { name: /Start CellChat Inference/i }));
+    fireEvent.change(screen.getByRole('combobox', { name: /Kinds of signals/i }), { target: { value: 'all' } });
+    fireEvent.click(screen.getByRole('button', { name: /Run cell communication/i }));
 
     expect(await screen.findByRole('alert')).toHaveTextContent(/At least two groups must meet the minimum cell threshold/i);
     expect(window.electronAPI.createCellChatInferenceJob).not.toHaveBeenCalled();
@@ -257,10 +255,10 @@ describe('CellChat durable worker UI', () => {
   it('states that CellChat results are candidate predictions, not causal or condition comparisons', () => {
     renderPage();
 
-    expect(screen.getByText(/CellChat produces candidate predictions/i)).toBeInTheDocument();
-    expect(screen.getByText(/does not prove that cells communicated, physically contacted, or caused a response/i)).toBeInTheDocument();
-    expect(screen.getByText(/This v1 supports one biological context only/i)).toBeInTheDocument();
-    expect(screen.getByText(/condition or patient comparisons/i)).toBeInTheDocument();
+    expect(screen.getByText(/likely signals predicted from which genes each group makes/i)).toBeInTheDocument();
+    expect(screen.getByText(/do not show that the cells actually signalled to each other/i)).toBeInTheDocument();
+    expect(screen.getByText(/All cells are analyzed together as one sample/i)).toBeInTheDocument();
+    expect(screen.getByText(/Comparing conditions .* is not available here yet/i)).toBeInTheDocument();
   });
 
   it('lets project viewers inspect saved summaries but not start new CellChat work', () => {
@@ -271,7 +269,7 @@ describe('CellChat durable worker UI', () => {
       },
     });
 
-    expect(screen.getByRole('button', { name: /Start CellChat Inference/i })).toBeDisabled();
+    expect(screen.getByRole('button', { name: /Run cell communication/i })).toBeDisabled();
     expect(screen.getByText(/project role is read-only/i)).toBeInTheDocument();
   });
 
@@ -285,7 +283,7 @@ describe('CellChat durable worker UI', () => {
       },
     });
 
-    expect(screen.getByRole('button', { name: /Start CellChat Inference/i })).toBeDisabled();
+    expect(screen.getByRole('button', { name: /Run cell communication/i })).toBeDisabled();
     expect(screen.getByText(/not open in your private analysis workspace/i)).toBeInTheDocument();
   });
 
@@ -314,14 +312,14 @@ describe('CellChat durable worker UI', () => {
       { jobType: 'cellchat.infer.v1', analysisObjectId: 'ao_abc123' }
     ));
     expect(await screen.findByText('IL7–IL7R')).toBeInTheDocument();
-    expect(screen.getByRole('heading', { name: /Recorded run settings/i })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: /Strongest signals/i })).toBeInTheDocument();
     expect(screen.getByText('Advanced options')).toBeInTheDocument();
   });
 
   it('waits for live clustering changes to save before a durable CellChat run', () => {
     renderPage({ unsavedLiveChanges: true });
 
-    expect(screen.getByRole('button', { name: /Start CellChat Inference/i })).toBeDisabled();
+    expect(screen.getByRole('button', { name: /Run cell communication/i })).toBeDisabled();
     expect(screen.getByText(/Saving your latest steps/i)).toBeInTheDocument();
     expect(window.electronAPI.createCellChatInferenceJob).not.toHaveBeenCalled();
   });
