@@ -442,7 +442,7 @@ describe('PipelineManager', () => {
     renderPipelineManager();
 
     expect(await screen.findByTestId('seurat-pipeline-panel')).toHaveTextContent(/10x Genomics filtered feature-barcode matrix HDF5/i);
-    expect(screen.getByTestId('seurat-pipeline-panel')).toHaveTextContent(/10x HDF5/i);
+    expect(screen.getByTestId('seurat-pipeline-panel')).toHaveTextContent(/filtered_feature_bc_matrix\.h5/i);
 
     const input = screen.getByTestId('seurat-pipeline-upload');
     const file = new File(['not-h5'], 'counts.csv', { type: 'text/csv' });
