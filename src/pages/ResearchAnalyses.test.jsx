@@ -205,7 +205,6 @@ describe('durable project analyses', () => {
     await screen.findByText('Changes saved. Previous revisions are retained.');
     await act(async () => { reply({ analysis: first }); });
     expect(editor('Research question or notes')).toHaveValue('New confirmed interpretation.');
-    expect(within(panel()).getByText(/^Version 2/)).toBeVisible();
     expect(screen.getByRole('button', { name: 'Save changes' })).toBeDisabled();
   });
 
@@ -280,7 +279,6 @@ describe('durable project analyses', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Save changes' }));
     await screen.findByText('Changes saved. Previous revisions are retained.');
     await act(async () => { reply({ analyses: [first, second], nextCursor: null }); });
-    expect(screen.getByRole('button', { name: new RegExp(first.name) })).toHaveTextContent('Version 2');
     expect(editor('Research question or notes')).toHaveValue('Latest interpretation.');
   });
 
@@ -298,9 +296,7 @@ describe('durable project analyses', () => {
     await act(async () => { replyToRead({ analysis: latest }); });
     await act(async () => { replyToSave({ analysis: { ...first, version: 2, description: 'Saved as revision two.' } }); });
     await screen.findByText('Changes saved. Previous revisions are retained.');
-    expect(within(panel()).getByText(/^Version 3/)).toBeVisible();
     expect(editor('Research question or notes')).toHaveValue('Later colleague revision.');
-    expect(screen.getByRole('button', { name: new RegExp(first.name) })).toHaveTextContent('Version 3');
   });
 
   it('combines local link additions and colleague removals instead of restoring an old source', async () => {

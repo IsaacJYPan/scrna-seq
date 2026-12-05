@@ -283,17 +283,17 @@ function ProjectAnalyses({ projectId, projectName, role, userId, theme, isActive
             <RefreshButton label="Refresh analyses" disabled={loading || connection.blocked} loading={loading} onClick={() => void load()} />
           </div>
           {loading && !items.length && <p role="status" className="py-6 text-sm text-textMuted">Loading analyses…</p>}
-          {!loading && !error && !items.length && <div className="py-5"><p className="text-sm font-medium">{status === 'archived' ? 'No archived analyses' : 'No analyses yet'}</p><p className="mt-1 text-sm text-textMuted">{status === 'archived' ? 'Archived work stays available here.' : canWrite ? 'Start one with a research question.' : 'Analyses created by your project colleagues will appear here.'}</p></div>}
+          {!loading && !error && !items.length && <div className="py-5"><p className="text-sm font-medium">{status === 'archived' ? 'No archived analyses' : 'No analyses yet'}</p><p className="mt-1 text-sm text-textMuted">{status === 'archived' ? 'Archived work stays available here.' : canWrite ? 'Click New analysis and write down the question you want to answer.' : 'Analyses created by your project colleagues will appear here.'}</p></div>}
           <ul aria-label="Analysis list" tabIndex={0} className="divide-y divide-border rounded focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary lg:min-h-0 lg:flex-1 lg:overflow-auto">{items.map(item => <li key={item.id}><button ref={element => { if (element) rowButtons.current.set(item.id, element); else rowButtons.current.delete(item.id); }} type="button" disabled={!!mutation} aria-pressed={selected?.id === item.id} onClick={() => void open(item)}
             className={`w-full rounded px-3 py-4 text-left transition-colors hover:bg-primary/5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary ${selected?.id === item.id ? 'bg-primary/10' : ''}`}>
-            <span className="block break-words text-sm font-semibold">{item.name}</span><span className="mt-1.5 block text-xs text-textMuted">{describeTime(item.updatedAt)} · Version {item.version}{drafts[item.id] ? ' · Draft edited' : ''}</span>
+            <span className="block break-words text-sm font-semibold">{item.name}</span><span className="mt-1.5 block text-xs text-textMuted">{describeTime(item.updatedAt)}{drafts[item.id] ? ' · Draft edited' : ''}</span>
           </button></li>)}</ul>
           {nextCursor && <button type="button" className="btn btn-secondary mt-4 shrink-0" disabled={loading} onClick={() => void load(nextCursor)}>Load more analyses</button>}
         </section>
         <section ref={detailScroller} aria-label="Selected analysis" className={`min-w-0 lg:min-h-0 lg:overflow-auto lg:pr-1 ${!detailOpen || creating ? 'hidden lg:block' : ''}`}>
-          {!selected ? <div className="px-2 pt-2 text-sm text-textMuted"><p>Select an analysis to open its question and linked material.</p></div> : <div className="space-y-5">
+          {!selected ? (items.length ? <div className="px-2 pt-2 text-sm text-textMuted"><p>Select an analysis to open its question and linked material.</p></div> : null) : <div className="space-y-5">
             <button ref={detailBack} type="button" className="inline-flex items-center gap-2 rounded text-sm text-textMuted underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary lg:hidden" onClick={() => setDetailOpen(false)}><ArrowLeft size={15} />All analyses</button>
-            <div className="flex flex-wrap items-center justify-between gap-2"><span className="text-xs text-textMuted">Version {selected.version} · {selected.status === 'archived' ? 'Archived' : 'Project analysis'}</span>
+            <div className="flex flex-wrap items-center justify-between gap-2"><span className="text-xs text-textMuted">{selected.status === 'archived' ? 'Archived' : 'Project analysis'}</span>
               {!canWrite && <span className="text-xs text-textMuted">View access</span>}{dirty && <span role="status" className="text-xs text-primary">Draft edited</span>}</div>
             <div className="flex flex-wrap gap-2">
               <button type="button" className="btn btn-secondary inline-flex items-center gap-2 text-sm" onClick={() => { setNotebookVisited(true); setNotebookOpen(true); }}><FileText size={15} />Open documents</button>
