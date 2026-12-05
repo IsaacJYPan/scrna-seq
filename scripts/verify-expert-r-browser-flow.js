@@ -487,7 +487,7 @@ write_table(summary_table, "object-summary.csv")
       script: fs.readFileSync(path.join(ROOT, 'examples/pipelines/cell-summary.R'), 'utf8'),
     };
     await page.getByRole('button', { name: /^Pipelines/ }).click();
-    await page.getByRole('tab', { name: 'R pipelines', exact: true }).click();
+    await page.getByRole('tab', { name: 'Imported pipelines', exact: true }).click();
     await page.getByLabel('Pipeline package file').setInputFiles({
       name: 'cell-summary.pipeline.json', mimeType: 'application/json',
       buffer: Buffer.from(JSON.stringify(pipeline)),
@@ -523,7 +523,7 @@ write_table(summary_table, "object-summary.csv")
     const { packWorkflow } = await import('./pack-workflow.mjs');
     const workflowPath = path.join(tempRoot, 'scrna-workflow.pipeline.json');
     await packWorkflow(path.join(ROOT, 'examples/pipelines/scrna-workflow'), workflowPath);
-    await page.getByRole('tab', { name: 'Workflow pipelines', exact: true }).click();
+    await page.getByRole('tab', { name: 'Imported pipelines', exact: true }).click();
     await page.getByLabel('Workflow package file').setInputFiles(workflowPath);
     await page.getByRole('button', { name: 'Install Single-cell workflow', exact: true }).click();
     const openTrace = [];

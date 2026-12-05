@@ -13,26 +13,26 @@ it('blocks guided recipes after tunnel loss without submitting or selecting a fa
   window.desktopShell = { getCurrentTarget: async () => target, onTargetStatus: listener => { notify = listener; return () => {}; } };
   window.electronAPI = { createExploratoryAnalysisJob: vi.fn() };
   render(<ExploratoryAnalysis currentWs={{ selectedProjectId: 'project', projects: [{ id: 'project', role: 'analyst' }] }} datasetInfo={{ id: 'analysis', projectId: 'project', ownerUserId: 1 }} userId={1} userEmail="researcher@example.test"/>);
-  await waitFor(() => expect(screen.getByRole('button', { name: 'Run recipe' })).toBeEnabled());
+  await waitFor(() => expect(screen.getByRole('button', { name: 'Make charts' })).toBeEnabled());
   act(() => notify({ ...target, status: 'disconnected', sshTunnel: { state: 'disconnected' } }));
-  expect(screen.getByRole('button', { name: 'Run recipe' })).toBeDisabled();
-  fireEvent.click(screen.getByRole('button', { name: 'Run recipe' }));
+  expect(screen.getByRole('button', { name: 'Make charts' })).toBeDisabled();
+  fireEvent.click(screen.getByRole('button', { name: 'Make charts' }));
   expect(window.electronAPI.createExploratoryAnalysisJob).not.toHaveBeenCalled();
   expect(screen.getByText(/Reconnect through Connection details/)).toBeVisible();
   act(() => notify(target));
-  expect(screen.getByRole('button', { name: 'Run recipe' })).toBeEnabled();
+  expect(screen.getByRole('button', { name: 'Make charts' })).toBeEnabled();
   expect(window.electronAPI.createExploratoryAnalysisJob).not.toHaveBeenCalled();
 });
 
 it('says which genes are left out and asks for every cluster', async () => {
   window.electronAPI = { createExploratoryAnalysisJob: vi.fn(async () => ({ id: 'job_1', status: 'queued' })), getProjectJob: vi.fn(async () => ({ id: 'job_1', status: 'queued' })), listProjectJobArtifacts: vi.fn(async () => []) };
   render(<ExploratoryAnalysis currentWs={{ selectedProjectId: 'project', projects: [{ id: 'project', role: 'analyst' }] }} datasetInfo={{ id: 'analysis', projectId: 'project', ownerUserId: 1 }} userId={1} userEmail="researcher@example.test"/>);
-  fireEvent.change(screen.getByRole('combobox', { name: 'Recipe' }), { target: { value: 'feature_by_group' } });
+  fireEvent.change(screen.getByRole('combobox', { name: /^What to look at/ }), { target: { value: 'feature_by_group' } });
   const genes = Array.from({ length: 14 }, (_, index) => `G${index + 1}`).join(', ');
-  fireEvent.change(screen.getByRole('textbox', { name: /Features/ }), { target: { value: genes } });
+  fireEvent.change(screen.getByRole('textbox', { name: /^Genes/ }), { target: { value: genes } });
   expect(screen.getByText(/G13, G14 will be left out/)).toBeInTheDocument();
-  await waitFor(() => expect(screen.getByRole('button', { name: 'Run recipe' })).toBeEnabled());
-  fireEvent.click(screen.getByRole('button', { name: 'Run recipe' }));
+  await waitFor(() => expect(screen.getByRole('button', { name: 'Make charts' })).toBeEnabled());
+  fireEvent.click(screen.getByRole('button', { name: 'Make charts' }));
   await waitFor(() => expect(window.electronAPI.createExploratoryAnalysisJob).toHaveBeenCalled());
   const payload = JSON.stringify(window.electronAPI.createExploratoryAnalysisJob.mock.calls[0]);
   expect(payload).toContain('"maxGroups":32');
@@ -53,10 +53,10 @@ it('runs a group composition by sample and stacks each sample to 100 percent, gr
     listProjectJobArtifacts: vi.fn(async () => [{ artifactType: 'exploration_summary', metadata: { summary } }]),
   };
   render(<ExploratoryAnalysis currentWs={{ selectedProjectId: 'project', projects: [{ id: 'project', role: 'analyst' }] }} datasetInfo={{ id: 'analysis', projectId: 'project', ownerUserId: 1 }} userId={1} userEmail="researcher@example.test"/>);
-  fireEvent.change(screen.getByRole('combobox', { name: 'Recipe' }), { target: { value: 'group_composition' } });
-  fireEvent.change(screen.getByRole('combobox', { name: 'Groups' }), { target: { value: 'ident' } });
-  await waitFor(() => expect(screen.getByRole('button', { name: 'Run recipe' })).toBeEnabled());
-  fireEvent.click(screen.getByRole('button', { name: 'Run recipe' }));
+  fireEvent.change(screen.getByRole('combobox', { name: /^What to look at/ }), { target: { value: 'group_composition' } });
+  fireEvent.change(screen.getByRole('combobox', { name: /^Split each bar into/ }), { target: { value: 'ident' } });
+  await waitFor(() => expect(screen.getByRole('button', { name: 'Make charts' })).toBeEnabled());
+  fireEvent.click(screen.getByRole('button', { name: 'Make charts' }));
   await waitFor(() => expect(window.electronAPI.createExploratoryAnalysisJob).toHaveBeenCalled());
   expect(window.electronAPI.createExploratoryAnalysisJob.mock.calls[0][2]).toMatchObject({ recipe: 'group_composition', metadataField: 'sample_id', groupBy: 'ident' });
   await waitFor(() => expect(plotSpy.mock.calls.at(-1)?.[0].layout.barmode).toBe('stack'));

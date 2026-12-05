@@ -24,9 +24,9 @@ async function verifyRecipeContractUi({ page, artifactDirectory, legacyWorkflow 
   const directory = artifactDirectory || path.join(ROOT, 'playwright', 'report', 'recipe-contract-' + Date.now());
   fs.mkdirSync(directory, { recursive: true });
   // The Pipelines page shows one tool per tab.
-  const libraryTab = page.getByRole('tab', { name: 'Workflow pipelines', exact: true });
+  const libraryTab = page.getByRole('tab', { name: 'Imported pipelines', exact: true });
   if (await libraryTab.count()) await libraryTab.click();
-  const library = page.getByRole('region', { name: 'Workflow pipelines', exact: true });
+  const library = page.getByRole('region', { name: 'Workflow files', exact: true });
   await library.waitFor({ state: 'visible', timeout: 30000 });
   const fixture = JSON.parse(fs.readFileSync(path.join(ROOT, 'examples', 'analysis-model', 'tissue-image-inspection.json'), 'utf8'));
   const recipe = fixture.recipe;

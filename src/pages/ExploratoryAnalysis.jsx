@@ -1,7 +1,8 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import Plot from '../components/Plot';
 import { categoryGridSize } from '../hooks/usePlotGeometry';
-import { BarChart3, Loader2, Play, RefreshCw, ShieldCheck } from 'lucide-react';
+import { BarChart3, Loader2, Play, RefreshCw } from 'lucide-react';
+import { friendlyColumnName } from '../columnLabels';
 import { publicErrorMessage } from '../publicError';
 import PageHeader from '../components/PageHeader';
 import useExecutionTarget from '../runtime/useExecutionTarget';
@@ -12,11 +13,62 @@ const TERMINAL = new Set(['completed', 'failed', 'canceled']);
 const WRITE_ROLES = new Set(['owner', 'admin', 'analyst']);
 const MAX_FEATURES_PER_RECIPE = 12;
 
+const RECIPES = [
+  { value: 'overview', label: 'Overview of the dataset', hint: 'Cells per cluster and per sample, and how cell quality measures are spread.' },
+  { value: 'feature_by_group', label: 'A few genes across clusters', hint: 'Average amount of each gene in each cluster, and how many cells make it.' },
+  { value: 'metadata_distribution', label: 'Spread of one cell measurement', hint: 'How a number such as genes detected per cell is spread across all cells.' },
+  { value: 'group_composition', label: 'Cluster makeup of each sample', hint: 'The share of each sample’s cells that falls in each cluster.' },
+];
+const RECIPE_LABELS = Object.fromEntries(RECIPES.map(item => [item.value, item.label]));
+const GROUP_OPTIONS = [
+  { value: 'seurat_clusters', label: 'Clusters' },
+  { value: 'ident', label: 'Current cell labels' },
+];
+
+const asText = value => String((Array.isArray(value) ? value[0] : value) ?? '');
+function columnOptionLabel(name) {
+  const friendly = friendlyColumnName(name);
+  return friendly ? `${friendly} (${name})` : name;
+}
+
+// A choice from the dataset's own columns when they are known; free text
+// otherwise, so the page still works before the column list arrives.
+function ColumnField({ label, hint, value, onChange, columns }) {
+  const known = columns.length > 0;
+  return (
+    <label className="text-sm font-medium">{label}
+      {known ? (
+        <select className="input mt-1 w-full" value={columns.includes(value) ? value : ''} onChange={event => onChange(event.target.value)}>
+          {!columns.includes(value) && <option value="" disabled>Choose a column</option>}
+          {columns.map(name => <option key={name} value={name}>{columnOptionLabel(name)}</option>)}
+        </select>
+      ) : (
+        <input className="input mt-1 w-full" value={value} onChange={event => onChange(event.target.value)} />
+      )}
+      {hint && <span className="mt-1 block text-xs font-normal text-textMuted">{hint}</span>}
+    </label>
+  );
+}
+
 // Enough distinct colours that a typical annotation (up to 20 groups) does not repeat.
 const GROUP_COLORS = [
   '#1f77b4', '#ff7f0e', '#2ca02c', '#d62728', '#9467bd', '#8c564b', '#e377c2', '#7f7f7f', '#bcbd22', '#17becf',
   '#aec7e8', '#ffbb78', '#98df8a', '#ff9896', '#c5b0d5', '#c49c94', '#f7b6d2', '#c7c7c7', '#dbdb8d', '#9edae5',
 ];
+
+const columnName = field => friendlyColumnName(field) || field || 'value';
+
+// Plain titles written from what each chart shows; the server's titles name
+// raw columns and stay in the saved result for agents and exports.
+export function panelTitle(panel) {
+  const field = asText(panel?.field);
+  if (panel?.type === 'histogram') return columnName(field);
+  if (panel?.type === 'composition') return `Cluster makeup of each value of: ${columnName(field)}`;
+  if (panel?.type === 'feature_group' && /^Feature expression by group$/.test(asText(panel?.title))) return 'Genes across clusters';
+  if (panel?.type === 'bar' && field === 'seurat_clusters') return 'Cells in each cluster';
+  if (panel?.type === 'bar' && field) return `Cells for each value of: ${columnName(field)}`;
+  return asText(panel?.title);
+}
 
 function compositionPlot(rows) {
   const labels = [...new Set(rows.map(row => row.label).filter(Boolean))];
@@ -36,13 +88,17 @@ function compositionPlot(rows) {
       marker: { color: GROUP_COLORS[index % GROUP_COLORS.length] },
       hovertemplate: `%{x}<br>${group}: %{y:.1f}% (%{customdata:,} cells)<extra></extra>`,
     })),
+    // About 70px per bar, so one or two samples are not stretched page-wide.
     layout: {
       barmode: 'stack',
+      bargap: 0.25,
+      width: Math.min(1000, 260 + labels.length * 70),
       height: 480,
-      xaxis: { type: 'category', tickangle: -40, automargin: true },
+      xaxis: { type: 'category', tickangle: labels.length > 4 ? -40 : 0, automargin: true },
       yaxis: { title: { text: 'Percent of cells' }, range: [0, 100] },
-      legend: { font: { size: 10 } },
+      legend: { font: { size: 11 }, title: { text: 'Cluster' } },
     },
+    fixedSize: true,
   };
 }
 
@@ -61,7 +117,7 @@ function panelPlot(panel) {
         z: features.map(feature => groups.map(group => byKey.get(`${feature}\u0000${group}`)?.average ?? null)),
         customdata: features.map(feature => groups.map(group => byKey.get(`${feature}\u0000${group}`)?.pctDetected ?? null)),
         colorscale: 'Viridis',
-        hovertemplate: '%{y} · %{x}<br>Average: %{z:.3f}<br>Detected: %{customdata:.1f}%<extra></extra>',
+        hovertemplate: '%{y} · %{x}<br>Average expression: %{z:.3f}<br>Cells making it: %{customdata:.1f}%<extra></extra>',
       }],
       // Cluster names such as "12" are labels, not positions: show every one.
       layout: (() => {
@@ -82,8 +138,9 @@ function panelPlot(panel) {
         x: rows.map(row => (Number(row.start) + Number(row.end)) / 2),
         y: rows.map(row => row.count),
         marker: { color: '#2563eb' },
-        hovertemplate: 'Bin center: %{x:.3f}<br>Cells: %{y}<extra></extra>',
+        hovertemplate: 'Around %{x:.3f}<br>Cells: %{y}<extra></extra>',
       }],
+      layout: { xaxis: { title: { text: columnName(asText(panel.field)) } }, yaxis: { title: { text: 'Cells' } }, bargap: 0.05 },
     };
   }
   return {
@@ -94,6 +151,10 @@ function panelPlot(panel) {
       marker: { color: '#0f766e' },
       hovertemplate: '%{x}<br>Cells: %{y}<extra></extra>',
     }],
+    layout: {
+      xaxis: { type: 'category', title: { text: asText(panel?.field) === 'seurat_clusters' ? 'Cluster' : columnName(asText(panel?.field)) } },
+      yaxis: { title: { text: 'Cells' } },
+    },
   };
 }
 
@@ -104,6 +165,8 @@ export default function ExploratoryAnalysis({
   userEmail,
   userId,
   theme = 'light',
+  callApi,
+  sessionReady,
 }) {
   const { blocked } = useExecutionTarget();
   const [recipe, setRecipe] = useState('overview');
@@ -115,6 +178,33 @@ export default function ExploratoryAnalysis({
   const [artifacts, setArtifacts] = useState([]);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
+  const [columns, setColumns] = useState({ numeric: [], categories: [] });
+
+  useEffect(() => {
+    if (!sessionReady || !callApi) return undefined;
+    let current = true;
+    callApi('/object-info', {}, { useCache: false })
+      .then(info => {
+        if (!current || !info || info.error) return;
+        const cols = Array.isArray(info.meta_cols) ? info.meta_cols : [];
+        const named = cols.map(col => ({ name: asText(col.name), type: asText(col.type) })).filter(col => col.name);
+        setColumns({
+          numeric: named.filter(col => col.type === 'numeric').map(col => col.name),
+          categories: named.filter(col => col.type !== 'numeric').map(col => col.name),
+        });
+      })
+      .catch(() => {});
+    return () => { current = false; };
+  }, [sessionReady, callApi]);
+
+  // Start the column choices on columns this dataset actually has.
+  useEffect(() => {
+    if (columns.numeric.length && !columns.numeric.includes(metadataField)) setMetadataField(columns.numeric[0]);
+    if (columns.categories.length && !columns.categories.includes(splitField)) {
+      const preferred = ['sample_id', 'sample', 'orig.ident', 'condition'].find(name => columns.categories.includes(name));
+      setSplitField(preferred || columns.categories[0]);
+    }
+  }, [columns]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const projectId = datasetInfo?.projectId || currentWs?.selectedProjectId || null;
   const analysisObjectId = objectId || datasetInfo?.id || null;
@@ -165,13 +255,13 @@ export default function ExploratoryAnalysis({
   const launch = async () => {
     setError('');
     if (blocked) return setError(TARGET_DISCONNECTED_MESSAGE);
-    if (!userEmail || !projectId || !analysisObjectId) return setError('Select a dataset first.');
+    if (!userEmail || !projectId || !analysisObjectId) return setError('Open a dataset first.');
     if (!canWrite) return setError('Your project role cannot start analyses.');
     if (!ownsObject) return setError('Create a branch from this saved version in your private analysis workspace before exploring it.');
-    if (recipe === 'feature_by_group' && params.features.length === 0) return setError('Enter at least one feature.');
-    if ((recipe === 'metadata_distribution' || recipe === 'group_composition') && !params.metadataField) return setError('Enter a metadata field.');
+    if (recipe === 'feature_by_group' && params.features.length === 0) return setError('Enter at least one gene.');
+    if ((recipe === 'metadata_distribution' || recipe === 'group_composition') && !params.metadataField) return setError('Choose a column first.');
     const api = window.electronAPI || {};
-    if (!api.createExploratoryAnalysisJob) return setError('Exploratory analysis is unavailable.');
+    if (!api.createExploratoryAnalysisJob) return setError('Summaries are not available here.');
     setBusy(true);
     setArtifacts([]);
     try {
@@ -179,7 +269,7 @@ export default function ExploratoryAnalysis({
       setJob(created);
       await refresh(created.id);
     } catch (requestError) {
-      setError(publicErrorMessage(requestError, 'Exploratory analysis could not be started.'));
+      setError(publicErrorMessage(requestError, 'The summary could not be started.'));
     } finally {
       setBusy(false);
     }
@@ -189,85 +279,72 @@ export default function ExploratoryAnalysis({
   return (
     <div className="page-scroll custom-scrollbar text-text">
       <div className="page-column space-y-5">
-        <PageHeader title="Exploratory Analysis" icon={BarChart3} description="Run guided recipes against a dataset. Outputs are aggregate summaries suitable for inspection and supplemental-figure drafting; no arbitrary code is accepted." />
-        {blocked && <p role="status" className="rounded border border-amber-300 p-3 text-sm">{TARGET_DISCONNECTED_MESSAGE} Previously loaded summaries remain available.</p>}
+        <PageHeader title="Exploratory analysis" icon={BarChart3} description="Quick charts that summarise the whole dataset: how many cells fall in each cluster and sample, how a measurement is spread, or how a few genes differ between clusters." />
+        {blocked && <p role="status" className="rounded border border-amber-300 p-3 text-sm">{TARGET_DISCONNECTED_MESSAGE} Charts already shown stay here.</p>}
 
         {!canLaunch && (
           <div role="note" className="rounded-lg border border-primary/25 bg-primary/5 p-3 text-sm text-textMuted">
             {canWrite
-              ? 'Create a private checkpoint copy before starting exploratory analysis from a collaborator’s saved version.'
-              : 'This is a read-only project view. Your role can inspect recorded results but cannot start a new analysis.'}
+              ? 'This dataset belongs to a collaborator. Make your own branch of it to run summaries.'
+              : 'You can view this project but not run new summaries in it.'}
           </div>
         )}
         <fieldset disabled={blocked || !canLaunch || busy} className="grid gap-4 rounded-xl border border-border bg-surface p-4 md:grid-cols-3 disabled:opacity-60">
-          <label className="text-sm font-medium">Recipe
+          <label className="text-sm font-medium">What to look at
             <select className="input mt-1 w-full" value={recipe} onChange={event => setRecipe(event.target.value)}>
-              <option value="overview">Dataset overview</option>
-              <option value="feature_by_group">Feature expression by group</option>
-              <option value="metadata_distribution">Metadata distribution</option>
-              <option value="group_composition">Group composition by sample</option>
+              {RECIPES.map(item => <option key={item.value} value={item.value}>{item.label}</option>)}
             </select>
+            <span className="mt-1 block text-xs font-normal text-textMuted">{RECIPES.find(item => item.value === recipe)?.hint}</span>
           </label>
           {recipe === 'feature_by_group' && <>
-            <label className="text-sm font-medium md:col-span-1">Features (comma separated, up to {MAX_FEATURES_PER_RECIPE})
+            <label className="text-sm font-medium md:col-span-1">Genes
               <input className="input mt-1 w-full" value={features} onChange={event => setFeatures(event.target.value)} />
+              <span className="mt-1 block text-xs font-normal text-textMuted">Separate with commas, up to {MAX_FEATURES_PER_RECIPE}.</span>
               {requestedFeatures.length > MAX_FEATURES_PER_RECIPE && (
                 <span role="status" className="mt-1 block text-xs font-normal text-amber-800 dark:text-amber-200">
                   Only the first {MAX_FEATURES_PER_RECIPE} genes will be used: {requestedFeatures.slice(MAX_FEATURES_PER_RECIPE).join(', ')} will be left out.
                 </span>
               )}
             </label>
-            <label className="text-sm font-medium">Group by
+            <label className="text-sm font-medium">Compare across
               <select className="input mt-1 w-full" value={groupBy} onChange={event => setGroupBy(event.target.value)}>
-                <option value="seurat_clusters">Seurat clusters</option>
-                <option value="ident">Current identities</option>
+                {GROUP_OPTIONS.map(item => <option key={item.value} value={item.value}>{item.label}</option>)}
               </select>
             </label>
           </>}
           {recipe === 'group_composition' && <>
-            <label className="text-sm font-medium">Split cells by (metadata column)
-              <input className="input mt-1 w-full" value={splitField} onChange={event => setSplitField(event.target.value)} />
-              <span className="mt-1 block text-xs font-normal text-textMuted">Usually sample_id or condition. Each bar shows the share of each group.</span>
-            </label>
-            <label className="text-sm font-medium">Groups
+            <ColumnField label="One bar for each" hint="Usually the sample or condition column." value={splitField} onChange={setSplitField} columns={columns.categories} />
+            <label className="text-sm font-medium">Split each bar into
               <select className="input mt-1 w-full" value={groupBy} onChange={event => setGroupBy(event.target.value)}>
-                <option value="seurat_clusters">Seurat clusters</option>
-                <option value="ident">Current identities</option>
+                {GROUP_OPTIONS.map(item => <option key={item.value} value={item.value}>{item.label}</option>)}
               </select>
             </label>
           </>}
-          {recipe === 'metadata_distribution' && <label className="text-sm font-medium md:col-span-2">Metadata field
-            <input className="input mt-1 w-full" value={metadataField} onChange={event => setMetadataField(event.target.value)} />
-          </label>}
-          <div className="flex items-end">
+          {recipe === 'metadata_distribution' && <ColumnField label="Measurement" value={metadataField} onChange={setMetadataField} columns={columns.numeric} />}
+          <div className="flex items-start md:pt-6">
             <button type="button" className="btn btn-primary flex items-center gap-2" onClick={launch} disabled={blocked || busy || !canLaunch}>
-              {busy ? <Loader2 size={16} className="animate-spin" /> : <Play size={16} />} Run recipe
+              {busy ? <Loader2 size={16} className="animate-spin" /> : <Play size={16} />} Make charts
             </button>
           </div>
         </fieldset>
 
-        <div className="flex items-center gap-3 rounded-lg border border-border bg-surface px-4 py-3 text-sm">
-          <ShieldCheck size={18} className="text-success" />
-          <span>Private analysis workspace · aggregate-only result</span>
-          {job?.status && <span className="ml-auto text-xs font-semibold text-textMuted">{displayRunStatus(job.status, 'Preparing')}</span>}
-          {job?.id && <button className="btn btn-secondary p-2" onClick={() => refresh(job.id)} aria-label="Refresh result"><RefreshCw size={14} /></button>}
-        </div>
+        {job?.status && (
+          <div className="flex items-center gap-3 rounded-lg border border-border bg-surface px-4 py-3 text-sm">
+            <span className="text-textMuted">{RECIPE_LABELS[summary?.recipe || job.params?.recipe] || 'Charts'}</span>
+            <span className="ml-auto text-xs font-semibold text-textMuted">{displayRunStatus(job.status, 'Preparing')}</span>
+            {job?.id && <button className="btn btn-secondary p-2" onClick={() => refresh(job.id)} aria-label="Check again"><RefreshCw size={14} /></button>}
+          </div>
+        )}
         {error && <div className="rounded-lg border border-danger/30 bg-danger/10 p-3 text-sm text-danger">{error}</div>}
 
         {summary && <>
-          <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
-            <div className="rounded-lg border border-border bg-surface p-3"><div className="text-xs text-textMuted">Cells</div><div className="text-xl font-bold">{summary.nCells?.toLocaleString?.() ?? '—'}</div></div>
-            <div className="rounded-lg border border-border bg-surface p-3"><div className="text-xs text-textMuted">Features</div><div className="text-xl font-bold">{summary.nFeatures?.toLocaleString?.() ?? '—'}</div></div>
-            <div className="rounded-lg border border-border bg-surface p-3"><div className="text-xs text-textMuted">Recipe</div><div className="text-sm font-semibold">{summary.recipe}</div></div>
-            <div className="rounded-lg border border-border bg-surface p-3"><div className="text-xs text-textMuted">Panels</div><div className="text-xl font-bold">{summary.panels?.length || 0}</div></div>
-          </div>
           <div className="grid gap-4 lg:grid-cols-2">
             {(summary.panels || []).map((panel, index) => {
               const plot = panelPlot(panel);
               return <div key={`${panel.title}-${index}`} className={`overflow-x-auto rounded-xl border border-border bg-surface p-3${panel.type === 'composition' ? ' lg:col-span-2' : ''}`}>
                 <Plot
                   data={plot.data}
-                  layout={{ title: { text: panel.title, font: { size: 15 } }, height: 360, margin: { l: 70, r: 20, t: 55, b: 70 }, paper_bgcolor: 'transparent', plot_bgcolor: 'transparent', font: { color: theme === 'dark' ? '#e2e8f0' : '#0f172a' }, ...(plot.layout || {}) }}
+                  layout={{ title: { text: panelTitle(panel), font: { size: 15 } }, height: 360, margin: { l: 70, r: 20, t: 55, b: 70 }, paper_bgcolor: 'transparent', plot_bgcolor: 'transparent', font: { color: theme === 'dark' ? '#e2e8f0' : '#0f172a' }, ...(plot.layout || {}) }}
                   config={{ responsive: !plot.fixedSize, displaylogo: false }}
                   useResizeHandler={!plot.fixedSize}
                   className={plot.fixedSize ? 'mx-auto' : undefined}

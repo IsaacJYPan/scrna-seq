@@ -1558,7 +1558,7 @@ async function main() {
 
       if (!crashed) {
         if (tab.id === 'pipeline-manager') {
-          await page.getByRole('tab', { name: 'Pipeline catalog', exact: true }).click();
+          await page.getByRole('tab', { name: 'Choose a pipeline', exact: true }).click();
           const trustedDefinition = page.getByText('Visual Inspection View', { exact: true });
           const trustedDefinitionCount = await trustedDefinition.count();
           assert('Pipelines: trusted registry definition visible after navigation',
@@ -1567,7 +1567,7 @@ async function main() {
             await page.getByRole('heading', { name: 'Publish Trusted Pipeline Manifest', exact: true }).count() === 0);
           const packageMetadata = JSON.parse(fs.readFileSync(path.join(WORKSPACE, 'examples/pipelines/cell-summary.json'), 'utf8'));
           const packageSource = fs.readFileSync(path.join(WORKSPACE, 'examples/pipelines/cell-summary.R'), 'utf8');
-          await page.getByRole('tab', { name: 'R pipelines', exact: true }).click();
+          await page.getByRole('tab', { name: 'Imported pipelines', exact: true }).click();
           await page.getByLabel('Pipeline package file').setInputFiles({
             name: 'cell-summary.pipeline.json', mimeType: 'application/json',
             buffer: Buffer.from(JSON.stringify({ ...packageMetadata, script: packageSource })),
@@ -1613,10 +1613,9 @@ async function main() {
         if (tab.id === 'explore') {
           await page.getByRole('heading', { name: 'Exploratory analysis', exact: true }).waitFor({ state: 'visible', timeout: 15000 });
           await page.screenshot({ path: path.join(REPORT_DIR, 'exploratory-analysis.png'), fullPage: true });
-          assert('Exploratory Analysis: guided recipe controls are visible',
-            await page.getByRole('button', { name: 'Run recipe', exact: true }).count() === 1);
-          assert('Exploratory Analysis: aggregate-only privacy boundary is visible',
-            await page.getByText('Private analysis workspace · aggregate-only result', { exact: true }).count() === 1);
+          assert('Exploratory Analysis: summary choices and run button are visible',
+            await page.getByRole('button', { name: 'Make charts', exact: true }).count() === 1
+              && await page.getByLabel('What to look at').count() === 1);
         }
 
         if (tab.id === 'lineage') {
