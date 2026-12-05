@@ -42,6 +42,7 @@ const SLURM_FLAGS = {
   'slurm-apptainer': 'SLURM_APPTAINER',
   'slurm-image-digest': 'SLURM_SANDBOX_IMAGE_DIGEST',
   'slurm-name': 'SLURM_TARGET_NAME',
+  'slurm-personal-login': 'SLURM_PERSONAL_LOGIN',
 };
 const BOOLEAN_FLAGS = new Set(['install-r-packages', 'check', 'no-docker', 'no-slurm', 'r-console', 'no-r-console', 'help']);
 const R_CONSOLE_IMAGE_TAG = 'cairn-r:local';
@@ -210,6 +211,10 @@ function slurmSettings(args, existing) {
     const value = args[flag] !== undefined ? args[flag] : existing[key];
     if (value !== undefined && value !== '') values[key] = flag === 'slurm-key' || flag === 'slurm-known-hosts' ? path.resolve(value.replace(/^~(?=$|[/\\])/, os.homedir())) : value;
   }
+  // Here the app runs on the person's own computer, which already holds their
+  // cluster key, so using their own login exposes nothing new. A shared server
+  // should use a dedicated account instead (see docs/agent-automation.md).
+  if (values.SLURM_SSH_TARGET && values.SLURM_PERSONAL_LOGIN === undefined) values.SLURM_PERSONAL_LOGIN = '1';
   return values;
 }
 
@@ -363,6 +368,7 @@ async function main() {
     writeLocalEnv(values, {
       CAIRN_OPEN_DEVELOPMENT: 'Every method approved; agents set up their own studies. Set to 0 to require approvals.',
       SLURM_SSH_TARGET: 'Cluster: runs chosen for "Slurm cluster" go here over SSH.',
+      SLURM_PERSONAL_LOGIN: 'Your own cluster login is fine while the app runs only on this computer; a shared server should use a dedicated account and remove this.',
       EXPERT_R_SANDBOX_IMAGE: 'R console and agent R: each script runs in a fresh no-network container of this image.',
     });
     step('Settings', true, path.relative(ROOT, ENV_FILE));

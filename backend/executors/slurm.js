@@ -233,6 +233,8 @@ function sha256File(file) {
 
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
+const { checkLogin } = require('./slurmLogin');
+
 function createSlurmExecutor({ db, env = process.env, transport: injected } = {}) {
   const config = slurmConfig(env);
   const transport = injected || (config.transport === 'local' ? localTransport() : sshTransport(config));
@@ -261,7 +263,11 @@ function createSlurmExecutor({ db, env = process.env, transport: injected } = {}
       const out = await transport.exec(['sinfo', '-h', '-o', '%P %a %D'], { timeoutMs: 30000 });
       const partitions = out.split('\n').map((l) => l.trim()).filter(Boolean).slice(0, 50)
         .map((l) => { const [name, state, nodes] = l.split(/\s+/); return { name: name.replace(/\*$/, ''), default: name.endsWith('*'), state, nodes: Number(nodes) }; });
-      return { name: config.name, kind: 'slurm', configured: true, available: true, partition: config.partition, partitions };
+      const login = await checkLogin(config, transport, env);
+      if (!login.allowed) {
+        return { name: config.name, kind: 'slurm', configured: true, available: false, reason: login.reason, partition: config.partition, partitions, login };
+      }
+      return { name: config.name, kind: 'slurm', configured: true, available: true, partition: config.partition, partitions, login };
     } catch {
       return { name: config.name, kind: 'slurm', configured: true, available: false, reason: 'The cluster login node could not be reached.' };
     }
@@ -305,6 +311,8 @@ function createSlurmExecutor({ db, env = process.env, transport: injected } = {}
       if (slurmJobId) await log({ level: 'info', message: `Re-attached to Slurm job ${slurmJobId}.` });
     }
     if (!slurmJobId) {
+      const login = await checkLogin(config, transport, env);
+      if (!login.allowed) throw codedError('SLURM_PERSONAL_LOGIN', login.reason);
       const staging = await fs.promises.mkdtemp(path.join(require('os').tmpdir(), 'tro-slurm-'));
       try {
         const write = async (name, text) => { const local = path.join(staging, name.replace(/\//g, '_')); await fs.promises.writeFile(local, text); await transport.put(local, `${runDir}/${name}`); };
@@ -602,7 +610,7 @@ function createSlurmExecutor({ db, env = process.env, transport: injected } = {}
     return JSON.parse(await transport.exec([...config.rscript,'--vanilla','-e',code]));
   }
   return {
-    config, status, runSeurat, runMarkers, runTableAnalysis, runExpertR, attestRuntime, cancel, transport, jobState, submitAndWait, runDirFor,
+    config, status, checkLogin: () => checkLogin(config, transport, env), runSeurat, runMarkers, runTableAnalysis, runExpertR, attestRuntime, cancel, transport, jobState, submitAndWait, runDirFor,
     jobScript: (args) => jobScript(config, args),
   };
 }

@@ -34,7 +34,7 @@ const path = require('path');
 const { wallTime, confinedRscript } = require('./slurm');
 
 const MAX_AGE_DAYS_DEFAULT = 30;
-const REQUIRED = ['reachable', 'sandbox-configured', 'job-roundtrip', 'no-network', 'no-job-submission', 'no-credentials',
+const REQUIRED = ['reachable', 'dedicated-login', 'sandbox-configured', 'job-roundtrip', 'no-network', 'no-job-submission', 'no-credentials',
   'input-read-only', 'writes-confined', 'reads-confined', 'cpu-limit', 'memory-limit', 'cancel'];
 
 const PROBE_R = `
@@ -148,7 +148,12 @@ async function qualifySlurmTarget({ db, executor, log = () => {}, pollMs, timeou
   const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
   const status = await executor.status();
-  record('reachable', status.available, status.available ? `partitions: ${(status.partitions || []).map((p) => p.name).join(', ')}` : status.reason);
+  const reached = Boolean(status.partitions);
+  record('reachable', reached, reached ? `partitions: ${status.partitions.map((p) => p.name).join(', ')}` : status.reason);
+  // A person's own login is allowed only when acknowledged (SLURM_PERSONAL_LOGIN=1).
+  const login = status.login || { allowed: false, summary: 'not checked' };
+  record('dedicated-login', reached && login.allowed !== false,
+    [login.allowed === false ? login.reason : login.summary, ...(login.advice || [])].filter(Boolean).join(' '));
   record('sandbox-configured', config.sandboxConfigured, config.sandboxConfigured ? config.sandboxImageDigest : 'Set SLURM_APPTAINER_IMAGE (or SLURM_SANDBOX_EXEC) and SLURM_SANDBOX_IMAGE_DIGEST.');
 
   const tag = crypto.randomBytes(6).toString('hex');

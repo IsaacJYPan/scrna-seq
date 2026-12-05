@@ -493,7 +493,8 @@ its own run, sends `scancel`. Failed jobs record the Slurm state and the tail of
 
 | Variable | Meaning |
 | --- | --- |
-| `SLURM_SSH_TARGET` | `user@login-node` for a dedicated service account |
+| `SLURM_SSH_TARGET` | `user@login-node` for a dedicated service account (see "Which cluster login" below) |
+| `SLURM_PERSONAL_LOGIN` | `1` accepts that the login is a person's own account; without it Cairn refuses to submit jobs through a login that looks personal |
 | `SLURM_SSH_KEY`, `SLURM_SSH_KNOWN_HOSTS`, `SLURM_SSH_PORT` | Key file, pinned host keys (enables strict checking), port |
 | `SLURM_REMOTE_ROOT` | Absolute cluster directory for run workspaces (for example scratch) |
 | `SLURM_PARTITION`, `SLURM_ACCOUNT`, `SLURM_QOS` | Passed to `sbatch` |
@@ -501,6 +502,44 @@ its own run, sends `scancel`. Failed jobs record the Slurm state and the tail of
 | `SLURM_MODULES` | Optional `module load` list |
 | `SLURM_POLL_SECONDS` | Poll interval (default 30) |
 | `SLURM_MAX_RUNNING` | Cluster jobs waited on at once (default 4; `0` puts Slurm jobs in the local queue) |
+
+**Which cluster login.** The server keeps an SSH key for this login, so whoever
+controls the server can do anything the login can do on the cluster. With a
+person's own login that is everything they can do: read all their files, spend
+their allocations, and use their SSH keys and agent to reach other hosts. Use a
+dedicated service account whenever the cluster offers one: an account no person
+logs in to, whose only key is Cairn's, with access only to `SLURM_REMOTE_ROOT`
+and the shared data it needs.
+
+On many clusters a separate account is hard to get. Cairn therefore checks the
+login once an hour (read-only: counts, never file contents) and treats it as
+personal when any of these is true:
+
+- `SLURM_SSH_KEY` is not set, so the server uses its default keys or SSH agent;
+- the account has shell history (`.bash_history`, `.zsh_history`, ...);
+- `~/.ssh` holds private keys (`id_ed25519`, `id_rsa`, ...);
+- more than one key is listed in `~/.ssh/authorized_keys`.
+
+A login that looks personal is refused: the compute-targets status shows the
+cluster as unavailable with the reason, job submission fails with
+`SLURM_PERSONAL_LOGIN`, and qualification fails its `dedicated-login` check.
+Set `SLURM_PERSONAL_LOGIN=1` to accept it. Before you do, reduce what a stolen
+server key could do:
+
+- make a key only for Cairn (`ssh-keygen -t ed25519 -f ~/.ssh/cairn`) and set
+  `SLURM_SSH_KEY` to it, never your everyday key;
+- in `~/.ssh/authorized_keys` on the cluster, limit that key to the server's
+  address and turn off forwarding:
+  `from="<server IP>",no-agent-forwarding,no-port-forwarding,no-X11-forwarding,no-pty ssh-ed25519 AAAA... cairn`
+  (qualification reports when the key has no `from=` limit);
+- keep `SLURM_REMOTE_ROOT` in scratch or a project folder, not your home;
+- use the Apptainer sandbox (`SLURM_APPTAINER_IMAGE`), which mounts only the
+  run's folder, never your home;
+- remove the key from `authorized_keys` when you stop using Cairn.
+
+`npm run local:setup` sets `SLURM_PERSONAL_LOGIN=1`, because there the app runs
+on your own computer, which already holds your cluster key. Remove it if the
+same settings move to a shared server.
 
 The compute nodes need R with Seurat, hdf5r, jsonlite and digest; the simplest
 route is the project's R image converted to Apptainer. `GET
@@ -673,6 +712,7 @@ the sandbox container and records the result in `hpc_qualifications`:
 | Check | Passes when |
 | --- | --- |
 | `reachable` | `sinfo` answers |
+| `dedicated-login` | the login looks like a service account, or `SLURM_PERSONAL_LOGIN=1` accepts a personal one (see "Which cluster login") |
 | `sandbox-configured` | `SLURM_APPTAINER_IMAGE` (or `SLURM_SANDBOX_EXEC`) and `SLURM_SANDBOX_IMAGE_DIGEST` are set |
 | `job-roundtrip` | the probe job completes and its output comes back |
 | `no-network` | the sandboxed R process cannot open an outbound connection |
