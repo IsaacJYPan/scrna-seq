@@ -57,6 +57,7 @@ function renderQuery(data) {
   const NOTES = {
     feature_by_group: 'average = mean log-normalized expression (Seurat data layer, log1p of counts per 10,000) over every cell of the group; pctDetected = percent of those cells with a value above 0.',
     spatial_neighbourhood: 'Neighbourhood rows: label and group are two groups of groupBy, z = how much more often their spots are among each other\'s 6 nearest neighbours than under label shuffles within each tissue section (above 2: they border each other; below -2: they avoid each other; label=group: how clustered one group is), count = spots in label. Pairs that never share a tissue section are left out. With splitBy "section", a second table repeats the test inside each section (split = section; pairs where a group has no spots there, and sections one group fills, are left out, so a section missing from the table could not be tested). Spatial genes: moransI near 1 = neighbouring spots look alike, 0 = no pattern; each gene is centred within its own section, so a gene that is merely higher in one section does not score. With splitBy "section", a last table scores the same genes in each section on its own (split = section, count = its spots): a gene near 0 in one section has no pattern there. Results saved before this change centred across sections, so a high score there can reflect a section difference.',
+    resolution_sweep: 'Sweep of clusterings on a copy (nothing saved). sweep_sizes: one row per cluster (group) at each resolution with its cell count. sweep_flows: cells moving from cluster label at resolution to cluster group at toResolution; a label with several rows splits, a group fed by several labels is a reshuffle (unstable boundary). sweep_labels (with groupBy): fraction of each label value\'s cells in each cluster at each resolution. Cluster numbers are assigned separately at each resolution. A split that persists at higher resolutions is a candidate subpopulation: check its genes with feature_by_group before believing or dismissing it.',
     group_composition: 'Each row: label = a value of metadataField, group = a value of groupBy, fraction = share of that label\'s cells in the group (fractions sum to 1 within each label). For cell types per sample, set metadataField=sample_id and groupBy=cell_type.',
   };
   if (result && NOTES[recipe]) lines.push(NOTES[recipe]);
@@ -80,7 +81,7 @@ function renderQuery(data) {
       }
       const groupsShown = new Set(rows.map((row) => row.group).filter(Boolean)).size;
       const maxGroups = data.parameters?.maxGroups ?? 24;
-      if (groupsShown >= maxGroups) lines.push(`(only the ${maxGroups} largest groups are shown; raise maxGroups up to 32 for more)`);
+      if (recipe !== 'resolution_sweep' && groupsShown >= maxGroups) lines.push(`(only the ${maxGroups} largest groups are shown; raise maxGroups up to 32 for more)`);
       for (const row of rows) {
         lines.push(columns.map((key) => {
           const value = row[key];
@@ -376,11 +377,13 @@ export const TOOLS = [
   ),
   tool(
     'query_analysis',
-    'Read-only question about a saved analysis (its analysisObjectId, e.g. a run result). Nothing is changed. recipe: "overview" (cells, genes, QC distributions, cells per cluster, and the metadata columns you can use); "metadata_distribution" (counts per value of metadataField, or a histogram if numeric); "group_composition" (fraction of each groupBy group within each value of metadataField; for cell types per sample use metadataField "sample_id" and groupBy "cell_type"); "spatial_neighbourhood" (spatial results only: which groupBy groups border each other on the tissue, as z-scores against shuffled labels, and the genes with the strongest spatial pattern by Moran\'s I; add splitBy "section" to repeat the test inside each tissue section, rows tagged by split, to check a border holds in every section); "feature_by_group" (mean log-normalized expression and % of cells detecting up to 12 genes per groupBy group; add splitBy, e.g. "sample", for one row per group and sample, to check a finding donor by donor). groupBy is "seurat_clusters" (default), "ident", or any categorical metadata column such as a cell-type column. Waits up to waitSeconds (default 20) for the answer; if it is still running, call get_query.',
+    'Read-only question about a saved analysis (its analysisObjectId, e.g. a run result). Nothing is changed. recipe: "overview" (cells, genes, QC distributions, cells per cluster, and the metadata columns you can use); "metadata_distribution" (counts per value of metadataField, or a histogram if numeric); "group_composition" (fraction of each groupBy group within each value of metadataField; for cell types per sample use metadataField "sample_id" and groupBy "cell_type"); "spatial_neighbourhood" (spatial results only: which groupBy groups border each other on the tissue, as z-scores against shuffled labels, and the genes with the strongest spatial pattern by Moran\'s I; add splitBy "section" to repeat the test inside each tissue section, rows tagged by split, to check a border holds in every section); "feature_by_group" (mean log-normalized expression and % of cells detecting up to 12 genes per groupBy group; add splitBy, e.g. "sample", for one row per group and sample, to check a finding donor by donor); "resolution_sweep" (clusters a copy at 2-8 resolutions, default 0.2-1.6, with dims PCs, and reports cluster sizes and which clusters split or reshuffle between neighbouring resolutions; add groupBy, e.g. a cell-type column, to see how each label spreads over the clusters at every resolution). groupBy is "seurat_clusters" (default), "ident", or any categorical metadata column such as a cell-type column. Waits up to waitSeconds (default 20) for the answer; if it is still running, call get_query.',
     {
       ...projectProp,
       analysisObjectId: { type: 'string' },
-      recipe: { type: 'string', enum: ['overview', 'metadata_distribution', 'group_composition', 'feature_by_group', 'spatial_neighbourhood'] },
+      recipe: { type: 'string', enum: ['overview', 'metadata_distribution', 'group_composition', 'feature_by_group', 'spatial_neighbourhood', 'resolution_sweep'] },
+      resolutions: { type: 'array', items: { type: 'number', minimum: 0.01, maximum: 5 }, minItems: 2, maxItems: 8, description: 'resolution_sweep: resolutions to compare (default 0.2, 0.4, 0.6, 0.8, 1.2, 1.6).' },
+      dims: { type: 'integer', minimum: 2, maximum: 100, description: 'resolution_sweep: principal components used (default 15).' },
       features: { type: 'array', items: { type: 'string' }, maxItems: 12, description: 'Genes for feature_by_group.' },
       groupBy: { type: 'string', description: 'Grouping column (default seurat_clusters).' },
       splitBy: { type: 'string', description: 'feature_by_group: second column, usually the sample. spatial_neighbourhood: "section" for one test per tissue section.' },
@@ -391,7 +394,7 @@ export const TOOLS = [
     ['projectId', 'analysisObjectId'],
     a => {
       const body = {};
-      for (const key of ['recipe', 'features', 'groupBy', 'splitBy', 'metadataField', 'maxGroups', 'waitSeconds'])
+      for (const key of ['recipe', 'features', 'groupBy', 'splitBy', 'metadataField', 'maxGroups', 'resolutions', 'dims', 'waitSeconds'])
         if (a[key] !== undefined) body[key] = a[key];
       return { method: 'POST', path: `${project(a)}/analysis-objects/${str(a, 'analysisObjectId', ID.object)}/query`, body };
     },

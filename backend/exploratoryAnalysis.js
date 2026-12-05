@@ -9,6 +9,7 @@ const EXPLORATORY_ANALYSIS_RECIPES = Object.freeze([
   'metadata_distribution',
   'group_composition',
   'spatial_neighbourhood',
+  'resolution_sweep',
   'study_composition','study_expression','study_qc','study_de','study_pathways','study_communication',
 ]);
 const EXPLORATORY_ANALYSIS_PARAM_NAMES = Object.freeze([
@@ -25,6 +26,8 @@ const EXPLORATORY_ANALYSIS_PARAM_NAMES = Object.freeze([
   'contrastId',
   'targetGroup',
   'species',
+  'resolutions',
+  'dims',
 ]);
 // Recipes that test a condition contrast. They run on a person-registered
 // contrast (resolved and pinned server side), never on labels in cell metadata.
@@ -61,6 +64,20 @@ function safeFieldName(value, name) {
   return trimmed;
 }
 
+const DEFAULT_SWEEP = Object.freeze([0.2, 0.4, 0.6, 0.8, 1.2, 1.6]);
+
+function sweepResolutions(value) {
+  if (value === undefined || value === null) return [...DEFAULT_SWEEP];
+  if (!Array.isArray(value)) throw codedError('INVALID_PARAMETER', 'resolutions must be a list of numbers.');
+  const numbers = value.map(Number);
+  if (numbers.some((n) => !Number.isFinite(n) || n < 0.01 || n > 5)) {
+    throw codedError('INVALID_PARAMETER', 'Each resolution must be a number between 0.01 and 5.');
+  }
+  const unique = [...new Set(numbers.map((n) => Math.round(n * 1000) / 1000))].sort((a, b) => a - b);
+  if (unique.length < 2 || unique.length > 8) throw codedError('INVALID_PARAMETER', 'Give 2-8 resolutions to compare.');
+  return unique;
+}
+
 function validateExploratoryAnalysisParams(input) {
   const raw = requirePlainObject(input);
   const unknown = Object.keys(raw).filter((key) => !EXPLORATORY_ANALYSIS_PARAM_NAMES.includes(key));
@@ -70,7 +87,7 @@ function validateExploratoryAnalysisParams(input) {
 
   const recipe = raw.recipe === undefined ? 'overview' : String(raw.recipe).trim();
   if (!EXPLORATORY_ANALYSIS_RECIPES.includes(recipe)) {
-    throw codedError('INVALID_PARAMETER', 'recipe must be overview, feature_by_group, metadata_distribution, group_composition, or spatial_neighbourhood.');
+    throw codedError('INVALID_PARAMETER', 'recipe must be overview, feature_by_group, metadata_distribution, group_composition, spatial_neighbourhood, or resolution_sweep.');
   }
 
   const params = {
@@ -130,6 +147,17 @@ function validateExploratoryAnalysisParams(input) {
     params.features = [...new Set(raw.features.map((value) => safeFieldName(value, 'features')))].slice(0, 12);
   } else if (recipe === 'metadata_distribution') {
     params.metadataField = safeFieldName(raw.metadataField, 'metadataField');
+  } else if (recipe === 'resolution_sweep') {
+    params.resolutions = sweepResolutions(raw.resolutions);
+    params.dims = boundedInteger(raw.dims, 'dims', 15, 2, 100);
+    // Optional: an existing label column (cell type, sample) cross-tabulated
+    // against the clusters at each resolution.
+    if (raw.groupBy !== undefined) params.groupBy = safeFieldName(raw.groupBy, 'groupBy');
+  }
+  if (recipe !== 'resolution_sweep') {
+    for (const name of ['resolutions', 'dims']) {
+      if (raw[name] !== undefined) throw codedError('INVALID_PARAMETER', `${name} applies only to resolution_sweep.`);
+    }
   }
 
   return Object.freeze({ params: Object.freeze(params) });

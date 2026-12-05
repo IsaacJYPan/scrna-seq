@@ -47,6 +47,9 @@ Never settle for one resolution.
 
 - Cluster at four or more resolutions (for example 0.2, 0.4, 0.8, 1.2, 1.6)
   and with at least one other setting for the number of PCs or neighbours.
+  `query_analysis` with recipe `resolution_sweep` does this on a copy in one
+  call (set `dims` for the PC count, and `groupBy` to see how your current
+  labels spread over each clustering).
 - For each population, trace what happens to it across the sweep: stable,
   splits (into what?), or merges (with what?). A split that appears at a
   higher resolution and carries distinct, meaningful genes is a candidate

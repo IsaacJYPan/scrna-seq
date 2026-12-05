@@ -53,7 +53,7 @@ cluster_order <- function(values) {
 
 cluster_resolution_sweep <- function(obj, resolutions, dims = 15L, k_param = 20L,
                                      algorithm = 1L, seed = 42L, n_start = 10L,
-                                     reduction = NULL) {
+                                     reduction = NULL, assignments_out = FALSE) {
   if (is.null(reduction)) {
     reduction <- if ("harmony" %in% names(obj@reductions)) "harmony" else "pca"
   }
@@ -90,11 +90,13 @@ cluster_resolution_sweep <- function(obj, resolutions, dims = 15L, k_param = 20L
       links = sweep_flows(assignments[[i]], assignments[[i + 1L]])
     )
   }
-  list(
+  out <- list(
     resolutions = levels,
     flows = flows,
     settings = list(dims = dims, k_param = k_param, algorithm = algorithm,
                     seed = seed, n_start = n_start, reduction = reduction),
     cells = ncol(obj)
   )
+  if (isTRUE(assignments_out)) out$assignments <- assignments
+  out
 }

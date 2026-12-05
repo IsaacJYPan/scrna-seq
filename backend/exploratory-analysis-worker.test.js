@@ -141,6 +141,29 @@ describe('exploratory analysis validation and sanitization', () => {
     expect(JSON.stringify(safe)).not.toMatch(/raw_matrix|checkpoint|system|barcode|raw_counts/i);
   });
 
+  it('accepts a bounded resolution sweep and keeps its flat rows', () => {
+    expect(validateExploratoryAnalysisParams({ recipe: 'resolution_sweep' }).params).toEqual({
+      recipe: 'resolution_sweep', maxGroups: 24, histogramBins: 24, resolutions: [0.2, 0.4, 0.6, 0.8, 1.2, 1.6], dims: 15,
+    });
+    expect(validateExploratoryAnalysisParams({ recipe: 'resolution_sweep', resolutions: [1.2, 0.4, 0.4], dims: 30, groupBy: 'cell_type' })
+      .params).toMatchObject({ resolutions: [0.4, 1.2], dims: 30, groupBy: 'cell_type' });
+    expect(() => validateExploratoryAnalysisParams({ recipe: 'resolution_sweep', resolutions: [0.4] })).toThrowError(/2-8 resolutions/);
+    expect(() => validateExploratoryAnalysisParams({ recipe: 'resolution_sweep', resolutions: [0.4, 9] })).toThrowError(/between 0.01 and 5/);
+    expect(() => validateExploratoryAnalysisParams({ recipe: 'overview', dims: 10 })).toThrowError(/only to resolution_sweep/);
+    const safe = sanitizeExplorationSummary({
+      ...explorationBody(),
+      recipe: 'resolution_sweep',
+      panels: [
+        { type: 'sweep_sizes', title: 'Cluster sizes', rows: [{ resolution: 0.4, group: '0', count: 194 }] },
+        { type: 'sweep_flows', title: 'Flows', rows: [{ resolution: 0.4, to_resolution: 0.8, label: '0', group: '2', count: 35 }] },
+        { type: 'sweep_labels', title: 'Labels', field: 'cell_type', rows: [{ resolution: 0.4, label: 'B', group: '3', count: 40, fraction: 0.9 }] },
+      ],
+    });
+    expect(safe.recipe).toBe('resolution_sweep');
+    expect(safe.panels.map((panel) => panel.type)).toEqual(['sweep_sizes', 'sweep_flows', 'sweep_labels']);
+    expect(safe.panels[1].rows[0]).toEqual({ label: '0', group: '2', count: 35, resolution: 0.4, toResolution: 0.8 });
+  });
+
   it('accepts a group composition split by a sample column and keeps its fractions', () => {
     expect(validateExploratoryAnalysisParams({
       recipe: 'group_composition', metadataField: 'sample_id', groupBy: 'ident',

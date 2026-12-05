@@ -12,7 +12,7 @@ const { codedError } = require('../codedError');
 const { validateExploratoryAnalysisParams } = require('../exploratoryAnalysis');
 const { recordAutomationEvent } = require('./automationAudit');
 
-const QUERY_RECIPES = Object.freeze(['overview', 'metadata_distribution', 'group_composition', 'feature_by_group', 'spatial_neighbourhood']);
+const QUERY_RECIPES = Object.freeze(['overview', 'metadata_distribution', 'group_composition', 'feature_by_group', 'spatial_neighbourhood', 'resolution_sweep']);
 const QUERY_ID = /^aq_[0-9a-f]{24}$/;
 const MAX_OUTSTANDING_QUERIES = 3;
 // Agent clients give up on a request after about 30 seconds.
@@ -25,6 +25,7 @@ const HINTS = {
   metadata_distribution: 'Counts per value of one metadata column (or a histogram for a numeric column).',
   group_composition: 'Fraction of each group (groupBy) within each value of metadataField. For cell types per sample: metadataField=sample_id, groupBy=cell_type.',
   spatial_neighbourhood: 'Spatial results only: for each pair of groups (groupBy), a z-score of how often their spots neighbour each other compared with shuffled labels (positive: they border each other), plus the genes ranked highest by Moran\'s I.',
+  resolution_sweep: 'Clusters a copy of the data at several resolutions (default 0.2-1.6; dims = PCs, default 15) and reports cluster sizes per resolution and which clusters split or reshuffle between neighbouring resolutions. With groupBy (e.g. cell_type), also shows how each label is spread over the clusters at every resolution. Nothing is saved.',
   feature_by_group: 'Average expression and percent of cells detecting each gene per group; with splitBy, per group and per sample.',
 };
 
@@ -74,7 +75,7 @@ function createAnalysisQuery({ db }) {
 
   async function ask(actor, objectId, body = {}) {
     requireLabels(actor);
-    const allowed = ['recipe', 'features', 'groupBy', 'splitBy', 'metadataField', 'maxGroups', 'histogramBins', 'waitSeconds'];
+    const allowed = ['recipe', 'features', 'groupBy', 'splitBy', 'metadataField', 'maxGroups', 'histogramBins', 'resolutions', 'dims', 'waitSeconds'];
     const unknown = Object.keys(body || {}).filter((key) => !allowed.includes(key));
     if (unknown.length) throw codedError('INVALID_INPUT', `Unknown field: ${unknown[0]}. Allowed: ${allowed.join(', ')}.`, 400);
     const recipe = body.recipe === undefined ? 'overview' : String(body.recipe);

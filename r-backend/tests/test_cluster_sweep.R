@@ -29,3 +29,7 @@ check(length(sweep$flows) == 2L && all(vapply(sweep$flows[[1]]$links, `[[`, 1L, 
 check(identical(obj$RNA_snn_res.1, before) && !("RNA_snn_res.0.4" %in% colnames(obj[[]])), "the input object is unchanged")
 again <- cluster_resolution_sweep(obj, c(0.4, 1.2, 3), dims = 10, k_param = 10, seed = 7)
 check(identical(again$resolutions, sweep$resolutions), "the same seed gives the same clusters")
+check(is.null(sweep$assignments), "per-cell assignments are left out unless asked for")
+with_cells <- cluster_resolution_sweep(obj, c(0.4, 1.2), dims = 10, k_param = 10, seed = 7, assignments_out = TRUE)
+check(length(with_cells$assignments) == 2L && length(with_cells$assignments[[1]]) == ncol(obj),
+      "assignments_out returns one cluster per cell at each resolution")

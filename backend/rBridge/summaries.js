@@ -403,7 +403,7 @@ function sanitizeExplorationSummary(body) {
   const source = body && typeof body === 'object' ? body : {};
   const recipe = sanitizeRuntimeField(source.recipe, 64);
   const out = {
-    recipe: ['overview', 'feature_by_group', 'metadata_distribution', 'group_composition', 'spatial_neighbourhood'].includes(recipe)
+    recipe: ['overview', 'feature_by_group', 'metadata_distribution', 'group_composition', 'spatial_neighbourhood', 'resolution_sweep'].includes(recipe)
       ? recipe
       : 'overview',
     panels: [],
@@ -418,7 +418,7 @@ function sanitizeExplorationSummary(body) {
   for (const panel of panels.slice(0, 24)) {
     if (!panel || typeof panel !== 'object') continue;
     const type = sanitizeRuntimeField(panel.type, 32);
-    if (!['histogram', 'bar', 'feature_group', 'composition', 'neighbourhood', 'spatial_genes'].includes(type)) continue;
+    if (!['histogram', 'bar', 'feature_group', 'composition', 'neighbourhood', 'spatial_genes', 'sweep_sizes', 'sweep_flows', 'sweep_labels'].includes(type)) continue;
     const safe = {
       type,
       title: sanitizeRuntimeField(panel.title, 160) || 'Exploratory summary',
@@ -448,9 +448,11 @@ function sanitizeExplorationSummary(body) {
         'fraction',
         'z',
         'morans_i',
+        'resolution',
+        'to_resolution',
       ]) {
         const value = sanitizeStatNumber(row[key]);
-        if (value !== null) clean[{ pct_detected: 'pctDetected', morans_i: 'moransI' }[key] || key] = value;
+        if (value !== null) clean[{ pct_detected: 'pctDetected', morans_i: 'moransI', to_resolution: 'toResolution' }[key] || key] = value;
       }
       if (Object.keys(clean).length > 0) safe.rows.push(clean);
     }

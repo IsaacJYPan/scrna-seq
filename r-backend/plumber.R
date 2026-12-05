@@ -1671,7 +1671,7 @@ function(req, res) {
   recipe <- if (is.list(params)) as.character(params$recipe)[1] else "overview"
   max_groups <- if (is.list(params)) suppressWarnings(as.integer(params$maxGroups)[1]) else 24L
   histogram_bins <- if (is.list(params)) suppressWarnings(as.integer(params$histogramBins)[1]) else 24L
-  if (!(recipe %in% c("overview", "feature_by_group", "metadata_distribution", "group_composition", "spatial_neighbourhood", "figure_qc", "figure_pca", "figure_umap", "figure_heatmap", "figure_dot", "figure_feature", "figure_spatial", "study_composition", "study_expression", "study_qc", "study_de", "study_pathways", "study_communication")) ||
+  if (!(recipe %in% c("overview", "feature_by_group", "metadata_distribution", "group_composition", "spatial_neighbourhood", "resolution_sweep", "figure_qc", "figure_pca", "figure_umap", "figure_heatmap", "figure_dot", "figure_feature", "figure_spatial", "study_composition", "study_expression", "study_qc", "study_de", "study_pathways", "study_communication")) ||
       is.na(max_groups) || max_groups < 2L || max_groups > 32L ||
       is.na(histogram_bins) || histogram_bins < 8L || histogram_bins > 50L) {
     res$status <- 400
@@ -1819,6 +1819,48 @@ function(req, res) {
                 morans_i = round(per$moran_i[i], 4), count = as.numeric(per$spots[i]))))
           }
         }
+      }
+    } else if (identical(recipe, "resolution_sweep")) {
+      # Several clusterings of a copy of the object, compared side by side.
+      # Rows are flat: one per cluster, per link between neighbouring
+      # resolutions, and (with groupBy) per label and cluster.
+      resolutions <- parse_sweep_resolutions(paste(unlist(params$resolutions), collapse = ","), MAX_CLUSTER_RESOLUTION)
+      dims <- suppressWarnings(as.integer(params$dims)[1])
+      if (is.na(dims) || dims < 2L || dims > MAX_REDUCTION_DIMS) dims <- 15L
+      sweep <- cluster_resolution_sweep(global_obj, resolutions, dims = dims, assignments_out = TRUE)
+      size_rows <- list()
+      for (level in sweep$resolutions) for (cluster in level$clusters) {
+        size_rows[[length(size_rows) + 1L]] <- list(resolution = level$resolution, group = cluster$id, count = cluster$cells)
+      }
+      settings <- sweep$settings
+      panels[[1]] <- list(type = "sweep_sizes", rows = size_rows,
+        title = sprintf("Cluster sizes at each resolution using %s with %d PCs from %s and %d neighbours",
+          if (settings$algorithm == 4L) "Leiden" else "Louvain", settings$dims, settings$reduction, settings$k_param))
+      flow_rows <- list()
+      for (flow in sweep$flows) for (link in flow$links) {
+        flow_rows[[length(flow_rows) + 1L]] <- list(resolution = flow$from_resolution, to_resolution = flow$to_resolution,
+          label = link$from, group = link$to, count = link$cells)
+      }
+      panels[[2]] <- list(type = "sweep_flows", rows = flow_rows,
+        title = "Cells moving from cluster label at resolution to cluster group at toResolution with links under 5 cells or 2 percent of the cluster left out")
+      group_by <- if (is.null(params$groupBy)) NA_character_ else as.character(params$groupBy)[1]
+      if (!is.na(group_by)) {
+        labels <- explore_groups(group_by)
+        label_rows <- list()
+        for (i in seq_along(resolutions)) {
+          tab <- table(label = labels, cluster = sweep$assignments[[i]])
+          totals <- rowSums(tab)
+          for (label in rownames(tab)) for (id in colnames(tab)) {
+            cells <- as.integer(tab[label, id])
+            if (cells >= max(3L, ceiling(0.02 * totals[[label]]))) {
+              label_rows[[length(label_rows) + 1L]] <- list(resolution = resolutions[[i]], label = label,
+                group = id, count = cells, fraction = cells / totals[[label]])
+            }
+          }
+        }
+        if (length(label_rows) > 512L) stop("label table exceeds the summary budget; use fewer resolutions or a column with fewer values")
+        panels[[3]] <- list(type = "sweep_labels", field = group_by, rows = label_rows,
+          title = paste("Clusters that each value of", group_by, "falls into at each resolution as a fraction of the cells with that value"))
       }
     } else if (identical(recipe, "metadata_distribution")) {
       field <- as.character(params$metadataField)[1]

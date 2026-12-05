@@ -129,6 +129,13 @@ These apply in every mode:
   - `feature_by_group`: mean expression and percent detected, for up to 12
     genes per group. Add `splitBy` (for example the sample) to check a finding
     donor by donor.
+  - `resolution_sweep`: clusters a copy of the analysis at 2-8
+    `resolutions` (default 0.2 to 1.6) using `dims` principal components
+    (default 15) and returns cluster sizes per resolution and the cells
+    moving between clusters of neighbouring resolutions, so splits and
+    reshuffles can be traced. With `groupBy` (for example a cell-type
+    column) it also shows how each label spreads over the clusters at each
+    resolution. Nothing is saved.
   - `spatial_neighbourhood` (spatial results): for each pair of `groupBy`
     groups, a z-score of how often their spots are among each other's six
     nearest neighbours compared with label shuffles within each section
