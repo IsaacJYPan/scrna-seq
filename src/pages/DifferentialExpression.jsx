@@ -10,7 +10,7 @@ import {
   ShieldCheck,
 } from 'lucide-react';
 import { useTabParams } from '../hooks/useTabParams';
-import { publicErrorMessage } from '../publicError';
+import { isTransientComputeBusy, publicErrorMessage } from '../publicError';
 import PageHeader from '../components/PageHeader';
 import useProjectAnalysisJob from '../hooks/useProjectAnalysisJob';
 import ClusterAnnotationPanel from '../components/ClusterAnnotationPanel';
@@ -51,7 +51,7 @@ function buildDegParams(params) {
   return {
     // Clusters, current identities, or any categorical metadata column.
     groupBy: typeof params.groupBy === 'string' && /^[A-Za-z][A-Za-z0-9_.-]{0,63}$/.test(params.groupBy) ? params.groupBy : 'seurat_clusters',
-    assay: asAllowed(params.assay, ['RNA', 'SCT'], 'RNA'),
+    assay: asAllowed(params.assay, DEG_ASSAYS, 'RNA'),
     onlyPositive: params.onlyPositive !== false,
     minPct: clampNumber(params.minPct, 0, 1, 0.1),
     logfcThreshold: clampNumber(params.logfcThreshold, 0, 10, 0.25),
@@ -130,6 +130,8 @@ function TopMarkersTable({ markers }) {
   );
 }
 
+const DEG_ASSAYS = ['RNA', 'SCT', 'Spatial'];
+
 export default function DifferentialExpression({
   callApi,
   datasetInfo,
@@ -179,19 +181,38 @@ export default function DifferentialExpression({
   const safeParams = useMemo(() => buildDegParams(params), [params]);
   // Categorical metadata columns (cell types, samples, drawn tissue regions) to group by.
   const [groupColumns, setGroupColumns] = useState([]);
+  // Assays the open analysis actually has (a Visium result has Spatial, not RNA).
+  const [objectAssays, setObjectAssays] = useState([]);
   useEffect(() => {
-    if (!sessionReady || !datasetInfo || typeof callApi !== 'function') { setGroupColumns([]); return undefined; }
+    if (!sessionReady || !datasetInfo || typeof callApi !== 'function') { setGroupColumns([]); setObjectAssays([]); return undefined; }
     let alive = true;
-    Promise.resolve(callApi('/object-info', {}, { useCache: false })).then(info => {
-      if (!alive) return;
-      const columns = (info?.meta_cols || [])
-        .filter(col => (col.type === 'factor' || col.type === 'character') && col.n_unique >= 2 && col.n_unique <= 64)
-        .map(col => col.name)
-        .filter(name => typeof name === 'string' && name !== 'seurat_clusters' && /^[A-Za-z][A-Za-z0-9_.-]{0,63}$/.test(name));
-      setGroupColumns(columns);
-    }).catch(() => { if (alive) setGroupColumns([]); });
-    return () => { alive = false; };
+    let timer = null;
+    // Opening this page often coincides with other reads of the live analysis;
+    // a brief "compute is busy" answer is retried rather than leaving the
+    // grouping list without the object's own columns.
+    const load = (attempt) => {
+      Promise.resolve(callApi('/object-info', {}, { useCache: false })).then(info => {
+        if (!alive) return;
+        if (isTransientComputeBusy(info?.error) && attempt < 8) {
+          timer = window.setTimeout(() => load(attempt + 1), Math.min(400 * (attempt + 1), 2500));
+          return;
+        }
+        const columns = (info?.meta_cols || [])
+          .filter(col => (col.type === 'factor' || col.type === 'character') && col.n_unique >= 2 && col.n_unique <= 64)
+          .map(col => col.name)
+          .filter(name => typeof name === 'string' && name !== 'seurat_clusters' && /^[A-Za-z][A-Za-z0-9_.-]{0,63}$/.test(name));
+        setGroupColumns(columns);
+        const assays = Array.isArray(info?.assays) ? info.assays.filter(name => DEG_ASSAYS.includes(name)) : [];
+        if (info?.active_assay && assays.includes(info.active_assay)) assays.sort((a, b) => (b === info.active_assay) - (a === info.active_assay));
+        setObjectAssays(assays);
+      }).catch(() => { if (alive) { setGroupColumns([]); setObjectAssays([]); } });
+    };
+    load(0);
+    return () => { alive = false; if (timer) window.clearTimeout(timer); };
   }, [callApi, sessionReady, datasetInfo, objectId]);
+  useEffect(() => {
+    if (objectAssays.length && !objectAssays.includes(params.assay)) setParam('assay', objectAssays[0]);
+  }, [objectAssays, params.assay, setParam]);
   const summaryArtifact = artifacts.find(artifact => artifact.artifactType === 'deg_summary') || null;
   const markersArtifact = artifacts.find(artifact => artifact.artifactType === 'deg_markers') || null;
   const summary = summaryArtifact?.metadata?.summary || null;
@@ -381,8 +402,7 @@ export default function DifferentialExpression({
                 onChange={event => setParam('assay', event.target.value)}
                 className="w-full rounded border border-border bg-surface p-2.5 text-sm text-text focus:border-primary focus:outline-none"
               >
-                <option value="RNA">RNA</option>
-                <option value="SCT">SCT</option>
+                {(objectAssays.length ? objectAssays : ['RNA', 'SCT']).map(name => <option key={name} value={name}>{name}</option>)}
               </select>
             </label>
 

@@ -159,6 +159,21 @@ describe('DifferentialExpression durable worker UI', () => {
       .toHaveBeenCalledWith('proj_1', 'ao_abc123', expect.objectContaining({ groupBy: 'region' })));
   });
 
+  it('retries a busy object read and offers the spatial assay a Visium result has', async () => {
+    const callApi = vi.fn()
+      .mockResolvedValueOnce({ error: 'Analysis compute is busy. Wait a moment and try again.' })
+      .mockResolvedValue({ assays: ['Spatial'], active_assay: 'Spatial', meta_cols: [{ name: 'region', type: 'character', n_unique: 2 }] });
+    renderDeg({ callApi });
+    expect(await screen.findByRole('option', { name: 'region' }, { timeout: 3000 })).toBeInTheDocument();
+    expect(callApi).toHaveBeenCalledTimes(2);
+    const assay = screen.getByRole('combobox', { name: 'Assay' });
+    await waitFor(() => expect(assay).toHaveValue('Spatial'));
+    expect(screen.queryByRole('option', { name: 'RNA' })).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: /Run marker analysis/i }));
+    await waitFor(() => expect(window.electronAPI.createDegFindMarkersJob)
+      .toHaveBeenCalledWith('proj_1', 'ao_abc123', expect.objectContaining({ assay: 'Spatial' })));
+  });
+
   it('allows a durable DEG job to queue while compute is temporarily unavailable', async () => {
     renderDeg({ computeStatus: { status: 'unavailable' } });
 

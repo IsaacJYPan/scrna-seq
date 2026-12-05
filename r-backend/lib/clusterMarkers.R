@@ -34,7 +34,7 @@ cluster_markers_params <- function(p) {
   group_by <- if (!is.null(p$groupBy)) as.character(p$groupBy)[1] else "seurat_clusters"
   if (is.na(group_by) || !grepl("^[A-Za-z][A-Za-z0-9_.-]{0,63}$", group_by)) group_by <- "seurat_clusters"
   assay <- if (!is.null(p$assay)) as.character(p$assay)[1] else "RNA"
-  if (!assay %in% c("RNA", "SCT")) assay <- "RNA"
+  if (!assay %in% c("RNA", "SCT", "Spatial")) assay <- "RNA"
   list(
     group_by = group_by,
     assay = assay,

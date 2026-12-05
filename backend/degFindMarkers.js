@@ -10,7 +10,7 @@ const { validateParamsAgainstSpec } = require('./paramSpec');
 const DEG_FIND_MARKERS_PARAM_SPEC = Object.freeze({
   // seurat_clusters, ident (current identities) or any categorical metadata column.
   groupBy:              { type: 'column', values: ['seurat_clusters', 'ident'], default: 'seurat_clusters' },
-  assay:                { type: 'enum', values: ['RNA', 'SCT'],               default: 'RNA' },
+  assay:                { type: 'enum', values: ['RNA', 'SCT', 'Spatial'],    default: 'RNA' },
   onlyPositive:         { type: 'bool',                                       default: true },
   minPct:               { type: 'number', min: 0,  max: 1,                    default: 0.1 },
   logfcThreshold:       { type: 'number', min: 0,  max: 10,                   default: 0.25 },
