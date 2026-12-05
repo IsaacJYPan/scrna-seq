@@ -1620,7 +1620,7 @@ async function main() {
 
         if (tab.id === 'lineage') {
           const durableLineageCopy = page.getByText(
-            'Recorded relationships for the selected dataset. This view is read-only.'
+            'Where the selected dataset came from and what was made from it.'
           );
           assert('Lineage: recorded read-only relationships visible', await durableLineageCopy.count() === 1);
           const forkExplanation = page.getByText('Created from a saved version. The source analysis remains unchanged.');

@@ -35,11 +35,11 @@ const RELATIONSHIP_COPY = {
   },
   checkpoint: {
     label: 'Saved version',
-    description: 'Recorded from a saved version in this analysis history.',
+    description: 'An earlier saved version of this dataset.',
   },
   derived_from: {
     label: 'Derived result',
-    description: 'Created by a reviewed analysis step using this object as input.',
+    description: 'Made by an analysis step that used this dataset.',
   },
   branch: {
     label: 'Analysis branch',
@@ -51,19 +51,19 @@ const RELATIONSHIP_COPY = {
   },
   comparison_input: {
     label: 'Comparison input',
-    description: 'Used as an input to a recorded comparison.',
+    description: 'Used in a comparison.',
   },
   manual_link: {
-    label: 'Recorded relationship',
-    description: 'A reviewed workflow recorded this relationship.',
+    label: 'Linked',
+    description: 'A workflow linked these two datasets.',
   },
 };
 
 function describeRelationship(edge) {
   const type = typeof edge?.edgeType === 'string' ? edge.edgeType : '';
   return RELATIONSHIP_COPY[type] || {
-    label: 'Recorded relationship',
-    description: 'A reviewed workflow recorded this relationship.',
+    label: 'Linked',
+    description: 'A workflow linked these two datasets.',
   };
 }
 
@@ -119,7 +119,7 @@ function LineageNode({ data }) {
         <span className="normal-case tracking-normal" title={`Recorded analysis ID: ${data.id}`}>
           {data.recordedDate || `ID …${String(data.id).slice(-6)}`}
         </span>
-        {data.isRoot && <span className="rounded bg-success/10 px-1.5 py-0.5 text-success">root</span>}
+        {data.isRoot && <span className="rounded bg-success/10 px-1.5 py-0.5 text-success">start</span>}
       </div>
       <Handle type="source" position={Position.Bottom} className="!h-2 !w-2 !bg-primary" />
     </div>
@@ -365,7 +365,7 @@ export default function LineageExplorer({ currentWs, datasetInfo, theme }) {
   return (
     <div className="flex h-full min-h-0 flex-col bg-background">
       <PageHeader title="Lineage" icon={GitBranch} className="shrink-0 border-b border-border bg-surface/60 px-4 pt-6 pb-4 sm:px-8 sm:pt-8"
-        description="Recorded relationships for the selected dataset. This view is read-only."
+        description="Where the selected dataset came from and what was made from it."
         actions={<button onClick={loadLineage} disabled={loading} className="btn btn-secondary inline-flex items-center gap-2 text-sm">
           {loading ? <Loader2 size={16} className="animate-spin" /> : <RefreshCw size={16} />} Refresh
         </button>}>
@@ -418,11 +418,11 @@ export default function LineageExplorer({ currentWs, datasetInfo, theme }) {
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <p className="text-xs font-semibold text-primary">Selected analysis</p>
                     {graph?.rootObjectId && nodeById.has(graph.rootObjectId) && selectedNodeId !== graph.rootObjectId && (
-                      <button type="button" onClick={() => setSelectedNodeId(graph.rootObjectId)} className="text-xs font-bold text-primary underline-offset-2 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary">Jump to root</button>
+                      <button type="button" onClick={() => setSelectedNodeId(graph.rootObjectId)} className="text-xs font-bold text-primary underline-offset-2 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary">Jump to start</button>
                     )}
                   </div>
                   <h3 className="mt-1 text-xl font-bold text-text">{formatObjectLabel(selectedNode)}</h3>
-                  <p className="mt-3 text-xs leading-relaxed text-textMuted">Choose a node on the graph or a relationship below to inspect its recorded provenance.</p>
+                  <p className="mt-3 text-xs leading-relaxed text-textMuted">Click a box on the graph to see where it came from.</p>
                 </div>
                 <EdgeList title="Parents" edges={selectedParents} nodeById={nodeById} onSelect={setSelectedNodeId} />
                 <EdgeList title="Children" edges={selectedChildren} nodeById={nodeById} onSelect={setSelectedNodeId} />

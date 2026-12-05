@@ -325,7 +325,7 @@ async function main() {
     await page.getByText('DB Flow Project').first().waitFor({ timeout: 10_000 });
     await page.locator('text=PBMC_3k_Tutorial').first().waitFor({ timeout: 10_000 });
     await page.getByRole('button', { name: /^Lineage/i }).click();
-    await page.getByText('Recorded relationships for the selected dataset. This view is read-only.')
+    await page.getByText('Where the selected dataset came from and what was made from it.')
       .waitFor({ timeout: 10_000 });
     await page.screenshot({ path: SCREENSHOT, fullPage: false });
 

@@ -82,7 +82,7 @@ describe('LineageExplorer', () => {
     expect(text).not.toMatch(/private:state:key/i);
     expect(text).not.toMatch(/secret-claim-token/i);
     expect(text).not.toMatch(/ao_root|ao_child|seurat/i);
-    expect(text).toMatch(/read-only/i);
+    expect(text).toMatch(/where the selected dataset came from/i);
   });
 
   it('lets a researcher inspect a related object from a keyboard-accessible relationship card', async () => {
@@ -130,7 +130,7 @@ describe('LineageExplorer', () => {
 
     expect(await screen.findByText('Related object not shown')).toBeInTheDocument();
     expect(screen.getByText(/outside this bounded lineage view/i)).toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: /Jump to root/i })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /Jump to start/i })).not.toBeInTheDocument();
   });
 
   it('does not request lineage until both a project and analysis object are selected', () => {
