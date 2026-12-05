@@ -933,6 +933,15 @@ export function SeuratPipelinePanel({
                       </datalist>
                     </div>
                   )}
+                  {multiSampleMode && multiSampleRows.length > 0 && (
+                    <div aria-hidden="true" className="hidden px-3 text-xs font-medium text-textMuted sm:flex sm:gap-3">
+                      <span className="w-[34%] pl-7">File</span>
+                      <span className={`grid flex-1 gap-2 ${showExtraSampleFields ? 'grid-cols-4' : 'grid-cols-2'}`}>
+                        <span>Sample name</span><span>Condition</span>
+                        {showExtraSampleFields && <><span>Donor (optional)</span><span>Batch (optional)</span></>}
+                      </span>
+                    </div>
+                  )}
                   {spatialMode && datasets.length > 1 && (
                     <p className="text-xs text-textMuted">
                       Select one section, or up to {MAX_SPATIAL_SECTIONS} sections to analyse them together. Each section keeps its own tissue image.
@@ -943,8 +952,8 @@ export function SeuratPipelinePanel({
                     const section = spatialSections.find(item => item.datasetId === dataset.id);
                     const selected = multiSampleMode ? Boolean(designRow) : spatialMode ? Boolean(section) : selectedDatasetId === dataset.id;
                     return (
-                      <div key={dataset.id} className="rounded border border-border bg-surface p-3 hover:border-primary/40">
-                        <label className="flex cursor-pointer items-start gap-3">
+                      <div key={dataset.id} className={`rounded border border-border bg-surface p-3 hover:border-primary/40 ${multiSampleMode ? 'sm:flex sm:items-start sm:gap-3 sm:py-2' : ''}`}>
+                        <label className={`flex cursor-pointer items-start gap-3 ${multiSampleMode ? 'sm:w-[34%] sm:pt-2' : ''}`}>
                           <input
                             type={multiSampleMode || spatialMode ? 'checkbox' : 'radio'}
                             name="seurat-pipeline-dataset"
@@ -958,8 +967,8 @@ export function SeuratPipelinePanel({
                             <span className="block truncate font-bold text-text">{dataset.originalFilename || dataset.name || 'Uploaded file'}</span>
                             <span className="mt-1 block text-xs text-textMuted">
                               {dataset.metadata?.spatial?.layout === 'visium_hd'
-                                ? `Visium HD · ${(dataset.metadata.spatial.binSizesUm || []).join(' and ')} µm bins`
-                                : workflow.shortFormatLabel} · {datasetResearchStatus(dataset)}
+                                ? `Visium HD · ${(dataset.metadata.spatial.binSizesUm || []).join(' and ')} µm bins · `
+                                : multiSampleMode ? null : `${workflow.shortFormatLabel} · `}{datasetResearchStatus(dataset)}
                               {dataset.storedOnRunnerId && ` · On ${dataset.storedOnRunnerId === compute?.runner?.id && compute.runner.name ? `"${compute.runner.name}"` : 'another computer'}`}
                             </span>
                             {dataset.validationStatus === 'invalid' && (
@@ -985,23 +994,23 @@ export function SeuratPipelinePanel({
                           </label>
                         )}
                         {multiSampleMode && designRow && (
-                          <div className="mt-3 grid grid-cols-1 gap-2 border-t border-border pt-3 sm:grid-cols-2">
+                          <div className={`mt-3 grid grid-cols-1 gap-2 border-t border-border pt-3 sm:mt-0 sm:flex-1 sm:border-t-0 sm:pt-0 ${showExtraSampleFields ? 'sm:grid-cols-4' : 'sm:grid-cols-2'}`}>
                             <label className="text-xs text-textMuted">
-                              Sample name
-                              <input className="input mt-1 w-full" aria-label={`Sample name for ${dataset.originalFilename || dataset.id}`} value={designRow.sampleName} onChange={event => updateMultiSampleRow(dataset.id, 'sampleName', event.target.value)} />
+                              <span className="sm:sr-only">Sample name</span>
+                              <input className="input mt-1 w-full sm:mt-0" aria-label={`Sample name for ${dataset.originalFilename || dataset.id}`} value={designRow.sampleName} onChange={event => updateMultiSampleRow(dataset.id, 'sampleName', event.target.value)} />
                             </label>
                             <label className="text-xs text-textMuted">
-                              Condition
-                              <input className="input mt-1 w-full" aria-label={`Condition for ${dataset.originalFilename || dataset.id}`} placeholder="e.g. treated" list={conditionListId} value={designRow.conditionName} onChange={event => updateMultiSampleRow(dataset.id, 'conditionName', event.target.value)} />
+                              <span className="sm:sr-only">Condition</span>
+                              <input className="input mt-1 w-full sm:mt-0" aria-label={`Condition for ${dataset.originalFilename || dataset.id}`} placeholder="e.g. treated" list={conditionListId} value={designRow.conditionName} onChange={event => updateMultiSampleRow(dataset.id, 'conditionName', event.target.value)} />
                             </label>
                             {showExtraSampleFields && <>
                             <label className="text-xs text-textMuted">
-                              Donor code (optional)
-                              <input className="input mt-1 w-full" aria-label={`Donor code for ${dataset.originalFilename || dataset.id}`} value={designRow.donorCode} onChange={event => updateMultiSampleRow(dataset.id, 'donorCode', event.target.value)} />
+                              <span className="sm:sr-only">Donor code (optional)</span>
+                              <input className="input mt-1 w-full sm:mt-0" aria-label={`Donor code for ${dataset.originalFilename || dataset.id}`} value={designRow.donorCode} onChange={event => updateMultiSampleRow(dataset.id, 'donorCode', event.target.value)} />
                             </label>
                             <label className="text-xs text-textMuted">
-                              Batch (optional)
-                              <input className="input mt-1 w-full" aria-label={`Batch for ${dataset.originalFilename || dataset.id}`} value={designRow.batch} onChange={event => updateMultiSampleRow(dataset.id, 'batch', event.target.value)} />
+                              <span className="sm:sr-only">Batch (optional)</span>
+                              <input className="input mt-1 w-full sm:mt-0" aria-label={`Batch for ${dataset.originalFilename || dataset.id}`} value={designRow.batch} onChange={event => updateMultiSampleRow(dataset.id, 'batch', event.target.value)} />
                             </label>
                             </>}
                           </div>
@@ -1045,7 +1054,10 @@ export function SeuratPipelinePanel({
                       These files have identical contents: {names.join(', ')}. Keep one selected so the sample is not counted twice.
                     </p>
                   ))}
-                  {!multiSampleDesignValid && duplicateMultiSampleFiles.length === 0 && (
+                  {multiSampleRows.length === 0 && (
+                    <p className="mt-2">Upload two or more samples, select them above, and give each a condition.</p>
+                  )}
+                  {multiSampleRows.length > 0 && !multiSampleDesignValid && duplicateMultiSampleFiles.length === 0 && (
                     <p className="mt-2 text-amber-800 dark:text-amber-200">
                       Select 2-{MAX_MULTI_SAMPLE_INPUTS} datasets, enter unique sample names, and assign at least two conditions. Labels must be 1-80 characters and use letters, numbers, spaces, periods, underscores, or hyphens.
                     </p>
