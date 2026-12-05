@@ -8,6 +8,7 @@ import {
   ImageIcon, Trash2, Check, X, BookImage, Loader2, LayoutGrid, Rows3, RefreshCw, Search,
   FolderOpen, Tag, Pencil, FileCode2, Download, CheckSquare, Square, GitBranch, AlertTriangle,
 } from 'lucide-react';
+import { plotTypeLabel } from '../figures/plotTypeLabels';
 
 const PLOT_TYPE_COLORS = {
   UMAP:        { bg: 'bg-indigo-500/15', text: 'text-indigo-400', border: 'border-indigo-500/30' },
@@ -18,9 +19,7 @@ const PLOT_TYPE_COLORS = {
   Unknown:     { bg: 'bg-slate-500/15',  text: 'text-slate-400',  border: 'border-slate-500/30'  },
 };
 const ALL_TYPES = ['UMAP', 'FeaturePlot', 'DotPlot', 'Heatmap', 'Violin'];
-// Saved figures keep their internal type names; people see these.
-const TYPE_LABELS = { UMAP: 'UMAP', FeaturePlot: 'Feature plot', DotPlot: 'Dot plot', Heatmap: 'Heatmap', Violin: 'Violin plot', All: 'All' };
-const typeLabel = type => TYPE_LABELS[type] || type;
+const typeLabel = plotTypeLabel;
 const UNFILED = '__unfiled__';
 
 function PlotTypeBadge({ plotType }) {
@@ -72,7 +71,7 @@ function Thumbnail({ figure, className }) {
       </div>
     );
   }
-  return <img src={figure.thumbnailB64} alt={figure.title || figure.plotType} className={className} onError={() => setFailed(true)} />;
+  return <img src={figure.thumbnailB64} alt={figure.title || typeLabel(figure.plotType)} className={className} onError={() => setFailed(true)} />;
 }
 
 function FigureCard({ figure, compact, selectable, selected, onToggle, onOpen, versionCount }) {
@@ -80,7 +79,7 @@ function FigureCard({ figure, compact, selectable, selected, onToggle, onOpen, v
   const select = selectable && (
     <button
       type="button" onClick={(event) => { event.stopPropagation(); onToggle(figure.id); }}
-      aria-pressed={selected} aria-label={`${selected ? 'Deselect' : 'Select'} ${figure.title || figure.plotType}`}
+      aria-pressed={selected} aria-label={`${selected ? 'Deselect' : 'Select'} ${figure.title || typeLabel(figure.plotType)}`}
       className={`p-1 rounded ${selected ? 'text-primary' : 'text-textMuted hover:text-text'}`}
     >
       {selected ? <CheckSquare size={16} /> : <Square size={16} />}
@@ -103,7 +102,7 @@ function FigureCard({ figure, compact, selectable, selected, onToggle, onOpen, v
             <Thumbnail figure={figure} className="w-full h-full object-contain" />
           </div>
           <div className="flex-1 min-w-0 space-y-0.5">
-            <p className="text-sm font-semibold text-text truncate">{figure.title || figure.plotType}</p>
+            <p className="text-sm font-semibold text-text truncate">{figure.title || typeLabel(figure.plotType)}</p>
             {meta}
             {fileName && <p className="text-xs text-slate-500 truncate font-mono">{fileName}</p>}
           </div>
@@ -113,13 +112,13 @@ function FigureCard({ figure, compact, selectable, selected, onToggle, onOpen, v
   }
   return (
     <div className={`bg-surface border rounded-xl overflow-hidden transition-all flex flex-col ${selected ? 'border-primary ring-1 ring-primary' : 'border-border hover:border-primary/40'}`}>
-      <button type="button" onClick={() => onOpen(figure)} className="bg-white flex items-center justify-center h-48 overflow-hidden" aria-label={`Open ${figure.title || figure.plotType}`}>
+      <button type="button" onClick={() => onOpen(figure)} className="bg-white flex items-center justify-center h-48 overflow-hidden" aria-label={`Open ${figure.title || typeLabel(figure.plotType)}`}>
         <Thumbnail figure={figure} className="w-full h-full object-contain p-2" />
       </button>
       <div className="p-4 flex-1 flex flex-col gap-2">
         <div className="flex items-start gap-2">
           {select}
-          <p className="font-semibold text-text text-sm leading-tight line-clamp-2 flex-1">{figure.title || figure.plotType}</p>
+          <p className="font-semibold text-text text-sm leading-tight line-clamp-2 flex-1">{figure.title || typeLabel(figure.plotType)}</p>
         </div>
         {meta}
         {figure.tags?.length > 0 && (
@@ -178,8 +177,8 @@ function FigureViewer({
       >
         <div className="flex items-center justify-between gap-3 px-5 py-3 border-b border-border bg-surface">
           <div className="min-w-0">
-            <h3 id={`${ids}-title`} className="font-bold text-text truncate">{figure.title || figure.plotType}</h3>
-            <p className="text-xs text-textMuted">{figure.plotType} · saved {formatDate(figure.createdAt)}{figure.updatedAt ? ` · edited ${formatDate(figure.updatedAt)}` : ''}</p>
+            <h3 id={`${ids}-title`} className="font-bold text-text truncate">{figure.title || typeLabel(figure.plotType)}</h3>
+            <p className="text-xs text-textMuted">{typeLabel(figure.plotType)} · saved {formatDate(figure.createdAt)}{figure.updatedAt ? ` · edited ${formatDate(figure.updatedAt)}` : ''}</p>
           </div>
           <button onClick={onClose} aria-label="Close figure" className="p-1.5 rounded text-textMuted hover:text-text"><X size={18} /></button>
         </div>
@@ -251,7 +250,7 @@ function FigureViewer({
                         className={`text-xs w-full text-left px-2 py-1 rounded ${version.id === figure.id ? 'bg-primary/10 text-primary' : 'hover:bg-surface text-text'}`}
                         onClick={() => onSelectVersion(version)}
                       >
-                        v{index + 1} · {version.title || version.plotType} · {formatDate(version.createdAt)}
+                        v{index + 1} · {version.title || typeLabel(version.plotType)} · {formatDate(version.createdAt)}
                       </button>
                     </li>
                   ))}
@@ -604,7 +603,7 @@ export default function Publication({
             <p className="text-textMuted text-sm max-w-xs">
               {figures.length > 0
                 ? 'Clear the search or choose another type or collection.'
-                : 'Click "Save figure" on any plot (UMAP, Feature plot, Dot plot, Heatmap, or Violin) to add figures here.'}
+                : 'Click "Save figure" on any plot (UMAP, Feature plot, Gene expression, Dot plot or Heatmap) to add figures here.'}
             </p>
           </div>
         ) : (

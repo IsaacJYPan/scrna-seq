@@ -5,6 +5,7 @@ import {
 } from 'lucide-react';
 import { publicErrorMessage } from '../publicError';
 import { safeFigureFileName } from '../figureFileName';
+import { plotTypeLabel } from '../figures/plotTypeLabels';
 import { useFigureProject, parseTags, editorStateFromParams } from '../figures/FigureProjectContext';
 import { SIZE_PRESETS, inToMm, presetSize, previewResolution, MIN_SIZE_IN, MAX_SIZE_IN } from '../figures/figureSizing';
 
@@ -107,7 +108,7 @@ export default function FigureSavePanel({
   const requiresFeatures = FEATURE_REQUIRED_PLOT_TYPES.includes(plotType);
   const hasFeatures = Array.isArray(baseParams.features) && baseParams.features.length > 0;
   const previewUnavailableReason = (requiresFeatures && !hasFeatures)
-    ? `Add at least one gene to preview a ${plotType}.`
+    ? `Add at least one gene to preview a ${plotTypeLabel(plotType).toLowerCase()}.`
     : null;
   // ── Label params ────────────────────────────────────────────────
   const [title, setTitle] = useState(initial.title);
@@ -418,7 +419,7 @@ export default function FigureSavePanel({
             <Image size={20} className="text-primary" />
             <div>
               <h3 id="figure-save-panel-title" className="font-bold text-text text-sm">{revisionOf ? 'Edit figure' : 'Save to Figure Gallery'}</h3>
-              <p className="text-xs text-textMuted">{plotType} · Publication-quality export</p>
+              <p className="text-xs text-textMuted">{plotTypeLabel(plotType)} · Publication-quality export</p>
             </div>
           </div>
           <button ref={closeButtonRef} onClick={onClose} aria-label="Close figure editor" className="text-textMuted hover:text-text transition-colors p-1 rounded hover:bg-white/10">
@@ -449,7 +450,7 @@ export default function FigureSavePanel({
             )}
 
             <CollapsibleSection title="Labels" icon={Type}>
-              <FieldRow label="Title" value={title} onChange={setTitle} placeholder={plotType} />
+              <FieldRow label="Title" value={title} onChange={setTitle} placeholder={plotTypeLabel(plotType)} />
               <FieldRow label="Subtitle" value={subtitle} onChange={setSubtitle} placeholder="Optional subtitle" />
               <FieldRow label="X-Axis Label" value={xLabel} onChange={setXLabel} placeholder="Auto" />
               <FieldRow label="Y-Axis Label" value={yLabel} onChange={setYLabel} placeholder="Auto" />

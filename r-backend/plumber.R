@@ -4515,6 +4515,14 @@ build_pub_plot <- function(params) {
   sub_final   <- if (nchar(subtitle_str) > 0) subtitle_str else NULL
   x_final     <- x_label
   y_final     <- y_label
+  # Seurat labels a violin's axes "Identity" and "Expression Level"; say what they show.
+  if (plot_type == "Violin") {
+    if (is.null(x_final)) x_final <- if (identical(group_by, "seurat_clusters")) "Cluster" else group_by
+    if (is.null(y_final)) y_final <- "Expression"
+    if (!is.null(split_by) && !multi_panel) {
+      p <- p + labs(fill = paste0(toupper(substr(split_by, 1, 1)), substring(split_by, 2)))
+    }
+  }
 
   # Seurat titles each violin or feature panel with its gene; an empty title
   # field keeps those rather than blanking them.

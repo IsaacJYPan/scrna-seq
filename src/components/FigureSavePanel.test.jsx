@@ -219,7 +219,7 @@ describe('FigureSavePanel component', () => {
         deploymentPolicy={{ serverFigureExportEnabled: true }}
       />
     );
-    expect(screen.getByText(/Add at least one gene to preview a DotPlot/i)).toBeInTheDocument();
+    expect(screen.getByText(/Add at least one gene to preview a dot plot/i)).toBeInTheDocument();
     // Wait past the 800ms preview debounce to be sure no doomed R call is made.
     await new Promise(r => setTimeout(r, 900));
     expect(global.window.electronAPI.apiRequest).not.toHaveBeenCalledWith(

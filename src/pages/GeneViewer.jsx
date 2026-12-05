@@ -404,6 +404,9 @@ export default function GeneViewer({ datasetInfo, pipelineState, userEmail, obje
         )}
       </div>
       <FigureSavePanel
+        // Start the editor from what is on screen: a split view saves split by condition.
+        key={showSplit ? 'split-condition' : 'plain'}
+        initialParams={showSplit ? { split_by: 'condition' } : null}
         isOpen={savePanelOpen}
         onClose={() => setSavePanelOpen(false)}
         plotType={viewMode === 'violin' ? 'Violin' : 'FeaturePlot'}
