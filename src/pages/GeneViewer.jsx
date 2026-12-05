@@ -72,6 +72,54 @@ function formatViolinData(data) {
   return [...violins, summary];
 }
 
+export function sortClusterIds(clusters) {
+  return [...new Set(clusters || [])].sort((a, b) => {
+    const na = Number(a); const nb = Number(b);
+    return Number.isFinite(na) && Number.isFinite(nb) ? na - nb : String(a).localeCompare(String(b));
+  }).map(String);
+}
+
+function summarize(pts) {
+  const sorted = [...pts].sort((a, b) => a - b);
+  const mean = pts.length ? pts.reduce((sum, value) => sum + value, 0) / pts.length : 0;
+  const expressing = pts.length ? 100 * pts.filter(value => value > 0).length / pts.length : 0;
+  return [median(sorted), mean, expressing, pts.length];
+}
+
+// One violin per condition inside each cluster, side by side, coloured by
+// condition, so a change between conditions is visible cluster by cluster.
+export function formatSplitViolinData(data) {
+  if (!data || !Array.isArray(data.conditions)) return [];
+  const { expression, clusters, conditions } = data;
+  const uniqueClusters = sortClusterIds(clusters);
+  const levels = [...new Set(conditions.filter(Boolean))].sort((a, b) => String(a).localeCompare(String(b)));
+  const traces = [];
+  levels.forEach((level, i) => {
+    const color = COLORS[i % COLORS.length];
+    const summary = { type: 'scatter', mode: 'markers', x: [], y: [], customdata: [], showlegend: false,
+      offsetgroup: level, legendgroup: level, marker: { size: 1, opacity: 0 },
+      hovertemplate: `<b>Cluster %{x} · ${level}</b><br>Median %{customdata[0]:.2f} · mean %{customdata[1]:.2f}<br>%{customdata[2]:.0f}% of %{customdata[3]:,} cells express<extra></extra>` };
+    let first = true;
+    uniqueClusters.forEach(cl => {
+      const pts = expression.filter((_, idx) => String(clusters[idx]) === cl && conditions[idx] === level);
+      if (!pts.length) return;
+      // One trace per cluster and condition, so each violin is scaled to its
+      // own cells; a single sharp peak elsewhere cannot squash the rest.
+      traces.push({
+        type: 'violin', x: pts.map(() => cl), y: pts, name: level, legendgroup: level, offsetgroup: level,
+        scalegroup: `${level}::${cl}`, scalemode: 'width',
+        showlegend: first, spanmode: 'hard', box: { visible: true }, meanline: { visible: true },
+        line: { color }, fillcolor: color + '40', points: false, hoverinfo: 'skip',
+      });
+      first = false;
+      const stats = summarize(pts);
+      summary.x.push(cl); summary.y.push(stats[0]); summary.customdata.push(stats);
+    });
+    traces.push(summary);
+  });
+  return traces;
+}
+
 function formatFeaturePlot(data, theme) {
   if (!data || !data.u1) return [];
   // Draw the cells that make the most on top, so a few expressing cells are
@@ -113,8 +161,12 @@ export default function GeneViewer({ datasetInfo, pipelineState, userEmail, obje
   const [geneData, setGeneData] = useState(null);
   const [loading, setLoading] = useState(false);
   const [viewMode, setViewMode] = useState('violin');
+  const [splitByCondition, setSplitByCondition] = useState(false);
   const [expandedCats, setExpandedCats] = useState({ 'T cells': true });
   const [suggestions, setSuggestions] = useState([]);
+  // Datasets made from several samples report each cell's condition.
+  const canSplit = viewMode === 'violin' && Array.isArray(geneData?.conditions) && geneData.conditions.length > 0;
+  const showSplit = canSplit && splitByCondition;
   const [error, setError] = useState(null);
 
   // All gene symbols from categories
@@ -307,13 +359,19 @@ export default function GeneViewer({ datasetInfo, pipelineState, userEmail, obje
         ) : (
           <div className="flex-1">
             <div className="card p-3 sm:p-6 bg-surface">
-              <div className="flex items-center gap-3 mb-4">
+              <div className="flex flex-wrap items-center justify-between gap-3 mb-4">
                 <span className="text-lg font-semibold text-text">{activeGene}</span>
+                {canSplit && (
+                  <label className="inline-flex items-center gap-2 text-sm text-text">
+                    <input type="checkbox" checked={splitByCondition} onChange={event => setSplitByCondition(event.target.checked)} />
+                    Split each cluster by condition
+                  </label>
+                )}
               </div>
               <div ref={chart.ref} className="w-full h-[340px] sm:h-[440px]">
                 <Plot 
                   preferSvg={viewMode === 'feature'}
-                  data={viewMode === 'violin' ? formatViolinData(geneData) : formatFeaturePlot(geneData, theme)}
+                  data={viewMode === 'violin' ? (showSplit ? formatSplitViolinData(geneData) : formatViolinData(geneData)) : formatFeaturePlot(geneData, theme)}
                   layout={{
                     autosize: true,
                     paper_bgcolor: 'transparent',
@@ -323,9 +381,13 @@ export default function GeneViewer({ datasetInfo, pipelineState, userEmail, obje
                     hoverlabel: getPlotHoverStyle(theme),
                     ...(viewMode === 'violin' ? {
                       hovermode: 'x',
-                      xaxis: { showgrid: false, title: { text: 'Cluster' }, automargin: true, showspikes: false, type: 'category' },
+                      xaxis: { showgrid: false, title: { text: 'Cluster' }, automargin: true, showspikes: false, type: 'category',
+                        categoryorder: 'array', categoryarray: sortClusterIds(geneData?.clusters) },
                       yaxis: { title: { text: 'Expression' }, automargin: true, gridcolor: plotGrid },
-                      showlegend: false
+                      ...(showSplit ? {
+                        violinmode: 'group', scattermode: 'group', violingap: 0.15, violingroupgap: 0, showlegend: true,
+                        legend: { title: { text: 'Condition' }, orientation: 'h', x: 0, y: 1.12 },
+                      } : { showlegend: false })
                     } : {
                       xaxis: { title: { text: 'UMAP 1' }, automargin: true, showgrid: false, zeroline: false, constrain: 'domain' },
                       yaxis: { title: { text: 'UMAP 2' }, automargin: true, showgrid: false, zeroline: false, scaleanchor: 'x', scaleratio: 1 },

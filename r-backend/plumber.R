@@ -4111,6 +4111,13 @@ function(res, gene) {
     n_values = nrow(expr_data),
     sampled = total_cells > nrow(expr_data)
   )
+  # Multi-sample datasets carry each cell's condition, so the page can split
+  # every cluster by condition. Only a handful of levels is worth splitting.
+  if ("condition" %in% colnames(global_obj@meta.data)) {
+    cell_conditions <- global_obj@meta.data[rownames(expr_data), "condition"]
+    n_levels <- length(unique(stats::na.omit(cell_conditions)))
+    if (n_levels >= 2L && n_levels <= 8L) result$conditions <- bounded_public_labels(cell_conditions)
+  }
   
   if (!is.null(umap_coords)) {
     result$u1 <- as.numeric(umap_coords[, 1])

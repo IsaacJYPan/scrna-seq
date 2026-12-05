@@ -67,3 +67,19 @@ it('uses concise expression tooltips for violin and UMAP feature views', async (
   fireEvent.click(screen.getByRole('button', { name: /On the map/i }));
   expect(plotSpy.mock.calls.at(-1)[0].data[0].hovertemplate).toBe('<b>CD3E</b><br>Expression: %{marker.color:.2f}<extra></extra>');
 });
+
+it('splits each cluster by condition into grouped violins', async () => {
+  const { formatSplitViolinData } = await import('./GeneViewer');
+  const traces = formatSplitViolinData({
+    expression: [1, 2, 0, 3, 4, 5],
+    clusters: ['10', '2', '2', '10', '2', '2'],
+    conditions: ['stim', 'ctrl', 'stim', 'ctrl', 'ctrl', 'stim'],
+  });
+  const violins = traces.filter(trace => trace.type === 'violin');
+  expect(violins.filter(trace => trace.showlegend).map(trace => trace.name)).toEqual(['ctrl', 'stim']);
+  expect(violins.every(trace => trace.legendgroup === trace.name)).toBe(true);
+  const ctrlSummary = traces.find(trace => trace.type === 'scatter' && trace.offsetgroup === 'ctrl');
+  expect(ctrlSummary.x).toEqual(['2', '10']);
+  expect(ctrlSummary.customdata[0]).toEqual([3, 3, 100, 2]);
+  expect(formatSplitViolinData({ expression: [1], clusters: ['0'] })).toEqual([]);
+});
