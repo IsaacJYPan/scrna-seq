@@ -1458,6 +1458,9 @@ function(req, res) {
       has_qc = qc_marker || has_normalized || has_pca || has_clusters || has_umap,
       qc_thresholds = qc_thresholds,
       has_normalized = has_normalized,
+      # What the saved normalization used, so the page can say it plainly.
+      normalization_method = if (!has_normalized) NULL else if (identical(DefaultAssay(global_obj), "SCT")) "SCTransform" else "LogNormalize",
+      n_variable_features = if (!has_normalized) NULL else tryCatch(length(VariableFeatures(global_obj)), error = function(e) NULL),
       has_integrated = "harmony" %in% names(global_obj@reductions),
       has_pca = has_pca,
       pca_dims = pca_dims,

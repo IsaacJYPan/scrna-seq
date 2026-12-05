@@ -1420,6 +1420,10 @@ export default function App() {
         qc: Boolean(state.has_qc),
         qcThresholds: recordedQcThresholds(state.qc_thresholds),
         normalize: Boolean(state.has_normalized),
+        normalization: state.has_normalized ? {
+          method: state.normalization_method === 'SCTransform' ? 'SCTransform' : state.normalization_method === 'LogNormalize' ? 'LogNormalize' : null,
+          nVariable: Number.isInteger(state.n_variable_features) && state.n_variable_features > 0 ? state.n_variable_features : null,
+        } : null,
         integrate: Boolean(state.has_integrated),
         pca: Boolean(state.has_pca),
         cluster: Boolean(state.has_clusters),

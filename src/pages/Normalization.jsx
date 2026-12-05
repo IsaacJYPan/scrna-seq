@@ -4,6 +4,13 @@ import { useTabParams } from '../hooks/useTabParams';
 import { usePipelineStep } from '../hooks/usePipelineStep';
 import PageHeader from '../components/PageHeader';
 
+export function savedNormalizationText(saved) {
+  const method = saved?.method === 'SCTransform' ? 'SCTransform' : saved?.method === 'LogNormalize' ? 'log normalize' : null;
+  if (!method) return 'This dataset is already normalized.';
+  const genes = saved.nVariable ? `, keeping the ${saved.nVariable.toLocaleString()} genes that vary most` : '';
+  return `This dataset is already normalized with ${method}${genes}.`;
+}
+
 export default function Normalization({ callApi, datasetInfo, currentProvId: _currentProvId, qcProvId, openProvenance, pipelineState, rSessionId, sessionReady, userEmail, objectId, liveUnavailable, liveReopening, uploadedOnly, setActiveTab }) {
   // Persisted parameters
   const [params, setParam] = useTabParams('normalize', userEmail, objectId, {
@@ -97,7 +104,7 @@ export default function Normalization({ callApi, datasetInfo, currentProvId: _cu
 
       {pipelineState?.normalize && !result && !running && (
         <p role="note" className="card p-4 mb-6 text-sm text-textMuted">
-          This dataset is already normalized. Running it again replaces that, and the steps after it (PCA, clustering, UMAP) will need to run again.
+          {savedNormalizationText(pipelineState.normalization)} Running it again replaces that, and the steps after it (PCA, clustering, UMAP) will need to run again.
         </p>
       )}
 
