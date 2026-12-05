@@ -3,7 +3,7 @@ import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import displayNameModule from './analysisDisplayName.js';
 
-const { analysisBaseName, derivedAnalysisDisplayName } = displayNameModule;
+const { analysisBaseName, derivedAnalysisDisplayName, savedVersionDisplayName } = displayNameModule;
 
 describe('analysis display names', () => {
   it('normalizes generated prefixes and version suffixes', () => {
@@ -26,5 +26,11 @@ describe('analysis display names', () => {
     });
 
     expect(output).toBe('PBMC · Saved 2026-08-19 23:52Z');
+  });
+
+  it('names a saved version for its current clustering, without a time stamp', () => {
+    expect(savedVersionDisplayName('4 samples · clusters (resolution 0.8) · Saved 2026-12-05 14:36Z', { resolution: 0.5 }))
+      .toBe('4 samples · clusters (resolution 0.5)');
+    expect(savedVersionDisplayName('PBMC', {})).toBe('PBMC');
   });
 });

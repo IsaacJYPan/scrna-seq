@@ -17,6 +17,7 @@ import {
 import StudyColumnsSetup from '../components/StudyColumnsSetup';
 import { categoricalColumns, useObjectInfo } from '../hooks/useObjectInfo';
 import { findRecordedSampleDesign, planIsEmpty, planRecordedSampleImport } from '../studyDesignImport';
+import { latestVersions } from './latestVersions';
 
 function errorMessage(error) {
   if (error?.code === 'UNSUPPORTED_CONDITION_MODEL') {
@@ -464,7 +465,7 @@ export default function StudyDesign({ currentWs, datasetInfo, userId, callApi })
             onChange={(event) => setObjectId(event.target.value)}
           >
             <option value="">Select a saved version</option>
-            {objects.map((object) => (
+            {latestVersions(objects, [objectId, datasetInfo?.id]).map((object) => (
               <option key={object.id} value={object.id}>
                 {object.displayName || object.name || 'Saved version'}
               </option>

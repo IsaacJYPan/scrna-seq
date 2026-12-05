@@ -318,14 +318,11 @@ describe('CellChat durable worker UI', () => {
     expect(screen.getByText('Advanced options')).toBeInTheDocument();
   });
 
-  it('requires saving live clustering changes before a durable CellChat run', () => {
-    const save = vi.fn();
-    renderPage({ unsavedLiveChanges: true, onSaveCurrentAnalysis: save });
+  it('waits for live clustering changes to save before a durable CellChat run', () => {
+    renderPage({ unsavedLiveChanges: true });
 
     expect(screen.getByRole('button', { name: /Start CellChat Inference/i })).toBeDisabled();
-    expect(screen.getByText(/Unsaved live steps will not be included/i)).toBeInTheDocument();
-    fireEvent.click(screen.getByRole('button', { name: /Save current analysis/i }));
-    expect(save).toHaveBeenCalledOnce();
+    expect(screen.getByText(/Saving your latest steps/i)).toBeInTheDocument();
     expect(window.electronAPI.createCellChatInferenceJob).not.toHaveBeenCalled();
   });
 });

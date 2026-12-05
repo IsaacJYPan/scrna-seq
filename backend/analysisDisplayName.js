@@ -41,7 +41,20 @@ function derivedAnalysisDisplayName(sourceName, kind, createdAt) {
   return `${analysisBaseName(sourceName).slice(0, maxBaseLength).trim()}${suffix}`;
 }
 
+// A saved version is named for what it now holds, not when it was saved
+// (its time is in the history). The one setting names carry, the clustering
+// resolution, follows the live analysis.
+function savedVersionDisplayName(sourceName, { resolution } = {}) {
+  let name = analysisBaseName(sourceName);
+  if (typeof resolution === 'number' && Number.isFinite(resolution)) {
+    const value = String(Math.round(resolution * 1000) / 1000);
+    name = name.replace(/\bresolution \d+(?:\.\d+)?/i, `resolution ${value}`);
+  }
+  return name.slice(0, MAX_DISPLAY_NAME_LENGTH).trim() || 'Analysis';
+}
+
 module.exports = {
   analysisBaseName,
   derivedAnalysisDisplayName,
+  savedVersionDisplayName,
 };

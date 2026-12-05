@@ -3,6 +3,7 @@ import { Boxes, CheckCircle2, Download, Loader2, XCircle } from 'lucide-react';
 import { publicErrorMessage } from '../publicError';
 import AgentRunNotebook from '../components/AgentRunNotebook';
 import AiAuthorshipBadge from '../components/AiAuthorshipBadge';
+import { latestVersions } from './latestVersions';
 
 // Human side of isolated agent development (docs/spec.md phase 4). A person
 // picks which of their saved analyses an agent may read and how many runs it
@@ -239,7 +240,7 @@ export default function AgentSandboxes({ projectId, role, userId, theme, onChang
             <legend className="text-xs font-bold text-textMuted">Analyses the agent may read (saved versions only)</legend>
             {objects.length === 0 ? <p className="text-xs text-textMuted">You have no saved analyses in this project yet.</p> : (
               <div className="max-h-40 space-y-1 overflow-auto">
-                {objects.map((o) => (
+                {latestVersions(objects.map((o) => ({ ...o, parentObjId: o.parentObjId || o.parentObjectId })), form.objectIds).map((o) => (
                   <label key={o.id} className="flex items-center gap-2 text-xs text-text">
                     <input type="checkbox" checked={form.objectIds.includes(o.id)} onChange={(e) => setForm((f) => ({
                       ...f, objectIds: e.target.checked ? [...f.objectIds, o.id].slice(0, 10) : f.objectIds.filter((x) => x !== o.id),

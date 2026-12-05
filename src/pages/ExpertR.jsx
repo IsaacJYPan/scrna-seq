@@ -6,6 +6,7 @@ import RConsole from '../components/RConsole';
 import PageHeader from '../components/PageHeader';
 import useExecutionTarget from '../runtime/useExecutionTarget';
 import { TARGET_DISCONNECTED_MESSAGE } from '../runtime/executionTarget';
+import { latestVersions } from './latestVersions';
 
 const STARTER = `# Your saved Seurat analysis is available as obj.
 # Selected private files are listed in input_manifest.
@@ -199,7 +200,7 @@ export default function ExpertR({ currentWs, datasetInfo, deploymentPolicy = {},
       </div>
       {error && <div role="alert" className="text-sm text-red-300">{error}</div>}
       {job && <div className="flex flex-wrap items-center gap-3 text-sm"><span role="status" aria-live="polite" className="text-success">Run submitted. Results will remain private until you choose to share them.</span><button type="button" className="btn btn-secondary text-xs" onClick={() => setActiveTab?.('history')}>View in Runs &amp; Results</button></div>}
-      <label className="block text-sm">Dataset<select className="mt-1 w-full rounded-lg border border-border bg-surface px-3 py-2 text-text shadow-sm focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/20" value={objectId} onChange={(event) => setObjectId(event.target.value)} disabled={objects.length === 0}><option value="">Select a dataset</option>{objects.map((item) => <option value={item.id} key={item.id}>{item.displayName || item.name || 'Dataset'}</option>)}</select></label>
+      <label className="block text-sm">Dataset<select className="mt-1 w-full rounded-lg border border-border bg-surface px-3 py-2 text-text shadow-sm focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/20" value={objectId} onChange={(event) => setObjectId(event.target.value)} disabled={objects.length === 0}><option value="">Select a dataset</option>{latestVersions(objects, [objectId, datasetInfo?.id]).map((item) => <option value={item.id} key={item.id}>{item.displayName || item.name || 'Dataset'}</option>)}</select></label>
       {objects.length === 0 && <p className="text-sm text-slate-400">No dataset you own is available for R work. Open a saved version or create a branch first.</p>}
       <details className="card p-3">
         <summary className="cursor-pointer font-medium">Private input files · {selectedInputIds.length}/5 selected</summary>

@@ -258,13 +258,10 @@ describe('DifferentialExpression durable worker UI', () => {
     expect(window.electronAPI.createDegFindMarkersJob).not.toHaveBeenCalled();
   });
 
-  it('shows the exact saved checkpoint and blocks launch while live changes are unsaved', () => {
-    const save = vi.fn();
-    renderDeg({ unsavedLiveChanges: true, onSaveCurrentAnalysis: save });
+  it('waits for live changes to save before launching', () => {
+    renderDeg({ unsavedLiveChanges: true });
 
-    expect(screen.getByText(/Saved checkpoint used by this run:/i).parentElement).toHaveTextContent('PBMC 3k');
+    expect(screen.getByText(/Saving your latest steps/i)).toBeInTheDocument();
     expect(screen.getByRole('button', { name: /Run marker analysis/i })).toBeDisabled();
-    fireEvent.click(screen.getByRole('button', { name: /Save current analysis/i }));
-    expect(save).toHaveBeenCalledOnce();
   });
 });

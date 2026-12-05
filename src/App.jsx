@@ -72,6 +72,7 @@ const TissueMap = React.lazy(() => import('./pages/TissueMap'));
 const HeatmapPlot = React.lazy(() => import('./pages/HeatmapPlot'));
 const DotPlot = React.lazy(() => import('./pages/DotPlot'));
 const GeneViewer = React.lazy(() => import('./pages/GeneViewer'));
+const AUTOSAVE_DELAY_MS = 8000;
 const HISTORY_PERSISTENCE_NOTICE = 'The analysis completed, but some history or cached result details could not be saved. Keep the current result and check Runs & Results. Do not rerun it just to repair history.';
 const DifferentialExpression = React.lazy(() => import('./pages/DifferentialExpression'));
 const PathwayEnrichment = React.lazy(() => import('./pages/PathwayEnrichment'));
@@ -273,6 +274,10 @@ export default function App() {
     clusterDims: 15  // default dims; updated when clustering runs
   });
   const [unsavedLiveChanges, setUnsavedLiveChanges] = useState(false);
+  // Live R calls in flight, and a tick after each one ends; autosave waits
+  // for a quiet moment after the last change.
+  const liveCallsRef = React.useRef(0);
+  const [liveActivity, setLiveActivity] = useState(0);
   const [liveRecoveryNotice, setLiveRecoveryNotice] = useState('');
   const [liveRecoveryOnOtherComputer, setLiveRecoveryOnOtherComputer] = useState(false);
   // { objectId, projectId } of a saved version the person may copy to the server.
@@ -793,6 +798,18 @@ export default function App() {
   }, [checkpointSaveBusy, currentWs.selectedProjectId, datasetInfo?.id, datasetInfo?.projectId, user?.email,
     handleLiveObjectAttached, handleSelectAnalysisObject, refreshAnalysisObjects]);
 
+  // Changes save themselves once the analysis has been quiet for a moment,
+  // like a document. A failed save waits for the person to try again.
+  useEffect(() => {
+    if (!unsavedLiveChanges || checkpointSaveBusy || checkpointSaveState.phase === 'error'
+        || !hasAttachedLiveRObject(datasetInfo)) return undefined;
+    const timer = setTimeout(() => {
+      if (liveCallsRef.current > 0) setLiveActivity((count) => count + 1);
+      else void handleSaveLiveAnalysis();
+    }, AUTOSAVE_DELAY_MS);
+    return () => clearTimeout(timer);
+  }, [unsavedLiveChanges, checkpointSaveBusy, checkpointSaveState.phase, datasetInfo, liveActivity, handleSaveLiveAnalysis]);
+
   /**
    * Mark a pipeline step as complete and invalidate downstream steps if re-running.
    */
@@ -1002,7 +1019,7 @@ export default function App() {
     if (forceOnlyIfCached) return null;
 
     if (checkpointSaveBusy) {
-      return { error: 'Wait for the current analysis save to finish before changing the live workspace.' };
+      return { error: 'Saving your analysis. Try again in a moment.' };
     }
 
     // Durable project objects are safe to browse without a live R attachment.
@@ -1027,7 +1044,14 @@ export default function App() {
       if (datasetInfo?.id) {
         options.headers['X-Object-ID'] = datasetInfo.id;
       }
-      const data = await window.electronAPI.apiRequest(path, options);
+      liveCallsRef.current += 1;
+      let data;
+      try {
+        data = await window.electronAPI.apiRequest(path, options);
+      } finally {
+        liveCallsRef.current -= 1;
+        setLiveActivity((count) => count + 1);
+      }
       if (!workflowContext.active) return data;
       if (data.execution_history?.status === 'unavailable') {
         setHistoryPersistenceNotice(HISTORY_PERSISTENCE_NOTICE);

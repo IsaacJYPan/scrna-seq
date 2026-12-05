@@ -771,12 +771,19 @@ function(req, res) {
         table(global_obj$seurat_clusters)
       } else integer(0)
     }, error = function(e) integer(0))
+    # The resolution of the latest FindClusters run names the saved version.
+    resolution <- tryCatch({
+      runs <- grep("^FindClusters", names(global_obj@commands), value = TRUE)
+      value <- if (length(runs)) global_obj@commands[[runs[length(runs)]]]@params$resolution else NULL
+      if (is.numeric(value) && length(value) == 1L && is.finite(value)) value else NULL
+    }, error = function(e) NULL)
     response_out <- list(
       ok = TRUE,
       summary = list(
         n_cells = ncol(global_obj),
         n_features = nrow(global_obj),
         n_clusters = length(cluster_counts),
+        resolution = resolution,
         cluster_sizes = as.list(head(as.integer(cluster_counts), 256L)),
         assays = as.list(head(as.character(assays), 64L)),
         reductions = as.list(head(as.character(reductions), 64L))

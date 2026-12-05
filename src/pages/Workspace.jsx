@@ -15,6 +15,7 @@ import {
 import { publicErrorMessage } from '../publicError';
 import LoadModal, { isLiveLoadResult } from '../components/LoadModal';
 import AiAuthorshipBadge from '../components/AiAuthorshipBadge';
+import { latestVersions } from './latestVersions';
 
 function boundedDemoSetting(value, fallback, minimum, maximum) {
   const parsed = Number(value);
@@ -93,6 +94,10 @@ export default function Workspace({
   const activeProjectObjects = activeProjectId
     ? currentWs.objects.filter(o => o.projectId === activeProjectId)
     : [];
+  // Each line of work is listed once, at its latest version; earlier
+  // versions are in Runs & Results.
+  const listedObjects = latestVersions(activeProjectObjects, currentWs.selectedObjectIds || []);
+  const earlierVersionCount = activeProjectObjects.length - listedObjects.length;
 
   // Uploaded 10x files are not datasets until a workflow runs on them. Name
   // them in the empty state so an upload does not look lost.
@@ -344,7 +349,7 @@ export default function Workspace({
                 </div>
               ) : currentWs.projects?.map(proj => {
                 const isActive = activeProjectId === proj.id;
-                const projObjects = currentWs.objects.filter(o => o.projectId === proj.id);
+                const projObjects = latestVersions(currentWs.objects.filter(o => o.projectId === proj.id));
 
                 return (
                   <button
@@ -372,7 +377,7 @@ export default function Workspace({
             <div className="flex flex-wrap justify-between items-center gap-3 mb-4">
               <h3 ref={analysisHeadingRef} tabIndex={-1} className="text-lg font-bold text-text flex items-center gap-3">
                 Datasets
-                {activeProjectObjects.length > 0 && <>{' '}<span className="ml-1 text-sm font-normal text-textMuted">{activeProjectObjects.length}</span></>}
+                {listedObjects.length > 0 && <>{' '}<span className="ml-1 text-sm font-normal text-textMuted">{listedObjects.length}</span></>}
               </h3>
               {activeProjectObjects.length > 0 && <button
                 onClick={() => setShowLoadModal(true)}
@@ -461,7 +466,7 @@ export default function Workspace({
                     </button>
                   </div>
                 </div>
-              ) : activeProjectObjects.map(obj => {
+              ) : listedObjects.map(obj => {
                 const isSelected = currentWs.selectedObjectIds?.includes(obj.id);
                 return (
                   <div
@@ -568,7 +573,7 @@ export default function Workspace({
                     {/* Right side: active badge + menu */}
                     <div className="flex items-center gap-3 flex-shrink-0 relative">
 
-                      {isSelected && activeProjectObjects.length > 1 && (
+                      {isSelected && listedObjects.length > 1 && (
                         <div className="hidden sm:flex items-center gap-1.5 px-2.5 py-1 bg-primary/10 border border-primary/20 rounded-full text-xs font-semibold text-text shadow-sm">
                           <CheckCircle size={10} /> Selected
                         </div>
@@ -660,6 +665,12 @@ export default function Workspace({
                 );
               })}
             </div>
+            {earlierVersionCount > 0 && !backendModelStatus?.objectsLoading && (
+              <p className="mt-3 text-sm text-textMuted">
+                {earlierVersionCount === 1 ? '1 earlier version is' : `${earlierVersionCount} earlier versions are`} kept in the history.{' '}
+                {setActiveTab && <button type="button" className="font-medium text-primary hover:underline" onClick={() => setActiveTab('history')}>View history</button>}
+              </p>
+            )}
           </div>
         </div>
       </div>

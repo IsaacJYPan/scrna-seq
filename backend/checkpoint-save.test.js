@@ -136,7 +136,7 @@ describe('checkpointSaveHandler', () => {
       checkpointSave: { checkpointStorageKey: ctx.checkpointStorageKey },
     }));
     expect(ctx.completePbmcPipelineResult).toHaveBeenCalledWith(expect.objectContaining({
-      result: expect.objectContaining({ objectType: 'seurat', displayName: expect.stringMatching(/^PBMC work · Saved /) }),
+      result: expect.objectContaining({ objectType: 'seurat', displayName: 'PBMC work' }),
       checkpointArtifact: expect.objectContaining({
         artifactType: 'checkpoint', internalStorageKey: ctx.checkpointStorageKey,
       }),
@@ -233,7 +233,7 @@ describe.skipIf(!CONFIGURED)('checkpoint.save.v1 database and worker contract', 
       parentObjectId: source.id,
       objectType: 'seurat',
     });
-    expect(saved.displayName).toMatch(/^Live work · Saved /);
+    expect(saved.displayName).toBe('Live work');
     expect(saved.metadata.summary).toMatchObject({
       cells: 2700, features: 13714, nCells: 2700, nFeatures: 13714,
       assays: ['RNA'], reductions: ['pca', 'umap'],

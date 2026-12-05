@@ -1,7 +1,7 @@
 // Save, load, and fork checkpoints through the worker claim and ownership context.
 
 const { allocateCheckpointStorageKey } = require('../pbmcPipeline');
-const { derivedAnalysisDisplayName } = require('../analysisDisplayName');
+const { savedVersionDisplayName } = require('../analysisDisplayName');
 const { codedHandlerError, publicationIndeterminateError } = require('./jobErrors');
 const {
   removeRetryOrphanOutput,
@@ -144,11 +144,9 @@ async function checkpointSaveHandler(ctx) {
     completion = await ctx.completePbmcPipelineResult({
       result: {
         objectType: ownedObject.objectType || 'seurat',
-        displayName: derivedAnalysisDisplayName(
-          ownedObject.displayName || 'Analysis',
-          'saved',
-          job.createdAt
-        ),
+        displayName: savedVersionDisplayName(ownedObject.displayName || 'Analysis', {
+          resolution: descriptor.summary?.resolution,
+        }),
         metadata: {
           source: 'checkpoint.save.v1',
           operation: 'r.checkpoint.save.v1',

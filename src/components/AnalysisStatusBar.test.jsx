@@ -10,44 +10,34 @@ const base = {
 };
 
 describe('Analysis status', () => {
-  it('keeps the status and save control mounted when live changes arrive', () => {
-    const onSave = vi.fn();
-    const view = render(<AnalysisStatusBar {...base} onSave={onSave} />);
-    const slot = screen.getByRole('region', { name: 'Analysis status' });
-    const save = screen.getByRole('button', { name: 'Save current analysis' });
-    expect(save).toBeDisabled();
-    view.rerender(<AnalysisStatusBar {...base} unsavedLiveChanges onSave={onSave} />);
-    expect(screen.getByRole('region', { name: 'Analysis status' })).toBe(slot);
-    expect(screen.getByRole('button', { name: 'Save current analysis' })).toBe(save);
-    expect(screen.getByRole('status')).toHaveTextContent('Unsaved live changes.');
-    expect(save).toBeEnabled();
-    fireEvent.click(save);
-    expect(onSave).toHaveBeenCalledOnce();
-    fireEvent.click(screen.getByText('Status details'));
-    expect(screen.getByText(/Closing this window/)).toBeVisible();
-    expect(screen.getByText(/Queued analyses use the saved version/)).toBeVisible();
+  it('reports automatic saving instead of asking for a Save click', () => {
+    const view = render(<AnalysisStatusBar {...base} />);
+    expect(screen.getByRole('status')).toHaveTextContent('All changes saved');
+    expect(screen.queryByRole('button', { name: /save/i })).not.toBeInTheDocument();
+    view.rerender(<AnalysisStatusBar {...base} unsavedLiveChanges />);
+    expect(screen.getByRole('status')).toHaveTextContent('Changes will save in a moment');
+    view.rerender(<AnalysisStatusBar {...base} unsavedLiveChanges checkpointSaveBusy checkpointSaveState={{ phase: 'saving', message: '' }} />);
+    expect(screen.getByRole('status')).toHaveTextContent('Saving…');
+    expect(screen.queryByRole('button', { name: /save/i })).not.toBeInTheDocument();
   });
 
-  it('prevents a second save while confirmation is pending and offers recorded history', () => {
+  it('offers a retry only after a save failed, and the history from the details', () => {
     const onSave = vi.fn(), onOpenHistory = vi.fn();
-    render(<AnalysisStatusBar {...base} unsavedLiveChanges checkpointSaveBusy
-      checkpointSaveState={{ phase: 'pending', message: 'Save was accepted. Confirmation is still pending.' }}
-      onSave={onSave} onOpenHistory={onOpenHistory} />);
-    const save = screen.getByRole('button', { name: 'Save current analysis' });
-    expect(save).toBeDisabled();
-    fireEvent.click(save);
-    expect(onSave).not.toHaveBeenCalled();
+    render(<AnalysisStatusBar {...base} unsavedLiveChanges onSave={onSave} onOpenHistory={onOpenHistory}
+      checkpointSaveState={{ phase: 'error', message: 'The current analysis could not be saved.' }} />);
+    expect(screen.getByRole('status')).toHaveTextContent('Changes not saved');
+    fireEvent.click(screen.getByRole('button', { name: 'Try saving again' }));
+    expect(onSave).toHaveBeenCalledOnce();
     fireEvent.click(screen.getByText('Status details'));
-    expect(screen.getByText('Save was accepted. Confirmation is still pending.')).toBeVisible();
-    fireEvent.click(screen.getByRole('button', { name: 'Review saved versions' }));
+    expect(screen.getByText('The current analysis could not be saved.')).toBeVisible();
+    fireEvent.click(screen.getByRole('button', { name: 'View history' }));
     expect(onOpenHistory).toHaveBeenCalledOnce();
-    expect(screen.getByText('Status details').closest('details')).not.toHaveAttribute('open');
   });
 
   it('offers opening a durable saved version without suggesting it is live or editable', () => {
     const onOpenHistory = vi.fn();
     render(<AnalysisStatusBar {...base} datasetInfo={{ ...base.datasetInfo, liveState: 'saved' }} onOpenHistory={onOpenHistory} />);
-    expect(screen.getByRole('status')).toHaveTextContent('Saved object selected');
+    expect(screen.getByRole('status')).toHaveTextContent('Viewing a saved version');
     expect(screen.queryByRole('button', { name: 'Save current analysis' })).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Open dataset from Runs & Results' }));
     expect(onOpenHistory).toHaveBeenCalledOnce();

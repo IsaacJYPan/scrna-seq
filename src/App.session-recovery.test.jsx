@@ -121,7 +121,7 @@ describe('App session resolution and refresh recovery', () => {
     render(<React.StrictMode><App /></React.StrictMode>);
     await waitForReady();
     fireEvent.click(screen.getByRole('button', { name: 'Run live analysis' }));
-    await screen.findByText('Unsaved live changes.');
+    await screen.findByText('Changes will save in a moment');
     window.electronAPI.listProjectMembers.mockRejectedValue(Object.assign(new Error('Members temporarily unavailable.'), { status: 503 }));
     const projectReads = window.electronAPI.listProjects.mock.calls.length;
     fireEvent.click(screen.getByRole('button', { name: 'Collaborators' }));
@@ -132,7 +132,7 @@ describe('App session resolution and refresh recovery', () => {
     await screen.findByText('Your role: owner');
     fireEvent.click(screen.getByRole('button', { name: 'Workspace' }));
     await waitForReady();
-    expect(screen.getByText('Unsaved live changes.')).toBeInTheDocument();
+    expect(screen.getByText('Changes will save in a moment')).toBeInTheDocument();
     expect(screen.getByLabelText('Selected analysis')).toHaveTextContent(object.id);
   });
 
@@ -141,13 +141,13 @@ describe('App session resolution and refresh recovery', () => {
     render(<App />);
     await waitForReady();
     fireEvent.click(screen.getByRole('button', { name: 'Run live analysis' }));
-    await screen.findByText('Unsaved live changes.');
+    await screen.findByText('Changes will save in a moment');
     window.electronAPI.listProjectAnalysisObjects.mockRejectedValueOnce(Object.assign(new Error('Unavailable'), { status: 503 }));
     fireEvent.click(screen.getByRole('button', { name: 'Refresh metadata' }));
     await waitFor(() => expect(window.electronAPI.listProjectAnalysisObjects).toHaveBeenCalledTimes(2));
     expect(screen.getByLabelText('Selected analysis')).toHaveTextContent(object.id);
     expect(screen.getByLabelText('Live readiness')).toHaveTextContent('ready');
-    expect(screen.getByText('Unsaved live changes.')).toBeInTheDocument();
+    expect(screen.getByText('Changes will save in a moment')).toBeInTheDocument();
   });
 
   it('updates demoted permissions while retaining the same verified analysis', async () => {

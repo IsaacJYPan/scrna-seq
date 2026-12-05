@@ -159,10 +159,6 @@ export default function DifferentialExpression({
     terminal, refreshJobState, submitJob, cancelJob: cancelActiveJob,
   } = useProjectAnalysisJob({ jobType: DEG_JOB_TYPE, activeProjectId, selectedObjectId });
   const activeProject = (currentWs?.projects || []).find(project => project.id === activeProjectId) || null;
-  const selectedAnalysis = (currentWs?.objects || []).find(object => object.id === selectedObjectId)
-    || datasetInfo
-    || null;
-  const selectedAnalysisName = selectedAnalysis?.displayName || selectedAnalysis?.name || 'Selected analysis';
   const isDbBackedObject = typeof selectedObjectId === 'string' && /^ao_[0-9a-f]+$/i.test(selectedObjectId);
   const liveObjectAttached = datasetInfo?.liveState === 'attached';
   const canWriteProject = JOB_WRITE_ROLES.has(activeProject?.role);
@@ -293,18 +289,9 @@ export default function DifferentialExpression({
 
         </>} />
 
-        {isDbBackedObject && ownsPrivateLiveObject && !unsavedLiveChanges && <p className="text-sm text-textMuted">Runs use the saved checkpoint; live changes must be saved first.</p>}
 
         {isDbBackedObject && ownsPrivateLiveObject && unsavedLiveChanges && (
-          <div className={`rounded-lg border p-4 text-sm ${unsavedLiveChanges ? 'border-amber-500/30 bg-amber-500/10 text-amber-900 dark:text-amber-200' : 'border-primary/20 bg-primary/5 text-textMuted'}`}>
-            <p><span className="font-bold text-text">Saved checkpoint used by this run:</span> {selectedAnalysisName}</p>
-            {unsavedLiveChanges && (
-              <div className="mt-2 flex flex-wrap items-center gap-3">
-                <p>Unsaved live steps will not be included. Save the current analysis before launching.</p>
-                {typeof onSaveCurrentAnalysis === 'function' && <button type="button" className="btn btn-secondary text-xs" onClick={onSaveCurrentAnalysis} disabled={checkpointSaveBusy}>{checkpointSaveBusy ? 'Saving…' : 'Save current analysis'}</button>}
-              </div>
-            )}
-          </div>
+          <p role="status" className="rounded-lg border border-border bg-surface p-3 text-sm text-textMuted">Saving your latest steps. Runs use the saved analysis, so start this run once the bar at the top says All changes saved.</p>
         )}
 
         {error && (

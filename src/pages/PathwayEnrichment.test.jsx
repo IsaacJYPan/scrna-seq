@@ -273,14 +273,11 @@ describe('PathwayEnrichment durable worker UI', () => {
   });
 
   it('blocks stale-checkpoint launches while live changes are unsaved', async () => {
-    const save = vi.fn();
-    renderPage({ unsavedLiveChanges: true, onSaveCurrentAnalysis: save });
+    renderPage({ unsavedLiveChanges: true });
     await waitForTargetGroups();
 
     expect(screen.getByRole('button', { name: /Start Pathway Enrichment/i })).toBeDisabled();
-    expect(screen.getByText(/Unsaved live steps will not be included/i)).toBeInTheDocument();
-    fireEvent.click(screen.getByRole('button', { name: /Save current analysis/i }));
-    expect(save).toHaveBeenCalledOnce();
+    expect(screen.getByText(/Saving your latest steps/i)).toBeInTheDocument();
   });
 
   it('disables enrichment when the compute worker lacks its approved package profile', async () => {

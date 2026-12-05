@@ -70,10 +70,10 @@ describe('App live analysis recovery', () => {
     original.mockImplementation(async path => path === '/pipeline-state'
       ? dirty : path === '/session-id' ? { sessionId: 'runtime-test' } : {});
     const first = render(<App />);
-    expect(await screen.findByText('Unsaved live changes.')).toBeInTheDocument();
+    expect(await screen.findByText('Changes will save in a moment')).toBeInTheDocument();
     first.unmount();
     render(<App />);
-    expect(await screen.findByText('Unsaved live changes.')).toBeInTheDocument();
+    expect(await screen.findByText('Changes will save in a moment')).toBeInTheDocument();
   });
 
   it('offers saved-version recovery when the R session no longer has the object', async () => {
@@ -81,7 +81,7 @@ describe('App live analysis recovery', () => {
       ? { exists: false } : path === '/session-id' ? { sessionId: 'new-runtime' } : {});
     render(<App />);
     expect(await screen.findByText(/Live analysis is unavailable/)).toBeInTheDocument();
-    expect(screen.queryByText('Unsaved live changes.')).not.toBeInTheDocument();
+    expect(screen.queryByText('Changes will save in a moment')).not.toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Open Runs & Results' })).toBeInTheDocument();
   });
 
@@ -106,10 +106,10 @@ describe('App live analysis recovery', () => {
     render(<App />);
     await waitFor(() => expect(screen.getByTestId('live-object')).toHaveTextContent('analysis_a:attached'));
     fireEvent.click(screen.getByRole('button', { name: 'Change live analysis' }));
-    expect(await screen.findByText('Unsaved live changes.')).toBeInTheDocument();
+    expect(await screen.findByText('Changes will save in a moment')).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Select other analysis' }));
     await waitFor(() => expect(screen.getByTestId('live-object')).toHaveTextContent('analysis_b:attached'));
-    expect(screen.queryByText('Unsaved live changes.')).not.toBeInTheDocument();
+    expect(screen.queryByText('Changes will save in a moment')).not.toBeInTheDocument();
   });
 
   it('ignores an earlier object probe that finishes after switching analyses', async () => {
@@ -126,7 +126,7 @@ describe('App live analysis recovery', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Select other analysis' }));
     await waitFor(() => expect(screen.getByTestId('live-object')).toHaveTextContent('analysis_b:attached'));
     await act(async () => { finishOldProbe(dirty); });
-    expect(screen.queryByText('Unsaved live changes.')).not.toBeInTheDocument();
+    expect(screen.queryByText('Changes will save in a moment')).not.toBeInTheDocument();
     expect(screen.getByTestId('live-object')).toHaveTextContent('analysis_b:attached');
   });
 
@@ -191,7 +191,7 @@ describe('App live analysis recovery', () => {
     await act(async () => {
       finishObjectLoad([{ id: 'analysis_a', projectId: 'proj_test', ownerUserId: 7, objectType: 'seurat' }]);
     });
-    expect(await screen.findByText('Unsaved live changes.')).toBeInTheDocument();
+    expect(await screen.findByText('Changes will save in a moment')).toBeInTheDocument();
     expect(screen.getByTestId('live-object')).toHaveTextContent('analysis_a:attached');
   });
 
@@ -214,7 +214,7 @@ describe('App live analysis recovery', () => {
     await waitFor(() => expect(screen.getByTestId('execution-outcome')).toHaveTextContent('"completed":true'));
     expect(screen.getByTestId('execution-outcome')).not.toHaveTextContent('"error"');
     expect(screen.getByTestId('live-completion')).toHaveTextContent('completed');
-    expect(screen.getByText('Unsaved live changes.')).toBeInTheDocument();
+    expect(screen.getByText('Changes will save in a moment')).toBeInTheDocument();
     expect(screen.getByRole('alert')).toHaveTextContent('Do not rerun it just to repair history.');
     expect(screen.getByRole('alert')).not.toHaveTextContent('Private persistence diagnostic');
     expect(api.mock.calls.filter(([path]) => path === '/umap')).toHaveLength(1);
