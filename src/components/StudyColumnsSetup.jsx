@@ -58,6 +58,9 @@ export default function StudyColumnsSetup({
   const [truncated, setTruncated] = useState(false);
   const [loadError, setLoadError] = useState('');
   const [typed, setTyped] = useState({});
+  const [batchColumn, setBatchColumn] = useState('');
+  const [donorColumn, setDonorColumn] = useState('');
+  const [extra, setExtra] = useState({});
   const bySample = conditionColumn === BY_SAMPLE;
 
   // Suggest likely columns once the analysis's columns are known. With no
@@ -97,11 +100,35 @@ export default function StudyColumnsSetup({
     return () => { alive = false; };
   }, [bySample, callApi, conditionColumn, sampleColumn, objectKey]);
 
+  // Optional per-sample batch and donor, read the same way as the condition.
+  useEffect(() => {
+    setExtra({});
+    const wanted = [['batch', batchColumn], ['donorCode', donorColumn]].filter(([, column]) => column && column !== sampleColumn);
+    if (!sampleColumn || !wanted.length || typeof callApi !== 'function') return undefined;
+    let alive = true;
+    Promise.all(wanted.map(([field, column]) => readWhileBusy(
+      callApi,
+      `/meta-values?column=${encodeURIComponent(sampleColumn)}&by=${encodeURIComponent(column)}`,
+      () => alive, {}, { useCache: false }
+    ).then(response => [field, Object.fromEntries(sampleRowsFrom(response).map(row => [row.name, row]))])))
+      .then(entries => { if (alive) setExtra(Object.fromEntries(entries)); })
+      .catch(() => { if (alive) setLoadError('The batch or donor column could not be read.'); });
+    return () => { alive = false; };
+  }, [batchColumn, callApi, donorColumn, objectKey, sampleColumn]);
+
   // In by-sample mode a row's condition is what was typed, else what was
   // saved for that sample before.
-  const shown = useMemo(() => (rows || []).map(row => (bySample
-    ? { ...row, conditionName: (typed[row.name] ?? savedConditionBySample[row.name] ?? '').trim(), mixed: false }
-    : row)), [bySample, rows, savedConditionBySample, typed]);
+  const shown = useMemo(() => (rows || []).map(row => {
+    const base = bySample
+      ? { ...row, conditionName: (typed[row.name] ?? savedConditionBySample[row.name] ?? '').trim(), mixed: false }
+      : row;
+    return {
+      ...base,
+      batch: extra.batch?.[row.name]?.conditionName || '',
+      donorCode: extra.donorCode?.[row.name]?.conditionName || '',
+    };
+  }), [bySample, extra, rows, savedConditionBySample, typed]);
+  const mixedExtra = shown.filter(row => extra.batch?.[row.name]?.mixed || extra.donorCode?.[row.name]?.mixed);
   const conditionNames = useMemo(
     () => [...new Set(shown.map(row => row.conditionName).filter(Boolean))],
     [shown]
@@ -115,12 +142,12 @@ export default function StudyColumnsSetup({
     && (!bySample || shown.every(row => (savedConditionBySample[row.name] || '') === row.conditionName));
   const listId = `conditions-${String(objectKey || 'object').replace(/[^A-Za-z0-9_-]/g, '')}`;
 
-  const select = (label, value, onChange, options, hint, extra = null) => (
+  const select = (label, value, onChange, options, hint, leading = null, replacePlaceholder = false) => (
     <label className="block min-w-0 space-y-1 text-sm">
       <span className="font-medium">{label}</span>
       <select className="input w-full" value={value} onChange={event => onChange(event.target.value)} disabled={disabled}>
-        <option value="">Choose a column…</option>
-        {extra}
+        {!replacePlaceholder && <option value="">Choose a column…</option>}
+        {leading}
         {options.map(name => <option key={name} value={name}>{name}</option>)}
       </select>
       {hint && <span className="block text-xs text-textMuted">{hint}</span>}
@@ -140,6 +167,16 @@ export default function StudyColumnsSetup({
           bySample ? 'Type each sample’s condition in the table below' : 'e.g. treated / control',
           <option value={BY_SAMPLE}>No column: assign per sample</option>)}
       </div>
+      <details className="text-sm">
+        <summary className="cursor-pointer text-textMuted">Advanced: batch and donor</summary>
+        <div className="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-2">
+          {select('Batch column', batchColumn, setBatchColumn, columns.filter(name => name !== sampleColumn),
+            'Optional. Lets a comparison adjust for batch (~ batch + condition).', <option value="">None</option>, true)}
+          {select('Donor column', donorColumn, setDonorColumn, sampleColumns.filter(name => name !== sampleColumn),
+            'Optional. Needed for donor-level or paired comparisons.', <option value="">None</option>, true)}
+        </div>
+        <p className="mt-2 text-xs text-textMuted">Read when the samples are first saved; saved samples keep their values.</p>
+      </details>
 
       {loadError && <p className="text-sm text-danger" role="alert">{loadError}</p>}
       {conditionColumn && sampleColumn && !rows && !loadError && <p className="text-sm text-textMuted">Reading samples…</p>}
@@ -152,7 +189,13 @@ export default function StudyColumnsSetup({
           <div className="max-h-72 overflow-auto rounded border border-border">
             <table className="w-full text-left text-sm">
               <thead className="sticky top-0 bg-surface text-xs text-textMuted">
-                <tr><th className="px-3 py-2 font-medium">Sample</th><th className="px-3 py-2 font-medium">Condition</th><th className="px-3 py-2 text-right font-medium">Cells</th></tr>
+                <tr>
+                  <th className="px-3 py-2 font-medium">Sample</th>
+                  <th className="px-3 py-2 font-medium">Condition</th>
+                  {batchColumn && <th className="px-3 py-2 font-medium">Batch</th>}
+                  {donorColumn && <th className="px-3 py-2 font-medium">Donor</th>}
+                  <th className="px-3 py-2 text-right font-medium">Cells</th>
+                </tr>
               </thead>
               <tbody>
                 {shown.map(row => (
@@ -176,6 +219,8 @@ export default function StudyColumnsSetup({
                         {row.conditionName || 'none'}{row.mixed ? ' (mixed)' : ''}
                       </td>
                     )}
+                    {batchColumn && <td className="px-3 py-1.5">{row.batch || '–'}</td>}
+                    {donorColumn && <td className="px-3 py-1.5">{row.donorCode || '–'}</td>}
                     <td className="px-3 py-1.5 text-right tabular-nums">{row.cells.toLocaleString()}</td>
                   </tr>
                 ))}
@@ -191,6 +236,11 @@ export default function StudyColumnsSetup({
           {mixed.length > 0 && (
             <p className="text-sm text-amber-700 dark:text-amber-300">
               {mixed.length === 1 ? `Sample ${mixed[0].name} has` : `${mixed.length} samples have`} cells from more than one condition; each is counted under its most common condition. A sample column usually has one condition per sample.
+            </p>
+          )}
+          {mixedExtra.length > 0 && (
+            <p className="text-sm text-amber-700 dark:text-amber-300">
+              Some samples span more than one batch or donor; each takes its most common value.
             </p>
           )}
           {!bySample && unlabelled.length > 0 && (
@@ -213,7 +263,12 @@ export default function StudyColumnsSetup({
               onClick={() => onApply({
                 sampleColumn,
                 conditionColumn: bySample ? '' : conditionColumn,
-                samples: shown.map(row => ({ name: row.name, conditionName: row.conditionName })),
+                samples: shown.map(row => ({
+                  name: row.name,
+                  conditionName: row.conditionName,
+                  ...(row.batch ? { batch: row.batch } : {}),
+                  ...(row.donorCode ? { donorCode: row.donorCode } : {}),
+                })),
               })}
             >
               {busy === 'import-samples' ? 'Saving…' : 'Use these samples'}

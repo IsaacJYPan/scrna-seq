@@ -16,12 +16,18 @@ normalize_condition_pseudobulk_design <- function(value) {
       !is.list(samples_value) || length(samples_value) < 4L || length(samples_value) > 1000L) {
     stop("Invalid condition design.")
   }
-  expected_formula <- if (isTRUE(value$paired)) "~ donor + condition" else "~ condition"
+  # The samples carry a batch exactly when the model adjusts for it.
+  by_batch <- is.list(samples_value[[1]]) && "batch" %in% names(samples_value[[1]])
+  expected_formula <- paste(
+    "~", paste(c(if (isTRUE(value$paired)) "donor", if (by_batch) "batch", "condition"), collapse = " + ")
+  )
   if (!identical(value$model_formula, expected_formula)) stop("Invalid condition model.")
   required <- c("sample_id", "condition", "donor_code", "unit_id",
-                "cell_metadata_column", "cell_metadata_value")
+                "cell_metadata_column", "cell_metadata_value", if (by_batch) "batch")
   samples <- lapply(samples_value, function(sample) {
     if (!is.list(sample) || !setequal(names(sample), required) ||
+        (by_batch && (!is_scalar_string(sample$batch) || !nzchar(sample$batch) ||
+                      nchar(sample$batch, type = "bytes") > 200L)) ||
         !is_scalar_string(sample$sample_id) ||
         !is_scalar_string(sample$condition) || !(sample$condition %in% c("numerator", "denominator")) ||
         !is_scalar_string(sample$unit_id) ||
@@ -40,6 +46,7 @@ normalize_condition_pseudobulk_design <- function(value) {
   list(
     unit_of_replication = value$unit_of_replication,
     paired = isTRUE(value$paired),
+    by_batch = by_batch,
     model_formula = expected_formula,
     cell_type_column = value$cell_type_column,
     samples = samples
@@ -131,11 +138,30 @@ run_condition_pseudobulk_de <- function(input_obj, design) {
     colnames(membership) <- kept_units
     pseudobulk <- counts[, cells, drop = FALSE] %*% membership
     condition <- factor(unit_condition, levels = c("denominator", "numerator"))
-    if (design$paired) {
-      donor <- factor(sub("^[^:]+::", "", kept_units))
-      model <- stats::model.matrix(~ donor + condition)
+    # A unit's batch is its samples' batch; a unit (donor) spanning two
+    # batches cannot be adjusted for and the cell type is skipped.
+    unit_batch <- if (isTRUE(design$by_batch)) {
+      vapply(kept_units, function(key) {
+        batches <- unique(vapply(sample_ids[keep_cell][unit_keys == key], function(sample_id) {
+          sample_lookup[[sample_id]]$batch
+        }, character(1)))
+        if (length(batches) == 1L) batches else NA_character_
+      }, character(1))
+    } else NULL
+    if (!is.null(unit_batch) && anyNA(unit_batch)) {
+      skipped <- c(skipped, label)
+      next
+    }
+    donor <- factor(sub("^[^:]+::", "", kept_units))
+    batch <- if (!is.null(unit_batch)) factor(unit_batch) else NULL
+    model <- if (design$paired && !is.null(batch)) {
+      stats::model.matrix(~ donor + batch + condition)
+    } else if (design$paired) {
+      stats::model.matrix(~ donor + condition)
+    } else if (!is.null(batch)) {
+      stats::model.matrix(~ batch + condition)
     } else {
-      model <- stats::model.matrix(~ condition)
+      stats::model.matrix(~ condition)
     }
     if (qr(model)$rank < ncol(model)) {
       skipped <- c(skipped, label)

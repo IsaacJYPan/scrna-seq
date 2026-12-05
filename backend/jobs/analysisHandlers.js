@@ -30,6 +30,13 @@ const DEG_OPERATION = R_BRIDGE_OPERATIONS['r.deg.find_markers.v1'];
 const ENRICHMENT_OPERATION = R_BRIDGE_OPERATIONS['r.enrichment.gsea.v1'];
 const CONDITION_OPERATION = R_BRIDGE_OPERATIONS['r.condition.pseudobulk_de.v1'];
 
+const UNSUPPORTED_CONDITION_MODEL_MESSAGE =
+  'Only the sample batch can be added to a comparison model for now. Other covariates and blocking factors are not supported yet.';
+function unsupportedConditionModel(contrast) {
+  const covariates = Array.isArray(contrast.covariates) ? contrast.covariates : [];
+  return Boolean(contrast.blockingFactor) || covariates.some((name) => name !== 'batch');
+}
+
 async function hydrateIsolatedAnalysisObject(ctx, objectId) {
   const stateKey = ctx.deriveRObjectStateKey(ctx.job.ownerUserId, `${objectId}-job-${ctx.job.id}`);
   // A verified completion receipt proves the downstream scientific operation
@@ -647,14 +654,8 @@ async function exploratoryAnalysisHandler(ctx) {
     if (!design || design.analysisObjectId !== objectId || design.contrast.id !== params.contrastId) {
       throw codedHandlerError('INVALID_CONTRAST', 'Condition contrast is invalid.');
     }
-    if (
-      design.contrast.blockingFactor ||
-      (Array.isArray(design.contrast.covariates) && design.contrast.covariates.length > 0)
-    ) {
-      throw codedHandlerError(
-        'UNSUPPORTED_CONDITION_MODEL',
-        'Batch, blocking-factor, and covariate-adjusted condition models are not supported yet.'
-      );
+    if (unsupportedConditionModel(design.contrast)) {
+      throw codedHandlerError('UNSUPPORTED_CONDITION_MODEL', UNSUPPORTED_CONDITION_MODEL_MESSAGE);
     }
   }
   const stateKey = await hydrateIsolatedAnalysisObject(ctx, objectId);
@@ -777,14 +778,8 @@ async function conditionComparisonHandler(ctx) {
   ) {
     throw codedHandlerError('INVALID_CONTRAST', 'Condition contrast is invalid.');
   }
-  if (
-    design.contrast.blockingFactor ||
-    (Array.isArray(design.contrast.covariates) && design.contrast.covariates.length > 0)
-  ) {
-    throw codedHandlerError(
-      'UNSUPPORTED_CONDITION_MODEL',
-      'Batch, blocking-factor, and covariate-adjusted condition models are not supported yet.'
-    );
+  if (unsupportedConditionModel(design.contrast)) {
+    throw codedHandlerError('UNSUPPORTED_CONDITION_MODEL', UNSUPPORTED_CONDITION_MODEL_MESSAGE);
   }
   const metadataAbsent = () => codedHandlerError(
     'CONDITION_METADATA_ABSENT',

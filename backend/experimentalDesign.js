@@ -2,12 +2,13 @@
 
 const db = require('./pgDatabase');
 const { codedError } = require('./codedError');
+const { conditionModelFormula } = require('./conditionModel');
 
 const READ_ROLES = ['owner', 'admin', 'analyst', 'viewer'];
 const WRITE_ROLES = ['owner', 'admin', 'analyst'];
 const MODALITIES = new Set(['scrna', 'spatial']);
 const REPLICATION_UNITS = new Set(['sample', 'donor']);
-const CONDITION_MODEL_UNSUPPORTED_MESSAGE = 'Batch, blocking-factor, and covariate-adjusted condition models are not supported yet. Use the fixed unadjusted model or a paired-donor design.';
+const CONDITION_MODEL_UNSUPPORTED_MESSAGE = 'Only the sample batch can be added to a comparison model for now. Other covariates and blocking factors are not supported yet.';
 
 function safeText(value, field, maxLength, { required = false } = {}) {
   const text = typeof value === 'string' ? value.trim() : '';
@@ -40,6 +41,11 @@ function safeDesignColumn(value, field, required = false) {
   }
   return text;
 }
+
+// The terms a comparison model may carry besides condition. `batch` is the
+// biological sample's own batch field; other metadata covariates are not
+// modelled yet.
+const SUPPORTED_COVARIATES = new Set(['batch']);
 
 function parseCovariates(value) {
   if (value === undefined || value === null) return [];
@@ -94,7 +100,10 @@ function contrastFromRow(row) {
     cellTypeColumn: row.cell_type_column,
     blockingFactor: row.blocking_factor,
     covariates: typeof row.covariates_json === 'string' ? JSON.parse(row.covariates_json) : row.covariates_json || [],
-    modelFormula: row.paired === true ? '~ donor + condition' : '~ condition',
+    modelFormula: conditionModelFormula({
+      paired: row.paired,
+      covariates: typeof row.covariates_json === 'string' ? JSON.parse(row.covariates_json) : row.covariates_json || [],
+    }),
     status: row.status,
     validation: typeof row.validation_json === 'string' ? JSON.parse(row.validation_json) : row.validation_json || {},
     createdByUserId: Number(row.created_by_user_id), createdAt: row.created_at,
@@ -138,6 +147,25 @@ function validateReplicates(samples, input) {
     const overlap = [...numeratorUnits].filter((value) => denominatorUnits.has(value));
     if (overlap.length) {
       issues.push('Donors present in both conditions must use a paired design.');
+    }
+  }
+
+  if (Array.isArray(input.covariates) && input.covariates.includes('batch')) {
+    const used = [...numerator, ...denominator];
+    if (used.some((sample) => !sample.batch)) {
+      issues.push('Every sample needs a batch to adjust for batch.');
+    } else {
+      const batches = new Map();
+      for (const sample of used) {
+        const seen = batches.get(sample.batch) || new Set();
+        seen.add(sample.condition_id);
+        batches.set(sample.batch, seen);
+      }
+      if (batches.size < 2) {
+        issues.push('Adjusting for batch needs samples from at least two batches.');
+      } else if (![...batches.values()].some((seen) => seen.size > 1)) {
+        issues.push('Each batch holds only one condition, so batch and condition cannot be told apart.');
+      }
     }
   }
 
@@ -290,14 +318,14 @@ async function createContrast(userId, projectId, input = {}) {
   if (!REPLICATION_UNITS.has(normalized.unitOfReplication)) {
     throw codedError('INVALID_EXPERIMENTAL_DESIGN', 'Unit of replication must be sample or donor.');
   }
-  if (normalized.blockingFactor || normalized.covariates.length > 0) {
+  if (normalized.blockingFactor || normalized.covariates.some((name) => !SUPPORTED_COVARIATES.has(name))) {
     throw codedError('UNSUPPORTED_CONDITION_MODEL', CONDITION_MODEL_UNSUPPORTED_MESSAGE);
   }
   const [object, conditions, bound] = await Promise.all([
     db.query('SELECT id FROM analysis_objects WHERE id = $1 AND project_id = $2', [normalized.analysisObjectId, String(projectId)]),
     db.query('SELECT id FROM study_conditions WHERE project_id = $1 AND id = ANY($2::text[])', [String(projectId), [normalized.numeratorConditionId, normalized.denominatorConditionId]]),
     db.query(
-      `SELECT sample.id, sample.condition_id, sample.donor_code,
+      `SELECT sample.id, sample.condition_id, sample.donor_code, sample.batch,
               binding.cell_metadata_column, binding.cell_metadata_value
        FROM analysis_object_sample_bindings binding
        JOIN biological_samples sample ON sample.id = binding.sample_id
@@ -365,5 +393,5 @@ module.exports = {
   createCondition, listConditions, createSample, listSamples, bindSample,
   listBindings, createContrast, listContrasts, validateReplicates,
   conditionFromRow, sampleFromRow, bindingFromRow, contrastFromRow,
-  CONDITION_MODEL_UNSUPPORTED_MESSAGE,
+  CONDITION_MODEL_UNSUPPORTED_MESSAGE, conditionModelFormula,
 };

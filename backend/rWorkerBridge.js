@@ -11,6 +11,7 @@ const { CELLCHAT_INFERENCE_PARAM_NAMES, MAX_CELLCHAT_RESULT_ROWS } = require('./
 const { SEURAT_PIPELINE_PARAM_NAMES } = require('./seuratPipeline');
 const { CONTRAST_RECIPES, EXPLORATORY_ANALYSIS_PARAM_NAMES } = require('./exploratoryAnalysis');
 const { verifiedEffectiveParameters } = require('./rBridge/effectiveParameters');
+const { conditionModelFormula } = require('./conditionModel');
 const {
   codedError,
   sanitizeRBridgeError,
@@ -67,16 +68,21 @@ function conditionDesignBody(design) {
   if (!contrast || !Array.isArray(samples) || samples.length < 4 || samples.length > 1000) {
     throw codedError('R_CONDITION_COMPARISON_REQUIRED', 'Server-resolved condition comparison is required.');
   }
-  if (contrast.blockingFactor || (Array.isArray(contrast.covariates) && contrast.covariates.length > 0)) {
+  const covariates = Array.isArray(contrast.covariates) ? contrast.covariates : [];
+  if (contrast.blockingFactor || covariates.some((name) => name !== 'batch')) {
     throw codedError(
       'R_CONDITION_MODEL_UNSUPPORTED',
       'Unsupported condition-model terms cannot cross the trusted R boundary.'
     );
   }
+  const byBatch = covariates.includes('batch');
+  if (byBatch && samples.some((sample) => typeof sample.batch !== 'string' || sample.batch === '')) {
+    throw codedError('R_CONDITION_COMPARISON_REQUIRED', 'Every sample needs a batch to adjust for batch.');
+  }
   return {
     unit_of_replication: contrast.unitOfReplication,
     paired: contrast.paired === true,
-    model_formula: contrast.paired === true ? '~ donor + condition' : '~ condition',
+    model_formula: conditionModelFormula({ paired: contrast.paired, covariates }),
     cell_type_column: contrast.cellTypeColumn,
     samples: samples.map((sample) => ({
       sample_id: sample.sampleId,
@@ -85,6 +91,7 @@ function conditionDesignBody(design) {
       unit_id: sample.unitId,
       cell_metadata_column: sample.cellMetadataColumn,
       cell_metadata_value: sample.cellMetadataValue,
+      ...(byBatch ? { batch: sample.batch } : {}),
     })),
   };
 }

@@ -2,6 +2,7 @@
 
 const crypto = require('crypto');
 const { MAX_CELLCHAT_RESULT_ROWS } = require('../cellChatInference');
+const { CONDITION_MODEL_FORMULAS } = require('../conditionModel');
 
 function sanitizeRuntimeField(value, maxLen = 64) {
   if (typeof value !== 'string' && typeof value !== 'number' && typeof value !== 'boolean') {
@@ -571,7 +572,7 @@ function sanitizeConditionComparisonSummary(body) {
     cellTypeColumn: sanitizeRuntimeField(source.cell_type_column, 64),
     unitOfReplication: sanitizeRuntimeField(source.unit_of_replication, 20),
     paired: source.paired === true,
-    modelFormula: ['~ condition', '~ donor + condition'].includes(source.model_formula)
+    modelFormula: CONDITION_MODEL_FORMULAS.includes(source.model_formula)
       ? source.model_formula
       : null,
     sampleCount: sanitizeCount(source.sample_count, 1000),

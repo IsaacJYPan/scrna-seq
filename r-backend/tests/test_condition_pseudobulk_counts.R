@@ -121,6 +121,29 @@ expect_error_matching(
   "raw-count"
 )
 
+# Batch adjustment: each batch holds both conditions; the design names it in
+# the formula and on every sample, and the fit uses ~ batch + condition.
+batched <- design
+batched$model_formula <- "~ batch + condition"
+batched$samples <- lapply(seq_along(design$samples), function(i) {
+  c(design$samples[[i]], list(batch = if (i %% 2L) "B1" else "B2"))
+})
+parsed_batched <- normalize_condition_pseudobulk_design(batched)
+check("batch formula is accepted with a batch on every sample", isTRUE(parsed_batched$by_batch))
+batch_result <- run_condition_pseudobulk_de(obj, parsed_batched)
+check("batch-adjusted run tests both cell types", identical(batch_result$summary$tested_cell_type_count, 2L))
+check("batch-adjusted run reports its formula", identical(batch_result$summary$model_formula, "~ batch + condition"))
+expect_error_matching(
+  "a batch formula without sample batches is refused",
+  normalize_condition_pseudobulk_design(within(batched, samples <- design$samples)),
+  "Invalid condition model"
+)
+expect_error_matching(
+  "batches without the formula are refused",
+  normalize_condition_pseudobulk_design(within(batched, model_formula <- "~ condition")),
+  "Invalid condition model"
+)
+
 if (failures > 0L) {
   cat(failures, "check(s) failed\n")
   quit(status = 1L)

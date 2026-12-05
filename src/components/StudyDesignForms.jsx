@@ -283,7 +283,10 @@ export function ComparisonForm({
   objectId,
   onSubmit,
   cellTypeColumns = [],
+  batchesKnown = false,
 }) {
+  const adjustBatch = Array.isArray(contrast.covariates) && contrast.covariates.includes('batch');
+  const formula = `~ ${[contrast.paired && 'donor', adjustBatch && 'batch', 'condition'].filter(Boolean).join(' + ')}`;
   const conditionSelect = (id, label, field, help) => (
     <div className="block min-w-0 space-y-1 text-sm">
       <label htmlFor={id} className="font-medium">{label}</label>
@@ -379,9 +382,25 @@ export function ComparisonForm({
                 : 'Pairing compares conditions within each donor, so it needs Independent donors.'}
             </p>
           </div>
+          <div>
+            <label className={`flex items-center gap-2 ${!batchesKnown ? 'text-textMuted' : ''}`}>
+              <input
+                type="checkbox"
+                checked={adjustBatch}
+                disabled={!batchesKnown && !adjustBatch}
+                aria-describedby="study-batch-help"
+                onChange={(event) => setContrast({ ...contrast, covariates: event.target.checked ? ['batch'] : [] })}
+              />
+              Adjust for batch
+            </label>
+            <p id="study-batch-help" className="mt-1 text-xs text-textMuted">
+              {batchesKnown
+                ? 'Removes differences between batches before comparing conditions. Each batch needs samples from both conditions.'
+                : 'Give the samples a batch (Samples and conditions, Advanced) to adjust for it.'}
+            </p>
+          </div>
           <p className="sm:col-span-2 rounded border border-border bg-background p-2 text-xs text-textMuted">
-            Model: <code>{contrast.paired ? '~ donor + condition' : '~ condition'}</code>. Batch values
-            are retained as metadata but are not included in this model.
+            Model: <code>{formula}</code>, fitted per cell type with edgeR on pseudobulk counts.
           </p>
         </div>
       </details>

@@ -83,6 +83,7 @@ export default function StudyDesign({ currentWs, datasetInfo, userId, callApi })
     unitOfReplication: 'sample',
     paired: false,
     cellTypeColumn: 'seurat_clusters',
+    covariates: [],
   };
   const [contrast, setContrast] = useState(emptyContrast);
   const [busy, setBusy] = useState('');
@@ -517,6 +518,7 @@ export default function StudyDesign({ currentWs, datasetInfo, userId, callApi })
             busy={busy}
             objectId={objectId}
             cellTypeColumns={columns}
+            batchesKnown={samples.some((item) => item.batch)}
             onSubmit={createContrast}
           />}
 
