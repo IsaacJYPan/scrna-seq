@@ -1,4 +1,4 @@
-import React, { useCallback, useMemo } from 'react';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   AlertTriangle,
   Ban,
@@ -49,7 +49,8 @@ function asAllowed(value, allowed, fallback) {
 
 function buildDegParams(params) {
   return {
-    groupBy: asAllowed(params.groupBy, ['seurat_clusters', 'ident'], 'seurat_clusters'),
+    // Clusters, current identities, or any categorical metadata column.
+    groupBy: typeof params.groupBy === 'string' && /^[A-Za-z][A-Za-z0-9_.-]{0,63}$/.test(params.groupBy) ? params.groupBy : 'seurat_clusters',
     assay: asAllowed(params.assay, ['RNA', 'SCT'], 'RNA'),
     onlyPositive: params.onlyPositive !== false,
     minPct: clampNumber(params.minPct, 0, 1, 0.1),
@@ -176,6 +177,21 @@ export default function DifferentialExpression({
   );
 
   const safeParams = useMemo(() => buildDegParams(params), [params]);
+  // Categorical metadata columns (cell types, samples, drawn tissue regions) to group by.
+  const [groupColumns, setGroupColumns] = useState([]);
+  useEffect(() => {
+    if (!sessionReady || !datasetInfo || typeof callApi !== 'function') { setGroupColumns([]); return undefined; }
+    let alive = true;
+    Promise.resolve(callApi('/object-info', {}, { useCache: false })).then(info => {
+      if (!alive) return;
+      const columns = (info?.meta_cols || [])
+        .filter(col => (col.type === 'factor' || col.type === 'character') && col.n_unique >= 2 && col.n_unique <= 64)
+        .map(col => col.name)
+        .filter(name => typeof name === 'string' && name !== 'seurat_clusters' && /^[A-Za-z][A-Za-z0-9_.-]{0,63}$/.test(name));
+      setGroupColumns(columns);
+    }).catch(() => { if (alive) setGroupColumns([]); });
+    return () => { alive = false; };
+  }, [callApi, sessionReady, datasetInfo, objectId]);
   const summaryArtifact = artifacts.find(artifact => artifact.artifactType === 'deg_summary') || null;
   const markersArtifact = artifacts.find(artifact => artifact.artifactType === 'deg_markers') || null;
   const summary = summaryArtifact?.metadata?.summary || null;
@@ -353,6 +369,8 @@ export default function DifferentialExpression({
               >
                 <option value="seurat_clusters">seurat_clusters</option>
                 <option value="ident">Current identities</option>
+                {[...new Set([...groupColumns, ...(params.groupBy && !['seurat_clusters', 'ident'].includes(params.groupBy) ? [params.groupBy] : [])])]
+                  .map(name => <option key={name} value={name}>{name}</option>)}
               </select>
             </label>
 

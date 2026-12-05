@@ -142,6 +142,23 @@ describe('DifferentialExpression durable worker UI', () => {
     expect(screen.queryByText(/art_summary|art_markers/i)).not.toBeInTheDocument();
   });
 
+  it('offers categorical metadata columns such as a drawn region as groups', async () => {
+    const callApi = vi.fn(async () => ({ meta_cols: [
+      { name: 'region', type: 'character', n_unique: 2 },
+      { name: 'nCount_RNA', type: 'numeric', n_unique: 900 },
+      { name: 'barcode_like', type: 'character', n_unique: 500 },
+    ] }));
+    renderDeg({ callApi });
+    const select = screen.getByRole('combobox', { name: 'Group by' });
+    expect(await screen.findByRole('option', { name: 'region' })).toBeInTheDocument();
+    expect(screen.queryByRole('option', { name: 'nCount_RNA' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('option', { name: 'barcode_like' })).not.toBeInTheDocument();
+    fireEvent.change(select, { target: { value: 'region' } });
+    fireEvent.click(screen.getByRole('button', { name: /Run marker analysis/i }));
+    await waitFor(() => expect(window.electronAPI.createDegFindMarkersJob)
+      .toHaveBeenCalledWith('proj_1', 'ao_abc123', expect.objectContaining({ groupBy: 'region' })));
+  });
+
   it('allows a durable DEG job to queue while compute is temporarily unavailable', async () => {
     renderDeg({ computeStatus: { status: 'unavailable' } });
 

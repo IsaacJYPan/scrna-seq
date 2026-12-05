@@ -3,14 +3,23 @@
 const { codedError } = require('./codedError');
 
 // Validates job parameters against a declarative spec of the form
-// { name: { type: 'enum'|'bool'|'int'|'intOrNull'|'number', default, min, max, values } }.
+// { name: { type: 'enum'|'column'|'bool'|'int'|'intOrNull'|'number', default, min, max, values } }.
 // Unknown keys are rejected; missing or undefined keys take the spec default.
 
 function isJsonObject(value) {
   return value !== null && typeof value === 'object' && !Array.isArray(value);
 }
 
+// A cell metadata column name: letters, digits, '_', '.', '-'; starts with a letter.
+const COLUMN_NAME = /^[A-Za-z][A-Za-z0-9_.-]{0,63}$/;
+
 function validateParamValue(name, spec, raw) {
+  if (spec.type === 'column') {
+    if (typeof raw !== 'string' || !COLUMN_NAME.test(raw)) {
+      throw codedError('INVALID_PARAMETER', `Parameter '${name}' must be ${spec.values ? `${spec.values.join(', ')} or ` : ''}a metadata column name (letters, digits, _ . -).`);
+    }
+    return raw;
+  }
   if (spec.type === 'enum') {
     if (!spec.values.includes(raw)) {
       throw codedError('INVALID_PARAMETER', `Parameter '${name}' must be one of: ${spec.values.join(', ')}.`);

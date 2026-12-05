@@ -32,7 +32,7 @@ cluster_markers_params <- function(p) {
     d
   }
   group_by <- if (!is.null(p$groupBy)) as.character(p$groupBy)[1] else "seurat_clusters"
-  if (!group_by %in% c("seurat_clusters", "ident")) group_by <- "seurat_clusters"
+  if (is.na(group_by) || !grepl("^[A-Za-z][A-Za-z0-9_.-]{0,63}$", group_by)) group_by <- "seurat_clusters"
   assay <- if (!is.null(p$assay)) as.character(p$assay)[1] else "RNA"
   if (!assay %in% c("RNA", "SCT")) assay <- "RNA"
   list(
@@ -66,6 +66,25 @@ find_cluster_markers <- function(input_obj, params) {
       cluster_markers_input_error("Group field 'seurat_clusters' not found. Run clustering first.")
     }
     Idents(obj) <- obj$seurat_clusters
+  } else if (params$group_by != "ident") {
+    # Any categorical metadata column, such as cell type or a drawn tissue region.
+    if (!params$group_by %in% colnames(obj@meta.data)) {
+      cluster_markers_input_error(sprintf("Group field '%s' not found in the saved analysis.", params$group_by))
+    }
+    values <- obj@meta.data[[params$group_by]]
+    if (is.numeric(values) && !is.factor(values)) {
+      cluster_markers_input_error(sprintf("Group field '%s' is numeric; choose a categorical column.", params$group_by))
+    }
+    values <- as.character(values)
+    if (anyNA(values) || any(!nzchar(values))) {
+      keep <- !is.na(values) & nzchar(values)
+      obj <- obj[, keep]
+      values <- values[keep]
+    }
+    if (length(unique(values)) > 64L) {
+      cluster_markers_input_error(sprintf("Group field '%s' has more than 64 groups.", params$group_by))
+    }
+    Idents(obj) <- factor(values)
   }
   if (length(levels(factor(Idents(obj)))) < 2) {
     cluster_markers_input_error("DEG needs at least two identity groups.")

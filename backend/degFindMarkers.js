@@ -8,7 +8,8 @@ const { validateParamsAgainstSpec } = require('./paramSpec');
 
 // The validator records defaults so every durable run retains its resolved inputs.
 const DEG_FIND_MARKERS_PARAM_SPEC = Object.freeze({
-  groupBy:              { type: 'enum', values: ['seurat_clusters', 'ident'], default: 'seurat_clusters' },
+  // seurat_clusters, ident (current identities) or any categorical metadata column.
+  groupBy:              { type: 'column', values: ['seurat_clusters', 'ident'], default: 'seurat_clusters' },
   assay:                { type: 'enum', values: ['RNA', 'SCT'],               default: 'RNA' },
   onlyPositive:         { type: 'bool',                                       default: true },
   minPct:               { type: 'number', min: 0,  max: 1,                    default: 0.1 },

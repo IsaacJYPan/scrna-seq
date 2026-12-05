@@ -512,7 +512,7 @@ and choose a metadata column (default `region`). `POST /add-region` with
 coordinates of the shown section) and keeps earlier labels in that column;
 spots outside every region read `Outside`. The map then colours by the column,
 so the neighbourhood heatmap compares the regions, and the column can be used
-for markers or differential expression like any other grouping. It is a live
+as a Group by choice for markers (save the analysis first: marker runs read the saved version). It is a live
 change until you save the analysis.
 
 Xenium and arbitrary spatial layouts are not yet supported, and spatial

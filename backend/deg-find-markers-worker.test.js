@@ -316,8 +316,10 @@ describe.skipIf(!CONFIGURED)('validateDegFindMarkersParams — fixed allowlist',
   });
 
   it('restricts string params to fixed enum allowlists (no arbitrary metadata column / R function / test)', async () => {
-    expect(() => validateDegFindMarkersParams({ groupBy: 'orig.ident' })).toThrowError(/must be one of/);
-    expect(() => validateDegFindMarkersParams({ groupBy: 'system("x")' })).toThrowError(/must be one of/);
+    // Any categorical metadata column can group cells; R checks it exists.
+    expect(validateDegFindMarkersParams({ groupBy: 'region' }).params.groupBy).toBe('region');
+    expect(() => validateDegFindMarkersParams({ groupBy: 'system("x")' })).toThrowError(/metadata column name/);
+    expect(() => validateDegFindMarkersParams({ groupBy: '../x' })).toThrowError(/metadata column name/);
     expect(() => validateDegFindMarkersParams({ assay: 'integrated' })).toThrowError(/must be one of/);
     // v1 only allows wilcox — no client-chosen R test function (e.g. roc/DESeq2/MAST).
     expect(() => validateDegFindMarkersParams({ testUse: 'DESeq2' })).toThrowError(/must be one of/);

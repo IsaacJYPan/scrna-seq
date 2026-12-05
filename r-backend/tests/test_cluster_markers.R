@@ -38,3 +38,19 @@ one_group <- obj
 one_group$seurat_clusters <- "A"
 error <- tryCatch(find_cluster_markers(one_group, params), cluster_markers_input_error = function(e) e)
 check(inherits(error, "cluster_markers_input_error"), "a single group is refused as an input error")
+
+# Any categorical metadata column (a drawn tissue region here) can group cells;
+# cells without a label are left out, and missing or numeric columns are refused.
+regions <- obj
+regions$region <- ifelse(seq_len(ncol(regions)) <= 30, "Edge", "Outside")
+regions$region[1:3] <- NA
+region_params <- cluster_markers_params(list(groupBy = "region", minPct = 0.1, topMarkersPerCluster = 5))
+by_region <- suppressWarnings(find_cluster_markers(regions, region_params))
+check(identical(sort(unique(as.character(by_region$markers$cluster))), c("Edge", "Outside")) &&
+        identical(cluster_markers_summary(by_region$markers, region_params, by_region$assay)$group_by, "region"),
+      "markers can be grouped by a metadata column")
+for (bad in c("not_a_column", "nCount_RNA")) {
+  error <- tryCatch(find_cluster_markers(regions, cluster_markers_params(list(groupBy = bad))), cluster_markers_input_error = function(e) e)
+  check(inherits(error, "cluster_markers_input_error"), sprintf("group column '%s' is refused", bad))
+}
+check(identical(cluster_markers_params(list(groupBy = "x; rm"))$group_by, "seurat_clusters"), "unsafe column names fall back to clusters")
