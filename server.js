@@ -541,6 +541,7 @@ app.use('/api/runtime', express.json());
 app.use('/api/runtime', requireAuth);
 app.use('/api/runtime', require('./backend/runtimeRoutes').runtimeRoutes({
   db, config, runtimeReadiness, buildRuntimeDiagnostics, toPublicRuntimeDiagnostics,
+  computeStatusForUser: runnerIntegration.computeStatusForUser,
 }));
 
 app.use('/api/db', provenanceRoutes({ db, requireAuth }));

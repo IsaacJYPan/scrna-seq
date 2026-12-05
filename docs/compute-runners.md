@@ -155,6 +155,29 @@ This is process isolation on the user's own computer, not the container
 sandbox the server uses. On Linux these processes, and the long-running R
 service itself, are also confined with Landlock (see Security model).
 
+### CellChat and pathway enrichment on a runner
+
+Cell communication (CellChat) and pathway enrichment (clusterProfiler, fgsea
+and the human and mouse gene annotations) need extra R packages that the
+runner does not require to start. Install them on the runner's computer with:
+
+```bash
+node runner/cairn-runner.cjs install-r-packages
+```
+
+The desktop app offers the same as an **Install** button while it is online,
+and `npm run local:setup -- --install-r-packages` installs them for a local
+copy. CellChat 2.1.2 and its `presto` dependency are built from GitHub at the
+same commits as the server's R image, so they need build tools: Rtools on
+Windows, the Xcode command-line tools on macOS, and a C++ compiler on Linux.
+Installing takes 10 to 30 minutes, and R picks up the new packages without a
+restart.
+
+The runner reports which of these analyses its R can run. Their pages show that
+for the person whose analyses run on the runner, with these install steps when
+packages are missing, and the job worker checks the runner's own packages, not
+the server's, before it runs pathway enrichment there.
+
 ## Adding large files from your computer
 
 Instead of uploading a large file through the browser, share a folder with

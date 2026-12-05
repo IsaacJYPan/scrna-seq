@@ -115,7 +115,7 @@ function createLocalRunner({
     if (result.tooOld) {
       return set({ phase: 'needs-r', rVersion: result.version, message: `R ${result.version} is too old. Install R ${rTools.MIN_R_VERSION} or later.`, downloadUrl: R_DOWNLOAD_URL });
     }
-    set({ rVersion: result.version, missing: result.missing });
+    set({ rVersion: result.version, missing: result.missing, extraMissing: result.extraMissing || [], unavailable: result.unavailable || [] });
     if (result.missing.length) return set({ phase: 'needs-packages', message: null });
     if (!pairedFor(state.server)) return set({ phase: 'needs-pairing', message: null });
     return start();
@@ -170,18 +170,30 @@ function createLocalRunner({
     set({ phase: 'needs-pairing', pairCode: null, message: null });
   }
 
+  // Installs the required packages and those for extra analyses (CellChat,
+  // pathway enrichment). While R is running, only the extras are installed and
+  // R picks them up without a restart.
   async function install() {
-    if (!state.missing?.length) return check();
+    const running = ['online', 'reconnecting', 'error'].includes(state.phase) && wantRunning;
+    const wanted = running ? (state.extraMissing || []) : [...(state.missing || []), ...(state.extraMissing || [])];
+    if (!wanted.length) return running ? undefined : check();
+    const resume = state.phase;
     set({ phase: 'installing', progress: 'Starting the R package installer…', message: null });
     try {
-      const result = await rTools.installMissing(rscript || 'Rscript', state.missing, {
+      const result = await rTools.installMissing(rscript || 'Rscript', wanted, {
         onProgress: (text) => { appendLog(text); set({ progress: text }); },
       });
+      set({ extraMissing: result.extraMissing || [], unavailable: result.unavailable || [] });
+      if (running) {
+        return set({ phase: resume, progress: null, message: result.unavailable?.length
+          ? `Could not install everything for: ${result.unavailable.map((a) => a.label).join(', ')}. See the log.` : null });
+      }
       if (result.stillMissing?.length) {
         return set({ phase: 'needs-packages', missing: result.stillMissing, progress: null,
           message: `Some packages could not be installed: ${result.stillMissing.join(', ')}.` });
       }
     } catch {
+      if (running) return set({ phase: resume, progress: null, message: 'The R package installer stopped. Check your internet connection and try again.' });
       return set({ phase: 'needs-packages', progress: null, message: 'The R package installer stopped. Check your internet connection and try again.' });
     }
     set({ progress: null });

@@ -74,6 +74,15 @@ function listServerFiles(localProvider, key, limit = 2000) {
   return out;
 }
 
+// What the runner's R can run, from its /health package report, in the same
+// shape the server's worker reports (rRuntime.probeR).
+const ENRICHMENT_HEALTH_KEYS = ['clusterProfiler', 'fgsea', 'AnnotationDbi', 'org_Hs_eg_db', 'org_Mm_eg_db', 'GO_db'];
+function capabilitiesFromHealth(body) {
+  const packages = body && typeof body.packages === 'object' && body.packages ? body.packages : {};
+  const has = (name) => packages[name] === true || (Array.isArray(packages[name]) && packages[name][0] === true);
+  return { pathwayEnrichment: ENRICHMENT_HEALTH_KEYS.every(has), cellChat: has('CellChat') };
+}
+
 async function runTask(store, runnerId, kind, payload, timeoutMs) {
   const taskTimeout = Number(timeoutMs) + QUEUE_SLACK_MS;
   const taskId = await store.enqueueTask(runnerId, kind, payload, { timeoutMs: taskTimeout });
@@ -454,6 +463,7 @@ function createRunnerSandbox({ store, runnerId, callR, localProvider, timeoutMs 
 }
 
 module.exports = {
+  capabilitiesFromHealth,
   createRunnerSandbox,
   createRunnerRCaller,
   createRunnerStorageProvider,

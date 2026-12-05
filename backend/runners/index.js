@@ -9,7 +9,7 @@ const { Readable } = require('stream');
 const { createRunnerStore } = require('./runnerStore');
 const { runnerApiRoutes, runnerAccountRoutes } = require('./runnerRoutes');
 const { createRunnerDispatcher } = require('./runnerDispatcher');
-const { listServerFiles, storageKeysInBody, createRunnerRCaller, runTask, runnerRangeReader } = require('./remoteCompute');
+const { capabilitiesFromHealth, listServerFiles, storageKeysInBody, createRunnerRCaller, runTask, runnerRangeReader } = require('./remoteCompute');
 const { validateClassicVisiumZip } = require('../datasetValidation');
 
 // Saved versions can be copied from the computer that wrote them to the
@@ -410,9 +410,37 @@ function createRunnerIntegration({ db, localProvider, computeMode, deriveRStateK
     };
   }
 
+  // Compute status for a person whose analyses run on their connected
+  // computer: what that computer's R can run. Null when their analyses run on
+  // this server. Cached briefly so page loads do not each reach the runner.
+  const runnerHealth = new Map();
+  async function computeStatusForUser(userId) {
+    if (!enabled) return null;
+    const runner = await store.getDefaultRunnerForUser(userId);
+    if (!runner) return computeMode === 'runner' ? { status: 'unavailable', updatedAt: null, where: 'runner', capabilities: {} } : null;
+    const runnerName = await store.getRunnerName(runner.id).catch(() => null);
+    if (!runner.online) return { status: 'unavailable', updatedAt: null, where: 'runner', runnerName, capabilities: {} };
+    const cached = runnerHealth.get(runner.id);
+    if (cached && Date.now() - cached.at < 30000) return { ...cached.value, runnerName };
+    let value;
+    try {
+      const rApiToken = await store.getRunnerApiToken(runner.id);
+      const callR = createRunnerRCaller({ store, runnerId: runner.id, rApiToken, localProvider });
+      const health = await callR({ method: 'GET', path: '/health', timeoutMs: 15000 });
+      value = health && health.status === 200
+        ? { status: 'ready', updatedAt: new Date().toISOString(), where: 'runner', capabilities: capabilitiesFromHealth(health.body) }
+        : { status: 'unknown', updatedAt: null, where: 'runner', capabilities: {} };
+    } catch {
+      value = { status: 'unknown', updatedAt: null, where: 'runner', capabilities: {} };
+    }
+    runnerHealth.set(runner.id, { at: Date.now(), value });
+    return { ...value, runnerName };
+  }
+
   return {
     store,
     enabled,
+    computeStatusForUser,
     attestRuntimeForUser,
     describeLocalTarget,
     checkObjectPlacement,

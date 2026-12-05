@@ -14,7 +14,7 @@
 //   node cairn-runner.cjs unpair
 //
 // Only Node.js built-ins are used. Requires Node 20+ and R with the packages
-// listed in r-backend (see r-backend/install-r-packages.sh).
+// listed in desktop/rSetup.cjs (install them with: node cairn-runner.cjs install-r-packages).
 
 const crypto = require('crypto');
 const fs = require('fs');
@@ -1038,6 +1038,27 @@ async function status() {
   else log(`Connected to ${config.server} as "${(await who.json()).name}".`);
 }
 
+// Installs the R packages this runner needs, plus those for CellChat and
+// pathway enrichment, into the user's R library. Safe to rerun.
+async function installRPackages(args) {
+  let rSetup;
+  try { rSetup = require(path.join(__dirname, '..', 'desktop', 'rSetup.cjs')); } catch {
+    return fail('The R package installer (desktop/rSetup.cjs) is not next to this runner.');
+  }
+  const rscript = rscriptPath();
+  let status = await rSetup.checkR(rscript);
+  const wanted = [...status.missing, ...(args.required ? [] : status.extraMissing)];
+  if (!wanted.length) log('All R packages are installed.');
+  else {
+    log(`Installing ${wanted.length} R package(s): ${wanted.join(', ')}. This can take 10 to 30 minutes.`);
+    await rSetup.installMissing(rscript, wanted, { onProgress: (line) => log(line) });
+    status = await rSetup.checkR(rscript);
+  }
+  if (status.missing.length) return fail(`Still missing: ${status.missing.join(', ')}. See R's messages above.`);
+  for (const analysis of status.unavailable) log(`Not installed: ${analysis.label}. The app shows it as unavailable on this computer.`);
+  return undefined;
+}
+
 async function main() {
   const args = parseArgs(process.argv.slice(2));
   const command = args._[0] || 'help';
@@ -1052,12 +1073,13 @@ async function main() {
     log(folders.length ? folders.join('\n') : 'No folders are shared with the app. Add one with: allow-folder <folder>');
     return undefined;
   }
+  if (command === 'install-r-packages') return installRPackages(args);
   if (command === 'unpair') {
     try { fs.unlinkSync(CONFIG_PATH); } catch { /* nothing to remove */ }
     log('Disconnected. Click Disconnect on the Compute page to revoke it on the server too.');
     return undefined;
   }
-  process.stdout.write('Usage: cairn-runner pair --server <url> [--name <label>] | start [--r-backend <dir>] | status | unpair | allow-folder <dir> | forget-folder <dir> | folders\n');
+  process.stdout.write('Usage: cairn-runner pair --server <url> [--name <label>] | start [--r-backend <dir>] | status | unpair | allow-folder <dir> | forget-folder <dir> | folders | install-r-packages [--required]\n');
   return undefined;
 }
 

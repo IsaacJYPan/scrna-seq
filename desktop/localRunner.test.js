@@ -31,7 +31,7 @@ describe('finding R on Windows', () => {
 describe('R package check', () => {
   it('reads the version and missing packages R reports', () => {
     expect(rSetup.parseCheck('noise\n@@cairn-r {"version":"4.5.1","missing":["harmony"]}\n'))
-      .toEqual({ version: '4.5.1', missing: ['harmony'] });
+      .toEqual({ version: '4.5.1', missing: ['harmony'], extraMissing: [] });
     expect(rSetup.parseCheck('no result')).toBeNull();
   });
 

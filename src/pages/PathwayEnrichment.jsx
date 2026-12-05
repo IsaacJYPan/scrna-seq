@@ -16,6 +16,7 @@ import useProjectAnalysisJob from '../hooks/useProjectAnalysisJob';
 import { useSlurmTarget } from '../hooks/useSlurmTarget';
 import RunTargetSelect from '../components/RunTargetSelect';
 import { EmptyNotice, JobLogs, Metric, StatusBadge, displayRunStatus, formatDate, runStatusTone } from '../components/analysisRunDisplay';
+import { missingAnalysisHelp } from '../runtime/analysisAvailability';
 
 const ENRICHMENT_JOB_TYPE = 'enrichment.gsea.v1';
 const JOB_WRITE_ROLES = new Set(['owner', 'admin', 'analyst']);
@@ -276,7 +277,7 @@ export default function PathwayEnrichment({
       return setError('Open this dataset in your private analysis workspace before starting pathway enrichment.');
     }
     if (!enrichmentAvailable) {
-      return setError('Pathway enrichment is unavailable in the current compute profile. Ask an operator to install the approved enrichment package profile.');
+      return setError(missingAnalysisHelp(computeStatus, 'pathwayEnrichment').detail);
     }
     if (unsavedLiveChanges) {
       return setError('Your latest steps are still saving. Try again once the bar at the top says All changes saved.');
@@ -312,6 +313,7 @@ export default function PathwayEnrichment({
   }, [
     activeProjectId,
     canWriteProject,
+    computeStatus,
     geneSetSizesAreValid,
     enrichmentAvailable,
     executionTarget,
@@ -412,10 +414,12 @@ export default function PathwayEnrichment({
 
         {isDbBackedObject && !enrichmentAvailable && (
           <div className="rounded-lg border border-amber-500/30 bg-amber-500/10 p-4 text-sm text-amber-900 dark:text-amber-200" role="alert">
-            <p className="font-bold">Pathway enrichment is not available on this analysis server.</p>
+            <p className="font-bold">{computeStatus?.capabilities?.pathwayEnrichment === false
+              ? missingAnalysisHelp(computeStatus, 'pathwayEnrichment').title
+              : 'Pathway enrichment is not available yet.'}</p>
             <p className="mt-1">{computeStatus?.capabilities?.pathwayEnrichment === false
-              ? 'The R packages it needs (clusterProfiler, fgsea and the gene annotations) are not installed. Whoever runs the server can install them.'
-              : 'The analysis server has not reported whether it can run this yet. Try again in a minute.'}{slurmTarget ? ' You can also run it on the Slurm cluster (Run on, below).' : ''}</p>
+              ? missingAnalysisHelp(computeStatus, 'pathwayEnrichment').detail
+              : `${computeStatus?.where === 'runner' ? 'Your connected computer' : 'The analysis server'} has not reported whether it can run this yet. Try again in a minute.`}{slurmTarget ? ' You can also run it on the Slurm cluster (Run on, below).' : ''}</p>
           </div>
         )}
 

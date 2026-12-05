@@ -738,6 +738,8 @@ describe('API Client (electronAPI)', () => {
     await expect(electronAPI.getComputeRuntimeStatus()).resolves.toEqual({
       status: 'ready',
       updatedAt: '2026-08-01T00:00:00.000Z',
+      where: 'server',
+      runnerName: null,
       capabilities: { pathwayEnrichment: false, cellChat: true },
     });
     expect(global.fetch).toHaveBeenCalledWith('/api/runtime/compute-status', expect.any(Object));
@@ -754,6 +756,8 @@ describe('API Client (electronAPI)', () => {
     await expect(electronAPI.getComputeRuntimeStatus()).resolves.toEqual({
       status: 'unknown',
       updatedAt: null,
+      where: 'server',
+      runnerName: null,
       capabilities: {},
     });
   });

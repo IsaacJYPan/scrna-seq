@@ -14,6 +14,7 @@ import { publicErrorMessage } from '../publicError';
 import PageHeader from '../components/PageHeader';
 import useProjectAnalysisJob from '../hooks/useProjectAnalysisJob';
 import { EmptyNotice, JobLogs, Metric, StatusBadge, displayRunStatus, formatDate, runStatusTone } from '../components/analysisRunDisplay';
+import { missingAnalysisHelp } from '../runtime/analysisAvailability';
 
 const CELLCHAT_JOB_TYPE = 'cellchat.infer.v1';
 const JOB_WRITE_ROLES = new Set(['owner', 'admin', 'analyst']);
@@ -592,8 +593,8 @@ export default function CellChat({
 
         {isDbBackedObject && cellChatMissing && !error && (
           <div className="rounded-lg border border-amber-500/30 bg-amber-500/10 p-4 text-sm text-amber-900 dark:text-amber-200" role="alert">
-            <p className="font-bold">Cell communication is not available on this analysis server.</p>
-            <p className="mt-1">The CellChat R package it needs is not installed. Whoever runs the server can install it.</p>
+            <p className="font-bold">{missingAnalysisHelp(computeStatus, 'cellChat').title}</p>
+            <p className="mt-1">{missingAnalysisHelp(computeStatus, 'cellChat').detail}</p>
           </div>
         )}
 

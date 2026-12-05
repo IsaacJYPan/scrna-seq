@@ -13,6 +13,38 @@ const CRAN_PACKAGES = ['plumber', 'jsonlite', 'digest', 'openssl', 'base64enc', 
   'svglite', 'hdf5r', 'Seurat', 'harmony'];
 const BIOC_PACKAGES = ['edgeR', 'limma'];
 const REQUIRED_PACKAGES = [...CRAN_PACKAGES, ...BIOC_PACKAGES];
+// Extra analyses: installed with the required packages, but R starts without
+// them and the app shows those analyses as unavailable. CellChat and presto
+// come from GitHub at the same commits as the server's R image (CellChat 2.1.2).
+const EXTRA_ANALYSES = Object.freeze({
+  enrichment: {
+    label: 'Pathway enrichment',
+    bioc: ['fgsea', 'clusterProfiler', 'AnnotationDbi', 'org.Hs.eg.db', 'org.Mm.eg.db', 'GO.db'],
+  },
+  cellchat: {
+    label: 'Cell-cell communication (CellChat)',
+    cran: ['remotes', 'NMF', 'ggalluvial', 'sna', 'ggpubr', 'ggnetwork', 'circlize', 'RSpectra', 'FNN', 'pbapply',
+      'future.apply', 'shape', 'RcppArmadillo', 'reticulate', 'patchwork', 'cowplot'],
+    bioc: ['ComplexHeatmap', 'BiocGenerics', 'BiocNeighbors'],
+    github: [
+      { name: 'presto', ref: 'immunogenomics/presto@a24772a135c7895a8183b007376050556c60a05b' },
+      { name: 'CellChat', ref: 'jinworks/CellChat@a0d3b2d231d46c8787177fffeac908270c253747' },
+    ],
+  },
+});
+const EXTRA_PACKAGES = [...new Set(Object.values(EXTRA_ANALYSES).flatMap((group) =>
+  [...(group.cran || []), ...(group.bioc || []), ...(group.github || []).map((g) => g.name)]))];
+const GITHUB_PACKAGES = Object.values(EXTRA_ANALYSES).flatMap((group) => group.github || []);
+const isCran = (name) => CRAN_PACKAGES.includes(name) || Object.values(EXTRA_ANALYSES).some((g) => (g.cran || []).includes(name));
+const isBioc = (name) => BIOC_PACKAGES.includes(name) || Object.values(EXTRA_ANALYSES).some((g) => (g.bioc || []).includes(name));
+
+// Which extra analyses cannot run, given the packages R cannot load.
+function unavailableAnalyses(extraMissing) {
+  return Object.entries(EXTRA_ANALYSES)
+    .filter(([, group]) => [...(group.cran || []), ...(group.bioc || []), ...(group.github || []).map((g) => g.name)]
+      .some((name) => extraMissing.includes(name)))
+    .map(([key, group]) => ({ key, label: group.label }));
+}
 const MIN_R_VERSION = '4.3.0';
 const RESULT_PREFIX = '@@cairn-r ';
 
@@ -30,15 +62,19 @@ function checkScript() {
     'missing <- required[!vapply(required, requireNamespace, logical(1), quietly = TRUE)]',
     'version <- paste(R.version$major, R.version$minor, sep = ".")',
     'listed <- if (length(missing)) paste0(\'"\', missing, \'"\', collapse = ",") else ""',
-    `cat(${rString(RESULT_PREFIX)}, '{"version":"', version, '","missing":[', listed, ']}', "\\n", sep = "")`,
+    `extra <- ${rVector(EXTRA_PACKAGES)}`,
+    'extra_missing <- extra[!vapply(extra, requireNamespace, logical(1), quietly = TRUE)]',
+    'extra_listed <- if (length(extra_missing)) paste0(\'"\', extra_missing, \'"\', collapse = ",") else ""',
+    `cat(${rString(RESULT_PREFIX)}, '{"version":"', version, '","missing":[', listed, '],"extraMissing":[', extra_listed, ']}', "\\n", sep = "")`,
   ].join('\n');
 }
 
 // Installs whatever is missing into the user's own library, creating it when
 // R's default user library does not exist yet (the usual case on Windows).
 function installScript(missing) {
-  const cran = missing.filter((name) => CRAN_PACKAGES.includes(name));
-  const bioc = missing.filter((name) => BIOC_PACKAGES.includes(name));
+  const cran = missing.filter(isCran);
+  const bioc = missing.filter(isBioc);
+  const github = GITHUB_PACKAGES.filter((g) => missing.includes(g.name));
   return [
     'lib <- Sys.getenv("R_LIBS_USER")',
     'if (nzchar(lib)) { dir.create(lib, recursive = TRUE, showWarnings = FALSE); .libPaths(c(lib, .libPaths())) }',
@@ -49,6 +85,9 @@ function installScript(missing) {
       'if (!requireNamespace("BiocManager", quietly = TRUE)) install.packages("BiocManager", lib = .libPaths()[1], type = type)',
       `BiocManager::install(${rVector(bioc)}, lib = .libPaths()[1], update = FALSE, ask = FALSE, type = type)`,
     ].join('\n') : '',
+    // Pinned commits; compiling them needs build tools (Rtools on Windows,
+    // the Xcode command-line tools on macOS).
+    ...github.map((g) => `remotes::install_github(${rString(g.ref)}, lib = .libPaths()[1], upgrade = "never", dependencies = NA)`),
   ].filter(Boolean).join('\n');
 }
 
@@ -88,7 +127,8 @@ function parseCheck(output) {
   if (!line) return null;
   try {
     const parsed = JSON.parse(line.slice(RESULT_PREFIX.length));
-    return { version: String(parsed.version), missing: Array.isArray(parsed.missing) ? parsed.missing.map(String) : [] };
+    const list = (value) => (Array.isArray(value) ? value.map(String) : []);
+    return { version: String(parsed.version), missing: list(parsed.missing), extraMissing: list(parsed.extraMissing) };
   } catch { return null; }
 }
 
@@ -96,7 +136,7 @@ async function checkR(rscript, options = {}) {
   const { output } = await runR(rscript, checkScript(), options);
   const result = parseCheck(output);
   if (!result) throw Object.assign(new Error('R started but did not report its packages.'), { code: 'R_CHECK_FAILED' });
-  return { ...result, tooOld: compareVersions(result.version, MIN_R_VERSION) < 0 };
+  return { ...result, unavailable: unavailableAnalyses(result.extraMissing), tooOld: compareVersions(result.version, MIN_R_VERSION) < 0 };
 }
 
 // Install output is long; report one short line per package as it finishes.
@@ -115,10 +155,12 @@ async function installMissing(rscript, missing, { onProgress, env } = {}) {
     onLine: (line) => { const text = progressLine(line); if (text) onProgress?.(text); },
   });
   const after = await checkR(rscript, { env });
-  return { installed: missing.filter((name) => !after.missing.includes(name)), stillMissing: after.missing };
+  const still = [...after.missing, ...after.extraMissing];
+  return { installed: missing.filter((name) => !still.includes(name)), stillMissing: after.missing, extraMissing: after.extraMissing,
+    unavailable: after.unavailable };
 }
 
 module.exports = {
-  REQUIRED_PACKAGES, CRAN_PACKAGES, BIOC_PACKAGES, MIN_R_VERSION,
+  REQUIRED_PACKAGES, CRAN_PACKAGES, BIOC_PACKAGES, EXTRA_ANALYSES, EXTRA_PACKAGES, MIN_R_VERSION, unavailableAnalyses,
   checkScript, installScript, parseCheck, progressLine, checkR, installMissing, compareVersions,
 };

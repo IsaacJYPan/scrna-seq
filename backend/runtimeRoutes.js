@@ -4,7 +4,7 @@ const express = require('express');
 
 // Authenticated runtime metadata, mounted at /api/runtime. Reports what the
 // backend detects; browser clients never choose an executable path.
-function runtimeRoutes({ db, config, runtimeReadiness, buildRuntimeDiagnostics, toPublicRuntimeDiagnostics }) {
+function runtimeRoutes({ db, config, runtimeReadiness, buildRuntimeDiagnostics, toPublicRuntimeDiagnostics, computeStatusForUser = null }) {
   const router = express.Router();
 
   router.get('/readiness', async (req, res) => {
@@ -48,6 +48,10 @@ function runtimeRoutes({ db, config, runtimeReadiness, buildRuntimeDiagnostics, 
   // worker ids, paths, topology, R URLs, or raw errors to browser clients.
   router.get('/compute-status', async (req, res) => {
     try {
+      // A person whose analyses run on their own connected computer sees that
+      // computer's status rather than the server worker's.
+      const onRunner = computeStatusForUser ? await computeStatusForUser(req.user.id).catch(() => null) : null;
+      if (onRunner) return res.json(onRunner);
       const status = await db.getStandaloneWorkerRuntimeStatus();
       res.json(status);
     } catch {

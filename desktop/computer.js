@@ -24,7 +24,10 @@ const VIEWS = {
   pairing: (s) => ({ badge: ['Connecting', 'busy'], message: 'Click Connect in the main window to approve this computer.',
     pairCode: s.pairCode, actions: [['Cancel', 'cancel-pair', 'secondary']] }),
   starting: (s) => ({ badge: ['Starting', 'busy'], progress: s.message || 'Starting R…' }),
-  online: () => ({ badge: ['Online', 'ok'], message: 'Ready. Analyses you start run on this computer.', actions: [['Pause', 'pause', 'secondary']] }),
+  online: (s) => (s.unavailable?.length
+    ? { badge: ['Online', 'ok'], message: s.message || `Ready. Not set up yet: ${s.unavailable.map((a) => a.label).join(', ')}. Installing takes 10 to 30 minutes.`,
+      actions: [['Install', 'install'], ['Pause', 'pause', 'secondary']] }
+    : { badge: ['Online', 'ok'], message: s.message || 'Ready. Analyses you start run on this computer.', actions: [['Pause', 'pause', 'secondary']] }),
   reconnecting: (s) => ({ badge: ['Reconnecting', 'warn'], message: s.message }),
   error: (s) => ({ badge: ['Restarting', 'warn'], message: s.message, actions: [['Pause', 'pause', 'secondary']] }),
   paused: () => ({ badge: ['Paused', ''], message: 'Paused. Analyses you start wait until you resume.', actions: [['Resume', 'start']] }),

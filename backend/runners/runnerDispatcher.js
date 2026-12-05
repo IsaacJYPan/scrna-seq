@@ -9,7 +9,7 @@ const crypto = require('crypto');
 const { createJobWorker, DEFAULT_HANDLERS } = require('../jobWorker');
 const fs = require('fs');
 const storage = require('../storage');
-const { createRunnerRCaller, createRunnerStorageProvider, createRunnerSandbox, ARTIFACT_PULL_MAX_BYTES } = require('./remoteCompute');
+const { capabilitiesFromHealth, createRunnerRCaller, createRunnerStorageProvider, createRunnerSandbox, ARTIFACT_PULL_MAX_BYTES } = require('./remoteCompute');
 
 // Every job type runs on runners. Agent-written R (expert.r.v1) runs there
 // only with kernel-confined writes; the runner refuses it otherwise.
@@ -52,6 +52,9 @@ function createRunnerDispatcher({
         ready: true,
         recoveryBarrierSafe: true,
         rRuntimeInstanceHash: sessionId ? crypto.createHash('sha256').update(`${runnerId}:${sessionId}`).digest('hex') : null,
+        // Handlers check these (pathway enrichment, CellChat) against the
+        // runner's own R, not the server's.
+        capabilities: capabilitiesFromHealth(health.body),
       };
     };
     return createWorker({

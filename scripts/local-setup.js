@@ -131,14 +131,22 @@ async function checkR(args, check) {
     step('R version', false, status.version, `R ${rSetup.MIN_R_VERSION} or newer is needed; install R 4.5.`);
     return rscript;
   }
-  if (status.missing.length && args['install-r-packages'] && !check) {
-    console.log(`[..]   Installing R packages: ${status.missing.join(', ')} (this can take a while)…`);
-    await rSetup.installMissing(rscript, status.missing, { onProgress: (line) => console.log(`       ${line}`) }).catch(() => {});
+  const wanted = [...status.missing, ...(status.extraMissing || [])];
+  if (wanted.length && args['install-r-packages'] && !check) {
+    console.log(`[..]   Installing R packages: ${wanted.join(', ')} (this can take a while)…`);
+    await rSetup.installMissing(rscript, wanted, { onProgress: (line) => console.log(`       ${line}`) }).catch(() => {});
     status = await rSetup.checkR(rscript);
   }
   step('R packages', status.missing.length === 0,
     status.missing.length ? `missing ${status.missing.join(', ')}` : `R ${status.version}, all required packages`,
     'Rerun with --install-r-packages (installs into your user R library from CRAN and Bioconductor).');
+  // Extra analyses are optional: the app runs without them and shows them as unavailable.
+  for (const [key, group] of Object.entries(rSetup.EXTRA_ANALYSES)) {
+    const off = (status.unavailable || []).some((a) => a.key === key);
+    if (!off) { step(group.label, true, 'installed'); continue; }
+    console.log(`[note] ${group.label}: not installed. Rerun with --install-r-packages${key === 'cellchat'
+      ? ' (CellChat is built from source: needs Rtools on Windows or the Xcode command-line tools on macOS)' : ''}.`);
+  }
   return rscript;
 }
 
