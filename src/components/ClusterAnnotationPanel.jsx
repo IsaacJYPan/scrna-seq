@@ -200,7 +200,7 @@ export default function ClusterAnnotationPanel({
                 </tr>
               </thead>
               <tbody className="block divide-y divide-border/40 bg-surface/70 sm:table-row-group">
-                {clusters.map(row => (
+                {clusters.map((row, index) => (
                   <tr key={row.value} className="grid grid-cols-[1fr_auto] gap-x-3 gap-y-1 p-3 sm:table-row sm:p-0">
                     <td className="font-mono text-text sm:p-3"><span className="font-sans text-textMuted sm:hidden">Cluster </span>{row.value}</td>
                     <td className="text-right font-mono text-textMuted sm:p-3 sm:text-left">{row.count.toLocaleString()}<span className="font-sans sm:hidden"> cells</span></td>
@@ -212,7 +212,7 @@ export default function ClusterAnnotationPanel({
                         aria-label={`Label for cluster ${row.value}`}
                         maxLength={MAX_LABEL_CHARS}
                         value={labels[row.value] || ''}
-                        placeholder="e.g. CD14+ monocytes"
+                        placeholder={index === 0 ? 'e.g. CD14+ monocytes' : undefined}
                         onChange={event => setLabels(current => ({ ...current, [row.value]: event.target.value }))}
                       />
                     </td>
