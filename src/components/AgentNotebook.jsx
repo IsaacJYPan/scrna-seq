@@ -300,9 +300,11 @@ export default function AgentNotebook({ projectId, role, theme, onOpenTab, api: 
   const cells = useMemo(() => (data?.cells || []).filter((cell) => filter === 'all' || cell.tab === filter), [data, filter]);
   const counts = data?.tabs || AGENT_NOTEBOOK_TABS.map((tab) => ({ ...tab, cellCount: 0 }));
   const total = data?.cells?.length || 0;
+  const empty = !loading && data && total === 0;
 
   return (
     <div className="space-y-4">
+      {!empty && <>
       <div className="flex flex-wrap items-center justify-between gap-2">
         <p className="flex items-center gap-1 text-sm text-textMuted">
           Oldest first
@@ -327,16 +329,17 @@ export default function AgentNotebook({ projectId, role, theme, onOpenTab, api: 
           </button>
         ))}
       </div>
+      </>}
       {error && <p role="alert" className="text-sm text-danger">{error}</p>}
       {data?.hiddenSandboxRuns > 0 && (
         <p className="text-xs text-textMuted">
           {data.hiddenSandboxRuns} agent script{data.hiddenSandboxRuns === 1 ? ' is' : 's are'} in sandboxes you can&apos;t review. Their owners and project admins see them here.
         </p>
       )}
-      {!loading && data && total === 0 && (
+      {empty && (
         <div className="rounded-lg border border-dashed border-border p-6 text-center">
           <p className="font-bold text-text">No agent work yet</p>
-          <p className="mt-2 text-sm text-textMuted">When a delegated agent runs verified code, writes its own script or adds a note, it appears here in order.</p>
+          <p className="mt-2 text-sm text-textMuted">When an AI agent runs an analysis step, writes its own R script or adds a note, it appears here in order.</p>
           {onOpenTab && (
             <button type="button" onClick={() => onOpenTab('agents')} className="btn btn-secondary mt-4 text-sm">Set up an agent in Agent access</button>
           )}
