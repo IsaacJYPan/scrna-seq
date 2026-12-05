@@ -508,20 +508,27 @@ method's declared output files; each is stored and checked against its
 declared type, and the result records the cluster sandbox policy version.
 Slurm jobs are never assigned to a compute runner.
 
-Cluster markers and pathway enrichment on Slurm copy the analysis's saved
-checkpoint (checksum checked first) to the cluster with their runner
-(`r-backend/hpc-markers.R` or `r-backend/hpc-enrichment.R`) and analysis
-library (`lib/clusterMarkers.R` or `lib/enrichmentGsea.R`), the code the R
-service runs. The result table comes back into project storage only if its
+Cluster markers, pathway enrichment and the replicate-aware condition
+comparison on Slurm copy the analysis's saved checkpoint (checksum checked
+first) to the cluster with their runner (`r-backend/hpc-markers.R`,
+`hpc-enrichment.R` or `hpc-condition.R`) and analysis library
+(`lib/clusterMarkers.R`, `lib/enrichmentGsea.R` or
+`lib/conditionComparison.R`), the code the R service runs. The condition
+comparison receives the design the server resolved from the study's samples
+and contrast, never caller text; a saved version that lacks the contrast's
+columns fails with the same "choose the saved version that contains…" message
+as a local run. The result table comes back into project storage only if its
 SHA-256 matches the one R recorded, and the summary is sanitized and stored as
-for a local run. The Markers and Pathway enrichment pages offer "Run on: Slurm
-cluster" when the target is reachable; enrichment on the cluster needs the
+for a local run. The Markers and Pathway enrichment pages, and the saved contrasts on
+Study Design, offer "Run on: Slurm cluster" when the target is reachable; the
+condition comparison needs edgeR and limma in the cluster's R, and enrichment on the cluster needs the
 cluster's R to have clusterProfiler, fgsea and the organism annotation
 packages, even when this installation's R does not. A `seurat-markers` study
 can set `executionTarget: "slurm"`.
 
 **Current limits.** Seurat pipelines, cluster markers (`deg.find_markers.v1`),
-pathway enrichment (`enrichment.gsea.v1`) and reviewed methods run on Slurm, and
+pathway enrichment (`enrichment.gsea.v1`), condition comparison
+(`condition.pseudobulk_de.v1`) and reviewed methods run on Slurm, and
 agent sandbox runs can also use it once the target is qualified (see
 *Sandboxes on Slurm*). Multi-step workflow packages still run on the server
 or a compute runner. Approved workflow runs on the cluster rely on the site's

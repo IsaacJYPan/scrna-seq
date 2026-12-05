@@ -457,10 +457,11 @@ function runIsPending(queuedAt, result) {
   return !(finished && finished.getTime() >= new Date(queuedAt).getTime() - 1000);
 }
 
-export function SavedContrasts({ contrasts, canWriteStudyDesign, busy, runContrast, results = {}, pendingRuns = {}, versionNames = {} }) {
+export function SavedContrasts({ contrasts, canWriteStudyDesign, busy, runContrast, results = {}, pendingRuns = {}, versionNames = {}, runTargetControl = null }) {
   return (
     <div className="card p-4">
       <h3 className="font-semibold mb-3">Saved contrasts</h3>
+      {contrasts.length > 0 && runTargetControl && <div className="mb-3 max-w-xs">{runTargetControl}</div>}
       {contrasts.length === 0 ? (
         <p className="text-sm text-slate-400">No contrast snapshots yet.</p>
       ) : (

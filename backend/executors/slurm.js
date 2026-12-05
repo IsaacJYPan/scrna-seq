@@ -35,7 +35,13 @@ const TABLE_ANALYSES = {
     runner: 'hpc-enrichment.R', lib: 'enrichmentGsea.R', table: 'enrichment.csv',
     errorCode: 'ENRICHMENT_RESULT_WRITE_FAILED', label: 'pathway-enrichment table',
   },
+  condition: {
+    runner: 'hpc-condition.R', lib: 'conditionComparison.R', table: 'condition.csv',
+    errorCode: 'CONDITION_COMPARISON_WRITE_FAILED', label: 'condition comparison table',
+  },
 };
+// Input problems a runner reports in result.json (ok: false) instead of a table.
+const TABLE_ANALYSIS_REPORTED_CODES = new Set(['CONDITION_METADATA_ABSENT']);
 const SAFE_TOKEN = /^[A-Za-z0-9_.,:=@%+/-]+$/;
 const SAFE_PATH = /^\/[A-Za-z0-9_./-]+$/;
 const JOB_ID = /^job_[0-9a-f]+$/;
@@ -418,6 +424,11 @@ function createSlurmExecutor({ db, env = process.env, transport: injected } = {}
     await transport.get(`${runDir}/output/result.json`, resultLocal);
     let body;
     try { body = JSON.parse(await fs.promises.readFile(resultLocal, 'utf8')); } finally { await fs.promises.rm(resultLocal, { force: true }); }
+    if (body?.ok === false) {
+      await saveDispatch(jobId, { remoteDir: runDir, slurmJobId, state: 'collected' });
+      const reported = TABLE_ANALYSIS_REPORTED_CODES.has(body.code) ? body.code : analysis.errorCode;
+      throw codedError(reported, `The ${analysis.label} could not be made from this saved analysis.`);
+    }
     await transport.get(`${runDir}/output/${analysis.table}`, tablePath);
     const expected = body?.result?.checksum_sha256;
     if (typeof expected !== 'string' || (await sha256File(tablePath)) !== expected) {

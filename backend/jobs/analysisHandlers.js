@@ -23,10 +23,12 @@ const {
 const { removeRetryOrphanOutput, discardUnrecordedProjectOutput } = require('./completionRecovery');
 const {
   sanitizeDegSummary, sanitizeDegResultInfo, sanitizeEnrichmentSummary, sanitizeEnrichmentResultInfo,
+  sanitizeConditionComparisonSummary, conditionDesignBody,
 } = require('../rWorkerBridge');
 const { R_BRIDGE_OPERATIONS } = require('../rBridge/operations');
 const DEG_OPERATION = R_BRIDGE_OPERATIONS['r.deg.find_markers.v1'];
 const ENRICHMENT_OPERATION = R_BRIDGE_OPERATIONS['r.enrichment.gsea.v1'];
+const CONDITION_OPERATION = R_BRIDGE_OPERATIONS['r.condition.pseudobulk_de.v1'];
 
 async function hydrateIsolatedAnalysisObject(ctx, objectId) {
   const stateKey = ctx.deriveRObjectStateKey(ctx.job.ownerUserId, `${objectId}-job-${ctx.job.id}`);
@@ -784,6 +786,15 @@ async function conditionComparisonHandler(ctx) {
       'Batch, blocking-factor, and covariate-adjusted condition models are not supported yet.'
     );
   }
+  const metadataAbsent = () => codedHandlerError(
+    'CONDITION_METADATA_ABSENT',
+    `Choose the saved version that contains the "${String(design.contrast.cellTypeColumn || 'cell type')}" column and the sample column; ` +
+      'this saved version does not have them. Labels added after it was saved are in the newer saved version.'
+  );
+  if (job.executionTarget === 'slurm') {
+    const { descriptor, resultStorageKey } = await conditionComparisonOnSlurm(ctx, { design, metadataAbsent });
+    return recordConditionComparisonResult(ctx, { params, descriptor, resultStorageKey });
+  }
   const stateKey = await hydrateIsolatedAnalysisObject(ctx, job.analysisObjectId);
   const resultStorageKey = allocateConditionComparisonResultStorageKey(job.projectId, job.id);
   await removeRetryOrphanOutput(ctx, resultStorageKey);
@@ -806,16 +817,62 @@ async function conditionComparisonHandler(ctx) {
     });
   } catch (error) {
     await discardUnrecordedProjectOutput(ctx, resultStorageKey, error);
-    if (error && error.rStatus === 400 && error.rCode === 'CONDITION_METADATA_ABSENT') {
-      const column = String(design.contrast.cellTypeColumn || 'cell type');
-      throw codedHandlerError(
-        'CONDITION_METADATA_ABSENT',
-        `Choose the saved version that contains the "${column}" column and the sample column; ` +
-          'this saved version does not have them. Labels added after it was saved are in the newer saved version.'
-      );
-    }
+    if (error && error.rStatus === 400 && error.rCode === 'CONDITION_METADATA_ABSENT') throw metadataAbsent();
     throw error;
   }
+  return recordConditionComparisonResult(ctx, { params, descriptor, resultStorageKey });
+}
+
+// The replicate-aware comparison on the Slurm target: the same
+// lib/conditionComparison.R runs on the saved checkpoint with the design the
+// server resolved, and its summary passes the same sanitizer as the R service's.
+async function conditionComparisonOnSlurm(ctx, { design, metadataAbsent }) {
+  const job = ctx.job;
+  if (!ctx.slurm || typeof ctx.slurm.runTableAnalysis !== 'function'
+      || typeof ctx.resolveStorageWritePath !== 'function' || typeof ctx.getHydrationCheckpoint !== 'function') {
+    throw codedHandlerError('SLURM_UNAVAILABLE', 'The Slurm execution target is not configured.');
+  }
+  const checkpoint = await ctx.getHydrationCheckpoint();
+  if (!checkpoint || checkpoint.analysisObjectId !== job.analysisObjectId || typeof checkpoint.internalStorageKey !== 'string') {
+    throw codedHandlerError('NO_CHECKPOINT_ARTIFACT', 'This analysis requires a durable checkpoint.');
+  }
+  const resultStorageKey = allocateConditionComparisonResultStorageKey(job.projectId, job.id);
+  await removeRetryOrphanOutput(ctx, resultStorageKey);
+  try {
+    const { body } = await ctx.slurm.runTableAnalysis({
+      kind: 'condition',
+      jobId: job.id,
+      checkpoint,
+      provider: ctx.storageProvider,
+      params: conditionDesignBody(design),
+      resources: (typeof ctx.getSlurmResources === 'function' && await ctx.getSlurmResources()) || { cpus: 1, memoryMiB: 8192, maxWallSeconds: 3600 },
+      tablePath: ctx.resolveStorageWritePath(resultStorageKey),
+      heartbeat: () => ctx.heartbeat(),
+      log: (entry) => ctx.log(entry),
+      isCanceled: () => (typeof ctx.isCanceled === 'function' ? ctx.isCanceled() : false),
+    });
+    const summary = sanitizeConditionComparisonSummary(body);
+    return {
+      resultStorageKey,
+      descriptor: {
+        name: CONDITION_OPERATION.artifactName,
+        description: CONDITION_OPERATION.artifactDescription,
+        result: sanitizeEnrichmentResultInfo(body),
+        metadata: {
+          operation: 'r.condition.pseudobulk_de.v1', kind: 'condition_de_summary', scientific_output: true, downloadable: false,
+          ranAt: new Date().toISOString(), objectId: job.analysisObjectId, executionTarget: 'slurm', summary,
+        },
+      },
+    };
+  } catch (err) {
+    await ctx.log({ level: 'error', message: `condition.pseudobulk_de.v1 handler: Slurm execution failed (${err.code || 'ERROR'}).` });
+    await discardUnrecordedProjectOutput(ctx, resultStorageKey, err);
+    if (err && err.code === 'CONDITION_METADATA_ABSENT') throw metadataAbsent();
+    throw err;
+  }
+}
+
+async function recordConditionComparisonResult(ctx, { params, descriptor, resultStorageKey }) {
   const result = descriptor.result || {};
   if (
     result.saved !== true ||

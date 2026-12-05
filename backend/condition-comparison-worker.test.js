@@ -187,6 +187,60 @@ describe('condition pseudobulk worker contract', () => {
     });
   });
 
+  it('runs on the Slurm target from the saved checkpoint with the resolved design', async () => {
+    const { conditionDesignBody } = require('./rWorkerBridge');
+    const design = {
+      analysisObjectId: 'ao_abc',
+      contrast: { id: 'contrast_a1b2', unitOfReplication: 'sample', paired: false, cellTypeColumn: 'cell_type', status: 'valid' },
+      samples: [1, 2, 3, 4].map((index) => ({
+        sampleId: `sample_${index}`, condition: index < 3 ? 'numerator' : 'denominator',
+        unitId: `sample_${index}`, donorCode: null,
+        cellMetadataColumn: 'orig.ident', cellMetadataValue: `s${index}`,
+      })),
+    };
+    const checkpoint = { analysisObjectId: 'ao_abc', internalStorageKey: 'projects/proj_abc/checkpoints/job_p/checkpoint.rds' };
+    const runTableAnalysis = vi.fn(async () => ({
+      body: {
+        ok: true,
+        summary: { method: 'edgeR_pseudobulk', count_assay: 'RNA', cell_type_column: 'cell_type', unit_of_replication: 'sample', model_formula: '~ condition', top_results: [] },
+        result: { saved: true, checksum_sha256: 'b'.repeat(64), size_bytes: 321, n_rows: 12 },
+      },
+    }));
+    const ctx = {
+      job: {
+        id: 'job_def', jobType: 'condition.pseudobulk_de.v1', ownerUserId: 7, executionTarget: 'slurm',
+        projectId: 'proj_abc', analysisObjectId: 'ao_abc', attempts: 1,
+        parameters: { contrastId: 'contrast_a1b2' },
+      },
+      workerId: 'worker_1', heartbeat: vi.fn(), log: vi.fn(), logger: {},
+      slurm: { runTableAnalysis },
+      resolveStorageWritePath: (key) => `/tmp/never-written/${key}`,
+      removeDurableObject: vi.fn(),
+      getOwnedAnalysisObject: vi.fn(async () => ({ id: 'ao_abc' })),
+      getConditionComparisonInputs: vi.fn(async () => design),
+      getHydrationCheckpoint: vi.fn(async () => checkpoint),
+      runRBridgeOperation: vi.fn(),
+      completeConditionComparisonResult: vi.fn(async () => ({
+        resultsArtifact: { id: 'art_results' }, summaryArtifact: { id: 'art_summary' },
+      })),
+    };
+    const result = await conditionComparisonHandler(ctx);
+    expect(ctx.runRBridgeOperation).not.toHaveBeenCalled();
+    expect(runTableAnalysis).toHaveBeenCalledWith(expect.objectContaining({
+      kind: 'condition', jobId: 'job_def', checkpoint, params: conditionDesignBody(design),
+    }));
+    const saved = ctx.completeConditionComparisonResult.mock.calls[0][0];
+    expect(saved.resultsArtifact).toMatchObject({ checksumSha256: 'b'.repeat(64), sizeBytes: 321, metadata: { nRows: 12 } });
+    expect(saved.summaryArtifact.metadata).toMatchObject({ executionTarget: 'slurm', summary: { cellTypeColumn: 'cell_type' } });
+    expect(result.result).toMatchObject({ resultsArtifactId: 'art_results' });
+
+    runTableAnalysis.mockRejectedValueOnce(Object.assign(new Error('absent'), { code: 'CONDITION_METADATA_ABSENT' }));
+    await expect(conditionComparisonHandler(ctx)).rejects.toMatchObject({
+      code: 'CONDITION_METADATA_ABSENT',
+      message: expect.stringMatching(/"cell_type" column/),
+    });
+  });
+
   it('rejects invalid parameters before any R contact', async () => {
     const ctx = {
       job: { analysisObjectId: 'ao_abc', parameters: { contrastId: 'bad' } },

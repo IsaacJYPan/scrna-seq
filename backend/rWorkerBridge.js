@@ -1151,6 +1151,7 @@ async function runRBridgeOperation(args = {}) {
 }
 
 module.exports = {
+  conditionDesignBody,
   isComputeRoutedRequest,
   createRoutedRCaller,
   seuratPipelineDescriptor,

@@ -36,6 +36,18 @@ elif grep -q 'hpc-markers.R' "$script"; then
 {"ok":true,"summary":{"group_by":"seurat_clusters","assay":"RNA","test_use":"wilcox","n_groups":1,"groups":["0"],"n_markers_total":1,"markers_per_group":[{"group":"0","n":1}],"top_markers":[{"group":"0","gene":"CD3D","avg_log2FC":2.5,"pct_1":0.9,"pct_2":0.1,"p_val_adj":1e-8,"rank":1}]},"result":{"saved":true,"checksum_sha256":"$sum","size_bytes":$size,"n_rows":1},"versions":{"seurat_version":"5.1.0","r_version":"4.4.1"}}
 JSON
   echo COMPLETED > "$FAKE_SLURM_STATE/$n"
+elif grep -q 'hpc-condition.R' "$script"; then
+  if [ "$mode" = absent ]; then
+    echo '{"ok":false,"code":"CONDITION_METADATA_ABSENT"}' > "$run_dir/output/result.json"
+  else
+    printf 'cell_type,gene,log_fc,p_value,fdr\n1,CXCL1,-1.9,0.00001,0.003\n' > "$run_dir/output/condition.csv"
+    sum=$(sha256sum "$run_dir/output/condition.csv" | cut -d' ' -f1)
+    size=$(stat -c %s "$run_dir/output/condition.csv")
+    cat > "$run_dir/output/result.json" <<JSON
+{"ok":true,"summary":{"method":"edgeR quasi-likelihood pseudobulk","cell_type_column":"seurat_clusters","top_results":[]},"result":{"saved":true,"checksum_sha256":"$sum","size_bytes":$size,"n_rows":1}}
+JSON
+  fi
+  echo COMPLETED > "$FAKE_SLURM_STATE/$n"
 elif grep -q 'hpc-enrichment.R' "$script"; then
   printf 'pathway_id,pathway_name,normalized_enrichment_score\nGO:0006955,immune response,2.1\n' > "$run_dir/output/enrichment.csv"
   sum=$(sha256sum "$run_dir/output/enrichment.csv" | cut -d' ' -f1)

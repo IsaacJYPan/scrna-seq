@@ -14,7 +14,7 @@ const { boundedSummary, parseMetadata } = require('../resourceAdmission/summarie
 const { slurmConfig } = require('../executors/slurm');
 
 const MAX_INPUTS = 48;
-const SLURM_JOB_TYPES = ['seurat.pipeline.v1', 'seurat.multisample.v1', 'deg.find_markers.v1', 'enrichment.gsea.v1'];
+const SLURM_JOB_TYPES = ['seurat.pipeline.v1', 'seurat.multisample.v1', 'deg.find_markers.v1', 'enrichment.gsea.v1', 'condition.pseudobulk_de.v1'];
 const MULTI_SAMPLE_JOB_TYPE = 'seurat.multisample.v1';
 const MAX_VALUES_PER_VARIATION = 10;
 const MAX_VARIED_PARAMETERS = 6;

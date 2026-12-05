@@ -171,6 +171,33 @@ describe.skipIf(!CONFIGURED || !FAKE_SLURM_SUPPORTED)('Slurm target through the 
     expect(meta.executionTarget).toBe('slurm');
   });
 
+  it('runs the condition comparison runner and passes on a missing-column report', async () => {
+    const { alice, proj, job: pipeline } = await seedSlurmJob();
+    await drain();
+    const { resultAnalysisObjectId } = await dbmod.getProjectJob(alice.id, proj.id, pipeline.id);
+    const jobIdFor = async () => (await dbmod.createProjectJob(alice.id, proj.id, {
+      jobType: 'enrichment.gsea.v1', analysisObjectId: resultAnalysisObjectId,
+      parameters: { targetGroup: '0', species: 'human' }, executionTarget: 'local',
+    })).id;
+    const row = (await dbmod.query("SELECT storage_uri, checksum_sha256, size_bytes FROM job_artifacts WHERE job_id = $1 AND storage_uri LIKE '%checkpoint.rds'", [pipeline.id])).rows[0];
+    const checkpoint = { internalStorageKey: row.storage_uri, checksumSha256: row.checksum_sha256, sizeBytes: Number(row.size_bytes) };
+    const executor = createSlurmExecutor({ db: dbmod });
+    const run = (jobId) => executor.runTableAnalysis({
+      kind: 'condition', jobId, checkpoint, provider, params: { unit_of_replication: 'sample', samples: [] },
+      resources: { cpus: 1, memoryMiB: 1024, maxWallSeconds: 60 }, tablePath: path.join(storageRoot, `${jobId}.csv`),
+      heartbeat: async () => {}, log: async () => {}, isCanceled: async () => false,
+    });
+    const ok = await jobIdFor();
+    const { body } = await run(ok);
+    expect(body.result.n_rows).toBe(1);
+    expect(fs.readFileSync(path.join(storageRoot, `${ok}.csv`), 'utf8')).toContain('CXCL1');
+    expect(fs.readFileSync(path.join(fake.remote, ok, 'lib', 'conditionComparison.R'), 'utf8')).toContain('run_condition_pseudobulk_de');
+    process.env.FAKE_SLURM_MODE = 'absent';
+    const absent = await jobIdFor();
+    await expect(run(absent)).rejects.toMatchObject({ code: 'CONDITION_METADATA_ABSENT' });
+    expect(fs.existsSync(path.join(storageRoot, `${absent}.csv`))).toBe(false);
+  });
+
   it('rejects a checkpoint whose bytes do not match the recorded checksum', async () => {
     process.env.FAKE_SLURM_MODE = 'badsum';
     const { job } = await seedSlurmJob();

@@ -3,6 +3,8 @@ import { FlaskConical } from 'lucide-react';
 import { publicErrorMessage } from '../publicError';
 import PageHeader from '../components/PageHeader';
 import RefreshButton from '../components/RefreshButton';
+import RunTargetSelect from '../components/RunTargetSelect';
+import { useSlurmTarget } from '../hooks/useSlurmTarget';
 import {
   ConditionsForm,
   BiologicalSamples,
@@ -327,6 +329,8 @@ export default function StudyDesign({ currentWs, datasetInfo, userId, callApi })
     });
   };
 
+  const slurmTarget = useSlurmTarget(projectId);
+  const [runTarget, setRunTarget] = useState('local');
   const runContrast = (item) =>
     void mutate(`run-${item.id}`, async () => {
       setConditionComparisonStarted(false);
@@ -334,6 +338,7 @@ export default function StudyDesign({ currentWs, datasetInfo, userId, callApi })
         jobType: 'condition.pseudobulk_de.v1',
         analysisObjectId: item.analysisObjectId,
         parameters: { contrastId: item.id },
+        ...(slurmTarget && runTarget === 'slurm' ? { executionTarget: 'slurm' } : {}),
       });
       setPendingRuns((previous) => ({ ...previous, [item.id]: new Date().toISOString() }));
       setConditionComparisonStarted(true);
@@ -495,6 +500,7 @@ export default function StudyDesign({ currentWs, datasetInfo, userId, callApi })
           canWriteStudyDesign={canWriteStudyDesign}
           busy={busy}
           runContrast={runContrast}
+          runTargetControl={<RunTargetSelect slurmTarget={slurmTarget} value={runTarget} onChange={setRunTarget} />}
           results={contrastResults}
           pendingRuns={pendingRuns}
           versionNames={Object.fromEntries(objects.map((object) => [object.id, object.displayName || object.name || '']))}

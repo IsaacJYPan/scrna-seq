@@ -56,6 +56,23 @@ describe('StudyDesign', () => {
     expect(container.textContent).not.toMatch(/job_internal_1|contrast_internal_1|ao_private_1|Project History|immutable object|queued|canonical|checkpoint/i);
   });
 
+  it('runs a comparison on the Slurm cluster when it is chosen under Run on', async () => {
+    window.electronAPI.listComputeTargets = vi.fn(async () => ({ targets: [{ name: 'slurm', available: true, partition: 'normal' }] }));
+    render(<StudyDesign currentWs={workspace} datasetInfo={{ id: 'ao_private_1', projectId: 'proj_private_1' }} />);
+    const select = await screen.findByLabelText('Run on');
+    fireEvent.change(select, { target: { value: 'slurm' } });
+    fireEvent.click(screen.getByRole('button', { name: /run edgeR pseudobulk/i }));
+    await waitFor(() => expect(window.electronAPI.createProjectJob).toHaveBeenCalledWith('proj_private_1', expect.objectContaining({
+      jobType: 'condition.pseudobulk_de.v1', executionTarget: 'slurm',
+    })));
+  });
+
+  it('offers no Run on choice without a configured cluster', async () => {
+    render(<StudyDesign currentWs={workspace} datasetInfo={{ id: 'ao_private_1', projectId: 'proj_private_1' }} />);
+    expect(await screen.findByText('Saved contrasts')).toBeInTheDocument();
+    expect(screen.queryByLabelText('Run on')).not.toBeInTheDocument();
+  });
+
   it('reports a newer failed run beside its contrast with the reason', async () => {
     window.electronAPI.listProjectJobs = vi.fn(async (_projectId, { status }) => (status === 'failed' ? [{
       id: 'job_failed', status: 'failed', parameters: { contrastId: 'contrast_internal_1' }, completedAt: '2026-01-03T00:00:00.000Z',
