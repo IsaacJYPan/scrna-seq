@@ -327,7 +327,10 @@ export default function StudyDesign({ currentWs, datasetInfo, userId, callApi })
   useEffect(() => {
     if (!recordedDesign || !recordedPlan || !canWriteStudyDesign || busy) return;
     if (autoImportedFor.current === objectId) return;
-    if (conditions.length || samples.length || recordedPlan.conflicts.length || planIsEmpty(recordedPlan)) return;
+    // Linking existing samples to this version's cells changes no one's
+    // entries, so that also happens on its own.
+    const onlyLinks = !recordedPlan.conditionsToCreate.length && !recordedPlan.samplesToCreate.length;
+    if ((!onlyLinks && (conditions.length || samples.length)) || recordedPlan.conflicts.length || planIsEmpty(recordedPlan)) return;
     autoImportedFor.current = objectId;
     applySampleDesign(recordedDesign);
   // applySampleDesign is recreated each render; the plan and counts cover what it reads.
@@ -492,8 +495,12 @@ export default function StudyDesign({ currentWs, datasetInfo, userId, callApi })
             ) : (
               <>
                 <p className="mt-2 text-textMuted">
-                  Adds {recordedPlan.conditionsToCreate.length} condition(s), {recordedPlan.samplesToCreate.length} sample(s)
-                  {' '}and links them to this analysis's cells. Entries you already made are kept.
+                  {recordedPlan.conditionsToCreate.length || recordedPlan.samplesToCreate.length
+                    ? `Adds ${[
+                      recordedPlan.conditionsToCreate.length && `${recordedPlan.conditionsToCreate.length} ${recordedPlan.conditionsToCreate.length === 1 ? 'condition' : 'conditions'}`,
+                      recordedPlan.samplesToCreate.length && `${recordedPlan.samplesToCreate.length} ${recordedPlan.samplesToCreate.length === 1 ? 'sample' : 'samples'}`,
+                    ].filter(Boolean).join(' and ')} and links them to this analysis's cells. Entries you already made are kept.`
+                    : "Links your samples to this analysis's cells."}
                 </p>
                 <button
                   type="button"

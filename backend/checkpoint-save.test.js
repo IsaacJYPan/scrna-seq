@@ -197,6 +197,48 @@ describe.skipIf(!CONFIGURED)('checkpoint.save.v1 database and worker contract', 
     });
   });
 
+  it('carries sample links and saved comparisons forward to the saved version', async () => {
+    const design = require('./experimentalDesign');
+    const owner = await db.createUser('owner@example.com', 'password123', 'Owner');
+    const project = await seedProject(owner);
+    const source = await db.createProjectAnalysisObject(owner.id, project.id, {
+      objectType: 'seurat', displayName: 'Live work',
+    });
+    const conditions = {};
+    for (const name of ['treated', 'control']) {
+      conditions[name] = await design.createCondition(owner.id, project.id, { name });
+      for (const index of [1, 2]) {
+        const sample = await design.createSample(owner.id, project.id, {
+          name: `${name}${index}`, conditionId: conditions[name].id,
+        });
+        await design.bindSample(owner.id, project.id, source.id, {
+          sampleId: sample.id, cellMetadataColumn: 'orig.ident', cellMetadataValue: `${name}${index}`,
+        });
+      }
+    }
+    const contrast = await design.createContrast(owner.id, project.id, {
+      name: 'treated-v-control', analysisObjectId: source.id,
+      numeratorConditionId: conditions.treated.id, denominatorConditionId: conditions.control.id,
+      unitOfReplication: 'sample',
+    });
+    const saveJob = await db.createProjectJob(owner.id, project.id, {
+      jobType: 'checkpoint.save.v1', analysisObjectId: source.id, parameters: {},
+    });
+    const worker = createJobWorker({
+      db, now: () => T0, deriveRObjectStateKey, logger: { info() {}, warn() {}, error() {} },
+      callR: async () => ({ status: 200, body: savedBody() }),
+    });
+    await expect(worker.runOnce()).resolves.toMatchObject({ status: 'completed' });
+    const childId = (await db.getProjectJob(owner.id, project.id, saveJob.id)).resultAnalysisObjectId;
+
+    const carried = await design.listBindings(owner.id, project.id, childId);
+    expect(carried.map((binding) => binding.cellMetadataValue).sort())
+      .toEqual(['control1', 'control2', 'treated1', 'treated2']);
+    expect(await design.listBindings(owner.id, project.id, source.id)).toHaveLength(4);
+    const [moved] = await design.listContrasts(owner.id, project.id);
+    expect(moved).toMatchObject({ id: contrast.id, analysisObjectId: childId });
+  });
+
   it('atomically publishes a private immutable child, lineage edge, and bounded artifacts', async () => {
     const owner = await db.createUser('owner@example.com', 'password123', 'Owner');
     const project = await seedProject(owner);

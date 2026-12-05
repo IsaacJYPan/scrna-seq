@@ -167,6 +167,29 @@ describe('StudyDesign', () => {
     expect(window.electronAPI.createStudyCondition).not.toHaveBeenCalled();
   });
 
+  it('links existing samples to a newly saved version without asking', async () => {
+    Object.assign(window.electronAPI, {
+      listStudyConditions: vi.fn(async () => [{ id: 'c_ctrl', name: 'ctrl' }, { id: 'c_stim', name: 'stim' }]),
+      listBiologicalSamples: vi.fn(async () => [
+        { id: 's1', name: 'd1', conditionId: 'c_ctrl' }, { id: 's2', name: 'd2', conditionId: 'c_stim' },
+      ]),
+      listAnalysisObjectSampleBindings: vi.fn(async () => []),
+      listConditionContrasts: vi.fn(async () => []),
+      createStudyCondition: vi.fn(async () => {}),
+      bindSampleToAnalysisObject: vi.fn(async () => {}),
+    });
+    const ws = {
+      ...workspace,
+      objects: [{ id: 'ao_prepared', projectId: 'proj_private_1', displayName: 'Prepared', metadata: {
+        sampleMetadataColumn: 'sample_id',
+        sampleDesign: [{ sampleName: 'd1', conditionName: 'ctrl' }, { sampleName: 'd2', conditionName: 'stim' }],
+      } }],
+    };
+    render(<StudyDesign currentWs={ws} datasetInfo={{ id: 'ao_prepared', projectId: 'proj_private_1' }} />);
+    await waitFor(() => expect(window.electronAPI.bindSampleToAnalysisObject).toHaveBeenCalledTimes(2));
+    expect(window.electronAPI.createStudyCondition).not.toHaveBeenCalled();
+  });
+
   it('replaces a hostile study-design error with researcher-safe recovery text', async () => {
     window.electronAPI.listStudyConditions.mockRejectedValueOnce(new Error(JSON.stringify({
       error: 'Rscript failed at C:\\private\\study-design.R https://worker.internal/api/job_unsafe_study',

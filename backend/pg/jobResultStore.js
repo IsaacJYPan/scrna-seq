@@ -32,6 +32,28 @@ function agentTrialDisplayName(row) {
 // Worker-side completion of analysis jobs: each records its result
 // artifacts, child analysis object and lineage edges in one transaction while
 // the worker still holds the job claim.
+// A new version made from another keeps its sample links, so conditions do
+// not have to be set up again after every save. A plain save continues the
+// same line of work, so its saved comparisons move to the new version too.
+async function carryStudyDesignForward(client, parentObjectId, childObjectId, { moveComparisons }) {
+  await client.query(
+    `INSERT INTO analysis_object_sample_bindings
+       (id, project_id, analysis_object_id, sample_id, cell_metadata_column, cell_metadata_value, created_by_user_id)
+     SELECT 'bind_' || substr(md5(random()::text || clock_timestamp()::text || b.id), 1, 24),
+            b.project_id, $1, b.sample_id, b.cell_metadata_column, b.cell_metadata_value, b.created_by_user_id
+       FROM analysis_object_sample_bindings b
+      WHERE b.analysis_object_id = $2
+     ON CONFLICT DO NOTHING`,
+    [childObjectId, parentObjectId]
+  );
+  if (moveComparisons) {
+    await client.query(
+      'UPDATE condition_contrasts SET analysis_object_id = $1 WHERE analysis_object_id = $2',
+      [childObjectId, parentObjectId]
+    );
+  }
+}
+
 function createJobResultStore({
   connect, query, codedError, parseJson, assertPlainObject,
   claimedJobContextByWorker, workerHoldsClaim, requireWorkerId, requireClaimToken, normalizeWorkerNow,
@@ -202,6 +224,9 @@ function createJobResultStore({
         storageKind: smSpec.storageKind,
         status: smSpec.status,
         metadata: smSpec.metadata
+      });
+      if (parentObjectId) await carryStudyDesignForward(client, parentObjectId, resultId, {
+        moveComparisons: resultMetadata.source === 'checkpoint.save.v1',
       });
       await client.query('COMMIT');
     } catch (err) {
