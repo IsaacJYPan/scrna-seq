@@ -4335,7 +4335,7 @@ build_pub_plot <- function(params) {
     if (length(valid_features) == 0) stop("None of the requested features found in dataset")
     # Group names sit flat and centred over their columns.
     p <- DoHeatmap(global_obj, features = valid_features, group.by = group_by,
-                   angle = 0, hjust = 0.5, size = font_size / ggplot2::.pt)
+                   angle = 0, hjust = 0.5, vjust = 1.5, size = font_size / ggplot2::.pt)
 
   } else if (plot_type == "Violin") {
     if (is.null(features) || length(features) == 0) stop("Features required for Violin")
