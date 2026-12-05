@@ -95,12 +95,13 @@ export default function TissueMap({ callApi, datasetInfo, sessionReady, rSession
   const neighbourGroups = typeof neighbourhood?.group_by === 'string' && neighbourhood.group_by !== 'seurat_clusters' ? neighbourhood.group_by : null;
   const neighbourhoodPlot = useMemo(() => {
     if (!neighbourhood || !Array.isArray(neighbourhood.clusters) || !Array.isArray(neighbourhood.z)) return null;
-    const names = neighbourhood.clusters.map(name => annotations?.[String(name).replace('Cluster ', '')] || name);
+    // Cluster annotations are keyed by cluster number, so they only apply to the cluster view.
+    const names = neighbourhood.clusters.map(name => (!neighbourGroups && annotations?.[String(name).replace('Cluster ', '')]) || name);
     const limit = Math.max(3, ...neighbourhood.z.flat().map(value => Math.abs(Number(value) || 0)));
     return {
       data: [{
         type: 'heatmap', x: names, y: names, z: neighbourhood.z,
-        colorscale: 'RdBu', zmin: -limit, zmax: limit,
+        colorscale: [[0, '#2166ac'], [0.5, theme === 'dark' ? '#2a2f3a' : '#f7f7f7'], [1, '#b2182b']], zmin: -limit, zmax: limit,
         colorbar: { title: { text: 'z', side: 'right' }, thickness: 12, outlinewidth: 0 },
         hovertemplate: '%{y} next to %{x}<br>z = %{z:.1f}<extra></extra>',
       }],
@@ -113,7 +114,7 @@ export default function TissueMap({ callApi, datasetInfo, sessionReady, rSession
         hoverlabel: getPlotHoverStyle(theme),
       },
     };
-  }, [neighbourhood, annotations, plotText, theme]);
+  }, [neighbourhood, neighbourGroups, annotations, plotText, theme]);
   const geneTraces = useMemo(() => (geneData ? [{
     type: geneData.expression.length > 10000 ? 'scattergl' : 'scatter',
     mode: 'markers',
