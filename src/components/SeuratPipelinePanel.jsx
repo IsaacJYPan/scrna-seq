@@ -716,6 +716,11 @@ export function SeuratPipelinePanel({
   };
 
   const [sampleSheet, setSampleSheet] = useState({ text: '', result: null });
+  // Donor and batch are optional; show them when asked for or already filled.
+  const [extraSampleFieldsOpen, setExtraSampleFieldsOpen] = useState(false);
+  const showExtraSampleFields = extraSampleFieldsOpen || multiSampleRows.some(row => row.donorCode || row.batch);
+  const knownConditionNames = [...new Set(multiSampleRows.map(row => row.conditionName.trim()).filter(Boolean))];
+  const conditionListId = `${approachId}-condition-names`;
   const applyPastedSampleSheet = () => {
     const result = applySampleSheet(sampleSheet.text, multiSampleRows, datasets);
     setMultiSampleRows(result.rows);
@@ -909,6 +914,19 @@ export function SeuratPipelinePanel({
                       </div>
                     </details>
                   )}
+                  {multiSampleMode && multiSampleRows.length > 0 && (
+                    <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-textMuted">
+                      <span>Give each sample a condition. Samples with the same condition are replicates.</span>
+                      <label className="inline-flex items-center gap-2">
+                        <input type="checkbox" checked={showExtraSampleFields} disabled={showExtraSampleFields && !extraSampleFieldsOpen}
+                          onChange={event => setExtraSampleFieldsOpen(event.target.checked)} />
+                        Also record donor and batch
+                      </label>
+                      <datalist id={conditionListId}>
+                        {knownConditionNames.map(name => <option key={name} value={name} />)}
+                      </datalist>
+                    </div>
+                  )}
                   {spatialMode && datasets.length > 1 && (
                     <p className="text-xs text-textMuted">
                       Select one section, or up to {MAX_SPATIAL_SECTIONS} sections to analyse them together. Each section keeps its own tissue image.
@@ -968,8 +986,9 @@ export function SeuratPipelinePanel({
                             </label>
                             <label className="text-xs text-textMuted">
                               Condition
-                              <input className="input mt-1 w-full" aria-label={`Condition for ${dataset.originalFilename || dataset.id}`} placeholder="e.g. treated" value={designRow.conditionName} onChange={event => updateMultiSampleRow(dataset.id, 'conditionName', event.target.value)} />
+                              <input className="input mt-1 w-full" aria-label={`Condition for ${dataset.originalFilename || dataset.id}`} placeholder="e.g. treated" list={conditionListId} value={designRow.conditionName} onChange={event => updateMultiSampleRow(dataset.id, 'conditionName', event.target.value)} />
                             </label>
+                            {showExtraSampleFields && <>
                             <label className="text-xs text-textMuted">
                               Donor code (optional)
                               <input className="input mt-1 w-full" aria-label={`Donor code for ${dataset.originalFilename || dataset.id}`} value={designRow.donorCode} onChange={event => updateMultiSampleRow(dataset.id, 'donorCode', event.target.value)} />
@@ -978,6 +997,7 @@ export function SeuratPipelinePanel({
                               Batch (optional)
                               <input className="input mt-1 w-full" aria-label={`Batch for ${dataset.originalFilename || dataset.id}`} value={designRow.batch} onChange={event => updateMultiSampleRow(dataset.id, 'batch', event.target.value)} />
                             </label>
+                            </>}
                           </div>
                         )}
                       </div>

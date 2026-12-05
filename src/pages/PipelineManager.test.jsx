@@ -794,6 +794,8 @@ describe('PipelineManager', () => {
 
     expect(screen.getByText(/minimum replication gate/i)).toBeInTheDocument();
     const launch = screen.getByRole('button', { name: /Prepare multi-condition analysis/i });
+    expect(screen.queryByLabelText('Donor code for control_1.h5')).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Also record donor and batch' }));
     fireEvent.change(screen.getByLabelText('Donor code for control_1.h5'), { target: { value: 'donor/1' } });
     expect(launch).toBeDisabled();
     expect(screen.getByText(/Labels must be 1-80 characters/i)).toBeInTheDocument();
@@ -849,7 +851,7 @@ describe('PipelineManager', () => {
     await waitFor(() => expect(window.electronAPI.uploadDataset).toHaveBeenCalledTimes(3));
     // The second copy is listed but not selected, so the design still has two samples.
     await waitFor(() => expect(screen.getAllByText('a.h5')).toHaveLength(2));
-    expect(screen.getAllByRole('textbox', { name: /^Condition for a\.h5$/ })).toHaveLength(1);
+    expect(screen.getAllByRole('combobox', { name: /^Condition for a\.h5$/ })).toHaveLength(1);
     expect(screen.getByText(/2 selected samples/)).toBeInTheDocument();
 
     // Selecting it by hand is caught before the run can start.
