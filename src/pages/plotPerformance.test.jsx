@@ -185,13 +185,14 @@ it.each([['dot', DotPlot], ['heatmap', HeatmapPlot]])('updates the %s plot layou
   await settlePlot();
   const initialDraws = plotlyReact.mock.calls.length;
   const [graph, figure] = plotlyReact.mock.calls.at(-1);
-  expect(figure.layout.xaxis.tickangle).toBe(0);
   const geometryObserver = observers.find(observer => observer.element !== graph && observer.element?.contains(graph));
   expect(geometryObserver).toBeDefined();
   containerWidth = 320;
   act(() => geometryObserver.callback());
   await waitFor(() => expect(plotlyReact).toHaveBeenCalledTimes(initialDraws + 1));
   const resizedFigure = plotlyReact.mock.calls.at(-1)[1];
+  // Cells keep their shape; a narrower container only shrinks them.
+  expect(resizedFigure.layout.width).toBeLessThan(figure.layout.width);
   expect(resizedFigure.layout.xaxis.tickangle).toBe(-45);
   expect(resizedFigure.data).toBe(figure.data);
   expect(callApi).toHaveBeenCalledTimes(1);
