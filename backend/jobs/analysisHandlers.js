@@ -21,6 +21,8 @@ const {
   SAFE_HANDLER_DOMAIN_MESSAGES,
 } = require('./jobErrors');
 const { removeRetryOrphanOutput, discardUnrecordedProjectOutput } = require('./completionRecovery');
+const { sanitizeDegSummary, sanitizeDegResultInfo } = require('../rWorkerBridge');
+const DEG_OPERATION = require('../rBridge/operations').R_BRIDGE_OPERATIONS['r.deg.find_markers.v1'];
 
 async function hydrateIsolatedAnalysisObject(ctx, objectId) {
   const stateKey = ctx.deriveRObjectStateKey(ctx.job.ownerUserId, `${objectId}-job-${ctx.job.id}`);
@@ -88,7 +90,7 @@ async function degFindMarkersHandler(ctx) {
   //    a 404-style message avoids another user's object existence disclosure.
   if (
     typeof ctx.getOwnedAnalysisObject !== 'function' ||
-    typeof ctx.deriveRObjectStateKey !== 'function'
+    (job.executionTarget !== 'slurm' && typeof ctx.deriveRObjectStateKey !== 'function')
   ) {
     throw codedHandlerError('R_BRIDGE_MISCONFIGURED', 'R bridge is not configured.');
   }
@@ -99,6 +101,8 @@ async function degFindMarkersHandler(ctx) {
 
   // 3. Validate and resolve parameters before checkpoint hydration or scientific R contact.
   const { params, defaultsApplied } = validateDegFindMarkersParams(job.parameters);
+
+  if (job.executionTarget === 'slurm') return degFindMarkersOnSlurm(ctx, { objectId, params, defaultsApplied });
 
   // 4. Derive a job-scoped R state key server-side and hydrate the exact trusted checkpoint.
   const stateKey = await hydrateIsolatedAnalysisObject(ctx, objectId);
@@ -137,6 +141,57 @@ async function degFindMarkersHandler(ctx) {
     throw err;
   }
 
+  return recordDegFindMarkersResult(ctx, { objectId, params, defaultsApplied, descriptor, resultStorageKey });
+}
+
+// Cluster execution: lib/clusterMarkers.R runs on Slurm against the verified
+// saved checkpoint, and the marker table is copied back into project storage.
+// The summary is sanitized and recorded exactly as for the R service.
+async function degFindMarkersOnSlurm(ctx, { objectId, params, defaultsApplied }) {
+  const job = ctx.job;
+  if (!ctx.slurm || typeof ctx.slurm.runMarkers !== 'function'
+      || typeof ctx.resolveStorageWritePath !== 'function' || typeof ctx.getHydrationCheckpoint !== 'function') {
+    throw codedHandlerError('SLURM_UNAVAILABLE', 'The Slurm execution target is not configured.');
+  }
+  const checkpoint = await ctx.getHydrationCheckpoint();
+  if (!checkpoint || checkpoint.analysisObjectId !== objectId || typeof checkpoint.internalStorageKey !== 'string') {
+    throw codedHandlerError('NO_CHECKPOINT_ARTIFACT', 'This analysis requires a durable checkpoint.');
+  }
+  const resultStorageKey = allocateDegResultStorageKey(job.projectId, job.id);
+  await removeRetryOrphanOutput(ctx, resultStorageKey);
+  let descriptor;
+  try {
+    const { body } = await ctx.slurm.runMarkers({
+      jobId: job.id,
+      checkpoint,
+      provider: ctx.storageProvider,
+      params,
+      resources: (typeof ctx.getSlurmResources === 'function' && await ctx.getSlurmResources()) || { cpus: 1, memoryMiB: 8192, maxWallSeconds: 1800 },
+      markersPath: ctx.resolveStorageWritePath(resultStorageKey),
+      heartbeat: () => ctx.heartbeat(),
+      log: (entry) => ctx.log(entry),
+      isCanceled: () => (typeof ctx.isCanceled === 'function' ? ctx.isCanceled() : false),
+    });
+    const summary = sanitizeDegSummary(body);
+    descriptor = {
+      artifactType: DEG_OPERATION.artifactType,
+      name: DEG_OPERATION.artifactName,
+      description: DEG_OPERATION.artifactDescription,
+      result: sanitizeDegResultInfo(body),
+      metadata: {
+        operation: 'r.deg.find_markers.v1', kind: 'deg_summary', scientific_output: true, downloadable: false,
+        ranAt: new Date().toISOString(), objectId, executionTarget: 'slurm', summary,
+      },
+    };
+  } catch (err) {
+    await ctx.log({ level: 'error', message: `deg.find_markers.v1 handler: Slurm execution failed (${err.code || 'ERROR'}).` });
+    await discardUnrecordedProjectOutput(ctx, resultStorageKey, err);
+    throw err;
+  }
+  return recordDegFindMarkersResult(ctx, { objectId, params, defaultsApplied, descriptor, resultStorageKey });
+}
+
+async function recordDegFindMarkersResult(ctx, { objectId, params, defaultsApplied, descriptor, resultStorageKey }) {
   // 7. The full marker table MUST have been written (with integrity) for success. If not,
   //    fail BEFORE creating any DB artifact — so a missing/failed write leaves nothing behind.
   const result = descriptor.result || {};

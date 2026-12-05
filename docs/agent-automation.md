@@ -508,7 +508,16 @@ method's declared output files; each is stored and checked against its
 declared type, and the result records the cluster sandbox policy version.
 Slurm jobs are never assigned to a compute runner.
 
-**Current limits.** Seurat pipelines and reviewed methods run on Slurm, and
+Cluster markers on Slurm copy the analysis's saved checkpoint (checksum
+checked first) to the cluster with `r-backend/hpc-markers.R` and
+`r-backend/lib/clusterMarkers.R`, the code the R service runs. The marker
+table comes back into project storage only if its SHA-256 matches the one R
+recorded, and the summary is sanitized and stored as for a local run. The
+Markers page offers "Run on: Slurm cluster" when the target is reachable, and
+a `seurat-markers` study can set `executionTarget: "slurm"`.
+
+**Current limits.** Seurat pipelines, cluster markers (`deg.find_markers.v1`)
+and reviewed methods run on Slurm, and
 agent sandbox runs can also use it once the target is qualified (see
 *Sandboxes on Slurm*). Multi-step workflow packages still run on the server
 or a compute runner. Approved workflow runs on the cluster rely on the site's
@@ -1182,7 +1191,8 @@ cannot obtain human credentials. Before issuing agent credentials:
 
 ## Not yet implemented
 
-Slurm for approved job types other than the Seurat pipelines, per-run OS
+Slurm for approved job types other than the Seurat pipelines and cluster
+markers, per-run OS
 isolation for approved workflow runs in the shared R service, composition
 beyond one follow-on step, and standing acceptance rules.
 Agent-specific limits do not change what people can do with their own

@@ -88,7 +88,7 @@ export function apiUrl(path) {
   return `${API_BASE_URL}${normalizedPath}`;
 }
 
-export function buildDegFindMarkersJobPayload(objectId, params = {}) {
+export function buildDegFindMarkersJobPayload(objectId, params = {}, { executionTarget } = {}) {
   const safeParams = {};
   const rawParams = params && typeof params === 'object' && !Array.isArray(params) ? params : {};
   for (const [key, value] of Object.entries(rawParams)) {
@@ -98,6 +98,7 @@ export function buildDegFindMarkersJobPayload(objectId, params = {}) {
     jobType: DEG_FIND_MARKERS_JOB_TYPE,
     analysisObjectId: objectId,
     parameters: safeParams,
+    ...(executionTarget === 'slurm' ? { executionTarget } : {}),
   };
 }
 
@@ -838,10 +839,10 @@ export const electronAPI = {
     noteJob(projectId, await req(`/api/projects/${projectId}/jobs/${jobId}/retry`, { method: 'POST', body: '{}' })),
   cancelProjectJob: async (projectId, jobId) =>
     req(`/api/projects/${projectId}/jobs/${jobId}/cancel`, { method: 'POST' }),
-  createDegFindMarkersJob: async (projectId, objectId, params = {}) =>
+  createDegFindMarkersJob: async (projectId, objectId, params = {}, options = {}) =>
     postProjectJob(projectId, {
       method: 'POST',
-      body: JSON.stringify(buildDegFindMarkersJobPayload(objectId, params)),
+      body: JSON.stringify(buildDegFindMarkersJobPayload(objectId, params, options)),
     }),
   createEnrichmentGseaJob: async (projectId, objectId, params = {}) =>
     postProjectJob(projectId, {

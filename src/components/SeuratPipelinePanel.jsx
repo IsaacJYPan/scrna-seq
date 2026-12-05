@@ -10,6 +10,7 @@ import { mapBackendAnalysisObject } from '../backendWorkspaceModel';
 import { publicErrorMessage } from '../publicError';
 import RefreshButton from './RefreshButton';
 import { displayRunStatus, formatDate, parseErrorMessage, researcherRunNote } from './analysisRunDisplay';
+import { useSlurmTarget } from '../hooks/useSlurmTarget';
 import {
   datasetReadyForWorkflow, datasetResearchStatus, summaryDisplayEntries, CLASSIC_VISIUM_REQUIRED_FILES,
   MAX_MULTI_SAMPLE_INPUTS, isValidMultiSampleLabel, datasetValidationMessages, defaultSampleName,
@@ -161,19 +162,8 @@ export function SeuratPipelinePanel({
   // Compute target for Seurat runs: the installation worker, or the Slurm
   // cluster when this installation has one configured and reachable.
   const [runTarget, setRunTarget] = useState('local');
-  const [slurmTarget, setSlurmTarget] = useState(null);
-  React.useEffect(() => {
-    let active = true;
-    setSlurmTarget(null);
-    setRunTarget('local');
-    const api = window.electronAPI || {};
-    if (!activeProjectId || typeof api.listComputeTargets !== 'function') return undefined;
-    api.listComputeTargets(activeProjectId).then((result) => {
-      const slurm = (result?.targets || []).find((target) => target.name === 'slurm');
-      if (active && slurm?.available) setSlurmTarget(slurm);
-    }).catch(() => {});
-    return () => { active = false; };
-  }, [activeProjectId]);
+  const slurmTarget = useSlurmTarget(activeProjectId);
+  React.useEffect(() => { setRunTarget('local'); }, [activeProjectId]);
   const [loadStatus, setLoadStatus] = useState({ launching: false, refreshing: false, error: null });
   const [params, setParams] = useState(() => ({ ...DEFAULT_SEURAT_PIPELINE_PARAMS }));
 

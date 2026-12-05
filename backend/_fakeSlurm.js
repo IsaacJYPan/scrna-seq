@@ -27,6 +27,15 @@ if [ "$mode" = exec ]; then
   fi
 elif [ "$mode" = fail ]; then echo "Error in Read10X_h5: boom" > "$run_dir/slurm.out"; echo FAILED > "$FAKE_SLURM_STATE/$n"
 elif [ "$mode" = hold ]; then echo RUNNING > "$FAKE_SLURM_STATE/$n"
+elif grep -q 'hpc-markers.R' "$script"; then
+  printf 'p_val,avg_log2FC,pct.1,pct.2,p_val_adj,cluster,gene\n1e-10,2.5,0.9,0.1,1e-8,0,CD3D\n' > "$run_dir/output/markers.csv"
+  sum=$(sha256sum "$run_dir/output/markers.csv" | cut -d' ' -f1)
+  [ "$mode" = badsum ] && sum=0000000000000000000000000000000000000000000000000000000000000000
+  size=$(stat -c %s "$run_dir/output/markers.csv")
+  cat > "$run_dir/output/result.json" <<JSON
+{"ok":true,"summary":{"group_by":"seurat_clusters","assay":"RNA","test_use":"wilcox","n_groups":1,"groups":["0"],"n_markers_total":1,"markers_per_group":[{"group":"0","n":1}],"top_markers":[{"group":"0","gene":"CD3D","avg_log2FC":2.5,"pct_1":0.9,"pct_2":0.1,"p_val_adj":1e-8,"rank":1}]},"result":{"saved":true,"checksum_sha256":"$sum","size_bytes":$size,"n_rows":1},"versions":{"seurat_version":"5.1.0","r_version":"4.4.1"}}
+JSON
+  echo COMPLETED > "$FAKE_SLURM_STATE/$n"
 else
   printf 'checkpoint-bytes-%s' "$n" > "$run_dir/output/checkpoint.rds"
   sum=$(sha256sum "$run_dir/output/checkpoint.rds" | cut -d' ' -f1)

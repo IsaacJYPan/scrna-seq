@@ -24,6 +24,10 @@ const RUNNER_FILES = [
   { local: 'r-backend/hpc-runner.R', remote: 'hpc-runner.R' },
   { local: 'r-backend/lib/seuratPipelineCore.R', remote: 'lib/seuratPipelineCore.R' },
 ];
+const MARKER_RUNNER_FILES = [
+  { local: 'r-backend/hpc-markers.R', remote: 'hpc-markers.R' },
+  { local: 'r-backend/lib/clusterMarkers.R', remote: 'lib/clusterMarkers.R' },
+];
 const SAFE_TOKEN = /^[A-Za-z0-9_.,:=@%+/-]+$/;
 const SAFE_PATH = /^\/[A-Za-z0-9_./-]+$/;
 const JOB_ID = /^job_[0-9a-f]+$/;
@@ -134,7 +138,7 @@ function wallTime(seconds) {
   return d ? `${d}-${hh}:${mm}:${ss}` : `${hh}:${mm}:${ss}`;
 }
 
-function jobScript(config, { jobId, runDir, resources }) {
+function jobScript(config, { jobId, runDir, resources, runner = 'hpc-runner.R' }) {
   const lines = [
     '#!/bin/bash',
     `#SBATCH --job-name=tro-${jobId}`,
@@ -149,7 +153,7 @@ function jobScript(config, { jobId, runDir, resources }) {
   lines.push('set -euo pipefail');
   if (config.modules.length) lines.push(`module load ${config.modules.join(' ')}`);
   lines.push(`cd ${runDir}`);
-  lines.push(`exec ${config.rscript.join(' ')} ${runDir}/hpc-runner.R ${runDir}`);
+  lines.push(`exec ${config.rscript.join(' ')} ${runDir}/${runner} ${runDir}`);
   return `${lines.join('\n')}\n`;
 }
 
@@ -381,6 +385,37 @@ function createSlurmExecutor({ db, env = process.env, transport: injected } = {}
     return { body, slurmJobId };
   }
 
+  // Cluster marker genes (deg.find_markers.v1) on the cluster: the saved
+  // checkpoint is verified and copied up, lib/clusterMarkers.R runs there, and
+  // the marker table comes back to `markersPath` after its checksum matches.
+  async function runMarkers({ jobId, checkpoint, provider, params, resources, markersPath, heartbeat, log, isCanceled }) {
+    const runDir = runDirFor(jobId);
+    const opened = await provider.openVerifiedRead(checkpoint.internalStorageKey,
+      { sizeBytes: checkpoint.sizeBytes, checksumSha256: checkpoint.checksumSha256 });
+    await opened.handle.close();
+    const slurmJobId = await submitAndWait({ jobId, runDir, heartbeat, log, isCanceled, stage: async (write) => {
+      await transport.exec(['mkdir', '-p', `${runDir}/input`, `${runDir}/output`, `${runDir}/lib`]);
+      for (const file of MARKER_RUNNER_FILES) await transport.put(path.join(ROOT, file.local), `${runDir}/${file.remote}`);
+      await transport.put(provider.resolveKey(checkpoint.internalStorageKey), `${runDir}/input/checkpoint.rds`);
+      await write('params.json', JSON.stringify(params));
+      await write('job.sh', jobScript(config, { jobId, runDir, resources, runner: 'hpc-markers.R' }));
+    } });
+
+    const resultLocal = `${markersPath}.result.json`;
+    await fs.promises.mkdir(path.dirname(markersPath), { recursive: true });
+    await transport.get(`${runDir}/output/result.json`, resultLocal);
+    let body;
+    try { body = JSON.parse(await fs.promises.readFile(resultLocal, 'utf8')); } finally { await fs.promises.rm(resultLocal, { force: true }); }
+    await transport.get(`${runDir}/output/markers.csv`, markersPath);
+    const expected = body?.result?.checksum_sha256;
+    if (typeof expected !== 'string' || (await sha256File(markersPath)) !== expected) {
+      await fs.promises.rm(markersPath, { force: true });
+      throw codedError('DEG_RESULT_WRITE_FAILED', 'The cluster marker table did not match its recorded checksum.');
+    }
+    await saveDispatch(jobId, { remoteDir: runDir, slurmJobId, state: 'collected' });
+    return { body, slurmJobId };
+  }
+
   // Agent sandbox run (docs/spec.md phase 4) on the cluster. The R process runs
   // inside the operator's container command (SLURM_SANDBOX_EXEC) with the same
   // runner and helpers as the local Expert R container. Outputs come back as a
@@ -540,7 +575,7 @@ function createSlurmExecutor({ db, env = process.env, transport: injected } = {}
     return JSON.parse(await transport.exec([...config.rscript,'--vanilla','-e',code]));
   }
   return {
-    config, status, runSeurat, runExpertR, attestRuntime, cancel, transport, jobState, submitAndWait, runDirFor,
+    config, status, runSeurat, runMarkers, runExpertR, attestRuntime, cancel, transport, jobState, submitAndWait, runDirFor,
     jobScript: (args) => jobScript(config, args),
   };
 }

@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useMemo } from 'react';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   AlertTriangle,
   Ban,
@@ -12,6 +12,7 @@ import {
 import { useTabParams } from '../hooks/useTabParams';
 import { publicErrorMessage } from '../publicError';
 import { availableAssays, categoricalColumns, useObjectInfo } from '../hooks/useObjectInfo';
+import { useSlurmTarget } from '../hooks/useSlurmTarget';
 import PageHeader from '../components/PageHeader';
 import useProjectAnalysisJob from '../hooks/useProjectAnalysisJob';
 import ClusterAnnotationPanel from '../components/ClusterAnnotationPanel';
@@ -180,6 +181,9 @@ export default function DifferentialExpression({
   );
 
   const safeParams = useMemo(() => buildDegParams(params), [params]);
+  const slurmTarget = useSlurmTarget(activeProjectId);
+  const [runTarget, setRunTarget] = useState('local');
+  const executionTarget = slurmTarget && runTarget === 'slurm' ? 'slurm' : 'local';
   // Categorical metadata columns (cell types, samples, drawn tissue regions)
   // to group by, and the assays the open analysis actually has (a Visium
   // result has Spatial, not RNA).
@@ -229,16 +233,17 @@ export default function DifferentialExpression({
 
     await submitJob(async () => {
       const created = api.createDegFindMarkersJob
-        ? await api.createDegFindMarkersJob(activeProjectId, selectedObjectId, safeParams)
+        ? await api.createDegFindMarkersJob(activeProjectId, selectedObjectId, safeParams, { executionTarget })
         : await api.createProjectJob(activeProjectId, {
           jobType: DEG_JOB_TYPE,
           analysisObjectId: selectedObjectId,
           parameters: safeParams,
+          ...(executionTarget === 'slurm' ? { executionTarget } : {}),
         });
       return created;
     });
     return undefined;
-  }, [activeProjectId, canWriteProject, isDbBackedObject, ownsPrivateLiveObject, safeParams, selectedObjectId, setError, submitJob, unsavedLiveChanges, userEmail]);
+  }, [activeProjectId, canWriteProject, executionTarget, isDbBackedObject, ownsPrivateLiveObject, safeParams, selectedObjectId, setError, submitJob, unsavedLiveChanges, userEmail]);
 
   const cancelDegJob = useCallback(async () => {
     if (canCancelJob) await cancelActiveJob();
@@ -466,6 +471,19 @@ export default function DifferentialExpression({
                 </label>
               </div>
             </details>
+            {slurmTarget && (
+              <label className="block">
+                <span className="mb-1.5 block text-xs font-medium text-textMuted">Run on</span>
+                <select
+                  value={runTarget}
+                  onChange={event => setRunTarget(event.target.value)}
+                  className="w-full rounded border border-border bg-surface p-2.5 text-sm text-text focus:border-primary focus:outline-none"
+                >
+                  <option value="local">This installation</option>
+                  <option value="slurm">Slurm cluster{slurmTarget.partition ? ` (${slurmTarget.partition})` : ''}</option>
+                </select>
+              </label>
+            )}
           </div>
         </section>
 

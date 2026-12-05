@@ -120,6 +120,31 @@ describe.skipIf(!CONFIGURED || !FAKE_SLURM_SUPPORTED)('Slurm target through the 
     expect((await dbmod.query('SELECT status FROM jobs WHERE id = $1', [job.id])).rows[0].status).toBe('completed');
   });
 
+  it('runs cluster markers on Slurm from the saved checkpoint and records the table', async () => {
+    const { proj, job: pipeline } = await seedSlurmJob();
+    await drain();
+    const ownerId = (await dbmod.query('SELECT owner_user_id FROM jobs')).rows[0].owner_user_id;
+    const result = await dbmod.getProjectJob(ownerId, proj.id, pipeline.id);
+    expect(result.status).toBe('completed');
+    const deg = await dbmod.createProjectJob(ownerId, proj.id, {
+      jobType: 'deg.find_markers.v1', analysisObjectId: result.resultAnalysisObjectId,
+      parameters: { groupBy: 'seurat_clusters' }, executionTarget: 'slurm',
+    });
+    await drain();
+    const done = await dbmod.getProjectJob(ownerId, proj.id, deg.id);
+    expect(done.status, JSON.stringify(done.error)).toBe('completed');
+    const runDir = path.join(fake.remote, deg.id);
+    expect(fs.readFileSync(path.join(runDir, 'job.sh'), 'utf8')).toMatch(/exec Rscript .*hpc-markers\.R /);
+    expect(fs.readFileSync(path.join(runDir, 'lib', 'clusterMarkers.R'), 'utf8')).toContain('find_cluster_markers');
+    expect(fs.existsSync(path.join(runDir, 'input', 'checkpoint.rds'))).toBe(true);
+    const table = (await dbmod.query("SELECT * FROM job_artifacts WHERE job_id = $1 AND artifact_type = 'deg_markers'", [deg.id])).rows[0];
+    const local = provider.resolveKey(table.storage_uri);
+    expect(fs.readFileSync(local, 'utf8')).toContain('CD3D');
+    expect(crypto.createHash('sha256').update(fs.readFileSync(local)).digest('hex')).toBe(table.checksum_sha256);
+    const summary = (await dbmod.query("SELECT metadata_json FROM job_artifacts WHERE job_id = $1 AND artifact_type = 'deg_summary'", [deg.id])).rows[0];
+    expect(JSON.parse(summary.metadata_json).summary.topMarkers[0].gene).toBe('CD3D');
+  });
+
   it('rejects a checkpoint whose bytes do not match the recorded checksum', async () => {
     process.env.FAKE_SLURM_MODE = 'badsum';
     const { job } = await seedSlurmJob();

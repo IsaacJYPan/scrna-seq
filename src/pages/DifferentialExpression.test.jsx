@@ -128,8 +128,10 @@ describe('DifferentialExpression durable worker UI', () => {
         logfcThreshold: 0.25,
         testUse: 'wilcox',
         topMarkersPerCluster: 10,
-      })
+      }),
+      { executionTarget: 'local' }
     );
+    expect(screen.queryByRole('combobox', { name: 'Run on' })).not.toBeInTheDocument();
     expect(window.electronAPI.apiRequest).not.toHaveBeenCalled();
     expect(window.electronAPI.getProjectJob).toHaveBeenCalledWith('proj_1', 'job_abc123');
     expect(window.electronAPI.getProjectJobLogs).toHaveBeenCalledWith('proj_1', 'job_abc123');
@@ -156,7 +158,7 @@ describe('DifferentialExpression durable worker UI', () => {
     fireEvent.change(select, { target: { value: 'region' } });
     fireEvent.click(screen.getByRole('button', { name: /Run marker analysis/i }));
     await waitFor(() => expect(window.electronAPI.createDegFindMarkersJob)
-      .toHaveBeenCalledWith('proj_1', 'ao_abc123', expect.objectContaining({ groupBy: 'region' })));
+      .toHaveBeenCalledWith('proj_1', 'ao_abc123', expect.objectContaining({ groupBy: 'region' }), { executionTarget: 'local' }));
   });
 
   it('retries a busy object read and offers the spatial assay a Visium result has', async () => {
@@ -176,7 +178,19 @@ describe('DifferentialExpression durable worker UI', () => {
     expect(screen.queryByRole('option', { name: 'RNA' })).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: /Run marker analysis/i }));
     await waitFor(() => expect(window.electronAPI.createDegFindMarkersJob)
-      .toHaveBeenCalledWith('proj_1', 'ao_abc123', expect.objectContaining({ assay: 'Spatial' })));
+      .toHaveBeenCalledWith('proj_1', 'ao_abc123', expect.objectContaining({ assay: 'Spatial' }), { executionTarget: 'local' }));
+  });
+
+  it('offers the Slurm cluster when the project has one and sends the run there', async () => {
+    window.electronAPI.listComputeTargets = vi.fn(async () => ({ targets: [
+      { name: 'local', available: true }, { name: 'slurm', available: true, partition: 'normal' },
+    ] }));
+    renderDeg();
+    const runOn = await screen.findByRole('combobox', { name: 'Run on' });
+    fireEvent.change(runOn, { target: { value: 'slurm' } });
+    fireEvent.click(screen.getByRole('button', { name: /Run marker analysis/i }));
+    await waitFor(() => expect(window.electronAPI.createDegFindMarkersJob)
+      .toHaveBeenCalledWith('proj_1', 'ao_abc123', expect.any(Object), { executionTarget: 'slurm' }));
   });
 
   it('allows a durable DEG job to queue while compute is temporarily unavailable', async () => {
