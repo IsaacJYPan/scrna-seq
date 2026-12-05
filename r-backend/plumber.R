@@ -50,7 +50,7 @@ local({
   runtime_env$workflow_runtime_root <- runtime_dir
   for (module in c("sessionState.R", "storage.R", "publicParameters.R",
                    "enrichmentGsea.R", "cellChatInference.R", "conditionComparison.R", "conditionStudy.R",
-                   "seuratPipelineCore.R", "workflowTrust.R", "standardFigures.R", "clusterMarkers.R")) {
+                   "seuratPipelineCore.R", "workflowTrust.R", "standardFigures.R", "clusterMarkers.R", "clusterSweep.R")) {
     sys.source(file.path(runtime_dir, "lib", module), envir = runtime_env)
   }
 })
@@ -3737,6 +3737,41 @@ function(res, reduction = "umap", group_by = "", image = "") {
 }
 
 #* Find neighbors and cluster cells
+#* Cluster at several resolutions side by side. Read-only: the live object and
+#* its saved clustering are not changed.
+#* @get /cluster-sweep
+function(res, resolutions = "", dims = 15, algorithm = 1, seed = 42,
+         k_param = 20, n_start = 10) {
+  if (is.null(global_obj)) return(list(error = "No object"))
+  admission <- tryCatch(public_compute_admission(global_obj, "Clustering"), error = identity)
+  if (inherits(admission, "error")) return(public_compute_admission_response(res, admission))
+  parsed <- tryCatch({
+    parsed_algorithm <- public_bounded_integer(algorithm, "algorithm", 1, 4)
+    if (!(parsed_algorithm %in% c(1L, 4L))) stop("algorithm must be 1 (Louvain) or 4 (Leiden).")
+    list(
+      resolutions = parse_sweep_resolutions(resolutions, MAX_CLUSTER_RESOLUTION),
+      dims = public_bounded_integer(dims, "dims", 1, MAX_REDUCTION_DIMS),
+      algorithm = parsed_algorithm,
+      seed = public_bounded_integer(seed, "seed", 1, 2147483647),
+      k_param = public_bounded_integer(k_param, "k_param", 2, 100),
+      n_start = public_bounded_integer(n_start, "n_start", 1, 100)
+    )
+  }, error = identity)
+  if (inherits(parsed, "error")) return(public_validation_response(res, parsed))
+  algorithm <- parsed$algorithm
+  if (algorithm == 4L && (!requireNamespace("leiden", quietly = TRUE) || !requireNamespace("reticulate", quietly = TRUE))) {
+    algorithm <- 1L
+  }
+  result <- tryCatch(
+    cluster_resolution_sweep(global_obj, parsed$resolutions, dims = parsed$dims,
+                             k_param = parsed$k_param, algorithm = algorithm,
+                             seed = parsed$seed, n_start = parsed$n_start),
+    error = identity
+  )
+  if (inherits(result, "error")) return(public_validation_response(res, result))
+  result
+}
+
 #* @get /cluster
 function(res, dims = 15, resolution = 0.8, algorithm = 1, seed = "",
          k_param = 20, n_start = 10) {

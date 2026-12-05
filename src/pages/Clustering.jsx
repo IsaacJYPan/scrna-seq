@@ -3,6 +3,7 @@ import PageHeader from '../components/PageHeader';
 import React from 'react';
 import { Network, AlertTriangle, FileText, ChevronRight } from 'lucide-react';
 import LiveUnavailable from '../components/LiveUnavailable';
+import ResolutionSweep from '../components/ResolutionSweep';
 import Plot, { getPlotHoverStyle } from '../components/Plot';
 import { useTabParams } from '../hooks/useTabParams';
 import { usePipelineStep } from '../hooks/usePipelineStep';
@@ -303,8 +304,8 @@ export default function Clustering({ callApi, datasetInfo, currentProvId: _curre
               <div className="text-2xl font-semibold text-text">{result.result?.resolution}</div>
             </div>
             <div className="card p-4 bg-black/5 dark:bg-black/20 text-center shadow-inner">
-              <div className="text-xs text-textMuted font-medium mb-1">PCs Used</div>
-              <div className="text-lg font-bold text-text">1:{result.result?.dims_used}</div>
+              <div className="text-xs text-textMuted font-medium mb-1">Components used</div>
+              <div className="text-lg font-bold text-text">{result.result?.dims_used}</div>
             </div>
           </div>
 
@@ -321,6 +322,22 @@ export default function Clustering({ callApi, datasetInfo, currentProvId: _curre
               />
             </div>
           </div>
+        </div>
+      )}
+
+      {(result || (hasSavedClusters && saved.status === 'ready')) && !running && (
+        <div className="mt-8">
+          <ResolutionSweep
+            callApi={callApi}
+            dims={dims}
+            kParam={kParam}
+            algorithm={algorithm}
+            nStart={nStart}
+            onUseResolution={(value) => {
+              setParam('resolution', value);
+              document.getElementById('cluster-res')?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+            }}
+          />
         </div>
       )}
     </div>
