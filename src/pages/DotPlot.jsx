@@ -1,4 +1,4 @@
-import { usePlotGeometry, categoryTickAngle, categoryPlotWidth } from '../hooks/usePlotGeometry';
+import { usePlotGeometry, categoryGridSize } from '../hooks/usePlotGeometry';
 import PageHeader from '../components/PageHeader';
 import React, { useState, useEffect } from 'react';
 import Plot, { getPlotHoverStyle } from '../components/Plot';
@@ -124,10 +124,9 @@ export default function DotPlot({ datasetInfo, pipelineState, sessionReady, user
         ],
         showscale: true,
         colorbar: {
-          title: { text: 'Average expression', side: 'bottom', font: { color: colorbarText } },
+          title: { text: 'Average<br>expression', side: 'top', font: { color: colorbarText } },
           thickness: 15, outlinewidth: 0,
-          orientation: 'h', yref: 'container', y: 0.015, xref: 'container', x: 0.5, xanchor: 'center', yanchor: 'bottom',
-          len: 0.6,
+          y: 1, yanchor: 'top', lenmode: 'pixels', len: Math.max(110, Math.min(260, allGenes.length * 36)),
           tickfont: { color: colorbarText }
         },
         line: { color: '#1e293b', width: 0.5 },
@@ -138,21 +137,29 @@ export default function DotPlot({ datasetInfo, pipelineState, sessionReady, user
     }];
   }, [dotData, theme]);
 
+  // Cells stay square and the plot keeps its natural size; a 2 x 3 grid is
+  // not stretched to the page like a 12 x 12 one.
+  const grid = React.useMemo(() => categoryGridSize({
+    rows: dotData?.genes || [], columns: dotData?.clusters || [],
+    available: chart.width - (chart.compact ? 24 : 64), minCell: 30, maxCell: 48, right: 110,
+  }), [dotData, chart.width, chart.compact]);
   const isDark = theme === 'dark';
   const plotText = isDark ? '#94a3b8' : '#475569';
   const plotGrid = isDark ? '#1e293b' : '#d8e0ea';
   const axisTitle = isDark ? '#f8fafc' : '#334155';
   const layout = React.useMemo(() => ({
-    autosize: true,
+    autosize: false,
+    width: grid.width,
+    height: grid.height,
     paper_bgcolor: 'transparent',
     plot_bgcolor: 'transparent',
     font: { color: plotText, size: 12, family: 'Inter, system-ui' },
     hoverlabel: getPlotHoverStyle(theme),
-    margin: { l: 58, r: 12, t: 36, b: 120 }, // top room for the hover toolbar
+    margin: grid.margin, // top room for the hover toolbar
     xaxis: { 
       title: { text: 'Cluster ID', font: { size: 13, color: axisTitle }, standoff: 20 },
       type: 'category',
-      tickangle: categoryTickAngle(dotData?.clusters || [], Math.max(chart.width, categoryPlotWidth(dotData?.genes, dotData?.clusters)) - 100),
+      tickangle: grid.tickangle,
       gridcolor: plotGrid,
       zeroline: false
     },
@@ -163,7 +170,7 @@ export default function DotPlot({ datasetInfo, pipelineState, sessionReady, user
       zeroline: false
     },
     showlegend: false,
-  }), [plotText, plotGrid, axisTitle, theme, dotData, chart.width]);
+  }), [plotText, plotGrid, axisTitle, theme, grid]);
 
   if (!datasetInfo) {
     return (
@@ -249,9 +256,9 @@ export default function DotPlot({ datasetInfo, pipelineState, sessionReady, user
         </div>
       )}
 
-      {dotData && categoryPlotWidth(dotData.genes, dotData.clusters) > chart.width - 48 && <p role="note" className="mx-4 sm:mx-6 mt-3 text-xs text-textMuted">Scroll horizontally to inspect all clusters; hover a cell for its values.</p>}
+      {dotData && grid.width > chart.width - 48 && <p role="note" className="mx-4 sm:mx-6 mt-3 text-xs text-textMuted">Scroll horizontally to inspect all clusters; hover a cell for its values.</p>}
 
-      <div ref={chart.ref} className="min-w-0 p-3 sm:px-8 sm:py-6 overflow-x-auto" style={{ flex: '1 0 auto', minHeight: Math.max(380, Math.min(1000, (Array.isArray(dotData?.genes) ? dotData.genes.length : dotData?.genes ? 1 : 3) * 28 + (chart.compact ? 180 : 120))) }}>
+      <div ref={chart.ref} className="min-w-0 p-3 sm:px-8 sm:py-6 overflow-x-auto" style={{ flex: '1 0 auto', minHeight: dotData ? grid.height + 48 : 380 }}>
         {loading ? (
           <div className="h-full flex items-center justify-center">
             <div className="text-center text-slate-400">
@@ -264,8 +271,8 @@ export default function DotPlot({ datasetInfo, pipelineState, sessionReady, user
             data={traces}
             layout={layout}
             config={plotConfig}
-            style={{ width: '100%', minWidth: categoryPlotWidth(dotData?.genes, dotData?.clusters), height: '100%' }}
-            useResizeHandler
+            style={{ width: grid.width, height: grid.height }}
+            className="mx-auto"
           />
         ) : (
           <div className="h-full flex items-center justify-center">

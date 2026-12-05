@@ -1,4 +1,4 @@
-import { usePlotGeometry, categoryTickAngle, categoryPlotWidth } from '../hooks/usePlotGeometry';
+import { usePlotGeometry, categoryGridSize } from '../hooks/usePlotGeometry';
 import PageHeader from '../components/PageHeader';
 import React, { useState, useEffect, useCallback } from 'react';
 import Plot, { getPlotHoverStyle } from '../components/Plot';
@@ -43,22 +43,30 @@ export default function HeatmapPlot({ datasetInfo, pipelineState, sessionReady, 
     y: heatmapData.genes,
     colorscale: 'Viridis',
     hovertemplate: '<b>%{y}</b><br>Cluster: %{x}<br>Average expression: %{z:.2f}<extra></extra>',
-    colorbar: { thickness: 14, outlinewidth: 0, orientation: 'h', yref: 'container', y: 0.015, xref: 'container', x: 0.5, xanchor: 'center', yanchor: 'bottom', len: 0.7, title: { text: 'Average expression', side: 'bottom' } },
+    colorbar: { thickness: 14, outlinewidth: 0, y: 1, yanchor: 'top', lenmode: 'pixels', len: Math.max(110, Math.min(260, (heatmapData.genes?.length || 1) * 36)), title: { text: 'Average<br>expression', side: 'top' } },
   }] : [], [heatmapData]);
 
+  // Cells stay square and the plot keeps its natural size; a 2 x 3 grid is
+  // not stretched to the page like a 12 x 12 one.
+  const grid = React.useMemo(() => categoryGridSize({
+    rows: heatmapData?.genes || [], columns: heatmapData?.clusters || [],
+    available: chart.width - (chart.compact ? 24 : 64), minCell: 18, maxCell: 48, right: 110,
+  }), [heatmapData, chart.width, chart.compact]);
   const isDark = theme === 'dark';
   const plotText = isDark ? '#94a3b8' : '#475569';
   const plotGrid = isDark ? '#1e293b' : '#d8e0ea';
   const layout = React.useMemo(() => ({
-    autosize: true,
+    autosize: false,
+    width: grid.width,
+    height: grid.height,
     paper_bgcolor: 'transparent',
     plot_bgcolor: 'transparent',
     font: { color: plotText, size: 12, family: 'Inter, system-ui' },
     hoverlabel: getPlotHoverStyle(theme),
-    margin: { l: 58, r: 12, t: 36, b: 120 }, // top room for the hover toolbar
-    xaxis: { title: { text: 'Cluster' }, automargin: true, type: 'category', tickangle: categoryTickAngle(heatmapData?.clusters || [], Math.max(chart.width, categoryPlotWidth(heatmapData?.genes, heatmapData?.clusters)) - 100), gridcolor: plotGrid },
+    margin: grid.margin, // top room for the hover toolbar
+    xaxis: { title: { text: 'Cluster' }, automargin: true, type: 'category', tickangle: grid.tickangle, gridcolor: plotGrid },
     yaxis: { title: { text: 'Gene' }, automargin: true, gridcolor: plotGrid },
-  }), [plotText, plotGrid, theme, heatmapData, chart.width]);
+  }), [plotText, plotGrid, theme, grid]);
 
   if (!datasetInfo) {
     return (
@@ -114,9 +122,9 @@ export default function HeatmapPlot({ datasetInfo, pipelineState, sessionReady, 
         </div>
       )}
 
-      {heatmapData && categoryPlotWidth(heatmapData.genes, heatmapData.clusters) > chart.width - 48 && <p role="note" className="mx-4 sm:mx-6 mt-3 text-xs text-textMuted">Scroll horizontally to inspect all clusters; hover a cell for its values.</p>}
+      {heatmapData && grid.width > chart.width - 48 && <p role="note" className="mx-4 sm:mx-6 mt-3 text-xs text-textMuted">Scroll horizontally to inspect all clusters; hover a cell for its values.</p>}
 
-      <div ref={chart.ref} className="min-w-0 p-3 sm:px-8 sm:py-6 overflow-x-auto" style={{ flex: '1 0 auto', minHeight: Math.max(380, Math.min(1000, (Array.isArray(heatmapData?.genes) ? heatmapData.genes.length : heatmapData?.genes ? 1 : 3) * 28 + (chart.compact ? 180 : 120))) }}>
+      <div ref={chart.ref} className="min-w-0 p-3 sm:px-8 sm:py-6 overflow-x-auto" style={{ flex: '1 0 auto', minHeight: heatmapData ? grid.height + 48 : 380 }}>
         {loading ? (
           <div className="h-full flex items-center justify-center">
             <div className="text-center text-slate-400">
@@ -129,8 +137,8 @@ export default function HeatmapPlot({ datasetInfo, pipelineState, sessionReady, 
             data={trace}
             layout={layout}
             config={plotConfig}
-            style={{ width: '100%', minWidth: categoryPlotWidth(heatmapData?.genes, heatmapData?.clusters), height: '100%' }}
-            useResizeHandler
+            style={{ width: grid.width, height: grid.height }}
+            className="mx-auto"
           />
         ) : (
           <div className="h-full flex items-center justify-center">

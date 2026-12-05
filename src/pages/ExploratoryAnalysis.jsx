@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import Plot from '../components/Plot';
+import { categoryGridSize } from '../hooks/usePlotGeometry';
 import { BarChart3, Loader2, Play, RefreshCw, ShieldCheck } from 'lucide-react';
 import { publicErrorMessage } from '../publicError';
 import PageHeader from '../components/PageHeader';
@@ -63,7 +64,15 @@ function panelPlot(panel) {
         hovertemplate: '%{y} · %{x}<br>Average: %{z:.3f}<br>Detected: %{customdata:.1f}%<extra></extra>',
       }],
       // Cluster names such as "12" are labels, not positions: show every one.
-      layout: { xaxis: { type: 'category', tickmode: 'linear', dtick: 1, tickangle: 0 } },
+      layout: (() => {
+        const size = categoryGridSize({ rows: features, columns: groups, available: 520, minCell: 18, maxCell: 44, top: 55, right: 90 });
+        return {
+          width: size.width, height: size.height, margin: size.margin,
+          xaxis: { type: 'category', tickmode: 'linear', dtick: 1, tickangle: size.tickangle },
+          yaxis: { type: 'category', autorange: 'reversed' },
+        };
+      })(),
+      fixedSize: true,
     };
   }
   if (panel?.type === 'histogram') {
@@ -255,13 +264,14 @@ export default function ExploratoryAnalysis({
           <div className="grid gap-4 lg:grid-cols-2">
             {(summary.panels || []).map((panel, index) => {
               const plot = panelPlot(panel);
-              return <div key={`${panel.title}-${index}`} className={`rounded-xl border border-border bg-surface p-3${panel.type === 'composition' ? ' lg:col-span-2' : ''}`}>
+              return <div key={`${panel.title}-${index}`} className={`overflow-x-auto rounded-xl border border-border bg-surface p-3${panel.type === 'composition' ? ' lg:col-span-2' : ''}`}>
                 <Plot
                   data={plot.data}
                   layout={{ title: { text: panel.title, font: { size: 15 } }, height: 360, margin: { l: 70, r: 20, t: 55, b: 70 }, paper_bgcolor: 'transparent', plot_bgcolor: 'transparent', font: { color: theme === 'dark' ? '#e2e8f0' : '#0f172a' }, ...(plot.layout || {}) }}
-                  config={{ responsive: true, displaylogo: false }}
-                  useResizeHandler
-                  style={{ width: '100%' }}
+                  config={{ responsive: !plot.fixedSize, displaylogo: false }}
+                  useResizeHandler={!plot.fixedSize}
+                  className={plot.fixedSize ? 'mx-auto' : undefined}
+                  style={plot.fixedSize ? { width: plot.layout.width, height: plot.layout.height } : { width: '100%' }}
                 />
               </div>;
             })}

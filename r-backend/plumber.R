@@ -4120,7 +4120,14 @@ function(res, top_n = 5) {
     if (is.null(markers) || nrow(markers) == 0) return(list(error = "No marker genes found."))
     top_genes <- bounded_marker_features(as.data.frame(markers), top_n)
     if (length(top_genes) == 0) return(list(error = "No finite marker genes found."))
-    avg_mat <- AverageExpression(analysis_obj, features = top_genes, assays = "RNA")$RNA
+    # Spatial objects keep counts in a "Spatial" assay, so use the active one.
+    heatmap_assay <- DefaultAssay(analysis_obj)
+    avg_mat <- AverageExpression(analysis_obj, features = top_genes, assays = heatmap_assay)[[heatmap_assay]]
+    # Seurat prefixes numeric cluster names with "g"; show the names people know.
+    ident_levels <- levels(droplevels(Idents(analysis_obj)))
+    if (ncol(avg_mat) == length(ident_levels) && all(colnames(avg_mat) == paste0("g", ident_levels))) {
+      colnames(avg_mat) <- ident_levels
+    }
     returned_cluster_names <- head(colnames(avg_mat), MAX_PUBLIC_CLUSTERS)
     avg_mat <- avg_mat[, returned_cluster_names, drop = FALSE]
     z_list <- lapply(seq_len(nrow(avg_mat)), function(i) as.numeric(avg_mat[i, ]))

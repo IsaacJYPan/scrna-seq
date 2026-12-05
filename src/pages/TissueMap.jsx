@@ -4,6 +4,7 @@ import LiveUnavailable from '../components/LiveUnavailable';
 import Plot, { getPlotHoverStyle } from '../components/Plot';
 import { clusterPalette } from '../clusterColors';
 import { useRestoredReduction } from '../hooks/useRestoredReduction';
+import { categoryGridSize } from '../hooks/usePlotGeometry';
 import { interleavedScatter, orderedGroupTraces } from './UMAPView';
 
 // Spots drawn where they sit on the tissue image, coloured like the UMAP, so
@@ -167,6 +168,7 @@ export default function TissueMap({ callApi, datasetInfo, sessionReady, rSession
     const names = allNames.filter((_, index) => keep[index]);
     const rows = allRows.filter((_, index) => keep[index]).map(row => row.filter((_, index) => keep[index]));
     const limit = Math.max(3, ...rows.flat().map(value => Math.abs(Number(value) || 0)));
+    const size = categoryGridSize({ rows: names, columns: names, available: 760, minCell: 18, maxCell: 40, top: 10, right: 80, rotateColumns: true });
     return {
       data: [{
         // Pairs that never share a section come back empty and stay blank.
@@ -176,8 +178,7 @@ export default function TissueMap({ callApi, datasetInfo, sessionReady, rSession
         hovertemplate: '%{y} next to %{x}<br>z = %{z:.1f}<extra></extra>',
       }],
       layout: {
-        autosize: true, height: Math.min(520, 160 + names.length * 28),
-        margin: { l: 90, r: 10, t: 10, b: 90 },
+        autosize: false, width: size.width, height: size.height, margin: size.margin,
         paper_bgcolor: 'transparent', plot_bgcolor: 'transparent',
         font: { color: plotText, size: 12 },
         xaxis: { type: 'category', tickangle: -45 }, yaxis: { type: 'category', autorange: 'reversed' },
@@ -365,8 +366,11 @@ export default function TissueMap({ callApi, datasetInfo, sessionReady, rSession
             How often spots of two {neighbourGroups ? 'groups' : 'clusters'} sit next to each other ({neighbourhood.k} nearest spots, {neighbourScope === 'section' && sectionNeighbourhood ? `in ${sectionNeighbourhood.image} only` : 'within each section'}), compared with
             {' '}{neighbourhood.permutations} random shuffles of the labels. Red: they border each other more than chance; blue: less; blank: {neighbourScope === 'section' && sectionNeighbourhood ? 'a group is not in this section, or one group fills it' : 'never in the same section'}.
           </p>
-          <Plot data={neighbourhoodPlot.data} layout={neighbourhoodPlot.layout} useResizeHandler className="w-full"
-            config={{ displaylogo: false, responsive: true }} />
+          <div className="overflow-x-auto">
+            <Plot data={neighbourhoodPlot.data} layout={neighbourhoodPlot.layout} className="mx-auto"
+              style={{ width: neighbourhoodPlot.layout.width, height: neighbourhoodPlot.layout.height }}
+              config={{ displaylogo: false }} />
+          </div>
         </div>
       )}
     </div>

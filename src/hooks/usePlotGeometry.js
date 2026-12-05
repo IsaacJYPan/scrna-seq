@@ -39,3 +39,32 @@ export function categoryPlotWidth(genes = [], clusters = []) {
   const labelWidth = Math.min(180, Math.max(0, ...symbols.map(gene => String(gene).length * 7)));
   return Math.max(240, labelWidth + groups.length * 30 + 110);
 }
+
+const labelPixels = labels => Math.max(0, ...(labels || []).map(label => String(label ?? '').length * 7));
+
+// Size for a grid of categories (heatmap, dot plot): each cell stays roughly
+// square between minCell and maxCell pixels, so a 2 x 3 grid is drawn small
+// instead of being stretched to fill the page like a 12 x 12 one. Returns the
+// plot's pixel width/height and margins; a grid wider than `available`
+// scrolls instead of shrinking cells below minCell.
+export function categoryGridSize({
+  rows = [], columns = [], available = 600, minCell = 18, maxCell = 44,
+  top = 36, right = 16, bottomExtra = 0, rotateColumns,
+} = {}) {
+  const rowLabels = Array.isArray(rows) ? rows : [rows];
+  const columnLabels = Array.isArray(columns) ? columns : [columns];
+  const nRows = Math.max(1, rowLabels.length);
+  const nCols = Math.max(1, columnLabels.length);
+  const left = 44 + Math.min(180, labelPixels(rowLabels));
+  const fit = Math.floor((Math.max(available, 0) - left - right) / nCols);
+  const cell = Math.max(minCell, Math.min(maxCell, fit, Math.floor(620 / nRows) || minCell));
+  const rotated = rotateColumns ?? nCols * (labelPixels(columnLabels) + 12) > nCols * cell + 40;
+  const bottom = 56 + bottomExtra + (rotated ? Math.min(110, Math.round(labelPixels(columnLabels) * 0.71)) : 0);
+  return {
+    width: left + right + nCols * cell,
+    height: top + bottom + nRows * cell,
+    cell,
+    tickangle: rotated ? -45 : 0,
+    margin: { l: left, r: right, t: top, b: bottom },
+  };
+}

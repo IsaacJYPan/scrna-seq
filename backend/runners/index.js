@@ -74,6 +74,7 @@ function createRunnerIntegration({ db, localProvider, computeMode, deriveRStateK
       value = result.value;
     } catch (error) {
       if (error && error.code === 'R_RESPONSE_TOO_LARGE') return rProxy.sendRProxyFailure(res, 502, 'R response exceeded the configured size limit.');
+      console.warn('[runners] live R request failed:', req.method, String(req.url).split('?')[0], error && (error.code || error.message));
       return rProxy.sendRProxyFailure(res, 502, 'R service is unavailable or exceeded its deadline.');
     }
     const upstream = Readable.from([Buffer.from(String(value.bodyText || ''), 'utf8')]);

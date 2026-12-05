@@ -280,6 +280,9 @@ export default function App() {
   // once automatically instead of leaving the person at a "not loaded" gate.
   const [liveReopening, setLiveReopening] = useState(false);
   const liveReopenTriedRef = React.useRef(new Set());
+  // Bumped when R answers that it holds no object although this page thinks
+  // one is open (the R process or the computer running it restarted).
+  const [liveObjectLost, setLiveObjectLost] = useState(0);
   const [historyPersistenceNotice, setHistoryPersistenceNotice] = useState('');
   const [checkpointSaveState, setCheckpointSaveState] = useState({ phase: 'idle', message: '', durableSaved: false });
   const checkpointSaveRequestRef = React.useRef(0);
@@ -1000,6 +1003,7 @@ export default function App() {
         options.headers['X-Object-ID'] = datasetInfo.id;
       }
       const data = await window.electronAPI.apiRequest(path, options);
+      if (data?.error === 'No object loaded') setLiveObjectLost(value => value + 1);
       if (!workflowContext.active) return data;
       if (data.execution_history?.status === 'unavailable') {
         setHistoryPersistenceNotice(HISTORY_PERSISTENCE_NOTICE);
@@ -1258,6 +1262,14 @@ export default function App() {
   const pipelineProbeAttemptsKeyRef = React.useRef(null);
   const pipelineProbeRetryTimeoutRef = React.useRef(null);
   const [pipelineProbeRetry, setPipelineProbeRetry] = useState(0);
+  // R lost the open analysis: check again, which reloads the saved version.
+  useEffect(() => {
+    const lostObjectId = datasetInfo?.id;
+    if (!liveObjectLost || !lostObjectId) return;
+    liveReopenTriedRef.current.delete(lostObjectId);
+    pipelineProbeKeyRef.current = null;
+    setPipelineProbeRetry(value => value + 1);
+  }, [liveObjectLost]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
     const objectId = datasetInfo?.id;
     if (!user?.email || !objectId || !sessionCheckDone) return;

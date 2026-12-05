@@ -973,14 +973,18 @@ async function start(args) {
     inFlight += 1;
     handleTask(config, r, task)
       .then((value) => postResult(config, task.id, { ok: true, value }))
-      .catch((error) => postResult(config, task.id, {
+      .catch((error) => {
+        // Said here too, so the person running this computer can see why.
+        console.error(`[runner] ${task.kind} failed: ${(error && error.code) || 'RUNNER_TASK_FAILED'}${error && error.message ? ` (${error.message})` : ''}`);
+        return postResult(config, task.id, {
         ok: false,
         error: {
           code: error && typeof error.code === 'string' ? error.code : 'RUNNER_TASK_FAILED',
           message: error && error.message,
           ...(error && typeof error.consoleTail === 'string' ? { consoleTail: error.consoleTail } : {}),
         },
-      }))
+        });
+      })
       .finally(() => { inFlight -= 1; });
   }
 }
