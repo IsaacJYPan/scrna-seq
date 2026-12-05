@@ -67,7 +67,7 @@ it('keeps the feature plot unchanged while typing or opening export, but redraws
   fireEvent.click(screen.getByRole('button', { name: 'Dark background', exact: true }));
   await waitFor(() => expect(plotlyReact).toHaveBeenCalledTimes(initialDraws + 1));
   const darkFigure = plotlyReact.mock.calls.at(-1)[1];
-  expect(darkFigure.data[0].marker.color).toBe(firstResult.expression);
+  expect(darkFigure.data[0].marker.color).toEqual(firstResult.expression);
   expect(darkFigure.data[0].marker.reversescale).toBe(false);
   expect(darkFigure.layout.paper_bgcolor).toBe('#0e1626');
 

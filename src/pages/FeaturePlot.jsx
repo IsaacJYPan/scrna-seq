@@ -102,14 +102,25 @@ export default function FeaturePlot({ datasetInfo, pipelineState, sessionReady, 
 
   // Stable figure props let Plotly skip a full redraw while editing a gene or
   // opening the export panel. Result and palette changes still update it.
-  const trace = React.useMemo(() => plotData ? [{
+  // Cells that make the most are drawn last, on top of cells that make none.
+  const ordered = React.useMemo(() => {
+    if (!plotData?.expression) return null;
+    const order = plotData.expression.map((_, index) => index)
+      .sort((x, y) => (plotData.expression[x] ?? 0) - (plotData.expression[y] ?? 0));
+    return {
+      u1: order.map(index => plotData.u1[index]),
+      u2: order.map(index => plotData.u2[index]),
+      expression: order.map(index => plotData.expression[index]),
+    };
+  }, [plotData]);
+  const trace = React.useMemo(() => ordered ? [{
     type: 'scattergl',
     mode: 'markers',
-    x: plotData.u1,
-    y: plotData.u2,
+    x: ordered.u1,
+    y: ordered.u2,
     marker: {
       size: 4,
-      color: plotData.expression,
+      color: ordered.expression,
       colorscale,
       reversescale,
       showscale: true,
@@ -125,7 +136,7 @@ export default function FeaturePlot({ datasetInfo, pipelineState, sessionReady, 
       opacity: 0.9,
     },
     hovertemplate: `<b>${gene}</b><br>Expression: %{marker.color:.2f}<extra></extra>`,
-  }] : [], [plotData, gene, colorscale, reversescale, palette]);
+  }] : [], [ordered, gene, colorscale, reversescale, palette]);
 
   const layout = React.useMemo(() => ({
     autosize: true,

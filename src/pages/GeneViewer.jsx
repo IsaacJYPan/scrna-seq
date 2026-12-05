@@ -69,10 +69,19 @@ function formatViolinData(data) {
 
 function formatFeaturePlot(data, theme) {
   if (!data || !data.u1) return [];
-  const { expression, u1, u2 } = data;
+  // Draw the cells that make the most on top, so a few expressing cells are
+  // not hidden under many that make none.
+  const order = data.expression.map((_, index) => index).sort((x, y) => (data.expression[x] ?? 0) - (data.expression[y] ?? 0));
+  const expression = order.map(index => data.expression[index]);
+  const u1 = order.map(index => data.u1[index]);
+  const u2 = order.map(index => data.u2[index]);
   // Theme-aware colorbar text; a fixed dark gray rendered at ~2.6:1 on the
   // light-mode transparent plot background.
   const colorbarText = theme === 'dark' ? '#94a3b8' : '#475569';
+  // Cells that make none fade into the background; more is a stronger colour.
+  const colorscale = theme === 'dark'
+    ? [[0, '#334155'], [0.5, '#7c3aed'], [1, '#facc15']]
+    : [[0, '#e2e8f0'], [0.5, '#6b8fd8'], [1, '#1e3a8a']];
 
   return [{
     type: 'scattergl',
@@ -82,7 +91,7 @@ function formatFeaturePlot(data, theme) {
     marker: {
       size: 4,
       color: expression,
-      colorscale: [[0, '#1e293b'], [0.5, '#7c3aed'], [1, '#facc15']],
+      colorscale,
       showscale: true,
       colorbar: { thickness: 15, tickfont: { color: colorbarText } }
     },
@@ -172,15 +181,15 @@ export default function GeneViewer({ datasetInfo, pipelineState, userEmail, obje
       {/* Gene browser sidebar */}
       <div className="gene-browser w-full lg:w-64 border-b lg:border-b-0 lg:border-r border-border flex flex-col bg-surface flex-shrink-0">
         <div className="p-4 border-b border-border">
-          <div className="flex items-center justify-between mb-3"><h3 className="text-sm font-bold text-text">Gene Browser</h3><button type="button" className="lg:hidden text-sm text-primary min-h-10 px-2" aria-expanded={browserOpen} aria-controls="gene-category-browser" onClick={() => setBrowserOpen(open => !open)}>{browserOpen ? 'Hide categories' : 'Browse categories'}</button></div>
+          <div className="flex items-center justify-between mb-3"><h3 className="text-sm font-bold text-text">Genes</h3><button type="button" className="lg:hidden text-sm text-primary min-h-10 px-2" aria-expanded={browserOpen} aria-controls="gene-category-browser" onClick={() => setBrowserOpen(open => !open)}>{browserOpen ? 'Hide categories' : 'Browse categories'}</button></div>
           <form onSubmit={handleSearch} className="relative">
             <Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
             <input
               type="text"
-              aria-label="Search gene by symbol"
+              aria-label="Find a gene"
               value={query}
               onChange={e => handleQueryChange(e.target.value)}
-              placeholder="Search gene (CD3E, LYZ...)"
+              placeholder="Find a gene, e.g. CD3E or LYZ"
               className="w-full bg-background border border-border rounded-lg py-2 pl-9 pr-3 text-sm text-text focus:outline-none focus:border-primary placeholder:text-slate-400"
             />
             {suggestions.length > 0 && (
@@ -228,27 +237,27 @@ export default function GeneViewer({ datasetInfo, pipelineState, userEmail, obje
         </div>
 
         <div className="p-3 border-t border-border text-xs text-slate-400 text-center">
-          {allGenes.length} suggested markers · search any dataset gene
+          {allGenes.length} common blood-cell markers below. Any gene in the dataset can be searched.
         </div>
       </div>
 
       {/* Main plot area */}
       <div className="flex-1 min-w-0 flex flex-col px-4 py-6 sm:p-8 overflow-y-auto custom-scrollbar">
-        <PageHeader title="Gene Expression Viewer" description="Compare expression across cell groups or inspect expression on UMAP." className="mb-6" actions={<>
+        <PageHeader title="Gene expression" description="See how much of one gene each cluster makes, or where on the UMAP map it is made." className="mb-6" actions={<>
           {activeGene && (
             <div className="flex flex-wrap shrink-0 items-center gap-2 sm:gap-3 max-w-full">
               <div className="flex flex-wrap shrink-0 bg-surface rounded-lg p-1 border border-border">
                 <button 
                   onClick={() => setViewMode('violin')}
-                  className={`px-4 py-2 rounded-md text-xs font-bold transition-all flex items-center gap-2 ${viewMode === 'violin' ? 'bg-primary text-white shadow' : 'text-slate-400 hover:text-text'}`}
+                  className={`px-4 py-2 rounded-md text-xs font-bold transition-all flex items-center gap-2 ${viewMode === 'violin' ? 'bg-primary text-white shadow' : 'text-textMuted hover:text-text'}`}
                 >
-                  <BarChart3 size={14} /> VlnPlot
+                  <BarChart3 size={14} /> By cluster
                 </button>
                 <button 
                   onClick={() => setViewMode('feature')}
-                  className={`px-4 py-2 rounded-md text-xs font-bold transition-all flex items-center gap-2 ${viewMode === 'feature' ? 'bg-primary text-white shadow' : 'text-slate-400 hover:text-text'}`}
+                  className={`px-4 py-2 rounded-md text-xs font-bold transition-all flex items-center gap-2 ${viewMode === 'feature' ? 'bg-primary text-white shadow' : 'text-textMuted hover:text-text'}`}
                 >
-                  <Layers size={14} /> FeaturePlot
+                  <Layers size={14} /> On the map
                 </button>
               </div>
               <button
@@ -268,22 +277,22 @@ export default function GeneViewer({ datasetInfo, pipelineState, userEmail, obje
               <div className="w-3 h-3 rounded-full bg-primary animate-bounce" style={{ animationDelay: '150ms' }}></div>
               <div className="w-3 h-3 rounded-full bg-primary animate-bounce" style={{ animationDelay: '300ms' }}></div>
             </div>
-            <p className="text-textMuted font-medium animate-pulse">Fetching expression matrix for {query}...</p>
+            <p className="text-textMuted font-medium animate-pulse">Loading {query}…</p>
           </div>
         ) : error ? (
           <div className="flex-1 flex items-center justify-center">
             <div className="text-center text-danger max-w-sm">
               <Play className="mx-auto mb-4 opacity-50 rotate-90" size={48} />
               <p className="font-bold">{error}</p>
-              <p className="text-sm opacity-70 mt-2">Check that the symbol exists in this dataset and that the analysis session is available. UMAP is required only for the feature view.</p>
+              <p className="text-sm opacity-70 mt-2">Check the gene name. The map view also needs UMAP to have been run.</p>
             </div>
           </div>
         ) : !activeGene ? (
           <div className="flex-1 flex items-center justify-center ">
             <div className="text-center">
-              <BarChart3 size={64} className="mx-auto mb-4" />
-              <p className="text-xl font-semibold text-slate-300 tracking-tight">Select a gene to visualize</p>
-              <p className="text-sm text-slate-400 mt-2">Search by gene symbol or browse marker categories.</p>
+              <BarChart3 size={64} className="mx-auto mb-4 text-textMuted opacity-50" />
+              <p className="text-xl font-semibold text-text tracking-tight">Pick a gene</p>
+              <p className="text-sm text-textMuted mt-2">Search for one, or choose from the marker lists on the left.</p>
             </div>
           </div>
         ) : viewMode === 'feature' && !hasUmap ? (
@@ -295,7 +304,7 @@ export default function GeneViewer({ datasetInfo, pipelineState, userEmail, obje
             <div className="card p-3 sm:p-6 bg-surface">
               <div className="flex items-center gap-3 mb-4">
                 <span className="text-xs font-semibold text-primary">
-                  {viewMode === 'violin' ? 'Violin Plot' : 'Feature Plot'}
+                  {viewMode === 'violin' ? 'By cluster' : 'On the map'}
                 </span>
                 <span className="text-lg font-semibold text-text">{activeGene}</span>
               </div>
@@ -316,8 +325,8 @@ export default function GeneViewer({ datasetInfo, pipelineState, userEmail, obje
                       yaxis: { title: { text: 'Expression' }, automargin: true, gridcolor: plotGrid },
                       showlegend: false
                     } : {
-                      xaxis: { title: { text: 'UMAP 1' }, automargin: true, showgrid: false, zeroline: false },
-                      yaxis: { title: { text: 'UMAP 2' }, automargin: true, showgrid: false, zeroline: false },
+                      xaxis: { title: { text: 'UMAP 1' }, automargin: true, showgrid: false, zeroline: false, constrain: 'domain' },
+                      yaxis: { title: { text: 'UMAP 2' }, automargin: true, showgrid: false, zeroline: false, scaleanchor: 'x', scaleratio: 1 },
                       showlegend: false
                     })
                   }}

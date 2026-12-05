@@ -189,8 +189,8 @@ async function prepareView(page, destination) {
     await page.getByLabel('Gene name').fill('CD3E');
     await page.getByRole('button', { name: 'Plot', exact: true }).click();
   } else if (destination === 'geneviewer') {
-    const search = page.getByLabel('Search gene by symbol'); await search.fill('MS4A1'); await search.press('Enter');
-    await page.getByRole('button', { name: 'FeaturePlot', exact: true }).click();
+    const search = page.getByLabel('Find a gene'); await search.fill('MS4A1'); await search.press('Enter');
+    await page.getByRole('button', { name: 'On the map', exact: true }).click();
   } else if (destination === 'dotplot') {
     const field = page.getByLabel('Add gene to dot plot');
     for (const gene of ['CD3E','MS4A1','LYZ']) { await field.fill(gene); await field.press('Enter'); }
@@ -545,7 +545,7 @@ async function walkthrough(browser) {
         await chapter(label+' · Figure editor');const dialog=page.getByRole('dialog',{name:'Save to Figure Gallery',exact:true});
         await dialog.getByRole('img',{name:'Plot preview',exact:true}).waitFor();await read(3500);await scrollThrough(dialog);await page.keyboard.press('Escape');
       }else if(destination==='geneviewer'){
-        await subview(label+' · Expression distribution','VlnPlot');
+        await subview(label+' · Expression distribution','By cluster');
       }
       await read(1000);
     }

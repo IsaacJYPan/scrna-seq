@@ -15,7 +15,7 @@ it('uses the shared UMAP prerequisite instead of rendering blank FeaturePlot axe
   render(<GeneViewer datasetInfo={{ id: 'ao_1' }} pipelineState={{ umap: false }} callApi={callApi} />);
 
   fireEvent.click(screen.getByRole('button', { name: 'CD3E' }));
-  fireEvent.click(await screen.findByRole('button', { name: /FeaturePlot/i }));
+  fireEvent.click(await screen.findByRole('button', { name: /On the map/i }));
 
   expect(screen.getByText('UMAP Required')).toBeInTheDocument();
   expect(screen.getByText(/Run UMAP in the Standard scRNA-seq workflow/i)).toBeInTheDocument();
@@ -27,18 +27,18 @@ it('offers UMAP navigation without losing the selected gene or requesting a comp
   const callApi = vi.fn(async () => ({ gene: 'CD3E', expression: [1, 2], clusters: ['0', '1'] }));
   render(<GeneViewer datasetInfo={{ id: 'ao_1' }} pipelineState={{ umap: false }} callApi={callApi} onNavigateToUmap={onNavigateToUmap} />);
   fireEvent.click(screen.getByRole('button', { name: 'CD3E' }));
-  fireEvent.click(await screen.findByRole('button', { name: /FeaturePlot/i }));
+  fireEvent.click(await screen.findByRole('button', { name: /On the map/i }));
   fireEvent.click(screen.getByRole('button', { name: 'Go to UMAP' }));
   expect(onNavigateToUmap).toHaveBeenCalledOnce();
-  expect(screen.getByRole('textbox', { name: 'Search gene by symbol' })).toHaveValue('CD3E');
+  expect(screen.getByRole('textbox', { name: 'Find a gene' })).toHaveValue('CD3E');
   expect(callApi).toHaveBeenCalledTimes(1);
-  fireEvent.click(screen.getByRole('button', { name: /VlnPlot/i }));
+  fireEvent.click(screen.getByRole('button', { name: /By cluster/i }));
   expect(screen.getByTestId('plot-stub')).toBeInTheDocument();
 });
 
 it('can collapse and reopen marker browsing without clearing the search', () => {
   render(<GeneViewer datasetInfo={{ id: 'ao_1' }} pipelineState={{}} callApi={vi.fn()} />);
-  const search = screen.getByRole('textbox', { name: 'Search gene by symbol' });
+  const search = screen.getByRole('textbox', { name: 'Find a gene' });
   fireEvent.change(search, { target: { value: 'LYZ' } });
   fireEvent.click(screen.getByRole('button', { name: 'Browse categories' }));
   expect(screen.getByRole('button', { name: 'Hide categories' })).toHaveAttribute('aria-expanded', 'true');
@@ -53,7 +53,7 @@ it('uses concise expression tooltips for violin and UMAP feature views', async (
   }));
   render(<GeneViewer datasetInfo={{ id: 'ao_1' }} pipelineState={{ umap: true }} callApi={callApi} theme="dark" />);
   fireEvent.click(screen.getByRole('button', { name: 'CD3E' }));
-  await screen.findByRole('button', { name: /FeaturePlot/i });
+  await screen.findByRole('button', { name: /On the map/i });
 
   const violinData = plotSpy.mock.calls.at(-1)[0].data;
   // Violin statistics are not hoverable; one summary label per cluster is.
@@ -64,6 +64,6 @@ it('uses concise expression tooltips for violin and UMAP feature views', async (
   expect(summary.hovertemplate).toBe('<b>%{x}</b><br>Median %{customdata[0]:.2f} · mean %{customdata[1]:.2f}<br>%{customdata[2]:.0f}% of %{customdata[3]:,} cells express<extra></extra>');
   expect(plotSpy.mock.calls.at(-1)[0].layout.hoverlabel).toEqual({ theme: 'dark' });
 
-  fireEvent.click(screen.getByRole('button', { name: /FeaturePlot/i }));
+  fireEvent.click(screen.getByRole('button', { name: /On the map/i }));
   expect(plotSpy.mock.calls.at(-1)[0].data[0].hovertemplate).toBe('<b>CD3E</b><br>Expression: %{marker.color:.2f}<extra></extra>');
 });

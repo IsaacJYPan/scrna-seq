@@ -174,9 +174,9 @@ async function workbench(browser, theme, width) {
         await page.getByRole('button', { name: 'Plot', exact: true }).click();
       }
       if (destination === 'geneviewer') {
-        const field = page.getByRole('textbox', { name: 'Search gene by symbol' });
+        const field = page.getByRole('textbox', { name: 'Find a gene' });
         await field.fill('CD3E'); await field.press('Enter');
-        await page.getByRole('button', { name: 'FeaturePlot', exact: true }).click();
+        await page.getByRole('button', { name: 'On the map', exact: true }).click();
       }
       await pause(450);
       await capture(page, name);
