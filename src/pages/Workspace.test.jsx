@@ -234,7 +234,7 @@ describe('Workspace backend-backed project/object UI', () => {
       pipelineState: { qc: true, normalize: false, pca: false, cluster: false, umap: false },
     });
 
-    expect(screen.getAllByText(/Ready in your workspace/i).length).toBeGreaterThan(0);
+    expect(screen.getAllByText(/Open now/i).length).toBeGreaterThan(0);
     expect(screen.getByRole('button', { name: 'Open Normalize' })).toBeEnabled();
     expect(screen.getByText(/Your live workspace is private/i)).toBeInTheDocument();
   });

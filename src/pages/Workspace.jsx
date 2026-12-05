@@ -362,7 +362,7 @@ export default function Workspace({
                   >
                     <div className="flex flex-col">
                       <span className="font-bold text-sm">{proj.name}</span>
-                      {proj.role && <span className="mt-0.5 self-start text-xs capitalize px-1.5 rounded-sm border border-primary/40 text-primary">{proj.role}</span>}
+                      {proj.role && proj.role !== 'owner' && <span className="mt-0.5 self-start text-xs capitalize px-1.5 rounded-sm border border-primary/40 text-primary">{proj.role}</span>}
                     </div>
 
                     {projObjects.length > 0 && <span className="text-sm text-textMuted" aria-label={`${projObjects.length} datasets`}>{projObjects.length}</span>}
@@ -565,7 +565,7 @@ export default function Workspace({
                             ? 'text-success bg-success/10 border-success/30'
                             : 'text-amber-400 bg-amber-500/10 border-amber-500/30'
                         }`}>
-                          {obj.liveState === 'attached' ? 'Ready in your workspace' : 'Open saved version'}
+                          {obj.liveState === 'attached' ? 'Open now' : 'Open saved version'}
                         </span>}
                       </div>
                     </div>
