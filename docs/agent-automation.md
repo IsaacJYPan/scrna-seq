@@ -440,7 +440,9 @@ study pins that object, the job that produced it and the dataset version.
 
 In the UI, choose the release under *New study* and pick the source under
 *Builds on*: your saved results and accepted study results are listed
-separately. Follow-on studies run locally only.
+separately. Follow-on studies of cluster markers, gene set enrichment and the
+condition comparison can run on the Slurm target like any other study; the
+rest run locally.
 
 **What is and is not enforced.** Budgets are enforced at admission. The local
 worker runs one job at a time, and physical CPU and memory limits come from the
@@ -1205,8 +1207,8 @@ cannot obtain human credentials. Before issuing agent credentials:
 
 ## Not yet implemented
 
-Slurm for approved job types other than the Seurat pipelines and cluster
-markers, per-run OS
+Slurm for approved job types other than the Seurat pipelines, cluster
+markers, gene set enrichment and the condition comparison, per-run OS
 isolation for approved workflow runs in the shared R service, composition
 beyond one follow-on step, and standing acceptance rules.
 Agent-specific limits do not change what people can do with their own
