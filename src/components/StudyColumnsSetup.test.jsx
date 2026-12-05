@@ -1,7 +1,7 @@
 import React from 'react';
 import { fireEvent, render, screen } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
-import StudyColumnsSetup, { guessColumn, sampleRowsFrom } from './StudyColumnsSetup';
+import StudyColumnsSetup, { guessColumn, guessSampleColumn, sampleRowsFrom } from './StudyColumnsSetup';
 
 describe('StudyColumnsSetup', () => {
   it('guesses the usual condition and sample columns', () => {
@@ -47,5 +47,31 @@ describe('StudyColumnsSetup', () => {
       onApply={() => {}} appliedColumn="sample" />);
     expect(await screen.findByText(/Saved\. Cells are mapped to samples by sample/)).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Use these samples' })).not.toBeInTheDocument();
+  });
+
+  it('defaults to orig.ident unless it holds a single value', () => {
+    expect(guessSampleColumn(['sample', 'orig.ident'], { sample: 4, 'orig.ident': 4 })).toBe('orig.ident');
+    expect(guessSampleColumn(['sample', 'orig.ident'], { sample: 4, 'orig.ident': 1 })).toBe('sample');
+    expect(guessSampleColumn(['orig.ident'], { 'orig.ident': 1 })).toBe('orig.ident');
+  });
+
+  it('lets each sample be given a condition when no column records it', async () => {
+    const callApi = vi.fn(async () => ({ values: [
+      { value: 'P1', count: 100 }, { value: 'P2', count: 90 },
+    ] }));
+    const onApply = vi.fn();
+    render(<StudyColumnsSetup columns={['seurat_clusters']} sampleColumns={['orig.ident']}
+      levelsByColumn={{ 'orig.ident': 2 }} savedConditionBySample={{ P1: 'healthy' }}
+      callApi={callApi} objectKey="ao_1" onApply={onApply} />);
+
+    expect(await screen.findByText(/2 samples in 1 condition/)).toBeInTheDocument();
+    expect(callApi.mock.calls[0][0]).toBe('/meta-values?column=orig.ident');
+    expect(screen.getByRole('button', { name: 'Use these samples' })).toBeDisabled();
+    fireEvent.change(screen.getByRole('combobox', { name: 'Condition for P2' }), { target: { value: 'disease ' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Use these samples' }));
+    expect(onApply).toHaveBeenCalledWith({
+      sampleColumn: 'orig.ident', conditionColumn: '',
+      samples: [{ name: 'P1', conditionName: 'healthy' }, { name: 'P2', conditionName: 'disease' }],
+    });
   });
 });

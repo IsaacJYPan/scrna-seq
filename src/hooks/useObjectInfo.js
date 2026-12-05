@@ -42,9 +42,9 @@ export function availableAssays(info, allowed) {
 
 // Categorical metadata columns (cell types, samples, drawn tissue regions)
 // with a usable number of groups.
-export function categoricalColumns(info, { exclude = [] } = {}) {
+export function categoricalColumns(info, { exclude = [], minLevels = 2, maxLevels = 64 } = {}) {
   return (info?.meta_cols || [])
-    .filter(col => (col.type === 'factor' || col.type === 'character') && col.n_unique >= 2 && col.n_unique <= 64)
+    .filter(col => (col.type === 'factor' || col.type === 'character') && col.n_unique >= minLevels && col.n_unique <= maxLevels)
     .map(col => col.name)
     .filter(name => typeof name === 'string' && !exclude.includes(name) && /^[A-Za-z][A-Za-z0-9_.-]{0,63}$/.test(name));
 }

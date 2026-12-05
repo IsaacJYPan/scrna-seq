@@ -198,6 +198,17 @@ export default function StudyDesign({ currentWs, datasetInfo, userId, callApi })
   }, [callApi, datasetInfo, objectId, objects, userId]);
   const objectInfo = useObjectInfo({ callApi, enabled: canInspectPrivateObject, objectKey: objectId });
   const columns = useMemo(() => categoricalColumns(objectInfo), [objectInfo]);
+  // A sample column may hold a single value (orig.ident of a one-sample
+  // object); it is still offered so the single-sample case is explained.
+  const sampleColumns = useMemo(() => categoricalColumns(objectInfo, { minLevels: 1, maxLevels: 200 }), [objectInfo]);
+  const levelsByColumn = useMemo(
+    () => Object.fromEntries((objectInfo?.meta_cols || []).map((col) => [col.name, col.n_unique])),
+    [objectInfo]
+  );
+  const savedConditionBySample = useMemo(() => {
+    const nameById = new Map(conditions.map((item) => [item.id, item.name]));
+    return Object.fromEntries(samples.map((item) => [item.name, nameById.get(item.conditionId) || '']));
+  }, [conditions, samples]);
 
   useEffect(() => {
     let cancelled = false;
@@ -481,6 +492,9 @@ export default function StudyDesign({ currentWs, datasetInfo, userId, callApi })
         {objectId && !recordedDesign && (canInspectPrivateObject ? (
           <StudyColumnsSetup
             columns={columns}
+            sampleColumns={sampleColumns}
+            levelsByColumn={levelsByColumn}
+            savedConditionBySample={savedConditionBySample}
             callApi={callApi}
             objectKey={objectId}
             disabled={!canWriteStudyDesign}

@@ -7,10 +7,23 @@ import { readWhileBusy } from '../hooks/useObjectInfo';
 // is read from those two columns.
 
 const SAMPLE_HINT = /^(sample|sample_id|sampleid|sample_name|orig\.ident|donor|patient|individual|replicate|library|section)$/i;
+// Chosen in the condition select when no column records the condition:
+// each sample is then given its condition by hand.
+export const BY_SAMPLE = '__by_sample__';
 const CONDITION_HINT = /^(condition|treatment|group|status|disease|genotype|stim|stimulation|timepoint|time)$/i;
 
 export function guessColumn(columns, pattern, exclude = '') {
   return columns.find(name => name !== exclude && pattern.test(name)) || '';
+}
+
+// Seurat records each cell's sample in orig.ident, so it is the usual
+// sample column. A one-valued orig.ident (the "SeuratProject" default)
+// says nothing, so a more specific column wins then.
+export function guessSampleColumn(columns, levelsByColumn = {}, exclude = '') {
+  const origIdent = columns.find(name => name === 'orig.ident' && name !== exclude);
+  if (origIdent && (levelsByColumn[origIdent] ?? 2) >= 2) return origIdent;
+  const multi = columns.find(name => name !== exclude && SAMPLE_HINT.test(name) && (levelsByColumn[name] ?? 2) >= 2);
+  return multi || origIdent || guessColumn(columns, SAMPLE_HINT, exclude);
 }
 
 // One row per sample: its condition (the most common one among its cells),
@@ -27,31 +40,49 @@ export function sampleRowsFrom(response) {
     }));
 }
 
-export default function StudyColumnsSetup({ columns, callApi, objectKey, disabled, busy, onApply, appliedColumn }) {
+export default function StudyColumnsSetup({
+  columns,
+  sampleColumns = columns,
+  levelsByColumn = {},
+  savedConditionBySample = {},
+  callApi,
+  objectKey,
+  disabled,
+  busy,
+  onApply,
+  appliedColumn,
+}) {
   const [conditionColumn, setConditionColumn] = useState('');
   const [sampleColumn, setSampleColumn] = useState('');
   const [rows, setRows] = useState(null);
   const [truncated, setTruncated] = useState(false);
   const [loadError, setLoadError] = useState('');
+  const [typed, setTyped] = useState({});
+  const bySample = conditionColumn === BY_SAMPLE;
 
-  // Suggest likely columns once the analysis's columns are known.
+  // Suggest likely columns once the analysis's columns are known. With no
+  // condition-like column, conditions are assigned per sample.
   useEffect(() => {
-    setConditionColumn(previous => (previous && columns.includes(previous) ? previous : guessColumn(columns, CONDITION_HINT)));
+    setConditionColumn(previous => (previous && (previous === BY_SAMPLE || columns.includes(previous))
+      ? previous
+      : (guessColumn(columns, CONDITION_HINT) || BY_SAMPLE)));
   }, [columns]);
   useEffect(() => {
-    setSampleColumn(previous => (previous && columns.includes(previous) && previous !== conditionColumn
+    setSampleColumn(previous => (previous && sampleColumns.includes(previous) && previous !== conditionColumn
       ? previous
-      : (appliedColumn && columns.includes(appliedColumn) && appliedColumn !== conditionColumn
+      : (appliedColumn && sampleColumns.includes(appliedColumn) && appliedColumn !== conditionColumn
         ? appliedColumn
-        : guessColumn(columns, SAMPLE_HINT, conditionColumn))));
-  }, [appliedColumn, columns, conditionColumn]);
+        : guessSampleColumn(sampleColumns, levelsByColumn, conditionColumn))));
+  }, [appliedColumn, sampleColumns, conditionColumn, levelsByColumn]);
 
   useEffect(() => {
     setRows(null);
     setLoadError('');
     if (!conditionColumn || !sampleColumn || conditionColumn === sampleColumn || typeof callApi !== 'function') return undefined;
     let alive = true;
-    const path = `/meta-values?column=${encodeURIComponent(sampleColumn)}&by=${encodeURIComponent(conditionColumn)}`;
+    const path = bySample
+      ? `/meta-values?column=${encodeURIComponent(sampleColumn)}`
+      : `/meta-values?column=${encodeURIComponent(sampleColumn)}&by=${encodeURIComponent(conditionColumn)}`;
     readWhileBusy(callApi, path, () => alive, {}, { useCache: false })
       .then(response => {
         if (!alive) return;
@@ -64,23 +95,33 @@ export default function StudyColumnsSetup({ columns, callApi, objectKey, disable
       })
       .catch(() => { if (alive) setLoadError('These columns could not be read from the open analysis.'); });
     return () => { alive = false; };
-  }, [callApi, conditionColumn, sampleColumn, objectKey]);
+  }, [bySample, callApi, conditionColumn, sampleColumn, objectKey]);
 
-  const conditionCount = useMemo(
-    () => new Set((rows || []).map(row => row.conditionName).filter(Boolean)).size,
-    [rows]
+  // In by-sample mode a row's condition is what was typed, else what was
+  // saved for that sample before.
+  const shown = useMemo(() => (rows || []).map(row => (bySample
+    ? { ...row, conditionName: (typed[row.name] ?? savedConditionBySample[row.name] ?? '').trim(), mixed: false }
+    : row)), [bySample, rows, savedConditionBySample, typed]);
+  const conditionNames = useMemo(
+    () => [...new Set(shown.map(row => row.conditionName).filter(Boolean))],
+    [shown]
   );
-  const mixed = (rows || []).filter(row => row.mixed);
-  const unlabelled = (rows || []).filter(row => !row.conditionName);
+  const conditionCount = conditionNames.length;
+  const mixed = shown.filter(row => row.mixed);
+  const unlabelled = shown.filter(row => !row.conditionName);
   const usable = rows && rows.length > 0 && !truncated && unlabelled.length === 0;
   const fewSamples = rows && conditionCount >= 2 && rows.length < conditionCount * 2;
+  const savedAlready = appliedColumn === sampleColumn
+    && (!bySample || shown.every(row => (savedConditionBySample[row.name] || '') === row.conditionName));
+  const listId = `conditions-${String(objectKey || 'object').replace(/[^A-Za-z0-9_-]/g, '')}`;
 
-  const select = (label, value, onChange, exclude, hint) => (
+  const select = (label, value, onChange, options, hint, extra = null) => (
     <label className="block min-w-0 space-y-1 text-sm">
       <span className="font-medium">{label}</span>
       <select className="input w-full" value={value} onChange={event => onChange(event.target.value)} disabled={disabled}>
         <option value="">Choose a column…</option>
-        {columns.filter(name => name !== exclude).map(name => <option key={name} value={name}>{name}</option>)}
+        {extra}
+        {options.map(name => <option key={name} value={name}>{name}</option>)}
       </select>
       {hint && <span className="block text-xs text-textMuted">{hint}</span>}
     </label>
@@ -90,11 +131,14 @@ export default function StudyColumnsSetup({ columns, callApi, objectKey, disable
     <section className="card min-w-0 space-y-4 p-4" aria-label="Samples and conditions">
       <div>
         <h2 className="font-semibold">1. Samples and conditions</h2>
-        <p className="mt-1 text-sm text-textMuted">Pick the metadata columns that say which condition and which sample each cell came from.</p>
+        <p className="mt-1 text-sm text-textMuted">Pick the metadata column that says which sample each cell came from, and where its condition is recorded.</p>
       </div>
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-        {select('Condition column', conditionColumn, setConditionColumn, '', 'e.g. treated / control')}
-        {select('Sample column', sampleColumn, setSampleColumn, conditionColumn, 'One value per biological sample or replicate')}
+        {select('Sample column', sampleColumn, setSampleColumn, sampleColumns.filter(name => name !== conditionColumn),
+          'One value per biological sample or replicate (Seurat: orig.ident)')}
+        {select('Condition', conditionColumn, setConditionColumn, columns.filter(name => name !== sampleColumn),
+          bySample ? 'Type each sample’s condition in the table below' : 'e.g. treated / control',
+          <option value={BY_SAMPLE}>No column: assign per sample</option>)}
       </div>
 
       {loadError && <p className="text-sm text-danger" role="alert">{loadError}</p>}
@@ -103,50 +147,80 @@ export default function StudyColumnsSetup({ columns, callApi, objectKey, disable
       {rows && (
         <div className="space-y-3">
           <p className="text-sm">
-            {rows.length} sample{rows.length === 1 ? '' : 's'} in {conditionCount} condition{conditionCount === 1 ? '' : 's'}.
+            {rows.length} sample{rows.length === 1 ? '' : 's'}{bySample && conditionCount === 0 ? '' : ` in ${conditionCount} condition${conditionCount === 1 ? '' : 's'}`}.
           </p>
-          <div className="max-h-64 overflow-auto rounded border border-border">
+          <div className="max-h-72 overflow-auto rounded border border-border">
             <table className="w-full text-left text-sm">
               <thead className="sticky top-0 bg-surface text-xs text-textMuted">
                 <tr><th className="px-3 py-2 font-medium">Sample</th><th className="px-3 py-2 font-medium">Condition</th><th className="px-3 py-2 text-right font-medium">Cells</th></tr>
               </thead>
               <tbody>
-                {rows.map(row => (
+                {shown.map(row => (
                   <tr key={row.name} className="border-t border-border">
                     <td className="px-3 py-1.5">{row.name}</td>
-                    <td className={`px-3 py-1.5 ${row.mixed || !row.conditionName ? 'text-amber-700 dark:text-amber-300' : ''}`}>
-                      {row.conditionName || 'none'}{row.mixed ? ' (mixed)' : ''}
-                    </td>
+                    {bySample ? (
+                      <td className="px-3 py-1">
+                        <input
+                          className="input w-full py-1 text-sm"
+                          list={listId}
+                          aria-label={`Condition for ${row.name}`}
+                          placeholder="e.g. control"
+                          value={typed[row.name] ?? savedConditionBySample[row.name] ?? ''}
+                          onChange={event => setTyped(previous => ({ ...previous, [row.name]: event.target.value }))}
+                          disabled={disabled}
+                          maxLength={80}
+                        />
+                      </td>
+                    ) : (
+                      <td className={`px-3 py-1.5 ${row.mixed || !row.conditionName ? 'text-amber-700 dark:text-amber-300' : ''}`}>
+                        {row.conditionName || 'none'}{row.mixed ? ' (mixed)' : ''}
+                      </td>
+                    )}
                     <td className="px-3 py-1.5 text-right tabular-nums">{row.cells.toLocaleString()}</td>
                   </tr>
                 ))}
               </tbody>
             </table>
+            {bySample && <datalist id={listId}>{conditionNames.map(name => <option key={name} value={name} />)}</datalist>}
           </div>
+          {rows.length === 1 && (
+            <p className="text-sm text-amber-700 dark:text-amber-300">
+              {sampleColumn} has a single value, so every cell counts as one sample. Choose the column that tells samples apart, if there is one.
+            </p>
+          )}
           {mixed.length > 0 && (
             <p className="text-sm text-amber-700 dark:text-amber-300">
               {mixed.length === 1 ? `Sample ${mixed[0].name} has` : `${mixed.length} samples have`} cells from more than one condition; each is counted under its most common condition. A sample column usually has one condition per sample.
             </p>
           )}
-          {unlabelled.length > 0 && (
+          {!bySample && unlabelled.length > 0 && (
             <p className="text-sm text-amber-700 dark:text-amber-300">Some samples have no condition value; fill the condition column or choose another.</p>
           )}
           {truncated && <p className="text-sm text-amber-700 dark:text-amber-300">This column has too many values to be a sample column.</p>}
-          {conditionCount < 2 && <p className="text-sm text-amber-700 dark:text-amber-300">A comparison needs at least two conditions.</p>}
+          {rows.length > 1 && conditionCount < 2 && !(bySample && unlabelled.length) && (
+            <p className="text-sm text-amber-700 dark:text-amber-300">A comparison needs at least two conditions.</p>
+          )}
           {fewSamples && (
             <p className="text-sm text-textMuted">With fewer than two samples per condition, a comparison has no replicates to estimate variation from.</p>
           )}
           <div className="flex flex-wrap items-center gap-3">
-            {appliedColumn === sampleColumn ? (
+            {savedAlready ? (
               <span className="text-sm text-textMuted">Saved. Cells are mapped to samples by {sampleColumn}.</span>
             ) : <button
               type="button"
               className="btn btn-primary text-sm"
               disabled={disabled || !!busy || !usable}
-              onClick={() => onApply({ sampleColumn, conditionColumn, samples: rows.map(row => ({ name: row.name, conditionName: row.conditionName })) })}
+              onClick={() => onApply({
+                sampleColumn,
+                conditionColumn: bySample ? '' : conditionColumn,
+                samples: shown.map(row => ({ name: row.name, conditionName: row.conditionName })),
+              })}
             >
               {busy === 'import-samples' ? 'Saving…' : 'Use these samples'}
             </button>}
+            {bySample && unlabelled.length > 0 && (
+              <span className="text-xs text-textMuted">{unlabelled.length} sample{unlabelled.length === 1 ? '' : 's'} still need a condition.</span>
+            )}
           </div>
         </div>
       )}
