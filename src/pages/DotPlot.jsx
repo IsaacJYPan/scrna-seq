@@ -297,7 +297,7 @@ export default function DotPlot({ datasetInfo, pipelineState, sessionReady, user
               style={{ width: grid.width, height: grid.height }}
             />
             <div className="flex items-center gap-3 text-xs text-textMuted pl-4" aria-label="Dot size key">
-              <span>Share of the cluster's cells that make the gene:</span>
+              <span>Cells in the cluster making the gene:</span>
               {[0.25, 0.5, 1].map((share) => (
                 <span key={share} className="inline-flex items-center gap-1.5">
                   <span aria-hidden="true" className="inline-block rounded-full border border-textMuted/60 bg-textMuted/30" style={{ width: Math.max(4, share * 28), height: Math.max(4, share * 28) }} />
