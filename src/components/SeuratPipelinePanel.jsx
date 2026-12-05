@@ -1064,12 +1064,12 @@ export function SeuratPipelinePanel({
                   )}
                   {multiSampleDesignValid && [...multiSampleConditionCounts.values()].some(count => count < 2) && (
                     <p className="mt-2 text-amber-800 dark:text-amber-200">
-                      The combined analysis can run, but replicate-aware condition testing requires at least two independent samples in each compared condition.
+                      This can run, but comparing conditions needs at least two samples (for example, two donors) in each condition.
                     </p>
                   )}
                   {multiSampleDesignValid && [...multiSampleConditionCounts.values()].every(count => count >= 2) && (
                     <p className="mt-2 text-success">
-                      The sample counts meet the minimum replication gate for sample-level condition comparisons.
+                      Each condition has at least two samples, so conditions can be compared across samples.
                     </p>
                   )}
                   <p className="mt-2">The saved object will contain <code>sample_id</code>, <code>condition</code>, <code>donor_code</code>, and <code>batch</code> metadata.</p>

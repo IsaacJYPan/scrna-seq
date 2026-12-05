@@ -797,7 +797,7 @@ describe('PipelineManager', () => {
     fireEvent.change(screen.getByLabelText('Condition for treated_1.h5'), { target: { value: 'treated' } });
     fireEvent.change(screen.getByLabelText('Condition for treated_2.h5'), { target: { value: 'treated' } });
 
-    expect(screen.getByText(/minimum replication gate/i)).toBeInTheDocument();
+    expect(screen.getByText(/Each condition has at least two samples/i)).toBeInTheDocument();
     const launch = screen.getByRole('button', { name: /Prepare multi-condition analysis/i });
     expect(screen.queryByLabelText('Donor code for control_1.h5')).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole('checkbox', { name: 'Also record donor and batch' }));
