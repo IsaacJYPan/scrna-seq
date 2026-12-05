@@ -19,6 +19,13 @@ export default function TissueMap({ callApi, datasetInfo, sessionReady, rSession
   const [geneInput, setGeneInput] = useState('');
   const [geneData, setGeneData] = useState(null);
   const [geneStatus, setGeneStatus] = useState({ loading: false, error: null });
+  // A region drawn with the lasso labels the spots inside it in a metadata
+  // column, so markers and DE can compare it with the rest of the tissue.
+  const [drawing, setDrawing] = useState(false);
+  const [region, setRegion] = useState(null);
+  const [regionName, setRegionName] = useState('');
+  const [regionColumn, setRegionColumn] = useState('region');
+  const [regionStatus, setRegionStatus] = useState({ saving: false, error: null, message: null });
   const contextKey = JSON.stringify([userEmail, objectId, rSessionId, sessionReady, colorBy, image]);
   const restored = useRestoredReduction({
     callApi, reduction: 'spatial', contextKey, groupBy: colorBy, image,
@@ -76,6 +83,33 @@ export default function TissueMap({ callApi, datasetInfo, sessionReady, rSession
   const changeSection = (next) => {
     setImage(next);
     if (shownGene) showGene(shownGene, next);
+  };
+
+  const onSelected = (event) => {
+    const lasso = event?.lassoPoints;
+    if (!drawing || !lasso || !Array.isArray(lasso.x) || lasso.x.length < 3) return;
+    setRegion({ x: lasso.x.map(Number), y: lasso.y.map(Number) });
+    setRegionStatus({ saving: false, error: null, message: null });
+  };
+  const cancelRegion = () => { setRegion(null); setDrawing(false); setRegionName(''); };
+  const saveRegion = async (event) => {
+    event.preventDefault();
+    if (!region || !regionName.trim() || !regionColumn.trim()) return;
+    setRegionStatus({ saving: true, error: null, message: null });
+    try {
+      const response = await callApi('/add-region', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ column: regionColumn.trim(), label: regionName.trim(), x: region.x, y: region.y, image: shownImage || undefined }),
+      }, { useCache: false });
+      if (response?.error) throw new Error(response.error);
+      setRegionStatus({ saving: false, error: null, message: response?.message || 'Region saved.' });
+      setRegion(null); setDrawing(false); setRegionName('');
+      setColorOptions(options => (options.includes(response.column) ? options : [...options, response.column]));
+      if (colorBy === response.column) restored.retry?.(); else setColorBy(response.column);
+    } catch (error) {
+      setRegionStatus({ saving: false, error: error?.message || 'The region could not be saved. Try again.', message: null });
+    }
   };
 
   const annotations = currentWs?.annotations;
@@ -138,7 +172,8 @@ export default function TissueMap({ callApi, datasetInfo, sessionReady, rSession
     showlegend: false,
     hovermode: 'closest',
     hoverlabel: getPlotHoverStyle(theme),
-  }), [plotText, theme]);
+    dragmode: drawing ? 'lasso' : 'zoom',
+  }), [plotText, theme, drawing]);
 
   if (!data && (liveUnavailable || liveReopening || uploadedOnly)) {
     return <LiveUnavailable reopening={liveReopening} uploadedOnly={uploadedOnly} onOpenTab={setActiveTab} />;
@@ -162,7 +197,32 @@ export default function TissueMap({ callApi, datasetInfo, sessionReady, rSession
         <div className="flex flex-col lg:flex-row gap-4 min-h-[480px] flex-1">
           <div className="card relative flex-1 min-h-[420px] p-2">
             <Plot data={geneTraces || scatter.traces} layout={layout} useResizeHandler className="w-full h-full"
+              onSelected={onSelected}
               config={{ displaylogo: false, responsive: true, modeBarButtonsToRemove: ['lasso2d', 'select2d'] }} />
+            <div className="absolute left-3 top-3 flex items-center gap-2">
+              {!drawing && <button type="button" className="btn btn-secondary text-xs" onClick={() => { setDrawing(true); setRegionStatus({ saving: false, error: null, message: null }); }}>Draw a region</button>}
+              {drawing && !region && <span className="rounded bg-surface/90 px-2 py-1 text-xs text-text shadow">Drag around the spots to label. <button type="button" className="underline" onClick={cancelRegion}>Cancel</button></span>}
+            </div>
+            {region && (
+              <form onSubmit={saveRegion} className="absolute right-3 top-12 w-72 rounded-lg border border-border bg-surface p-3 shadow-lg">
+                <p className="text-sm font-semibold text-text">Name this region</p>
+                <label className="mt-2 block text-xs font-medium text-textMuted" htmlFor="region-name">Region name</label>
+                <input id="region-name" className="input mt-1 w-full text-sm" value={regionName} maxLength={64} autoFocus
+                  placeholder="e.g. Tumour edge" onChange={event => setRegionName(event.target.value)} />
+                <label className="mt-2 block text-xs font-medium text-textMuted" htmlFor="region-column">Save in column</label>
+                <input id="region-column" className="input mt-1 w-full text-sm" value={regionColumn} maxLength={64}
+                  onChange={event => setRegionColumn(event.target.value)} />
+                <p className="mt-1 text-xs text-textMuted">Spots outside every region in this column are labelled Outside.</p>
+                {regionStatus.error && <p role="alert" className="mt-1 text-xs text-danger">{regionStatus.error}</p>}
+                <div className="mt-3 flex justify-end gap-2">
+                  <button type="button" className="btn btn-secondary text-xs" onClick={cancelRegion}>Cancel</button>
+                  <button type="submit" className="btn btn-primary text-xs" disabled={regionStatus.saving || !regionName.trim() || !regionColumn.trim()}>
+                    {regionStatus.saving ? 'Saving…' : 'Save region'}
+                  </button>
+                </div>
+              </form>
+            )}
+            {regionStatus.message && !region && <p role="status" className="absolute bottom-3 left-3 rounded bg-surface/90 px-2 py-1 text-xs text-text shadow">{regionStatus.message}</p>}
           </div>
           <div className="card p-4 lg:w-72 flex flex-col">
             <h4 className="font-semibold border-b border-border pb-2 mb-3 text-text text-sm">{shownGene ? 'Gene expression' : 'Spot groups'}</h4>

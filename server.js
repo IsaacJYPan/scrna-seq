@@ -248,7 +248,7 @@ const R_PROXY_PRODUCTION_ALLOWLIST = Object.freeze({
     '/genes', '/gene-expression', '/feature-values', '/heatmap', '/dot-plot', '/validate',
   ]),
   POST: new Set([
-    '/add-meta-mapping', '/qc',
+    '/add-meta-mapping', '/add-region', '/qc',
     '/export-preview', '/render-plot-base64',
   ]),
 });

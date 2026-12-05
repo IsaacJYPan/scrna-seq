@@ -2419,6 +2419,74 @@ function(res, req) {
 }
 
 
+# Spots whose tissue position lies inside the polygon (ray casting; points on
+# an edge may fall either side).
+points_in_polygon <- function(px, py, x, y) {
+  inside <- logical(length(px))
+  n <- length(x)
+  j <- n
+  for (i in seq_len(n)) {
+    crosses <- ((y[i] > py) != (y[j] > py)) &
+      (px < (x[j] - x[i]) * (py - y[i]) / (y[j] - y[i]) + x[i])
+    inside <- xor(inside, crosses)
+    j <- i
+  }
+  inside
+}
+
+#* Label the spots inside a region drawn on the tissue map
+#* @post /add-region
+#* @parser json
+function(res, req) {
+  if (is.null(global_obj)) return(list(error = "No object loaded"))
+  admission <- tryCatch(public_compute_admission(global_obj, "Tissue region"), error = identity)
+  if (inherits(admission, "error")) return(public_compute_admission_response(res, admission))
+  parsed <- tryCatch({
+    body <- req$body
+    if (!is.list(body)) stop("column, label, x and y are required.")
+    column <- public_scalar_text(body$column, "column")
+    if (!grepl("^[A-Za-z][A-Za-z0-9_.-]{0,63}$", column)) {
+      stop("Choose a column name that starts with a letter and uses only letters, numbers, '.', '_' or '-' (64 characters at most).")
+    }
+    meta <- global_obj@meta.data
+    if (column %in% c(PROTECTED_MAPPING_COLUMNS, "sample", "orig.ident", "ident") ||
+        (column %in% colnames(meta) && is.numeric(meta[[column]]))) {
+      stop(paste0("Choose a new column name; '", column, "' holds other values."))
+    }
+    label <- public_scalar_text(body$label, "label")
+    x <- suppressWarnings(as.numeric(unlist(body$x)))
+    y <- suppressWarnings(as.numeric(unlist(body$y)))
+    if (length(x) < 3L || length(x) != length(y) || length(x) > 5000L || any(!is.finite(c(x, y)))) {
+      stop("Draw a region with 3 to 5000 points.")
+    }
+    image <- if (is.character(body$image) && length(body$image) == 1L && nzchar(body$image)) body$image else NULL
+    if (!is.null(image) && !image %in% Images(global_obj)) stop("Choose one of this analysis's sections.")
+    list(column = column, label = label, x = x, y = y, image = image)
+  }, error = identity)
+  if (inherits(parsed, "error")) return(public_validation_response(res, parsed))
+  tissue <- tissue_embedding(global_obj, parsed$image)
+  if (is.null(tissue)) return(public_validation_response(res, simpleError("This analysis has no tissue image.")))
+  tryCatch({
+    inside <- points_in_polygon(tissue[, 1L], tissue[, 2L], parsed$x, parsed$y)
+    if (!any(inside)) stop("The region contains no spots. Draw around the spots to label.")
+    existing <- global_obj@meta.data[[parsed$column]]
+    values <- if (is.null(existing)) rep("Outside", ncol(global_obj)) else as.character(existing)
+    values[is.na(values)] <- "Outside"
+    names(values) <- colnames(global_obj)
+    values[rownames(tissue)[inside]] <- parsed$label
+    mark_live_session_changed()
+    global_obj[[parsed$column]] <<- unname(values)
+    list(
+      message = paste0("Labelled ", sum(inside), " spots as ", parsed$label, " in ", parsed$column, "."),
+      column = parsed$column,
+      region_spots = sum(inside),
+      groups = as.list(bounded_public_labels(unique(unname(values)))),
+      live_state = live_session_revision_state()
+    )
+  }, error = function(e) public_validation_response(res, e))
+}
+
+
 #* Subset the Seurat object by a metadata column and selected values
 #* @post /subset
 #* @parser json

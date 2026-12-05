@@ -487,7 +487,7 @@ result with several sections shows a Section picker and draws one image at a tim
 (`&image=<name>`). Type a gene under "Show a gene" to colour the spots by its normalized
 expression instead; the values come from `/feature-values?gene=<g>&reduction=spatial`. The
 page reads coordinates through the read-only `/reduction-results?reduction=spatial`
-route; it computes and records nothing. Analyses without a tissue image say so.
+route; viewing records nothing. Analyses without a tissue image say so.
 Below the gene box, "Genes with a spatial pattern" lists the genes the spatial
 run ranked highest by Moran's I (normalized expression of the variable genes on
 a six-nearest-neighbour graph of spots within each section; 0 means no pattern,
@@ -505,6 +505,15 @@ the clusters the run found. The heatmap follows the grouping the map is coloured
 by: after reclustering, or when colouring by another metadata column such as
 cell type, it is computed again for those labels (100 shuffles above 50,000
 spots) and kept in memory for the session.
+
+"Draw a region" switches the map to a lasso: drag around spots, name the region
+and choose a metadata column (default `region`). `POST /add-region` with
+`{column, label, x, y, image}` labels the spots inside the polygon (tissue
+coordinates of the shown section) and keeps earlier labels in that column;
+spots outside every region read `Outside`. The map then colours by the column,
+so the neighbourhood heatmap compares the regions, and the column can be used
+for markers or differential expression like any other grouping. It is a live
+change until you save the analysis.
 
 Xenium and arbitrary spatial layouts are not yet supported, and spatial
 sections can be integrated with Harmony only (not Seurat CCA or RPCA).

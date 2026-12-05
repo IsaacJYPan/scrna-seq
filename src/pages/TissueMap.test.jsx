@@ -2,9 +2,13 @@ import React from 'react';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 
-const { plotRenderSpy } = vi.hoisted(() => ({ plotRenderSpy: vi.fn() }));
+const { plotRenderSpy, plotSelect } = vi.hoisted(() => ({ plotRenderSpy: vi.fn(), plotSelect: { current: null } }));
 vi.mock('../components/Plot', () => ({
-  default: ({ data = [], layout }) => { plotRenderSpy(data, layout); return <div data-testid="plot-stub" />; },
+  default: ({ data = [], layout, onSelected }) => {
+    plotRenderSpy(data, layout);
+    if (onSelected) plotSelect.current = onSelected;
+    return <div data-testid="plot-stub" />;
+  },
   supportsWebGL: () => false,
   getPlotHoverStyle: theme => ({ theme }),
 }));
@@ -124,6 +128,28 @@ describe('TissueMap', () => {
     expect(await screen.findByText('Neighbouring cell_type groups')).toBeInTheDocument();
     const heatmap = plotRenderSpy.mock.calls.map(([traces]) => traces[0]).find(trace => trace?.type === 'heatmap');
     expect(heatmap.x).toEqual(['T cell', 'B cell']);
+  });
+
+  it('labels the spots inside a drawn region and colours the map by that column', async () => {
+    const callApi = vi.fn(async (url, options) => {
+      if (url === '/genes') return { genes: [] };
+      if (url === '/add-region') return { message: 'Labelled 2 spots as Edge in region.', column: 'region', region_spots: 2 };
+      return { result: {
+        exists: true, reduction: 'spatial', n_cells: 3, n_points: 3, sampled: false, settings: { image: 'slice1' },
+        group_by_options: ['seurat_clusters'],
+        trace_data: [{ name: 'Cluster 0', x: [1, 2], y: [3, 4] }, { name: 'Cluster 1', x: [9], y: [9] }],
+      } };
+    });
+    render(<TissueMap {...props(callApi)} />);
+    fireEvent.click(await screen.findByRole('button', { name: 'Draw a region' }));
+    expect(plotRenderSpy.mock.calls.at(-1)[1].dragmode).toBe('lasso');
+    await React.act(async () => plotSelect.current({ lassoPoints: { x: [0, 5, 5, 0], y: [0, 0, 5, 5] } }));
+    fireEvent.change(screen.getByLabelText('Region name'), { target: { value: 'Edge' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Save region' }));
+    await waitFor(() => expect(callApi.mock.calls.at(-1)[0]).toBe('/reduction-results?reduction=spatial&group_by=region'));
+    const saved = callApi.mock.calls.find(([url]) => url === '/add-region');
+    expect(JSON.parse(saved[1].body)).toEqual({ column: 'region', label: 'Edge', x: [0, 5, 5, 0], y: [0, 0, 5, 5], image: 'slice1' });
+    expect(await screen.findByText('Labelled 2 spots as Edge in region.')).toBeInTheDocument();
   });
 
   it('explains how to get a tissue map when the analysis has no image', async () => {
