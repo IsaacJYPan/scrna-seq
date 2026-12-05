@@ -442,6 +442,7 @@ export default function ProjectHistory({
             <Section title="Runs for this dataset">
               <JobList
                 jobs={analysisRuns}
+                currentAnalysisId={selectedObjectId}
                 analysisObjects={currentWs?.objects || []}
                 userId={userId}
                 onRetry={launchJobRetry}

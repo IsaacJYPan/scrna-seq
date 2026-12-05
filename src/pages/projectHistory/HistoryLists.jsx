@@ -41,8 +41,23 @@ const MANUALLY_RETRYABLE_JOB_TYPES = new Set([
   'explore.summarize.v1', 'condition.pseudobulk_de.v1',
 ]);
 
+// What sets one run apart from others of its kind, in the words its page uses.
+const EXPLORE_RECIPE_LABELS = {
+  overview: 'Overview of the dataset',
+  feature_by_group: 'A few genes across clusters',
+  metadata_distribution: 'Spread of one cell measurement',
+  group_composition: 'Cluster makeup of each sample',
+};
+
+export function runDetail(job) {
+  const params = job?.parameters || {};
+  if (job?.jobType === 'explore.summarize.v1') return EXPLORE_RECIPE_LABELS[params.recipe] || null;
+  return null;
+}
+
 export function JobList({
   jobs,
+  currentAnalysisId = null,
   analysisObjects = [],
   userId,
   onRetry,
@@ -89,12 +104,15 @@ export function JobList({
                   {displayStatus(job.status)}
                 </StatusBadge>
               </div>
+              {(runDetail(job) || owner !== 'You' || job.analysisObjectId !== currentAnalysisId || resultName || retrySource) && (
               <div className="mt-2 grid gap-1 text-xs text-textMuted sm:grid-cols-2">
-                <span>Owner: <span className="text-text">{owner}</span></span>
-                <span>Input: <span className="text-text">{sourceName || 'No saved-analysis input'}</span></span>
+                {runDetail(job) && <span className="text-text">{runDetail(job)}</span>}
+                {owner !== 'You' && <span>Owner: <span className="text-text">{owner}</span></span>}
+                {job.analysisObjectId !== currentAnalysisId && <span>Input: <span className="text-text">{sourceName || 'No saved-analysis input'}</span></span>}
                 {resultName && <span>Saved result: <span className="text-text">{resultName}</span></span>}
                 {retrySource && <span>Recovery: <span className="text-text">Retry of prior {displayJobLabel(retrySource.jobType).toLowerCase()} run</span></span>}
               </div>
+              )}
             </div>
             <p className="text-xs text-textMuted">{formatDate(job.createdAt)}</p>
           </div>
