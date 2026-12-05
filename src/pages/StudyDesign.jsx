@@ -11,7 +11,10 @@ import {
   SampleMappings,
   ComparisonForm,
   SavedContrasts,
+  comparisonName,
 } from '../components/StudyDesignForms';
+import StudyColumnsSetup from '../components/StudyColumnsSetup';
+import { categoricalColumns, useObjectInfo } from '../hooks/useObjectInfo';
 import { findRecordedSampleDesign, planIsEmpty, planRecordedSampleImport } from '../studyDesignImport';
 
 function errorMessage(error) {
@@ -29,6 +32,8 @@ function errorMessage(error) {
     'Study-design operation failed. Review the settings and try again.'
   );
 }
+
+const CONTROL_NAME = /^(control|ctrl|ctl|untreated|healthy|normal|wt|wild[ _-]?type|vehicle|baseline|mock|naive|unstim(ulated)?)$/i;
 
 export default function StudyDesign({ currentWs, datasetInfo, userId, callApi }) {
   const formId = useId();
@@ -175,22 +180,29 @@ export default function StudyDesign({ currentWs, datasetInfo, userId, callApi })
   useEffect(() => {
     if (datasetInfo?.id) setObjectId(datasetInfo.id);
   }, [datasetInfo?.id]);
-  useEffect(() => {
-    let cancelled = false;
-    setSingleSampleWarning(null);
+  // The open analysis's columns can be read only when the chosen version is
+  // the one loaded in this person's live session.
+  const canInspectPrivateObject = useMemo(() => {
     const workspaceSelected = objects.find((object) => object.id === objectId);
     const selected =
       datasetInfo?.id === objectId
         ? { ...(workspaceSelected || {}), ...datasetInfo }
         : workspaceSelected;
-    const canInspectPrivateObject =
+    return Boolean(
+      objectId &&
       datasetInfo?.id === objectId &&
-      bindingsContext?.projectId === projectId &&
-      bindingsContext?.objectId === objectId &&
       selected?.liveState === 'attached' &&
       Number(selected?.ownerUserId) === Number(userId) &&
-      typeof callApi === 'function';
-    if (!canInspectPrivateObject)
+      typeof callApi === 'function'
+    );
+  }, [callApi, datasetInfo, objectId, objects, userId]);
+  const objectInfo = useObjectInfo({ callApi, enabled: canInspectPrivateObject, objectKey: objectId });
+  const columns = useMemo(() => categoricalColumns(objectInfo), [objectInfo]);
+
+  useEffect(() => {
+    let cancelled = false;
+    setSingleSampleWarning(null);
+    if (!canInspectPrivateObject || !mappingsReady || bindings.length === 0)
       return () => {
         cancelled = true;
       };
@@ -203,7 +215,7 @@ export default function StudyDesign({ currentWs, datasetInfo, userId, callApi })
       return () => {
         cancelled = true;
       };
-    const column = mappedColumns[0] || 'orig.ident';
+    const column = mappedColumns[0];
     void callApi('/meta-values?column=' + encodeURIComponent(column))
       .then((result) => {
         if (!cancelled) setSingleSampleWarning(Number(result?.n_unique) === 1 ? column : null);
@@ -214,7 +226,7 @@ export default function StudyDesign({ currentWs, datasetInfo, userId, callApi })
     return () => {
       cancelled = true;
     };
-  }, [bindings, bindingsContext, callApi, datasetInfo, objectId, objects, projectId, userId]);
+  }, [bindings, callApi, canInspectPrivateObject, mappingsReady]);
 
   const mutate = async (key, action) => {
     if (!canWriteStudyDesign || busy) return;
@@ -236,18 +248,25 @@ export default function StudyDesign({ currentWs, datasetInfo, userId, callApi })
     [mappingsReady, recordedDesign, conditions, samples, bindings]
   );
 
-  const importRecordedSamples = () => {
-    if (!recordedDesign || !recordedPlan || planIsEmpty(recordedPlan)) return;
+  // Registers the conditions and samples a design names and maps the open
+  // analysis's cells to them; existing entries are kept unchanged.
+  const applySampleDesign = (design) => {
+    const plan = planRecordedSampleImport({ recorded: design, conditions, samples, bindings });
+    if (plan.conflicts.length) {
+      setError(plan.conflicts.join(' '));
+      return;
+    }
+    if (planIsEmpty(plan)) return;
     void mutate('import-samples', async () => {
       const api = window.electronAPI;
-      for (const name of recordedPlan.conditionsToCreate) {
+      for (const name of plan.conditionsToCreate) {
         await api.createStudyCondition(projectId, { name });
       }
       const currentConditions = await api.listStudyConditions(projectId);
       const conditionIdByName = new Map(
         (currentConditions || []).map((item) => [item.name.trim().toLocaleLowerCase('en-US'), item.id])
       );
-      for (const row of recordedPlan.samplesToCreate) {
+      for (const row of plan.samplesToCreate) {
         await api.createBiologicalSample(projectId, {
           name: row.name,
           conditionId: conditionIdByName.get(row.conditionName.toLocaleLowerCase('en-US')),
@@ -260,7 +279,7 @@ export default function StudyDesign({ currentWs, datasetInfo, userId, callApi })
       const sampleIdByName = new Map(
         (currentSamples || []).map((item) => [item.name.trim().toLocaleLowerCase('en-US'), item.id])
       );
-      for (const row of recordedPlan.bindingsToCreate) {
+      for (const row of plan.bindingsToCreate) {
         await api.bindSampleToAnalysisObject(projectId, objectId, {
           sampleId: sampleIdByName.get(row.sampleName.toLocaleLowerCase('en-US')),
           cellMetadataColumn: row.cellMetadataColumn,
@@ -269,6 +288,22 @@ export default function StudyDesign({ currentWs, datasetInfo, userId, callApi })
       }
     });
   };
+
+  // Pre-fill the comparison: the control-like condition as the reference.
+  useEffect(() => {
+    if (conditions.length < 2) return;
+    setContrast((current) => {
+      if (current.numeratorConditionId || current.denominatorConditionId) return current;
+      const reference = conditions.find((item) => CONTROL_NAME.test(item.name)) || conditions[0];
+      const other = conditions.find((item) => item.id !== reference.id);
+      return { ...current, numeratorConditionId: other.id, denominatorConditionId: reference.id };
+    });
+  }, [conditions]);
+
+  const importRecordedSamples = () => {
+    if (recordedDesign) applySampleDesign(recordedDesign);
+  };
+  const mappedColumn = [...new Set(bindings.map((item) => item.cellMetadataColumn).filter(Boolean))];
 
   const createCondition = (event) => {
     event.preventDefault();
@@ -312,9 +347,10 @@ export default function StudyDesign({ currentWs, datasetInfo, userId, callApi })
 
   const createContrast = (event) => {
     event.preventDefault();
+    const name = comparisonName(contrast, conditions);
     if (
       !objectId ||
-      !contrast.name.trim() ||
+      !name ||
       !contrast.numeratorConditionId ||
       !contrast.denominatorConditionId
     )
@@ -322,7 +358,7 @@ export default function StudyDesign({ currentWs, datasetInfo, userId, callApi })
     void mutate('contrast', async () => {
       await window.electronAPI.createConditionContrast(projectId, {
         ...contrast,
-        name: contrast.name.trim(),
+        name,
         analysisObjectId: objectId,
       });
       setContrast(emptyContrast);
@@ -374,9 +410,8 @@ export default function StudyDesign({ currentWs, datasetInfo, userId, callApi })
             role="status"
             className="rounded-lg border border-amber-500/30 bg-amber-500/10 p-3 text-sm text-amber-700 dark:text-amber-300"
           >
-            This analysis contains one <code>{singleSampleWarning}</code> group. Map cells through a
-            metadata column that distinguishes independent biological samples before condition-level
-            inference.
+            Every cell is mapped through <code>{singleSampleWarning}</code>, which has only one value, so there
+            is a single sample. Pick a sample column with one value per biological sample or replicate.
           </div>
         )}
         {conditionComparisonStarted && (
@@ -443,42 +478,23 @@ export default function StudyDesign({ currentWs, datasetInfo, userId, callApi })
           </section>
         )}
 
-        <fieldset disabled={!canWriteStudyDesign} className="space-y-4 min-w-0">
-          <ConditionsForm
-            conditions={conditions}
-            conditionName={conditionName}
-            setConditionName={setConditionName}
+        {objectId && !recordedDesign && (canInspectPrivateObject ? (
+          <StudyColumnsSetup
+            columns={columns}
+            callApi={callApi}
+            objectKey={objectId}
+            disabled={!canWriteStudyDesign}
             busy={busy}
-            onSubmit={createCondition}
+            onApply={applySampleDesign}
+            appliedColumn={mappedColumn.length === 1 ? mappedColumn[0] : ''}
           />
+        ) : (
+          <p className="panel text-sm text-textMuted">
+            Open this saved version in Explore to pick its condition and sample columns here.
+          </p>
+        ))}
 
-          {/* Later steps appear once what they depend on exists. */}
-          {conditions.length === 0 && (
-            <p className="text-sm text-textMuted">Add a condition to start registering samples.</p>
-          )}
-          {conditions.length > 0 && <BiologicalSamples
-            formId={formId}
-            samples={samples}
-            conditions={conditions}
-            sample={sample}
-            setSample={setSample}
-            selectIds={selectIds}
-            busy={busy}
-            onSubmit={createSample}
-          />}
-
-          {samples.length > 0 && <SampleMappings
-            binding={binding}
-            setBinding={setBinding}
-            samples={samples}
-            selectIds={selectIds}
-            busy={busy}
-            objectId={objectId}
-            mappingsReady={mappingsReady}
-            bindings={bindings}
-            onSubmit={createBinding}
-          />}
-
+        <fieldset disabled={!canWriteStudyDesign} className="space-y-4 min-w-0">
           {conditions.length >= 2 && samples.length > 0 && <ComparisonForm
             contrast={contrast}
             setContrast={setContrast}
@@ -486,13 +502,48 @@ export default function StudyDesign({ currentWs, datasetInfo, userId, callApi })
             selectIds={selectIds}
             busy={busy}
             objectId={objectId}
+            cellTypeColumns={columns}
             onSubmit={createContrast}
           />}
-          {conditions.length > 0 && (conditions.length < 2 || samples.length === 0) && (
-            <p className="text-sm text-textMuted">
-              Comparisons become available with at least two conditions and registered samples.
-            </p>
-          )}
+
+          <details className="card min-w-0 p-4" open={conditions.length > 0 && samples.length === 0 ? true : undefined}>
+            <summary className="cursor-pointer text-sm font-medium">
+              Set up conditions and samples by hand
+              <span className="ml-2 font-normal text-textMuted">
+                {conditions.length} condition{conditions.length === 1 ? '' : 's'}, {samples.length} sample{samples.length === 1 ? '' : 's'}
+              </span>
+            </summary>
+            <div className="mt-4 space-y-4">
+              <ConditionsForm
+                conditions={conditions}
+                conditionName={conditionName}
+                setConditionName={setConditionName}
+                busy={busy}
+                onSubmit={createCondition}
+              />
+              {conditions.length > 0 && <BiologicalSamples
+                formId={formId}
+                samples={samples}
+                conditions={conditions}
+                sample={sample}
+                setSample={setSample}
+                selectIds={selectIds}
+                busy={busy}
+                onSubmit={createSample}
+              />}
+              {samples.length > 0 && <SampleMappings
+                binding={binding}
+                setBinding={setBinding}
+                samples={samples}
+                selectIds={selectIds}
+                busy={busy}
+                objectId={objectId}
+                mappingsReady={mappingsReady}
+                bindings={bindings}
+                onSubmit={createBinding}
+              />}
+            </div>
+          </details>
         </fieldset>
 
         <SavedContrasts

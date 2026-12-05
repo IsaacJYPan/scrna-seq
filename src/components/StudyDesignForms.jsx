@@ -5,7 +5,7 @@ import { formatDate, parseServerTime } from './analysisRunDisplay';
 export function ConditionsForm({ conditions, conditionName, setConditionName, busy, onSubmit }) {
   return (
     <form className="card min-w-0 p-4 space-y-3" onSubmit={onSubmit}>
-      <h3 className="font-semibold">1. Conditions</h3>
+      <h3 className="font-semibold">Conditions</h3>
       <div className="flex flex-wrap gap-2">
         {conditions.map((item) => (
           <span
@@ -50,7 +50,7 @@ export function BiologicalSamples({
   return (
     <section className="card min-w-0 p-4 space-y-3" aria-labelledby={formId + '-samples-heading'}>
       <h3 id={formId + '-samples-heading'} className="font-semibold">
-        2. Biological samples
+        Biological samples
       </h3>
       <p className="text-sm text-textMuted">
         {samples.length} registered sample{samples.length === 1 ? '' : 's'}. Donor and condition
@@ -186,7 +186,7 @@ export function SampleMappings({
   return (
     <form className="card min-w-0 p-4 grid grid-cols-1 sm:grid-cols-2 gap-3" onSubmit={onSubmit}>
       <h3 className="sm:col-span-2 font-semibold flex items-center gap-2">
-        3. Map cells to samples
+        Map cells to samples
       </h3>
       <div className="block space-y-1 text-sm">
         <label htmlFor={selectIds.boundSample}>Biological sample</label>
@@ -265,6 +265,15 @@ export function SampleMappings({
   );
 }
 
+// "Compare A against B" with the cell-type column; the name, the unit of
+// replication and donor pairing are under Advanced with sensible defaults.
+export function comparisonName(contrast, conditions) {
+  const name = (id) => conditions.find((item) => item.id === id)?.name || '';
+  const numerator = name(contrast.numeratorConditionId);
+  const denominator = name(contrast.denominatorConditionId);
+  return contrast.name.trim() || (numerator && denominator ? `${numerator} vs ${denominator}` : '');
+}
+
 export function ComparisonForm({
   contrast,
   setContrast,
@@ -273,114 +282,121 @@ export function ComparisonForm({
   busy,
   objectId,
   onSubmit,
+  cellTypeColumns = [],
 }) {
+  const conditionSelect = (id, label, field, help) => (
+    <div className="block min-w-0 space-y-1 text-sm">
+      <label htmlFor={id} className="font-medium">{label}</label>
+      <select
+        id={id}
+        className="input w-full"
+        value={contrast[field]}
+        onChange={(event) => setContrast({ ...contrast, [field]: event.target.value })}
+      >
+        <option value="">Select condition</option>
+        {conditions.map((item) => (
+          <option key={item.id} value={item.id}>
+            {item.name}
+          </option>
+        ))}
+      </select>
+      <span className="block text-xs text-textMuted">{help}</span>
+    </div>
+  );
+  const sameCondition = contrast.numeratorConditionId && contrast.numeratorConditionId === contrast.denominatorConditionId;
   return (
     <form className="card min-w-0 p-4 grid grid-cols-1 sm:grid-cols-2 gap-3" onSubmit={onSubmit}>
-      <h3 className="sm:col-span-2 font-semibold">4. Condition comparison</h3>
-      <label className="block space-y-1 text-sm">
-        <span>Contrast name</span>
-        <input
-          className="input w-full"
-          value={contrast.name}
-          onChange={(event) => setContrast({ ...contrast, name: event.target.value })}
-        />
-      </label>
-      <div className="grid min-w-0 grid-cols-1 sm:grid-cols-2 gap-2">
-        <div className="block min-w-0 space-y-1 text-sm">
-          <label htmlFor={selectIds.numeratorCondition}>Numerator condition</label>
-          <select
-            id={selectIds.numeratorCondition}
-            className="input w-full"
-            value={contrast.numeratorConditionId}
-            onChange={(event) =>
-              setContrast({ ...contrast, numeratorConditionId: event.target.value })
-            }
-          >
-            <option value="">Select condition</option>
-            {conditions.map((item) => (
-              <option key={item.id} value={item.id}>
-                {item.name}
-              </option>
-            ))}
-          </select>
-        </div>
-        <div className="block min-w-0 space-y-1 text-sm">
-          <label htmlFor={selectIds.denominatorCondition}>Denominator condition</label>
-          <select
-            id={selectIds.denominatorCondition}
-            className="input w-full"
-            value={contrast.denominatorConditionId}
-            onChange={(event) =>
-              setContrast({ ...contrast, denominatorConditionId: event.target.value })
-            }
-          >
-            <option value="">Select condition</option>
-            {conditions.map((item) => (
-              <option key={item.id} value={item.id}>
-                {item.name}
-              </option>
-            ))}
-          </select>
-        </div>
+      <div className="sm:col-span-2">
+        <h2 className="font-semibold">2. Compare conditions</h2>
+        <p className="mt-1 text-sm text-textMuted">Genes that change between two conditions, tested within each cell type with samples as replicates.</p>
       </div>
+      {conditionSelect(selectIds.numeratorCondition, 'Compare', 'numeratorConditionId', 'Positive fold changes mean higher here.')}
+      {conditionSelect(selectIds.denominatorCondition, 'Against (reference)', 'denominatorConditionId', 'Usually the control.')}
       <label className="block space-y-1 text-sm">
-        <span>Cell type column</span>
-        <input
-          className="input w-full"
-          value={contrast.cellTypeColumn}
-          onChange={(event) => setContrast({ ...contrast, cellTypeColumn: event.target.value })}
-        />
-      </label>
-      <div className="block space-y-1 text-sm">
-        <label htmlFor={selectIds.replicationUnit}>Replication unit</label>
-        <select
-          id={selectIds.replicationUnit}
-          className="input w-full"
-          value={contrast.unitOfReplication}
-          onChange={(event) =>
-            setContrast({
-              ...contrast,
-              unitOfReplication: event.target.value,
-              paired: event.target.value === 'donor' ? contrast.paired : false,
-            })
-          }
-        >
-          <option value="sample">Independent samples</option>
-          <option value="donor">Independent donors</option>
-        </select>
-      </div>
-      <div className="text-sm">
-        <label className={`flex items-center gap-2 ${contrast.unitOfReplication !== 'donor' ? 'text-textMuted' : ''}`}>
+        <span className="font-medium">Cell type column</span>
+        {cellTypeColumns.length ? (
+          <select
+            className="input w-full"
+            value={contrast.cellTypeColumn}
+            onChange={(event) => setContrast({ ...contrast, cellTypeColumn: event.target.value })}
+          >
+            {!cellTypeColumns.includes(contrast.cellTypeColumn) && <option value={contrast.cellTypeColumn}>{contrast.cellTypeColumn}</option>}
+            {cellTypeColumns.map((name) => <option key={name} value={name}>{name}</option>)}
+          </select>
+        ) : (
           <input
-            type="checkbox"
-            checked={contrast.paired}
-            disabled={contrast.unitOfReplication !== 'donor'}
-            aria-describedby="study-paired-help"
-            onChange={(event) => setContrast({ ...contrast, paired: event.target.checked })}
+            className="input w-full"
+            value={contrast.cellTypeColumn}
+            onChange={(event) => setContrast({ ...contrast, cellTypeColumn: event.target.value })}
           />
-          Paired by donor
-        </label>
-        <p id="study-paired-help" className="mt-1 text-xs text-textMuted">
-          {contrast.unitOfReplication === 'donor'
-            ? 'Tick when each donor gave a sample in every condition; the model then compares conditions within each donor.'
-            : 'Pairing compares conditions within each donor, so it needs Independent donors as the replication unit.'}
-        </p>
-      </div>
-      <p className="sm:col-span-2 rounded border border-border bg-background p-2 text-xs text-textMuted">
-        Model: <code>{contrast.paired ? '~ donor + condition' : '~ condition'}</code>. Batch values
-        are retained as metadata but are not included in this model.
-      </p>
+        )}
+        <span className="block text-xs text-textMuted">Clusters, or cell-type labels if you added them.</span>
+      </label>
+      <details className="sm:col-span-2 text-sm">
+        <summary className="cursor-pointer text-textMuted">Advanced</summary>
+        <div className="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-2">
+          <label className="block space-y-1">
+            <span>Comparison name</span>
+            <input
+              className="input w-full"
+              placeholder={comparisonName({ ...contrast, name: '' }, conditions) || 'e.g. treated vs control'}
+              value={contrast.name}
+              onChange={(event) => setContrast({ ...contrast, name: event.target.value })}
+            />
+          </label>
+          <div className="block space-y-1">
+            <label htmlFor={selectIds.replicationUnit}>Replicates are</label>
+            <select
+              id={selectIds.replicationUnit}
+              className="input w-full"
+              value={contrast.unitOfReplication}
+              onChange={(event) =>
+                setContrast({
+                  ...contrast,
+                  unitOfReplication: event.target.value,
+                  paired: event.target.value === 'donor' ? contrast.paired : false,
+                })
+              }
+            >
+              <option value="sample">Independent samples</option>
+              <option value="donor">Independent donors</option>
+            </select>
+          </div>
+          <div>
+            <label className={`flex items-center gap-2 ${contrast.unitOfReplication !== 'donor' ? 'text-textMuted' : ''}`}>
+              <input
+                type="checkbox"
+                checked={contrast.paired}
+                disabled={contrast.unitOfReplication !== 'donor'}
+                aria-describedby="study-paired-help"
+                onChange={(event) => setContrast({ ...contrast, paired: event.target.checked })}
+              />
+              Paired by donor
+            </label>
+            <p id="study-paired-help" className="mt-1 text-xs text-textMuted">
+              {contrast.unitOfReplication === 'donor'
+                ? 'Tick when each donor gave a sample in every condition; the model then compares conditions within each donor.'
+                : 'Pairing compares conditions within each donor, so it needs Independent donors.'}
+            </p>
+          </div>
+          <p className="sm:col-span-2 rounded border border-border bg-background p-2 text-xs text-textMuted">
+            Model: <code>{contrast.paired ? '~ donor + condition' : '~ condition'}</code>. Batch values
+            are retained as metadata but are not included in this model.
+          </p>
+        </div>
+      </details>
+      {sameCondition && <p className="sm:col-span-2 text-sm text-amber-700 dark:text-amber-300">Choose two different conditions.</p>}
       <button
         className="btn btn-primary text-sm w-full sm:w-fit sm:col-span-2 sm:justify-self-start"
         disabled={
           !!busy ||
           !objectId ||
-          !contrast.name.trim() ||
           !contrast.numeratorConditionId ||
-          !contrast.denominatorConditionId
+          !contrast.denominatorConditionId ||
+          sameCondition
         }
       >
-        Save comparison design
+        Save comparison
       </button>
     </form>
   );

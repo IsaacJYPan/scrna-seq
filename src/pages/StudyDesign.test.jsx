@@ -193,7 +193,7 @@ describe('StudyDesign', () => {
     expect(await screen.findByRole('alert')).toHaveTextContent(/One metadata value cannot represent multiple independent samples/i);
   });
 
-  it('warns before condition inference when the attached object has one orig.ident group', async () => {
+  it('does not guess a sample column for the warning before any cells are mapped', async () => {
     const callApi = vi.fn(async () => ({ n_unique: 1 }));
     render(
       <StudyDesign
@@ -206,8 +206,9 @@ describe('StudyDesign', () => {
       />
     );
 
-    expect(await screen.findByRole('status')).toHaveTextContent(/contains one orig.ident group/i);
-    expect(callApi).toHaveBeenCalledWith('/meta-values?column=orig.ident');
+    expect(await screen.findByRole('region', { name: 'Samples and conditions' })).toBeInTheDocument();
+    expect(callApi).not.toHaveBeenCalledWith('/meta-values?column=orig.ident');
+    expect(screen.queryByRole('status')).not.toBeInTheDocument();
   });
   it('checks the mapped sample column instead of orig.ident for a multi-sample cohort', async () => {
     window.electronAPI.listAnalysisObjectSampleBindings.mockResolvedValue(
@@ -234,7 +235,7 @@ describe('StudyDesign', () => {
       datasetInfo={{ id: 'ao_private_1', projectId: 'proj_private_1', liveState: 'attached', ownerUserId: 7 }}
       userId={7} callApi={callApi} />);
 
-    expect(await screen.findByRole('status')).toHaveTextContent(/contains one sample id group/i);
+    expect(await screen.findByRole('status')).toHaveTextContent(/mapped through sample id, which has only one value/i);
     expect(callApi).toHaveBeenCalledWith('/meta-values?column=sample%20id');
   });
 
@@ -249,13 +250,16 @@ describe('StudyDesign', () => {
       userId={7} callApi={callApi} />);
 
     await waitFor(() => expect(finishMappings).toBeTypeOf('function'));
-    expect(callApi).not.toHaveBeenCalled();
+    expect(callApi).not.toHaveBeenCalledWith(expect.stringMatching(/^\/meta-values\?column=[^&]*$/));
     finishMappings([{ id: 'mapping', cellMetadataColumn: 'sample_id' }]);
     await waitFor(() => expect(callApi).toHaveBeenCalledWith('/meta-values?column=sample_id'));
     expect(screen.queryByRole('status')).not.toBeInTheDocument();
   });
 
   it('does not inspect the active R object when the form selects another saved version', async () => {
+    window.electronAPI.listAnalysisObjectSampleBindings.mockResolvedValue([{
+      id: 'mapping', sampleName: 'Sample 1', cellMetadataColumn: 'orig.ident', cellMetadataValue: 'C1',
+    }]);
     const callApi = vi.fn(async () => ({ n_unique: 1 }));
     render(<StudyDesign currentWs={{ ...workspace, objects: [
       ...workspace.objects,

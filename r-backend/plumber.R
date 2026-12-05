@@ -2281,7 +2281,8 @@ function(res, group_by = "", preflight = "false", min_cells_per_group = "10") {
 #* Get all unique values (with counts) for a metadata column
 #* `by` (optional): another metadata column; each value then carries the most
 #* common non-missing `by` value among its cells, so labels already applied to
-#* clusters can be shown again. An unknown `by` column is ignored.
+#* clusters can be shown again, and `label_count`, how many different `by`
+#* values its cells carry. An unknown `by` column is ignored.
 #* @get /meta-values
 function(res, column, by = NULL) {
   if (is.null(global_obj)) return(list(error = "No object loaded"))
@@ -2302,15 +2303,21 @@ function(res, column, by = NULL) {
   counts_tbl <- sort(table(vals), decreasing = TRUE)
   returned_names <- head(names(counts_tbl), MAX_PUBLIC_METADATA_VALUES)
   by_labels <- NULL
+  by_counts <- NULL
   if (!is.null(by) && length(by) == 1L && nzchar(by) && !identical(by, column)) {
     by_column <- tryCatch(public_metadata_column(global_obj, by, "by"), error = function(e) NULL)
     if (!is.null(by_column)) {
       by_vals <- as.character(global_obj@meta.data[[by_column]])
-      by_labels <- vapply(returned_names, function(name) {
-        labelled <- by_vals[!is.na(vals) & vals == name & !is.na(by_vals) & nzchar(by_vals)]
+      labelled_by <- lapply(returned_names, function(name) {
+        by_vals[!is.na(vals) & vals == name & !is.na(by_vals) & nzchar(by_vals)]
+      })
+      by_labels <- vapply(labelled_by, function(labelled) {
         if (!length(labelled)) return(NA_character_)
         names(sort(table(labelled), decreasing = TRUE))[[1]]
       }, character(1))
+      # How many different `by` values a value's cells carry: a sample whose
+      # cells span two conditions shows 2.
+      by_counts <- vapply(labelled_by, function(labelled) length(unique(labelled)), integer(1))
     }
   }
   list(
@@ -2325,6 +2332,7 @@ function(res, column, by = NULL) {
         count = as.integer(counts_tbl[[returned_names[[index]]]])
       )
       if (!is.null(by_labels) && !is.na(by_labels[[index]])) row$label <- bounded_public_labels(by_labels[[index]])
+      if (!is.null(by_counts)) row$label_count <- by_counts[[index]]
       row
     })
   )
