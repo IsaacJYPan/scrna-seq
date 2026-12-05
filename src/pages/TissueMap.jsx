@@ -144,17 +144,28 @@ export default function TissueMap({ callApi, datasetInfo, sessionReady, rSession
   const plotText = theme === 'dark' ? '#94a3b8' : '#475569';
   // Which clusters border each other on the tissue, from the spatial run:
   // permutation z-scores, positive when two clusters touch more than chance.
-  const neighbourhood = data?.result?.neighbourhood;
+  const [neighbourScope, setNeighbourScope] = useState('all');
+  const pooledNeighbourhood = data?.result?.neighbourhood;
+  const sectionNeighbourhood = Array.isArray(pooledNeighbourhood?.section?.z) ? pooledNeighbourhood.section : null;
+  // The same test inside the section on screen, when the analysis has several.
+  const neighbourhood = useMemo(() => (neighbourScope === 'section' && sectionNeighbourhood
+    ? { ...pooledNeighbourhood, z: sectionNeighbourhood.z, permutations: sectionNeighbourhood.permutations }
+    : pooledNeighbourhood), [neighbourScope, sectionNeighbourhood, pooledNeighbourhood]);
   const neighbourGroups = typeof neighbourhood?.group_by === 'string' && neighbourhood.group_by !== 'seurat_clusters' ? neighbourhood.group_by : null;
   const neighbourhoodPlot = useMemo(() => {
     if (!neighbourhood || !Array.isArray(neighbourhood.clusters) || !Array.isArray(neighbourhood.z)) return null;
     // Cluster annotations are keyed by cluster number, so they only apply to the cluster view.
-    const names = neighbourhood.clusters.map(name => (!neighbourGroups && annotations?.[String(name).replace('Cluster ', '')]) || name);
-    const limit = Math.max(3, ...neighbourhood.z.flat().map(value => Math.abs(Number(value) || 0)));
+    const allNames = neighbourhood.clusters.map(name => (!neighbourGroups && annotations?.[String(name).replace('Cluster ', '')]) || name);
+    const allRows = neighbourhood.z.map(row => (Array.isArray(row) ? row : []).map(value => (typeof value === 'number' ? value : null)));
+    // One section's view leaves out the groups it has no tested pairs for.
+    const keep = allNames.map((_, index) => !neighbourhood.section || neighbourScope !== 'section' || allRows[index]?.some(value => value !== null));
+    const names = allNames.filter((_, index) => keep[index]);
+    const rows = allRows.filter((_, index) => keep[index]).map(row => row.filter((_, index) => keep[index]));
+    const limit = Math.max(3, ...rows.flat().map(value => Math.abs(Number(value) || 0)));
     return {
       data: [{
         // Pairs that never share a section come back empty and stay blank.
-        type: 'heatmap', x: names, y: names, z: neighbourhood.z.map(row => (Array.isArray(row) ? row : []).map(value => (typeof value === 'number' ? value : null))),
+        type: 'heatmap', x: names, y: names, z: rows,
         colorscale: [[0, '#2166ac'], [0.5, theme === 'dark' ? '#2a2f3a' : '#f7f7f7'], [1, '#b2182b']], zmin: -limit, zmax: limit,
         colorbar: { title: { text: 'z', side: 'right' }, thickness: 12, outlinewidth: 0 },
         hovertemplate: '%{y} next to %{x}<br>z = %{z:.1f}<extra></extra>',
@@ -168,7 +179,7 @@ export default function TissueMap({ callApi, datasetInfo, sessionReady, rSession
         hoverlabel: getPlotHoverStyle(theme),
       },
     };
-  }, [neighbourhood, neighbourGroups, annotations, plotText, theme]);
+  }, [neighbourhood, neighbourScope, neighbourGroups, annotations, plotText, theme]);
   const geneTraces = useMemo(() => (geneData ? [{
     type: geneData.expression.length > 10000 ? 'scattergl' : 'scatter',
     mode: 'markers',
@@ -332,9 +343,18 @@ export default function TissueMap({ callApi, datasetInfo, sessionReady, rSession
       {result && neighbourhoodPlot && (
         <div className="card p-4 mt-4 shrink-0">
           <h4 className="font-semibold text-text text-sm">{neighbourGroups ? `Neighbouring ${neighbourGroups} groups` : 'Neighbouring clusters'}</h4>
+          {sectionNeighbourhood && (
+            <div className="mt-2 flex w-fit rounded border border-border p-0.5 text-xs" role="group" aria-label="Neighbourhood sections">
+              {[['all', 'All sections'], ['section', 'This section']].map(([value, label]) => (
+                <button key={value} type="button" aria-pressed={neighbourScope === value}
+                  className={`rounded px-2.5 py-1 ${neighbourScope === value ? 'bg-primary text-white' : 'text-textMuted hover:text-text'}`}
+                  onClick={() => setNeighbourScope(value)}>{label}</button>
+              ))}
+            </div>
+          )}
           <p className="mt-1 mb-2 text-xs text-textMuted">
-            How often spots of two {neighbourGroups ? 'groups' : 'clusters'} sit next to each other ({neighbourhood.k} nearest spots, within each section), compared with
-            {' '}{neighbourhood.permutations} random shuffles of the labels. Red: they border each other more than chance; blue: less; blank: never in the same section.
+            How often spots of two {neighbourGroups ? 'groups' : 'clusters'} sit next to each other ({neighbourhood.k} nearest spots, {neighbourScope === 'section' && sectionNeighbourhood ? `in ${sectionNeighbourhood.image} only` : 'within each section'}), compared with
+            {' '}{neighbourhood.permutations} random shuffles of the labels. Red: they border each other more than chance; blue: less; blank: {neighbourScope === 'section' && sectionNeighbourhood ? 'a group is not in this section, or one group fills it' : 'never in the same section'}.
           </p>
           <Plot data={neighbourhoodPlot.data} layout={neighbourhoodPlot.layout} useResizeHandler className="w-full"
             config={{ displaylogo: false, responsive: true }} />

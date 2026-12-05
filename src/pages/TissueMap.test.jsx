@@ -116,6 +116,32 @@ describe('TissueMap', () => {
     expect(heatmap.zmax).toBe(20);
   });
 
+  it('switches the neighbourhood to the section on screen', async () => {
+    plotRenderSpy.mockClear();
+    const callApi = vi.fn(async (url) => {
+      if (url === '/genes') return { genes: [] };
+      return { result: {
+        exists: true, reduction: 'spatial', n_cells: 2, n_points: 2, sampled: false,
+        settings: { image: 's1_sectionB' }, images: ['s1_sectionB', 's2_sectionA'],
+        neighbourhood: {
+          clusters: ['Cluster 0', 'Cluster 1', 'Cluster 2'], z: [[20, -15, 1], [-15, 18, 2], [1, 2, 3]], k: 6, permutations: 200,
+          section: { image: 's1_sectionB', permutations: 100, z: [[9, -7, null], [-7, 5, null], [null, null, null]] },
+        },
+        trace_data: [{ name: 'Cluster 0', x: [1], y: [3] }, { name: 'Cluster 1', x: [2], y: [4] }],
+      } };
+    });
+    render(<TissueMap {...props(callApi)} />);
+    fireEvent.click(await screen.findByRole('button', { name: 'This section' }));
+    expect(screen.getByText(/in s1_sectionB only/)).toBeInTheDocument();
+    expect(screen.getByText(/100 random shuffles/)).toBeInTheDocument();
+    const heatmaps = plotRenderSpy.mock.calls.map(([traces]) => traces[0]).filter(trace => trace?.type === 'heatmap');
+    // Cluster 2 has no spots in this section, so it is left out.
+    expect(heatmaps.at(-1).z).toEqual([[9, -7], [-7, 5]]);
+    expect(heatmaps.at(-1).x).toEqual(['Cluster 0', 'Cluster 1']);
+    fireEvent.click(screen.getByRole('button', { name: 'All sections' }));
+    expect(screen.getByText(/200 random shuffles/)).toBeInTheDocument();
+  });
+
   it('names the grouping when the neighbourhood is computed for a metadata column', async () => {
     const callApi = vi.fn(async (url) => {
       if (url === '/genes') return { genes: [] };

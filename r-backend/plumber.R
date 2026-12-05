@@ -3478,6 +3478,18 @@ current_cluster_neighbourhood <- function(labels) {
   nh
 }
 
+# Per-section neighbourhood for the labels the tissue map is coloured by, kept
+# in memory against the exact labels like the pooled result.
+current_section_neighbourhood <- function(labels) {
+  cached <- global_obj@misc$cluster_neighbourhood_sections
+  if (is.list(cached) && identical(cached$labels, labels)) return(cached)
+  per <- spatial_neighbourhood_by_section(global_obj, labels, permutations = if (length(labels) > 50000L) 50L else 100L)
+  if (is.null(per)) return(NULL)
+  per$labels <- labels
+  global_obj@misc$cluster_neighbourhood_sections <<- per
+  per
+}
+
 spatial_moran_genes <- function(obj, features, k = 6L, chunk = 100L) {
   if (!length(Images(obj)) || !length(features)) return(NULL)
   pairs <- spatial_neighbour_pairs(obj, k)
@@ -3612,6 +3624,16 @@ function(res, reduction = "umap", group_by = "", image = "") {
           z = lapply(seq_len(nrow(nh$z)), function(i) round(as.numeric(nh$z[i, ]), 2)),
           k = nh$k, permutations = nh$permutations)
         if (nzchar(group_by)) result$neighbourhood$group_by <- group_by
+        # With several sections, the same test inside the section on screen.
+        shown <- attr(tissue, "image")
+        if (length(Images(global_obj)) > 1L && is_scalar_string(shown)) {
+          per <- tryCatch(current_section_neighbourhood(unname(labels_all)), error = function(e) NULL)
+          section_z <- if (is.list(per) && identical(per$clusters, nh$clusters)) per$sections[[shown]]$z else NULL
+          if (is.matrix(section_z)) {
+            result$neighbourhood$section <- list(image = shown, permutations = per$permutations,
+              z = lapply(seq_len(nrow(section_z)), function(i) round(as.numeric(section_z[i, ]), 2)))
+          }
+        }
       }
     }
     if (identical(reduction, "pca")) {
