@@ -24,13 +24,13 @@ describe('Inspect deployment policy', () => {
     const props = { obj: { id: 'ao_review', name: 'Metadata review' }, callApi, workspaceObjects: [] };
     const view = render(<Inspect {...props} globalTab="inspect" />);
     await screen.findByRole('region', { name: 'Dataset summary' });
-    fireEvent.click(screen.getByRole('button', { name: 'Metadata', exact: true }));
-    fireEvent.change(screen.getByPlaceholderText('Filter columns…'), { target: { value: 'sample' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Cell information', exact: true }));
+    fireEvent.change(screen.getByPlaceholderText('Find a column…'), { target: { value: 'sample' } });
     view.rerender(<Inspect {...props} globalTab="qc" />);
     view.rerender(<Inspect {...props} globalTab="inspect" />);
-    expect(screen.getByPlaceholderText('Filter columns…')).toHaveValue('sample');
+    expect(screen.getByPlaceholderText('Find a column…')).toHaveValue('sample');
     await act(async () => completeRefresh(objectInfo()));
-    expect(screen.getByPlaceholderText('Filter columns…')).toHaveValue('sample');
+    expect(screen.getByPlaceholderText('Find a column…')).toHaveValue('sample');
   });
   it('omits production-blocked CSV import and live subsetting while keeping bounded mapping', async () => {
     const callApi = vi.fn(async (endpoint) => {
@@ -51,13 +51,13 @@ describe('Inspect deployment policy', () => {
     expect(screen.queryByRole('button', { name: 'Subset' })).not.toBeInTheDocument();
     expect(screen.queryByText(/Subsetting is disabled in this deployment/i)).not.toBeInTheDocument();
 
-    fireEvent.click(screen.getByRole('button', { name: 'Metadata' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Cell information' }));
     expect(screen.queryByText(/Subsetting is disabled in this deployment/i)).not.toBeInTheDocument();
-    fireEvent.click(screen.getByRole('button', { name: 'Add Metadata' }));
-    expect(await screen.findByRole('button', { name: 'Map from Column' })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Add labels' }));
+    expect(await screen.findByLabelText('Start from')).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Import CSV' })).not.toBeInTheDocument();
     expect(screen.queryByText(/Click to select CSV/i)).not.toBeInTheDocument();
-    expect(screen.getByText(/This import and subsetting option is not available in this deployment/i)).toBeInTheDocument();
+    expect(screen.queryByText(/not available in this deployment/i)).not.toBeInTheDocument();
   });
 
   it('shows a calm dataset summary with primary dimensions and grouped secondary details', async () => {
@@ -76,10 +76,9 @@ describe('Inspect deployment policy', () => {
     const summary = screen.getByRole('region', { name: 'Dataset summary' });
     expect(within(summary).getByText('Cells')).toBeVisible();
     expect(within(summary).getByText('120')).toBeVisible();
-    expect(within(summary).getByText('Features')).toBeVisible();
+    expect(within(summary).getByText('Genes measured')).toBeVisible();
     expect(within(summary).getByText('800')).toBeVisible();
-    expect(within(summary).getByText('Active assay')).toBeVisible();
-    expect(within(summary).getByText('Metadata columns')).toBeVisible();
+    expect(within(summary).getByText('Cell information columns')).toBeVisible();
     expect(within(summary).getByText('1')).toBeVisible();
     expect(screen.queryByText('ANALYSIS DETAILS')).not.toBeInTheDocument();
   });
@@ -103,7 +102,8 @@ describe('Inspect deployment policy', () => {
     );
 
     await waitFor(() => expect(callApi).toHaveBeenCalledWith('/object-info', {}, { useCache: false }));
-    fireEvent.click(screen.getByRole('button', { name: 'Add Metadata' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Add labels' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Import a table' }));
     fireEvent.click(await screen.findByText(/Click to select CSV/i));
     expect(await screen.findByText('donor-metadata.tsv')).toBeInTheDocument();
     expect(container.textContent).not.toMatch(/C:\\private-data|private-data/i);

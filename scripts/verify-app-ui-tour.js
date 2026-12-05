@@ -198,7 +198,7 @@ async function prepareView(page, destination) {
   } else if (destination === 'validation') await page.getByRole('button', { name: 'Run Validation', exact: true }).click();
   else if (destination === 'qc') await page.getByRole('button', { name: 'Detected genes', exact: true }).click();
   else if (destination === 'pca') await page.getByRole('button', { name: 'Cells on components 1 and 2', exact: true }).click();
-  else if (destination === 'inspect') { await page.getByRole('button', { name: 'Metadata', exact: true }).click(); await page.getByPlaceholder('Filter columns…').fill('count'); }
+  else if (destination === 'inspect') { await page.getByRole('button', { name: 'Cell information', exact: true }).click(); await page.getByPlaceholder('Find a column…').fill('count'); }
   else if (destination === 'cluster') await page.getByLabel('PC Dimensions', { exact: true }).fill('12');
   else if (destination === 'expert-r') {
     await page.getByRole('textbox', { name: 'R script', exact: true }).fill('# UI revisit draft\nsummary(obj)');
@@ -531,8 +531,8 @@ async function walkthrough(browser) {
       }else if(destination==='expert-r'){
         await humanClick(page.getByRole('button',{name:'Interactive console',exact:true}));await chapter(label+' · Interactive console');await read(3000);await scrollThrough();
       }else if(destination==='inspect'){
-        await page.getByPlaceholder('Filter columns…').fill('');
-        for(const name of ['Overview','Add Metadata','Subset'])await subview(label+' · '+name,name);
+        await page.getByPlaceholder('Find a column…').fill('');
+        for(const name of ['Overview','Add labels','Subset'])await subview(label+' · '+name,name);
       }else if(destination==='qc'){
         for(const name of ['Mitochondrial RNA','RNA counts','Compare two measures','Summary table'])await subview(label+' · '+name,name);
       }else if(destination==='pca'){

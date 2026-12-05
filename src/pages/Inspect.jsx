@@ -6,6 +6,13 @@ import {
   Check, Plus
 } from 'lucide-react';
 import { publicErrorMessage } from '../publicError';
+import { friendlyColumnName } from '../columnLabels';
+
+function roundShown(value) {
+  const n = Number(value);
+  if (!Number.isFinite(n)) return '—';
+  return Math.abs(n) >= 100 ? Math.round(n).toLocaleString() : String(Math.round(n * 100) / 100);
+}
 
 // Removed API constant
 // ── Helpers ────────────────────────────────────────────────────────
@@ -37,64 +44,46 @@ function forceArray(val) {
 
 // ── Tab components ─────────────────────────────────────────────────
 
-function OverviewTab({ info }) {
-  const reductionColor = (r) => {
-    if (r === 'pca') return 'primary';
-    if (r === 'umap') return 'green';
-    return 'slate';
-  };
+const STEP_NAMES = { pca: 'PCA', umap: 'UMAP', tsne: 't-SNE', harmony: 'Integration (Harmony)', integrated_pca: 'Integration (PCA)' };
 
+function OverviewTab({ info }) {
   const assays = forceArray(info.assays).filter(v => typeof v === 'string');
   const reductions = forceArray(info.reductions).filter(v => typeof v === 'string');
 
   return (
     <div className="space-y-6">
       <section aria-label="Dataset summary" className="rounded-xl border border-border bg-surface p-5">
-        <dl className="grid grid-cols-2 gap-x-6 gap-y-4">
+        <dl className="grid grid-cols-2 gap-x-6 gap-y-4 sm:grid-cols-3">
           <div>
             <dt className="text-sm text-textMuted">Cells</dt>
             <dd className="mt-1 text-2xl font-semibold tabular-nums text-text">{info.n_cells?.toLocaleString() ?? '—'}</dd>
           </div>
           <div>
-            <dt className="text-sm text-textMuted">Features</dt>
+            <dt className="text-sm text-textMuted">Genes measured</dt>
             <dd className="mt-1 text-2xl font-semibold tabular-nums text-text">{info.n_features?.toLocaleString() ?? '—'}</dd>
           </div>
-        </dl>
-        <dl className="mt-5 grid gap-x-8 gap-y-3 border-t border-border pt-4 sm:grid-cols-2">
-          <div className="flex items-center justify-between gap-4">
-            <dt className="text-sm text-textMuted">Active assay</dt>
-            <dd className="text-sm font-medium text-text">{info.active_assay || '—'}</dd>
-          </div>
-          <div className="flex items-center justify-between gap-4">
-            <dt className="text-sm text-textMuted">Metadata columns</dt>
-            <dd className="text-sm font-medium tabular-nums text-text">{info.meta_cols?.length ?? '—'}</dd>
+          <div>
+            <dt className="text-sm text-textMuted">Cell information columns</dt>
+            <dd className="mt-1 text-2xl font-semibold tabular-nums text-text">{info.meta_cols?.length ?? '—'}</dd>
           </div>
         </dl>
+        {assays.length > 1 && (
+          <p className="mt-4 border-t border-border pt-3 text-sm text-textMuted">
+            Measurement sets: {assays.map(a => a === info.active_assay ? `${a} (in use)` : a).join(', ')}
+          </p>
+        )}
       </section>
 
-      {/* Assays */}
-      {assays.length > 1 && (
-        <div>
-          <h3 className="mb-2 text-sm font-medium text-text">Assays</h3>
-          <div className="flex flex-wrap gap-2">
-            {assays.map(a => (
-              <Badge key={a} color={a === info.active_assay ? 'primary' : 'slate'}>{a}</Badge>
-            ))}
-          </div>
-        </div>
-      )}
-
-      {/* Reductions */}
       <div>
-        <h3 className="mb-2 text-sm font-medium text-text">Reductions</h3>
+        <h3 className="mb-2 text-sm font-medium text-text">Maps and summaries computed</h3>
         {reductions.length > 0 ? (
           <div className="flex flex-wrap gap-2">
             {reductions.map(r => (
-              <Badge key={r} color={reductionColor(r)}>{r.toUpperCase()} ✓</Badge>
+              <Badge key={r} color="slate">{STEP_NAMES[r.toLowerCase()] || r} ✓</Badge>
             ))}
           </div>
         ) : (
-          <p className="text-sm text-textMuted">No reductions computed yet.</p>
+          <p className="text-sm text-textMuted">None yet. PCA and UMAP add them.</p>
         )}
       </div>
     </div>
@@ -114,39 +103,36 @@ function MetadataTab({ info }) {
     <div className="space-y-4">
       <input
         type="text"
-        placeholder="Filter columns…"
+        placeholder="Find a column…"
         value={search}
         onChange={e => setSearch(e.target.value)}
-        className="w-full bg-slate-800 border border-slate-700 rounded-lg px-3 py-2 text-sm text-white placeholder-slate-500 focus:outline-none focus:border-primary"
+        aria-label="Find a column"
+        className="w-full bg-surface border border-border rounded-lg px-3 py-2 text-sm text-text placeholder:text-textMuted focus:outline-none focus:border-primary"
       />
       <div className="space-y-2 max-h-[480px] overflow-y-auto custom-scrollbar pr-1">
         {cols.map(col => (
-          <div key={toStr(col.name)} className="bg-slate-800/60 border border-slate-700/50 rounded-xl p-3">
-            <div className="flex items-center justify-between mb-1.5">
-              <span className="text-sm font-bold text-white font-mono">{toStr(col.name)}</span>
-              <Badge color={toStr(col.type) === 'numeric' ? 'primary' : 'amber'}>{toStr(col.type)}</Badge>
+          <div key={toStr(col.name)} className="bg-surface border border-border rounded-xl p-3">
+            <div className="flex items-baseline justify-between gap-3 mb-1.5">
+              <span className="min-w-0 text-sm font-medium text-text">
+                {friendlyColumnName(toStr(col.name)) || <span className="font-mono">{toStr(col.name)}</span>}
+                {friendlyColumnName(toStr(col.name)) && <span className="ml-2 font-mono text-xs text-textMuted">{toStr(col.name)}</span>}
+              </span>
+              <span className="shrink-0 text-xs text-textMuted">{toStr(col.type) === 'numeric' ? 'Numbers' : 'Categories'}</span>
             </div>
-            <div className="text-xs text-slate-400">
+            <div className="text-xs text-textMuted tabular-nums">
               {toStr(col.type) === 'numeric' ? (
-                <span>
-                  <span className="text-slate-400">min </span><span className="text-slate-300">{col.min}</span>
-                  <span className="text-slate-400 mx-2">·</span>
-                  <span className="text-slate-400">mean </span><span className="text-slate-300">{col.mean}</span>
-                  <span className="text-slate-400 mx-2">·</span>
-                  <span className="text-slate-400">max </span><span className="text-slate-300">{col.max}</span>
-                </span>
+                <span>Lowest {roundShown(col.min)} · average {roundShown(col.mean)} · highest {roundShown(col.max)}</span>
               ) : (
                 <span>
-                  <span className="text-slate-400">{col.n_unique} unique — </span>
-                  {forceArray(col.preview).join(', ')}
-                  {col.n_unique > 5 && <span className="text-slate-400"> …</span>}
+                  {col.n_unique} {Number(col.n_unique) === 1 ? 'value' : 'values'}: {forceArray(col.preview).join(', ')}
+                  {col.n_unique > 5 && ' …'}
                 </span>
               )}
             </div>
           </div>
         ))}
         {cols.length === 0 && (
-          <p className="text-slate-400 text-sm text-center py-8">No metadata columns found.</p>
+          <p className="text-textMuted text-sm text-center py-8">No columns match.</p>
         )}
       </div>
     </div>
@@ -250,32 +236,20 @@ function AddMetadataTab({ onMetaAdded, info, callApi, legacyLiveMutationToolsEna
 
   return (
     <div className="space-y-5">
-      {/* Mode Selector */}
-      <div className="flex bg-slate-800/60 p-1 rounded-xl">
-        {legacyLiveMutationToolsEnabled && (
-          <button
-            onClick={() => { setMode('csv'); setResult(null); setError(null); }}
-            className={`flex-1 py-1.5 text-xs font-medium rounded-lg transition-all ${
-              mode === 'csv' ? 'bg-slate-700 text-white shadow-sm' : 'text-slate-400 hover:text-slate-300'
-            }`}
-          >
-            Import CSV
-          </button>
-        )}
-        <button
-          onClick={() => { setMode('map'); setResult(null); setError(null); }}
-          className={`flex-1 py-1.5 text-xs font-medium rounded-lg transition-all ${
-            mode === 'map' ? 'bg-slate-700 text-white shadow-sm' : 'text-slate-400 hover:text-slate-300'
-          }`}
-        >
-          Map from Column
-        </button>
-      </div>
-
-      {!legacyLiveMutationToolsEnabled && (
-        <div className="flex items-start gap-2 text-amber-300 text-xs bg-amber-900/20 border border-amber-700/40 rounded-lg p-3">
-          <AlertTriangle size={14} className="flex-shrink-0 mt-0.5" />
-          This import and subsetting option is not available in this deployment. You can still create bounded metadata mappings here.
+      {legacyLiveMutationToolsEnabled && (
+        <div className="flex bg-surface border border-border p-1 rounded-xl" role="group" aria-label="How to add">
+          {[['csv', 'Import a table'], ['map', 'Name groups of an existing column']].map(([id, label]) => (
+            <button
+              key={id}
+              onClick={() => { setMode(id); setResult(null); setError(null); }}
+              aria-pressed={mode === id}
+              className={`flex-1 py-1.5 text-xs font-medium rounded-lg transition-all ${
+                mode === id ? 'bg-primary/10 text-text shadow-sm' : 'text-textMuted hover:text-text'
+              }`}
+            >
+              {label}
+            </button>
+          ))}
         </div>
       )}
 
@@ -361,63 +335,66 @@ function AddMetadataTab({ onMetaAdded, info, callApi, legacyLiveMutationToolsEna
       
       {mode === 'map' && (
         <div className="space-y-4">
-          <p className="text-xs text-slate-400 leading-relaxed">
-            Create a new metadata column by mapping values from an existing categorical column (like sample ID or cluster).
+          <p className="text-sm text-textMuted leading-relaxed">
+            Give names to the groups in an existing column. For example, pick the sample column and write which condition each sample belongs to, or pick clusters and write a cell type for each.
           </p>
 
-          <div className="flex gap-4">
-            <div className="flex-1">
-              <label className="block text-xs font-medium text-slate-400 mb-1.5">
-                Source Column
+          <div className="grid gap-4 sm:grid-cols-2">
+            <div>
+              <label htmlFor="meta-source" className="block text-xs font-medium text-textMuted mb-1.5">
+                Start from
               </label>
               <select
+                id="meta-source"
                 value={sourceCol}
                 onChange={e => setSourceCol(e.target.value)}
-                className="w-full bg-slate-800 border border-slate-700 rounded-lg px-3 py-2 text-sm text-white focus:outline-none focus:border-primary"
+                className="w-full bg-surface border border-border rounded-lg px-3 py-2 text-sm text-text focus:outline-none focus:border-primary"
               >
-                <option value="">— select source column —</option>
+                <option value="">Choose a column</option>
                 {(info?.meta_cols || []).filter(c => c.type !== 'numeric').map(c => (
-                  <option key={c.name} value={c.name}>{c.name} ({c.n_unique} unique)</option>
+                  <option key={c.name} value={c.name}>{friendlyColumnName(c.name) || c.name} ({c.n_unique} {Number(c.n_unique) === 1 ? 'group' : 'groups'})</option>
                 ))}
               </select>
             </div>
-            
-            <div className="flex-1">
-              <label className="block text-xs font-medium text-slate-400 mb-1.5">
-                New Column Name
+
+            <div>
+              <label htmlFor="meta-new-name" className="block text-xs font-medium text-textMuted mb-1.5">
+                Name of the new column
               </label>
               <input
                 type="text"
                 value={newCol}
                 onChange={e => setNewCol(e.target.value)}
-                placeholder="e.g. Genotype"
-                className="w-full bg-slate-800 border border-slate-700 rounded-lg px-3 py-2 text-sm text-white focus:outline-none focus:border-primary"
+                id="meta-new-name"
+                placeholder="e.g. condition or cell_type"
+                className="w-full bg-surface border border-border rounded-lg px-3 py-2 text-sm text-text focus:outline-none focus:border-primary"
               />
             </div>
           </div>
 
           {sourceCol && (
             <div>
-              <label className="block text-xs font-medium text-slate-400 mb-1.5">
-                Value Mapping
-              </label>
+              <p className="block text-xs font-medium text-textMuted mb-1.5">
+                Name for each group (groups left blank get no name)
+              </p>
               {loadingVals ? (
                 <div className="flex justify-center py-4"><Spinner /></div>
               ) : (
                 <div className="space-y-2 max-h-60 overflow-y-auto custom-scrollbar pr-1">
                   {sourceVals.map(({ value, count }) => (
-                    <div key={value} className="flex items-center gap-3 bg-slate-800/60 p-2 rounded-lg border border-slate-700/50">
-                      <div className="w-1/2 flex items-center justify-between px-2">
-                        <span className="text-sm font-mono text-white truncate" title={value}>{value}</span>
-                        <span className="text-xs text-slate-400">{count?.toLocaleString()} cells</span>
+                    <div key={value} className="flex items-center gap-3 bg-surface p-2 rounded-lg border border-border">
+                      <div className="w-1/2 flex items-center justify-between gap-2 px-2">
+                        <span className="text-sm text-text truncate" title={value}>{value}</span>
+                        <span className="shrink-0 text-xs text-textMuted">{count?.toLocaleString()} cells</span>
                       </div>
-                      <div className="text-slate-400">→</div>
+                      <div className="text-textMuted" aria-hidden="true">→</div>
                       <input
                         type="text"
                         value={mapping[value] ?? ''}
                         onChange={e => setMapping({ ...mapping, [value]: e.target.value })}
-                        placeholder="Mapped value"
-                        className="flex-1 bg-slate-900 border border-slate-700 rounded-md px-2 py-1.5 text-sm text-white focus:outline-none focus:border-primary"
+                        aria-label={`Name for ${value}`}
+                        placeholder="Name"
+                        className="flex-1 bg-surface border border-border rounded-md px-2 py-1.5 text-sm text-text focus:outline-none focus:border-primary"
                       />
                     </div>
                   ))}
@@ -432,7 +409,7 @@ function AddMetadataTab({ onMetaAdded, info, callApi, legacyLiveMutationToolsEna
             className="w-full btn btn-primary flex items-center justify-center gap-2"
           >
             {mappingSubmitting ? <Spinner /> : <Plus size={15} />}
-            Create Mapped Column
+            Add column
           </button>
         </div>
       )}
@@ -642,8 +619,8 @@ function SubsetTab({ info, obj, onSubsetCreated, parentSessionPath, workspaceObj
 
 const TABS = [
   { id: 'overview',  label: 'Overview',     icon: <Database size={13} /> },
-  { id: 'metadata',  label: 'Metadata',     icon: <Tag size={13} /> },
-  { id: 'add-meta',  label: 'Add Metadata', icon: <Plus size={13} /> },
+  { id: 'metadata',  label: 'Cell information', icon: <Tag size={13} /> },
+  { id: 'add-meta',  label: 'Add labels', icon: <Plus size={13} /> },
   { id: 'subset',    label: 'Subset',       icon: <Scissors size={13} /> },
 ];
 
@@ -712,7 +689,7 @@ export default function Inspect({
             </h2>
             <p className="mt-1 text-sm text-textMuted">
               {info && !loading
-                ? `${info.n_cells?.toLocaleString()} cells · ${info.n_features?.toLocaleString()} features · ${info.meta_cols?.length} metadata columns`
+                ? 'What this dataset contains, and labels you can add to its cells.'
                 : loading ? 'Loading…' : 'Details unavailable'}
             </p>
           </div>
