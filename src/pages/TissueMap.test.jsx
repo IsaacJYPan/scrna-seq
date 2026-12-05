@@ -142,6 +142,23 @@ describe('TissueMap', () => {
     expect(screen.getByText(/200 random shuffles/)).toBeInTheDocument();
   });
 
+  it('marks spatial genes with no pattern inside the section on screen', async () => {
+    const callApi = vi.fn(async (url) => {
+      if (url === '/genes') return { genes: [] };
+      return { result: {
+        exists: true, reduction: 'spatial', n_cells: 2, n_points: 2, sampled: false,
+        settings: { image: 's2_sectionA' }, images: ['s1_sectionB', 's2_sectionA'], spatial_genes_section: 's2_sectionA',
+        spatial_genes: [{ gene: 'GENE110', morans_i: 0.948, section_morans_i: -0.006 }, { gene: 'GENE068', morans_i: 0.933, section_morans_i: 0.96 }],
+        trace_data: [{ name: 'Cluster 0', x: [1], y: [3] }],
+      } };
+    });
+    render(<TissueMap {...props(callApi)} />);
+    expect(await screen.findByText('Dashed: no pattern in this section.')).toHaveAttribute('title', expect.stringMatching(/within s2_sectionA/));
+    expect(screen.getByRole('button', { name: 'GENE110' })).toHaveAttribute('title', "Moran's I 0.948 across sections, -0.006 in s2_sectionA");
+    expect(screen.getByRole('button', { name: 'GENE110' }).className).toMatch(/border-dashed/);
+    expect(screen.getByRole('button', { name: 'GENE068' }).className).not.toMatch(/border-dashed/);
+  });
+
   it('names the grouping when the neighbourhood is computed for a metadata column', async () => {
     const callApi = vi.fn(async (url) => {
       if (url === '/genes') return { genes: [] };

@@ -50,6 +50,11 @@ export default function TissueMap({ callApi, datasetInfo, sessionReady, rSession
   const shownImage = image || data?.result?.settings?.image || '';
   const spatialGenes = (Array.isArray(data?.result?.spatial_genes) ? data.result.spatial_genes : [])
     .filter(entry => typeof entry?.gene === 'string');
+  // A gene scored across several sections can look patterned only because one
+  // section expresses more of it; its score inside the section on screen tells.
+  const genesSection = typeof data?.result?.spatial_genes_section === 'string' ? data.result.spatial_genes_section : '';
+  const flatInSection = entry => genesSection && Number.isFinite(entry.section_morans_i) && entry.section_morans_i < 0.1;
+  const anyFlatInSection = spatialGenes.some(flatInSection);
 
   useEffect(() => {
     if (!sessionReady || !datasetInfo) return undefined;
@@ -271,7 +276,7 @@ export default function TissueMap({ callApi, datasetInfo, sessionReady, rSession
               </p>
             )}
           </div>
-          <div className="card p-4 lg:w-72 flex flex-col">
+          <div className="card p-4 lg:w-72 flex flex-col overflow-y-auto custom-scrollbar">
             <h4 className="font-semibold border-b border-border pb-2 mb-3 text-text text-sm">{shownGene ? 'Gene expression' : 'Spot groups'}</h4>
             <p className="mb-3 text-xs text-textMuted">
               {result.n_cells.toLocaleString()} spots{result.sampled ? `, ${result.n_points.toLocaleString()} drawn` : ''}
@@ -317,16 +322,20 @@ export default function TissueMap({ callApi, datasetInfo, sessionReady, rSession
                 <div className="mt-1 flex flex-wrap gap-1">
                   {spatialGenes.map(entry => (
                     <button key={entry.gene} type="button" aria-pressed={shownGene === entry.gene}
+                      title={Number.isFinite(entry.section_morans_i) ? `Moran's I ${entry.morans_i} across sections, ${entry.section_morans_i} in ${genesSection}` : undefined}
                       onClick={() => { setGeneInput(entry.gene); showGene(entry.gene); }}
-                      className={`rounded border border-border px-1.5 py-0.5 text-xs hover:bg-white/5 ${shownGene === entry.gene ? 'bg-primary/10 ring-1 ring-primary' : ''}`}>
+                      className={`rounded border px-1.5 py-0.5 text-xs hover:bg-white/5 ${flatInSection(entry) ? 'border-dashed border-border text-textMuted' : 'border-border'} ${shownGene === entry.gene ? 'bg-primary/10 ring-1 ring-primary' : ''}`}>
                       {entry.gene}
                     </button>
                   ))}
                 </div>
+                {anyFlatInSection && (
+                  <p className="mt-1 text-xs text-textMuted" title={`Dashed genes show no pattern within ${genesSection}; their score comes from differences between sections.`}>Dashed: no pattern in this section.</p>
+                )}
               </div>
             )}
             {!shownGene && <p className="mb-2 text-xs text-textMuted">Click a group to show it over the others.</p>}
-            {!shownGene && <div role="region" aria-label="Spot group counts" tabIndex={0} className="space-y-1.5 overflow-y-auto flex-1 custom-scrollbar rounded focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary">
+            {!shownGene && <div role="region" aria-label="Spot group counts" tabIndex={0} className="space-y-1.5 overflow-y-auto flex-1 min-h-[7rem] custom-scrollbar rounded focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary">
               {scatter.legend.map((group, i) => (group.count === 0 ? null : (
                 <button key={group.name} type="button" aria-pressed={highlight === i}
                   onClick={() => setHighlight(current => (current === i ? null : i))}

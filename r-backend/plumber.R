@@ -3528,9 +3528,10 @@ spatial_moran_genes <- function(obj, features, k = 6L, chunk = 100L) {
 # Moran's I of each feature within each tissue section, centred on that
 # section's own mean. The pooled score centres across sections, so a gene
 # that is merely higher in one section can look spatially patterned there.
-spatial_moran_by_section <- function(obj, features, k = 6L) {
+spatial_moran_by_section <- function(obj, features, k = 6L, only = NULL) {
   images <- Images(obj)
   if (length(images) < 2L || !length(features)) return(NULL)
+  if (!is.null(only)) images <- intersect(images, only)
   data <- LayerData(obj, assay = DefaultAssay(obj), layer = "data")
   features <- intersect(features, rownames(data))
   if (!length(features)) return(NULL)
@@ -3653,6 +3654,20 @@ function(res, reduction = "umap", group_by = "", image = "") {
       if (is.data.frame(scored) && nrow(scored)) {
         result$spatial_genes <- lapply(seq_len(min(12L, nrow(scored))), function(i)
           list(gene = bounded_public_labels(scored$gene[i], MAX_PUBLIC_GENE_NAME_CHARS), morans_i = round(scored$moran_i[i], 3)))
+        # With several sections, the same genes scored inside the section on
+        # screen: a pooled pattern can come only from sections differing.
+        shown <- attr(tissue, "image")
+        if (length(Images(global_obj)) > 1L && is_scalar_string(shown)) {
+          genes <- head(scored$gene, length(result$spatial_genes))
+          per <- tryCatch(spatial_moran_by_section(global_obj, genes, only = shown), error = function(e) NULL)
+          if (is.data.frame(per) && nrow(per)) {
+            for (i in seq_along(result$spatial_genes)) {
+              value <- per$moran_i[match(genes[i], per$gene)]
+              if (is.finite(value)) result$spatial_genes[[i]]$section_morans_i <- round(value, 3)
+            }
+            result$spatial_genes_section <- shown
+          }
+        }
       }
       nh <- tryCatch(current_cluster_neighbourhood(unname(labels_all)), error = function(e) NULL)
       if (is.list(nh) && is.matrix(nh$z) && length(nh$clusters) <= MAX_PUBLIC_CLUSTERS) {
