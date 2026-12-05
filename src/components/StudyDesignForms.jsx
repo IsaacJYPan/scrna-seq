@@ -3,7 +3,23 @@ import { Loader2 } from 'lucide-react';
 import { formatDate, parseServerTime } from './analysisRunDisplay';
 
 // Plain words for a saved comparison's check result.
-const CONTRAST_STATUS_LABELS = { valid: 'Ready', ready: 'Ready', warning: 'Ready, see note', invalid: 'Cannot run' };
+function groupingName(column) {
+  if (!column || column === 'seurat_clusters') return 'cluster';
+  return column.replace(/_/g, ' ');
+}
+
+export function contrastDescription(item) {
+  const comparison = item.testKind === 'overall'
+    ? `Overall test across ${item.conditionIds?.length || 3} conditions, reference ${item.denominatorConditionName}`
+    : `${item.numeratorConditionName} vs ${item.denominatorConditionName}`;
+  const parts = item.name === comparison ? [] : [comparison];
+  parts.push(`${item.unitOfReplication === 'donor' ? 'donors' : 'samples'} as replicates`);
+  parts.push(`by ${groupingName(item.cellTypeColumn)}`);
+  const text = parts.join(' · ');
+  return text.charAt(0).toUpperCase() + text.slice(1);
+}
+
+const CONTRAST_STATUS_LABELS = { valid: 'Ready', ready: 'Ready', warning: 'Ready', invalid: 'Cannot run' };
 
 export function ConditionsForm({ conditions, conditionName, setConditionName, busy, onSubmit }) {
   return (
@@ -582,21 +598,15 @@ export function SavedContrasts({ contrasts, canWriteStudyDesign, busy, runContra
                   {CONTRAST_STATUS_LABELS[item.status] || item.status}
                 </span>
               </div>
-              <p className="text-slate-400">
-                {item.testKind === 'overall'
-                  ? `Overall test across ${item.conditionIds?.length || 3} conditions, reference ${item.denominatorConditionName}`
-                  : `${item.numeratorConditionName} vs ${item.denominatorConditionName}`} ·{' '}
-                {item.unitOfReplication === 'donor' ? 'donors' : 'samples'} as replicates · {item.cellTypeColumn}
+              <p
+                className="text-slate-400"
+                title={`Method: edgeR pseudobulk per cell type. Model: ${item.modelFormula || (item.paired ? '~ donor + condition' : '~ condition')}`}
+              >
+                {contrastDescription(item)}
               </p>
               {versionNames[item.analysisObjectId] && (
-                <p className="mt-1 text-xs text-textMuted">Saved version: {versionNames[item.analysisObjectId]}</p>
+                <p className="mt-1 text-xs text-textMuted">Runs on: {versionNames[item.analysisObjectId]}</p>
               )}
-              <p className="mt-1 text-xs text-textMuted">
-                Method: edgeR pseudobulk · Model:{' '}
-                <code>
-                  {item.modelFormula || (item.paired ? '~ donor + condition' : '~ condition')}
-                </code>
-              </p>
               {item.validation?.issues?.map((issue) => (
                 <p className="text-red-700 dark:text-red-300 text-xs mt-1" key={issue}>
                   {issue}

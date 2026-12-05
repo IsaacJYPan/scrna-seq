@@ -44,8 +44,8 @@ describe('StudyDesign', () => {
     expect(await screen.findByText('PBMC cohort')).toBeInTheDocument();
     expect(screen.getByText('Saved version', { selector: 'label' })).toBeInTheDocument();
     expect(screen.getByText('Saved comparisons')).toBeInTheDocument();
-    expect(screen.getAllByText('~ condition', { exact: true }).length).toBeGreaterThanOrEqual(1);
-    expect(screen.getByText('Saved version: PBMC cohort')).toBeInTheDocument();
+    expect(screen.getByTitle(/Model: ~ condition/)).toBeInTheDocument();
+    expect(screen.getByText('Runs on: PBMC cohort')).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: /run comparison/i }));
     expect(await screen.findByText(/Condition comparison started/i)).toBeInTheDocument();
     await waitFor(() => expect(window.electronAPI.createProjectJob).toHaveBeenCalled());
