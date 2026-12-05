@@ -361,17 +361,17 @@ async function checkValidationRecovery(page) {
         await setTheme(theme);
         const label = `Validation ${width}px ${theme}`;
         response = { result: measurements };
-        await page.getByRole('button', { name: /^(Run Validation|Refresh Metrics)$/ }).click();
-        await page.getByRole('button', { name: 'Refresh Metrics', exact: true }).waitFor();
+        await page.getByRole('button', { name: /^(Check dataset|Check again)$/ }).click();
+        await page.getByRole('button', { name: 'Check again', exact: true }).waitFor();
 
         // A controlled application error exercises the real callApi path without
         // polluting the suite's unexpected HTTP/console-failure audit.
         response = { error: 'R service is busy. Wait a moment and try again.' };
-        await page.getByRole('button', { name: 'Refresh Metrics', exact: true }).click();
+        await page.getByRole('button', { name: 'Check again', exact: true }).click();
         const alert = page.getByRole('alert');
         await alert.waitFor();
         assert(`${label}: explains retained measurements`, (await alert.innerText()).includes('This refresh did not update them.'));
-        assert(`${label}: retains previous values`, await page.getByText('2,700', { exact: true }).filter({ visible: true }).count() === 2);
+        assert(`${label}: retains previous values`, await page.getByText('2,700', { exact: true }).filter({ visible: true }).count() === 1);
         const contained = await alert.evaluate(el => {
           const bounds = el.getBoundingClientRect();
           return [...el.querySelectorAll('p,button,svg')].every(child => {
@@ -386,21 +386,21 @@ async function checkValidationRecovery(page) {
         response = { result: { ...measurements, cell_count: 2800 } };
         retryPending = true;
         finishRetry = null;
-        const retryButton = page.getByRole('button', { name: 'Retry validation', exact: true });
+        const retryButton = page.getByRole('button', { name: 'Try again', exact: true });
         await retryButton.focus();
         assert(`${label}: retry is keyboard reachable`, await retryButton.evaluate(el => el === document.activeElement));
         await page.keyboard.press('Enter');
         await page.getByRole('status').filter({ hasText: 'Previously validated values remain visible below.' }).waitFor();
-        assert(`${label}: blocks duplicate refresh while retry is pending`, await page.getByRole('button', { name: 'Refreshing Metrics…', exact: true }).isDisabled());
-        assert(`${label}: preserves values during retry`, await page.getByText('2,700', { exact: true }).filter({ visible: true }).count() === 2);
+        assert(`${label}: blocks duplicate refresh while retry is pending`, await page.getByRole('button', { name: 'Checking…', exact: true }).isDisabled());
+        assert(`${label}: preserves values during retry`, await page.getByText('2,700', { exact: true }).filter({ visible: true }).count() === 1);
         // Waiting for the status also gives the intercepted request time to start.
         const retryDeadline = Date.now() + 5000;
         while (!finishRetry && Date.now() < retryDeadline) await sleep(10);
         if (!finishRetry) throw new Error(`${label}: retry did not reach the validation endpoint`);
         finishRetry();
         retryPending = false;
-        await page.getByRole('button', { name: 'Refresh Metrics', exact: true }).waitFor();
-        assert(`${label}: successful retry replaces values`, await page.getByText('2,800', { exact: true }).filter({ visible: true }).count() === 2);
+        await page.getByRole('button', { name: 'Check again', exact: true }).waitFor();
+        assert(`${label}: successful retry replaces values`, await page.getByText('2,800', { exact: true }).filter({ visible: true }).count() === 1);
         assert(`${label}: clears failure feedback on success`, await page.getByRole('alert').count() === 0);
       }
     }

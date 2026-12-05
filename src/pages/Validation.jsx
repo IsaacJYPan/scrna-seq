@@ -3,6 +3,14 @@ import { ShieldCheck, Database, Table, Info, CheckCircle, Clipboard as Clipboard
 import { publicErrorMessage } from '../publicError';
 import PageHeader from '../components/PageHeader';
 
+// The server sends percentages as numbers or as text such as "1.5657%".
+export function percent(value) {
+  if (value === null || value === undefined || value === '') return null;
+  const number = typeof value === 'number' ? value : Number.parseFloat(String(value));
+  if (!Number.isFinite(number)) return String(value);
+  return `${number.toFixed(number >= 10 ? 1 : 2)}%`;
+}
+
 export default function Validation({ callApi, datasetInfo, currentWs: _currentWs }) {
   const [loading, setLoading] = useState(false);
   const [metrics, setMetrics] = useState(null);
@@ -47,13 +55,13 @@ export default function Validation({ callApi, datasetInfo, currentWs: _currentWs
 
   return (
     <div className="page-scroll flex flex-col custom-scrollbar">
-      <PageHeader title="Validation" description="Review key measurements from the selected analysis." className="mb-6 border-b border-border pb-5" actions={<button
+      <PageHeader title="Validation" description="A quick check that the selected dataset looks as expected: its size, typical cell quality and which steps are done." className="mb-6 border-b border-border pb-5" actions={<button
           onClick={performSanityCheck}
           disabled={loading}
           className="btn btn-primary shrink-0 whitespace-nowrap"
         >
           {loading ? <RefreshCw className="animate-spin" size={18} /> : <ClipboardList size={18} />}
-          {loading ? (metrics ? 'Refreshing Metrics…' : 'Validating…') : (metrics ? 'Refresh Metrics' : 'Run Validation')}
+          {loading ? 'Checking…' : (metrics ? 'Check again' : 'Check dataset')}
         </button>} />
 
       {error && (
@@ -63,11 +71,11 @@ export default function Validation({ callApi, datasetInfo, currentWs: _currentWs
             <div className="min-w-0 flex-1 text-sm">
               <p className="font-medium break-words">{error}</p>
               {metrics && (
-                <p className="mt-1">Showing measurements from the last successful validation. This refresh did not update them.</p>
+                <p className="mt-1">Showing the numbers from the last successful check.</p>
               )}
             </div>
             <button onClick={performSanityCheck} disabled={loading} className="btn btn-secondary shrink-0 self-start whitespace-nowrap">
-              Retry validation
+              Try again
             </button>
           </div>
         </div>
@@ -75,7 +83,7 @@ export default function Validation({ callApi, datasetInfo, currentWs: _currentWs
 
       {loading && (
         <p role="status" className="shrink-0 text-sm text-textMuted mb-6">
-          {metrics ? 'Refreshing measurements. Previously validated values remain visible below.' : 'Validating the selected analysis…'}
+          {metrics ? 'Checking again. The last numbers stay visible below.' : 'Checking the selected dataset…'}
         </p>
       )}
 
@@ -86,8 +94,8 @@ export default function Validation({ callApi, datasetInfo, currentWs: _currentWs
               {[
                 { label: 'Cells', value: metrics.cell_count?.toLocaleString(), icon: Database },
                 { label: 'Genes', value: metrics.feature_count?.toLocaleString(), icon: Table },
-                { label: 'Median Genes/Cell', value: metrics.median_genes?.toLocaleString(), icon: Info },
-                { label: 'Sparsity', value: metrics.sparsity, icon: CheckCircle }
+                { label: 'Median genes per cell', value: metrics.median_genes?.toLocaleString(), icon: Info },
+                { label: 'Clusters', value: metrics.n_clusters, icon: CheckCircle }
               ].map((stat, i) => (
                 <div key={i} className="card min-w-0 p-4 sm:p-6 border-l-4 border-l-primary bg-slate-800/30">
                    <stat.icon className="text-primary mb-3 opacity-60" size={24} />
@@ -100,26 +108,22 @@ export default function Validation({ callApi, datasetInfo, currentWs: _currentWs
            {/* Detailed metrics table */}
            <div className="card">
               <div className="p-4 border-b border-border bg-slate-800/40">
-                 <h3 className="text-xs font-semibold text-white">Analysis measurements</h3>
+                 <h3 className="text-xs font-semibold text-white">More measurements</h3>
               </div>
               <div className="overflow-x-auto">
                  <table className="w-full text-left text-xs">
                     <thead className="bg-background text-textMuted font-semibold border-b border-border">
                        <tr>
-                          <th className="p-4">Metric</th>
+                          <th className="p-4">Measurement</th>
                           <th className="p-4">Value</th>
                        </tr>
                     </thead>
                     <tbody className="divide-y divide-border/20">
                        {[
-                          { metric: 'Cell Count', value: metrics.cell_count?.toLocaleString() },
-                          { metric: 'Feature Count', value: metrics.feature_count?.toLocaleString() },
-                          { metric: 'Median genes per cell', value: metrics.median_genes },
-                          { metric: 'Median counts per cell', value: metrics.median_counts?.toLocaleString() },
-                          { metric: 'Mean mitochondrial percentage', value: metrics.mito_mean },
-                          { metric: 'Matrix Sparsity', value: metrics.sparsity },
-                          { metric: 'First component variance explained', value: metrics.pca_top_variance },
-                          { metric: 'Cluster Count', value: metrics.n_clusters },
+                          { metric: 'Median RNA counts per cell', value: metrics.median_counts?.toLocaleString() },
+                          { metric: 'Mitochondrial RNA, average per cell', value: percent(metrics.mito_mean) },
+                          { metric: 'Gene–cell pairs with no reads (usually above 90%)', value: percent(metrics.sparsity) },
+                          { metric: 'Variation captured by the first PCA component', value: percent(metrics.pca_top_variance) },
                        ].map((row, i) => (
                          <tr key={i} className="hover:bg-primary/5 transition-all">
                             <td className="p-4 font-bold text-slate-300">{row.metric}</td>
@@ -133,35 +137,26 @@ export default function Validation({ callApi, datasetInfo, currentWs: _currentWs
 
            {/* Pipeline state */}
            <div className="card p-6">
-               <h3 className="text-xs font-semibold text-white mb-4">Analysis progress</h3>
+               <h3 className="text-xs font-semibold text-white mb-4">Steps done</h3>
               <div className="flex flex-wrap gap-x-5 gap-y-3">
-                <div className="flex items-center gap-2 text-sm text-slate-400">
-                   <span className="font-mono text-primary font-bold">load</span>
-                </div>
-                <div className="flex items-center gap-2 text-sm text-slate-400">
-                   {pipelineCheck(metrics.has_normalized, 'normalize')}
-                   <span className="font-mono">normalize</span>
-                </div>
-                <div className="flex items-center gap-2 text-sm text-slate-400">
-                   {pipelineCheck(metrics.has_pca, 'pca')}
-                   <span className="font-mono">pca</span>
-                </div>
-                <div className="flex items-center gap-2 text-sm text-slate-400">
-                   {pipelineCheck(metrics.has_clusters, 'cluster')}
-                   <span className="font-mono">cluster</span>
-                </div>
-                <div className="flex items-center gap-2 text-sm text-slate-400">
-                   {pipelineCheck(metrics.has_umap, 'umap')}
-                   <span className="font-mono">umap</span>
-                </div>
+                {[
+                  ['Normalize', metrics.has_normalized, 'normalize'],
+                  ['PCA', metrics.has_pca, 'pca'],
+                  ['Cluster', metrics.has_clusters, 'cluster'],
+                  ['UMAP', metrics.has_umap, 'umap'],
+                ].map(([name, done, key]) => (
+                  <div key={key} className="flex items-center gap-2 text-sm text-slate-400">
+                    {pipelineCheck(done, key)}
+                    <span>{name}</span>
+                  </div>
+                ))}
               </div>
-              <p className="break-words text-xs text-slate-400 mt-3">Completed steps: <span className="text-primary font-mono">{metrics.pipeline_steps}</span></p>
            </div>
         </div>
       ) : (
         <div className="flex-1 flex flex-col items-center justify-center  select-none pointer-events-none">
            <ClipboardList size={48} className="mb-4 text-textMuted" />
-            <p className="text-base font-medium text-textMuted text-center">Run validation to inspect measurements and preprocessing progress.</p>
+            <p className="text-base font-medium text-textMuted text-center">Check the dataset to see its size, typical cell quality and which steps are done.</p>
         </div>
       )}
     </div>

@@ -15,41 +15,41 @@ describe('Validation feedback', () => {
       .mockImplementationOnce(() => new Promise(resolve => { finishRetry = resolve; }));
     render(<Validation datasetInfo={datasetInfo} callApi={callApi} />);
 
-    fireEvent.click(screen.getByRole('button', { name: 'Run Validation' }));
-    await screen.findByRole('button', { name: 'Refresh Metrics' });
-    fireEvent.click(screen.getByRole('button', { name: 'Refresh Metrics' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Check dataset' }));
+    await screen.findByRole('button', { name: 'Check again' });
+    fireEvent.click(screen.getByRole('button', { name: 'Check again' }));
 
     const alert = await screen.findByRole('alert');
     expect(alert).toHaveTextContent('Analysis compute is busy. Wait a moment and try again.');
-    expect(alert).toHaveTextContent('Showing measurements from the last successful validation. This refresh did not update them.');
-    expect(screen.getAllByText('2,700')).toHaveLength(2);
+    expect(alert).toHaveTextContent('Showing the numbers from the last successful check.');
+    expect(screen.getAllByText('2,700')).toHaveLength(1);
 
-    fireEvent.click(screen.getByRole('button', { name: 'Retry validation' }));
-    expect(screen.getByRole('button', { name: 'Refreshing Metrics…' })).toBeDisabled();
-    expect(screen.getByRole('status')).toHaveTextContent('Previously validated values remain visible below.');
-    expect(screen.getAllByText('2,700')).toHaveLength(2);
+    fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
+    expect(screen.getByRole('button', { name: 'Checking…' })).toBeDisabled();
+    expect(screen.getByRole('status')).toHaveTextContent('The last numbers stay visible below.');
+    expect(screen.getAllByText('2,700')).toHaveLength(1);
     expect(callApi).toHaveBeenCalledTimes(3);
     expect(callApi).toHaveBeenLastCalledWith('/validate', {}, { operation: 'validation', useCache: false });
 
     await act(async () => { finishRetry({ result: { ...metrics, cell_count: 2800 } }); });
-    expect(screen.getAllByText('2,800')).toHaveLength(2);
+    expect(screen.getAllByText('2,800')).toHaveLength(1);
     expect(screen.queryByText('2,700')).not.toBeInTheDocument();
     expect(screen.queryByRole('alert')).not.toBeInTheDocument();
     expect(screen.queryByRole('status')).not.toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Refresh Metrics' })).toBeEnabled();
+    expect(screen.getByRole('button', { name: 'Check again' })).toBeEnabled();
   });
 
   it.each([null, {}, { error: 'Internal server error at C:\\private\\analysis.rds' }])(
     'shows recoverable, sanitized feedback when validation returns %j', async response => {
       const callApi = vi.fn().mockResolvedValue(response);
       render(<Validation datasetInfo={datasetInfo} callApi={callApi} />);
-      fireEvent.click(screen.getByRole('button', { name: 'Run Validation' }));
+      fireEvent.click(screen.getByRole('button', { name: 'Check dataset' }));
       const alert = await screen.findByRole('alert');
       expect(alert).toHaveTextContent('Validation could not be completed. Try again.');
-      expect(alert).not.toHaveTextContent('last successful validation');
+      expect(alert).not.toHaveTextContent('last successful check');
       expect(alert).not.toHaveTextContent('private');
-      expect(screen.getByRole('button', { name: 'Run Validation' })).toBeEnabled();
-      expect(screen.getByRole('button', { name: 'Retry validation' })).toBeEnabled();
+      expect(screen.getByRole('button', { name: 'Check dataset' })).toBeEnabled();
+      expect(screen.getByRole('button', { name: 'Try again' })).toBeEnabled();
     }
   );
 
@@ -58,12 +58,12 @@ describe('Validation feedback', () => {
       .mockResolvedValueOnce({ result: metrics })
       .mockRejectedValueOnce(new Error('NetworkError'));
     render(<Validation datasetInfo={datasetInfo} callApi={callApi} />);
-    fireEvent.click(screen.getByRole('button', { name: 'Run Validation' }));
-    await screen.findByRole('button', { name: 'Refresh Metrics' });
-    fireEvent.click(screen.getByRole('button', { name: 'Refresh Metrics' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Check dataset' }));
+    await screen.findByRole('button', { name: 'Check again' });
+    fireEvent.click(screen.getByRole('button', { name: 'Check again' }));
     expect(await screen.findByRole('alert')).toHaveTextContent('Validation could not be completed. Try again.');
-    expect(screen.getAllByText('2,700')).toHaveLength(2);
-    expect(screen.getByRole('button', { name: 'Retry validation' })).toBeEnabled();
+    expect(screen.getAllByText('2,700')).toHaveLength(1);
+    expect(screen.getByRole('button', { name: 'Try again' })).toBeEnabled();
   });
 
   it('keeps validation unavailable without a selected dataset', () => {

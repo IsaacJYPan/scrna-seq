@@ -195,7 +195,7 @@ async function prepareView(page, destination) {
     const field = page.getByLabel('Add gene to dot plot');
     for (const gene of ['CD3E','MS4A1','LYZ']) { await field.fill(gene); await field.press('Enter'); }
     await page.getByRole('button', { name: 'Plot', exact: true }).click();
-  } else if (destination === 'validation') await page.getByRole('button', { name: 'Run Validation', exact: true }).click();
+  } else if (destination === 'validation') await page.getByRole('button', { name: 'Check dataset', exact: true }).click();
   else if (destination === 'qc') await page.getByRole('button', { name: 'Detected genes', exact: true }).click();
   else if (destination === 'pca') await page.getByRole('button', { name: 'Cells on components 1 and 2', exact: true }).click();
   else if (destination === 'inspect') { await page.getByRole('button', { name: 'Cell information', exact: true }).click(); await page.getByPlaceholder('Find a column…').fill('count'); }
