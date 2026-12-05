@@ -5,7 +5,6 @@ import {
   FileText,
   Loader2,
   Play,
-  RefreshCw,
 } from 'lucide-react';
 import { useTabParams } from '../hooks/useTabParams';
 import { publicErrorMessage } from '../publicError';
@@ -15,7 +14,7 @@ import { useSlurmTarget } from '../hooks/useSlurmTarget';
 import PageHeader from '../components/PageHeader';
 import useProjectAnalysisJob from '../hooks/useProjectAnalysisJob';
 import ClusterAnnotationPanel from '../components/ClusterAnnotationPanel';
-import { EmptyNotice, JobLogs, StatusBadge, displayRunStatus, formatDate } from '../components/analysisRunDisplay';
+import { EmptyNotice, JobLogs, StatusBadge, displayRunStatus } from '../components/analysisRunDisplay';
 
 const DEG_JOB_TYPE = 'deg.find_markers.v1';
 const JOB_WRITE_ROLES = new Set(['owner', 'admin', 'analyst']);
@@ -70,6 +69,13 @@ function formatNumber(value) {
     return Number.isInteger(value) ? String(value) : value.toFixed(3);
   }
   return String(value);
+}
+
+// R's p-values bottom out at the smallest number a computer stores; a 0 there
+// means "too small to print", not zero.
+export function formatPValue(value) {
+  if (value === 0) return '< 1e-300';
+  return formatNumber(value);
 }
 
 function statusTone(status) {
@@ -151,7 +157,7 @@ function TopMarkersTable({ markers }) {
                 <td className="p-3 font-mono text-textMuted">{formatNumber(marker.avgLog2FC)}</td>
                 <td className="p-3 font-mono text-textMuted">{percent(marker.pct1)}</td>
                 <td className="p-3 font-mono text-textMuted">{percent(marker.pct2)}</td>
-                <td className="p-3 font-mono text-textMuted">{formatNumber(marker.pValAdj)}</td>
+                <td className="p-3 font-mono text-textMuted">{formatPValue(marker.pValAdj)}</td>
               </tr>
             ))}
           </tbody>
@@ -189,8 +195,8 @@ export default function DifferentialExpression({
   const activeProjectId = datasetInfo?.projectId || currentWs?.selectedProjectId || currentWs?.projects?.[0]?.id || null;
   const selectedObjectId = objectId || datasetInfo?.id || currentWs?.selectedObjectIds?.[0] || null;
   const {
-    job, logs, artifacts, loading, refreshing, canceling, error, setError, lastRefreshedAt,
-    terminal, refreshJobState, submitJob, cancelJob: cancelActiveJob,
+    job, logs, artifacts, loading, canceling, error, setError,
+    terminal, submitJob, cancelJob: cancelActiveJob,
   } = useProjectAnalysisJob({ jobType: DEG_JOB_TYPE, activeProjectId, selectedObjectId });
   const activeProject = (currentWs?.projects || []).find(project => project.id === activeProjectId) || null;
   const isDbBackedObject = typeof selectedObjectId === 'string' && /^ao_[0-9a-f]+$/i.test(selectedObjectId);
@@ -209,6 +215,7 @@ export default function DifferentialExpression({
       && ownsPrivateLiveObject
       && !unsavedLiveChanges
       && !loading
+      && (!job || terminal)
   );
 
   const slurmTarget = useSlurmTarget(activeProjectId);
@@ -310,16 +317,6 @@ export default function DifferentialExpression({
               {loading ? <Loader2 size={16} className="animate-spin" /> : <Play size={16} />}
               Run marker analysis
             </button>
-            {job?.id && !terminal && (
-              <button
-                onClick={() => refreshJobState(job.id)}
-                disabled={refreshing}
-                className="btn btn-secondary inline-flex items-center gap-2 text-sm"
-              >
-                {refreshing ? <Loader2 size={16} className="animate-spin" /> : <RefreshCw size={16} />}
-                Refresh
-              </button>
-            )}
 
         </>} />
 
@@ -513,17 +510,6 @@ export default function DifferentialExpression({
 
           {(
             <div className="space-y-4">
-              <div className="grid grid-cols-1 gap-3 text-sm md:grid-cols-2">
-                <div>
-                  <div className="text-xs font-medium text-textMuted">Outcome</div>
-                  <div className="mt-1 text-text">{displayRunStatus(job.status)}</div>
-                </div>
-                <div>
-                  <div className="text-xs font-medium text-textMuted">Last refreshed</div>
-                  <div className="mt-1 text-text">{formatDate(lastRefreshedAt)}</div>
-                </div>
-              </div>
-
               {job.error?.message && (
                 <div className="rounded border border-danger/30 bg-danger/10 px-3 py-2 text-sm text-danger">
                   {publicErrorMessage(job.error, 'This analysis needs attention. Review the settings and try again.')}
@@ -549,22 +535,22 @@ export default function DifferentialExpression({
           {summary ? (
             <div className="space-y-5">
               <div className="grid grid-cols-1 gap-3 md:grid-cols-3">
-                <SummaryMetric label="Groups" value={summary.nGroups ?? summary.groups?.length ?? 'NA'} detail={(summary.groups || []).join(', ') || 'Not reported'} />
-                <SummaryMetric label="Marker genes" value={summary.nMarkersTotal ?? 'NA'} detail="Across all groups" />
+                <SummaryMetric label="Groups" value={summary.nGroups ?? summary.groups?.length ?? 'NA'} detail={summary.groups?.length ? 'One tab each below' : 'Not reported'} />
+                <SummaryMetric label="Marker genes" value={Number.isFinite(summary.nMarkersTotal) ? summary.nMarkersTotal.toLocaleString() : 'NA'} detail="Across all groups" />
                 <SummaryMetric label="Grouped by" value={groupByLabel(summary.groupBy || resolvedParams.groupBy)} detail="Each group compared with all other cells" />
               </div>
 
               {Array.isArray(summary.markersPerGroup) && summary.markersPerGroup.length > 0 && (
-                <div className="rounded border border-border bg-black/10 p-4">
-                  <h4 className="mb-3 text-sm font-bold text-text">Marker genes found per group</h4>
-                  <div className="flex flex-wrap gap-2">
+                <details className="rounded border border-border bg-black/10 p-4">
+                  <summary className="cursor-pointer text-sm font-bold text-text">Number of marker genes in each group</summary>
+                  <div className="mt-3 flex flex-wrap gap-2">
                     {summary.markersPerGroup.map(row => (
                       <span key={row.group} className="rounded border border-border bg-surface px-3 py-1 text-xs text-textMuted">
-                        <span className="font-mono text-text">{row.group}</span>: {row.n}
+                        <span className="font-mono text-text">{row.group}</span>: {Number(row.n).toLocaleString()}
                       </span>
                     ))}
                   </div>
-                </div>
+                </details>
               )}
 
               <div>
@@ -577,6 +563,10 @@ export default function DifferentialExpression({
           ) : job?.status === 'completed' ? (
             <EmptyNotice title="Marker analysis completed without a summary">
               Review the run notes. If the private marker table completed, its authorized export is available in Runs &amp; Results.
+            </EmptyNotice>
+          ) : job && !terminal ? (
+            <EmptyNotice title="Finding marker genes…">
+              This usually takes a minute or two. The results appear here when it finishes; the page updates on its own.
             </EmptyNotice>
           ) : (
             <EmptyNotice title="No marker genes yet">

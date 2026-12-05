@@ -1,7 +1,7 @@
 import React from 'react';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import DifferentialExpression from './DifferentialExpression';
+import DifferentialExpression, { formatPValue } from './DifferentialExpression';
 
 const currentWs = {
   id: 'ws-1',
@@ -263,4 +263,10 @@ describe('DifferentialExpression durable worker UI', () => {
     expect(screen.getByText(/Saving your latest steps/i)).toBeInTheDocument();
     expect(screen.getByRole('button', { name: /Run marker analysis/i })).toBeDisabled();
   });
+});
+
+it('prints a p-value too small to store as below the floor, not as zero', () => {
+  expect(formatPValue(0)).toBe('< 1e-300');
+  expect(formatPValue(6.29e-288)).toBe('6.29e-288');
+  expect(formatPValue(null)).toBe('NA');
 });
