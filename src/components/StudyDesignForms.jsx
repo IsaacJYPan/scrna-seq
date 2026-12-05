@@ -2,6 +2,9 @@ import React from 'react';
 import { Loader2 } from 'lucide-react';
 import { formatDate, parseServerTime } from './analysisRunDisplay';
 
+// Plain words for a saved comparison's check result.
+const CONTRAST_STATUS_LABELS = { valid: 'Ready', ready: 'Ready', warning: 'Ready, see note', invalid: 'Cannot run' };
+
 export function ConditionsForm({ conditions, conditionName, setConditionName, busy, onSubmit }) {
   return (
     <form className="card min-w-0 p-4 space-y-3" onSubmit={onSubmit}>
@@ -296,6 +299,7 @@ export function ComparisonForm({
   onSubmit,
   cellTypeColumns = [],
   batchesKnown = false,
+  savedNotice = '',
 }) {
   const adjustBatch = Array.isArray(contrast.covariates) && contrast.covariates.includes('batch');
   const overall = contrast.testKind === 'overall';
@@ -478,6 +482,9 @@ export function ComparisonForm({
       >
         Save comparison
       </button>
+      {savedNotice && (
+        <p role="status" className="self-center text-xs text-emerald-700 dark:text-emerald-300 sm:col-span-2">{savedNotice}</p>
+      )}
     </form>
   );
 }
@@ -556,10 +563,10 @@ function runIsPending(queuedAt, result) {
 export function SavedContrasts({ contrasts, canWriteStudyDesign, busy, runContrast, results = {}, pendingRuns = {}, versionNames = {}, runTargetControl = null }) {
   return (
     <div className="card p-4">
-      <h3 className="font-semibold mb-3">Saved contrasts</h3>
+      <h3 className="font-semibold mb-3">Saved comparisons</h3>
       {contrasts.length > 0 && runTargetControl && <div className="mb-3 max-w-xs">{runTargetControl}</div>}
       {contrasts.length === 0 ? (
-        <p className="text-sm text-slate-400">No contrast snapshots yet.</p>
+        <p className="text-sm text-slate-400">No saved comparisons yet.</p>
       ) : (
         <div className="space-y-2">
           {contrasts.map((item) => (
@@ -569,20 +576,20 @@ export function SavedContrasts({ contrasts, canWriteStudyDesign, busy, runContra
                 <span
                   className={`badge ${item.status === 'invalid' ? 'text-red-700 dark:text-red-300' : item.status === 'warning' ? 'text-amber-700 dark:text-amber-300' : 'text-emerald-700 dark:text-emerald-300'}`}
                 >
-                  {item.status}
+                  {CONTRAST_STATUS_LABELS[item.status] || item.status}
                 </span>
               </div>
               <p className="text-slate-400">
                 {item.testKind === 'overall'
                   ? `Overall test across ${item.conditionIds?.length || 3} conditions, reference ${item.denominatorConditionName}`
                   : `${item.numeratorConditionName} vs ${item.denominatorConditionName}`} ·{' '}
-                {item.unitOfReplication}-level · {item.cellTypeColumn}
+                {item.unitOfReplication === 'donor' ? 'donors' : 'samples'} as replicates · {item.cellTypeColumn}
               </p>
               {versionNames[item.analysisObjectId] && (
                 <p className="mt-1 text-xs text-textMuted">Saved version: {versionNames[item.analysisObjectId]}</p>
               )}
               <p className="mt-1 text-xs text-textMuted">
-                Model:{' '}
+                Method: edgeR pseudobulk · Model:{' '}
                 <code>
                   {item.modelFormula || (item.paired ? '~ donor + condition' : '~ condition')}
                 </code>
@@ -603,7 +610,7 @@ export function SavedContrasts({ contrasts, canWriteStudyDesign, busy, runContra
                 disabled={!canWriteStudyDesign || item.status === 'invalid' || !!busy || runIsPending(pendingRuns[item.id], results[item.id])}
                 onClick={() => runContrast(item)}
               >
-                Run edgeR pseudobulk
+                Run comparison
               </button>
               {runIsPending(pendingRuns[item.id], results[item.id]) && (
                 <p role="status" className="mt-2 text-xs text-textMuted">

@@ -43,15 +43,15 @@ describe('StudyDesign', () => {
 
     expect(await screen.findByText('PBMC cohort')).toBeInTheDocument();
     expect(screen.getByText('Saved version', { selector: 'label' })).toBeInTheDocument();
-    expect(screen.getByText('Saved contrasts')).toBeInTheDocument();
+    expect(screen.getByText('Saved comparisons')).toBeInTheDocument();
     expect(screen.getAllByText('~ condition', { exact: true }).length).toBeGreaterThanOrEqual(1);
     expect(screen.getByText('Saved version: PBMC cohort')).toBeInTheDocument();
-    fireEvent.click(screen.getByRole('button', { name: /run edgeR pseudobulk/i }));
+    fireEvent.click(screen.getByRole('button', { name: /run comparison/i }));
     expect(await screen.findByText(/Condition comparison started/i)).toBeInTheDocument();
     await waitFor(() => expect(window.electronAPI.createProjectJob).toHaveBeenCalled());
     // Status appears beside the button, and a second click cannot start a duplicate.
     expect(await screen.findByText(/Run started at .*The result appears here when it finishes/)).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: /run edgeR pseudobulk/i })).toBeDisabled();
+    expect(screen.getByRole('button', { name: /run comparison/i })).toBeDisabled();
 
     expect(container.textContent).not.toMatch(/job_internal_1|contrast_internal_1|ao_private_1|Project History|immutable object|queued|canonical|checkpoint/i);
   });
@@ -61,7 +61,7 @@ describe('StudyDesign', () => {
     render(<StudyDesign currentWs={workspace} datasetInfo={{ id: 'ao_private_1', projectId: 'proj_private_1' }} />);
     const select = await screen.findByLabelText('Run on');
     fireEvent.change(select, { target: { value: 'slurm' } });
-    fireEvent.click(screen.getByRole('button', { name: /run edgeR pseudobulk/i }));
+    fireEvent.click(screen.getByRole('button', { name: /run comparison/i }));
     await waitFor(() => expect(window.electronAPI.createProjectJob).toHaveBeenCalledWith('proj_private_1', expect.objectContaining({
       jobType: 'condition.pseudobulk_de.v1', executionTarget: 'slurm',
     })));
@@ -69,7 +69,7 @@ describe('StudyDesign', () => {
 
   it('offers no Run on choice without a configured cluster', async () => {
     render(<StudyDesign currentWs={workspace} datasetInfo={{ id: 'ao_private_1', projectId: 'proj_private_1' }} />);
-    expect(await screen.findByText('Saved contrasts')).toBeInTheDocument();
+    expect(await screen.findByText('Saved comparisons')).toBeInTheDocument();
     expect(screen.queryByLabelText('Run on')).not.toBeInTheDocument();
   });
 
@@ -306,7 +306,7 @@ describe('StudyDesign', () => {
     }]);
     render(<StudyDesign currentWs={workspace} datasetInfo={{ id: 'ao_private_1', projectId: 'proj_private_1' }} />);
     expect(await screen.findByText('Treated has one independent sample; at least two are required.')).toBeInTheDocument();
-    const run = screen.getByRole('button', { name: /run edgeR pseudobulk/i });
+    const run = screen.getByRole('button', { name: /run comparison/i });
     expect(run).toBeDisabled();
     fireEvent.click(run);
     expect(window.electronAPI.createProjectJob).not.toHaveBeenCalled();

@@ -14,7 +14,7 @@ describe('experimental-design replicate validation', () => {
     );
     expect(result.status).toBe('invalid');
     expect(result.counts).toEqual({ numeratorSamples: 1, denominatorSamples: 1, numeratorUnits: 1, denominatorUnits: 1 });
-    expect(result.issues[0]).toMatch(/two independent replication units/);
+    expect(result.issues[0]).toMatch(/needs at least two (samples|donors)/);
   });
 
   it('warns for two sample replicates and accepts three or more', () => {

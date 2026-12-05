@@ -139,9 +139,9 @@ function validateReplicates(samples, input) {
     : group.map((sample) => sample.id)));
 
   if (unitSets.some((units) => units.size < 2)) {
-    issues.push('At least two independent replication units are required in each condition.');
+    issues.push(`Each condition needs at least two ${unit === 'donor' ? 'donors' : 'samples'}.`);
   } else if (unitSets.some((units) => units.size < 3)) {
-    warnings.push('Only two replication units are present in at least one condition; three or more are recommended.');
+    warnings.push(`A condition has only two ${unit === 'donor' ? 'donors' : 'samples'}; three or more give more reliable results.`);
   }
 
   if (input.paired) {

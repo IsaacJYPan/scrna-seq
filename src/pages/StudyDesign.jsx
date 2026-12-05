@@ -90,6 +90,7 @@ export default function StudyDesign({ currentWs, datasetInfo, userId, callApi })
   };
   const [contrast, setContrast] = useState(emptyContrast);
   const [busy, setBusy] = useState('');
+  const [savedContrastName, setSavedContrastName] = useState('');
   const [error, setError] = useState('');
   const [conditionComparisonStarted, setConditionComparisonStarted] = useState(false);
   const [singleSampleWarning, setSingleSampleWarning] = useState(null);
@@ -394,6 +395,7 @@ export default function StudyDesign({ currentWs, datasetInfo, userId, callApi })
         analysisObjectId: objectId,
       });
       setContrast(emptyContrast);
+      setSavedContrastName(name);
     });
   };
 
@@ -540,6 +542,7 @@ export default function StudyDesign({ currentWs, datasetInfo, userId, callApi })
             cellTypeColumns={columns}
             batchesKnown={samples.some((item) => item.batch)}
             onSubmit={createContrast}
+            savedNotice={savedContrastName ? `Saved "${savedContrastName}". Run it under Saved comparisons below.` : ''}
           />}
 
           <details className="card min-w-0 p-4" open={conditions.length > 0 && samples.length === 0 ? true : undefined}>

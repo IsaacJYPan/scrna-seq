@@ -51,7 +51,7 @@ describe('overall tests across several conditions', () => {
   it('needs two units in every condition, not only two of them', () => {
     expect(validateReplicates(rows, overall).issues).toEqual([]);
     const short = rows.filter((row) => row.id !== 'high2');
-    expect(validateReplicates(short, overall).issues[0]).toMatch(/two independent replication units/);
+    expect(validateReplicates(short, overall).issues[0]).toMatch(/needs at least two (samples|donors)/);
   });
 
   it('sends real levels and marks the test, leaving a pairwise body unchanged', () => {
