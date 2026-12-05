@@ -58,14 +58,17 @@ const GROUP_COLORS = [
 
 const columnName = field => friendlyColumnName(field) || field || 'value';
 
+const SAMPLE_FIELDS = new Set(['sample_id', 'sample', 'orig.ident']);
+
 // Plain titles written from what each chart shows; the server's titles name
 // raw columns and stay in the saved result for agents and exports.
 export function panelTitle(panel) {
   const field = asText(panel?.field);
   if (panel?.type === 'histogram') return columnName(field);
-  if (panel?.type === 'composition') return `Cluster makeup of each value of: ${columnName(field)}`;
+  if (panel?.type === 'composition') return SAMPLE_FIELDS.has(field) ? 'Cluster makeup of each sample' : `Cluster makeup of each value of: ${columnName(field)}`;
   if (panel?.type === 'feature_group' && /^Feature expression by group$/.test(asText(panel?.title))) return 'Genes across clusters';
   if (panel?.type === 'bar' && field === 'seurat_clusters') return 'Cells in each cluster';
+  if (panel?.type === 'bar' && SAMPLE_FIELDS.has(field)) return 'Cells in each sample';
   if (panel?.type === 'bar' && field) return `Cells for each value of: ${columnName(field)}`;
   return asText(panel?.title);
 }
@@ -102,7 +105,7 @@ function compositionPlot(rows) {
   };
 }
 
-function panelPlot(panel) {
+export function panelPlot(panel) {
   const rows = Array.isArray(panel?.rows) ? panel.rows : [];
   if (panel?.type === 'composition') return compositionPlot(rows);
   if (panel?.type === 'feature_group') {
@@ -141,6 +144,23 @@ function panelPlot(panel) {
         hovertemplate: 'Around %{x:.3f}<br>Cells: %{y}<extra></extra>',
       }],
       layout: { xaxis: { title: { text: columnName(asText(panel.field)) } }, yaxis: { title: { text: 'Cells' } }, bargap: 0.05 },
+    };
+  }
+  if (SAMPLE_FIELDS.has(asText(panel?.field))) {
+    // Sample names are long: lay the bars sideways so every name reads in full.
+    return {
+      data: [{
+        type: 'bar',
+        orientation: 'h',
+        y: rows.map(row => row.label),
+        x: rows.map(row => row.count),
+        marker: { color: '#0f766e' },
+        hovertemplate: '%{y}<br>Cells: %{x}<extra></extra>',
+      }],
+      layout: {
+        yaxis: { type: 'category', automargin: true, autorange: 'reversed', title: { text: '' } },
+        xaxis: { title: { text: 'Cells' } },
+      },
     };
   }
   return {

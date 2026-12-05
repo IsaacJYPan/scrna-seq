@@ -1733,6 +1733,21 @@ function(req, res) {
         type = "bar", title = "Cells by group", field = "seurat_clusters",
         rows = lapply(seq_along(group_counts), function(index) list(
           label = names(group_counts)[index], count = as.numeric(group_counts[index]))))
+      # Multi-sample datasets also get cells per sample, in name order.
+      sample_field <- intersect(c("sample_id", "sample", "orig.ident"), colnames(meta))
+      for (field in sample_field) {
+        samples <- as.character(meta[[field]])
+        samples <- samples[!is.na(samples) & nzchar(samples)]
+        sample_counts <- table(samples)
+        if (length(sample_counts) >= 2L && length(sample_counts) <= max(32L, max_groups)) {
+          sample_counts <- sample_counts[order(names(sample_counts))]
+          panels[[length(panels) + 1L]] <- list(
+            type = "bar", title = "Cells in each sample", field = field,
+            rows = lapply(seq_along(sample_counts), function(index) list(
+              label = names(sample_counts)[index], count = as.numeric(sample_counts[index]))))
+          break
+        }
+      }
     } else if (identical(recipe, "group_composition")) {
       # Fraction of each cell group within each value of a categorical column
       # (usually the sample), so composition shifts can be compared per sample.

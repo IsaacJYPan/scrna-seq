@@ -1,7 +1,7 @@
 import React from 'react';
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, expect, it, vi } from 'vitest';
-import ExploratoryAnalysis from './ExploratoryAnalysis';
+import ExploratoryAnalysis, { panelPlot, panelTitle } from './ExploratoryAnalysis';
 
 const { plotSpy } = vi.hoisted(() => ({ plotSpy: vi.fn() }));
 vi.mock('../components/Plot', () => ({ default: props => { plotSpy(props); return <div>Local chart</div>; } }));
@@ -64,4 +64,14 @@ it('runs a group composition by sample and stacks each sample to 100 percent, gr
   expect(data.map(trace => trace.name)).toEqual(['Macrophages', 'T cells']);
   expect(data[0].x).toEqual(['healthy · S1', 'severe · S2']);
   expect(data[0].y).toEqual([50, 90]);
+});
+
+it('draws cells per sample sideways so long sample names read in full', () => {
+  const panel = { type: 'bar', field: 'sample_id', rows: [{ label: 'kang_ctrl_donor101', count: 850 }, { label: 'kang_stim_donor101', count: 1120 }] };
+  expect(panelTitle(panel)).toBe('Cells in each sample');
+  const plot = panelPlot(panel);
+  expect(plot.data[0].orientation).toBe('h');
+  expect(plot.data[0].y).toEqual(['kang_ctrl_donor101', 'kang_stim_donor101']);
+  expect(plot.layout.yaxis.automargin).toBe(true);
+  expect(panelTitle({ type: 'composition', field: 'sample_id' })).toBe('Cluster makeup of each sample');
 });
