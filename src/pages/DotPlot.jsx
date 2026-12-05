@@ -288,7 +288,7 @@ export default function DotPlot({ datasetInfo, pipelineState, sessionReady, user
         isOpen={savePanelOpen}
         onClose={() => setSavePanelOpen(false)}
         plotType="DotPlot"
-        baseParams={{ features: plottedGenes, groupBy: 'seurat_clusters' }}
+        baseParams={{ features: plottedGenes, groupBy: 'seurat_clusters', groupCount: dotData?.clusters?.length || 0 }}
         userEmail={userEmail || ''}
         objectId={objectId || ''}
         deploymentPolicy={deploymentPolicy}

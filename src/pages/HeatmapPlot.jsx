@@ -153,7 +153,7 @@ export default function HeatmapPlot({ datasetInfo, pipelineState, sessionReady, 
         isOpen={savePanelOpen}
         onClose={() => setSavePanelOpen(false)}
         plotType="Heatmap"
-        baseParams={{ features: [], groupBy: 'seurat_clusters', top_n: topN }}
+        baseParams={{ features: heatmapData?.genes || [], groupBy: 'seurat_clusters', top_n: topN, groupCount: heatmapData?.clusters?.length || 0 }}
         userEmail={userEmail || ''}
         objectId={objectId || ''}
         deploymentPolicy={deploymentPolicy}

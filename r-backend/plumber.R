@@ -4322,9 +4322,10 @@ build_pub_plot <- function(params) {
     if (is.null(features) || length(features) == 0) stop("Features required for DotPlot")
     valid_features <- intersect(features, rownames(global_obj))
     if (length(valid_features) == 0) stop("None of the requested features found in dataset")
+    # Expression is a continuous scale, so it gets its own grey-to-blue ramp
+    # rather than a colour from the categorical palette.
     p <- DotPlot(global_obj, features = valid_features, group.by = group_by,
-                 dot.scale = dot_scale_val, cols = c("lightgrey", palette_colors[length(palette_colors)])) +
-         RotatedAxis()
+                 dot.scale = dot_scale_val, cols = c("grey90", "#1f4e9a"))
 
   } else if (plot_type == "Heatmap") {
     if (is.null(features) || length(features) == 0) {
@@ -4364,6 +4365,18 @@ build_pub_plot <- function(params) {
       plot.background  = element_rect(fill = "white", color = NA),
       legend.background = element_rect(fill = "white", color = NA)
     )
+  # Gene names along x are slanted so they never overlap; set after the theme
+  # above, which would otherwise put them back flat.
+  if (plot_type == "DotPlot") {
+    # Two stacked legends (dot size and colour) are taller than a short
+    # figure; tighter keys keep both inside it.
+    p <- p + theme(axis.text.x = element_text(angle = 45, hjust = 1, vjust = 1),
+                   legend.key.height = grid::unit(0.8, "lines"),
+                   legend.key.width = grid::unit(0.8, "lines"),
+                   legend.spacing.y = grid::unit(0.2, "lines"),
+                   legend.title = element_text(size = rel(0.85)),
+                   legend.text = element_text(size = rel(0.8)))
+  }
 
   title_final <- if (nchar(title_str) > 0) title_str else NULL
   sub_final   <- if (nchar(subtitle_str) > 0) subtitle_str else NULL
@@ -4405,7 +4418,7 @@ function(res, req) {
     }
     width    <- bounded_plot_number(body$width %||% 8, 8, 1, 12)
     height   <- bounded_plot_number(body$height %||% 6, 6, 1, 12)
-    dpi_val  <- as.integer(bounded_plot_number(body$dpi %||% 300, 300, 72, 300))
+    dpi_val  <- as.integer(bounded_plot_number(body$dpi %||% 300, 300, 72, 600))
     if (!plot_pixel_budget_ok(width, height, dpi_val)) {
       res$status <- 400
       return(list(error = "Requested figure dimensions exceed the render budget."))
@@ -4531,8 +4544,13 @@ function(res, req) {
 
     p <- build_pub_plot(body)
 
+    # Drawn at the export size so text (in points) looks as it will in
+    # print; only the resolution is lowered to keep previews quick.
+    preview_width  <- bounded_plot_number(body$width %||% 6, 6, 1, 12)
+    preview_height <- bounded_plot_number(body$height %||% 4.5, 4.5, 1, 12)
+    preview_res    <- as.integer(bounded_plot_number(body$res %||% 150, 150, 48, 150))
     tmp_file <- tempfile(fileext = ".jpg")
-    jpeg(tmp_file, width = 6, height = 4.5, units = "in", res = 150, quality = 85)
+    jpeg(tmp_file, width = preview_width, height = preview_height, units = "in", res = preview_res, quality = 85)
     plot_device <- dev.cur()
     print(p)
     dev.off(which = plot_device)

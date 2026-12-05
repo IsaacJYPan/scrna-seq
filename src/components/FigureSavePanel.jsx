@@ -6,6 +6,7 @@ import {
 import { publicErrorMessage } from '../publicError';
 import { safeFigureFileName } from '../figureFileName';
 import { useFigureProject, parseTags, editorStateFromParams } from '../figures/FigureProjectContext';
+import { SIZE_PRESETS, inToMm, presetSize, previewResolution, MIN_SIZE_IN, MAX_SIZE_IN } from '../figures/figureSizing';
 
 // Plot types whose R renderer requires explicit features/genes. Mirrors the
 // guards in r-backend/plumber.R build_pub_plot() (FeaturePlot/DotPlot/Heatmap/
@@ -133,6 +134,30 @@ export default function FigureSavePanel({
   const [height, setHeight] = useState(initial.height);
   const [splitBy, setSplitBy] = useState(initial.splitBy);
   const [ncol, setNcol] = useState(initial.ncol);
+  // A saved figure keeps its own size; a new one is fitted to its content.
+  const [sizePreset, setSizePreset] = useState(initialParams?.width ? 'custom' : 'auto');
+  const sizeContent = React.useMemo(() => ({
+    features: baseParams.features || [],
+    groups: Number(baseParams.groupCount) || 0,
+    ncol,
+    legend: legendPos,
+  }), [baseParams.features, baseParams.groupCount, ncol, legendPos]);
+  useEffect(() => {
+    const size = presetSize(sizePreset, plotType, sizeContent);
+    if (!size) return;
+    setWidth(size.width);
+    setHeight(size.height);
+  }, [plotType, sizeContent, sizePreset]);
+  const choosePreset = (id) => {
+    setSizePreset(id);
+    const preset = SIZE_PRESETS.find((item) => item.id === id);
+    if (preset?.fontSize) setFontSize(preset.fontSize);
+    if (['single', 'onehalf', 'double'].includes(id) && plotType === 'UMAP' && ptSize >= 1) setPtSize(0.4);
+  };
+  const setCustomSize = (setter) => (value) => {
+    setSizePreset('custom');
+    setter(Number.isFinite(value) ? Math.min(MAX_SIZE_IN, Math.max(MIN_SIZE_IN, value)) : value);
+  };
 
   // ── Gallery organisation ────────────────────────────────────────
   const [collection, setCollection] = useState(initialGallery?.collection || '');
@@ -217,13 +242,18 @@ export default function FigureSavePanel({
       setPreviewLoading(false);
       return undefined;
     }
-    const params = buildParams();
+    const params = {
+      ...buildParams(),
+      width: Number(width) || 6,
+      height: Number(height) || 4.5,
+      res: previewResolution(Number(width) || 6, Number(height) || 4.5),
+    };
     if (debounceRef.current) clearTimeout(debounceRef.current);
     debounceRef.current = setTimeout(() => refreshPreview(params), 800);
     return () => {
       if (debounceRef.current) clearTimeout(debounceRef.current);
     };
-  }, [buildParams, isOpen, refreshPreview, previewUnavailableReason]);
+  }, [buildParams, height, isOpen, refreshPreview, previewUnavailableReason, width]);
 
   // Reset on open
   useEffect(() => {
@@ -530,8 +560,29 @@ export default function FigureSavePanel({
               )}
             </CollapsibleSection>
 
-            <CollapsibleSection title="Export Settings" icon={Settings2} defaultOpen={false}>
-              {/* Format */}
+            <CollapsibleSection title="Size and format" icon={Settings2}>
+              <div>
+                <label htmlFor={`${collectionListId}-size`} className="block text-xs text-textMuted font-medium mb-1">Size</label>
+                <select
+                  id={`${collectionListId}-size`}
+                  value={sizePreset}
+                  onChange={e => choosePreset(e.target.value)}
+                  className="w-full bg-background border border-border rounded px-3 py-1.5 text-sm text-text focus:outline-none focus:border-primary"
+                >
+                  {SIZE_PRESETS.map(item => <option key={item.id} value={item.id}>{item.label}</option>)}
+                </select>
+                <p className="text-xs text-slate-500 mt-1">{SIZE_PRESETS.find(item => item.id === sizePreset)?.hint}</p>
+              </div>
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <FieldRow label="Width (in)" value={width} onChange={setCustomSize(setWidth)} type="number" />
+                  <p className="text-xs text-slate-500 mt-0.5">{Number.isFinite(Number(width)) ? `${inToMm(Number(width))} mm` : ''}</p>
+                </div>
+                <div>
+                  <FieldRow label="Height (in)" value={height} onChange={setCustomSize(setHeight)} type="number" />
+                  <p className="text-xs text-slate-500 mt-0.5">{Number.isFinite(Number(height)) ? `${inToMm(Number(height))} mm` : ''}</p>
+                </div>
+              </div>
               <div>
                 <label className="block text-xs text-textMuted font-medium mb-2">Format</label>
                 <div className="flex gap-1.5">
@@ -563,10 +614,15 @@ export default function FigureSavePanel({
                   </div>
                 </div>
               )}
-              <div className="grid grid-cols-2 gap-3">
-                <FieldRow label="Width (in)" value={width} onChange={setWidth} type="number" />
-                <FieldRow label="Height (in)" value={height} onChange={setHeight} type="number" />
-              </div>
+              <details className="text-xs text-textMuted">
+                <summary className="cursor-pointer flex items-center gap-1"><Info size={12} /> Figures for a manuscript</summary>
+                <ul className="mt-2 list-disc space-y-1 pl-4">
+                  <li>Pick the column width your journal uses; the preview is drawn at that size, so what you see is what prints.</li>
+                  <li>Most journals ask for 5–8 pt text at print size. The journal presets set 7 pt.</li>
+                  <li>PDF or SVG keeps text and lines editable. For images use PNG at 300 dpi, or 600 dpi for line art.</li>
+                  <li>Column widths differ by journal; check its author guidelines and use Custom size if needed.</li>
+                </ul>
+              </details>
             </CollapsibleSection>
 
             <CollapsibleSection title="Split / Multi-panel" icon={Layers} defaultOpen={false}>
