@@ -417,12 +417,6 @@ CREATE TABLE IF NOT EXISTS condition_contrasts (
 );
 ALTER TABLE condition_contrasts
   ADD COLUMN IF NOT EXISTS cell_type_column TEXT NOT NULL DEFAULT 'seurat_clusters';
--- 'pairwise' compares numerator with denominator; 'overall' tests every
--- condition in condition_ids_json at once (denominator is the reference).
-ALTER TABLE condition_contrasts
-  ADD COLUMN IF NOT EXISTS test_kind TEXT NOT NULL DEFAULT 'pairwise';
-ALTER TABLE condition_contrasts
-  ADD COLUMN IF NOT EXISTS condition_ids_json TEXT NOT NULL DEFAULT '[]';
 CREATE UNIQUE INDEX IF NOT EXISTS idx_condition_contrasts_project_name
   ON condition_contrasts(project_id, lower(name));
 CREATE INDEX IF NOT EXISTS idx_condition_contrasts_object ON condition_contrasts(analysis_object_id);
