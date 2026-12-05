@@ -30,6 +30,14 @@ describe('renderMethodsText', () => {
     expect(text).toContain("ranked by Moran's I");
   });
 
+  it('describes Harmony correction across spatial sections', () => {
+    const text = renderMethodsText(manifest([
+      job('spatial.seurat.v1', { integrationMethod: 'harmony', samples: [{ datasetId: 'ds_a', sampleName: 'A' }, { datasetId: 'ds_b', sampleName: 'B' }] }),
+    ]));
+    expect(text).toContain('split by tissue section and integrated with Harmony');
+    expect(text).toContain('Korsunsky');
+  });
+
   it('describes a single-sample Seurat run with recorded and default parameters', () => {
     const text = renderMethodsText(manifest([
       job('seurat.pipeline.v1', { maxPercentMt: 10, clusterResolution: 0.5, seed: 7 }),

@@ -1324,13 +1324,29 @@ function(req, res) {
     if (is.na(npcs) || npcs < 2) stop("Insufficient spots/features for PCA.")
     obj <- RunPCA(obj, npcs = npcs, seed.use = used_seed, verbose = FALSE)
     avail_dims <- ncol(Embeddings(obj, "pca"))
+    # Several sections can be corrected for section-to-section batch effects
+    # with Harmony on the PCs; clustering and UMAP then use that reduction.
+    integration <- if (is.null(effective$integrationMethod)) "none" else effective$integrationMethod
+    graph_reduction <- "pca"
+    if (!identical(integration, "none")) {
+      if (!identical(integration, "harmony")) stop("Spatial sections can be integrated with Harmony only.", call. = FALSE)
+      if (length(sections) < 2L) stop("Sample integration needs a multi-sample analysis.", call. = FALSE)
+      if (!requireNamespace("harmony", quietly = TRUE)) {
+        stop("Harmony integration needs the harmony R package, which is not installed in this R runtime.", call. = FALSE)
+      }
+      graph_reduction <- "integrated.harmony"
+      set.seed(used_seed)
+      obj <- harmony::RunHarmony(obj, group.by.vars = "sample", reduction.use = "pca",
+                                 dims.use = seq_len(avail_dims), reduction.save = graph_reduction, verbose = FALSE)
+      avail_dims <- ncol(Embeddings(obj, graph_reduction))
+    }
     cdims <- min(effective$clusterDims, avail_dims)
     cluster_res <- effective$clusterResolution
-    obj <- FindNeighbors(obj, reduction = "pca", dims = seq_len(cdims), verbose = FALSE)
+    obj <- FindNeighbors(obj, reduction = graph_reduction, dims = seq_len(cdims), verbose = FALSE)
     obj <- FindClusters(obj, resolution = cluster_res, random.seed = used_seed, verbose = FALSE)
     udims <- min(effective$umapDims, avail_dims)
     neighbors <- min(effective$umapNeighbors, ncol(obj) - 1)
-    obj <- RunUMAP(obj, reduction = "pca", dims = seq_len(udims),
+    obj <- RunUMAP(obj, reduction = graph_reduction, dims = seq_len(udims),
                    n.components = effective$umapComponents, n.neighbors = neighbors,
                    min.dist = effective$umapMinDist, seed.use = used_seed,
                    verbose = FALSE)
@@ -1373,7 +1389,9 @@ function(req, res) {
         resolution = cluster_res, used_seed = used_seed,
         n_sections = length(sections), images = as.list(Images(obj)),
         spatially_variable_genes = top_spatial,
-        neighbouring_clusters = top_neighbours
+        neighbouring_clusters = top_neighbours,
+        integration = if (length(sections) >= 2L) list(method = integration, batch = "sample",
+                                                       n_batches = length(sections), reduction = graph_reduction) else NULL
       ),
       warnings = as.list(warnings),
       effective_parameters = effective,

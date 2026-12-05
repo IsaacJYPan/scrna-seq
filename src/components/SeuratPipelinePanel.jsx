@@ -83,6 +83,11 @@ export function runParams(params, { preview = false, multiSample = false, spatia
     delete next.integrationMethod;
     delete next.integrationBatch;
   }
+  // Spatial sections are always integrated by section, with Harmony.
+  if (spatial) {
+    delete next.integrationBatch;
+    if (next.integrationMethod && next.integrationMethod !== 'harmony') delete next.integrationMethod;
+  }
   return next;
 }
 
@@ -560,7 +565,7 @@ export function SeuratPipelinePanel({
         ...(multiSampleMode ? { samples: multiSampleRows } : {}),
         ...(severalSections ? { sections: spatialSections.map(section => ({ ...section, sampleName: section.sampleName.trim() })) } : {}),
         analysisObjectId: input.id,
-        params: scrubEmptyParams(runParams(params, { preview, multiSample: multiSampleMode, spatial: spatialMode })),
+        params: scrubEmptyParams(runParams(params, { preview, multiSample: multiSampleMode || severalSections, spatial: spatialMode })),
         ...(!spatialMode && runTarget === 'slurm' ? { executionTarget: 'slurm' } : {}),
       });
       setJob(created);
@@ -974,7 +979,7 @@ export function SeuratPipelinePanel({
 
             <div className="overflow-hidden rounded border border-border bg-surface">
               <h4 className="border-b border-border px-4 py-3 font-semibold text-text sm:px-5">Pipeline settings</h4>
-              <SeuratPipelineSettings params={params} setParams={setParams} controls={SEURAT_NUMERIC_CONTROLS} multiSample={multiSampleMode} spatial={spatialMode} />
+              <SeuratPipelineSettings params={params} setParams={setParams} controls={SEURAT_NUMERIC_CONTROLS} multiSample={multiSampleMode || severalSections} spatial={spatialMode} />
               <div className="border-t border-border p-4 sm:p-5">
               {multiSampleMode && (
                 <div className="mt-3 rounded border border-primary/20 bg-primary/5 px-3 py-3 text-xs text-textMuted" role="status">

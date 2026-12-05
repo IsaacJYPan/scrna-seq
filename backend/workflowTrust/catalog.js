@@ -249,7 +249,8 @@ const DEFINITIONS = [
       { key: 'samples', type: 'list',
         help: 'Several sections analysed together: 2-8 entries of {datasetId, sampleName}. The first datasetId must be '
           + 'the job dataset; every one must be a validated Visium upload in the project. Names are 1-40 letters, digits, '
-          + 'spaces, dots, underscores or hyphens and must differ. Clusters are shared across sections; no batch correction.' },
+          + 'spaces, dots, underscores or hyphens and must differ. Clusters are shared across sections. Set '
+          + "integrationMethod 'harmony' (with LogNormalize) to correct section batch effects before clustering and UMAP." },
     ],
     resources: { cpus: 1, memoryMiB: 8192, maxWallSeconds: 3600 },
     validation: ['job.completed', 'result.analysis_object.present'],

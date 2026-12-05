@@ -242,7 +242,10 @@ The `spatial-seurat` release runs the existing `spatial.seurat.v1` job on a
 validated Visium or Visium HD Space Ranger bundle with the same parameter
 contract, plus an optional `binSizeUm` for Visium HD and an optional
 `samples` list (2-8 `{datasetId, sampleName}` entries, the job dataset first)
-to analyse several sections together. Its run summary adds `nSections`,
+to analyse several sections together. With `samples`, `integrationMethod:
+"harmony"` (LogNormalize only) corrects section batch effects before clustering
+and UMAP, and the summary's `integration` records it; other methods are
+rejected for spatial runs. Its run summary adds `nSections`,
 `images`, `spatiallyVariableGenes` (the top 20 by Moran's I, each
 `{gene, moransI}`) and `neighbouringClusters` (the 10 cluster pairs that border
 each other most on the tissue, each `{clusterA, clusterB, z}` against

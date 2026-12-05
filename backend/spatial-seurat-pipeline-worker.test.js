@@ -93,6 +93,11 @@ describe('spatial.seurat.v1 contract', () => {
     expect(() => validateSpatialSeuratParams({ samples: [pair[0], { ...pair[1], datasetId: 'ds_a' }] })).toThrow();
     expect(() => validateSpatialSeuratParams({ samples: [pair[0], { ...pair[1], sampleName: '../x' }] })).toThrow();
     expect(() => validateSpatialSeuratParams({ samples: [pair[0], { ...pair[1], extra: 1 }] })).toThrow();
+    expect(validateSpatialSeuratParams({ samples: pair, integrationMethod: 'harmony' }).params.integrationMethod).toBe('harmony');
+    expect(() => validateSpatialSeuratParams({ integrationMethod: 'harmony' })).toThrow(/two or more Visium sections/);
+    expect(() => validateSpatialSeuratParams({ samples: pair, integrationMethod: 'cca' })).toThrow(/harmony' only/);
+    expect(() => validateSpatialSeuratParams({ samples: pair, integrationMethod: 'harmony', integrationBatch: 'donor' })).toThrow(/by 'sample'/);
+    expect(() => validateSpatialSeuratParams({ samples: pair, integrationMethod: 'harmony', normalizationMethod: 'SCTransform' })).toThrow(/LogNormalize/);
     expect(() => assertSupportedSpatialSeuratDataset({ fileType: 'tenx_h5' }))
       .toThrow(/classic 10x Visium/);
     expect(() => assertSupportedSpatialSeuratDataset({

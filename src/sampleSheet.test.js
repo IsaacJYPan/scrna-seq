@@ -55,5 +55,9 @@ describe('multi-condition run parameters', () => {
     expect(runParams({ ...params, binSizeUm: 8 }, { spatial: true }).binSizeUm).toBe(8);
     expect(runParams({ ...params, binSizeUm: 8 }, {}).binSizeUm).toBeUndefined();
     expect(runParams({ ...params, binSizeUm: null }, { spatial: true })).not.toHaveProperty('binSizeUm');
+    const sections = runParams({ ...params, integrationMethod: 'harmony', integrationBatch: 'donor' }, { multiSample: true, spatial: true });
+    expect(sections.integrationMethod).toBe('harmony');
+    expect(sections).not.toHaveProperty('integrationBatch');
+    expect(runParams(params, { multiSample: true, spatial: true })).not.toHaveProperty('integrationMethod');
   });
 });

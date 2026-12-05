@@ -51,6 +51,14 @@ function validateSpatialSeuratParams(input) {
   }
   const slices = samples === undefined ? undefined : validateSpatialSlices(samples);
   const validated = validateSeuratPipelineParams(input === undefined ? input : rest);
+  // Sections are corrected against each other with Harmony only, by section.
+  const { integrationMethod, integrationBatch, normalizationMethod } = validated.params;
+  if (integrationMethod !== 'none') {
+    if (integrationMethod !== 'harmony') throw codedError('INVALID_PARAMETER', "Spatial sections can be integrated with 'harmony' only.");
+    if (!slices) throw codedError('INVALID_PARAMETER', 'Harmony integration needs two or more Visium sections in samples.');
+    if (integrationBatch !== 'sample') throw codedError('INVALID_PARAMETER', "Spatial sections are integrated by 'sample' (the section).");
+    if (normalizationMethod !== 'LogNormalize') throw codedError('INVALID_PARAMETER', 'Sample integration runs on LogNormalize data; choose LogNormalize.');
+  }
   return { ...validated, ...(binSizeUm === undefined ? {} : { binSizeUm }), ...(slices ? { samples: slices } : {}) };
 }
 

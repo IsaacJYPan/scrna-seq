@@ -67,25 +67,27 @@ export default function SeuratPipelineSettings({ params, setParams, controls, mu
                   </select>
                 </label>}
                 {step.title === 'Clustering' && multiSample && <label className="pipeline-parameter">
-                  <span>Sample integration</span>
+                  <span>{spatial ? 'Section integration' : 'Sample integration'}</span>
                   <select
                     className="input"
                     value={params.normalizationMethod === 'LogNormalize' ? (params.integrationMethod || 'none') : 'none'}
                     disabled={params.normalizationMethod !== 'LogNormalize'}
                     onChange={event => set('integrationMethod', event.target.value)}
                   >
-                    <option value="none">None (merge samples)</option>
-                    <option value="cca">Seurat CCA</option>
-                    <option value="rpca">Seurat RPCA</option>
+                    <option value="none">{spatial ? 'None (merge sections)' : 'None (merge samples)'}</option>
+                    {!spatial && <option value="cca">Seurat CCA</option>}
+                    {!spatial && <option value="rpca">Seurat RPCA</option>}
                     <option value="harmony">Harmony</option>
                   </select>
                   <span className="mt-1 block text-xs font-normal text-textMuted">
-                    {params.normalizationMethod === 'LogNormalize'
-                      ? 'Aligns cell types across samples for clustering and UMAP only.'
-                      : 'Available with LogNormalize.'}
+                    {params.normalizationMethod !== 'LogNormalize'
+                      ? 'Available with LogNormalize.'
+                      : spatial
+                        ? 'Corrects differences between sections for clustering and UMAP only.'
+                        : 'Aligns cell types across samples for clustering and UMAP only.'}
                   </span>
                 </label>}
-                {step.title === 'Clustering' && multiSample && params.normalizationMethod === 'LogNormalize' && params.integrationMethod && params.integrationMethod !== 'none' && <label className="pipeline-parameter">
+                {step.title === 'Clustering' && multiSample && !spatial && params.normalizationMethod === 'LogNormalize' && params.integrationMethod && params.integrationMethod !== 'none' && <label className="pipeline-parameter">
                   <span>Integrate by</span>
                   <select className="input" value={params.integrationBatch || 'sample'} onChange={event => set('integrationBatch', event.target.value)}>
                     <option value="sample">Sample</option>

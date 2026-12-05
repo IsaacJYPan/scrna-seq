@@ -325,6 +325,8 @@ function validateReceiptPayloadSchema(jobType, payload) {
         'images',
         'spatially_variable_genes',
         'neighbouring_clusters',
+        'integration',
+        'sample_mixing',
       ],
       ['n_cells', 'n_features']
     );

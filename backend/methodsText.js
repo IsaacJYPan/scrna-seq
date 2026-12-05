@@ -118,11 +118,11 @@ function describeSeuratPipeline(job, cite) {
     sentences.push(`Principal component analysis computed ${formatNumber(p.pcaDims)} components from the variable genes.`);
   }
   if (reaches(p.stopAfter, 'cluster')) {
-    const method = multi ? INTEGRATIONS[p.integrationMethod] : null;
+    const method = multi || spatial ? INTEGRATIONS[p.integrationMethod] : null;
     const integrated = Boolean(method);
     if (integrated) {
       if (p.integrationMethod === 'harmony') cite('harmony');
-      const by = { sample: 'sample', donor: 'donor', batch: 'batch' }[p.integrationBatch] || 'sample';
+      const by = spatial ? 'tissue section' : { sample: 'sample', donor: 'donor', batch: 'batch' }[p.integrationBatch] || 'sample';
       sentences.push(`Data were split by ${by} and integrated with ${method} on the principal components, and the integrated reduction was used for the neighbour graph and UMAP.`);
     }
     sentences.push(`A shared nearest-neighbour graph was built on ${ordinalDims(p.clusterDims)}${integrated ? ' of the integrated reduction' : ''}, and clusters were identified with Seurat's FindClusters (Louvain algorithm) at resolution ${formatNumber(p.clusterResolution)}.`);

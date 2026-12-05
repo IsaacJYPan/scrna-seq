@@ -472,8 +472,13 @@ that every one is an uploaded, validated Visium bundle in the same project. The 
 worker loads each section with its own tissue image, prefixes barcodes by section,
 merges the counts into one object with a `sample` column, and then runs QC,
 normalization, PCA, clustering, and UMAP once on all spots. Clusters are therefore
-shared across sections. The worker does not integrate them or correct batch
-effects, so use sections from comparable runs.
+shared across sections. By default the sections are only merged, so use
+sections from comparable runs. To correct section-to-section batch effects,
+choose Section integration → Harmony under Clustering (LogNormalize only;
+`integrationMethod: "harmony"`). Harmony runs on the PCs with the section as
+the batch, and clustering and UMAP use the `integrated.harmony` reduction;
+normalized expression, Moran's I and the tissue map are unchanged. The run
+summary records `integration: {method, batch: "sample", nBatches}`.
 
 **Tissue map.** After a spatial run, open the result and choose Explore → Tissue
 map. Each spot is drawn at its position on the tissue image, coloured by
@@ -501,8 +506,8 @@ by: after reclustering, or when colouring by another metadata column such as
 cell type, it is computed again for those labels (100 shuffles above 50,000
 spots) and kept in memory for the session.
 
-Xenium, arbitrary spatial layouts, and batch-corrected integration across
-spatial sections are not yet supported.
+Xenium and arbitrary spatial layouts are not yet supported, and spatial
+sections can be integrated with Harmony only (not Seurat CCA or RPCA).
 
 The approved multi-condition preparation workflow accepts 2-48 separately
 uploaded, validated 10x HDF5 datasets from one project. Each dataset is bound to
