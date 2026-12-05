@@ -10,7 +10,7 @@ it('keeps parameter editing manual and sends the selected values with provenance
   render(<Clustering {...props} pcaProvId="pca-source" callApi={callApi} />);
   fireEvent.change(screen.getByLabelText('Algorithm'), { target: { value: '4' } });
   fireEvent.change(screen.getByLabelText('Resolution'), { target: { value: '0.75' } });
-  fireEvent.change(screen.getByLabelText('PC Dimensions'), { target: { value: '12' } });
+  fireEvent.change(screen.getByLabelText('Principal components used'), { target: { value: '12' } });
   expect(callApi).not.toHaveBeenCalled();
   fireEvent.click(screen.getByRole('button', { name: 'Run Clustering' }));
   await waitFor(() => expect(callApi).toHaveBeenCalledOnce());
@@ -20,12 +20,12 @@ it('keeps parameter editing manual and sends the selected values with provenance
 it('blocks incomplete or out-of-range numeric parameters instead of submitting NaN', () => {
   const callApi = vi.fn();
   render(<Clustering {...props} callApi={callApi} />);
-  const dims = screen.getByLabelText('PC Dimensions');
+  const dims = screen.getByLabelText('Principal components used');
   fireEvent.change(dims, { target: { value: '' } });
-  expect(screen.getByRole('alert')).toHaveTextContent('PC Dimensions');
+  expect(screen.getByRole('alert')).toHaveTextContent('Principal components used');
   expect(screen.getByRole('button', { name: 'Run Clustering' })).toBeDisabled();
   fireEvent.change(dims, { target: { value: '12' } });
-  fireEvent.change(screen.getByLabelText('Number of Starts'), { target: { value: '0' } });
+  fireEvent.change(screen.getByLabelText('Number of starts'), { target: { value: '0' } });
   expect(screen.getByRole('button', { name: 'Run Clustering' })).toBeDisabled();
   expect(callApi).not.toHaveBeenCalled();
 });

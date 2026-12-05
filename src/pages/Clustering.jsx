@@ -21,9 +21,9 @@ export default function Clustering({ callApi, datasetInfo, currentProvId: _curre
   });
   const { algorithm, resolution, dims, kParam, nStart } = params;
   const integerWithin = (value, min, max) => value !== '' && Number.isInteger(Number(value)) && Number(value) >= min && Number(value) <= max;
-  const parameterError = !integerWithin(dims, 5, 50) ? 'PC Dimensions must be a whole number from 5 to 50.'
-    : !integerWithin(kParam, 5, 100) ? 'k Neighbors must be a whole number from 5 to 100.'
-    : !integerWithin(nStart, 1, 100) ? 'Number of Starts must be a whole number from 1 to 100.' : null;
+  const parameterError = !integerWithin(dims, 5, 50) ? 'Principal components used (Advanced options) must be a whole number from 5 to 50.'
+    : !integerWithin(kParam, 5, 100) ? 'Neighbors per cell (Advanced options) must be a whole number from 5 to 100.'
+    : !integerWithin(nStart, 1, 100) ? 'Number of starts (Advanced options) must be a whole number from 1 to 100.' : null;
 
   const { running, result, error, runStep: runClustering } = usePipelineStep({
     callApi,
@@ -134,7 +134,7 @@ export default function Clustering({ callApi, datasetInfo, currentProvId: _curre
 
   return (
     <div className="page-scroll custom-scrollbar">
-      <PageHeader title="Clustering" description="Build a nearest-neighbor graph and identify cell communities." className="mb-6" actions={<>
+      <PageHeader title="Clustering" description="Group cells with similar expression into clusters." className="mb-6" actions={<>
           {result && (
             <button
               className="text-primary border border-primary/50 hover:bg-primary/10 px-3 py-2 rounded text-sm flex items-center gap-2 transition"
@@ -167,19 +167,6 @@ export default function Clustering({ callApi, datasetInfo, currentProvId: _curre
         </h3>
         <div className="analysis-parameter-grid">
           <div>
-            <label htmlFor="cluster-algo" className="block text-xs text-textMuted mb-1.5 font-medium">Algorithm</label>
-            <select
-              id="cluster-algo"
-              value={algorithm}
-              onChange={e => setParam('algorithm', parseInt(e.target.value))}
-              className="w-full bg-surface border border-border rounded p-2.5 text-sm text-text focus:outline-none focus:border-primary"
-            >
-              <option value={4}>Leiden</option>
-              <option value={1}>Louvain</option>
-            </select>
-            <p className="text-xs text-textMuted mt-1">Louvain is the default.</p>
-          </div>
-          <div>
             <label htmlFor="cluster-res" className="block text-xs text-textMuted mb-1.5 font-medium">Resolution</label>
             <div className="analysis-resolution-row">
               <input
@@ -190,17 +177,7 @@ export default function Clustering({ callApi, datasetInfo, currentProvId: _curre
               />
               <output htmlFor="cluster-res" className="text-sm font-mono text-text font-bold">{resolution}</output>
             </div>
-            <p className="text-xs text-slate-400 mt-1">Higher = more clusters. 0.4–1.2 typical range.</p>
-          </div>
-          <div>
-            <label htmlFor="cluster-dims" className="block text-xs text-textMuted mb-1.5 font-medium">PC Dimensions</label>
-            <input
-              id="cluster-dims"
-              type="number" value={dims} min={5} max={50}
-              onChange={e => setParam('dims', e.target.value === '' ? '' : Number(e.target.value))}
-              className="w-full bg-surface border border-border rounded p-2.5 text-sm text-text focus:outline-none focus:border-primary"
-            />
-            <p className="text-xs text-slate-400 mt-1">Use elbow plot to determine cutoff</p>
+            <p className="text-xs text-slate-400 mt-1">Higher splits cells into more, smaller clusters. Most datasets look sensible between 0.4 and 1.2.</p>
           </div>
         </div>
 
@@ -210,24 +187,47 @@ export default function Clustering({ callApi, datasetInfo, currentProvId: _curre
           </summary>
           <div className="mt-4 p-4 bg-black/10 rounded-lg border border-border/50 analysis-advanced-grid">
             <div>
-              <label htmlFor="cluster-k" className="block text-xs text-textMuted mb-1.5 font-medium">k Neighbors (KNN)</label>
+              <label htmlFor="cluster-algo" className="block text-xs text-textMuted mb-1.5 font-medium">Algorithm</label>
+              <select
+                id="cluster-algo"
+                value={algorithm}
+                onChange={e => setParam('algorithm', parseInt(e.target.value))}
+                className="w-full bg-surface border border-border rounded p-2.5 text-sm text-text focus:outline-none focus:border-primary"
+              >
+                <option value={4}>Leiden</option>
+                <option value={1}>Louvain</option>
+              </select>
+              <p className="text-xs text-textMuted mt-1">Louvain is the standard choice; Leiden gives slightly more connected clusters.</p>
+            </div>
+            <div>
+              <label htmlFor="cluster-dims" className="block text-xs text-textMuted mb-1.5 font-medium">Principal components used</label>
+              <input
+                id="cluster-dims"
+                type="number" value={dims} min={5} max={50}
+                onChange={e => setParam('dims', e.target.value === '' ? '' : Number(e.target.value))}
+                className="w-full bg-surface border border-border rounded p-2.5 text-sm text-text focus:outline-none focus:border-primary"
+              />
+              <p className="text-xs text-slate-400 mt-1">How many PCA components to build the neighbor graph from (see the PCA page)</p>
+            </div>
+            <div>
+              <label htmlFor="cluster-k" className="block text-xs text-textMuted mb-1.5 font-medium">Neighbors per cell</label>
               <input
                 id="cluster-k"
                 type="number" value={kParam} min={5} max={100}
                 onChange={e => setParam('kParam', e.target.value === '' ? '' : Number(e.target.value))}
                 className="w-full bg-surface border border-border rounded p-2.5 text-sm text-text focus:outline-none focus:border-primary"
               />
-              <p className="text-xs text-slate-400 mt-1">Number of nearest neighbors to find (default: 20)</p>
+              <p className="text-xs text-slate-400 mt-1">How many similar cells each cell links to (default 20)</p>
             </div>
             <div>
-              <label htmlFor="cluster-nstart" className="block text-xs text-textMuted mb-1.5 font-medium">Number of Starts</label>
+              <label htmlFor="cluster-nstart" className="block text-xs text-textMuted mb-1.5 font-medium">Number of starts</label>
               <input
                 id="cluster-nstart"
                 type="number" value={nStart} min={1} max={100}
                 onChange={e => setParam('nStart', e.target.value === '' ? '' : Number(e.target.value))}
                 className="w-full bg-surface border border-border rounded p-2.5 text-sm text-text focus:outline-none focus:border-primary"
               />
-              <p className="text-xs text-slate-400 mt-1">Random starts for algorithm optimization (default: 10)</p>
+              <p className="text-xs text-slate-400 mt-1">Repeats of the clustering, keeping the best (default 10)</p>
             </div>
           </div>
         </details>
@@ -240,7 +240,7 @@ export default function Clustering({ callApi, datasetInfo, currentProvId: _curre
             <div className="w-3 h-3 rounded-full bg-primary animate-bounce" style={{ animationDelay: '150ms' }}></div>
             <div className="w-3 h-3 rounded-full bg-primary animate-bounce" style={{ animationDelay: '300ms' }}></div>
           </div>
-          <p className="text-textMuted font-medium animate-pulse">FindNeighbors + FindClusters ({algoName}, res={resolution})...</p>
+          <p className="text-textMuted font-medium animate-pulse">Clustering at resolution {resolution} ({algoName})…</p>
         </div>
       )}
 
