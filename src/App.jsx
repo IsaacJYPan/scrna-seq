@@ -111,13 +111,13 @@ const TAB_TITLES = {
   branches: 'Analysis Branches',
   'study-design': 'Study Design',
   'expert-r': 'R console',
-  inspect: 'Inspect', lineage: 'Lineage', qc: 'Quality Control', normalize: 'Normalization',
-  integrate: 'Batch Integration', pca: 'Principal Component Analysis', cluster: 'Clustering',
+  inspect: 'Inspect', lineage: 'Lineage', qc: 'Quality control', normalize: 'Normalize',
+  integrate: 'Integration', pca: 'PCA', cluster: 'Cluster',
   umap: 'UMAP', featureplot: 'Feature Plot', tissue: 'Tissue Map', heatmap: 'Marker Heatmap',
   dotplot: 'Dot Plot', geneviewer: 'Gene Expression', deg: 'Differential Expression',
   explore: 'Exploratory Analysis',
-  history: 'Runs & Results', enrichment: 'Pathway Enrichment',
-  cellchat: 'CellChat', publication: 'Figure Gallery',
+  history: 'Runs & Results', enrichment: 'Pathway enrichment',
+  cellchat: 'Cell communication', publication: 'Figure gallery',
   validation: 'Validation', diagnostics: 'Technical support',
 };
 

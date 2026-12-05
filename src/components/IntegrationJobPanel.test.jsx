@@ -47,8 +47,8 @@ describe('IntegrationJobPanel', () => {
   it('explains when the object was not made by the multi-sample pipeline', async () => {
     mockApi({ listProjectJobs: vi.fn(async () => []) });
     render(<IntegrationJobPanel activeProjectId="p1" objectId="ao_1" datasetInfo={{ id: 'ao_1' }} />);
-    expect(await screen.findByText(/Integration applies to objects made by the multi-sample pipeline/)).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: /Run integration/ })).toBeDisabled();
+    expect(await screen.findByText('Not needed for this dataset')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /Run integration/ })).not.toBeInTheDocument();
   });
 
   it('follows an integration run already started from the same input', async () => {

@@ -77,7 +77,7 @@ export default function IntegrationJobPanel({ activeProjectId, objectId, dataset
         }
         setLookup(origin ? 'found' : 'none');
       } catch (requestError) {
-        if (!canceled) { setError(publicErrorMessage(requestError, 'The run behind this object could not be found.')); setLookup('none'); }
+        if (!canceled) { setError(publicErrorMessage(requestError, 'Could not check how this dataset was made.')); setLookup('none'); }
       }
     })();
     return () => { canceled = true; };
@@ -142,8 +142,8 @@ export default function IntegrationJobPanel({ activeProjectId, objectId, dataset
       <div className="h-full flex items-center justify-center p-8 bg-background">
         <div className="text-center max-w-sm">
           <Layers size={48} className="mx-auto text-slate-400 mb-4 opacity-50" />
-          <h2 className="text-xl font-bold text-text mb-2">No Dataset Loaded</h2>
-          <p className="text-textMuted text-sm">Open a saved object to integrate its samples.</p>
+          <h2 className="text-xl font-bold text-text mb-2">No dataset open</h2>
+          <p className="text-textMuted text-sm">Open a dataset made from several samples to integrate them.</p>
         </div>
       </div>
     );
@@ -151,18 +151,22 @@ export default function IntegrationJobPanel({ activeProjectId, objectId, dataset
 
   const samples = source?.parameters?.samples || [];
   const running = job && !terminal;
-  const canStart = lookup === 'found' && samples.length >= 2 && !running && !busy;
+  const applicable = lookup === 'found' && samples.length >= 2;
+  const canStart = applicable && !running && !busy;
   const done = job?.status === 'completed';
+  const description = 'Line up cells from different samples so that the same cell types group together, rather than grouping by the sample they came from.';
 
   return (
     <div className="page-scroll flex flex-col custom-scrollbar">
-      <PageHeader title="Batch Integration" description="Correct technical variation between samples with Seurat RPCA, as a background run you can follow and stop." className="mb-6" actions={
+      <PageHeader title="Integration" description={description} className="mb-6" actions={
         running
           ? <button type="button" onClick={stop} disabled={busy} className="btn btn-secondary flex items-center gap-2"><Square size={14} /> Stop integration</button>
-          : <button type="button" onClick={start} disabled={!canStart} className={`btn btn-primary flex items-center gap-2 ${canStart ? '' : 'opacity-40 cursor-not-allowed'}`}>
-              {busy ? <span className="animate-spin border-2 border-white border-t-transparent rounded-full w-4 h-4" /> : <GitMerge size={16} />}
-              {done ? 'Run integration again' : 'Run integration'}
-            </button>
+          : applicable
+            ? <button type="button" onClick={start} disabled={!canStart} className="btn btn-primary flex items-center gap-2 disabled:opacity-40 disabled:cursor-not-allowed">
+                {busy ? <span className="animate-spin border-2 border-white border-t-transparent rounded-full w-4 h-4" /> : <GitMerge size={16} />}
+                {done ? 'Run again' : 'Run integration'}
+              </button>
+            : null
       } />
 
       {error && (
@@ -172,57 +176,66 @@ export default function IntegrationJobPanel({ activeProjectId, objectId, dataset
         </div>
       )}
 
-      <div className="grid grid-cols-1 lg:grid-cols-5 gap-5">
-        <div className="card p-5 lg:col-span-3 space-y-3 text-sm">
-          <h3 className="font-medium text-text">What this does</h3>
+      {lookup === 'loading' && <p role="status" className="text-sm text-textMuted">Checking how this dataset was made…</p>}
+
+      {(lookup === 'none' || (lookup === 'found' && samples.length < 2)) && !error && (
+        <div className="card max-w-2xl p-5 space-y-2 text-sm">
+          <h3 className="font-medium text-text">Not needed for this dataset</h3>
           <p className="text-textMuted">
-            Re-runs the multi-sample pipeline that made this object with Seurat RPCA integration across samples, then clusters and
-            embeds the integrated data. The result is saved as a new object; this one is kept unchanged.
+            {lookup === 'found'
+              ? 'This dataset was made from one sample, so there is nothing to line up.'
+              : 'Integration is for datasets made by combining several samples. This dataset was not made that way, so there is nothing to line up.'}
           </p>
-          <p className="text-textMuted">
-            Integration corrects the embedding used for clusters and the UMAP. Study Design pseudobulk tests use the uncorrected
-            counts and each donor as the unit either way.
-          </p>
-          {lookup === 'loading' && <p role="status" className="text-textMuted">Finding the run behind this object…</p>}
-          {lookup === 'none' && !error && (
-            <p className="rounded border border-border bg-surface/60 p-3 text-textMuted">
-              Integration applies to objects made by the multi-sample pipeline. Prepare the samples together on
-              {' '}<button type="button" className="text-primary underline" onClick={() => setActiveTab?.('pipeline-manager')}>Pipelines</button>,
+          {lookup === 'none' && (
+            <p className="text-textMuted">
+              To combine samples, prepare them together on{' '}
+              <button type="button" className="text-primary underline" onClick={() => setActiveTab?.('pipeline-manager')}>Pipelines</button>,
               then open the result here.
             </p>
           )}
-          {lookup === 'found' && samples.length < 2 && (
-            <p className="rounded border border-border bg-surface/60 p-3 text-textMuted">This object was made from one sample; there is nothing to integrate.</p>
-          )}
         </div>
+      )}
 
-        <div className="card p-5 lg:col-span-2 space-y-3 text-sm">
-          <h3 className="font-medium text-text">Samples</h3>
-          {samples.length > 0
-            ? <ul className="space-y-1 text-textMuted">{samples.map((sample, index) => (
-                <li key={`${sample.datasetId}-${index}`} className="flex justify-between gap-3">
-                  <span className="truncate">{sample.sampleName || sample.datasetId}</span>
-                  <span className="text-xs">{sample.conditionName || ''}</span>
-                </li>
-              ))}</ul>
-            : <p className="text-textMuted">—</p>}
-          {job && (
-            <div className="border-t border-border pt-3" aria-live="polite">
-              <p className="flex items-center gap-2 font-medium text-text">
-                {done ? <CheckCircle2 size={14} className="text-success" /> : running ? <span className="animate-spin border-2 border-primary border-t-transparent rounded-full w-3 h-3" /> : <AlertTriangle size={14} className="text-warning" />}
-                {statusLabel(job.status)}
-              </p>
-              {job.status === 'failed' && job.error?.message && <p className="mt-1 text-xs text-danger">{job.error.message}</p>}
-              {done && (
-                <p className="mt-1 text-xs text-textMuted">
-                  The integrated object is in{' '}
-                  <button type="button" className="text-primary underline" onClick={() => setActiveTab?.('history')}>Runs &amp; Results</button>.
+      {applicable && (
+        <div className="grid grid-cols-1 lg:grid-cols-5 gap-5">
+          <div className="card p-5 lg:col-span-3 space-y-3 text-sm">
+            <h3 className="font-medium text-text">What happens</h3>
+            <p className="text-textMuted">
+              The samples are processed again with integration turned on (Seurat RPCA), then clustered and mapped. The result is
+              saved as a new version; the one open now stays as it is.
+            </p>
+            <p className="text-textMuted">
+              Integration changes the map and the clusters only. Comparisons between conditions still use the original counts,
+              with each sample counted once.
+            </p>
+          </div>
+
+          <div className="card p-5 lg:col-span-2 space-y-3 text-sm">
+            <h3 className="font-medium text-text">Samples ({samples.length})</h3>
+            <ul className="space-y-1 text-textMuted">{samples.map((sample, index) => (
+              <li key={`${sample.datasetId}-${index}`} className="flex justify-between gap-3">
+                <span className="truncate">{sample.sampleName || sample.datasetId}</span>
+                <span className="text-xs">{sample.conditionName || ''}</span>
+              </li>
+            ))}</ul>
+            {job && (
+              <div className="border-t border-border pt-3" aria-live="polite">
+                <p className="flex items-center gap-2 font-medium text-text">
+                  {done ? <CheckCircle2 size={14} className="text-success" /> : running ? <span className="animate-spin border-2 border-primary border-t-transparent rounded-full w-3 h-3" /> : <AlertTriangle size={14} className="text-warning" />}
+                  {statusLabel(job.status)}
                 </p>
-              )}
-            </div>
-          )}
+                {job.status === 'failed' && job.error?.message && <p className="mt-1 text-xs text-danger">{job.error.message}</p>}
+                {done && (
+                  <p className="mt-1 text-xs text-textMuted">
+                    The integrated version is in{' '}
+                    <button type="button" className="text-primary underline" onClick={() => setActiveTab?.('history')}>Runs &amp; Results</button>.
+                  </p>
+                )}
+              </div>
+            )}
+          </div>
         </div>
-      </div>
+      )}
     </div>
   );
 }
