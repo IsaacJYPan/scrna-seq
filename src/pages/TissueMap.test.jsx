@@ -111,6 +111,21 @@ describe('TissueMap', () => {
     expect(heatmap.zmax).toBe(20);
   });
 
+  it('names the grouping when the neighbourhood is computed for a metadata column', async () => {
+    const callApi = vi.fn(async (url) => {
+      if (url === '/genes') return { genes: [] };
+      return { result: {
+        exists: true, reduction: 'spatial', n_cells: 2, n_points: 2, sampled: false, group_by: 'cell_type',
+        neighbourhood: { clusters: ['T cell', 'B cell'], z: [[4, -2], [-2, 5]], k: 6, permutations: 200, group_by: 'cell_type' },
+        trace_data: [{ name: 'T cell', x: [1], y: [3] }, { name: 'B cell', x: [2], y: [4] }],
+      } };
+    });
+    render(<TissueMap {...props(callApi)} />);
+    expect(await screen.findByText('Neighbouring cell_type groups')).toBeInTheDocument();
+    const heatmap = plotRenderSpy.mock.calls.map(([traces]) => traces[0]).find(trace => trace?.type === 'heatmap');
+    expect(heatmap.x).toEqual(['T cell', 'B cell']);
+  });
+
   it('explains how to get a tissue map when the analysis has no image', async () => {
     const callApi = vi.fn(async () => ({ result: { exists: false, reduction: 'spatial' } }));
     const view = props(callApi);

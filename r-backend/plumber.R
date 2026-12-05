@@ -1344,7 +1344,7 @@ function(req, res) {
         warnings <<- c(warnings, "Cluster neighbourhood enrichment could not be computed.")
         NULL
       })
-    if (!is.null(neighbourhood)) obj@misc$cluster_neighbourhood <- neighbourhood
+    if (!is.null(neighbourhood)) obj@misc$cluster_neighbourhood <- c(neighbourhood, list(labels = unname(as.character(obj$seurat_clusters))))
     top_neighbours <- if (is.null(neighbourhood)) list() else {
       z <- neighbourhood$z
       upper <- which(upper.tri(z), arr.ind = TRUE)
@@ -3231,6 +3231,26 @@ spatial_neighbourhood_enrichment <- function(obj, labels, k = 6L, permutations =
   list(clusters = levels(groups), z = z, k = k, permutations = permutations)
 }
 
+# Neighbourhood enrichment for the labels the tissue map is coloured by. The
+# pipeline stores the result for its own clusters; re-clustering or choosing
+# another grouping computes it again, and the last result is kept in memory
+# against the exact labels it was computed from.
+current_cluster_neighbourhood <- function(labels) {
+  for (key in c("cluster_neighbourhood", "cluster_neighbourhood_view")) {
+    nh <- global_obj@misc[[key]]
+    if (is.list(nh) && identical(nh$labels, labels)) return(nh)
+  }
+  stored <- global_obj@misc$cluster_neighbourhood
+  if (is.list(stored) && is.null(stored$labels) && "seurat_clusters" %in% colnames(global_obj@meta.data) &&
+      identical(unname(as.character(global_obj$seurat_clusters)), labels)) return(stored)
+  permutations <- if (length(labels) > 50000L) 100L else 200L
+  nh <- spatial_neighbourhood_enrichment(global_obj, labels, permutations = permutations)
+  if (is.null(nh)) return(NULL)
+  nh$labels <- labels
+  global_obj@misc$cluster_neighbourhood_view <<- nh
+  nh
+}
+
 spatial_moran_genes <- function(obj, features, k = 6L, chunk = 100L) {
   if (!length(Images(obj)) || !length(features)) return(NULL)
   pairs <- spatial_neighbour_pairs(obj, k)
@@ -3356,12 +3376,15 @@ function(res, reduction = "umap", group_by = "", image = "") {
         result$spatial_genes <- lapply(seq_len(min(12L, nrow(scored))), function(i)
           list(gene = bounded_public_labels(scored$gene[i], MAX_PUBLIC_GENE_NAME_CHARS), morans_i = round(scored$moran_i[i], 3)))
       }
-      nh <- global_obj@misc$cluster_neighbourhood
+      nh <- tryCatch(current_cluster_neighbourhood(unname(labels_all)), error = function(e) NULL)
       if (is.list(nh) && is.matrix(nh$z) && length(nh$clusters) <= MAX_PUBLIC_CLUSTERS) {
+        numbered <- !nzchar(group_by) || identical(group_by, "seurat_clusters")
+        names_nh <- ifelse(numbered & grepl("^[0-9]+$", nh$clusters), paste("Cluster", nh$clusters), nh$clusters)
         result$neighbourhood <- list(
-          clusters = as.list(bounded_public_labels(paste("Cluster", nh$clusters))),
+          clusters = as.list(bounded_public_labels(names_nh)),
           z = lapply(seq_len(nrow(nh$z)), function(i) round(as.numeric(nh$z[i, ]), 2)),
           k = nh$k, permutations = nh$permutations)
+        if (nzchar(group_by)) result$neighbourhood$group_by <- group_by
       }
     }
     if (identical(reduction, "pca")) {

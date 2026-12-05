@@ -92,6 +92,7 @@ export default function TissueMap({ callApi, datasetInfo, sessionReady, rSession
   // Which clusters border each other on the tissue, from the spatial run:
   // permutation z-scores, positive when two clusters touch more than chance.
   const neighbourhood = data?.result?.neighbourhood;
+  const neighbourGroups = typeof neighbourhood?.group_by === 'string' && neighbourhood.group_by !== 'seurat_clusters' ? neighbourhood.group_by : null;
   const neighbourhoodPlot = useMemo(() => {
     if (!neighbourhood || !Array.isArray(neighbourhood.clusters) || !Array.isArray(neighbourhood.z)) return null;
     const names = neighbourhood.clusters.map(name => annotations?.[String(name).replace('Cluster ', '')] || name);
@@ -233,10 +234,10 @@ export default function TissueMap({ callApi, datasetInfo, sessionReady, rSession
       )}
       {result && neighbourhoodPlot && (
         <div className="card p-4 mt-4 shrink-0">
-          <h4 className="font-semibold text-text text-sm">Neighbouring clusters</h4>
+          <h4 className="font-semibold text-text text-sm">{neighbourGroups ? `Neighbouring ${neighbourGroups} groups` : 'Neighbouring clusters'}</h4>
           <p className="mt-1 mb-2 text-xs text-textMuted">
-            How often spots of two clusters sit next to each other ({neighbourhood.k} nearest spots, within each section), compared with
-            {' '}{neighbourhood.permutations} random shuffles of the cluster labels. Red: they border each other more than chance; blue: less.
+            How often spots of two {neighbourGroups ? 'groups' : 'clusters'} sit next to each other ({neighbourhood.k} nearest spots, within each section), compared with
+            {' '}{neighbourhood.permutations} random shuffles of the labels. Red: they border each other more than chance; blue: less.
           </p>
           <Plot data={neighbourhoodPlot.data} layout={neighbourhoodPlot.layout} useResizeHandler className="w-full"
             config={{ displaylogo: false, responsive: true }} />

@@ -496,7 +496,10 @@ nearest, within each section) and compares the count with 200 shuffles of the
 cluster labels within each section; the colour is the z-score, averaged over
 both directions. Red pairs border each other more than chance (adjacent tissue
 regions), blue pairs less. The run saves it as `misc$cluster_neighbourhood` for
-the clusters the run found; reclustering later does not update it.
+the clusters the run found. The heatmap follows the grouping the map is coloured
+by: after reclustering, or when colouring by another metadata column such as
+cell type, it is computed again for those labels (100 shuffles above 50,000
+spots) and kept in memory for the session.
 
 Xenium, arbitrary spatial layouts, and batch-corrected integration across
 spatial sections are not yet supported.
