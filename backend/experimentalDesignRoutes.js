@@ -112,6 +112,20 @@ function experimentalDesignRoutes() {
     }
   });
 
+  router.post('/contrasts/:contrastId/move', async (req, res) => {
+    const body = req.body || {};
+    if (!/^contrast_[A-Za-z0-9_-]{1,120}$/.test(req.params.contrastId) || !isValidAnalysisObjectIdFormat(body.analysisObjectId)) {
+      return res.status(400).json({ error: 'Malformed comparison or analysis object ID.' });
+    }
+    try {
+      res.json(await experimentalDesign.moveContrast(
+        req.user.id, req.params.projectId, req.params.contrastId, body.analysisObjectId
+      ));
+    } catch (error) {
+      sendProjectResourceError(res, error, 'ProjectContrasts');
+    }
+  });
+
   router.get('/contrasts', async (req, res) => {
     try {
       res.json(await experimentalDesign.listContrasts(req.user.id, req.params.projectId));

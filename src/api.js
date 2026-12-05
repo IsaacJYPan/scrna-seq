@@ -796,6 +796,8 @@ export const electronAPI = {
     req(`/api/projects/${projectId}/analysis-objects/${objectId}/sample-bindings`),
   createConditionContrast: async (projectId, payload) =>
     req(`/api/projects/${projectId}/contrasts`, { method: 'POST', body: JSON.stringify(payload || {}) }),
+  moveConditionContrast: async (projectId, contrastId, analysisObjectId) =>
+    req(`/api/projects/${projectId}/contrasts/${contrastId}/move`, { method: 'POST', body: JSON.stringify({ analysisObjectId }) }),
   listConditionContrasts: async (projectId) => req(`/api/projects/${projectId}/contrasts`),
   // Git-like analysis refs. Checkpoint/result objects remain immutable; these
   // APIs move only optimistic branch pointers and review/canonical metadata.

@@ -57,6 +57,36 @@ describe.skipIf(!CONFIGURED)('Postgres experimental design', () => {
     })).rejects.toMatchObject({ code: 'FORBIDDEN' });
   });
 
+  it('moves a comparison to a newer dataset only when its samples are linked there', async () => {
+    const { owner, viewer, project, object } = await seed();
+    const newer = await db.createProjectAnalysisObject(owner.id, project.id, { objectType: 'seurat', displayName: 'Reclustered' });
+    const unlinked = await db.createProjectAnalysisObject(owner.id, project.id, { objectType: 'seurat', displayName: 'Other' });
+    const treated = await design.createCondition(owner.id, project.id, { name: 'treated' });
+    const control = await design.createCondition(owner.id, project.id, { name: 'control' });
+    for (const [condition, prefix] of [[treated, 't'], [control, 'c']]) {
+      for (let index = 1; index <= 2; index += 1) {
+        const sample = await design.createSample(owner.id, project.id, { name: `${prefix}${index}`, conditionId: condition.id });
+        for (const target of [object, newer]) {
+          await design.bindSample(owner.id, project.id, target.id, {
+            sampleId: sample.id, cellMetadataColumn: target === object ? 'orig.ident' : 'sample', cellMetadataValue: `${prefix}${index}`,
+          });
+        }
+      }
+    }
+    const contrast = await design.createContrast(owner.id, project.id, {
+      name: 'treated-v-control', analysisObjectId: object.id,
+      numeratorConditionId: treated.id, denominatorConditionId: control.id,
+    });
+    await expect(design.moveContrast(owner.id, project.id, contrast.id, unlinked.id))
+      .rejects.toMatchObject({ code: 'INVALID_EXPERIMENTAL_DESIGN' });
+    await expect(design.moveContrast(viewer.id, project.id, contrast.id, newer.id))
+      .rejects.toMatchObject({ code: 'FORBIDDEN' });
+    const moved = await design.moveContrast(owner.id, project.id, contrast.id, newer.id);
+    expect(moved.analysisObjectId).toBe(newer.id);
+    const { rows } = await db.query('SELECT DISTINCT cell_metadata_column FROM condition_contrast_samples WHERE contrast_id = $1', [contrast.id]);
+    expect(rows).toEqual([{ cell_metadata_column: 'sample' }]);
+  });
+
   it('resolves the same registered contrast for condition DE and workbench contrast jobs', async () => {
     const { owner, project, object } = await seed();
     const treated = await design.createCondition(owner.id, project.id, { name: 'treated' });

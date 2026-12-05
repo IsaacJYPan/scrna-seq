@@ -439,6 +439,55 @@ async function createContrast(userId, projectId, input = {}) {
   }
 }
 
+// A comparison follows the line of work: it can be pointed at a newer dataset
+// as long as every sample it uses is linked there too. Results already run
+// stay attached to the dataset they ran on.
+async function moveContrast(userId, projectId, contrastId, analysisObjectId) {
+  await db.requireProjectRole(userId, projectId, WRITE_ROLES);
+  const objectId = safeText(analysisObjectId, 'Analysis object ID', 128, { required: true });
+  const pool = await db.connect();
+  const client = await pool.connect();
+  try {
+    await client.query('BEGIN');
+    const contrast = await client.query(
+      'SELECT id FROM condition_contrasts WHERE id = $1 AND project_id = $2 FOR UPDATE',
+      [String(contrastId), String(projectId)]
+    );
+    const object = await client.query(
+      'SELECT id FROM analysis_objects WHERE id = $1 AND project_id = $2', [objectId, String(projectId)]
+    );
+    if (!contrast.rows[0] || !object.rows[0]) {
+      throw codedError('EXPERIMENTAL_DESIGN_NOT_FOUND', 'Comparison or dataset not found.');
+    }
+    const { rows: samples } = await client.query(
+      `SELECT snapshot.sample_id, binding.cell_metadata_column, binding.cell_metadata_value
+       FROM condition_contrast_samples snapshot
+       LEFT JOIN analysis_object_sample_bindings binding
+         ON binding.sample_id = snapshot.sample_id AND binding.analysis_object_id = $2
+       WHERE snapshot.contrast_id = $1`,
+      [String(contrastId), objectId]
+    );
+    if (samples.some((row) => !row.cell_metadata_column)) {
+      throw codedError('INVALID_EXPERIMENTAL_DESIGN', 'Some samples in this comparison are not linked to that dataset.');
+    }
+    for (const row of samples) {
+      await client.query(
+        `UPDATE condition_contrast_samples SET cell_metadata_column = $3, cell_metadata_value = $4
+         WHERE contrast_id = $1 AND sample_id = $2`,
+        [String(contrastId), row.sample_id, row.cell_metadata_column, row.cell_metadata_value]
+      );
+    }
+    await client.query('UPDATE condition_contrasts SET analysis_object_id = $1 WHERE id = $2', [objectId, String(contrastId)]);
+    await client.query('COMMIT');
+  } catch (error) {
+    await client.query('ROLLBACK');
+    throw error;
+  } finally {
+    client.release();
+  }
+  return (await listContrasts(userId, projectId)).find((item) => item.id === String(contrastId));
+}
+
 async function listContrasts(userId, projectId) {
   await db.requireProjectRole(userId, projectId, READ_ROLES);
   const { rows } = await db.query(
@@ -454,7 +503,7 @@ async function listContrasts(userId, projectId) {
 
 module.exports = {
   createCondition, listConditions, createSample, listSamples, bindSample,
-  listBindings, createContrast, listContrasts, validateReplicates,
+  listBindings, createContrast, listContrasts, moveContrast, validateReplicates,
   conditionFromRow, sampleFromRow, bindingFromRow, contrastFromRow,
   CONDITION_MODEL_UNSUPPORTED_MESSAGE, conditionModelFormula,
 };

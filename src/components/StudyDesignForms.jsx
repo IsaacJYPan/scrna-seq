@@ -579,7 +579,7 @@ function runIsPending(queuedAt, result) {
   return !(finished && finished.getTime() >= new Date(queuedAt).getTime() - 1000);
 }
 
-export function SavedContrasts({ contrasts, canWriteStudyDesign, busy, runContrast, results = {}, pendingRuns = {}, versionNames = {}, runTargetControl = null }) {
+export function SavedContrasts({ contrasts, canWriteStudyDesign, busy, runContrast, results = {}, pendingRuns = {}, versionNames = {}, runTargetControl = null, currentObjectId = '', moveToCurrent = null }) {
   return (
     <div className="card p-4">
       <h3 className="font-semibold mb-3">Saved comparisons</h3>
@@ -605,7 +605,19 @@ export function SavedContrasts({ contrasts, canWriteStudyDesign, busy, runContra
                 {contrastDescription(item)}
               </p>
               {versionNames[item.analysisObjectId] && (
-                <p className="mt-1 text-xs text-textMuted">Runs on: {versionNames[item.analysisObjectId]}</p>
+                <p className="mt-1 text-xs text-textMuted">
+                  Runs on: {versionNames[item.analysisObjectId]}
+                  {moveToCurrent && currentObjectId && item.analysisObjectId !== currentObjectId && (
+                    <button
+                      type="button"
+                      className="ml-2 underline disabled:opacity-60"
+                      disabled={!canWriteStudyDesign || !!busy}
+                      onClick={() => moveToCurrent(item)}
+                    >
+                      Use the current dataset{versionNames[currentObjectId] ? ` (${versionNames[currentObjectId]})` : ''}
+                    </button>
+                  )}
+                </p>
               )}
               {item.validation?.issues?.map((issue) => (
                 <p className="text-red-700 dark:text-red-300 text-xs mt-1" key={issue}>

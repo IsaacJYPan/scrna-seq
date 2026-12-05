@@ -598,6 +598,8 @@ export default function StudyDesign({ currentWs, datasetInfo, userId, callApi })
           canWriteStudyDesign={canWriteStudyDesign}
           busy={busy}
           runContrast={runContrast}
+          currentObjectId={objectId}
+          moveToCurrent={(item) => void mutate(`move-${item.id}`, () => window.electronAPI.moveConditionContrast(projectId, item.id, objectId))}
           runTargetControl={<RunTargetSelect slurmTarget={slurmTarget} value={runTarget} onChange={setRunTarget} />}
           results={contrastResults}
           pendingRuns={pendingRuns}
