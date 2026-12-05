@@ -6,6 +6,10 @@ normalize_condition_pseudobulk_design <- function(value) {
     })
   }
   expected_design_fields <- c("unit_of_replication", "paired", "model_formula", "cell_type_column", "samples")
+  # An overall test (every condition at once) carries test = "overall"; a
+  # two-condition comparison carries no test field.
+  overall <- is.list(value) && identical(value$test, "overall")
+  if (overall) expected_design_fields <- c(expected_design_fields, "test")
   if (!is.list(value) || !setequal(names(value), expected_design_fields) ||
       !is_scalar_string(value$unit_of_replication) ||
       !(value$unit_of_replication %in% c("sample", "donor")) ||
@@ -29,7 +33,8 @@ normalize_condition_pseudobulk_design <- function(value) {
         (by_batch && (!is_scalar_string(sample$batch) || !nzchar(sample$batch) ||
                       nchar(sample$batch, type = "bytes") > 200L)) ||
         !is_scalar_string(sample$sample_id) ||
-        !is_scalar_string(sample$condition) || !(sample$condition %in% c("numerator", "denominator")) ||
+        !is_scalar_string(sample$condition) ||
+        !grepl(if (overall) "^(reference|level_[1-9][0-9]?)$" else "^(numerator|denominator)$", sample$condition) ||
         !is_scalar_string(sample$unit_id) ||
         !is_scalar_string(sample$cell_metadata_column) ||
         !grepl("^[A-Za-z][A-Za-z0-9_.-]{0,63}$", sample$cell_metadata_column) ||
@@ -43,7 +48,16 @@ normalize_condition_pseudobulk_design <- function(value) {
   if (anyDuplicated(vapply(samples, `[[`, character(1), "sample_id"))) {
     stop("Duplicate condition sample.")
   }
+  levels <- if (overall) {
+    present <- unique(vapply(samples, `[[`, character(1), "condition"))
+    others <- setdiff(present, "reference")
+    others <- others[order(as.integer(sub("^level_", "", others)))]
+    if (!("reference" %in% present) || length(others) < 2L) stop("Invalid condition sample map.")
+    c("reference", others)
+  } else c("denominator", "numerator")
   list(
+    overall = overall,
+    levels = levels,
     unit_of_replication = value$unit_of_replication,
     paired = isTRUE(value$paired),
     by_batch = by_batch,
@@ -77,6 +91,8 @@ run_condition_pseudobulk_de <- function(input_obj, design) {
   if (!requireNamespace("edgeR", quietly = TRUE) || !requireNamespace("limma", quietly = TRUE)) {
     stop("Controlled pseudobulk packages are unavailable.")
   }
+  if (is.null(design$levels)) design$levels <- c("denominator", "numerator")
+  design$overall <- isTRUE(design$overall)
   metadata <- input_obj[[]]
   required_columns <- unique(c(
     design$cell_type_column,
@@ -130,14 +146,15 @@ run_condition_pseudobulk_de <- function(input_obj, design) {
     cells <- cells[keep_cell]
     unit_keys <- unit_keys[keep_cell]
     unit_condition <- sub("::.*$", "", kept_units)
-    if (sum(unit_condition == "numerator") < 2L || sum(unit_condition == "denominator") < 2L) {
+    # Every condition needs two units with enough cells in this cell type.
+    if (any(vapply(design$levels, function(level) sum(unit_condition == level), integer(1)) < 2L)) {
       skipped <- c(skipped, label)
       next
     }
     membership <- Matrix::sparse.model.matrix(~ 0 + factor(unit_keys, levels = kept_units))
     colnames(membership) <- kept_units
     pseudobulk <- counts[, cells, drop = FALSE] %*% membership
-    condition <- factor(unit_condition, levels = c("denominator", "numerator"))
+    condition <- factor(unit_condition, levels = design$levels)
     # A unit's batch is its samples' batch; a unit (donor) spanning two
     # batches cannot be adjusted for and the cell type is skipped.
     unit_batch <- if (isTRUE(design$by_batch)) {
@@ -176,14 +193,22 @@ run_condition_pseudobulk_de <- function(input_obj, design) {
     y <- edgeR::calcNormFactors(y[keep_gene, , keep.lib.sizes = FALSE])
     y <- edgeR::estimateDisp(y, model, robust = TRUE)
     fit <- edgeR::glmQLFit(y, model, robust = TRUE)
-    coefficient <- which(colnames(model) == "conditionnumerator")
-    if (length(coefficient) != 1L) stop("Condition coefficient is unavailable.")
+    condition_columns <- paste0("condition", design$levels[-1])
+    coefficient <- match(condition_columns, colnames(model))
+    if (anyNA(coefficient)) stop("Condition coefficient is unavailable.")
+    # One coefficient: the two-condition test. Several: a joint quasi-likelihood
+    # F-test that any condition differs from the reference (ANOVA-like).
     table_out <- edgeR::topTags(edgeR::glmQLFTest(fit, coef = coefficient), n = Inf, sort.by = "PValue")$table
     table_out$gene <- rownames(table_out)
     table_out$cell_type <- label
+    log_fc <- if (length(coefficient) == 1L) table_out$logFC else {
+      # The largest change from the reference level, with its sign.
+      changes <- as.matrix(table_out[, grep("^logFC", colnames(table_out)), drop = FALSE])
+      changes[cbind(seq_len(nrow(changes)), max.col(abs(changes), ties.method = "first"))]
+    }
     table_out <- data.frame(
       cell_type = table_out$cell_type, gene = table_out$gene,
-      log_fc = table_out$logFC, log_cpm = table_out$logCPM,
+      log_fc = log_fc, log_cpm = table_out$logCPM,
       f_statistic = table_out$F, p_value = table_out$PValue, fdr = table_out$FDR,
       stringsAsFactors = FALSE
     )
@@ -205,7 +230,7 @@ run_condition_pseudobulk_de <- function(input_obj, design) {
   list(
     table = result_table,
     summary = list(
-      method = "edgeR quasi-likelihood pseudobulk",
+      method = if (design$overall) "edgeR QL pseudobulk, overall test" else "edgeR quasi-likelihood pseudobulk",
       count_assay = assay,
       cell_type_column = design$cell_type_column,
       unit_of_replication = design$unit_of_replication,
@@ -223,7 +248,11 @@ run_condition_pseudobulk_de <- function(input_obj, design) {
         edger = as.character(utils::packageVersion("edgeR")),
         limma = as.character(utils::packageVersion("limma"))
       ),
-      warnings = if (length(skipped)) list("Cell types without sufficient per-unit cells or replication were skipped.") else list()
+      warnings = c(
+        list(),
+        if (design$overall) list(sprintf("Overall test across %d conditions; log_fc is the largest change from the reference.", length(design$levels))),
+        if (length(skipped)) list("Cell types without sufficient per-unit cells or replication were skipped.")
+      )
     )
   )
 }

@@ -89,6 +89,15 @@ function bindingFromRow(row) {
   };
 }
 
+// The conditions a contrast compares: every level for an overall test,
+// reference first; the two conditions for a pairwise one.
+function contrastConditionIds(row) {
+  const stored = typeof row.condition_ids_json === 'string'
+    ? JSON.parse(row.condition_ids_json || '[]') : row.condition_ids_json || [];
+  if (row.test_kind === 'overall' && Array.isArray(stored) && stored.length >= 3) return stored;
+  return [row.denominator_condition_id, row.numerator_condition_id];
+}
+
 function contrastFromRow(row) {
   return row && {
     id: row.id, projectId: row.project_id, analysisObjectId: row.analysis_object_id,
@@ -100,6 +109,8 @@ function contrastFromRow(row) {
     cellTypeColumn: row.cell_type_column,
     blockingFactor: row.blocking_factor,
     covariates: typeof row.covariates_json === 'string' ? JSON.parse(row.covariates_json) : row.covariates_json || [],
+    testKind: row.test_kind === 'overall' ? 'overall' : 'pairwise',
+    conditionIds: contrastConditionIds(row),
     modelFormula: conditionModelFormula({
       paired: row.paired,
       covariates: typeof row.covariates_json === 'string' ? JSON.parse(row.covariates_json) : row.covariates_json || [],
@@ -111,47 +122,48 @@ function contrastFromRow(row) {
 }
 
 function validateReplicates(samples, input) {
-  const numerator = samples.filter((sample) => sample.condition_id === input.numeratorConditionId);
-  const denominator = samples.filter((sample) => sample.condition_id === input.denominatorConditionId);
+  const conditionIds = input.testKind === 'overall' && Array.isArray(input.conditionIds)
+    ? input.conditionIds
+    : [input.denominatorConditionId, input.numeratorConditionId];
+  const byCondition = conditionIds.map((id) => samples.filter((sample) => sample.condition_id === id));
+  const used = byCondition.flat();
   const unit = input.unitOfReplication;
   const issues = [];
   const warnings = [];
-  let numeratorUnits;
-  let denominatorUnits;
 
-  if (unit === 'donor') {
-    if ([...numerator, ...denominator].some((sample) => !sample.donor_code)) {
-      issues.push('Every bound sample requires a donor code for donor-level replication.');
-    }
-    numeratorUnits = new Set(numerator.map((sample) => sample.donor_code).filter(Boolean));
-    denominatorUnits = new Set(denominator.map((sample) => sample.donor_code).filter(Boolean));
-  } else {
-    numeratorUnits = new Set(numerator.map((sample) => sample.id));
-    denominatorUnits = new Set(denominator.map((sample) => sample.id));
+  if (unit === 'donor' && used.some((sample) => !sample.donor_code)) {
+    issues.push('Every bound sample requires a donor code for donor-level replication.');
   }
+  const unitSets = byCondition.map((group) => new Set(unit === 'donor'
+    ? group.map((sample) => sample.donor_code).filter(Boolean)
+    : group.map((sample) => sample.id)));
 
-  if (numeratorUnits.size < 2 || denominatorUnits.size < 2) {
+  if (unitSets.some((units) => units.size < 2)) {
     issues.push('At least two independent replication units are required in each condition.');
-  } else if (numeratorUnits.size < 3 || denominatorUnits.size < 3) {
+  } else if (unitSets.some((units) => units.size < 3)) {
     warnings.push('Only two replication units are present in at least one condition; three or more are recommended.');
   }
 
   if (input.paired) {
     if (unit !== 'donor') issues.push('Paired contrasts require donor-level replication.');
-    const missingNumerator = [...denominatorUnits].filter((value) => !numeratorUnits.has(value));
-    const missingDenominator = [...numeratorUnits].filter((value) => !denominatorUnits.has(value));
-    if (missingNumerator.length || missingDenominator.length) {
-      issues.push('Paired contrasts require the same donor codes in both conditions.');
+    const first = unitSets[0];
+    const same = unitSets.every((units) => units.size === first.size && [...units].every((value) => first.has(value)));
+    if (!same) {
+      issues.push(conditionIds.length > 2
+        ? 'Paired contrasts require the same donor codes in every condition.'
+        : 'Paired contrasts require the same donor codes in both conditions.');
     }
   } else if (unit === 'donor') {
-    const overlap = [...numeratorUnits].filter((value) => denominatorUnits.has(value));
-    if (overlap.length) {
-      issues.push('Donors present in both conditions must use a paired design.');
+    const conditionsPerDonor = new Map();
+    for (const units of unitSets) {
+      for (const value of units) conditionsPerDonor.set(value, (conditionsPerDonor.get(value) || 0) + 1);
+    }
+    if ([...conditionsPerDonor.values()].some((count) => count > 1)) {
+      issues.push('Donors present in more than one condition must use a paired design.');
     }
   }
 
   if (Array.isArray(input.covariates) && input.covariates.includes('batch')) {
-    const used = [...numerator, ...denominator];
     if (used.some((sample) => !sample.batch)) {
       issues.push('Every sample needs a batch to adjust for batch.');
     } else {
@@ -169,12 +181,19 @@ function validateReplicates(samples, input) {
     }
   }
 
+  const reference = byCondition[0];
+  const compared = byCondition[byCondition.length - 1];
   return {
     status: issues.length ? 'invalid' : warnings.length ? 'warning' : 'valid',
     issues, warnings,
     counts: {
-      numeratorSamples: numerator.length, denominatorSamples: denominator.length,
-      numeratorUnits: numeratorUnits.size, denominatorUnits: denominatorUnits.size,
+      numeratorSamples: compared.length, denominatorSamples: reference.length,
+      numeratorUnits: unitSets[unitSets.length - 1].size, denominatorUnits: unitSets[0].size,
+      ...(conditionIds.length > 2 ? {
+        conditions: conditionIds.map((id, index) => ({
+          conditionId: id, samples: byCondition[index].length, units: unitSets[index].size,
+        })),
+      } : {}),
     },
   };
 }
@@ -311,7 +330,30 @@ async function createContrast(userId, projectId, input = {}) {
     cellTypeColumn: safeDesignColumn(input.cellTypeColumn || 'seurat_clusters', 'Cell type column', true),
     blockingFactor: safeDesignColumn(input.blockingFactor, 'Blocking factor'),
     covariates: parseCovariates(input.covariates),
+    testKind: input.testKind === 'overall' ? 'overall' : 'pairwise',
+    conditionIds: null,
   };
+  if (input.testKind !== undefined && !['pairwise', 'overall'].includes(input.testKind)) {
+    throw codedError('INVALID_EXPERIMENTAL_DESIGN', 'Test must be pairwise or overall.');
+  }
+  if (normalized.testKind === 'overall') {
+    // Every condition is tested at once; the denominator is the reference
+    // level and comes first.
+    const listed = Array.isArray(input.conditionIds) ? input.conditionIds : [];
+    if (listed.length > 32) {
+      throw codedError('INVALID_EXPERIMENTAL_DESIGN', 'An overall test can include at most 32 conditions.');
+    }
+    const others = listed.map((value) => safeText(value, 'Condition ID', 128, { required: true }))
+      .filter((id) => id !== normalized.denominatorConditionId);
+    normalized.conditionIds = [normalized.denominatorConditionId, ...new Set(others)];
+    if (normalized.conditionIds.length < 3) {
+      throw codedError('INVALID_EXPERIMENTAL_DESIGN', 'An overall test needs at least three conditions; compare two conditions directly instead.');
+    }
+    if (!normalized.conditionIds.includes(normalized.numeratorConditionId)) {
+      normalized.numeratorConditionId = normalized.conditionIds[1];
+    }
+  }
+  const conditionIds = normalized.conditionIds || [normalized.numeratorConditionId, normalized.denominatorConditionId];
   if (normalized.numeratorConditionId === normalized.denominatorConditionId) {
     throw codedError('INVALID_EXPERIMENTAL_DESIGN', 'Contrast conditions must be different.');
   }
@@ -323,7 +365,7 @@ async function createContrast(userId, projectId, input = {}) {
   }
   const [object, conditions, bound] = await Promise.all([
     db.query('SELECT id FROM analysis_objects WHERE id = $1 AND project_id = $2', [normalized.analysisObjectId, String(projectId)]),
-    db.query('SELECT id FROM study_conditions WHERE project_id = $1 AND id = ANY($2::text[])', [String(projectId), [normalized.numeratorConditionId, normalized.denominatorConditionId]]),
+    db.query('SELECT id FROM study_conditions WHERE project_id = $1 AND id = ANY($2::text[])', [String(projectId), conditionIds]),
     db.query(
       `SELECT sample.id, sample.condition_id, sample.donor_code, sample.batch,
               binding.cell_metadata_column, binding.cell_metadata_value
@@ -332,10 +374,10 @@ async function createContrast(userId, projectId, input = {}) {
        WHERE binding.project_id = $1 AND binding.analysis_object_id = $2
          AND sample.condition_id = ANY($3::text[])
        ORDER BY sample.id`,
-      [String(projectId), normalized.analysisObjectId, [normalized.numeratorConditionId, normalized.denominatorConditionId]]
+      [String(projectId), normalized.analysisObjectId, conditionIds]
     ),
   ]);
-  if (!object.rows[0] || conditions.rows.length !== 2) {
+  if (!object.rows[0] || conditions.rows.length !== conditionIds.length) {
     throw codedError('EXPERIMENTAL_DESIGN_NOT_FOUND', 'Analysis object or condition not found.');
   }
   const validation = validateReplicates(bound.rows, normalized);
@@ -348,13 +390,13 @@ async function createContrast(userId, projectId, input = {}) {
       `INSERT INTO condition_contrasts
        (id, project_id, analysis_object_id, name, numerator_condition_id,
         denominator_condition_id, unit_of_replication, paired, cell_type_column, blocking_factor,
-        covariates_json, status, validation_json, created_by_user_id)
-       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14) RETURNING *`,
+        covariates_json, status, validation_json, created_by_user_id, test_kind, condition_ids_json)
+       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16) RETURNING *`,
       [id, String(projectId), normalized.analysisObjectId, normalized.name,
         normalized.numeratorConditionId, normalized.denominatorConditionId,
         normalized.unitOfReplication, normalized.paired, normalized.cellTypeColumn, normalized.blockingFactor,
         JSON.stringify(normalized.covariates), validation.status, JSON.stringify(validation),
-        Number(member.userId)]
+        Number(member.userId), normalized.testKind, JSON.stringify(normalized.conditionIds || [])]
     );
     for (const sample of bound.rows) {
       await client.query(

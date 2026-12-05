@@ -12,6 +12,7 @@ import {
   ComparisonForm,
   SavedContrasts,
   comparisonName,
+  overallConditionIds,
 } from '../components/StudyDesignForms';
 import StudyColumnsSetup from '../components/StudyColumnsSetup';
 import { categoricalColumns, useObjectInfo } from '../hooks/useObjectInfo';
@@ -43,6 +44,7 @@ export default function StudyDesign({ currentWs, datasetInfo, userId, callApi })
     modality: `${formId}-modality`,
     boundSample: `${formId}-bound-sample`,
     numeratorCondition: `${formId}-numerator-condition`,
+    testKind: `${formId}-test-kind`,
     denominatorCondition: `${formId}-denominator-condition`,
     replicationUnit: `${formId}-replication-unit`,
   };
@@ -84,6 +86,7 @@ export default function StudyDesign({ currentWs, datasetInfo, userId, callApi })
     paired: false,
     cellTypeColumn: 'seurat_clusters',
     covariates: [],
+    testKind: 'pairwise',
   };
   const [contrast, setContrast] = useState(emptyContrast);
   const [busy, setBusy] = useState('');
@@ -360,16 +363,20 @@ export default function StudyDesign({ currentWs, datasetInfo, userId, callApi })
   const createContrast = (event) => {
     event.preventDefault();
     const name = comparisonName(contrast, conditions);
+    const overall = contrast.testKind === 'overall';
+    const included = overall ? overallConditionIds(contrast, conditions) : [];
     if (
       !objectId ||
       !name ||
-      !contrast.numeratorConditionId ||
-      !contrast.denominatorConditionId
+      !contrast.denominatorConditionId ||
+      (overall ? included.length < 2 : !contrast.numeratorConditionId)
     )
       return;
+    const { conditionIds: _chosen, ...rest } = contrast;
     void mutate('contrast', async () => {
       await window.electronAPI.createConditionContrast(projectId, {
-        ...contrast,
+        ...rest,
+        ...(overall ? { numeratorConditionId: included[0], conditionIds: included } : { testKind: 'pairwise' }),
         name,
         analysisObjectId: objectId,
       });

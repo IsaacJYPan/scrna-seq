@@ -40,3 +40,34 @@ describe('batch-adjusted comparisons', () => {
     expect(() => conditionDesignBody({ contrast: { ...base, covariates: ['percent.mt'] }, samples })).toThrow();
   });
 });
+
+describe('overall tests across several conditions', () => {
+  const overall = {
+    numeratorConditionId: 'low', denominatorConditionId: 'ctrl', unitOfReplication: 'sample',
+    testKind: 'overall', conditionIds: ['ctrl', 'low', 'high'],
+  };
+  const rows = ['ctrl', 'low', 'high'].flatMap((id) => [sample(`${id}1`, id), sample(`${id}2`, id)]);
+
+  it('needs two units in every condition, not only two of them', () => {
+    expect(validateReplicates(rows, overall).issues).toEqual([]);
+    const short = rows.filter((row) => row.id !== 'high2');
+    expect(validateReplicates(short, overall).issues[0]).toMatch(/two independent replication units/);
+  });
+
+  it('sends real levels and marks the test, leaving a pairwise body unchanged', () => {
+    const samples = rows.map((row, index) => ({
+      sampleId: row.id, condition: ['reference', 'reference', 'level_1', 'level_1', 'level_2', 'level_2'][index],
+      unitId: row.id, cellMetadataColumn: 'orig.ident', cellMetadataValue: row.id,
+    }));
+    const body = conditionDesignBody({ contrast: { ...overall, cellTypeColumn: 'seurat_clusters' }, samples });
+    expect(body.test).toBe('overall');
+    expect(body.model_formula).toBe('~ condition');
+    const pairwise = conditionDesignBody({
+      contrast: { unitOfReplication: 'sample', cellTypeColumn: 'seurat_clusters' },
+      samples: samples.slice(0, 4).map((item, index) => ({ ...item, condition: index < 2 ? 'denominator' : 'numerator' })),
+    });
+    expect(Object.keys(pairwise)).not.toContain('test');
+    // Levels from one kind of test are refused in the other.
+    expect(() => conditionDesignBody({ contrast: { unitOfReplication: 'sample' }, samples })).toThrow();
+  });
+});

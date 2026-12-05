@@ -637,7 +637,7 @@ export default function AgentWorkflows({ projectId, role, onChanged, onOpenResul
                     // A contrast belongs to one saved result; when the study builds on a
                     // saved result directly, only that result's contrasts can be pinned.
                     const onInput = form.sourceStudyId.startsWith('ao_') ? contrasts.filter((c) => c.analysisObjectId === form.sourceStudyId) : contrasts;
-                    const usable = onInput.filter((c) => c.status !== 'invalid');
+                    const usable = onInput.filter((c) => c.status !== 'invalid' && c.testKind !== 'overall');
                     return usable.length === 0 ? (
                       <p className="text-xs font-normal text-textMuted">No usable contrast on {form.sourceStudyId ? 'this result' : 'your results'} yet. Define one on the Study design page (conditions, samples, then a contrast), then come back.</p>
                     ) : (

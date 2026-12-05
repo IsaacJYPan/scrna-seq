@@ -285,6 +285,29 @@ function createJobWorkerStore({
       throw codedError('INVALID_CONTRAST', 'Condition contrast sample snapshot is incomplete.');
     }
     const covariates = parseJson(contrast.covariates_json, []);
+    // An overall test names each condition by its level: the reference
+    // (denominator) first, then level_1, level_2, ... in the stored order.
+    const overall = contrast.test_kind === 'overall';
+    if (overall && row.job_type !== 'condition.pseudobulk_de.v1') {
+      // Recipes draw fold changes between two conditions.
+      throw codedError('INVALID_CONTRAST', 'This recipe needs a comparison of two conditions, not an overall test.');
+    }
+    const conditionIds = overall ? parseJson(contrast.condition_ids_json, []) : [];
+    if (overall && (conditionIds.length < 3 || conditionIds[0] !== contrast.denominator_condition_id)) {
+      throw codedError('INVALID_CONTRAST', 'Overall condition test is incomplete.');
+    }
+    const levelOf = (conditionId) => {
+      if (!overall) return conditionId === contrast.numerator_condition_id ? 'numerator' : 'denominator';
+      const index = conditionIds.indexOf(conditionId);
+      if (index < 0) throw codedError('INVALID_CONTRAST', 'Condition contrast sample snapshot is incomplete.');
+      return index === 0 ? 'reference' : `level_${index}`;
+    };
+    let levelNames = [];
+    if (overall) {
+      const names = await query('SELECT id, name FROM study_conditions WHERE id = ANY($1::text[])', [conditionIds]);
+      const byId = new Map(names.rows.map((item) => [item.id, item.name]));
+      levelNames = conditionIds.map((id) => byId.get(id) || id);
+    }
     const samples = samplesResult.rows.map((sample) => {
       const metadata = parseJson(sample.metadata_json, {});
       const covariateValues = {};
@@ -298,7 +321,7 @@ function createJobWorkerStore({
       }
       return {
         sampleId: sample.sample_id,
-        condition: sample.condition_id === contrast.numerator_condition_id ? 'numerator' : 'denominator',
+        condition: levelOf(sample.condition_id),
         donorCode: sample.donor_code || null,
         batch: sample.batch || null,
         cellMetadataColumn: sample.cell_metadata_column,
@@ -319,6 +342,8 @@ function createJobWorkerStore({
         cellTypeColumn: contrast.cell_type_column,
         blockingFactor: contrast.blocking_factor || null,
         covariates,
+        testKind: overall ? 'overall' : 'pairwise',
+        levelNames,
         status: contrast.status,
         validation: parseJson(contrast.validation_json, {}),
       },

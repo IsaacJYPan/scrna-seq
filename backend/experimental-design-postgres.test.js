@@ -94,6 +94,51 @@ describe.skipIf(!CONFIGURED)('Postgres experimental design', () => {
     await expect(resolve({ recipe: 'study_qc' })).rejects.toMatchObject({ code: 'INVALID_JOB_TYPE' });
   });
 
+  it('tests every condition at once with the first as reference', async () => {
+    const { owner, project, object } = await seed();
+    const conditions = [];
+    for (const name of ['control', 'low', 'high']) {
+      const condition = await design.createCondition(owner.id, project.id, { name });
+      conditions.push(condition);
+      for (let index = 1; index <= 2; index += 1) {
+        const sample = await design.createSample(owner.id, project.id, { name: `${name}${index}`, conditionId: condition.id });
+        await design.bindSample(owner.id, project.id, object.id, {
+          sampleId: sample.id, cellMetadataColumn: 'orig.ident', cellMetadataValue: `${name}${index}`,
+        });
+      }
+    }
+    const [control, low, high] = conditions;
+    const contrast = await design.createContrast(owner.id, project.id, {
+      name: 'dose', analysisObjectId: object.id, testKind: 'overall',
+      numeratorConditionId: low.id, denominatorConditionId: control.id,
+      conditionIds: [low.id, high.id],
+    });
+    expect(contrast).toMatchObject({ testKind: 'overall', conditionIds: [control.id, low.id, high.id], status: 'warning' });
+    expect(contrast.validation.counts.conditions).toHaveLength(3);
+    await expect(design.createContrast(owner.id, project.id, {
+      name: 'too-few', analysisObjectId: object.id, testKind: 'overall',
+      numeratorConditionId: low.id, denominatorConditionId: control.id, conditionIds: [low.id],
+    })).rejects.toMatchObject({ code: 'INVALID_EXPERIMENTAL_DESIGN' });
+
+    const resolve = async (jobType, parameters) => {
+      const job = await db.createProjectJob(owner.id, project.id, { jobType, analysisObjectId: object.id, parameters });
+      const claim = await db.claimNextJob('worker_overall_test', { leaseSeconds: 60 });
+      expect(claim.id).toBe(job.id);
+      try {
+        return await db.getConditionComparisonInputsForJobByWorker(job.id, 'worker_overall_test', claim.claimToken);
+      } finally {
+        await db.query("UPDATE jobs SET status = 'canceled' WHERE id = $1", [job.id]);
+      }
+    };
+    const inputs = await resolve('condition.pseudobulk_de.v1', { contrastId: contrast.id });
+    expect(inputs.contrast).toMatchObject({ testKind: 'overall', levelNames: ['control', 'low', 'high'] });
+    expect(inputs.samples.map((sample) => sample.condition).sort()).toEqual(
+      ['level_1', 'level_1', 'level_2', 'level_2', 'reference', 'reference']
+    );
+    await expect(resolve('explore.summarize.v1', { recipe: 'study_de', contrastId: contrast.id }))
+      .rejects.toMatchObject({ code: 'INVALID_CONTRAST' });
+  });
+
   it('pins a contrast by its design columns, not by every column of the tables', async () => {
     const { pinDesign } = require('./workflowTrust/design');
     const { owner, project, object } = await seed();

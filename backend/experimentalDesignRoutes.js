@@ -98,7 +98,9 @@ function experimentalDesignRoutes() {
     const body = req.body || {};
     if (!isValidAnalysisObjectIdFormat(body.analysisObjectId)
         || !isValidConditionIdFormat(body.numeratorConditionId)
-        || !isValidConditionIdFormat(body.denominatorConditionId)) {
+        || !isValidConditionIdFormat(body.denominatorConditionId)
+        || (body.conditionIds !== undefined && (!Array.isArray(body.conditionIds)
+          || body.conditionIds.length > 32 || !body.conditionIds.every(isValidConditionIdFormat)))) {
       return res.status(400).json({ error: 'Malformed analysis object or condition ID.' });
     }
     try {

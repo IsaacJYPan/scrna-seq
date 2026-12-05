@@ -32,8 +32,10 @@ study_contrast_design <- function(design, contrast_labels) {
   label <- function(value, fallback) {
     if (is_scalar_string(value) && grepl("^[A-Za-z0-9 ._+()-]{1,80}$", value)) value else fallback
   }
+  parsed <- normalize_condition_pseudobulk_design(design)
+  if (isTRUE(parsed$overall)) stop("This recipe needs a comparison of two conditions")
   list(
-    design = normalize_condition_pseudobulk_design(design),
+    design = parsed,
     numerator = label(labels$numerator, "numerator"),
     denominator = label(labels$denominator, "denominator")
   )

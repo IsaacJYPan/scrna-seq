@@ -144,6 +144,44 @@ expect_error_matching(
   "Invalid condition model"
 )
 
+# Overall test: three conditions at once, with one gene changed only in the
+# third condition. The joint F-test finds it; log_fc is its change from the
+# reference.
+three <- design
+three$test <- "overall"
+three$samples <- lapply(seq_along(design$samples), function(i) {
+  sample <- design$samples[[i]]
+  sample$condition <- c("reference", "level_1", "level_2", "reference", "level_1", "level_2", "level_1", "level_2")[i]
+  sample
+})
+parsed_three <- normalize_condition_pseudobulk_design(three)
+check("an overall design with three conditions is parsed", isTRUE(parsed_three$overall))
+check("overall design keeps reference first", identical(parsed_three$levels, c("reference", "level_1", "level_2")))
+shifted <- raw
+level2_cells <- which(cell_meta$sample %in% c("S3", "S6", "S8"))
+shifted["Gene1", level2_cells] <- shifted["Gene1", level2_cells] * 8L + 20L
+obj3 <- CreateSeuratObject(counts = as(shifted, "dgCMatrix"), meta.data = cell_meta)
+overall_result <- run_condition_pseudobulk_de(obj3, parsed_three)
+check("overall run reports its method", identical(overall_result$summary$method, "edgeR QL pseudobulk, overall test"))
+check("overall run tests both cell types", identical(overall_result$summary$tested_cell_type_count, 2L))
+gene1 <- overall_result$table[overall_result$table$gene == "Gene1", , drop = FALSE]
+check("overall test finds the gene changed in one condition", all(gene1$fdr < 0.05))
+check("overall log_fc is the change from the reference", all(gene1$log_fc > 2))
+check("overall summary keeps the receipt keys", identical(sort(names(overall_result$summary)), sort(names(reference$summary))))
+expect_error_matching(
+  "an overall test with only two conditions is refused",
+  normalize_condition_pseudobulk_design(within(three, samples <- lapply(samples, function(s) {
+    if (s$condition == "level_2") s$condition <- "level_1"
+    s
+  }))),
+  "Invalid condition sample map"
+)
+expect_error_matching(
+  "pairwise labels are refused in an overall test",
+  normalize_condition_pseudobulk_design(within(three, samples <- design$samples)),
+  "Invalid condition sample map"
+)
+
 if (failures > 0L) {
   cat(failures, "check(s) failed\n")
   quit(status = 1L)

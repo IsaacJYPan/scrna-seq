@@ -267,11 +267,23 @@ export function SampleMappings({
 
 // "Compare A against B" with the cell-type column; the name, the unit of
 // replication and donor pairing are under Advanced with sensible defaults.
+// The conditions an overall test compares with the reference: the ones ticked,
+// or every other condition when none were chosen yet.
+export function overallConditionIds(contrast, conditions) {
+  const others = conditions.map((item) => item.id).filter((id) => id !== contrast.denominatorConditionId);
+  return Array.isArray(contrast.conditionIds) ? contrast.conditionIds.filter((id) => others.includes(id)) : others;
+}
+
 export function comparisonName(contrast, conditions) {
   const name = (id) => conditions.find((item) => item.id === id)?.name || '';
-  const numerator = name(contrast.numeratorConditionId);
   const denominator = name(contrast.denominatorConditionId);
-  return contrast.name.trim() || (numerator && denominator ? `${numerator} vs ${denominator}` : '');
+  if (contrast.name.trim()) return contrast.name.trim();
+  if (contrast.testKind === 'overall') {
+    const others = overallConditionIds(contrast, conditions).map(name);
+    return denominator && others.length >= 2 ? `${others.join(', ')} vs ${denominator} (overall)` : '';
+  }
+  const numerator = name(contrast.numeratorConditionId);
+  return numerator && denominator ? `${numerator} vs ${denominator}` : '';
 }
 
 export function ComparisonForm({
@@ -286,6 +298,13 @@ export function ComparisonForm({
   batchesKnown = false,
 }) {
   const adjustBatch = Array.isArray(contrast.covariates) && contrast.covariates.includes('batch');
+  const overall = contrast.testKind === 'overall';
+  const canTestOverall = conditions.length >= 3;
+  const included = overallConditionIds(contrast, conditions);
+  const toggleIncluded = (id, on) => {
+    const next = on ? [...included, id] : included.filter((value) => value !== id);
+    setContrast({ ...contrast, conditionIds: conditions.map((item) => item.id).filter((value) => next.includes(value)) });
+  };
   const formula = `~ ${[contrast.paired && 'donor', adjustBatch && 'batch', 'condition'].filter(Boolean).join(' + ')}`;
   const conditionSelect = (id, label, field, help) => (
     <div className="block min-w-0 space-y-1 text-sm">
@@ -311,9 +330,30 @@ export function ComparisonForm({
     <form className="card min-w-0 p-4 grid grid-cols-1 sm:grid-cols-2 gap-3" onSubmit={onSubmit}>
       <div className="sm:col-span-2">
         <h2 className="font-semibold">2. Compare conditions</h2>
-        <p className="mt-1 text-sm text-textMuted">Genes that change between two conditions, tested within each cell type with samples as replicates.</p>
+        <p className="mt-1 text-sm text-textMuted">
+          {overall
+            ? 'Genes that differ anywhere across the conditions, tested within each cell type with samples as replicates.'
+            : 'Genes that change between two conditions, tested within each cell type with samples as replicates.'}
+        </p>
       </div>
-      {conditionSelect(selectIds.numeratorCondition, 'Compare', 'numeratorConditionId', 'Positive fold changes mean higher here.')}
+      {overall ? (
+        <fieldset className="block min-w-0 space-y-1 text-sm">
+          <legend className="font-medium">Conditions tested</legend>
+          <div className="flex flex-wrap gap-x-4 gap-y-1">
+            {conditions.filter((item) => item.id !== contrast.denominatorConditionId).map((item) => (
+              <label key={item.id} className="flex items-center gap-2">
+                <input
+                  type="checkbox"
+                  checked={included.includes(item.id)}
+                  onChange={(event) => toggleIncluded(item.id, event.target.checked)}
+                />
+                {item.name}
+              </label>
+            ))}
+          </div>
+          <span className="block text-xs text-textMuted">Each is compared with the reference in one test.</span>
+        </fieldset>
+      ) : conditionSelect(selectIds.numeratorCondition, 'Compare', 'numeratorConditionId', 'Positive fold changes mean higher here.')}
       {conditionSelect(selectIds.denominatorCondition, 'Against (reference)', 'denominatorConditionId', 'Usually the control.')}
       <label className="block space-y-1 text-sm">
         <span className="font-medium">Cell type column</span>
@@ -338,6 +378,24 @@ export function ComparisonForm({
       <details className="sm:col-span-2 text-sm">
         <summary className="cursor-pointer text-textMuted">Advanced</summary>
         <div className="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-2">
+          <div className="block space-y-1 sm:col-span-2">
+            <label htmlFor={selectIds.testKind}>Test</label>
+            <select
+              id={selectIds.testKind}
+              className="input w-full sm:w-fit"
+              value={overall ? 'overall' : 'pairwise'}
+              disabled={!canTestOverall && !overall}
+              onChange={(event) => setContrast({ ...contrast, testKind: event.target.value, conditionIds: undefined })}
+            >
+              <option value="pairwise">Two conditions</option>
+              <option value="overall">All conditions at once (overall test)</option>
+            </select>
+            <span className="block text-xs text-textMuted">
+              {canTestOverall || overall
+                ? 'Most studies compare two conditions. An overall test asks whether a gene differs anywhere across three or more conditions (like an ANOVA); follow up with two-condition comparisons to see where.'
+                : 'An overall test needs three or more conditions.'}
+            </span>
+          </div>
           <label className="block space-y-1">
             <span>Comparison name</span>
             <input
@@ -400,19 +458,22 @@ export function ComparisonForm({
             </p>
           </div>
           <p className="sm:col-span-2 rounded border border-border bg-background p-2 text-xs text-textMuted">
-            Model: <code>{formula}</code>, fitted per cell type with edgeR on pseudobulk counts.
+            Model: <code>{formula}</code>, fitted per cell type with edgeR on pseudobulk counts
+            {overall ? '; a joint F-test on every condition term. The fold change shown is the largest change from the reference.' : '.'}
           </p>
         </div>
       </details>
-      {sameCondition && <p className="sm:col-span-2 text-sm text-amber-700 dark:text-amber-300">Choose two different conditions.</p>}
+      {!overall && sameCondition && <p className="sm:col-span-2 text-sm text-amber-700 dark:text-amber-300">Choose two different conditions.</p>}
+      {overall && contrast.denominatorConditionId && included.length < 2 && (
+        <p className="sm:col-span-2 text-sm text-amber-700 dark:text-amber-300">Tick at least two conditions besides the reference.</p>
+      )}
       <button
         className="btn btn-primary text-sm w-full sm:w-fit sm:col-span-2 sm:justify-self-start"
         disabled={
           !!busy ||
           !objectId ||
-          !contrast.numeratorConditionId ||
           !contrast.denominatorConditionId ||
-          sameCondition
+          (overall ? included.length < 2 : !contrast.numeratorConditionId || sameCondition)
         }
       >
         Save comparison
@@ -512,7 +573,9 @@ export function SavedContrasts({ contrasts, canWriteStudyDesign, busy, runContra
                 </span>
               </div>
               <p className="text-slate-400">
-                {item.numeratorConditionName} vs {item.denominatorConditionName} ·{' '}
+                {item.testKind === 'overall'
+                  ? `Overall test across ${item.conditionIds?.length || 3} conditions, reference ${item.denominatorConditionName}`
+                  : `${item.numeratorConditionName} vs ${item.denominatorConditionName}`} ·{' '}
                 {item.unitOfReplication}-level · {item.cellTypeColumn}
               </p>
               {versionNames[item.analysisObjectId] && (

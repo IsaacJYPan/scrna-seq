@@ -79,11 +79,18 @@ function conditionDesignBody(design) {
   if (byBatch && samples.some((sample) => typeof sample.batch !== 'string' || sample.batch === '')) {
     throw codedError('R_CONDITION_COMPARISON_REQUIRED', 'Every sample needs a batch to adjust for batch.');
   }
+  const overall = contrast.testKind === 'overall';
+  const levelPattern = overall ? /^(reference|level_[1-9][0-9]?)$/ : /^(numerator|denominator)$/;
+  if (samples.some((sample) => !levelPattern.test(String(sample.condition)))) {
+    throw codedError('R_CONDITION_COMPARISON_REQUIRED', 'Server-resolved condition comparison is required.');
+  }
   return {
     unit_of_replication: contrast.unitOfReplication,
     paired: contrast.paired === true,
     model_formula: conditionModelFormula({ paired: contrast.paired, covariates }),
     cell_type_column: contrast.cellTypeColumn,
+    // Present only for an overall test, so a pairwise body is unchanged.
+    ...(overall ? { test: 'overall' } : {}),
     samples: samples.map((sample) => ({
       sample_id: sample.sampleId,
       condition: sample.condition,
