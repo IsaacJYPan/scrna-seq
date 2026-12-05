@@ -135,7 +135,10 @@ These apply in every mode:
     (positive: they border each other), plus up to 50 genes ranked by Moran's
     I. Pairs that never share a section are left out. Regions drawn on the
     Tissue map and saved are ordinary columns, so `groupBy=region` compares
-    them.
+    them. `splitBy: "section"` adds a table that repeats the test inside each
+    tissue section on its own (100 shuffles each), so a border can be checked
+    section by section; a section one group fills cannot be tested and is left
+    out.
 
   `groupBy` can be any categorical metadata column. Each query runs as an
   `explore.summarize.v1` job owned by the sponsor on the saved checkpoint, and

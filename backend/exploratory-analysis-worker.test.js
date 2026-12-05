@@ -156,6 +156,19 @@ describe('exploratory analysis validation and sanitization', () => {
       .params).toMatchObject({ groupBy: 'cell_type', splitBy: 'sample' });
     expect(() => validateExploratoryAnalysisParams({ recipe: 'group_composition', metadataField: 'sample_id', splitBy: 'sample' }))
       .toThrowError(/splitBy applies only/i);
+    // The neighbourhood test can be repeated inside each tissue section, and nothing else.
+    expect(validateExploratoryAnalysisParams({ recipe: 'spatial_neighbourhood', groupBy: 'region', splitBy: 'section' })
+      .params).toMatchObject({ groupBy: 'region', splitBy: 'section' });
+    expect(() => validateExploratoryAnalysisParams({ recipe: 'spatial_neighbourhood', splitBy: 'sample' }))
+      .toThrowError(/splitBy "section" only/i);
+    const sections = sanitizeExplorationSummary({
+      ...explorationBody(),
+      recipe: 'spatial_neighbourhood',
+      panels: [{ type: 'neighbourhood', title: 'Neighbourhood enrichment within each tissue section', field: 'region', rows: [
+        { split: 's1_sectionB', label: 'Outside', group: 'Upper edge', z: -30, count: 492 },
+      ] }],
+    });
+    expect(sections.panels[0].rows[0]).toEqual({ split: 's1_sectionB', label: 'Outside', group: 'Upper edge', z: -30, count: 492 });
     const safe = sanitizeExplorationSummary({
       ...explorationBody(),
       recipe: 'group_composition',

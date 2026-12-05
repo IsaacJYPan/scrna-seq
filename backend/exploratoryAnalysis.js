@@ -111,8 +111,14 @@ function validateExploratoryAnalysisParams(input) {
     params.groupBy = raw.groupBy === undefined ? 'seurat_clusters' : safeFieldName(raw.groupBy, 'groupBy');
   }
   if (raw.splitBy !== undefined) {
-    if (recipe !== 'feature_by_group') throw codedError('INVALID_PARAMETER', 'splitBy applies only to feature_by_group.');
-    params.splitBy = safeFieldName(raw.splitBy, 'splitBy');
+    if (recipe === 'spatial_neighbourhood') {
+      // Repeats the neighbourhood test inside each tissue section.
+      if (raw.splitBy !== 'section') throw codedError('INVALID_PARAMETER', 'spatial_neighbourhood takes splitBy "section" only.');
+      params.splitBy = 'section';
+    } else {
+      if (recipe !== 'feature_by_group') throw codedError('INVALID_PARAMETER', 'splitBy applies only to feature_by_group and spatial_neighbourhood.');
+      params.splitBy = safeFieldName(raw.splitBy, 'splitBy');
+    }
   }
   if (recipe === 'group_composition') {
     // The categorical column that splits cells, usually the sample or condition.

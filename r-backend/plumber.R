@@ -1780,10 +1780,26 @@ function(req, res) {
       }
       panels[[1]] <- list(type = "neighbourhood", field = group_by_label(params), rows = output_rows,
         title = sprintf("Neighbourhood enrichment, %d nearest spots, %d shuffles", as.integer(nh$k), as.integer(nh$permutations)))
+      if (identical(as.character(params$splitBy)[1], "section")) {
+        per <- spatial_neighbourhood_by_section(global_obj, unname(labels))
+        section_rows <- list()
+        if (is.list(per)) for (section in names(per$sections)) {
+          z <- per$sections[[section]]$z; spots_here <- per$sections[[section]]$spots
+          for (i in seq_along(per$clusters)) for (j in seq(i, length(per$clusters))) {
+            if (is.na(z[i, j])) next
+            section_rows[[length(section_rows) + 1L]] <- list(split = section, label = per$clusters[i],
+              group = per$clusters[j], z = round(z[i, j], 3), count = as.numeric(spots_here[[i]]))
+          }
+        }
+        if (length(section_rows) > 512L) stop("too many section rows; lower maxGroups")
+        panels[[length(panels) + 1L]] <- list(type = "neighbourhood", field = group_by_label(params), rows = section_rows,
+          title = sprintf("Neighbourhood enrichment within each tissue section, %d nearest spots, %d shuffles",
+                          as.integer(per$k), as.integer(per$permutations)))
+      }
       scored <- global_obj@misc$spatial_variable_genes
       if (is.data.frame(scored) && nrow(scored)) {
         top <- head(scored[order(-scored$moran_i), , drop = FALSE], 50L)
-        panels[[2]] <- list(type = "spatial_genes", title = "Genes with a spatial pattern, highest Moran I first",
+        panels[[length(panels) + 1L]] <- list(type = "spatial_genes", title = "Genes with a spatial pattern, highest Moran I first",
           rows = lapply(seq_len(nrow(top)), function(i) list(feature = top$gene[i], morans_i = round(top$moran_i[i], 4))))
       }
     } else if (identical(recipe, "metadata_distribution")) {
@@ -3381,6 +3397,46 @@ spatial_neighbourhood_enrichment <- function(obj, labels, k = 6L, permutations =
   z <- (z + t(z)) / 2
   dimnames(z) <- list(levels(groups), levels(groups))
   list(clusters = levels(groups), z = mask_unshared_pairs(z, labels, section), k = k, permutations = permutations)
+}
+
+# The same neighbourhood enrichment within each tissue section on its own:
+# neighbours, label shuffles and z-scores use only that section's spots, so a
+# finding can be checked section by section. Pairs where either group has no
+# spots in the section, or that shuffles cannot test, are NA.
+spatial_neighbourhood_by_section <- function(obj, labels, k = 6L, permutations = 100L, seed = 42L) {
+  groups <- factor(labels)
+  levels_n <- nlevels(groups)
+  if (levels_n < 2L || levels_n > 64L) return(NULL)
+  codes <- as.integer(groups)
+  index_of <- setNames(seq_along(codes), colnames(obj))
+  sections <- list()
+  set.seed(seed)
+  for (image in Images(obj)) {
+    emb <- tissue_embedding(obj, image)
+    if (is.null(emb) || nrow(emb) <= k) next
+    local <- codes[index_of[rownames(emb)]]
+    nn <- RANN::nn2(emb, k = k + 1L)$nn.idx[, -1L, drop = FALSE]
+    from <- rep(seq_along(local), times = k); to <- as.vector(nn)
+    count <- function(values) matrix(tabulate((values[from] - 1L) * levels_n + values[to], levels_n * levels_n),
+                                     levels_n, levels_n, byrow = TRUE)
+    observed <- count(local)
+    sums <- matrix(0, levels_n, levels_n); squares <- sums
+    for (i in seq_len(permutations)) {
+      null <- count(local[sample.int(length(local))])
+      sums <- sums + null; squares <- squares + null * null
+    }
+    mean_null <- sums / permutations
+    sd_null <- sqrt(pmax(squares / permutations - mean_null^2, 0))
+    # A pair whose shuffles never vary (one group fills the section) has no test.
+    z <- ifelse(sd_null > 0, (observed - mean_null) / sd_null, NA_real_)
+    z <- (z + t(z)) / 2
+    spots <- tabulate(local, levels_n)
+    z[spots == 0, ] <- NA_real_; z[, spots == 0] <- NA_real_
+    dimnames(z) <- list(levels(groups), levels(groups))
+    sections[[image]] <- list(z = z, spots = setNames(spots, levels(groups)))
+  }
+  if (!length(sections)) return(NULL)
+  list(clusters = levels(groups), sections = sections, k = k, permutations = permutations)
 }
 
 # Two groups that never share a tissue section cannot neighbour, so their
