@@ -726,4 +726,13 @@ expect_bad_request(response, heatmap_endpoint(response, top_n = 21), "top_n")
 response <- new_response()
 expect_bad_request(response, dot_plot_endpoint(response, genes = too_many_genes), "at most")
 
+# A drawn tissue region labels the spots inside its polygon, including concave
+# outlines, and nothing outside it.
+square <- list(x = c(0, 10, 10, 0), y = c(0, 0, 10, 10))
+stopifnot(identical(points_in_polygon(c(5, 15, -1, 9.9), c(5, 5, 5, 0.1), square$x, square$y),
+                    c(TRUE, FALSE, FALSE, TRUE)))
+notch <- list(x = c(0, 10, 10, 6, 6, 4, 4, 0), y = c(0, 0, 10, 10, 4, 4, 10, 10))
+stopifnot(identical(points_in_polygon(c(5, 2, 8, 5), c(8, 8, 8, 2), notch$x, notch$y),
+                    c(FALSE, TRUE, TRUE, TRUE)))
+
 cat("Public R endpoint bounds: OK\n")
