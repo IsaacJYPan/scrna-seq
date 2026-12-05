@@ -80,7 +80,9 @@ it('keeps the feature plot unchanged while typing or opening export, but redraws
 
   fireEvent.change(input, { target: { value: 'MS4A1' } });
   fireEvent.click(screen.getByRole('button', { name: 'Plot', exact: true }));
-  await waitFor(() => expect(plotlyReact.mock.calls.at(-1)[1].data[0].marker.color).toBe(secondResult.expression));
+  // Drawn lowest first, so the cells that make the most sit on top.
+  await waitFor(() => expect(plotlyReact.mock.calls.at(-1)[1].data[0].marker.color).toEqual([0, 7]));
+  expect(plotlyReact.mock.calls.at(-1)[1].data[0].x).toEqual([2, 1]);
   expect(plotlyReact.mock.calls.at(-1)[1].data[0].hovertemplate).toContain('MS4A1');
   const nextLayout = plotlyReact.mock.calls.at(-1)[1].layout;
   expect(nextLayout).not.toBe(darkFigure.layout);
