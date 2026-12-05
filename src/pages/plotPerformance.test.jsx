@@ -46,7 +46,7 @@ it('keeps the feature plot unchanged while typing or opening export, but redraws
   render(<FeaturePlot datasetInfo={{ id: 'ao_feature' }} pipelineState={{ umap: true }}
     sessionReady callApi={callApi} theme="light" />);
   await waitFor(() => expect(callApi).toHaveBeenCalledWith('/genes', {}, { useCache: false }));
-  const input = screen.getByRole('textbox', { name: 'Feature plot gene symbol' });
+  const input = screen.getByRole('textbox', { name: 'Gene name' });
   fireEvent.change(input, { target: { value: 'CD3E' } });
   fireEvent.click(screen.getByRole('button', { name: 'Plot', exact: true }));
   await waitFor(() => expect(plotlyReact).toHaveBeenCalled());
@@ -64,7 +64,7 @@ it('keeps the feature plot unchanged while typing or opening export, but redraws
   await settlePlot();
   expect(plotlyReact).toHaveBeenCalledTimes(initialDraws);
 
-  fireEvent.click(screen.getByRole('button', { name: 'Dark plot', exact: true }));
+  fireEvent.click(screen.getByRole('button', { name: 'Dark background', exact: true }));
   await waitFor(() => expect(plotlyReact).toHaveBeenCalledTimes(initialDraws + 1));
   const darkFigure = plotlyReact.mock.calls.at(-1)[1];
   expect(darkFigure.data[0].marker.color).toBe(firstResult.expression);
@@ -214,7 +214,7 @@ it.each([
   rerender(<Page datasetInfo={datasetInfo} pipelineState={{ [prerequisite]: true }} sessionReady callApi={callApi} />);
   if (name !== 'heatmap') {
     await waitFor(() => expect(callApi).toHaveBeenCalledWith('/genes', {}, { useCache: false }));
-    fireEvent.change(screen.getByRole('textbox', { name: name === 'feature' ? 'Feature plot gene symbol' : 'Add gene to dot plot' }),
+    fireEvent.change(screen.getByRole('textbox', { name: name === 'feature' ? 'Gene name' : 'Add gene to dot plot' }),
       { target: { value: 'CD3E' } });
     if (name === 'dot') fireEvent.click(screen.getByRole('button', { name: 'Add', exact: true }));
     fireEvent.click(screen.getByRole('button', { name: 'Plot', exact: true }));

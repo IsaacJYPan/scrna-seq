@@ -164,7 +164,7 @@ async function workbench(browser, theme, width) {
       await navigate(page, destination);
       const name = `${label}-${destination}`;
       if (destination === 'featureplot') {
-        await page.getByRole('textbox', { name: 'Feature plot gene symbol' }).fill('CD3E');
+        await page.getByRole('textbox', { name: 'Gene name' }).fill('CD3E');
         await page.getByRole('button', { name: 'Plot', exact: true }).click();
       }
       if (destination === 'dotplot') {

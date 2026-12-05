@@ -27,7 +27,7 @@ it('plots an exact typed gene and reports an unknown gene', async () => {
     : { u1: [1], u2: [2], expression: [3] });
   render(<FeaturePlot datasetInfo={{ id: 'ao_1' }} pipelineState={{ umap: true }} sessionReady userEmail="u@example.com" objectId="ao_1" callApi={callApi} />);
   await waitFor(() => expect(callApi).toHaveBeenCalledWith('/genes', expect.anything(), expect.anything()));
-  const input = screen.getByPlaceholderText(/Gene symbol/i);
+  const input = screen.getByPlaceholderText(/Gene name/i);
   fireEvent.change(input, { target: { value: 'CD3E' } });
   fireEvent.click(screen.getByRole('button', { name: 'Plot' }));
   await waitFor(() => expect(callApi).toHaveBeenCalledWith('/feature-values?gene=CD3E', expect.anything(), expect.anything()));
@@ -42,7 +42,7 @@ it('keeps the chart palette readable when its local dark mode is selected', asyn
     : { u1: [1], u2: [2], expression: [3] });
   render(<FeaturePlot datasetInfo={{ id: 'ao_1' }} pipelineState={{ umap: true }} sessionReady userEmail="u@example.com" objectId="ao_1" callApi={callApi} theme="dark" />);
   await waitFor(() => expect(callApi).toHaveBeenCalledWith('/genes', expect.anything(), expect.anything()));
-  fireEvent.change(screen.getByPlaceholderText(/Gene symbol/i), { target: { value: 'CD3E' } });
+  fireEvent.change(screen.getByPlaceholderText(/Gene name/i), { target: { value: 'CD3E' } });
   fireEvent.click(screen.getByRole('button', { name: 'Plot' }));
 
   const plot = await screen.findByTestId('plot-stub');
@@ -53,7 +53,7 @@ it('keeps the chart palette readable when its local dark mode is selected', asyn
   expect(plot).toHaveAttribute('data-hover-background', '#182236');
   expect(plot).toHaveAttribute('data-hover-template', '<b>CD3E</b><br>Expression: %{marker.color:.2f}<extra></extra>');
 
-  fireEvent.click(screen.getByRole('button', { name: 'Light plot' }));
+  fireEvent.click(screen.getByRole('button', { name: 'White background' }));
   expect(plot).toHaveAttribute('data-paper-background', '#ffffff');
   expect(plot).toHaveAttribute('data-axis-text', '#475569');
 });

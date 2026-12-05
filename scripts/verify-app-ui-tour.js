@@ -186,7 +186,7 @@ async function scrollBody(page, bottom) {
 }
 async function prepareView(page, destination) {
   if (destination === 'featureplot') {
-    await page.getByLabel('Feature plot gene symbol').fill('CD3E');
+    await page.getByLabel('Gene name').fill('CD3E');
     await page.getByRole('button', { name: 'Plot', exact: true }).click();
   } else if (destination === 'geneviewer') {
     const search = page.getByLabel('Search gene by symbol'); await search.fill('MS4A1'); await search.press('Enter');

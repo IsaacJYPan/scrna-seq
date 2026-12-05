@@ -116,7 +116,7 @@ export default function FeaturePlot({ datasetInfo, pipelineState, sessionReady, 
       colorbar: {
         // Below the ticks, as on the dot plot; above or beside a horizontal bar
         // the title overlapped the bar.
-        title: { text: gene, side: 'bottom', font: { color: palette.text } },
+        title: { text: `${gene} (expression)`, side: 'bottom', font: { color: palette.text } },
         thickness: 14, outlinewidth: 0,
         orientation: 'h', yref: 'container', y: 0.015, xref: 'container', x: 0.5, xanchor: 'center', yanchor: 'bottom',
         len: 0.6,
@@ -141,16 +141,20 @@ export default function FeaturePlot({ datasetInfo, pipelineState, sessionReady, 
     xaxis: {
       title: { text: 'UMAP 1', font: { size: 12, color: palette.text } },
       tickfont: { color: palette.mutedText },
-      gridcolor: palette.grid,
+      showgrid: false,
       linecolor: palette.line,
       zeroline: false,
+      constrain: 'domain',
     },
     yaxis: {
       title: { text: 'UMAP 2', font: { size: 12, color: palette.text } },
       tickfont: { color: palette.mutedText },
-      gridcolor: palette.grid,
+      showgrid: false,
       linecolor: palette.line,
       zeroline: false,
+      // Equal units on both axes, as on the UMAP page, so the map is not stretched.
+      scaleanchor: 'x',
+      scaleratio: 1,
     },
     showlegend: false,
     // Plotly mutates zoom ranges in this object; a new result needs fresh axes.
@@ -170,12 +174,12 @@ export default function FeaturePlot({ datasetInfo, pipelineState, sessionReady, 
   }
 
   if (!hasUmap) {
-    return <div className="h-full overflow-y-auto bg-background"><PageHeader title="Feature Plot" description="Visualize gene expression overlaid on UMAP coordinates." className="px-4 sm:px-8 pt-6 pb-4 border-b border-border" /><UmapPrerequisiteNotice onNavigateToUmap={onNavigateToUmap} /></div>;
+    return <div className="h-full overflow-y-auto bg-background"><PageHeader title="Feature Plot" description="Colour each cell on the UMAP map by how much of one gene it makes. Darker cells make more." className="px-4 sm:px-8 pt-6 pb-4 border-b border-border" /><UmapPrerequisiteNotice onNavigateToUmap={onNavigateToUmap} /></div>;
   }
 
   return (
     <div className="h-full w-full flex flex-col bg-background overflow-y-auto custom-scrollbar">
-      <PageHeader title="Feature Plot" description="Visualize gene expression overlaid on UMAP coordinates." className="px-4 sm:px-8 pt-6 sm:pt-8 pb-4 border-b border-border" actions={
+      <PageHeader title="Feature Plot" description="Colour each cell on the UMAP map by how much of one gene it makes. Darker cells make more." className="px-4 sm:px-8 pt-6 sm:pt-8 pb-4 border-b border-border" actions={
 <div className="relative flex flex-wrap min-w-0 items-center gap-2">
           {/* Leftmost, so the input and Plot button stay put when it appears. */}
           {plotData && (
@@ -187,23 +191,21 @@ export default function FeaturePlot({ datasetInfo, pipelineState, sessionReady, 
           {/* Light / Dark toggle */}
           <button
             onClick={() => setLightMode(m => !m)}
-            title={lightMode ? 'Switch to dark background' : 'Switch to white background'}
-            className="flex items-center gap-1.5 px-3 py-2 rounded-lg border border-border text-textMuted hover:text-text hover:border-primary transition-colors text-sm"
+            title={lightMode ? 'Dark background' : 'White background'}
+            aria-label={lightMode ? 'Dark background' : 'White background'}
+            className="flex items-center px-2.5 py-2 rounded-lg border border-border text-textMuted hover:text-text hover:border-primary transition-colors text-sm"
           >
-            {lightMode
-              ? <><Moon size={14} /> Dark plot</>
-              : <><Sun size={14} /> Light plot</>
-            }
+            {lightMode ? <Moon size={16} /> : <Sun size={16} />}
           </button>
 
           <div className="relative">
             <input
               type="text"
-              aria-label="Feature plot gene symbol"
+              aria-label="Gene name"
               value={geneInput}
               onChange={e => handleInputChange(e.target.value)}
               onKeyDown={e => e.key === 'Enter' && fetchFeaturePlot()}
-              placeholder="Gene symbol (e.g. CD3E)"
+              placeholder="Gene name, e.g. CD3E"
               className="bg-surface border border-border text-text text-sm px-3 py-2 rounded-lg w-52 focus:outline-none focus:border-primary"
             />
             {suggestions.length > 0 && (
@@ -250,7 +252,7 @@ export default function FeaturePlot({ datasetInfo, pipelineState, sessionReady, 
           <div className="h-full flex items-center justify-center">
             <div className="text-center text-slate-400">
               <Palette size={48} className="mx-auto mb-4 opacity-30" />
-              <p className="text-sm">Search for a gene above to generate a feature plot.</p>
+              <p className="text-sm">Type a gene name above and press Enter.</p>
             </div>
           </div>
         )}
