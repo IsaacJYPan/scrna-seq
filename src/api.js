@@ -731,6 +731,8 @@ export const electronAPI = {
     req(`/api/projects/${projectId}/computer-files${extensions.length ? `?extensions=${encodeURIComponent(extensions.join(','))}` : ''}`),
   addDatasetFromComputer: async (projectId, source, metadata = {}, fileType) =>
     req(`/api/projects/${projectId}/datasets/from-computer`, { method: 'POST', body: JSON.stringify({ ...source, fileType, metadata }) }),
+  checkComputerDatasetAgain: async (projectId, datasetId) =>
+    req(`/api/projects/${projectId}/datasets/${datasetId}/check-again`, { method: 'POST', body: '{}' }),
 
   // Project-scoped analysis objects & jobs (project metadata/history; ids/owner/
   // project/status are server-controlled). R execution/state is unchanged here —

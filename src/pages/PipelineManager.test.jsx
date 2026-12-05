@@ -542,6 +542,24 @@ describe('PipelineManager', () => {
     expect(window.electronAPI.createProjectAnalysisObject).not.toHaveBeenCalled();
   });
 
+  it('checks a file kept on a computer again and shows the new result', async () => {
+    const refused = {
+      id: 'ds_hd1', fileType: 'visium_zip', originalFilename: 'hd.zip', uploadStatus: 'uploaded',
+      validationStatus: 'invalid', validationErrors: ['Older check refused this.'], storedOnRunnerId: 'run_1',
+    };
+    window.electronAPI.listDatasets = vi.fn(async () => [refused]);
+    window.electronAPI.checkComputerDatasetAgain = vi.fn(async () => ({
+      ...refused, validationStatus: 'valid', validationErrors: null, metadata: { spatial: { layout: 'visium_hd', binSizesUm: [8, 16] } },
+    }));
+    renderPipelineManager({ currentWs: { ...currentWs, objects: [], selectedObjectIds: [] }, datasetInfo: null });
+    fireEvent.click(await screen.findByRole('button', { name: /Spatial transcriptomics/i }));
+    expect((await screen.findAllByText('Older check refused this.')).length).toBeGreaterThan(0);
+    fireEvent.click(screen.getByRole('button', { name: 'Check again' }));
+    await waitFor(() => expect(window.electronAPI.checkComputerDatasetAgain).toHaveBeenCalledWith('proj_1', 'ds_hd1'));
+    expect(await screen.findByText(/Visium HD · 8 and 16 µm bins · Ready for analysis/)).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Check again' })).not.toBeInTheDocument();
+  });
+
   it('uploads a supported 10x HDF5 dataset, launches seurat.pipeline.v1, and reaches durable DEG handoff', async () => {
     window.electronAPI.uploadDataset = vi.fn(async () => ({
       id: 'ds_abc123',

@@ -312,6 +312,28 @@ function projectDatasetRoutes({ db, config, durableStorage, serverDataImports, u
     }
   });
 
+  // Checks a file kept on a computer again, e.g. after the app learned to
+  // read a layout it used to refuse.
+  router.post('/datasets/:datasetId/check-again', requireDatasetWriterBeforeUpload, async (req, res) => {
+    if (!isValidDatasetIdFormat(req.params.datasetId)) return res.status(400).json({ error: 'Malformed dataset ID.' });
+    if (!computerImports?.validate) return res.status(409).json({ error: 'This server runs analyses itself; upload the file instead.', code: 'RUNNER_REQUIRED' });
+    try {
+      let dataset = await db.getDatasetForProject(req.user.id, req.params.projectId, req.params.datasetId);
+      if (!dataset) return res.status(404).json({ error: 'Dataset not found.' });
+      if (!dataset.storedOnRunnerId || dataset.uploadStatus !== 'uploaded') {
+        return res.status(409).json({ error: 'Only a file kept on a computer can be checked again.', code: 'NOT_ON_COMPUTER' });
+      }
+      const validation = await computerImports.validate(dataset);
+      if (validation.validationStatus !== 'pending') {
+        dataset = await db.setDatasetValidationResult(req.params.projectId, dataset.id, validation.validationStatus, validation.validationErrors, validation.spatial);
+      }
+      return res.json(db.toPublicDataset(dataset));
+    } catch (error) {
+      if (error?.status) return sendComputerImportError(res, error);
+      return sendDatasetError(res, error);
+    }
+  });
+
   router.get('/datasets', async (req, res) => {
     const filters = {};
     if (typeof req.query.fileType === 'string') filters.fileType = req.query.fileType;

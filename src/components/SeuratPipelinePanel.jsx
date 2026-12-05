@@ -525,6 +525,20 @@ export function SeuratPipelinePanel({
     }
   };
 
+  const checkAgain = async (dataset) => {
+    const api = window.electronAPI || {};
+    if (!api.checkComputerDatasetAgain) return;
+    setDatasetStatus({ loading: false, uploading: true, error: null });
+    try {
+      const checked = await api.checkComputerDatasetAgain(activeProjectId, dataset.id);
+      setDatasets(prev => prev.map(item => item.id === checked.id ? checked : item));
+    } catch (error) {
+      setDatasetStatus(prev => ({ ...prev, error: parseErrorMessage(error) }));
+    } finally {
+      setDatasetStatus(prev => ({ ...prev, uploading: false }));
+    }
+  };
+
   // preview: stop after QC without filtering, so the thresholds can be chosen
   // from this dataset's distributions before the full run.
   const launchPipeline = async ({ preview = false } = {}) => {
@@ -933,6 +947,12 @@ export function SeuratPipelinePanel({
                             )}
                           </span>
                         </label>
+                        {dataset.validationStatus === 'invalid' && dataset.storedOnRunnerId && canWriteProject && (
+                          <button type="button" className="btn btn-secondary mt-2 ml-7 text-xs" disabled={datasetStatus.uploading}
+                            onClick={() => checkAgain(dataset)}>
+                            Check again
+                          </button>
+                        )}
                         {severalSections && section && (
                           <label className="mt-3 block border-t border-border pt-3 text-xs text-textMuted">
                             Section name

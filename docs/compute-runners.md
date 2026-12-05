@@ -227,6 +227,8 @@ seconds rather than waiting out open connections.
   and copies nothing. For a Visium HD bundle, the job reads the chosen bin's
   positions table the same way, converts it on the server to the CSV Seurat
   reads, and sends only that small file to the computer.
+  A file whose check failed can be checked again from the input list ("Check
+  again", `POST /api/projects/:id/datasets/:datasetId/check-again`).
 - Legacy server-folder ("vault") inputs are not copied to runners.
 - Saved versions (checkpoints) stay on the computer that wrote them unless they
   are copied to the server. A job that reads one is refused, with a message

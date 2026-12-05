@@ -459,6 +459,15 @@ describe.skipIf(!CONFIGURED)('compute runners', () => {
       expect(partial.data).toMatchObject({ validationStatus: 'invalid', validationErrors: [expect.stringMatching(/missing/)] });
       const hd = await add('hd.zip');
       expect(hd.data).toMatchObject({ validationStatus: 'valid', metadata: { spatial: { layout: 'visium_hd', binSizesUm: [8] } } });
+
+      // A file kept on a computer can be checked again; a server upload cannot.
+      const recheck = await api(server, `/api/projects/${project.id}/datasets/${hd.data.id}/check-again`, { method: 'POST', token: alice.token, body: {} });
+      expect(recheck.status).toBe(200);
+      expect(recheck.data).toMatchObject({ id: hd.data.id, validationStatus: 'valid' });
+      kept.set([...kept.keys()].find((key) => key.includes(partial.data.id)), bundles['good.zip']);
+      const again = await api(server, `/api/projects/${project.id}/datasets/${partial.data.id}/check-again`, { method: 'POST', token: alice.token, body: {} });
+      expect(again.status).toBe(409);
+      expect(again.data.error).toMatch(/changed after it was added/);
     } finally {
       await runner.stop();
     }
