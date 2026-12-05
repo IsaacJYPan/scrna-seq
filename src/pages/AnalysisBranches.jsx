@@ -305,7 +305,7 @@ export default function AnalysisBranches({ currentWs, datasetInfo, userId, setAc
               <h3 className="font-bold text-text">Create a private branch</h3>
               <label className="block space-y-1 text-sm"><span>Branch name</span><input className="input w-full" value={name} onChange={(event) => setName(event.target.value)} placeholder="e.g. alternate QC strategy" maxLength={80} /></label>
               <label className="block space-y-1 text-sm"><span>Description</span><textarea className="input w-full min-h-20" value={description} onChange={(event) => setDescription(event.target.value)} placeholder="What are you testing?" maxLength={1000} /></label>
-              <label className="block space-y-1 text-sm"><span>Source saved version</span><select aria-label="Branch source dataset" className="input w-full" value={baseObjectId} onChange={(event) => setBaseObjectId(event.target.value)}>
+              <label className="block space-y-1 text-sm"><span>Start from</span><select aria-label="Branch source dataset" className="input w-full" value={baseObjectId} onChange={(event) => setBaseObjectId(event.target.value)}>
                 <option value="">Select an owned dataset</option>
                 {latestVersions(ownedObjects, [baseObjectId, datasetInfo?.id]).map((object) => <option key={object.id} value={object.id} title={savedAnalysisLabel(object)}>{savedAnalysisLabel(object)}</option>)}
               </select></label>
@@ -364,6 +364,7 @@ export default function AnalysisBranches({ currentWs, datasetInfo, userId, setAc
               </div>
             )}
 
+            {branches.length >= 2 && (
             <div className="rounded-xl border border-border bg-surface p-4 space-y-3">
               <h3 className="font-bold text-text flex items-center gap-2">Compare branches</h3>
               <label className="block space-y-1 text-sm"><span>Left branch</span><select aria-label="Left branch" className="input w-full" value={leftBranchId} onChange={(event) => setLeftBranchId(event.target.value)}><option value="">Select a branch</option>{branches.map((branch) => <option key={branch.id} value={branch.id} title={branch.name}>{branch.name}</option>)}</select></label>
@@ -377,6 +378,7 @@ export default function AnalysisBranches({ currentWs, datasetInfo, userId, setAc
                 </div>
               )}
             </div>
+            )}
 
             <div className="rounded-xl border border-border bg-surface p-4 space-y-3">
               <h3 className="font-bold text-text flex items-center gap-2">Project activity</h3>
