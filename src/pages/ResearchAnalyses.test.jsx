@@ -195,6 +195,15 @@ describe('durable project analyses', () => {
     expect(within(screen.getByRole('region', { name: 'Linked material' })).getByRole('button', { name: /Unlink Cell metadata.csv/ })).toBeVisible();
   });
 
+  it('saves edits on its own shortly after typing stops', async () => {
+    render(<ResearchAnalyses {...defaults} />);
+    await open(first.name);
+    fireEvent.change(editor('Research question or notes'), { target: { value: 'Saved without a button.' } });
+    expect(updateAnalysis).not.toHaveBeenCalled();
+    await screen.findByText('All changes saved.', {}, { timeout: 4000 });
+    expect(updateAnalysis).toHaveBeenCalledWith('project_one', first.id, expect.objectContaining({ description: 'Saved without a button.' }));
+  });
+
   it('does not let an earlier selection read replace a successfully saved revision', async () => {
     let reply;
     getAnalysis.mockImplementationOnce(() => new Promise(resolve => { reply = resolve; }));

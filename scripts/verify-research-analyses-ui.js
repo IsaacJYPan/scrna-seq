@@ -172,8 +172,17 @@ async function main({ artifactDirectory } = {}) {
     await target.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
   }
   async function save(target, expected = 200) {
+    const button = selected(target).getByRole('button', { name: /^(Save changes|Saving…)$/ });
+    await waitFor(async () => (await button.textContent()) !== 'Saving…', 'An automatic save did not finish.');
+    if (expected === 200 && !(await button.isEnabled())) {
+      // Edits save on their own after a short pause; read back what was stored.
+      const latest = await browserApi(target, exactPath());
+      assert(latest.status === 200, 'The automatically saved analysis could not be read back.');
+      currentAnalysis = latest.value.analysis;
+      return latest.value;
+    }
     const response = target.waitForResponse(value => new URL(value.url()).pathname === exactPath() && value.request().method() === 'PATCH');
-    await selected(target).getByRole('button', { name: 'Save changes', exact: true }).click();
+    await button.click();
     const result = await response;
     assert(result.status() === expected, 'An analysis save returned an unexpected status.');
     const body = await result.json();
@@ -409,16 +418,20 @@ async function main({ artifactDirectory } = {}) {
     const colleague = await login(users.analyst);
     await openAnalyses(colleague); await openAnalysis(colleague, latestName);
     const localNotes = 'Owner interpretation retained through a concurrent colleague update.\nCompare each donor before a scientific conclusion.';
-    await selected(page).getByRole('textbox', { name: /^Research question or notes/ }).fill(localNotes);
-    const checkpointRow = selected(page).getByRole('region', { name: 'Linked material', exact: true }).getByRole('listitem')
-      .filter({ hasText: material.checkpoint.reference.checkpointVersionId.slice(-8) });
-    await checkpointRow.getByRole('button', { name: /^Unlink/ }).click();
     const colleagueName = 'Colleague reviewed donor response';
     await selected(colleague).getByLabel('Analysis name', { exact: true }).fill(colleagueName);
     await selected(colleague).getByRole('button', { name: 'Link saved material', exact: true }).click();
     await selected(colleague).getByRole('checkbox', { name: new RegExp(material.analystCsv.label) }).check();
     await save(colleague);
-    const conflict = await save(page, 409);
+    // The owner's page still holds the older version, so its next save (automatic or not) conflicts.
+    const conflictReply = page.waitForResponse(value => new URL(value.url()).pathname === exactPath() && value.request().method() === 'PATCH');
+    const checkpointRow = selected(page).getByRole('region', { name: 'Linked material', exact: true }).getByRole('listitem')
+      .filter({ hasText: material.checkpoint.reference.checkpointVersionId.slice(-8) });
+    await checkpointRow.getByRole('button', { name: /^Unlink/ }).click();
+    await selected(page).getByRole('textbox', { name: /^Research question or notes/ }).fill(localNotes);
+    const conflictResponse = await conflictReply;
+    assert(conflictResponse.status() === 409, 'A stale save did not conflict.');
+    const conflict = await conflictResponse.json();
     assert(conflict.analysis.name === colleagueName && (await selected(page).getByRole('textbox', { name: /^Research question or notes/ }).inputValue()) === localNotes, 'A real concurrent-edit conflict discarded the local draft.');
     await selected(page).getByRole('region', { name: 'Newer saved version', exact: true }).waitFor();
     await capture(page, 'concurrent-edit-conflict');

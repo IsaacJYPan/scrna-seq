@@ -12,6 +12,7 @@ const ExistingWorkBrowser = React.lazy(() => import('../analyses/ExistingWorkBro
 const AnalysisAttachments = React.lazy(() => import('../analyses/AnalysisAttachments'));
 const AnalysisSnapshotPreparations = React.lazy(() => import('../analyses/AnalysisSnapshotPreparations'));
 const AnalysisSnapshotPublications = React.lazy(() => import('../analyses/AnalysisSnapshotPublications'));
+const AUTOSAVE_DELAY_MS = 1500;
 
 const WRITE_ROLES = new Set(['owner', 'admin', 'analyst']);
 const cleanReferences = analysis => (analysis.references || []).map(item => item.reference);
@@ -83,6 +84,7 @@ function ProjectAnalyses({ projectId, projectName, role, userId, theme, isActive
   const listScroll = useRef(0);
   const rowButtons = useRef(new Map());
   const detailBack = useRef(null);
+  const autosaveFailedFor = useRef(null);
   const detailScroller = useRef(null);
   const canWrite = WRITE_ROLES.has(role);
   const selectedId = selected?.id;
@@ -191,7 +193,7 @@ function ProjectAnalyses({ projectId, projectName, role, userId, theme, isActive
       const result = await createAnalysis(projectId, input);
       if (!mounted.current) return;
       applySaved(result.analysis); setSelected(result.analysis); setDetailOpen(true); setCreating(false); setNewName(''); setNewDescription(''); pendingCreate.current = null;
-      setNotice('Analysis created. Its identity and linked versions are saved in this project.');
+      setNotice('Analysis created. Edits save on their own.');
     } catch (failure) {
       if (!mounted.current) return;
       if (failure.status >= 400 && failure.status < 500 && failure.code !== 'TARGET_EXECUTION_UNCONFIRMED') pendingCreate.current = null;
@@ -199,7 +201,7 @@ function ProjectAnalyses({ projectId, projectName, role, userId, theme, isActive
     } finally { if (mounted.current) setMutation(''); }
   };
 
-  const save = async (desiredStatus = selected.status) => {
+  const save = async (desiredStatus = selected.status, { automatic = false } = {}) => {
     if (mutation || !canWrite || connection.blocked) return;
     const id = selected.id;
     setMutation('save'); setError(''); setNotice('');
@@ -210,15 +212,28 @@ function ProjectAnalyses({ projectId, projectName, role, userId, theme, isActive
       });
       if (!mounted.current) return;
       applySaved(result.analysis);
-      setNotice(desiredStatus === 'archived' ? 'Analysis archived. It remains available under Archived.' : 'Changes saved. Previous revisions are retained.');
+      setNotice(desiredStatus === 'archived' ? 'Analysis archived. It remains available under Archived.'
+        : automatic ? 'All changes saved.' : 'Changes saved. Previous revisions are retained.');
     } catch (failure) {
       if (!mounted.current) return;
       if (failure.code === 'ANALYSIS_VERSION_CONFLICT' && failure.analysis?.id === id && failure.analysis.projectId === projectId) {
         setConflict(failure.analysis);
         setError('A colleague saved a newer version. Your edits are kept below; review the latest version before saving.');
       } else setError(publicErrorMessage(failure, 'Changes could not be saved. Your draft is kept here.'));
+      if (automatic) autosaveFailedFor.current = draft;
     } finally { if (mounted.current) setMutation(''); }
   };
+
+  // Save edits on their own shortly after typing stops, so nobody has to remember a Save button.
+  const autosaveReady = Boolean(selected && dirty && canWrite && selected.status === 'active' && !mutation && !conflict
+    && !overReferenceLimit && !connection.blocked && draft.name.trim() && autosaveFailedFor.current !== draft);
+  const saveRef = useRef(save);
+  saveRef.current = save;
+  useEffect(() => {
+    if (!autosaveReady) return undefined;
+    const timer = setTimeout(() => { void saveRef.current(undefined, { automatic: true }); }, AUTOSAVE_DELAY_MS);
+    return () => clearTimeout(timer);
+  }, [autosaveReady, draft]);
 
   const showOptions = async (cursor = null) => {
     const requestId = ++optionsRequest.current;
@@ -318,7 +333,7 @@ function ProjectAnalyses({ projectId, projectName, role, userId, theme, isActive
             <label className="block text-sm font-medium">Research question or notes<textarea aria-label="Research question or notes" value={draft.description} maxLength={8000} readOnly={!canWrite || selected.status === 'archived'} disabled={!!mutation} onChange={event => edit({ description: event.target.value })} rows={5} className="mt-2 w-full rounded border border-border bg-surface px-3 py-2.5 text-sm leading-relaxed" /></label>
             <section aria-label="Linked material" className="border-t border-border pt-5">
               <div className="mb-3 flex flex-wrap items-center justify-between gap-2"><h3 className="text-sm font-semibold">Linked material</h3>{canWrite && selected.status !== 'archived' && <button type="button" className="btn btn-secondary inline-flex items-center gap-2 text-xs" disabled={!!mutation || optionsLoading || connection.blocked} onClick={() => options === null ? void showOptions() : setOptions(null)}><Link2 size={14} />{options === null ? 'Link saved material' : 'Close picker'}</button>}</div>
-              <p className="mb-3 text-xs text-textMuted">{draft.references.length} of {RESEARCH_ANALYSIS_LIMITS.references} saved links</p>
+              {draft.references.length >= RESEARCH_ANALYSIS_LIMITS.references - 5 && <p className="mb-3 text-xs text-textMuted">{draft.references.length} of {RESEARCH_ANALYSIS_LIMITS.references} saved links</p>}
               {overReferenceLimit && <p role="alert" className="mb-3 text-sm text-danger">This merged draft has more than {RESEARCH_ANALYSIS_LIMITS.references} links. Unlink material until it is within the limit before saving.</p>}
               {!draft.references.length && <p className="text-sm text-textMuted">No linked material yet. Large data stays in its existing storage.</p>}
               <ul className="space-y-2">{draft.references.map(reference => {
