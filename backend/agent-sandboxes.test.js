@@ -259,6 +259,9 @@ describe.skipIf(!CONFIGURED)('agent sandboxes', () => {
     const run = await ctx.agent(`/sandbox-runs/${first.data.run.id}`);
     expect(run.data.run).toMatchObject({ state: 'draft_ready', review: { state: 'draft' }, resultAnalysisObjectId: completion.resultObject.id });
     expect(run.data.run.files.map((f) => [f.name, f.kind])).toEqual([['clusters.csv', 'text'], ['umap.png', 'image']]);
+    // The saved result is named after the run, not a generic label.
+    expect(completion.resultObject.displayName ?? (await db.query('SELECT display_name FROM analysis_objects WHERE id = $1',
+      [completion.resultObject.id])).rows[0].display_name).toBe(`Agent run 1: ${run.data.run.title}`);
 
     // The result object itself carries the AI-written flag and its review state.
     const flagged = await api(server, `${ctx.base}/analysis-objects/${completion.resultObject.id}`, { token: ctx.sponsor.token });

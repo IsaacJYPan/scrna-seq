@@ -701,6 +701,13 @@ function createJobResultStore({
       if (!claim.rows[0]) throw codedError('CLAIM_LOST', 'This worker no longer holds a valid claim on the job.');
       const duplicate = await client.query("SELECT 1 FROM job_artifacts WHERE job_id=$1 AND artifact_type='expert_r_bundle' LIMIT 1", [row.id]);
       if (duplicate.rows[0]) throw codedError('EXPERT_R_RESULT_EXISTS', 'Job already has an Expert R result.');
+      // An agent's sandbox run is named after the run, so a project with
+      // several does not list a column of identical "Expert R result" entries.
+      const sandboxRun = (await client.query('SELECT run_number, title FROM agent_sandbox_runs WHERE job_id = $1', [row.id])).rows[0];
+      const displayName = sandboxRun
+        // eslint-disable-next-line no-control-regex -- deliberately strips control characters
+        ? `Agent run ${sandboxRun.run_number}: ${sandboxRun.title}`.replace(/[\u0000-\u001f\u007f]/g, ' ').trim()
+        : result.displayName != null ? String(result.displayName) : 'Expert R result';
       await client.query(
         `INSERT INTO analysis_objects
            (id, owner_user_id, project_id, dataset_id, parent_object_id, lineage_root_id,
@@ -713,7 +720,7 @@ function createJobResultStore({
           sourceObject.datasetId || null,
           sourceId,
           sourceObject.lineageRootId || sourceId,
-          result.displayName != null ? String(result.displayName).slice(0, MAX_NAME_LENGTH) : 'Expert R result',
+          displayName.slice(0, MAX_NAME_LENGTH),
           JSON.stringify(resultMetadata),
         ]
       );
