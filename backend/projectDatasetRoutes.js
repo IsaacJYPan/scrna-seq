@@ -289,10 +289,6 @@ function projectDatasetRoutes({ db, config, durableStorage, serverDataImports, u
         || !relativePath || relativePath.length > 1024) {
       return res.status(400).json({ error: 'Choose a file from a shared folder.' });
     }
-    // A Visium bundle is checked on the server before use, which needs its bytes.
-    if (body.fileType === 'visium_zip') {
-      return res.status(400).json({ error: 'Upload Visium bundles or add them from a server folder; they are checked on the server before use.' });
-    }
     let dataset;
     try {
       const name = path.posix.basename(relativePath);
@@ -303,6 +299,11 @@ function projectDatasetRoutes({ db, config, durableStorage, serverDataImports, u
         maxBytes: config.maxUploadBytes(),
       });
       dataset = await db.markDatasetUploaded(req.params.projectId, dataset.id, stored);
+      // A Visium bundle's file list is checked where it is kept.
+      const validation = computerImports.validate ? await computerImports.validate(dataset) : { validationStatus: 'pending' };
+      if (validation.validationStatus !== 'pending') {
+        dataset = await db.setDatasetValidationResult(req.params.projectId, dataset.id, validation.validationStatus, validation.validationErrors, validation.spatial);
+      }
       return res.status(201).json(db.toPublicDataset(dataset));
     } catch (error) {
       if (dataset) await db.markDatasetUploadFailed(req.params.projectId, dataset.id).catch(() => {});

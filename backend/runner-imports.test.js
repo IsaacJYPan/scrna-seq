@@ -52,6 +52,15 @@ describe('runner imports from shared folders', () => {
       .rejects.toMatchObject({ code: 'STORAGE_OBJECT_EXISTS' });
   });
 
+  it('reads bounded slices of a stored file for checks on the server', () => {
+    const key = 'projects/proj_1/datasets/ds_1/sample.h5';
+    expect(runner.readFileRange(key, 3, 100)).toEqual({ base64: Buffer.from('bytes').toString('base64'), size: 8 });
+    expect(runner.readFileRange(key, 8, 4)).toEqual({ base64: '', size: 8 });
+    expect(() => runner.readFileRange(key, 9, 4)).toThrow(expect.objectContaining({ code: 'READ_RANGE_INVALID' }));
+    expect(() => runner.readFileRange(key, 0, 1024 * 1024 + 1)).toThrow(expect.objectContaining({ code: 'READ_RANGE_INVALID' }));
+    expect(() => runner.readFileRange('../outside.h5', 0, 4)).toThrow();
+  });
+
   it('refuses paths that leave the folder, links, other file types and oversize files', async () => {
     const base = { folderId: 0, folderName: path.basename(data), maxBytes: 1024 };
     const key = (n) => `projects/proj_1/datasets/ds_${n}/x.h5`;

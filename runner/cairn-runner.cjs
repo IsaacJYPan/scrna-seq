@@ -203,6 +203,32 @@ function readSmallFile(key, maxBytes) {
   return { text: fs.readFileSync(target, 'utf8') };
 }
 
+// A bounded slice of a stored file, so the server can check an input that
+// stays on this computer (a Visium ZIP's file list) without copying it.
+const READ_RANGE_MAX_BYTES = 1024 * 1024;
+function readFileRange(key, offset, length) {
+  const { target, stat } = statFile(key);
+  const start = Number(offset);
+  const want = Number(length);
+  if (!Number.isSafeInteger(start) || start < 0 || start > stat.size
+      || !Number.isSafeInteger(want) || want < 1 || want > READ_RANGE_MAX_BYTES) {
+    throw storageError('READ_RANGE_INVALID', 'That part of the file cannot be read.');
+  }
+  const buffer = Buffer.alloc(Math.min(want, stat.size - start));
+  const fd = fs.openSync(target, 'r');
+  let read = 0;
+  try {
+    while (read < buffer.length) {
+      const n = fs.readSync(fd, buffer, read, buffer.length - read, start + read);
+      if (n === 0) break;
+      read += n;
+    }
+  } finally {
+    fs.closeSync(fd);
+  }
+  return { base64: buffer.subarray(0, read).toString('base64'), size: stat.size };
+}
+
 // Downloads server-held inputs (uploaded datasets) this machine does not have yet.
 async function syncFromServer(config, files) {
   for (const file of Array.isArray(files) ? files.slice(0, 2000) : []) {
@@ -874,6 +900,8 @@ async function handleTask(config, r, task) {
       return removeFile(payload.key);
     case 'storage.read':
       return readSmallFile(payload.key, payload.maxBytes);
+    case 'storage.readRange':
+      return readFileRange(payload.key, payload.offset, payload.length);
     case 'storage.upload':
       return uploadFile(config, task.id, payload);
     case 'imports.list':
@@ -993,4 +1021,4 @@ if (require.main === module) {
   main().catch((error) => fail(error && error.message ? error.message : String(error)));
 }
 
-module.exports = { listImportFiles, importCopy, allowFolder, forgetFolder, findWindowsRscript, compareVersions, rscriptPath, EVENT_PREFIX, resolveKey, relayToR, handleTask, inspectFile, removeFile, readSmallFile, syncFromServer, uploadFile, runSandbox, confinement };
+module.exports = { listImportFiles, importCopy, allowFolder, forgetFolder, findWindowsRscript, compareVersions, rscriptPath, EVENT_PREFIX, resolveKey, relayToR, handleTask, inspectFile, removeFile, readSmallFile, readFileRange, syncFromServer, uploadFile, runSandbox, confinement };

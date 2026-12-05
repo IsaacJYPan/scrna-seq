@@ -168,7 +168,7 @@ export function SeuratPipelinePanel({
   const [params, setParams] = useState(() => ({ ...DEFAULT_SEURAT_PIPELINE_PARAMS }));
 
   const spatialMode = workflowMode === 'spatial';
-  const computerAvailable = Boolean(compute?.runner) && !spatialMode;
+  const computerAvailable = Boolean(compute?.runner);
   const multiSampleMode = workflowMode === 'multisample';
   const workflow = spatialMode ? {
     datasetFileType: 'visium_zip',
@@ -829,7 +829,7 @@ export function SeuratPipelinePanel({
                   <p className="text-xs text-textMuted">
                     Files in folders you shared from {compute?.runner?.name ? `"${compute.runner.name}"` : 'your computer'}. The file is not uploaded: it stays on that computer, and analyses of it run there.
                   </p>
-                  <ComputerFilePicker projectId={activeProjectId} extensions={['.h5']} selected={computerChoice}
+                  <ComputerFilePicker projectId={activeProjectId} extensions={[spatialMode ? '.zip' : '.h5']} selected={computerChoice}
                     onSelect={setComputerChoice} disabled={datasetStatus.uploading} />
                   <div className="flex flex-wrap items-center gap-2">
                     <button type="button" className="btn btn-primary text-sm" disabled={!computerChoice || datasetStatus.uploading} onClick={() => void addFromComputer()}>

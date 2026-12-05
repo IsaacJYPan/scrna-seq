@@ -415,6 +415,55 @@ describe.skipIf(!CONFIGURED)('compute runners', () => {
     }
   });
 
+  it('checks a Visium ZIP added from a computer through bounded reads of the file there', async () => {
+    const { makeStoredZip } = require('./_testZip');
+    const alice = await createUserWithToken({ email: 'alice@example.com' });
+    const laptop = await pairRunner(server, alice, 'dana-laptop');
+    const org = await dbmod.createOrganizationForUser(alice.user.id, { name: 'Lab' });
+    const project = await dbmod.createProjectForUser(alice.user.id, { organizationId: org.id, name: 'P' });
+    const bundles = {
+      'good.zip': makeStoredZip(['outs/filtered_feature_bc_matrix.h5', 'outs/spatial/tissue_positions.csv',
+        'outs/spatial/scalefactors_json.json', 'outs/spatial/tissue_lowres_image.png']),
+      'partial.zip': makeStoredZip(['outs/filtered_feature_bc_matrix.h5', 'outs/spatial/tissue_positions.csv']),
+      'hd.zip': makeStoredZip(['binned_outputs/square_008um/filtered_feature_bc_matrix.h5',
+        'binned_outputs/square_008um/spatial/tissue_positions.parquet', 'binned_outputs/square_008um/spatial/scalefactors_json.json',
+        'binned_outputs/square_008um/spatial/tissue_lowres_image.png']),
+    };
+    const kept = new Map();
+    const reads = [];
+    const runner = fakeRunner(server, laptop.runnerToken, async (task) => {
+      if (task.kind === 'imports.copy') {
+        const bytes = bundles[task.payload.relativePath];
+        kept.set(task.payload.key, bytes);
+        return { key: task.payload.key, sizeBytes: bytes.length, checksumSha256: 'c'.repeat(64), name: task.payload.relativePath };
+      }
+      if (task.kind === 'storage.readRange') {
+        reads.push(task.payload);
+        const bytes = kept.get(task.payload.key);
+        return { base64: bytes.subarray(task.payload.offset, task.payload.offset + task.payload.length).toString('base64'), size: bytes.length };
+      }
+      throw Object.assign(new Error('nope'), { code: 'UNSUPPORTED_TASK' });
+    });
+    const add = (relativePath) => api(server, `/api/projects/${project.id}/datasets/from-computer`, {
+      method: 'POST', token: alice.token, body: { folderId: 0, folderName: 'sequencing', relativePath, fileType: 'visium_zip' },
+    });
+    try {
+      await vi.waitFor(async () => expect(await getRunnerStore(dbmod).listActiveRunnerIds()).toContain(laptop.runnerId));
+      const good = await add('good.zip');
+      expect(good.status).toBe(201);
+      expect(good.data).toMatchObject({ fileType: 'visium_zip', validationStatus: 'valid', storedOnRunnerId: laptop.runnerId });
+      expect(reads.length).toBeGreaterThan(0);
+      expect(reads.every((read) => read.length <= 1024 * 1024)).toBe(true);
+
+      const partial = await add('partial.zip');
+      expect(partial.data).toMatchObject({ validationStatus: 'invalid', validationErrors: [expect.stringMatching(/missing/)] });
+      const hd = await add('hd.zip');
+      expect(hd.data).toMatchObject({ validationStatus: 'invalid', validationErrors: [expect.stringMatching(/Visium HD bundles must be uploaded/)] });
+    } finally {
+      await runner.stop();
+    }
+  });
+
   it('offers the runner download to signed-in users', async () => {
     const alice = await createUserWithToken({ email: 'alice@example.com' });
     expect((await api(server, '/api/runners/download')).status).toBe(401);

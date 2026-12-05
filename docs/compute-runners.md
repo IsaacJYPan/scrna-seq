@@ -222,7 +222,10 @@ seconds rather than waiting out open connections.
 - Datasets added "From your computer" stay on that computer. Jobs that read
   them must run there: they are refused when another computer is the default,
   when the job targets server R or Slurm, or when the computer was disconnected.
-  Visium folders cannot be added this way yet.
+  A Visium ZIP added this way is checked where it is kept: the server reads its
+  file list from the computer in slices of at most 1 MiB (`storage.readRange`)
+  and copies nothing. Visium HD bundles must still be uploaded or added from a
+  server folder, because their spot positions are prepared on the server.
 - Legacy server-folder ("vault") inputs are not copied to runners.
 - Saved versions (checkpoints) stay on the computer that wrote them unless they
   are copied to the server. A job that reads one is refused, with a message

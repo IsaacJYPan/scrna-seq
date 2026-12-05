@@ -10,6 +10,7 @@ const { createRunnerStore } = require('./runnerStore');
 const { runnerApiRoutes, runnerAccountRoutes } = require('./runnerRoutes');
 const { createRunnerDispatcher } = require('./runnerDispatcher');
 const { listServerFiles, storageKeysInBody, createRunnerRCaller, runTask } = require('./remoteCompute');
+const { validateClassicVisiumZip } = require('../datasetValidation');
 
 // Saved versions can be copied from the computer that wrote them to the
 // server, after which any computer (or the server itself) can open them.
@@ -329,6 +330,49 @@ function createRunnerIntegration({ db, localProvider, computeMode, deriveRStateK
     return { internalStorageKey: key, sha256: value.checksumSha256, fileSizeBytes: value.sizeBytes, storedOnRunnerId: runner.id };
   }
 
+  // A Visium ZIP added from a computer stays there, so the server checks its
+  // file list through bounded reads instead of copying it. Each read returns at
+  // most 1 MiB; the checker asks again for the rest.
+  async function validateComputerDataset(dataset) {
+    if (dataset?.fileType !== 'visium_zip') return { validationStatus: 'pending', validationErrors: null };
+    const runnerId = dataset.storedOnRunnerId;
+    const key = dataset.internalStorageKey;
+    const size = Number(dataset.fileSizeBytes);
+    const handle = {
+      async read(buffer, offset, length, position) {
+        const want = Math.min(length, 1024 * 1024);
+        if (want < 1 || position >= size) return { bytesRead: 0, buffer };
+        let value;
+        try {
+          value = await runTask(store, runnerId, 'storage.readRange', { key, offset: position, length: want }, 120000);
+        } catch (error) { throw importError(error); }
+        if (Number(value?.size) !== size || typeof value?.base64 !== 'string') {
+          throw Object.assign(new Error('The file on your computer changed after it was added. Add it again.'), { code: 'RUNNER_TASK_FAILED', status: 409 });
+        }
+        const chunk = Buffer.from(value.base64, 'base64');
+        const n = Math.min(chunk.length, want);
+        chunk.copy(buffer, offset, 0, n);
+        return { bytesRead: n, buffer };
+      },
+    };
+    try {
+      const result = await validateClassicVisiumZip(handle, size);
+      // Visium HD positions are converted on the server while the job runs,
+      // which needs the bundle there.
+      if (result.valid && result.layout === 'visium_hd') {
+        return { validationStatus: 'invalid', validationErrors: ['Visium HD bundles must be uploaded or added from a server folder; their spot positions are prepared on the server.'] };
+      }
+      return {
+        validationStatus: result.valid ? 'valid' : 'invalid',
+        validationErrors: result.errors,
+        spatial: result.layout === 'visium_hd' ? { layout: 'visium_hd', binSizesUm: result.binSizesUm } : null,
+      };
+    } catch (error) {
+      if (error?.code !== 'DATASET_VALIDATION_FAILED') throw error;
+      return { validationStatus: 'invalid', validationErrors: [error.message] };
+    }
+  }
+
   // Input files imported on a computer stay there, so a job that reads one
   // must run on that computer, like a job reading a saved version.
   async function checkDatasetPlacement(userId, projectId, datasetIds, { executionTarget } = {}) {
@@ -395,7 +439,7 @@ function createRunnerIntegration({ db, localProvider, computeMode, deriveRStateK
     checkDatasetPlacement,
     describeCheckpointPlacement,
     startCheckpointTransfer,
-    computerImports: enabled ? { list: listComputerFiles, importFile: importFromComputer } : null,
+    computerImports: enabled ? { list: listComputerFiles, importFile: importFromComputer, validate: validateComputerDataset } : null,
     awaitCheckpointTransfers: () => Promise.all([...transfers.values()].map((t) => t.promise)),
     computeMode,
     apiRouter: runnerApiRoutes({ store, localProvider }),
