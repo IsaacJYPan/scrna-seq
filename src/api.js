@@ -455,9 +455,14 @@ async function postProjectJob(projectId, options) {
   return noteJob(projectId, await req(`/api/projects/${projectId}/jobs`, options));
 }
 
-export const electronAPI = {
-  // R Plumber Proxy
-  apiRequest: async (endpoint, options = {}) => {
+// The app registers how to wait for the open analysis to be reloaded into R
+// after R lost it (a restart). Resolves true once it is back.
+let liveReloadWaiter = null;
+export function setLiveReloadWaiter(waiter) {
+  liveReloadWaiter = typeof waiter === 'function' ? waiter : null;
+}
+
+async function rRequest(endpoint, options) {
     try {
       return await withExecutionTarget(async () => {
       options.headers = options.headers || {};
@@ -484,6 +489,18 @@ export const electronAPI = {
     } catch (e) {
       return { error: publicErrorMessage(e), ...(e.code ? { code: e.code } : {}) };
     }
+}
+
+export const electronAPI = {
+  // R Plumber Proxy. When R no longer holds the open analysis it refuses
+  // before doing anything, so the request is sent once more after the saved
+  // version is reloaded and the page never sees the failure.
+  apiRequest: async (endpoint, options = {}) => {
+    const data = await rRequest(endpoint, options);
+    if (data?.code === 'LIVE_OBJECT_MISSING' && liveReloadWaiter && await liveReloadWaiter()) {
+      return rRequest(endpoint, options);
+    }
+    return data;
   },
 
   // Auth / DB calls

@@ -21,6 +21,7 @@ import {
 } from './liveRState';
 import { saveAndOpenCurrentAnalysis } from './liveCheckpointSave';
 import { publicErrorMessage } from './publicError';
+import { setLiveReloadWaiter } from './api';
 import { getExecutionTargetSnapshot } from './runtime/executionTarget';
 import { originalHistoryScopeChanged, prepareOriginalObjectHistory } from './analyses/openOriginalHistory';
 import { openWorkflowSnapshot } from './analyses/researchAnalysisApi';
@@ -283,6 +284,30 @@ export default function App() {
   // Bumped when R answers that it holds no object although this page thinks
   // one is open (the R process or the computer running it restarted).
   const [liveObjectLost, setLiveObjectLost] = useState(0);
+  // Requests that found R without the open analysis wait here while the saved
+  // version is reloaded, then run once more; the page never sees the failure.
+  const liveReloadWaitRef = useRef(null);
+  const finishLiveReload = useCallback((ok) => {
+    const wait = liveReloadWaitRef.current;
+    if (!wait) return;
+    clearTimeout(wait.timer);
+    liveReloadWaitRef.current = null;
+    wait.resolve(ok);
+  }, []);
+  const awaitLiveReload = useCallback(() => {
+    if (!liveReloadWaitRef.current) {
+      let resolve;
+      const promise = new Promise((done) => { resolve = done; });
+      const timer = setTimeout(() => finishLiveReload(false), 120000);
+      liveReloadWaitRef.current = { promise, resolve, timer };
+      setLiveObjectLost(value => value + 1);
+    }
+    return liveReloadWaitRef.current.promise;
+  }, [finishLiveReload]);
+  useEffect(() => {
+    setLiveReloadWaiter(awaitLiveReload);
+    return () => setLiveReloadWaiter(null);
+  }, [awaitLiveReload]);
   const [historyPersistenceNotice, setHistoryPersistenceNotice] = useState('');
   const [checkpointSaveState, setCheckpointSaveState] = useState({ phase: 'idle', message: '', durableSaved: false });
   const checkpointSaveRequestRef = React.useRef(0);
@@ -1003,7 +1028,6 @@ export default function App() {
         options.headers['X-Object-ID'] = datasetInfo.id;
       }
       const data = await window.electronAPI.apiRequest(path, options);
-      if (data?.code === 'LIVE_OBJECT_MISSING') setLiveObjectLost(value => value + 1);
       if (!workflowContext.active) return data;
       if (data.execution_history?.status === 'unavailable') {
         setHistoryPersistenceNotice(HISTORY_PERSISTENCE_NOTICE);
@@ -1323,6 +1347,7 @@ export default function App() {
         // An uploaded file that has not been analyzed has no saved version to
         // reopen; its card already says so, so there is nothing to warn about.
         if (datasetUploadedOnly) {
+          finishLiveReload(false);
           setLiveRecoveryNotice('');
         } else if (/^ao_/.test(objectId) && projectId && api.createProjectJob && api.getProjectJob && !liveReopenTriedRef.current.has(objectId)) {
           liveReopenTriedRef.current.add(objectId);
@@ -1332,6 +1357,7 @@ export default function App() {
             setLiveReopening(false);
             setLiveRecoveryOnOtherComputer(Boolean(onOtherComputer));
             setLiveRecoveryCopy(canCopyToServer ? { projectId, objectId } : null);
+            finishLiveReload(Boolean(ok));
             if (ok) {
               setLiveRecoveryNotice('');
               pipelineProbeKeyRef.current = null;
@@ -1344,6 +1370,7 @@ export default function App() {
             }
           });
         } else if (!liveReopenTriedRef.current.has(objectId)) {
+          finishLiveReload(false);
           setLiveRecoveryNotice('Live analysis is unavailable. Open a saved version from Runs & Results to continue. Unsaved changes from the previous session are gone.');
         }
         patchActiveWorkspace(ws => ({
@@ -1357,6 +1384,7 @@ export default function App() {
       }
       pipelineProbeAttemptsRef.current = 0;
       pipelineProbeAttachedRef.current = true;
+      finishLiveReload(true);
       setLiveRecoveryNotice('');
       const serverUnsaved = serverUnsavedLiveChanges(state);
       if (serverUnsaved !== null) setUnsavedLiveChanges(serverUnsaved);
@@ -1396,7 +1424,7 @@ export default function App() {
         pipelineProbeRetryTimeoutRef.current = null;
       }
     };
-  }, [user?.email, datasetInfo?.id, datasetInfo?.liveState, rSessionId, sessionCheckDone, pipelineProbeRetry, resetPipelineState, patchActiveWorkspace, activeProjectIdForPipeline, datasetUploadedOnly]);
+  }, [user?.email, datasetInfo?.id, datasetInfo?.liveState, rSessionId, sessionCheckDone, pipelineProbeRetry, resetPipelineState, patchActiveWorkspace, activeProjectIdForPipeline, datasetUploadedOnly, finishLiveReload]);
 
 
 

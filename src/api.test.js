@@ -2,6 +2,7 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { clearSubmissionRecovery, getSubmissionRecoverySnapshot } from './executions/submissionRecovery';
 import {
   electronAPI,
+  setLiveReloadWaiter,
   apiUrl,
   buildCellChatInferenceJobPayload,
   buildCheckpointForkJobPayload,
@@ -338,6 +339,41 @@ describe('API Client (electronAPI)', () => {
         headers: expect.objectContaining({ 'X-Cairn-CSRF': '1' }),
       })
     );
+  });
+
+  it('sends an R request once more after the open analysis is reloaded', async () => {
+    const missing = {
+      ok: false,
+      status: 409,
+      statusText: 'Conflict',
+      headers: new Headers({ 'content-type': 'application/json' }),
+      json: async () => ({ error: 'The open analysis is being reloaded. Try again in a moment.', code: 'LIVE_OBJECT_MISSING' }),
+    };
+    const done = {
+      ok: true,
+      status: 200,
+      headers: new Headers({ 'content-type': 'application/json' }),
+      json: async () => ({ plotted: true }),
+    };
+    global.fetch.mockResolvedValueOnce(missing).mockResolvedValueOnce(done);
+    const waiter = vi.fn(async () => true);
+    setLiveReloadWaiter(waiter);
+    try {
+      const result = await electronAPI.apiRequest('/dotplot', { method: 'POST', body: '{}' });
+      expect(result).toEqual({ plotted: true });
+      expect(waiter).toHaveBeenCalledTimes(1);
+      expect(global.fetch).toHaveBeenCalledTimes(2);
+
+      // A reload that fails leaves the message for the page to show.
+      global.fetch.mockReset();
+      global.fetch.mockResolvedValueOnce(missing);
+      waiter.mockResolvedValueOnce(false);
+      const failed = await electronAPI.apiRequest('/dotplot', { method: 'POST', body: '{}' });
+      expect(failed.code).toBe('LIVE_OBJECT_MISSING');
+      expect(global.fetch).toHaveBeenCalledTimes(1);
+    } finally {
+      setLiveReloadWaiter(null);
+    }
   });
 
   it('should handle 400/500 Error JSON responses properly', async () => {
