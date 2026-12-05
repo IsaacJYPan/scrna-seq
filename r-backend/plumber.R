@@ -1801,6 +1801,17 @@ function(req, res) {
         top <- head(scored[order(-scored$moran_i), , drop = FALSE], 50L)
         panels[[length(panels) + 1L]] <- list(type = "spatial_genes", title = "Genes with a spatial pattern, highest Moran I first",
           rows = lapply(seq_len(nrow(top)), function(i) list(feature = top$gene[i], morans_i = round(top$moran_i[i], 4))))
+        if (identical(as.character(params$splitBy)[1], "section") && length(Images(global_obj)) > 1L) {
+          per_genes <- head(top$gene, max(1L, min(50L, 512L %/% length(Images(global_obj)))))
+          per <- spatial_moran_by_section(global_obj, per_genes)
+          if (is.data.frame(per) && nrow(per)) {
+            per <- per[is.finite(per$moran_i), , drop = FALSE]
+            panels[[length(panels) + 1L]] <- list(type = "spatial_genes",
+              title = "The same genes scored within each tissue section, Moran I centred on the section",
+              rows = lapply(seq_len(nrow(per)), function(i) list(split = per$section[i], feature = per$gene[i],
+                morans_i = round(per$moran_i[i], 4), count = as.numeric(per$spots[i]))))
+          }
+        }
       }
     } else if (identical(recipe, "metadata_distribution")) {
       field <- as.character(params$metadataField)[1]
@@ -3512,6 +3523,34 @@ spatial_moran_genes <- function(obj, features, k = 6L, chunk = 100L) {
   out <- data.frame(gene = features, moran_i = as.numeric(scores), stringsAsFactors = FALSE)
   out <- out[is.finite(out$moran_i), , drop = FALSE]
   out[order(out$moran_i, decreasing = TRUE), , drop = FALSE]
+}
+
+# Moran's I of each feature within each tissue section, centred on that
+# section's own mean. The pooled score centres across sections, so a gene
+# that is merely higher in one section can look spatially patterned there.
+spatial_moran_by_section <- function(obj, features, k = 6L) {
+  images <- Images(obj)
+  if (length(images) < 2L || !length(features)) return(NULL)
+  data <- LayerData(obj, assay = DefaultAssay(obj), layer = "data")
+  features <- intersect(features, rownames(data))
+  if (!length(features)) return(NULL)
+  out <- list()
+  for (image in images) {
+    emb <- tissue_embedding(obj, image)
+    if (is.null(emb) || nrow(emb) <= k) next
+    nn <- RANN::nn2(emb, k = k + 1L)$nn.idx[, -1L, drop = FALSE]
+    n <- nrow(emb)
+    w <- Matrix::sparseMatrix(i = rep(seq_len(n), times = k), j = as.vector(nn), x = 1 / k, dims = c(n, n))
+    block <- as.matrix(data[features, rownames(emb), drop = FALSE])
+    block <- block - rowMeans(block)
+    lagged <- as.matrix(block %*% Matrix::t(w))
+    denominator <- rowSums(block * block)
+    score <- ifelse(denominator > 0, rowSums(block * lagged) / denominator, NA_real_)
+    out[[image]] <- data.frame(section = image, gene = features, moran_i = as.numeric(score), spots = n,
+                               stringsAsFactors = FALSE)
+  }
+  if (!length(out)) return(NULL)
+  do.call(rbind, unname(out))
 }
 
 tissue_embedding <- function(obj, image = NULL) {

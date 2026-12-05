@@ -166,9 +166,12 @@ describe('exploratory analysis validation and sanitization', () => {
       recipe: 'spatial_neighbourhood',
       panels: [{ type: 'neighbourhood', title: 'Neighbourhood enrichment within each tissue section', field: 'region', rows: [
         { split: 's1_sectionB', label: 'Outside', group: 'Upper edge', z: -30, count: 492 },
+      ] }, { type: 'spatial_genes', title: 'The same genes scored within each tissue section', rows: [
+        { split: 's2_sectionA', feature: 'Penk', morans_i: 0.41, count: 1024 },
       ] }],
     });
     expect(sections.panels[0].rows[0]).toEqual({ split: 's1_sectionB', label: 'Outside', group: 'Upper edge', z: -30, count: 492 });
+    expect(sections.panels[1].rows[0]).toEqual({ split: 's2_sectionA', feature: 'Penk', moransI: 0.41, count: 1024 });
     const safe = sanitizeExplorationSummary({
       ...explorationBody(),
       recipe: 'group_composition',
