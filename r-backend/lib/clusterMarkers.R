@@ -111,15 +111,21 @@ find_cluster_markers <- function(input_obj, params) {
 }
 
 # ---- Summarize the strongest markers per group ----
-# Counts per group and a preview of the top markers of each group by log2 fold
-# change. The preview holds at most 256 rows, shared across groups so the last
-# groups are not dropped when there are many.
+# Counts per group and a preview of the top markers of each group. Fold change
+# alone favours genes made by a handful of cells, so genes that at least a
+# quarter of the group's cells make and that pass the adjusted p-value cut-off
+# come first, each part by log2 fold change. The preview holds at most 256
+# rows, shared across groups so the last groups are not dropped when there
+# are many.
 cluster_markers_summary <- function(markers, params, assay_use) {
   cluster_col <- markers$cluster
   group_labels <- as.character(sort(unique(cluster_col)))
   per_group <- lapply(group_labels, function(g) list(group = g, n = as.integer(sum(cluster_col == g))))
   per_group_preview <- max(1L, min(params$top_n, floor(256 / max(1L, length(group_labels)))))
-  ordered <- markers[order(as.character(markers$cluster), -as.numeric(markers$avg_log2FC)), , drop = FALSE]
+  pct_1 <- suppressWarnings(as.numeric(markers$pct.1))
+  p_adj <- suppressWarnings(as.numeric(markers$p_val_adj))
+  common <- is.finite(pct_1) & pct_1 >= 0.25 & (!is.finite(p_adj) | p_adj < 0.05)
+  ordered <- markers[order(as.character(markers$cluster), !common, -as.numeric(markers$avg_log2FC)), , drop = FALSE]
   top <- do.call(rbind, lapply(split(ordered, as.character(ordered$cluster)), function(rows) {
     rows <- head(rows, per_group_preview)
     rows$rank <- seq_len(nrow(rows))

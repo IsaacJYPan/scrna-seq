@@ -574,7 +574,8 @@ export default function DifferentialExpression({
               )}
 
               <div>
-                <h4 className="mb-3 text-sm font-bold text-text">Top genes per group</h4>
+                <h4 className="mb-1 text-sm font-bold text-text">Top genes per group</h4>
+                <p className="mb-3 text-xs text-textMuted">Genes that at least a quarter of the group&apos;s cells make come first, largest change first.</p>
                 <TopMarkersTable markers={summary.topMarkers} />
               </div>
 

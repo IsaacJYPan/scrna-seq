@@ -27,11 +27,12 @@ check(identical(found$markers$gene, reference$gene) && isTRUE(all.equal(found$ma
       "marker table matches FindAllMarkers")
 
 summary <- cluster_markers_summary(found$markers, params, found$assay)
-# The preview as the endpoint built it with dplyr before the move.
-old <- as.data.frame(found$markers) %>% group_by(cluster) %>% arrange(desc(avg_log2FC), .by_group = TRUE) %>%
+# The preview: genes most of the group's cells make first, then by fold change.
+old <- as.data.frame(found$markers) %>% mutate(rare = !(pct.1 >= 0.25 & p_val_adj < 0.05)) %>%
+  group_by(cluster) %>% arrange(rare, desc(avg_log2FC), .by_group = TRUE) %>%
   slice_head(n = min(5L, floor(256 / length(unique(found$markers$cluster))))) %>% mutate(rank = row_number()) %>% ungroup()
-check(identical(vapply(summary$top_markers, `[[`, "", "gene"), as.character(old$gene)), "preview genes and order are unchanged")
-check(identical(vapply(summary$top_markers, `[[`, 1L, "rank"), as.integer(old$rank)), "preview ranks are unchanged")
+check(identical(vapply(summary$top_markers, `[[`, "", "gene"), as.character(old$gene)), "preview puts genes most cells make first, then by fold change")
+check(identical(vapply(summary$top_markers, `[[`, 1L, "rank"), as.integer(old$rank)), "preview ranks follow that order")
 check(summary$n_markers_total == nrow(found$markers) && summary$n_groups == length(unique(found$markers$cluster)), "summary counts")
 
 one_group <- obj
