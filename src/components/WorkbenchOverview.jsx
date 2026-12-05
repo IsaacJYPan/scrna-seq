@@ -1,5 +1,4 @@
 import React from 'react';
-import {  } from 'lucide-react';
 
 const PROJECT_WRITE_ROLES = new Set(['owner', 'admin', 'analyst']);
 
@@ -64,9 +63,9 @@ export default function WorkbenchOverview({
     actionLabel = 'Open PCA';
     action = () => setActiveTab('pca');
   } else if (hasProject && hasObject) {
-    nextAction = 'Explore clusters and gene expression, or review saved results.';
-    actionLabel = 'Open Runs & Results';
-    action = () => setActiveTab('history');
+    nextAction = 'Look at the clusters on the UMAP and the genes that set them apart.';
+    actionLabel = 'Open UMAP';
+    action = () => setActiveTab('umap');
   }
 
   if (!hasProject || !hasObjectsInProject) return null;
@@ -77,9 +76,8 @@ export default function WorkbenchOverview({
     >
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div className="min-w-0">
-          {selectedObject?.name || selectedObject?.displayName
-            ? <h3 className="truncate text-lg font-semibold text-text">{selectedObject.name || selectedObject.displayName}</h3>
-            : <p className="text-sm text-textMuted">No dataset selected</p>}
+          {/* The selected dataset's name is on its card below, so this only says what to do next. */}
+          <h3 className="text-sm font-semibold text-text">{hasObject ? 'Next step' : 'No dataset selected'}</h3>
           {nextAction && <p className="mt-1 max-w-2xl text-sm leading-relaxed text-textMuted">{nextAction}</p>}
         </div>
         {action && (
