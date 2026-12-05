@@ -176,10 +176,13 @@ export default function TissueMap({ callApi, datasetInfo, sessionReady, rSession
     marker: {
       size: geneData.expression.length > 20000 ? 3 : 5,
       color: geneData.expression, colorscale: 'Viridis', showscale: true,
+      // Several sections share one scale (the gene's highest value on any of
+      // them), so the same colour means the same level on every section.
+      ...(imageOptions.length > 1 && Number(geneData.scale_max) > 0 ? { cmin: 0, cmax: Number(geneData.scale_max) } : {}),
       colorbar: { title: { text: geneData.gene, side: 'right' }, thickness: 12, outlinewidth: 0 },
     },
     hovertemplate: `<b>${geneData.gene}</b><br>Expression: %{marker.color:.2f}<extra></extra>`,
-  }] : null), [geneData]);
+  }] : null), [geneData, imageOptions.length]);
   const layout = useMemo(() => ({
     autosize: true,
     uirevision: 'tissue',
@@ -292,7 +295,7 @@ export default function TissueMap({ callApi, datasetInfo, sessionReady, rSession
               {geneStatus.error && <p role="alert" className="mt-1 text-xs text-danger">{geneStatus.error}</p>}
               {shownGene && (
                 <p className="mt-1 text-xs text-textMuted">
-                  Showing {shownGene} expression.{' '}
+                  Showing {shownGene} expression{imageOptions.length > 1 && Number(geneData?.scale_max) > 0 ? ', on one colour scale for all sections' : ''}.{' '}
                   <button type="button" className="underline" onClick={() => { setGeneData(null); setGeneInput(''); }}>Show groups</button>
                 </p>
               )}

@@ -3918,8 +3918,17 @@ function(res, gene, reduction = "umap", image = "") {
     u2 = as.numeric(umap_coords[, 2]),
     n_cells = total_cells,
     n_values = nrow(expr_data),
-    sampled = total_cells > nrow(expr_data)
+    sampled = total_cells > nrow(expr_data),
+    # The gene's highest value over every spot of every section, so a
+    # section's colours can be read against the same scale as the others.
+    scale_max = if (identical(reduction, "spatial")) all_sections_feature_max(global_obj, gene) else NULL
   )
+}
+
+all_sections_feature_max <- function(obj, gene) {
+  values <- tryCatch(as.numeric(FetchData(obj, vars = gene)[[1L]]), error = function(e) numeric())
+  values <- values[is.finite(values)]
+  if (length(values)) max(values) else NULL
 }
 
 #* Top marker gene heatmap data (avg expression per cluster)
