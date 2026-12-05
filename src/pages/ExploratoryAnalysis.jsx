@@ -78,7 +78,11 @@ function compositionPlot(rows) {
   const conditionOf = new Map(rows.filter(row => row.condition).map(row => [row.label, row.condition]));
   // Keep samples of one condition together so composition shifts read left to right.
   labels.sort((a, b) => (conditionOf.get(a) || '').localeCompare(conditionOf.get(b) || '') || a.localeCompare(b, undefined, { numeric: true }));
-  const tick = label => (conditionOf.has(label) ? `${conditionOf.get(label)} · ${label}` : label);
+  const tick = label => (conditionOf.has(label) ? `${label}<br>${conditionOf.get(label)}` : label);
+  // Wide enough for the longest name on one line; past the page width, slant them.
+  const longest = Math.max(4, ...labels.map(label => Math.max(label.length, (conditionOf.get(label) || '').length)));
+  const slotWidth = Math.min(160, Math.max(70, longest * 7 + 16));
+  const slanted = 260 + labels.length * slotWidth > 1000;
   const groups = [...new Set(rows.map(row => row.group).filter(Boolean))];
   const byKey = new Map(rows.map(row => [`${row.label}\u0000${row.group}`, row]));
   return {
@@ -91,13 +95,13 @@ function compositionPlot(rows) {
       marker: { color: GROUP_COLORS[index % GROUP_COLORS.length] },
       hovertemplate: `%{x}<br>${group}: %{y:.1f}% (%{customdata:,} cells)<extra></extra>`,
     })),
-    // About 70px per bar, so one or two samples are not stretched page-wide.
+    // One slot per bar sized to its name, so one or two samples are not stretched page-wide.
     layout: {
       barmode: 'stack',
       bargap: 0.25,
-      width: Math.min(1000, 260 + labels.length * 70),
+      width: Math.min(1000, 260 + labels.length * slotWidth),
       height: 480,
-      xaxis: { type: 'category', tickangle: labels.length > 4 ? -40 : 0, automargin: true },
+      xaxis: { type: 'category', tickangle: slanted ? -40 : 0, automargin: true },
       yaxis: { title: { text: 'Percent of cells' }, range: [0, 100] },
       legend: { font: { size: 11 }, title: { text: 'Cluster' } },
     },

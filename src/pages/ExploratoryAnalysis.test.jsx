@@ -62,7 +62,7 @@ it('runs a group composition by sample and stacks each sample to 100 percent, gr
   await waitFor(() => expect(plotSpy.mock.calls.at(-1)?.[0].layout.barmode).toBe('stack'));
   const { data } = plotSpy.mock.calls.at(-1)[0];
   expect(data.map(trace => trace.name)).toEqual(['Macrophages', 'T cells']);
-  expect(data[0].x).toEqual(['healthy · S1', 'severe · S2']);
+  expect(data[0].x).toEqual(['S1<br>healthy', 'S2<br>severe']);
   expect(data[0].y).toEqual([50, 90]);
 });
 

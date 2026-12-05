@@ -6,6 +6,8 @@ const KNOWN = {
   nFeature_RNA: 'Genes detected per cell',
   'percent.mt': 'Mitochondrial RNA (%)',
   seurat_clusters: 'Clusters (current)',
+  sample_id: 'Sample',
+  condition: 'Condition',
   nCount_SCT: 'RNA counts after SCTransform',
   nFeature_SCT: 'Genes detected after SCTransform',
 };
