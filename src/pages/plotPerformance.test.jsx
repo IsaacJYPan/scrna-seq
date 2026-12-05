@@ -14,7 +14,7 @@ vi.mock('../components/FigureSavePanel', () => ({ default: () => null }));
 
 import FeaturePlot from './FeaturePlot';
 import DotPlot from './DotPlot';
-import HeatmapPlot from './HeatmapPlot';
+import HeatmapPlot, { scaleRows } from './HeatmapPlot';
 
 beforeEach(() => {
   plotlyReact.mockReset();
@@ -144,9 +144,10 @@ it('does not redraw a heatmap when opening export, while theme and refresh still
   const initialDraws = plotlyReact.mock.calls.length;
   const initialFigure = plotlyReact.mock.calls.at(-1)[1];
   expect(initialFigure.data[0]).toEqual(expect.objectContaining({
-    type: 'heatmap', x: firstResult.clusters, y: firstResult.genes, z: firstResult.z,
-    colorscale: 'Viridis',
-    hovertemplate: '<b>%{y}</b><br>Cluster: %{x}<br>Average expression: %{z:.2f}<extra></extra>',
+    type: 'heatmap', x: firstResult.clusters, y: firstResult.genes,
+    // Each gene is scaled by default; hover keeps the raw average.
+    z: scaleRows(firstResult.z), customdata: firstResult.z, zmid: 0,
+    hovertemplate: '<b>%{y}</b><br>Cluster: %{x}<br>Average expression: %{customdata:.2f}<br>Scaled: %{z:.2f}<extra></extra>',
   }));
   fireEvent.click(screen.getByRole('button', { name: 'Save Figure' }));
   await settlePlot();
@@ -158,7 +159,7 @@ it('does not redraw a heatmap when opening export, while theme and refresh still
   expect(darkFigure.data).toBe(initialFigure.data);
   expect(darkFigure.layout.font.color).toBe('#94a3b8');
   fireEvent.click(screen.getByRole('button', { name: 'Refresh' }));
-  await waitFor(() => expect(plotlyReact.mock.calls.at(-1)[1].data[0].z).toBe(secondResult.z));
+  await waitFor(() => expect(plotlyReact.mock.calls.at(-1)[1].data[0].customdata).toBe(secondResult.z));
   expect(callApi.mock.calls.map(([path]) => path)).toEqual(['/heatmap?top_n=5', '/heatmap?top_n=5']);
 });
 

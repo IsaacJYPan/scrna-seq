@@ -1220,7 +1220,7 @@ export function SeuratPipelinePanel({
                   <p>Open this saved version in your private analysis workspace before continuing with downstream analysis.</p>
                 )}
                 {multiSampleMode && resultObjectId && (
-                  <p>Before condition-level inference, confirm the biological samples, conditions, and object bindings in Study Design.</p>
+                  <p>The conditions you entered are saved with each cell. Compare conditions in Study design.</p>
                 )}
                 {loadJob?.id && (
                   <p>Open saved version: <span className="text-text">{displayRunStatus(loadJob.status)}</span></p>
@@ -1237,14 +1237,17 @@ export function SeuratPipelinePanel({
                 </div>
               )}
               <div className="mt-4 flex flex-wrap gap-2">
-                <button
-                  onClick={loadCheckpoint}
-                  disabled={!resultObjectId || loadStatus.launching || loadStatus.refreshing || loadCompleted}
-                  className="btn btn-secondary inline-flex items-center gap-2 text-sm disabled:opacity-50"
-                >
-                  {loadStatus.launching || loadStatus.refreshing ? <Loader2 size={16} className="animate-spin" /> : <Archive size={16} />}
-                  {loadCompleted ? 'Saved version opened' : 'Open saved version'}
-                </button>
+                {/* Once the saved version is open, the button has nothing left to do. */}
+                {!loadCompleted && (
+                  <button
+                    onClick={loadCheckpoint}
+                    disabled={!resultObjectId || loadStatus.launching || loadStatus.refreshing}
+                    className="btn btn-secondary inline-flex items-center gap-2 text-sm disabled:opacity-50"
+                  >
+                    {loadStatus.launching || loadStatus.refreshing ? <Loader2 size={16} className="animate-spin" /> : <Archive size={16} />}
+                    Open saved version
+                  </button>
+                )}
                 {loadJob?.id && loadJob.status !== 'completed' && (
                   <button
                     onClick={() => refreshLoadJob(loadJob.id)}
@@ -1284,12 +1287,14 @@ export function SeuratPipelinePanel({
                     disabled={!canContinueToDeg}
                     className="btn btn-secondary inline-flex items-center gap-2 text-sm disabled:opacity-50"
                   >
-                    Continue to Study Design
+                    Compare conditions
                   </button>
                 )}
-                <button onClick={() => setActiveTab('history')} className="btn btn-secondary text-sm">
-                  Open Runs & Results
-                </button>
+                {!loadCompleted && (
+                  <button onClick={() => setActiveTab('history')} className="btn btn-secondary text-sm">
+                    Open Runs & Results
+                  </button>
+                )}
               </div>
               </>) : (
                 <div className="mt-4">
