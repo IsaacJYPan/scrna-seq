@@ -350,7 +350,7 @@ export default function AgentWorkflows({ projectId, role, onChanged, onOpenResul
     .filter((r) => !needle || [r.title, r.key, r.jobType, r.method?.category].some((v) => String(v || '').toLowerCase().includes(needle)))
     .sort((a, b) => releaseOrder.current.rank.get(a.id) - releaseOrder.current.rank.get(b.id));
   const studyName = (id) => studies.find((s) => s.id === id)?.name || id;
-  const slurmAllowed = slurm && ['seurat.pipeline.v1', 'deg.find_markers.v1'].includes(selected?.jobType);
+  const slurmAllowed = slurm && ['seurat.pipeline.v1', 'deg.find_markers.v1', 'enrichment.gsea.v1'].includes(selected?.jobType);
   const inputFileTypes = selected?.inputs?.[0]?.fileTypes || ['tenx_h5'];
   const inputDatasets = datasets.filter((d) => !d.fileType || inputFileTypes.includes(d.fileType));
   const schemaEntries = Object.entries(selected?.parameterSchema || {});

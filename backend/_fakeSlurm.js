@@ -36,6 +36,15 @@ elif grep -q 'hpc-markers.R' "$script"; then
 {"ok":true,"summary":{"group_by":"seurat_clusters","assay":"RNA","test_use":"wilcox","n_groups":1,"groups":["0"],"n_markers_total":1,"markers_per_group":[{"group":"0","n":1}],"top_markers":[{"group":"0","gene":"CD3D","avg_log2FC":2.5,"pct_1":0.9,"pct_2":0.1,"p_val_adj":1e-8,"rank":1}]},"result":{"saved":true,"checksum_sha256":"$sum","size_bytes":$size,"n_rows":1},"versions":{"seurat_version":"5.1.0","r_version":"4.4.1"}}
 JSON
   echo COMPLETED > "$FAKE_SLURM_STATE/$n"
+elif grep -q 'hpc-enrichment.R' "$script"; then
+  printf 'pathway_id,pathway_name,normalized_enrichment_score\nGO:0006955,immune response,2.1\n' > "$run_dir/output/enrichment.csv"
+  sum=$(sha256sum "$run_dir/output/enrichment.csv" | cut -d' ' -f1)
+  [ "$mode" = badsum ] && sum=0000000000000000000000000000000000000000000000000000000000000000
+  size=$(stat -c %s "$run_dir/output/enrichment.csv")
+  cat > "$run_dir/output/result.json" <<JSON
+{"ok":true,"summary":{"method":"gseGO","group_by":"seurat_clusters","assay":"RNA","species":"human","gene_set_collection":"GO_BP","rank_metric":"avg_log2FC","comparison":{"target_group":"0","reference":"rest"},"tested_pathway_count":1,"significant_pathway_count":1,"top_pathways":[{"pathway_id":"GO:0006955","pathway_name":"immune response","normalized_enrichment_score":2.1,"p_value":0.0001,"adjusted_p_value":0.01,"set_size":85,"significant":true,"direction":"positive"}]},"result":{"saved":true,"checksum_sha256":"$sum","size_bytes":$size,"n_rows":1}}
+JSON
+  echo COMPLETED > "$FAKE_SLURM_STATE/$n"
 else
   printf 'checkpoint-bytes-%s' "$n" > "$run_dir/output/checkpoint.rds"
   sum=$(sha256sum "$run_dir/output/checkpoint.rds" | cut -d' ' -f1)

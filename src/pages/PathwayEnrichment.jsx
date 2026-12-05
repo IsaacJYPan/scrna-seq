@@ -14,6 +14,8 @@ import { hasAttachedLiveRObject } from '../liveRState';
 import { publicErrorMessage } from '../publicError';
 import PageHeader from '../components/PageHeader';
 import useProjectAnalysisJob from '../hooks/useProjectAnalysisJob';
+import { useSlurmTarget } from '../hooks/useSlurmTarget';
+import RunTargetSelect from '../components/RunTargetSelect';
 import { EmptyNotice, JobLogs, Metric, StatusBadge, displayRunStatus, formatDate, runStatusTone } from '../components/analysisRunDisplay';
 
 const ENRICHMENT_JOB_TYPE = 'enrichment.gsea.v1';
@@ -165,6 +167,10 @@ export default function PathwayEnrichment({
   useEffect(() => {
     if (objectAssays.length && !objectAssays.includes(params.assay)) setParam('assay', objectAssays[0]);
   }, [objectAssays, params.assay, setParam]);
+  // Until the saved choice catches up, run on the assay the select shows.
+  const safeParams = useMemo(() => buildEnrichmentParams(
+    objectAssays.length && !objectAssays.includes(params.assay) ? { ...params, assay: objectAssays[0] } : params
+  ), [objectAssays, params]);
   const [targetGroupsLoading, setTargetGroupsLoading] = useState(false);
 
   const activeProjectId = datasetInfo?.projectId || currentWs?.selectedProjectId || currentWs?.projects?.[0]?.id || null;
@@ -186,7 +192,12 @@ export default function PathwayEnrichment({
   const computeReady = !computeStatus?.status || computeStatus.status === 'ready';
   // A missing or stale worker capability report must not be treated as proof
   // that the approved enrichment package profile is installed.
-  const enrichmentAvailable = computeStatus?.capabilities?.pathwayEnrichment === true;
+  // A run sent to the Slurm cluster uses the cluster's R installation instead.
+  const slurmTarget = useSlurmTarget(activeProjectId);
+  const [runTarget, setRunTarget] = useState('local');
+  const executionTarget = slurmTarget && runTarget === 'slurm' ? 'slurm' : 'local';
+  const localEnrichmentReady = computeStatus?.capabilities?.pathwayEnrichment === true;
+  const enrichmentAvailable = localEnrichmentReady || executionTarget === 'slurm';
   // The API also limits analysts to cancelling only their own jobs. Until the
   // job projection carries an explicit capability, expose cancellation only to
   // roles that can cancel every project job rather than offering a dead action.
@@ -194,7 +205,6 @@ export default function PathwayEnrichment({
   const targetGroupIsValid = isSafeTargetGroup(params.targetGroup);
   const targetGroupIsAvailable = params.groupBy !== 'seurat_clusters'
     || targetGroups.includes(String(params.targetGroup || '').trim());
-  const safeParams = useMemo(() => buildEnrichmentParams(params), [params]);
   const geneSetSizesAreValid = safeParams.minGeneSetSize < safeParams.maxGeneSetSize;
   const canLaunch = Boolean(
     userEmail
@@ -296,11 +306,12 @@ export default function PathwayEnrichment({
 
     await submitJob(async () => {
       const created = api.createEnrichmentGseaJob
-        ? await api.createEnrichmentGseaJob(activeProjectId, selectedObjectId, safeParams)
+        ? await api.createEnrichmentGseaJob(activeProjectId, selectedObjectId, safeParams, { executionTarget })
         : await api.createProjectJob(activeProjectId, {
           jobType: ENRICHMENT_JOB_TYPE,
           analysisObjectId: selectedObjectId,
           parameters: safeParams,
+          ...(executionTarget === 'slurm' ? { executionTarget } : {}),
         });
       return created;
     });
@@ -310,6 +321,7 @@ export default function PathwayEnrichment({
     canWriteProject,
     geneSetSizesAreValid,
     enrichmentAvailable,
+    executionTarget,
     isDbBackedObject,
     liveObjectAttached,
     ownsPrivateLiveObject,
@@ -426,7 +438,7 @@ export default function PathwayEnrichment({
             <p className="font-bold">Pathway enrichment readiness has not been confirmed.</p>
             <p className="mt-1">{computeStatus?.capabilities?.pathwayEnrichment === false
               ? 'The approved enrichment packages are not installed in this compute profile. Ask an operator to update the worker.'
-              : 'Wait for a healthy worker capability report or ask an operator to check the compute service.'} Runs remain disabled until the worker reports the dependencies ready.</p>
+              : 'Wait for a healthy worker capability report or ask an operator to check the compute service.'} Runs remain disabled until the worker reports the dependencies ready{slurmTarget ? ', or choose the Slurm cluster under Run on' : ''}.</p>
           </div>
         )}
 
@@ -501,6 +513,11 @@ export default function PathwayEnrichment({
             </div>
             <p className="mt-3 text-xs text-textMuted">The cell limit controls sampling. The random seed makes sampling repeatable.</p>
           </details>
+          {slurmTarget && (
+            <div className="mt-4 max-w-xs">
+              <RunTargetSelect slurmTarget={slurmTarget} value={runTarget} onChange={setRunTarget} />
+            </div>
+          )}
           {!geneSetSizesAreValid && (
             <p role="alert" className="mt-3 text-sm text-danger">
               The smallest gene set must be smaller than the largest gene set.

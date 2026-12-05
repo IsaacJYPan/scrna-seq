@@ -21,8 +21,12 @@ const {
   SAFE_HANDLER_DOMAIN_MESSAGES,
 } = require('./jobErrors');
 const { removeRetryOrphanOutput, discardUnrecordedProjectOutput } = require('./completionRecovery');
-const { sanitizeDegSummary, sanitizeDegResultInfo } = require('../rWorkerBridge');
-const DEG_OPERATION = require('../rBridge/operations').R_BRIDGE_OPERATIONS['r.deg.find_markers.v1'];
+const {
+  sanitizeDegSummary, sanitizeDegResultInfo, sanitizeEnrichmentSummary, sanitizeEnrichmentResultInfo,
+} = require('../rWorkerBridge');
+const { R_BRIDGE_OPERATIONS } = require('../rBridge/operations');
+const DEG_OPERATION = R_BRIDGE_OPERATIONS['r.deg.find_markers.v1'];
+const ENRICHMENT_OPERATION = R_BRIDGE_OPERATIONS['r.enrichment.gsea.v1'];
 
 async function hydrateIsolatedAnalysisObject(ctx, objectId) {
   const stateKey = ctx.deriveRObjectStateKey(ctx.job.ownerUserId, `${objectId}-job-${ctx.job.id}`);
@@ -288,13 +292,16 @@ async function enrichmentGseaHandler(ctx) {
       'Pathway-enrichment job is missing its input analysis object.'
     );
   }
+  const onSlurm = job.executionTarget === 'slurm';
   if (
     typeof ctx.getOwnedAnalysisObject !== 'function' ||
-    typeof ctx.deriveRObjectStateKey !== 'function'
+    (!onSlurm && typeof ctx.deriveRObjectStateKey !== 'function')
   ) {
     throw codedHandlerError('R_BRIDGE_MISCONFIGURED', 'R bridge is not configured.');
   }
-  if (ctx.runtimeCapabilities?.pathwayEnrichment !== true) {
+  // The cluster's R installation is checked by the run itself; the local
+  // capability probe only describes this server's R.
+  if (!onSlurm && ctx.runtimeCapabilities?.pathwayEnrichment !== true) {
     throw codedHandlerError(
       'ENRICHMENT_PACKAGES_UNAVAILABLE',
       SAFE_HANDLER_DOMAIN_MESSAGES.ENRICHMENT_PACKAGES_UNAVAILABLE
@@ -305,6 +312,10 @@ async function enrichmentGseaHandler(ctx) {
     throw codedHandlerError('R_OBJECT_NOT_FOUND', 'Analysis object not found.');
   }
   const { params, defaultsApplied } = validateEnrichmentGseaParams(job.parameters);
+  if (onSlurm) {
+    const { descriptor, resultStorageKey } = await enrichmentGseaOnSlurm(ctx, { objectId, params });
+    return recordEnrichmentGseaResult(ctx, { params, defaultsApplied, descriptor, resultStorageKey });
+  }
   const stateKey = await hydrateIsolatedAnalysisObject(ctx, objectId);
   if (typeof stateKey !== 'string' || stateKey === '') {
     throw codedHandlerError('R_BRIDGE_MISCONFIGURED', 'R bridge is not configured.');
@@ -335,7 +346,59 @@ async function enrichmentGseaHandler(ctx) {
     await discardUnrecordedProjectOutput(ctx, resultStorageKey, err);
     throw err;
   }
+  return recordEnrichmentGseaResult(ctx, { params, defaultsApplied, descriptor, resultStorageKey });
+}
 
+// Pathway enrichment on the Slurm target: runs from the saved checkpoint with
+// the same lib/enrichmentGsea.R, and its summary passes the same sanitizer as
+// the R service's answer.
+async function enrichmentGseaOnSlurm(ctx, { objectId, params }) {
+  const job = ctx.job;
+  if (!ctx.slurm || typeof ctx.slurm.runTableAnalysis !== 'function'
+      || typeof ctx.resolveStorageWritePath !== 'function' || typeof ctx.getHydrationCheckpoint !== 'function') {
+    throw codedHandlerError('SLURM_UNAVAILABLE', 'The Slurm execution target is not configured.');
+  }
+  const checkpoint = await ctx.getHydrationCheckpoint();
+  if (!checkpoint || checkpoint.analysisObjectId !== objectId || typeof checkpoint.internalStorageKey !== 'string') {
+    throw codedHandlerError('NO_CHECKPOINT_ARTIFACT', 'This analysis requires a durable checkpoint.');
+  }
+  const resultStorageKey = allocateEnrichmentGseaResultStorageKey(job.projectId, job.id);
+  await removeRetryOrphanOutput(ctx, resultStorageKey);
+  try {
+    const { body } = await ctx.slurm.runTableAnalysis({
+      kind: 'enrichment',
+      jobId: job.id,
+      checkpoint,
+      provider: ctx.storageProvider,
+      params,
+      resources: (typeof ctx.getSlurmResources === 'function' && await ctx.getSlurmResources()) || { cpus: 1, memoryMiB: 8192, maxWallSeconds: 3600 },
+      tablePath: ctx.resolveStorageWritePath(resultStorageKey),
+      heartbeat: () => ctx.heartbeat(),
+      log: (entry) => ctx.log(entry),
+      isCanceled: () => (typeof ctx.isCanceled === 'function' ? ctx.isCanceled() : false),
+    });
+    const summary = sanitizeEnrichmentSummary(body);
+    return {
+      resultStorageKey,
+      descriptor: {
+        artifactType: ENRICHMENT_OPERATION.artifactType,
+        name: ENRICHMENT_OPERATION.artifactName,
+        description: ENRICHMENT_OPERATION.artifactDescription,
+        result: sanitizeEnrichmentResultInfo(body),
+        metadata: {
+          operation: 'r.enrichment.gsea.v1', kind: 'enrichment_summary', scientific_output: true, downloadable: false,
+          ranAt: new Date().toISOString(), objectId, executionTarget: 'slurm', summary,
+        },
+      },
+    };
+  } catch (err) {
+    await ctx.log({ level: 'error', message: `enrichment.gsea.v1 handler: Slurm execution failed (${err.code || 'ERROR'}).` });
+    await discardUnrecordedProjectOutput(ctx, resultStorageKey, err);
+    throw err;
+  }
+}
+
+async function recordEnrichmentGseaResult(ctx, { params, defaultsApplied, descriptor, resultStorageKey }) {
   const result = descriptor.result || {};
   if (
     result.saved !== true ||

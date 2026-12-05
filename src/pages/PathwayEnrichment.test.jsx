@@ -159,7 +159,8 @@ describe('PathwayEnrichment durable worker UI', () => {
         topPathways: 15,
         maxCellsPerIdent: 10000,
         randomSeed: 1,
-      })
+      }),
+      { executionTarget: 'local' }
     );
     expect(window.electronAPI.apiRequest).not.toHaveBeenCalled();
 
@@ -288,6 +289,25 @@ describe('PathwayEnrichment durable worker UI', () => {
 
     expect(screen.getByRole('button', { name: /Start Pathway Enrichment/i })).toBeDisabled();
     expect(screen.getByRole('alert')).toHaveTextContent(/not installed in this compute profile/i);
+  });
+
+  it('runs on the Slurm cluster even when this installation lacks the enrichment packages', async () => {
+    window.electronAPI.listComputeTargets = vi.fn(async () => ({ targets: [
+      { name: 'local', available: true }, { name: 'slurm', available: true, partition: 'normal' },
+    ] }));
+    renderPage({ computeStatus: { status: 'ready', capabilities: { pathwayEnrichment: false } } });
+    await waitForTargetGroups();
+    expect(await screen.findByRole('alert')).toHaveTextContent(/choose the Slurm cluster under Run on/i);
+    fireEvent.change(screen.getByRole('combobox', { name: /Target cluster or group/i }), { target: { value: '0' } });
+    fireEvent.change(screen.getByRole('combobox', { name: /Species/i }), { target: { value: 'human' } });
+    const launch = screen.getByRole('button', { name: /Start Pathway Enrichment/i });
+    expect(launch).toBeDisabled();
+    fireEvent.change(screen.getByRole('combobox', { name: 'Run on' }), { target: { value: 'slurm' } });
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+    await waitFor(() => expect(launch).not.toBeDisabled());
+    fireEvent.click(launch);
+    await waitFor(() => expect(window.electronAPI.createEnrichmentGseaJob)
+      .toHaveBeenCalledWith('proj_1', 'ao_abc123', expect.objectContaining({ targetGroup: '0' }), { executionTarget: 'slurm' }));
   });
 
   it('fails closed while the worker capability report is unknown', async () => {

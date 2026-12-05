@@ -1809,7 +1809,7 @@ async function createProjectJobInternal(userId, projectId, input = {}, retryOfJo
     throw codedError('INVALID_PARAMETERS', 'executionTarget must be local or slurm.');
   }
   if (executionTarget === 'slurm') {
-    if (!['seurat.pipeline.v1', 'seurat.multisample.v1', 'trusted.method.v1', 'deg.find_markers.v1'].includes(jobType)) {
+    if (!['seurat.pipeline.v1', 'seurat.multisample.v1', 'trusted.method.v1', 'deg.find_markers.v1', 'enrichment.gsea.v1'].includes(jobType)) {
       throw codedError('INVALID_PARAMETERS', `${jobType} cannot run on the Slurm target yet.`);
     }
     if (!require('./executors/slurm').slurmConfig().enabled) {

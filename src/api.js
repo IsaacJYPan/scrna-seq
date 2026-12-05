@@ -102,7 +102,7 @@ export function buildDegFindMarkersJobPayload(objectId, params = {}, { execution
   };
 }
 
-export function buildEnrichmentGseaJobPayload(objectId, params = {}) {
+export function buildEnrichmentGseaJobPayload(objectId, params = {}, { executionTarget } = {}) {
   const safeParams = {};
   const rawParams = params && typeof params === 'object' && !Array.isArray(params) ? params : {};
   for (const [key, value] of Object.entries(rawParams)) {
@@ -112,6 +112,7 @@ export function buildEnrichmentGseaJobPayload(objectId, params = {}) {
     jobType: ENRICHMENT_GSEA_JOB_TYPE,
     analysisObjectId: objectId,
     parameters: safeParams,
+    ...(executionTarget === 'slurm' ? { executionTarget } : {}),
   };
 }
 
@@ -844,10 +845,10 @@ export const electronAPI = {
       method: 'POST',
       body: JSON.stringify(buildDegFindMarkersJobPayload(objectId, params, options)),
     }),
-  createEnrichmentGseaJob: async (projectId, objectId, params = {}) =>
+  createEnrichmentGseaJob: async (projectId, objectId, params = {}, options = {}) =>
     postProjectJob(projectId, {
       method: 'POST',
-      body: JSON.stringify(buildEnrichmentGseaJobPayload(objectId, params)),
+      body: JSON.stringify(buildEnrichmentGseaJobPayload(objectId, params, options)),
     }),
   createCellChatInferenceJob: async (projectId, objectId, params = {}) =>
     postProjectJob(projectId, {

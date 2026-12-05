@@ -508,16 +508,20 @@ method's declared output files; each is stored and checked against its
 declared type, and the result records the cluster sandbox policy version.
 Slurm jobs are never assigned to a compute runner.
 
-Cluster markers on Slurm copy the analysis's saved checkpoint (checksum
-checked first) to the cluster with `r-backend/hpc-markers.R` and
-`r-backend/lib/clusterMarkers.R`, the code the R service runs. The marker
-table comes back into project storage only if its SHA-256 matches the one R
-recorded, and the summary is sanitized and stored as for a local run. The
-Markers page offers "Run on: Slurm cluster" when the target is reachable, and
-a `seurat-markers` study can set `executionTarget: "slurm"`.
+Cluster markers and pathway enrichment on Slurm copy the analysis's saved
+checkpoint (checksum checked first) to the cluster with their runner
+(`r-backend/hpc-markers.R` or `r-backend/hpc-enrichment.R`) and analysis
+library (`lib/clusterMarkers.R` or `lib/enrichmentGsea.R`), the code the R
+service runs. The result table comes back into project storage only if its
+SHA-256 matches the one R recorded, and the summary is sanitized and stored as
+for a local run. The Markers and Pathway enrichment pages offer "Run on: Slurm
+cluster" when the target is reachable; enrichment on the cluster needs the
+cluster's R to have clusterProfiler, fgsea and the organism annotation
+packages, even when this installation's R does not. A `seurat-markers` study
+can set `executionTarget: "slurm"`.
 
-**Current limits.** Seurat pipelines, cluster markers (`deg.find_markers.v1`)
-and reviewed methods run on Slurm, and
+**Current limits.** Seurat pipelines, cluster markers (`deg.find_markers.v1`),
+pathway enrichment (`enrichment.gsea.v1`) and reviewed methods run on Slurm, and
 agent sandbox runs can also use it once the target is qualified (see
 *Sandboxes on Slurm*). Multi-step workflow packages still run on the server
 or a compute runner. Approved workflow runs on the cluster rely on the site's

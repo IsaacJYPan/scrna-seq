@@ -24,10 +24,18 @@ const RUNNER_FILES = [
   { local: 'r-backend/hpc-runner.R', remote: 'hpc-runner.R' },
   { local: 'r-backend/lib/seuratPipelineCore.R', remote: 'lib/seuratPipelineCore.R' },
 ];
-const MARKER_RUNNER_FILES = [
-  { local: 'r-backend/hpc-markers.R', remote: 'hpc-markers.R' },
-  { local: 'r-backend/lib/clusterMarkers.R', remote: 'lib/clusterMarkers.R' },
-];
+// Checkpoint-backed table analyses: one runner script, its analysis library,
+// the table it writes, and the error code a checksum mismatch reports.
+const TABLE_ANALYSES = {
+  markers: {
+    runner: 'hpc-markers.R', lib: 'clusterMarkers.R', table: 'markers.csv',
+    errorCode: 'DEG_RESULT_WRITE_FAILED', label: 'cluster marker table',
+  },
+  enrichment: {
+    runner: 'hpc-enrichment.R', lib: 'enrichmentGsea.R', table: 'enrichment.csv',
+    errorCode: 'ENRICHMENT_RESULT_WRITE_FAILED', label: 'pathway-enrichment table',
+  },
+};
 const SAFE_TOKEN = /^[A-Za-z0-9_.,:=@%+/-]+$/;
 const SAFE_PATH = /^\/[A-Za-z0-9_./-]+$/;
 const JOB_ID = /^job_[0-9a-f]+$/;
@@ -385,35 +393,43 @@ function createSlurmExecutor({ db, env = process.env, transport: injected } = {}
     return { body, slurmJobId };
   }
 
-  // Cluster marker genes (deg.find_markers.v1) on the cluster: the saved
-  // checkpoint is verified and copied up, lib/clusterMarkers.R runs there, and
-  // the marker table comes back to `markersPath` after its checksum matches.
-  async function runMarkers({ jobId, checkpoint, provider, params, resources, markersPath, heartbeat, log, isCanceled }) {
+  // A table analysis (cluster markers, pathway enrichment) on the cluster: the
+  // saved checkpoint is verified and copied up, the same analysis library the
+  // R service uses runs there, and the table comes back to `tablePath` only
+  // after its checksum matches what the runner recorded.
+  async function runTableAnalysis({ kind, jobId, checkpoint, provider, params, resources, tablePath, heartbeat, log, isCanceled }) {
+    const analysis = TABLE_ANALYSES[kind];
+    if (!analysis) throw codedError('SLURM_UNAVAILABLE', 'This analysis does not run on the cluster.');
     const runDir = runDirFor(jobId);
     const opened = await provider.openVerifiedRead(checkpoint.internalStorageKey,
       { sizeBytes: checkpoint.sizeBytes, checksumSha256: checkpoint.checksumSha256 });
     await opened.handle.close();
     const slurmJobId = await submitAndWait({ jobId, runDir, heartbeat, log, isCanceled, stage: async (write) => {
       await transport.exec(['mkdir', '-p', `${runDir}/input`, `${runDir}/output`, `${runDir}/lib`]);
-      for (const file of MARKER_RUNNER_FILES) await transport.put(path.join(ROOT, file.local), `${runDir}/${file.remote}`);
+      await transport.put(path.join(ROOT, 'r-backend', analysis.runner), `${runDir}/${analysis.runner}`);
+      await transport.put(path.join(ROOT, 'r-backend', 'lib', analysis.lib), `${runDir}/lib/${analysis.lib}`);
       await transport.put(provider.resolveKey(checkpoint.internalStorageKey), `${runDir}/input/checkpoint.rds`);
       await write('params.json', JSON.stringify(params));
-      await write('job.sh', jobScript(config, { jobId, runDir, resources, runner: 'hpc-markers.R' }));
+      await write('job.sh', jobScript(config, { jobId, runDir, resources, runner: analysis.runner }));
     } });
 
-    const resultLocal = `${markersPath}.result.json`;
-    await fs.promises.mkdir(path.dirname(markersPath), { recursive: true });
+    const resultLocal = `${tablePath}.result.json`;
+    await fs.promises.mkdir(path.dirname(tablePath), { recursive: true });
     await transport.get(`${runDir}/output/result.json`, resultLocal);
     let body;
     try { body = JSON.parse(await fs.promises.readFile(resultLocal, 'utf8')); } finally { await fs.promises.rm(resultLocal, { force: true }); }
-    await transport.get(`${runDir}/output/markers.csv`, markersPath);
+    await transport.get(`${runDir}/output/${analysis.table}`, tablePath);
     const expected = body?.result?.checksum_sha256;
-    if (typeof expected !== 'string' || (await sha256File(markersPath)) !== expected) {
-      await fs.promises.rm(markersPath, { force: true });
-      throw codedError('DEG_RESULT_WRITE_FAILED', 'The cluster marker table did not match its recorded checksum.');
+    if (typeof expected !== 'string' || (await sha256File(tablePath)) !== expected) {
+      await fs.promises.rm(tablePath, { force: true });
+      throw codedError(analysis.errorCode, `The ${analysis.label} did not match its recorded checksum.`);
     }
     await saveDispatch(jobId, { remoteDir: runDir, slurmJobId, state: 'collected' });
     return { body, slurmJobId };
+  }
+
+  function runMarkers({ markersPath, ...rest }) {
+    return runTableAnalysis({ ...rest, kind: 'markers', tablePath: markersPath });
   }
 
   // Agent sandbox run (docs/spec.md phase 4) on the cluster. The R process runs
@@ -575,7 +591,7 @@ function createSlurmExecutor({ db, env = process.env, transport: injected } = {}
     return JSON.parse(await transport.exec([...config.rscript,'--vanilla','-e',code]));
   }
   return {
-    config, status, runSeurat, runMarkers, runExpertR, attestRuntime, cancel, transport, jobState, submitAndWait, runDirFor,
+    config, status, runSeurat, runMarkers, runTableAnalysis, runExpertR, attestRuntime, cancel, transport, jobState, submitAndWait, runDirFor,
     jobScript: (args) => jobScript(config, args),
   };
 }

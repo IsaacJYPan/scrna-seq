@@ -12,6 +12,7 @@ import {
 import { useTabParams } from '../hooks/useTabParams';
 import { publicErrorMessage } from '../publicError';
 import { availableAssays, categoricalColumns, useObjectInfo } from '../hooks/useObjectInfo';
+import RunTargetSelect from '../components/RunTargetSelect';
 import { useSlurmTarget } from '../hooks/useSlurmTarget';
 import PageHeader from '../components/PageHeader';
 import useProjectAnalysisJob from '../hooks/useProjectAnalysisJob';
@@ -180,7 +181,6 @@ export default function DifferentialExpression({
       && !loading
   );
 
-  const safeParams = useMemo(() => buildDegParams(params), [params]);
   const slurmTarget = useSlurmTarget(activeProjectId);
   const [runTarget, setRunTarget] = useState('local');
   const executionTarget = slurmTarget && runTarget === 'slurm' ? 'slurm' : 'local';
@@ -193,6 +193,10 @@ export default function DifferentialExpression({
   useEffect(() => {
     if (objectAssays.length && !objectAssays.includes(params.assay)) setParam('assay', objectAssays[0]);
   }, [objectAssays, params.assay, setParam]);
+  // Until the saved choice catches up, run on the assay the select shows.
+  const safeParams = useMemo(() => buildDegParams(
+    objectAssays.length && !objectAssays.includes(params.assay) ? { ...params, assay: objectAssays[0] } : params
+  ), [objectAssays, params]);
   const summaryArtifact = artifacts.find(artifact => artifact.artifactType === 'deg_summary') || null;
   const markersArtifact = artifacts.find(artifact => artifact.artifactType === 'deg_markers') || null;
   const summary = summaryArtifact?.metadata?.summary || null;
@@ -471,19 +475,7 @@ export default function DifferentialExpression({
                 </label>
               </div>
             </details>
-            {slurmTarget && (
-              <label className="block">
-                <span className="mb-1.5 block text-xs font-medium text-textMuted">Run on</span>
-                <select
-                  value={runTarget}
-                  onChange={event => setRunTarget(event.target.value)}
-                  className="w-full rounded border border-border bg-surface p-2.5 text-sm text-text focus:border-primary focus:outline-none"
-                >
-                  <option value="local">This installation</option>
-                  <option value="slurm">Slurm cluster{slurmTarget.partition ? ` (${slurmTarget.partition})` : ''}</option>
-                </select>
-              </label>
-            )}
+            <RunTargetSelect slurmTarget={slurmTarget} value={runTarget} onChange={setRunTarget} />
           </div>
         </section>
 

@@ -145,6 +145,32 @@ describe.skipIf(!CONFIGURED || !FAKE_SLURM_SUPPORTED)('Slurm target through the 
     expect(JSON.parse(summary.metadata_json).summary.topMarkers[0].gene).toBe('CD3D');
   });
 
+  it('runs pathway enrichment on Slurm from the saved checkpoint and records the table', async () => {
+    const { proj, job: pipeline } = await seedSlurmJob();
+    await drain();
+    const ownerId = (await dbmod.query('SELECT owner_user_id FROM jobs')).rows[0].owner_user_id;
+    const result = await dbmod.getProjectJob(ownerId, proj.id, pipeline.id);
+    const gsea = await dbmod.createProjectJob(ownerId, proj.id, {
+      jobType: 'enrichment.gsea.v1', analysisObjectId: result.resultAnalysisObjectId,
+      parameters: { targetGroup: '0', species: 'human' }, executionTarget: 'slurm',
+    });
+    await drain();
+    const done = await dbmod.getProjectJob(ownerId, proj.id, gsea.id);
+    expect(done.status, JSON.stringify(done.error)).toBe('completed');
+    const runDir = path.join(fake.remote, gsea.id);
+    expect(fs.readFileSync(path.join(runDir, 'job.sh'), 'utf8')).toMatch(/exec Rscript .*hpc-enrichment\.R /);
+    expect(fs.readFileSync(path.join(runDir, 'lib', 'enrichmentGsea.R'), 'utf8')).toContain('run_enrichment_gsea_analysis');
+    expect(JSON.parse(fs.readFileSync(path.join(runDir, 'params.json'), 'utf8')).targetGroup).toBe('0');
+    const table = (await dbmod.query("SELECT * FROM job_artifacts WHERE job_id = $1 AND artifact_type = 'enrichment_results'", [gsea.id])).rows[0];
+    const local = provider.resolveKey(table.storage_uri);
+    expect(fs.readFileSync(local, 'utf8')).toContain('GO:0006955');
+    expect(crypto.createHash('sha256').update(fs.readFileSync(local)).digest('hex')).toBe(table.checksum_sha256);
+    const summary = (await dbmod.query("SELECT metadata_json FROM job_artifacts WHERE job_id = $1 AND artifact_type = 'enrichment_summary'", [gsea.id])).rows[0];
+    const meta = JSON.parse(summary.metadata_json);
+    expect(meta.summary.topPathways[0].name).toBe('immune response');
+    expect(meta.executionTarget).toBe('slurm');
+  });
+
   it('rejects a checkpoint whose bytes do not match the recorded checksum', async () => {
     process.env.FAKE_SLURM_MODE = 'badsum';
     const { job } = await seedSlurmJob();
