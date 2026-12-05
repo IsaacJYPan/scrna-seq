@@ -3512,10 +3512,20 @@ spatial_moran_genes <- function(obj, features, k = 6L, chunk = 100L) {
   data <- LayerData(obj, assay = DefaultAssay(obj), layer = "data")
   features <- intersect(features, rownames(data))
   data <- data[features, used, drop = FALSE]
+  # Centre each gene within its own section: centred across sections, a gene
+  # that is only higher in one section would score as a spatial pattern.
+  section <- rep(NA_character_, length(cells))
+  names(section) <- cells
+  for (image in Images(obj)) {
+    emb <- tissue_embedding(obj, image)
+    if (!is.null(emb)) section[rownames(emb)] <- image
+  }
+  section <- section[used]
+  groups <- split(seq_along(section), ifelse(is.na(section), "", section))
   scores <- numeric(0)
   for (start in seq(1L, length(features), by = chunk)) {
     block <- as.matrix(data[start:min(start + chunk - 1L, length(features)), , drop = FALSE])
-    block <- block - rowMeans(block)
+    for (index in groups) block[, index] <- block[, index, drop = FALSE] - rowMeans(block[, index, drop = FALSE])
     lagged <- as.matrix(block %*% Matrix::t(w))
     denominator <- rowSums(block * block)
     scores <- c(scores, ifelse(denominator > 0, rowSums(block * lagged) / denominator, NA_real_))

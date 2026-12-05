@@ -138,11 +138,10 @@ These apply in every mode:
     them. `splitBy: "section"` adds a table that repeats the test inside each
     tissue section on its own (100 shuffles each), so a border can be checked
     section by section; a section one group fills cannot be tested and is left
-    out. It also scores the same genes within each section, with Moran's I
-    centred on that section's own mean. The pooled score centres across
-    sections, so a gene that is only higher in one section scores high there;
-    a gene high pooled but near 0 in each section reflects a section
-    difference, not a pattern within the tissue.
+    out. It also scores the same genes within each section on its own, so a
+    pattern found in one section can be checked in the others. Moran's I
+    centres each gene within its own section, so a gene that is only higher
+    in one section does not count as a spatial pattern.
 
   `groupBy` can be any categorical metadata column. Each query runs as an
   `explore.summarize.v1` job owned by the sponsor on the saved checkpoint, and

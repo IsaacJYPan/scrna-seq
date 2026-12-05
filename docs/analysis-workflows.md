@@ -491,7 +491,11 @@ route; viewing records nothing. Analyses without a tissue image say so.
 Below the gene box, "Genes with a spatial pattern" lists the genes the spatial
 run ranked highest by Moran's I (normalized expression of the variable genes on
 a six-nearest-neighbour graph of spots within each section; 0 means no pattern,
-values near 1 mean neighbouring spots look alike). Click one to show it. The
+values near 1 mean neighbouring spots look alike). Each gene is centred within
+its own section, so a gene that is only higher in one section is not ranked as
+a pattern. With several sections, each gene is also scored inside the section
+on screen; a dashed gene has no pattern there (Moran's I below 0.1), and its
+tooltip gives both scores. Click one to show it. The
 run summary records the top 20 as `spatially_variable_genes` for agents, and
 the saved object keeps the full ranking in `misc$spatial_variable_genes`.
 

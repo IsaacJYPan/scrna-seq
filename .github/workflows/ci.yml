@@ -291,6 +291,9 @@ jobs:
       - name: Verify exact dot-plot aggregation parity
         run: Rscript r-backend/tests/test_dot_plot_summaries.R
 
+      - name: Verify spatial Moran's I is centred within each section
+        run: Rscript r-backend/tests/test_spatial_moran_sections.R
+
       - name: Verify default R inspection works on raw and processed analyses
         run: npm run test:r-expert-starter
 

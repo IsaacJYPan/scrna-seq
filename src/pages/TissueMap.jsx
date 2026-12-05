@@ -330,7 +330,7 @@ export default function TissueMap({ callApi, datasetInfo, sessionReady, rSession
                   ))}
                 </div>
                 {anyFlatInSection && (
-                  <p className="mt-1 text-xs text-textMuted" title={`Dashed genes show no pattern within ${genesSection}; their score comes from differences between sections.`}>Dashed: no pattern in this section.</p>
+                  <p className="mt-1 text-xs text-textMuted" title={`Dashed genes show no pattern within ${genesSection}, only in other sections or between them.`}>Dashed: no pattern in this section.</p>
                 )}
               </div>
             )}
