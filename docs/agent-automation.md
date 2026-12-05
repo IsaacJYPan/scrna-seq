@@ -1152,7 +1152,7 @@ directly. Like the CLI it has no authority of its own and reads the credential
 from `CAIRN_AGENT_TOKEN` or `CAIRN_AGENT_TOKEN_FILE`; tools never take
 a credential argument.
 
-Tools: `get_context`, `get_project`, `list_datasets`, `list_runs`,
+Tools: `get_analysis_guide`, `get_context`, `get_project`, `list_datasets`, `list_runs`,
 `list_verified_code`, `list_workflows`, `list_targets`, `list_studies`, `get_study`, `create_plan`,
 `get_plan`, `submit_run`, `get_run`, `get_run_results`, `inspect_run`, `preview_artifact`, `cancel_run`,
 `create_proposal`, `list_proposals`, `get_proposal`, `list_sandboxes`,
@@ -1166,6 +1166,16 @@ a multimodal agent can look at its own plots, at figures people saved in the
 project gallery, and at plots in a pinned cluster folder. `get_figure_history`
 returns the dependency-ordered steps behind selected figures (see
 [analysis workflows](analysis-workflows.md#figure-gallery-and-history-export)).
+
+`get_analysis_guide` returns the analysis playbook in
+`cli/skills/cairn-analysis/SKILL.md` without calling the server. The same file
+is a skill an assistant can load from disk. It asks for the manual work that
+follows a pipeline run: comparing many resolutions, sub-clustering every
+labeled population to test whether it is homogeneous, reviewing genes for
+their biology, and turning odd observations into tested hypotheses. The ledger
+checklist has matching items (`cluster.resolution`, `cluster.subcluster`,
+`cluster.homogeneity`, `explore.gene-review`, `explore.hypotheses`), so the
+audit shows when a step was skipped.
 
 An agent can therefore work three ways, each enforced by the server: run
 certified pipelines and trusted methods inside studies (`create_plan`,

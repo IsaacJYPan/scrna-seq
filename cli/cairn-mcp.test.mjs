@@ -29,6 +29,19 @@ describe('cairn MCP server', () => {
     expect((await server.handle({ jsonrpc: '2.0', id: 3, method: 'shell/exec' })).error.code).toBe(-32601);
   });
 
+  it('serves the analysis guide locally, without a credential or a request', async () => {
+    const { calls, fetchImpl } = recordingFetch();
+    const server = createMcpServer({ env: {}, fetchImpl });
+    const reply = await server.handle({ jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name: 'get_analysis_guide' } });
+    expect(reply.result.isError).toBeUndefined();
+    const text = reply.result.content[0].text;
+    expect(text).toMatch(/^# Analysing a dataset in Cairn/);
+    expect(text).not.toMatch(/^---/);
+    expect(text).toMatch(/Sub-cluster everything you label/);
+    expect(calls).toHaveLength(0);
+    expect(MCP_INSTRUCTIONS).toMatch(/get_analysis_guide/);
+  });
+
   it('maps a tool call to one automation request with the bearer credential', async () => {
     const { calls, fetchImpl } = recordingFetch();
     const server = createMcpServer({ env: ENV, fetchImpl });

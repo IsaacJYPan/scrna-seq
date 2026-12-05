@@ -23,7 +23,7 @@ const ISO_TIME = /^\d{4}-\d{2}-\d{2}(T[0-9:.]+(Z|[+-]\d{2}:?\d{2})?)?$/;
 // it, while reviewed workflows and library methods do not, so the server tells
 // agents to look for verified code before writing their own.
 export const MCP_INSTRUCTIONS = [
-  'Cairn delegated-agent tools. Start with get_context to see what you may do. Tools that need a capability your grant lacks return SCOPE_DENIED: skip those steps (writing R, proposals, re-clustering) and say in your report which ones a person would need to grant. The notebook, ledger and reports are always available.',
+  'Cairn delegated-agent tools. Start with get_context to see what you may do, then read get_analysis_guide: a pipeline run is the start of an analysis, not the end, and the guide sets out the manual work expected after it (many resolutions compared, every labeled population sub-clustered and checked for hidden structure, genes reviewed for their biology, odd observations turned into tested hypotheses). Tools that need a capability your grant lacks return SCOPE_DENIED: skip those steps (writing R, proposals, re-clustering) and say in your report which ones a person would need to grant. The notebook, ledger and reports are always available.',
   'Prefer verified code. Call list_verified_code before any analysis: it lists every reviewed workflow and trusted library method, whether this project approved it, and reviewed multi-step chains.',
   'Run verified code through a study: list_studies, create_plan, submit_run, get_run, get_run_results.',
   'For quick read-only questions about a saved result (cells per sample or cell type, a gene by group and by sample), use query_analysis; it needs no study and changes nothing. Full method tables and .rds results can be read inside run_r_script with inputArtifacts.',
@@ -105,8 +105,8 @@ function tabArg(a) {
 // The standard checklist of shared/analysisLedger.mjs (checked by the tests).
 export const LEDGER_CHECKLIST_KEYS = [
   'qc.thresholds', 'qc.doublets', 'qc.ambient', 'integrate.compare', 'cluster.resolution', 'cluster.sample-composition',
-  'cluster.every-label', 'cluster.canonical-markers', 'cluster.subcluster', 'explore.orthogonal-support', 'deg.replicate-aware',
-  'explore.cross-sample', 'explore.anomalies', 'cellchat.limitations',
+  'cluster.every-label', 'cluster.canonical-markers', 'cluster.subcluster', 'cluster.homogeneity', 'explore.orthogonal-support',
+  'deg.replicate-aware', 'explore.cross-sample', 'explore.gene-review', 'explore.hypotheses', 'explore.anomalies', 'cellchat.limitations',
 ];
 const LEDGER_KINDS = ['decision', 'annotation', 'finding', 'issue', 'check', 'interpretation', 'prediction'];
 
@@ -194,7 +194,20 @@ function tool(name, description, properties, required, build, { readOnly = true,
   };
 }
 
+// The analysis playbook ships next to this file as a skill, so the same text
+// serves agents over MCP and assistants that load skills from disk.
+const ANALYSIS_GUIDE_PATH = new URL('./skills/cairn-analysis/SKILL.md', import.meta.url);
+export function analysisGuide(readFile = readFileSync) {
+  return String(readFile(ANALYSIS_GUIDE_PATH, 'utf8')).replace(/^---\n[\s\S]*?\n---\n+/, '');
+}
+
 export const TOOLS = [
+  {
+    ...tool('get_analysis_guide',
+      'How to analyse a dataset here meticulously: resolution sweeps, sub-clustering to test each population, reviewing genes with the biology in mind, and testing hypotheses. Read it before your first analysis step.',
+      {}, [], () => null),
+    local: () => analysisGuide(),
+  },
   tool(
     'get_context',
     "Show this agent's identity, sponsor, project, effective capabilities, and limits. Call this first.",
@@ -862,6 +875,7 @@ export function createMcpServer({ env = process.env, fetchImpl = globalThis.fetc
       const allowed = Object.keys(definition.inputSchema.properties);
       const unknown = Object.keys(input).filter((k) => !allowed.includes(k));
       if (unknown.length) throw new ToolInputError(`Unknown argument: ${unknown[0]}`);
+      if (definition.local) return { result: textResult(definition.local(input)) };
       request = definition.build(input);
       token = readToken({ tokenFile: env.CAIRN_AGENT_TOKEN_FILE }, env, readFile);
     } catch (error) {
