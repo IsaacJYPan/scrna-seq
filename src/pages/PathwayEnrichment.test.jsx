@@ -37,7 +37,7 @@ function renderPage(overrides = {}) {
 
 async function waitForTargetGroups() {
   await waitFor(() => expect(
-    screen.getByRole('combobox', { name: /Target cluster or group/i })
+    screen.getByRole('combobox', { name: /Cluster to test/i })
   ).not.toBeDisabled());
 }
 
@@ -134,11 +134,11 @@ describe('PathwayEnrichment durable worker UI', () => {
 
   it('requires an explicit species and launches the fixed durable GSEA job', async () => {
     const { container } = renderPage();
-    const launchButton = screen.getByRole('button', { name: /Start Pathway Enrichment/i });
+    const launchButton = screen.getByRole('button', { name: /Run pathway enrichment/i });
     expect(launchButton).toBeDisabled();
 
-    await waitFor(() => expect(screen.getByRole('combobox', { name: /Target cluster or group/i })).not.toBeDisabled());
-    fireEvent.change(screen.getByRole('combobox', { name: /Target cluster or group/i }), { target: { value: '0' } });
+    await waitFor(() => expect(screen.getByRole('combobox', { name: /Cluster to test/i })).not.toBeDisabled());
+    fireEvent.change(screen.getByRole('combobox', { name: /Cluster to test/i }), { target: { value: '0' } });
     fireEvent.change(screen.getByRole('combobox', { name: /Species/i }), { target: { value: 'human' } });
     expect(launchButton).not.toBeDisabled();
     fireEvent.click(launchButton);
@@ -168,10 +168,11 @@ describe('PathwayEnrichment durable worker UI', () => {
     expect(screen.getByText('higher in target')).toBeInTheDocument();
     expect(screen.getByText(/Adjusted p ≤ 0\.010/)).toBeInTheDocument();
     expect(screen.getByText(/94.7%/i)).toBeInTheDocument();
-    expect(screen.getByText(/A saved summary is available/i)).toBeInTheDocument();
-    expect(screen.getByText(/private result table is available/i)).toBeInTheDocument();
+    expect(screen.getByText(/The leading pathways/i)).toBeInTheDocument();
+    expect(screen.getByText(/does not show that the pathway is active/i)).toBeInTheDocument();
+    expect(screen.getByText(/full pathway table can be downloaded/i)).toBeInTheDocument();
     expect(screen.queryByText(/art_enrichment_summary|art_enrichment_results/i)).not.toBeInTheDocument();
-    expect(screen.getByText(/Saved with R 4\.5\.3 and Seurat 5\.3\.1/i)).toBeInTheDocument();
+    expect(screen.getByText(/Made with R 4\.5\.3 and Seurat 5\.3\.1/i)).toBeInTheDocument();
 
     const text = container.textContent || '';
     expect(text).not.toMatch(/vault\/private/i);
@@ -181,14 +182,13 @@ describe('PathwayEnrichment durable worker UI', () => {
     expect(text).not.toMatch(/art_enrichment_summary|art_enrichment_results|job_enrichment/i);
   });
 
-  it('explains that enrichment is descriptive and is not proof of pathway activity', async () => {
+  it('keeps method details out of the way until asked for', async () => {
     renderPage();
     await waitForTargetGroups();
 
     expect(screen.getByText('Advanced options')).toBeInTheDocument();
-    expect(screen.getByText(/does not prove that the pathway is active/i)).toBeInTheDocument();
-    expect(screen.getByText(/sample-aware study design/i)).toBeInTheDocument();
-    expect(screen.getByText(/human and mouse gene identifiers use different reference databases/i)).toBeInTheDocument();
+    expect(screen.getByText(/tested against Gene Ontology biological processes/i)).toBeInTheDocument();
+    expect(screen.getByTitle(/human and mouse genes use different reference databases/i)).toBeInTheDocument();
   });
 
   it('does not allow launch for an unsaved legacy object', async () => {
@@ -203,7 +203,7 @@ describe('PathwayEnrichment durable worker UI', () => {
     });
     await waitForTargetGroups();
 
-    expect(screen.getByRole('button', { name: /Start Pathway Enrichment/i })).toBeDisabled();
+    expect(screen.getByRole('button', { name: /Run pathway enrichment/i })).toBeDisabled();
     expect(screen.getByText(/Select a dataset before starting pathway enrichment/i)).toBeInTheDocument();
   });
 
@@ -233,7 +233,7 @@ describe('PathwayEnrichment durable worker UI', () => {
     });
     await waitForTargetGroups();
 
-    expect(screen.getByRole('button', { name: /Start Pathway Enrichment/i })).toBeDisabled();
+    expect(screen.getByRole('button', { name: /Run pathway enrichment/i })).toBeDisabled();
     expect(screen.getByText(/project role is read-only/i)).toBeInTheDocument();
   });
 
@@ -247,7 +247,7 @@ describe('PathwayEnrichment durable worker UI', () => {
       },
     });
 
-    expect(screen.getByRole('button', { name: /Start Pathway Enrichment/i })).toBeDisabled();
+    expect(screen.getByRole('button', { name: /Run pathway enrichment/i })).toBeDisabled();
     expect(screen.getByText(/not open in your private analysis workspace/i)).toBeInTheDocument();
   });
 
@@ -276,7 +276,7 @@ describe('PathwayEnrichment durable worker UI', () => {
     renderPage({ unsavedLiveChanges: true });
     await waitForTargetGroups();
 
-    expect(screen.getByRole('button', { name: /Start Pathway Enrichment/i })).toBeDisabled();
+    expect(screen.getByRole('button', { name: /Run pathway enrichment/i })).toBeDisabled();
     expect(screen.getByText(/Saving your latest steps/i)).toBeInTheDocument();
   });
 
@@ -284,8 +284,8 @@ describe('PathwayEnrichment durable worker UI', () => {
     renderPage({ computeStatus: { status: 'ready', capabilities: { pathwayEnrichment: false } } });
     await waitForTargetGroups();
 
-    expect(screen.getByRole('button', { name: /Start Pathway Enrichment/i })).toBeDisabled();
-    expect(screen.getByRole('alert')).toHaveTextContent(/not installed in this compute profile/i);
+    expect(screen.getByRole('button', { name: /Run pathway enrichment/i })).toBeDisabled();
+    expect(screen.getByRole('alert')).toHaveTextContent(/packages it needs .* are not installed/i);
   });
 
   it('runs on the Slurm cluster even when this installation lacks the enrichment packages', async () => {
@@ -294,10 +294,10 @@ describe('PathwayEnrichment durable worker UI', () => {
     ] }));
     renderPage({ computeStatus: { status: 'ready', capabilities: { pathwayEnrichment: false } } });
     await waitForTargetGroups();
-    expect(await screen.findByRole('alert')).toHaveTextContent(/choose the Slurm cluster under Run on/i);
-    fireEvent.change(screen.getByRole('combobox', { name: /Target cluster or group/i }), { target: { value: '0' } });
+    expect(await screen.findByRole('alert')).toHaveTextContent(/run it on the Slurm cluster/i);
+    fireEvent.change(screen.getByRole('combobox', { name: /Cluster to test/i }), { target: { value: '0' } });
     fireEvent.change(screen.getByRole('combobox', { name: /Species/i }), { target: { value: 'human' } });
-    const launch = screen.getByRole('button', { name: /Start Pathway Enrichment/i });
+    const launch = screen.getByRole('button', { name: /Run pathway enrichment/i });
     expect(launch).toBeDisabled();
     fireEvent.change(screen.getByRole('combobox', { name: 'Run on' }), { target: { value: 'slurm' } });
     expect(screen.queryByRole('alert')).not.toBeInTheDocument();
@@ -311,7 +311,7 @@ describe('PathwayEnrichment durable worker UI', () => {
     renderPage({ computeStatus: { status: 'ready', capabilities: {} } });
     await waitForTargetGroups();
 
-    expect(screen.getByRole('button', { name: /Start Pathway Enrichment/i })).toBeDisabled();
-    expect(screen.getByRole('alert')).toHaveTextContent(/readiness has not been confirmed/i);
+    expect(screen.getByRole('button', { name: /Run pathway enrichment/i })).toBeDisabled();
+    expect(screen.getByRole('alert')).toHaveTextContent(/has not reported whether it can run this/i);
   });
 });

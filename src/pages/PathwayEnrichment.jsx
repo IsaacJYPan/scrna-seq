@@ -6,7 +6,6 @@ import {
   Loader2,
   Play,
   RefreshCw,
-  ShieldCheck,
 } from 'lucide-react';
 import { useTabParams } from '../hooks/useTabParams';
 import { availableAssays, readWhileBusy, useObjectInfo } from '../hooks/useObjectInfo';
@@ -178,10 +177,6 @@ export default function PathwayEnrichment({
     terminal, refreshJobState, submitJob, cancelJob: cancelActiveJob,
   } = useProjectAnalysisJob({ jobType: ENRICHMENT_JOB_TYPE, activeProjectId, selectedObjectId });
   const activeProject = (currentWs?.projects || []).find(project => project.id === activeProjectId) || null;
-  const selectedAnalysis = (currentWs?.objects || []).find(object => object.id === selectedObjectId)
-    || datasetInfo
-    || null;
-  const selectedAnalysisName = selectedAnalysis?.displayName || selectedAnalysis?.name || 'Selected analysis';
   const isDbBackedObject = typeof selectedObjectId === 'string' && /^ao_[0-9a-f]+$/i.test(selectedObjectId);
   const liveObjectAttached = hasAttachedLiveRObject(datasetInfo);
   const canWriteProject = JOB_WRITE_ROLES.has(activeProject?.role);
@@ -222,7 +217,7 @@ export default function PathwayEnrichment({
   );
   // Say which choices are still missing next to the disabled Start button.
   const missingChoices = [
-    !(targetGroupIsValid && targetGroupIsAvailable) && 'a target cluster or group',
+    !(targetGroupIsValid && targetGroupIsAvailable) && 'a cluster',
     !safeParams.species && 'a species',
   ].filter(Boolean);
   const summaryArtifact = artifacts.find(artifact => artifact.artifactType === 'enrichment_summary') || null;
@@ -353,16 +348,16 @@ export default function PathwayEnrichment({
   return (
     <div className="page-scroll custom-scrollbar">
       <div className="mx-auto flex max-w-6xl flex-col gap-4">
-        <PageHeader title="Pathway Enrichment" description={<>
-          Ranks genes from one cluster versus all remaining cells, then tests which Gene Ontology biological processes are concentrated near the top or bottom of that ranked list.
+        <PageHeader title="Pathway enrichment" description={<>
+          Find biological processes whose genes are unusually high or low in one cluster compared with all other cells.
         </>} actions={<>
 
             <button onClick={launchJob} disabled={!canLaunch} aria-describedby={!loading && missingChoices.length ? 'enrichment-start-requirements' : undefined} className="btn btn-primary inline-flex items-center gap-2 text-sm disabled:opacity-50">
               {loading ? <Loader2 size={16} className="animate-spin" /> : <Play size={16} />}
-              Start Pathway Enrichment
+              Run pathway enrichment
             </button>
-            {!loading && missingChoices.length > 0 && <p id="enrichment-start-requirements" className="w-full text-right text-xs text-textMuted">Choose {missingChoices.join(' and ')} to start.</p>}
-            {job?.id && (
+            {!loading && enrichmentAvailable && missingChoices.length > 0 && <p id="enrichment-start-requirements" className="w-full text-right text-xs text-textMuted">Choose {missingChoices.join(' and ')} to start.</p>}
+            {job?.id && !terminal && (
               <button onClick={() => refreshJobState(job.id)} disabled={refreshing} className="btn btn-secondary inline-flex items-center gap-2 text-sm">
                 {refreshing ? <Loader2 size={16} className="animate-spin" /> : <RefreshCw size={16} />}
                 Refresh
@@ -370,12 +365,6 @@ export default function PathwayEnrichment({
             )}
 
         </>} />
-
-        <dl className="grid grid-cols-2 sm:grid-cols-3 gap-x-5 gap-y-3 rounded-lg border border-border bg-surface/50 px-4 py-3 text-sm">
-          <div className="min-w-0"><dt className="text-xs text-textMuted">Project</dt><dd className="break-words font-medium text-text">{activeProject?.name || 'Selected project'}</dd></div>
-          <div className="min-w-0"><dt className="text-xs text-textMuted">Dataset</dt><dd className="break-words text-text">{selectedObjectId ? selectedAnalysisName : 'None selected'}</dd></div>
-          <div className="min-w-0 col-span-2 sm:col-span-1"><dt className="text-xs text-textMuted">Gene sets</dt><dd className="text-text">GO Biological Process</dd></div>
-        </dl>
 
         {isDbBackedObject && ownsPrivateLiveObject && unsavedLiveChanges && (
           <p role="status" className="rounded-lg border border-border bg-surface p-3 text-sm text-textMuted">Saving your latest steps. Runs use the saved analysis, so start this run once the bar at the top says All changes saved.</p>
@@ -423,33 +412,25 @@ export default function PathwayEnrichment({
         )}
 
         {isDbBackedObject && !enrichmentAvailable && (
-          <div className="rounded-lg border border-danger/30 bg-danger/10 p-4 text-sm text-danger" role="alert">
-            <p className="font-bold">Pathway enrichment readiness has not been confirmed.</p>
+          <div className="rounded-lg border border-amber-500/30 bg-amber-500/10 p-4 text-sm text-amber-900 dark:text-amber-200" role="alert">
+            <p className="font-bold">Pathway enrichment is not available on this analysis server.</p>
             <p className="mt-1">{computeStatus?.capabilities?.pathwayEnrichment === false
-              ? 'The approved enrichment packages are not installed in this compute profile. Ask an operator to update the worker.'
-              : 'Wait for a healthy worker capability report or ask an operator to check the compute service.'} Runs remain disabled until the worker reports the dependencies ready{slurmTarget ? ', or choose the Slurm cluster under Run on' : ''}.</p>
+              ? 'The R packages it needs (clusterProfiler, fgsea and the gene annotations) are not installed. Whoever runs the server can install them.'
+              : 'The analysis server has not reported whether it can run this yet. Try again in a minute.'}{slurmTarget ? ' You can also run it on the Slurm cluster (Run on, below).' : ''}</p>
           </div>
         )}
 
         <section className="rounded-lg border border-border bg-surface/50 p-5">
-          <h3 className="text-lg font-bold text-text">New run settings</h3>
-          <p className="mt-1 text-sm text-textMuted">Choose the cluster to compare with all other cells. Species is required because human and mouse gene identifiers use different reference databases.</p>
-          <div className="mt-4 grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-4">
+          <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
             <label className="block">
-              <span className="mb-1.5 block text-xs font-medium text-textMuted">Group labels</span>
+              <span className="mb-1.5 block text-xs font-medium text-textMuted">Compare groups of</span>
               <select value={params.groupBy} onChange={event => setParam('groupBy', event.target.value)} className="w-full rounded border border-border bg-surface p-2.5 text-sm text-text">
-                <option value="seurat_clusters">Seurat clusters</option>
-                <option value="ident">Current identities</option>
+                <option value="seurat_clusters">Clusters</option>
+                <option value="ident">Current labels</option>
               </select>
             </label>
             <label className="block">
-              <span className="mb-1.5 block text-xs font-medium text-textMuted">Assay</span>
-              <select value={params.assay} onChange={event => setParam('assay', event.target.value)} className="w-full rounded border border-border bg-surface p-2.5 text-sm text-text">
-                {(objectAssays.length ? objectAssays : ['RNA', 'SCT']).map(name => <option key={name} value={name}>{name}</option>)}
-              </select>
-            </label>
-            <label className="block">
-              <span className="mb-1.5 block text-xs font-medium text-textMuted">Target cluster or group</span>
+              <span className="mb-1.5 block text-xs font-medium text-textMuted">{params.groupBy === 'seurat_clusters' ? 'Cluster to test' : 'Group to test'}</span>
               {params.groupBy === 'seurat_clusters' ? (
                 <select value={params.targetGroup} onChange={event => setParam('targetGroup', event.target.value)} className="w-full rounded border border-border bg-surface p-2.5 text-sm text-text" disabled={targetGroupsLoading || targetGroups.length === 0}>
                   <option value="">{targetGroupsLoading ? 'Loading clusters…' : targetGroups.length ? 'Choose cluster' : 'No clusters available'}</option>
@@ -459,11 +440,11 @@ export default function PathwayEnrichment({
                 <input value={params.targetGroup} onChange={event => setParam('targetGroup', event.target.value)} maxLength={80} placeholder="For example: 0 or CD8 T cells" className="w-full rounded border border-border bg-surface p-2.5 text-sm text-text" />
               )}
               {params.groupBy === 'seurat_clusters' && !targetGroupsLoading && targetGroups.length === 0 && (
-                <span className="mt-1.5 block text-xs text-amber-900 dark:text-amber-200">No clusters are available in the open saved checkpoint. Save a clustered analysis or choose Current identities.</span>
+                <span className="mt-1.5 block text-xs text-amber-900 dark:text-amber-200">This dataset has no clusters yet. Cluster the cells first, or compare current labels.</span>
               )}
             </label>
-            <label className="block">
-              <span className="mb-1.5 block text-xs font-medium text-textMuted">Species (required)</span>
+            <label className="block" title="Needed because human and mouse genes use different reference databases.">
+              <span className="mb-1.5 block text-xs font-medium text-textMuted">Species</span>
               <select value={params.species} onChange={event => setParam('species', event.target.value)} className="w-full rounded border border-border bg-surface p-2.5 text-sm text-text">
                 <option value="">Choose species</option>
                 <option value="human">Human</option>
@@ -473,8 +454,14 @@ export default function PathwayEnrichment({
           </div>
           <details className="mt-4 rounded-lg border border-border bg-background/30 p-4">
             <summary className="cursor-pointer text-sm font-bold text-text">Advanced options</summary>
-            <p className="mt-2 text-xs text-textMuted">Gene-set bounds, significance cutoff, display count, sampling limit, and reproducibility seed.</p>
+            <p className="mt-2 text-xs text-textMuted">Genes are ranked by how much higher they are in the chosen group, then tested against Gene Ontology biological processes (GSEA).</p>
             <div className="mt-4 grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-4">
+            <label className="block">
+              <span className="mb-1.5 block text-xs font-medium text-textMuted">Expression values (assay)</span>
+              <select value={params.assay} onChange={event => setParam('assay', event.target.value)} className="w-full rounded border border-border bg-surface p-2.5 text-sm text-text">
+                {(objectAssays.length ? objectAssays : ['RNA', 'SCT']).map(name => <option key={name} value={name}>{name}</option>)}
+              </select>
+            </label>
             <label className="block">
               <span className="mb-1.5 block text-xs font-medium text-textMuted">Smallest gene set</span>
               <input type="number" min="10" max="200" value={params.minGeneSetSize} onChange={event => setParam('minGeneSetSize', event.target.value)} className="w-full rounded border border-border bg-surface p-2.5 text-sm text-text" />
@@ -514,11 +501,11 @@ export default function PathwayEnrichment({
           )}
         </section>
 
+        {job && job.status !== 'completed' && (
         <section className="rounded-lg border border-border bg-surface/50 p-5">
           <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
             <div>
               <h3 className="flex items-center gap-2 text-lg font-bold text-text">Run status</h3>
-              <p className="mt-1 text-sm text-textMuted">Compute is allocated when available. When demand is high, a new analysis waits for compute.</p>
             </div>
             <div className="flex items-center gap-2">
               {job?.status && <StatusBadge tone={runStatusTone(job.status)}>{displayRunStatus(job.status)}</StatusBadge>}
@@ -534,9 +521,7 @@ export default function PathwayEnrichment({
               )}
             </div>
           </div>
-          {!job ? (
-            <EmptyNotice title="No pathway analysis run yet">Choose the settings above, select the correct species, then start pathway enrichment.</EmptyNotice>
-          ) : (
+          {(
             <div className="space-y-4">
               <div className="grid grid-cols-1 gap-3 text-sm md:grid-cols-2">
                 <div><div className="text-xs font-medium text-textMuted">Outcome</div><div className="mt-1 text-text">{displayRunStatus(job.status)}</div></div>
@@ -547,14 +532,14 @@ export default function PathwayEnrichment({
             </div>
           )}
         </section>
+        )}
 
         <section className="rounded-lg border border-border bg-surface/50 p-5">
           <div className="mb-4 flex flex-wrap items-start justify-between gap-3">
             <div>
-              <h3 className="flex items-center gap-2 text-lg font-bold text-text">Pathway summary</h3>
-              <p className="mt-1 text-sm text-textMuted">Review the leading pathways here. Export the full table from Runs &amp; Results.</p>
+              <h3 className="flex items-center gap-2 text-lg font-bold text-text">Results</h3>
+              {summary && <p className="mt-1 text-sm text-textMuted">The leading pathways. The full table is in Runs &amp; Results.</p>}
             </div>
-            {summaryArtifact && <StatusBadge tone="green">summary available</StatusBadge>}
           </div>
 
           {summary ? (
@@ -583,32 +568,25 @@ export default function PathwayEnrichment({
                 <PathwayTable pathways={summary.topPathways} />
               </div>
 
-              <div className="rounded-lg border border-primary/20 bg-primary/5 p-4 text-sm text-textMuted">
-                A saved summary is available. The result table is available only through its authorized export.
-                {summary.packageVersions?.r && summary.packageVersions?.seurat && (
-                  <div className="mt-2 text-xs">
-                    Saved with R {summary.packageVersions.r} and Seurat {summary.packageVersions.seurat}; the complete analysis-package versions are stored with this result.
-                  </div>
-                )}
-              </div>
+              <p className="text-xs text-textMuted">
+                Enrichment means a pathway&apos;s genes are unusually high or low in this group compared with the rest. It does not show that the pathway is active or causes the cell state.
+                {summary.packageVersions?.r && summary.packageVersions?.seurat && ` Made with R ${summary.packageVersions.r} and Seurat ${summary.packageVersions.seurat}.`}
+              </p>
             </div>
           ) : job?.status === 'completed' ? (
             <EmptyNotice title="Pathway analysis completed without a summary">Review the run notes. If the private result table completed, its authorized export is available in Runs &amp; Results.</EmptyNotice>
           ) : (
-            <EmptyNotice title="No pathway summary yet">A summary appears here after pathway enrichment completes successfully.</EmptyNotice>
+            <EmptyNotice title="No pathways yet">Choose a cluster and species above, then press Run pathway enrichment.</EmptyNotice>
           )}
 
           {resultsArtifact && (
-            <div className="mt-4 rounded-lg border border-amber-500/30 bg-amber-500/10 p-4 text-sm text-amber-900 dark:text-amber-200">
-              A private result table is available through the authorized, audited export in Runs &amp; Results.
-            </div>
+            <p className="mt-4 text-sm text-textMuted">
+              The full pathway table can be downloaded from{' '}
+              <button type="button" className="underline" onClick={() => setActiveTab?.('history')}>Runs &amp; Results</button>.
+            </p>
           )}
         </section>
 
-        <div className="rounded-lg border border-primary/20 bg-primary/5 p-4 text-sm text-textMuted">
-          <div className="mb-1 flex items-center gap-2 font-bold text-text"><ShieldCheck size={16} className="text-primary" /> How to interpret this result</div>
-          Enrichment means genes connected to a pathway are unusually high or low in this cluster-versus-rest ranking. It does not prove that the pathway is active or caused the cell state. A cluster-versus-rest comparison is descriptive; conclusions about conditions or patients need a sample-aware study design.
-        </div>
       </div>
     </div>
   );
