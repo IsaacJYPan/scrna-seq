@@ -141,6 +141,17 @@ considered. Before writing the report, call `get_ledger_audit` and close the
 gaps. Its checklist includes the resolution sweep, sub-clustering,
 homogeneity, gene review and hypothesis items described above.
 
+## Writing the report in layers
+
+People read the report at the depth they need. Each section shows only its
+first paragraph until the reader opens it, so:
+
+- Open every section with one or two sentences that state the conclusion
+  and how sure you are, as if it were the only thing read.
+- Put the evidence after a blank line: tables, numbers, figures, the
+  alternatives you ruled out and the caveats, with ledger citations.
+- Make the first section an overview whose lead sums up the whole study.
+
 ## A quick self-check before you report
 
 - Did I compare at least four resolutions and pick a level per population?

@@ -1,7 +1,7 @@
 import React from 'react';
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import AgentReports, { ReportBody as ReportBodyProbe } from './AgentReports';
+import AgentReports, { ReportBody as ReportBodyProbe, splitSectionLead } from './AgentReports';
 
 const section = (over) => ({
   id: 'sec_1', key: 'methods', version: 1, heading: 'Methods', body: 'We used **Seurat**. <script>alert(1)</script>',
@@ -37,6 +37,9 @@ describe('AgentReports', () => {
     expect(within(methods).getByText('Seurat').tagName).toBe('STRONG');
     expect(document.querySelector('script')).toBeNull();
     const results = screen.getByRole('article', { name: 'Section Results' });
+    // Figures are detail: the section shows its main point until opened.
+    expect(within(results).queryByRole('img', { name: 'UMAP' })).toBeNull();
+    fireEvent.click(within(results).getByRole('button', { name: /show detail and 2 figures/i }));
     expect(within(results).getByRole('img', { name: 'UMAP' })).toHaveAttribute('src', '/files/sbr_1/umap.png');
     expect(within(results).getByRole('img', { name: 'Dot plot of markers' })).toHaveAttribute('src', '/runs/run_1/figure.png');
     expect(within(results).getByText(/approved run run_1 \(standard-figures v1\)/)).toBeInTheDocument();
@@ -46,10 +49,33 @@ describe('AgentReports', () => {
     expect(screen.getByRole('button', { name: /finalize report/i })).toBeDisabled();
   });
 
+  it('shows each section lead first and keeps the evidence behind Show detail', async () => {
+    const layered = { ...report, sections: [section({ heading: 'Clusters', body: 'Seven populations; cluster 7 is WNT-active.\n\n| cluster | LEF1 |\n|---|---|\n| 7 | 3.1 |\n\nResolution 0.8 was chosen.', figures: [] })] };
+    window.electronAPI.getAgentReport = vi.fn(async () => ({ report: layered }));
+    render(<AgentReports projectId="proj_1" role="analyst" />);
+    fireEvent.click(await screen.findByRole('button', { name: 'PBMC paper' }));
+    const clusters = await screen.findByRole('article', { name: 'Section Clusters' });
+    expect(within(clusters).getByText(/Seven populations/)).toBeInTheDocument();
+    expect(within(clusters).queryByText(/Resolution 0.8/)).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Show all detail' }));
+    expect(within(clusters).getByText(/Resolution 0.8/)).toBeInTheDocument();
+    expect(within(clusters).getByRole('table')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Main points only' }));
+    expect(within(clusters).queryByText(/Resolution 0.8/)).toBeNull();
+  });
+
+  it('opens a section whole when it starts with a table', () => {
+    expect(splitSectionLead('| a |\n|---|\n\nmore')).toEqual({ lead: '| a |\n|---|\n\nmore', detail: '' });
+    expect(splitSectionLead('Point.\n\n  \nDetail.')).toEqual({ lead: 'Point.', detail: 'Detail.' });
+    expect(splitSectionLead('Only one paragraph.')).toEqual({ lead: 'Only one paragraph.', detail: '' });
+  });
+
   it('requests changes with a comment and approves', async () => {
     render(<AgentReports projectId="proj_1" role="analyst" />);
     fireEvent.click(await screen.findByRole('button', { name: 'PBMC paper' }));
     const results = await screen.findByRole('article', { name: 'Section Results' });
+    expect(within(results).queryByRole('button', { name: 'Request changes' })).toBeNull();
+    fireEvent.click(within(results).getByRole('button', { name: /show detail .*to review/i }));
     expect(within(results).getByRole('button', { name: 'Request changes' })).toBeDisabled();
     fireEvent.change(within(results).getByLabelText(/comment on results/i), { target: { value: 'Cite the method' } });
     fireEvent.click(within(results).getByRole('button', { name: 'Request changes' }));

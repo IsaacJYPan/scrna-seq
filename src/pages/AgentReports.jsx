@@ -23,6 +23,18 @@ export function ReportBody({ text }) {
   return <AgentMarkdown>{text}</AgentMarkdown>;
 }
 
+// Reports read in layers: each section opens with its takeaway (the first
+// paragraph) and keeps the evidence behind "Show detail". A section that
+// opens with a table, list, heading or code shows whole.
+export function splitSectionLead(body) {
+  const text = String(body || '').trim();
+  const match = /\n[ \t]*\n/.exec(text);
+  if (!match) return { lead: text, detail: '' };
+  const lead = text.slice(0, match.index).trim();
+  if (/^(#|\||```|[-*+] |\d+[.)] |>)/.test(lead)) return { lead: text, detail: '' };
+  return { lead, detail: text.slice(match.index).trim() };
+}
+
 // A figure is either an approved-release run's figure (agentRunId) or an
 // output file of a sandbox run.
 export function ReportFigure({ api, projectId, figure }) {
@@ -45,9 +57,13 @@ export function ReportFigure({ api, projectId, figure }) {
   );
 }
 
-function Section({ api, projectId, report, section, canWrite, busy, onReview }) {
+function Section({ api, projectId, report, section, canWrite, busy, onReview, expandAll }) {
   const [comment, setComment] = useState('');
   const [showHistory, setShowHistory] = useState(false);
+  const { lead, detail } = splitSectionLead(section.body);
+  const layered = Boolean(detail) || section.figures.length > 0;
+  const [open, setOpen] = useState(!layered);
+  useEffect(() => { if (expandAll !== null && layered) setOpen(expandAll); }, [expandAll, layered]);
   const status = STATUS[section.status] || STATUS.awaiting_review;
   const send = (decision) => onReview(section.id, decision, comment).then((ok) => { if (ok) setComment(''); });
   return (
@@ -57,9 +73,19 @@ function Section({ api, projectId, report, section, canWrite, busy, onReview }) 
         <span className={`rounded border px-2 py-0.5 text-[10px] font-bold uppercase ${status.tone}`}>{status.label}</span>
       </div>
       <div className="prose prose-sm max-w-none text-text">
-        <ReportBody text={linkLedgerCitations(section.body)} />
+        <ReportBody text={linkLedgerCitations(lead)} />
       </div>
-      {section.figures.length > 0 && (
+      {layered && (
+        <button type="button" aria-expanded={open} onClick={() => setOpen((v) => !v)} className="text-xs font-semibold text-primary underline">
+          {open ? 'Hide detail' : `Show detail${section.figures.length ? ` and ${section.figures.length} figure${section.figures.length === 1 ? '' : 's'}` : ''}${canWrite && report.status === 'draft' && section.status !== 'approved' ? ' to review' : ''}`}
+        </button>
+      )}
+      {open && detail && (
+        <div className="prose prose-sm max-w-none border-l-2 border-border pl-3 text-text">
+          <ReportBody text={linkLedgerCitations(detail)} />
+        </div>
+      )}
+      {open && section.figures.length > 0 && (
         <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
           {section.figures.map((figure) => (
             <ReportFigure key={`${figure.agentRunId || figure.sandboxRunId}:${figure.file}`} api={api} projectId={projectId} figure={figure} />
@@ -88,7 +114,7 @@ function Section({ api, projectId, report, section, canWrite, busy, onReview }) 
           ))}
         </div>
       )}
-      {canWrite && report.status === 'draft' && (
+      {open && canWrite && report.status === 'draft' && (
         <div className="space-y-2">
           <textarea aria-label={`Comment on ${section.heading}`} rows={2} maxLength={4000} value={comment} onChange={(e) => setComment(e.target.value)}
             placeholder="What should change? (required to request changes)" className="w-full rounded border border-border bg-background px-2 py-1 text-xs text-text" />
@@ -115,6 +141,9 @@ export default function AgentReports({ projectId, role, refreshToken = 0 }) {
   const [acknowledged, setAcknowledged] = useState(false);
   const [busy, setBusy] = useState(null);
   const [error, setError] = useState(null);
+  // null leaves each section as the reader set it; true/false opens or closes all.
+  const [expandAll, setExpandAll] = useState(null);
+  useEffect(() => { setExpandAll(null); }, [openId]);
   const canWrite = role === 'owner' || role === 'admin' || role === 'analyst';
 
   const load = useCallback(async () => {
@@ -214,8 +243,15 @@ export default function AgentReports({ projectId, role, refreshToken = 0 }) {
             </label>
           )}
           <LedgerAudit audit={ledgerAudit} fileUrl={(runId, file) => api.agentSandboxFileUrl?.(projectId, runId, file)} />
+          {report.sections.length > 0 && (
+            <div className="flex flex-wrap items-center gap-3 text-xs text-textMuted">
+              <span>Each section starts with its main point; open a section for the evidence.</span>
+              <button type="button" onClick={() => setExpandAll(true)} className="font-semibold text-primary underline">Show all detail</button>
+              <button type="button" onClick={() => setExpandAll(false)} className="font-semibold text-primary underline">Main points only</button>
+            </div>
+          )}
           {report.sections.length === 0 ? <p className="text-sm text-textMuted">The agent has not written any sections yet.</p> : report.sections.map((section) => (
-            <Section key={section.id} api={api} projectId={projectId} report={report} section={section} canWrite={canWrite} busy={busy}
+            <Section key={section.id} api={api} projectId={projectId} report={report} section={section} canWrite={canWrite} busy={busy} expandAll={expandAll}
               onReview={(sectionId, decision, comment) => act(`review:${sectionId}`, () => api.reviewAgentReportSection(projectId, report.id, sectionId, decision, comment))} />
           ))}
         </div>

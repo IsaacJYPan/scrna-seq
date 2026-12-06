@@ -811,7 +811,7 @@ export const TOOLS = [
   ),
   tool(
     'write_report_section',
-    'Write or revise one section (Markdown). Writing the same key again creates a new version that needs a fresh review. Figures cite a finished figure run ({ agentRunId }) or an output file of your sandbox runs ({ sandboxRunId, file }); reviewers see them inline.',
+    'Write or revise one section (Markdown). Readers see the first paragraph and open the rest on demand, so start with one or two sentences giving the main point, then a blank line, then the evidence (tables, numbers, caveats). Writing the same key again creates a new version that needs a fresh review. Figures cite a finished figure run ({ agentRunId }) or an output file of your sandbox runs ({ sandboxRunId, file }); reviewers see them inline.',
     {
       ...projectProp,
       reportId: { type: 'string' },
