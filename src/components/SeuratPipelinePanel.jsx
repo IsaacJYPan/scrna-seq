@@ -436,6 +436,25 @@ export function SeuratPipelinePanel({
     return () => window.clearTimeout(timer);
   }, [job?.id, job?.status, jobStatus.refreshing, refreshJob]);
 
+  // Coming back to the page shows a run that is still waiting or running
+  // for the selected input, instead of an empty run panel.
+  React.useEffect(() => {
+    if (job || !activeProjectId || !selectedDatasetId) return undefined;
+    const api = window.electronAPI || {};
+    if (typeof api.listProjectJobs !== 'function') return undefined;
+    let active = true;
+    Promise.resolve(api.listProjectJobs(activeProjectId, { datasetId: selectedDatasetId, jobType: workflow.jobType }))
+      .then((jobs) => {
+        if (!active || !Array.isArray(jobs)) return;
+        const live = jobs
+          .filter(item => ['queued', 'running'].includes(item?.status))
+          .sort((a, b) => String(b.createdAt || '').localeCompare(String(a.createdAt || '')))[0];
+        if (live) refreshJob(live.id);
+      })
+      .catch(() => { /* the panel still works without the earlier run */ });
+    return () => { active = false; };
+  }, [activeProjectId, selectedDatasetId, workflow.jobType]); // eslint-disable-line react-hooks/exhaustive-deps
+
   const uploadDataset = async (event) => {
     const files = Array.from(event.target.files || []);
     event.target.value = '';

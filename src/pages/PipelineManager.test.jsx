@@ -551,6 +551,27 @@ describe('PipelineManager', () => {
     expect(window.electronAPI.createProjectAnalysisObject).not.toHaveBeenCalled();
   });
 
+  it('shows a run still waiting for the selected input when the page opens again', async () => {
+    window.electronAPI.listDatasets = vi.fn(async () => [{
+      id: 'ds_waiting1', fileType: '10x_h5', originalFilename: 'pbmc_ctrl.h5',
+      uploadStatus: 'uploaded', validationStatus: 'valid',
+    }]);
+    window.electronAPI.listProjectJobs = vi.fn(async () => [
+      { id: 'job_old', status: 'completed', jobType: 'seurat.pipeline.v1', createdAt: '2026-12-01T00:00:00Z' },
+      { id: 'job_wait', status: 'queued', jobType: 'seurat.pipeline.v1', createdAt: '2026-12-06T00:00:00Z' },
+    ]);
+    window.electronAPI.getProjectJob = vi.fn(async () => ({
+      id: 'job_wait', status: 'queued', jobType: 'seurat.pipeline.v1', datasetId: 'ds_waiting1', createdAt: '2026-12-06T00:00:00Z',
+    }));
+    window.electronAPI.getProjectJobLogs = vi.fn(async () => ({ logs: [] }));
+    window.electronAPI.listProjectJobArtifacts = vi.fn(async () => []);
+
+    renderPipelineManager({ currentWs: { ...currentWs, objects: [], selectedObjectIds: [] }, datasetInfo: null });
+    expect(await screen.findByText('Run status')).toBeInTheDocument();
+    expect(window.electronAPI.listProjectJobs).toHaveBeenCalledWith('proj_1', expect.objectContaining({ datasetId: 'ds_waiting1' }));
+    expect(window.electronAPI.getProjectJob).toHaveBeenCalledWith('proj_1', 'job_wait');
+  });
+
   it('checks a file kept on a computer again and shows the new result', async () => {
     const refused = {
       id: 'ds_hd1', fileType: 'visium_zip', originalFilename: 'hd.zip', uploadStatus: 'uploaded',
