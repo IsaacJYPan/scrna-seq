@@ -74,6 +74,7 @@ export default function Workspace({
   const [newProjectName, setNewProjectName] = useState('');
   const createProjectInFlightRef = useRef(false);
   const [isSubmittingProject, setIsSubmittingProject] = useState(false);
+  const [createProjectError, setCreateProjectError] = useState('');
   const analysisCardsRef = useRef(new Map());
   const analysisHeadingRef = useRef(null);
   const deleteFocusRef = useRef(null);
@@ -276,13 +277,14 @@ export default function Workspace({
     if (createProjectInFlightRef.current || !newProjectName.trim() || newProjectName.trim().length > 100) return;
     createProjectInFlightRef.current = true;
     setIsSubmittingProject(true);
+    setCreateProjectError('');
     try {
       const project = await onCreateProject?.({ name: newProjectName.trim(), description: '' });
       if (project?.id) setActiveProjectId(project.id);
       setNewProjectName('');
       setIsCreatingProject(false);
     } catch (err) {
-      alert(publicErrorMessage(err, 'The project could not be created. Please try again.'));
+      setCreateProjectError(publicErrorMessage(err, 'The project could not be created. Please try again.'));
     } finally {
       createProjectInFlightRef.current = false;
       setIsSubmittingProject(false);
@@ -366,7 +368,7 @@ export default function Workspace({
             <div className="flex flex-wrap items-start justify-between gap-3 mb-4">
               <h2 className="page-title">Projects</h2>
               {isCreatingProject ? (
-                <div className="flex items-center gap-2">
+                <div className="flex flex-wrap items-center justify-end gap-2">
                   <input
                     type="text"
                     value={newProjectName}
@@ -382,7 +384,8 @@ export default function Workspace({
                     autoFocus
                   />
                   <button onClick={handleCreateProject} disabled={!newProjectName.trim() || isSubmittingProject} className="btn btn-primary text-xs px-3 py-1.5">{isSubmittingProject ? 'Saving…' : 'Save'}</button>
-                  <button onClick={() => setIsCreatingProject(false)} disabled={isSubmittingProject} aria-label="Cancel project creation" className="text-textMuted hover:text-text px-2"><X size={14} /></button>
+                  <button onClick={() => { setIsCreatingProject(false); setCreateProjectError(''); }} disabled={isSubmittingProject} aria-label="Cancel project creation" className="text-textMuted hover:text-text px-2"><X size={14} /></button>
+                  {createProjectError && <p role="alert" className="basis-full text-right text-xs text-danger">{createProjectError}</p>}
                 </div>
               ) : currentWs.projects?.length > 0 && (
                 // With no projects, the empty state below holds the one create button.

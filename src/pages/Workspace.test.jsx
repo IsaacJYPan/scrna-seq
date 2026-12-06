@@ -128,6 +128,17 @@ describe('Workspace backend-backed project/object UI', () => {
     expect(screen.getAllByRole('button', { name: /project/i }).map((b) => b.textContent)).toEqual(['Create project']);
   });
 
+  it('shows a failed project creation next to the form instead of in a browser alert', async () => {
+    const alertSpy = vi.spyOn(window, 'alert').mockImplementation(() => {});
+    renderWorkspace({ onCreateProject: vi.fn(async () => { throw new Error('boom'); }) });
+    fireEvent.click(screen.getByRole('button', { name: 'Create project' }));
+    fireEvent.change(screen.getByLabelText('Project name'), { target: { value: 'Walkthrough' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent('The project could not be created. Please try again.');
+    expect(alertSpy).not.toHaveBeenCalled();
+    alertSpy.mockRestore();
+  });
+
   it('names an uploaded file that has not been analysed and offers the workflow', async () => {
     window.electronAPI.listDatasets = vi.fn(async () => [{ id: 'ds_1', fileType: 'tenx_h5', originalFilename: 'pbmc_1k_v3.h5' }]);
     const { props } = renderWorkspace({ currentWs: { ...baseWorkspace, projects: [{ id: 'proj_1', name: 'PBMC', role: 'owner' }], selectedProjectId: 'proj_1' } });
