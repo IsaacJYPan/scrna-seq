@@ -562,6 +562,28 @@ function sanitizeEnrichmentResultInfo(body) {
   return result;
 }
 
+const CONDITION_SKIP_REASONS = ['few_cells', 'unit_spans_batches', 'confounded', 'few_expressed_genes'];
+
+// Why each cell type was skipped, and the samples or donors short of cells.
+function sanitizeConditionSkipDetails(value) {
+  if (!Array.isArray(value)) return [];
+  const out = [];
+  for (const item of value.slice(0, 128)) {
+    if (!item || typeof item !== 'object') continue;
+    const cellType = sanitizeRuntimeField(item.cell_type, 100);
+    if (!cellType || !CONDITION_SKIP_REASONS.includes(item.reason)) continue;
+    const shortUnits = (Array.isArray(item.short_units) ? item.short_units.slice(0, 64) : [])
+      .map((unit) => ({
+        unit: sanitizeRuntimeField(unit && unit.unit, 100),
+        condition: sanitizeRuntimeField(unit && unit.condition, 20),
+        cells: sanitizeCount(unit && unit.cells, 10000000),
+      }))
+      .filter((unit) => unit.unit && unit.cells !== null);
+    out.push({ cellType, reason: item.reason, shortUnits });
+  }
+  return out;
+}
+
 function sanitizeConditionComparisonSummary(body) {
   const source =
     body && typeof body === 'object' && body.summary && typeof body.summary === 'object'
@@ -582,6 +604,8 @@ function sanitizeConditionComparisonSummary(body) {
     testedGeneCount: sanitizeCount(source.tested_gene_count, 100000),
     significantResultCount: sanitizeCount(source.significant_result_count, 500000),
     skippedCellTypes: sanitizeNameList(source.skipped_cell_types, 128, 100),
+    skippedDetails: sanitizeConditionSkipDetails(source.skipped_details),
+    minCellsPerUnit: sanitizeCount(source.min_cells_per_unit, 100000),
     warnings: sanitizeNameList(source.warnings, 32, 160),
     packageVersions: {
       r: sanitizeRuntimeField(source.package_versions && source.package_versions.r, 40),

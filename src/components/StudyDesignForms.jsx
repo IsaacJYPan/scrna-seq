@@ -514,6 +514,80 @@ function formatStat(value) {
   return Number.isInteger(value) ? String(value) : value.toFixed(3);
 }
 
+const SKIP_REASON_TEXT = {
+  unit_spans_batches: 'a donor has samples in more than one batch, so batch cannot be adjusted for',
+  confounded: 'condition cannot be told apart from donor or batch in the samples left',
+  few_expressed_genes: 'too few genes are expressed well enough to test',
+};
+
+const byNumber = (a, b) => String(a).localeCompare(String(b), undefined, { numeric: true });
+
+// Why groups were not tested, in terms a person can act on: the cutoff, the
+// samples (or donors) that fell short and how often, and what to change.
+export function SkippedCellTypes({ skipped, details = [], minCells, noneTested = false, byDonor = false }) {
+  const unitWord = byDonor ? 'donor' : 'sample';
+  const cutoff = Number.isFinite(minCells) ? minCells : 20;
+  const fewCells = details.filter((item) => item.reason === 'few_cells');
+  const other = details.filter((item) => item.reason !== 'few_cells');
+  const shortCount = new Map();
+  for (const item of fewCells) {
+    for (const unit of item.shortUnits || []) shortCount.set(unit.unit, (shortCount.get(unit.unit) || 0) + 1);
+  }
+  const shortUnits = [...shortCount.entries()].sort((a, b) => b[1] - a[1] || byNumber(a[0], b[0]));
+  if (!details.length) {
+    return (
+      <p className="mt-1 text-xs text-amber-700 dark:text-amber-300">
+        Not tested, too few cells in some samples: {skipped.join(', ')}
+      </p>
+    );
+  }
+  return (
+    <div className="mt-2 rounded border border-amber-500/30 bg-amber-500/10 p-2 text-xs text-amber-800 dark:text-amber-200" data-testid="skipped-cell-types">
+      {noneTested ? (
+        <p className="font-semibold">
+          No group could be tested, so this result says nothing about whether genes change between conditions.
+        </p>
+      ) : (
+        <p className="font-semibold">{skipped.length} {skipped.length === 1 ? 'group was' : 'groups were'} not tested.</p>
+      )}
+      {fewCells.length > 0 && (
+        <>
+          <p className="mt-1">
+            A group is tested only when each condition has at least 2 {unitWord}s with {cutoff} or more cells in it.
+            {' '}{fewCells.length === skipped.length ? 'Every group left out' : `${fewCells.length} of them`} fell short of that.
+          </p>
+          {shortUnits.length > 0 && (
+            <p className="mt-1">
+              {unitWord === 'donor' ? 'Donors' : 'Samples'} under {cutoff} cells:{' '}
+              {shortUnits.map(([unit, count]) => `${unit} (in ${count} of ${fewCells.length})`).join(', ')}.
+            </p>
+          )}
+          <p className="mt-1">
+            To test more groups, group cells more broadly (a lower clustering resolution, or cell-type labels instead of
+            clusters), or review quality-control thresholds if they removed many cells.
+          </p>
+          <details className="mt-1">
+            <summary className="cursor-pointer">Cells per {unitWord} in each group left out</summary>
+            <ul className="mt-1 space-y-0.5">
+              {[...fewCells].sort((a, b) => byNumber(a.cellType, b.cellType)).map((item) => (
+                <li key={item.cellType}>
+                  <span className="font-semibold">{item.cellType}:</span>{' '}
+                  {(item.shortUnits || []).map((unit) => `${unit.unit} ${unit.cells}`).join(', ') || 'no counts recorded'}
+                </li>
+              ))}
+            </ul>
+          </details>
+        </>
+      )}
+      {other.map((item) => (
+        <p key={item.cellType} className="mt-1">
+          {item.cellType}: not tested because {SKIP_REASON_TEXT[item.reason] || 'it could not be modelled'}.
+        </p>
+      ))}
+    </div>
+  );
+}
+
 export function ContrastResult({ result }) {
   if (result?.failure) {
     return (
@@ -538,9 +612,13 @@ export function ContrastResult({ result }) {
         {summary.testedCellTypeCount === 1 ? ' type' : ' types'}, using {summary.sampleCount ?? 'NA'} samples.
       </p>
       {skipped.length > 0 && (
-        <p className="mt-1 text-xs text-amber-700 dark:text-amber-300">
-          Not tested, too few cells in some samples: {skipped.join(', ')}
-        </p>
+        <SkippedCellTypes
+          skipped={skipped}
+          details={Array.isArray(summary.skippedDetails) ? summary.skippedDetails : []}
+          minCells={summary.minCellsPerUnit}
+          noneTested={!summary.testedCellTypeCount}
+          byDonor={summary.unitOfReplication === 'donor'}
+        />
       )}
       {rows.length > 0 && (
         <div className="mt-2 overflow-x-auto">

@@ -137,6 +137,33 @@ run_condition_pseudobulk_de <- function(input_obj, design) {
   if (nrow(counts) > 100000L || ncol(counts) > 1000000L) stop("Pseudobulk input exceeds supported dimensions.")
   result_parts <- list()
   skipped <- character()
+  # Why each cell type was skipped, with the units short of cells, so the
+  # result can say what to change. Units are named by their donor code, or by
+  # the sample's value in the sample column, never by internal ids.
+  min_unit_cells <- 20L
+  skip_details <- list()
+  unit_label <- list()
+  unit_condition_of <- list()
+  for (sample in design$samples) {
+    key <- paste(sample$condition, sample$unit_id, sep = "::")
+    unit_label[[key]] <- if (!is.null(sample$donor_code) && identical(design$unit_of_replication, "donor")) {
+      sample$donor_code
+    } else sample$cell_metadata_value
+    unit_condition_of[[key]] <- sample$condition
+  }
+  all_units <- names(unit_label)
+  note_skip <- function(label, reason, unit_counts = NULL) {
+    short <- list()
+    if (!is.null(unit_counts)) {
+      for (key in all_units) {
+        n <- if (key %in% names(unit_counts)) as.integer(unit_counts[[key]]) else 0L
+        if (n < min_unit_cells) {
+          short[[length(short) + 1L]] <- list(unit = unit_label[[key]], condition = unit_condition_of[[key]], cells = n)
+        }
+      }
+    }
+    skip_details[[length(skip_details) + 1L]] <<- list(cell_type = label, reason = reason, short_units = head(short, 64L))
+  }
   tested_genes <- character()
 
   for (label in cell_types) {
@@ -147,7 +174,7 @@ run_condition_pseudobulk_de <- function(input_obj, design) {
       paste(sample$condition, sample$unit_id, sep = "::")
     }, character(1))
     unit_counts <- table(unit_keys)
-    kept_units <- names(unit_counts)[unit_counts >= 20L]
+    kept_units <- names(unit_counts)[unit_counts >= min_unit_cells]
     keep_cell <- unit_keys %in% kept_units
     cells <- cells[keep_cell]
     unit_keys <- unit_keys[keep_cell]
@@ -155,6 +182,7 @@ run_condition_pseudobulk_de <- function(input_obj, design) {
     # Every condition needs two units with enough cells in this cell type.
     if (any(vapply(design$levels, function(level) sum(unit_condition == level), integer(1)) < 2L)) {
       skipped <- c(skipped, label)
+      note_skip(label, "few_cells", unit_counts)
       next
     }
     membership <- Matrix::sparse.model.matrix(~ 0 + factor(unit_keys, levels = kept_units))
@@ -173,6 +201,7 @@ run_condition_pseudobulk_de <- function(input_obj, design) {
     } else NULL
     if (!is.null(unit_batch) && anyNA(unit_batch)) {
       skipped <- c(skipped, label)
+      note_skip(label, "unit_spans_batches")
       next
     }
     donor <- factor(sub("^[^:]+::", "", kept_units))
@@ -188,12 +217,14 @@ run_condition_pseudobulk_de <- function(input_obj, design) {
     }
     if (qr(model)$rank < ncol(model)) {
       skipped <- c(skipped, label)
+      note_skip(label, "confounded")
       next
     }
     y <- edgeR::DGEList(counts = pseudobulk)
     keep_gene <- edgeR::filterByExpr(y, design = model, min.count = 10)
     if (sum(keep_gene) < 2L) {
       skipped <- c(skipped, label)
+      note_skip(label, "few_expressed_genes")
       next
     }
     y <- edgeR::calcNormFactors(y[keep_gene, , keep.lib.sizes = FALSE])
@@ -247,6 +278,8 @@ run_condition_pseudobulk_de <- function(input_obj, design) {
       tested_gene_count = as.integer(length(tested_genes)),
       significant_result_count = as.integer(nrow(significant)),
       skipped_cell_types = as.list(head(skipped, 128L)),
+      skipped_details = head(skip_details, 128L),
+      min_cells_per_unit = min_unit_cells,
       top_results = top_results,
       package_versions = list(
         r = as.character(getRversion()),

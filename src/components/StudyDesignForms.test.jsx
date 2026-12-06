@@ -1,7 +1,7 @@
 import React from 'react';
 import { fireEvent, render, screen } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
-import { ComparisonForm, SavedContrasts, comparisonName, isEarlierVersion } from './StudyDesignForms';
+import { ComparisonForm, ContrastResult, SavedContrasts, comparisonName, isEarlierVersion } from './StudyDesignForms';
 
 const selectIds = { numeratorCondition: 'n', denominatorCondition: 'd', replicationUnit: 'u' };
 const base = { name: 'stim vs control', numeratorConditionId: '', denominatorConditionId: '', cellTypeColumn: 'cell_type', paired: false };
@@ -100,5 +100,30 @@ describe('saved comparisons and the version they run on', () => {
     expect(screen.getByRole('button', { name: 'Run comparison' }).disabled).toBe(false);
     rerender(<SavedContrasts {...props} currentColumns={null} />);
     expect(screen.getByRole('button', { name: 'Run comparison' }).disabled).toBe(false);
+  });
+});
+
+describe('comparison result with groups left out', () => {
+  const summary = {
+    significantResultCount: 0, testedCellTypeCount: 0, sampleCount: 6, unitOfReplication: 'sample',
+    skippedCellTypes: ['0', '1'], minCellsPerUnit: 20,
+    skippedDetails: [
+      { cellType: '0', reason: 'few_cells', shortUnits: [{ unit: 'HC2', cells: 12 }, { unit: 'CD1', cells: 3 }] },
+      { cellType: '1', reason: 'few_cells', shortUnits: [{ unit: 'CD1', cells: 0 }] },
+    ],
+  };
+
+  it('says nothing was tested, the cutoff, and which samples fell short', () => {
+    render(<ContrastResult result={{ summary }} />);
+    const box = screen.getByTestId('skipped-cell-types').textContent;
+    expect(box).toMatch(/No group could be tested, so this result says nothing/);
+    expect(box).toMatch(/at least 2 samples with 20 or more cells/);
+    expect(box).toMatch(/CD1 \(in 2 of 2\), HC2 \(in 1 of 2\)/);
+    expect(box).toMatch(/1: CD1 0/);
+  });
+
+  it('falls back to the plain list for an older result', () => {
+    render(<ContrastResult result={{ summary: { ...summary, skippedDetails: undefined, testedCellTypeCount: 3 } }} />);
+    expect(screen.getByText(/Not tested, too few cells in some samples: 0, 1/)).toBeTruthy();
   });
 });

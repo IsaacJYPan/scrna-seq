@@ -103,6 +103,8 @@ for (const key of [
   'testedGeneCount',
   'significantResultCount',
   'skippedCellTypes',
+  'skippedDetails',
+  'minCellsPerUnit',
   'topResults'
 ])
   SUMMARY_KEYS.add(key);

@@ -182,6 +182,25 @@ expect_error_matching(
   "Invalid condition sample map"
 )
 
+# A cell type that some samples barely have is skipped, and the summary says
+# why: the cutoff and each sample short of it, named by its sample value.
+sparse_meta <- cell_meta
+# S1 and S2 lose all their B cells and S3 keeps 10, so only one control
+# sample has 20 or more.
+b_cells <- function(id) which(sparse_meta$sample == id & sparse_meta$cell_type == "B")
+keep <- setdiff(seq_len(nrow(sparse_meta)), c(b_cells("S1"), b_cells("S2"), b_cells("S3")[-(1:10)]))
+sparse_obj <- CreateSeuratObject(counts = as(raw[, keep], "dgCMatrix"), meta.data = cell_meta[keep, , drop = FALSE])
+sparse_result <- run_condition_pseudobulk_de(sparse_obj, design)
+details <- sparse_result$summary$skipped_details
+check("the sparse cell type is skipped", identical(unlist(sparse_result$summary$skipped_cell_types), "B"))
+check("the skip reason is too few cells", length(details) == 1L && identical(details[[1]]$reason, "few_cells"))
+short <- details[[1]]$short_units
+short_names <- vapply(short, `[[`, character(1), "unit")
+check("samples short of cells are named by their sample value", setequal(short_names, c("S1", "S2", "S3")))
+check("short samples carry their cell counts", identical(setNames(vapply(short, `[[`, integer(1), "cells"), short_names)[c("S1", "S2", "S3")], c(S1 = 0L, S2 = 0L, S3 = 10L)))
+check("the cutoff is reported", identical(sparse_result$summary$min_cells_per_unit, 20L))
+check("a tested cell type has no skip entry", length(reference$summary$skipped_details) == 0L)
+
 if (failures > 0L) {
   cat(failures, "check(s) failed\n")
   quit(status = 1L)
