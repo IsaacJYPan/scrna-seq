@@ -13,6 +13,11 @@ describe('queuedComputeMessage', () => {
     expect(queuedComputeMessage({ where: 'server', status: 'ready' }, 5000)).toBeNull();
     expect(queuedComputeMessage({ where: 'server', status: 'ready' }, 45000)).toMatch(/free worker/);
   });
+  it('does not blame another run when no worker has ever connected', () => {
+    const message = queuedComputeMessage({ where: 'server', status: 'unknown', updatedAt: null }, 45000);
+    expect(message).toMatch(/None has connected/);
+    expect(message).not.toMatch(/another run/);
+  });
 });
 
 describe('canOfferServerRun', () => {

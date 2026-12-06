@@ -15,6 +15,11 @@ export function queuedComputeMessage(computeStatus, waitedMs) {
     return 'Waiting for R on the server, which is not available right now. The run starts when it is.';
   }
   if (waitedMs > 30000) {
+    // No worker has ever checked in, so nothing is busy: say so rather than
+    // suggesting another run holds the worker.
+    if (computeStatus?.where !== 'runner' && computeStatus?.status === 'unknown' && !computeStatus.updatedAt) {
+      return 'Waiting for an analysis worker. None has connected to this server yet; the run starts once one does.';
+    }
     return computeStatus?.where === 'runner'
       ? `Waiting for ${computeStatus.runnerName ? `"${computeStatus.runnerName}"` : 'your computer'} to pick this up; it may be finishing another run.`
       : 'Waiting for a free worker; another run may be using it.';
