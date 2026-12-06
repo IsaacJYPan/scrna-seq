@@ -13,7 +13,7 @@ import RefreshButton from './RefreshButton';
 import { displayRunStatus, formatDate, parseErrorMessage, researcherRunNote } from './analysisRunDisplay';
 import { useSlurmTarget } from '../hooks/useSlurmTarget';
 import {
-  datasetReadyForWorkflow, datasetResearchStatus, summaryDisplayEntries, CLASSIC_VISIUM_REQUIRED_FILES,
+  datasetReadyForWorkflow, datasetResearchStatus, summaryDisplayEntries, qcLossWarning, CLASSIC_VISIUM_REQUIRED_FILES,
   MAX_MULTI_SAMPLE_INPUTS, isValidMultiSampleLabel, datasetValidationMessages, defaultSampleName,
   MAX_SPATIAL_SECTIONS, defaultSectionName, spatialSectionsValid,
   safeMessage, isSupportedTenxH5File, isSupportedClassicVisiumZipFile, DEFAULT_SEURAT_PIPELINE_PARAMS, pipelineDefaults, pipelineDefaultsSummary,
@@ -1234,6 +1234,11 @@ export function SeuratPipelinePanel({
                 </div>
               ) : (
                 <p className="text-sm text-textMuted">A summary will appear here when the analysis run finishes.</p>
+              )}
+              {qcLossWarning(safeSummary, spatialMode) && (
+                <p role="status" className="mt-3 rounded border border-amber-500/30 bg-amber-500/10 p-2 text-xs text-amber-800 dark:text-amber-200">
+                  {qcLossWarning(safeSummary, spatialMode)}
+                </p>
               )}
               {/* While the run is still working there is nothing to continue with yet. */}
               {(resultObjectId || runEnded || loadJob?.id) ? (<>

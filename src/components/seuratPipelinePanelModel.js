@@ -49,6 +49,21 @@ export function summaryDisplayEntries(summary) {
   });
 }
 
+// QC that removes most cells is often fine for one dataset and a sign of
+// thresholds that do not fit another; either way it needs a look before the
+// result is interpreted.
+export const QC_LOSS_WARNING_FRACTION = 0.5;
+export function qcLossWarning(summary, spatial = false) {
+  const before = summary?.preFilterCells;
+  const after = summary?.postFilterCells;
+  if (!Number.isFinite(before) || !Number.isFinite(after) || before <= 0 || after > before) return null;
+  const removed = (before - after) / before;
+  if (removed < QC_LOSS_WARNING_FRACTION) return null;
+  const unit = spatial ? 'spots' : 'cells';
+  return `Quality control removed ${Math.round(removed * 100)}% of ${unit} (kept ${after.toLocaleString()} of ${before.toLocaleString()}). ` +
+    'The QC thresholds may not suit this dataset. Check them with Preview QC first, and change them if needed, before reading much into the result.';
+}
+
 export const CLASSIC_VISIUM_REQUIRED_FILES = [
   'filtered_feature_bc_matrix.h5',
   'spatial/tissue_positions.csv or spatial/tissue_positions_list.csv',
