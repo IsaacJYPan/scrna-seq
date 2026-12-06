@@ -224,6 +224,26 @@ describe('PathwayEnrichment durable worker UI', () => {
     expect(await screen.findByText('immune response')).toBeInTheDocument();
   });
 
+  it('shows progress and blocks a second run while one is running', async () => {
+    const running = {
+      id: 'job_enrich123', status: 'running', jobType: 'enrichment.gsea.v1',
+      analysisObjectId: 'ao_abc123', createdAt: new Date(Date.now() - 90_000).toISOString(),
+      startedAt: new Date(Date.now() - 65_000).toISOString(),
+    };
+    window.electronAPI.listProjectJobs.mockResolvedValueOnce([running]);
+    window.electronAPI.getProjectJob.mockResolvedValue(running);
+    window.electronAPI.getProjectJobLogs.mockResolvedValue({ logs: [] });
+    window.electronAPI.listProjectJobArtifacts.mockResolvedValue([]);
+
+    renderPage();
+
+    expect(await screen.findByText(/Running for 1m/)).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /Running…/ })).toBeDisabled();
+    expect(screen.getByText(/A run is in progress/)).toBeInTheDocument();
+    expect(screen.getByText('Run in progress')).toBeInTheDocument();
+    expect(screen.queryByText('No pathways yet')).not.toBeInTheDocument();
+  });
+
   it('lets project viewers inspect saved results but not start a new job', async () => {
     renderPage({
       currentWs: {

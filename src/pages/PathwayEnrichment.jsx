@@ -15,6 +15,7 @@ import PageHeader from '../components/PageHeader';
 import useProjectAnalysisJob from '../hooks/useProjectAnalysisJob';
 import { useSlurmTarget } from '../hooks/useSlurmTarget';
 import RunTargetSelect from '../components/RunTargetSelect';
+import { enrichmentRunProgress } from './enrichmentRunProgress';
 import { EmptyNotice, JobLogs, Metric, StatusBadge, displayRunStatus, formatDate, runStatusTone } from '../components/analysisRunDisplay';
 import { missingAnalysisHelp } from '../runtime/analysisAvailability';
 
@@ -177,6 +178,14 @@ export default function PathwayEnrichment({
     job, logs, artifacts, loading, refreshing, canceling, error, setError, lastRefreshedAt,
     terminal, refreshJobState, submitJob, cancelJob: cancelActiveJob,
   } = useProjectAnalysisJob({ jobType: ENRICHMENT_JOB_TYPE, activeProjectId, selectedObjectId });
+  const runActive = Boolean(job?.id && !terminal);
+  const [clock, setClock] = useState(() => Date.now());
+  useEffect(() => {
+    if (!runActive) return undefined;
+    const id = window.setInterval(() => setClock(Date.now()), 1000);
+    return () => window.clearInterval(id);
+  }, [runActive]);
+  const runProgress = enrichmentRunProgress(job, clock);
   const activeProject = (currentWs?.projects || []).find(project => project.id === activeProjectId) || null;
   const isDbBackedObject = typeof selectedObjectId === 'string' && /^ao_[0-9a-f]+$/i.test(selectedObjectId);
   const liveObjectAttached = hasAttachedLiveRObject(datasetInfo);
@@ -215,6 +224,7 @@ export default function PathwayEnrichment({
       && safeParams.species
       && geneSetSizesAreValid
       && !loading
+      && !runActive
   );
   // Say which choices are still missing next to the disabled Start button.
   const missingChoices = [
@@ -354,8 +364,8 @@ export default function PathwayEnrichment({
           Find biological processes whose genes are unusually high or low in one cluster compared with all other cells.
         </>} actions={<div className="flex flex-col items-end gap-1.5"><div className="flex flex-wrap justify-end gap-2">
             <button onClick={launchJob} disabled={!canLaunch} aria-describedby={!loading && missingChoices.length ? 'enrichment-start-requirements' : undefined} className="btn btn-primary inline-flex items-center gap-2 text-sm disabled:opacity-50">
-              {loading ? <Loader2 size={16} className="animate-spin" /> : <Play size={16} />}
-              Run pathway enrichment
+              {loading || runActive ? <Loader2 size={16} className="animate-spin" /> : <Play size={16} />}
+              {runActive ? 'Running…' : 'Run pathway enrichment'}
             </button>
             {job?.id && !terminal && (
               <button onClick={() => refreshJobState(job.id)} disabled={refreshing} className="btn btn-secondary inline-flex items-center gap-2 text-sm">
@@ -364,7 +374,8 @@ export default function PathwayEnrichment({
               </button>
             )}
             </div>
-            {!loading && enrichmentAvailable && missingChoices.length > 0 && <p id="enrichment-start-requirements" className="max-w-[18rem] text-right text-xs text-textMuted">Choose {missingChoices.join(' and ')} to start.</p>}
+            {runActive && <p className="max-w-[18rem] text-right text-xs text-textMuted">A run is in progress. Wait for it to finish or cancel it to start another.</p>}
+            {!loading && !runActive && enrichmentAvailable && missingChoices.length > 0 && <p id="enrichment-start-requirements" className="max-w-[18rem] text-right text-xs text-textMuted">Choose {missingChoices.join(' and ')} to start.</p>}
         </div>} />
 
         {isDbBackedObject && ownsPrivateLiveObject && unsavedLiveChanges && (
@@ -526,6 +537,16 @@ export default function PathwayEnrichment({
           </div>
           {(
             <div className="space-y-4">
+              {runProgress && (
+                <div role="status" className="rounded-lg border border-border bg-surface p-3 text-sm">
+                  <div className="flex flex-wrap items-center gap-2 font-medium text-text">
+                    <Loader2 size={14} className="animate-spin" />
+                    {runProgress.stage}
+                    {runProgress.elapsed && <span className="font-normal text-textMuted">· {runProgress.elapsed}</span>}
+                  </div>
+                  <p className="mt-1 text-textMuted">{runProgress.detail} This page updates by itself, so you can leave it and come back.</p>
+                </div>
+              )}
               <div className="grid grid-cols-1 gap-3 text-sm md:grid-cols-2">
                 <div><div className="text-xs font-medium text-textMuted">Outcome</div><div className="mt-1 text-text">{displayRunStatus(job.status)}</div></div>
                 <div><div className="text-xs font-medium text-textMuted">Last refreshed</div><div className="mt-1 text-text">{formatDate(lastRefreshedAt)}</div></div>
@@ -578,6 +599,8 @@ export default function PathwayEnrichment({
             </div>
           ) : job?.status === 'completed' ? (
             <EmptyNotice title="Pathway analysis completed without a summary">Review the run notes. If the private result table completed, its authorized export is available in Runs &amp; Results.</EmptyNotice>
+          ) : runActive ? (
+            <EmptyNotice title="Run in progress">The leading pathways appear here when the run finishes.</EmptyNotice>
           ) : (
             <EmptyNotice title="No pathways yet">Choose a cluster and species above, then press Run pathway enrichment.</EmptyNotice>
           )}
