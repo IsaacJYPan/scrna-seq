@@ -2,7 +2,7 @@
 
 const { name: APP_NAME } = require('../shared/brand.json');
 
-const { app, BrowserWindow, Menu, Notification, Tray, dialog, ipcMain, nativeImage, shell, session } = require('electron');
+const { app, BrowserWindow, Menu, Notification, Tray, dialog, ipcMain, nativeImage, screen, shell, session } = require('electron');
 const fs = require('node:fs/promises');
 const path = require('node:path');
 const { pathToFileURL } = require('node:url');
@@ -92,9 +92,14 @@ function currentTarget() {
 
 function createWindow({ profile = null, parent = null, runtime = null } = {}) {
   const isSetup = !profile;
+  // Fit the screen the window opens on: a 1440x960 window is taller than a
+  // laptop at 125% scaling, which hides the end of the sidebar.
+  const area = screen.getPrimaryDisplay().workAreaSize;
+  const fit = (wanted, available, minimum) => Math.max(Math.min(wanted, available), Math.min(minimum, available));
   const window = new BrowserWindow({
-    width: isSetup ? 760 : 1440, height: isSetup ? 900 : 960,
-    minWidth: isSetup ? 600 : 1024, minHeight: 720,
+    width: fit(isSetup ? 760 : 1440, area.width, isSetup ? 600 : 1024),
+    height: fit(isSetup ? 900 : 960, area.height, 600),
+    minWidth: Math.min(isSetup ? 600 : 1024, area.width), minHeight: Math.min(600, area.height),
     show: false, ...(parent ? { parent, modal: true } : {}),
     backgroundColor: '#f3f4f6', title: APP_NAME,
     webPreferences: { contextIsolation: true, nodeIntegration: false, sandbox: true,
