@@ -457,6 +457,9 @@ describe('Sidebar component', () => {
     expect(screen.getByRole('button', { name: 'Heatmap' })).toHaveAttribute('aria-current', 'page');
     fireEvent.click(explore);
     expect(explore).toHaveAttribute('aria-expanded', 'true');
+    // Leaving the group does not fold it under the pointer.
+    view.rerender(<Sidebar {...baseProps} activeTab="workspace" selectedObjects={[{ id: 'ao_1' }]} />);
+    expect(explore).toHaveAttribute('aria-expanded', 'true');
   });
 
   it('keeps phone account, theme and logout reachable in the navigation drawer', () => {

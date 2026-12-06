@@ -207,6 +207,22 @@ export default function Sidebar({
     });
   };
 
+  // A group opened because it holds the current page stays open after the
+  // person moves on, so the list does not fold under the pointer.
+  const activeGroupId = WORKFLOW_IDS.includes(activeTab) ? 'project'
+    : DATASET_IDS.includes(activeTab) ? 'data'
+      : SETTINGS_IDS.includes(activeTab) ? 'settings'
+        : pipelineSections.find(section => groupActive(section.items))?.id;
+  useEffect(() => {
+    if (!activeGroupId) return;
+    setClosedGroups(previous => {
+      if (!previous.has(activeGroupId)) return previous;
+      const next = new Set(previous);
+      next.delete(activeGroupId);
+      return next;
+    });
+  }, [activeGroupId]);
+
   useEffect(() => {
     if (isCollapsed) return;
     const scroll = navigationScrollRef.current;
@@ -333,14 +349,6 @@ export default function Sidebar({
             <NavButton {...navProps} item={{ id: 'branches', label: 'Analysis Branches', icon: GitBranch, status: hasProject ? 'Private drafts & review' : 'Select project' }} disabled={!hasProject} />
             <NavButton {...navProps} item={{ id: 'expert-r', label: 'R console', icon: SquareTerminal, status: deploymentPolicy.expertREnabled ? 'Available' : deploymentPolicy.demoMode ? 'Unavailable in public demo' : 'R setup & availability' }} disabled={!hasProject || deploymentPolicy.demoMode === true || deploymentPolicy.expertRStatus?.state === 'demo-disabled'} />
           </NavSection>
-          {/* Dataset tools only appear once there is a dataset to use them on,
-              instead of sitting greyed out. */}
-          {hasData && <NavSection id="data" label="Selected dataset" active={DATASET_IDS.includes(activeTab)} open={!closedGroups.has('data') || DATASET_IDS.includes(activeTab)} onToggle={() => toggleGroup('data', DATASET_IDS.includes(activeTab))}>
-            <NavButton {...navProps} item={{ id: 'lineage', label: 'Lineage', icon: Network, status: 'Analysis lineage' }} />
-            <NavButton {...navProps} item={{ id: 'publication', label: 'Figure Gallery', icon: Images, status: 'Saved figures' }} />
-            <NavButton {...navProps} item={{ id: 'validation', label: 'Validation', icon: ListChecks }} />
-          </NavSection>}
-
           {pipelineSections.map(section => (
             <NavSection key={section.id} id={section.id} label={researcherLabel(section.label)} active={groupActive(section.items)} open={!closedGroups.has(section.id) || groupActive(section.items)} onToggle={() => toggleGroup(section.id, groupActive(section.items))}>
               {section.items.map(item => {
@@ -366,6 +374,14 @@ export default function Sidebar({
               })}
             </NavSection>
           ))}
+
+          {/* Dataset tools only appear once there is a dataset to use them on,
+              instead of sitting greyed out. */}
+          {hasData && <NavSection id="data" label="Selected dataset" active={DATASET_IDS.includes(activeTab)} open={!closedGroups.has('data') || DATASET_IDS.includes(activeTab)} onToggle={() => toggleGroup('data', DATASET_IDS.includes(activeTab))}>
+            <NavButton {...navProps} item={{ id: 'lineage', label: 'Lineage', icon: Network, status: 'Analysis lineage' }} />
+            <NavButton {...navProps} item={{ id: 'publication', label: 'Figure Gallery', icon: Images, status: 'Saved figures' }} />
+            <NavButton {...navProps} item={{ id: 'validation', label: 'Validation', icon: ListChecks }} />
+          </NavSection>}
 
           <NavSection id="settings" label="Project settings" active={SETTINGS_IDS.includes(activeTab)} open={!closedGroups.has('settings') || SETTINGS_IDS.includes(activeTab)} onToggle={() => toggleGroup('settings', SETTINGS_IDS.includes(activeTab))}>
             <NavButton {...navProps} item={{ id: 'team', label: 'Collaborators', icon: Users, status: hasProject ? 'Project access' : 'Select project' }} disabled={!hasProject} />
