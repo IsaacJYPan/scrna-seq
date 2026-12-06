@@ -23,6 +23,12 @@ describe('enrichmentRunProgress', () => {
     expect(progress.elapsed).toBe('Waiting for 30s');
   });
 
+  it('reads the server time format as UTC', () => {
+    // The server writes "YYYY-MM-DD HH:MM:SS" in UTC with no zone marker.
+    const progress = enrichmentRunProgress({ status: 'running', startedAt: '2026-12-06 12:04:55' }, now);
+    expect(progress.elapsed).toBe('Running for 35s');
+  });
+
   it('omits the time when no timestamp is known', () => {
     expect(enrichmentRunProgress({ status: 'running' }, now).elapsed).toBeNull();
   });

@@ -14,6 +14,7 @@ const fs = require('fs');
 const path = require('path');
 const { execFileSync } = require('child_process');
 const { runtimeIdentity } = require('../backend/workflowTrust/manifest');
+const { writeRScript } = require('../desktop/rSetup.cjs');
 
 function describeLocalRuntime({ rscript = process.env.RSCRIPT_PATH || 'Rscript', root = path.resolve(__dirname, '..'), exec = execFileSync } = {}) {
   const rRoot = path.join(root, 'r-backend').replace(/\\/g, '/');
@@ -23,10 +24,17 @@ function describeLocalRuntime({ rscript = process.env.RSCRIPT_PATH || 'Rscript',
     'm <- workflow_runtime_manifest(); m$source <- NULL',
     'cat(jsonlite::toJSON(m, auto_unbox=TRUE))',
   ].join('; ');
-  const stdout = exec(rscript, ['--vanilla', '-e', code], {
-    env: { ...process.env, CAIRN_RUNTIME_LOCAL_INSTALL: '1', CAIRN_RUNTIME_IMAGE_DIGEST: '' },
-    encoding: 'utf8', maxBuffer: 16 * 1024 * 1024, windowsHide: true,
-  });
+  // From a file: Rscript.exe on Windows breaks double quotes in -e code.
+  const script = writeRScript(code);
+  let stdout;
+  try {
+    stdout = exec(rscript, ['--vanilla', script.file], {
+      env: { ...process.env, CAIRN_RUNTIME_LOCAL_INSTALL: '1', CAIRN_RUNTIME_IMAGE_DIGEST: '' },
+      encoding: 'utf8', maxBuffer: 16 * 1024 * 1024, windowsHide: true,
+    });
+  } finally {
+    script.cleanup();
+  }
   // Validates the schema, digest, version and package inventory.
   return runtimeIdentity(JSON.parse(stdout));
 }

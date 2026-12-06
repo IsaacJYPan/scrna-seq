@@ -364,7 +364,9 @@ function installMenu() {
     { role: 'editMenu' }, { role: 'viewMenu' }, { role: 'windowMenu' },
     { role: 'help', submenu: [{ label: `About ${APP_NAME}`, click: () => dialog.showMessageBox(mainWindow, {
       type: 'info', title: `About ${APP_NAME}`, message: APP_NAME,
-      detail: 'Version ' + app.getVersion() + '\nCollaborative transcriptomic analysis workbench',
+      detail: 'Version ' + app.getVersion()
+        + (packageMetadata.cairnDesktop?.buildCommit ? ` (build ${packageMetadata.cairnDesktop.buildCommit})` : '')
+        + '\nCollaborative transcriptomic analysis workbench',
       buttons: ['OK'], defaultId: 0,
     }) }] },
   ]));

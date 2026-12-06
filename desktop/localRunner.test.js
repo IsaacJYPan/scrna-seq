@@ -141,6 +141,28 @@ describe('local runner setup flow', () => {
     expect(fs.existsSync(path.join(ctx.home, 'runner.json'))).toBe(false);
   });
 
+  it('stops retrying and says why when R keeps crashing at start', async () => {
+    const ctx = setup({
+      check: async () => ({ version: '4.5.1', missing: [], tooOld: false }),
+      spawnScript: (args, proc) => {
+        say(proc, { event: 'r-restarting', exitCode: 3221225477, reason: 'exit 0xC0000005: it crashed with an access violation' });
+        say(proc, { event: 'error', code: 'R_START_CRASHED',
+          message: 'R stopped while starting (exit 0xC0000005: it crashed with an access violation). Its last output: Error in dyn.load' });
+        proc.emit('exit', 1);
+      },
+    });
+    fs.writeFileSync(path.join(ctx.home, 'runner.json'), JSON.stringify({ server: 'https://lab.example.org', runnerToken: 't' }));
+    ctx.runner.setServer('https://lab.example.org');
+    await tick(); await tick();
+    const status = ctx.runner.status();
+    expect(status.phase).toBe('r-failed');
+    expect(status.message).toMatch(/access violation/);
+    expect(status.message).not.toMatch(/dyn.load/);
+    await tick(); await tick();
+    expect(ctx.calls.filter((args) => args.includes('start'))).toHaveLength(1);
+    ctx.runner.dispose();
+  });
+
   it('does not reuse a connection made for another server', async () => {
     const ctx = setup({ check: async () => ({ version: '4.5.1', missing: [], tooOld: false }) });
     fs.writeFileSync(path.join(ctx.home, 'runner.json'), JSON.stringify({ server: 'https://other.example.org', runnerToken: 't' }));

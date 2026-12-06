@@ -467,14 +467,14 @@ export default function UMAPView({ callApi, datasetInfo, pcaProvId, clusterProvI
                 onClick={() => setParam('nComponents', 3)}
                 disabled={!canUse3D}
                 aria-describedby={!canUse3D ? 'umap-3d-unavailable' : undefined}
-                title={!canUse3D ? '3D UMAP requires WebGL, which is unavailable in this renderer.' : undefined}
+                title={!canUse3D ? '3D view is not available on this computer\'s graphics.' : undefined}
                 className={`flex-1 py-2 rounded-md text-xs font-bold transition-all ${nComponents === 3 ? 'bg-primary text-white shadow' : 'text-textMuted'} ${!canUse3D ? 'cursor-not-allowed opacity-50' : ''}`}
               >3D</button>
             </div>
             <p className="text-xs text-textMuted mt-1">{nComponents === 3 ? 'Rotate to explore' : 'Best for figures'}</p>
             {!canUse3D && (
               <p id="umap-3d-unavailable" role="status" className="text-xs text-textMuted mt-1.5">
-                3D UMAP requires WebGL. This renderer supports the 2D view only.
+                3D view is not available on this computer's graphics; the 2D view works.
               </p>
             )}
           </div>

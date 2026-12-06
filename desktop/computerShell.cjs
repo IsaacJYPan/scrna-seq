@@ -17,7 +17,7 @@ const COMPUTER_URL = pathToFileURL(COMPUTER_FILE).href;
 const TRAY_LABELS = {
   idle: 'Not connected', checking: 'Checking…', 'needs-r': 'Needs R', 'needs-packages': 'Setup needed',
   installing: 'Installing R packages…', 'needs-pairing': 'Not connected', pairing: 'Connecting…',
-  starting: 'Starting…', online: 'Online', reconnecting: 'Reconnecting…', error: 'Restarting…', paused: 'Paused',
+  starting: 'Starting…', online: 'Online', reconnecting: 'Reconnecting…', error: 'Restarting…', 'r-failed': 'R could not start', paused: 'Paused',
 };
 
 // Packaged builds carry the server files (with the runner and the R

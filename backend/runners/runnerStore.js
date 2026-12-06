@@ -169,6 +169,16 @@ function createRunnerStore({ query, connect }) {
   // ── Runner identity ────────────────────────────────────────────────────
   async function authenticateRunner(token, meta = {}) {
     if (typeof token !== 'string' || !token.startsWith(RUNNER_TOKEN_PREFIX) || token.length > 200) return null;
+    // A runner that is only identifying itself (its R may not be running yet)
+    // is not marked online; asking for work is.
+    if (meta.touch === false) {
+      const found = await query(
+        'SELECT id, owner_user_id, name FROM compute_runners WHERE token_hash = $1 AND revoked_at IS NULL',
+        [sha256(token)]
+      );
+      if (!found.rows[0]) return null;
+      return { id: found.rows[0].id, ownerUserId: Number(found.rows[0].owner_user_id), name: found.rows[0].name };
+    }
     const { rows } = await query(
       `UPDATE compute_runners
           SET last_seen_at = now(),

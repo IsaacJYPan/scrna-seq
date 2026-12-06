@@ -2,6 +2,11 @@
 
 const publisherName = String(process.env.WINDOWS_PUBLISHER_NAME || '').trim();
 const defaultServerUrl = String(process.env.CAIRN_DESKTOP_URL || '').trim();
+// Shown in Help → About, so a report can name the exact build.
+let buildCommit = '';
+try {
+  buildCommit = require('child_process').execFileSync('git', ['rev-parse', '--short=8', 'HEAD'], { encoding: 'utf8' }).trim();
+} catch { /* not a git checkout */ }
 
 module.exports = {
   appId: 'org.cairn.workbench',
@@ -9,8 +14,8 @@ module.exports = {
   copyright: `Copyright © ${new Date().getFullYear()} Cairn`,
   artifactName: '${productName}-Setup-${version}-${arch}.${ext}',
   forceCodeSigning: true,
-  ...(defaultServerUrl ? {
-    extraMetadata: { cairnDesktop: { defaultServerUrl } },
+  ...(defaultServerUrl || buildCommit ? {
+    extraMetadata: { cairnDesktop: { ...(defaultServerUrl ? { defaultServerUrl } : {}), ...(buildCommit ? { buildCommit } : {}) } },
   } : {}),
   asar: true,
   directories: {

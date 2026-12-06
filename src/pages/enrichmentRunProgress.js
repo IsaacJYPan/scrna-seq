@@ -1,3 +1,5 @@
+import { parseServerTime } from '../components/analysisRunDisplay';
+
 // Plain-language progress for a pathway enrichment run that has not finished.
 // The R step is a single call, so the stage comes from the job status and the
 // time since the run was queued or started.
@@ -10,9 +12,11 @@ function formatElapsed(ms) {
   return `${Math.floor(minutes / 60)}h ${minutes % 60}m`;
 }
 
+// Server times are UTC without a zone marker; Date.parse would read them as
+// local time, which puts them in the future west of UTC (always "0s").
 function since(value, now) {
-  const at = Date.parse(value || '');
-  return Number.isFinite(at) ? formatElapsed(now - at) : null;
+  const at = parseServerTime(value);
+  return at ? formatElapsed(now - at.getTime()) : null;
 }
 
 export function enrichmentRunProgress(job, now = Date.now()) {

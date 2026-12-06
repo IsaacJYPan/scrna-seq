@@ -14,8 +14,8 @@ const SEURAT_PIPELINE_PARAM_SPEC = Object.freeze({
   minFeatures:       { type: 'int', min: 0, max: 100000, default: 200 },
   applyQcFilter:     { type: 'bool', default: true },
   minFeaturesFilter: { type: 'int', min: 0, max: 100000, default: 200 },
-  maxFeaturesFilter: { type: 'int', min: 1, max: 1000000, default: 2500 },
-  maxPercentMt:      { type: 'number', min: 0, max: 100, default: 5 },
+  maxFeaturesFilter: { type: 'int', min: 1, max: 1000000, default: 6000 },
+  maxPercentMt:      { type: 'number', min: 0, max: 100, default: 20 },
   minCountsFilter:   { type: 'int', min: 0, max: 10000000, default: 0 },
   // Multi-sample only: Seurat v5 IntegrateLayers across the chosen grouping.
   integrationMethod: { type: 'enum', values: ['none','cca','rpca','harmony'], default: 'none' },

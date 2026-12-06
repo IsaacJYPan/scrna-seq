@@ -97,8 +97,8 @@ describe('ExpertR', () => {
     expect(window.electronAPI.getExpertRCapabilities).toHaveBeenCalledWith('proj_private_1');
     fireEvent.click(screen.getByText('For administrators'));
     expect(screen.getByText('node scripts/configure-private-r.js --help')).toBeInTheDocument();
-    await waitFor(() => expect(screen.getByRole('button', { name: 'Check R availability' })).toBeEnabled());
-    fireEvent.click(screen.getByRole('button', { name: 'Check R availability' }));
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Check again' })).toBeEnabled());
+    fireEvent.click(screen.getByRole('button', { name: 'Check again' }));
     expect(await screen.findByText(/Isolated R runtime ready/)).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Run R analysis' })).toBeEnabled();
   });
@@ -111,7 +111,7 @@ describe('ExpertR', () => {
     render(<ExpertR currentWs={currentWs} userId={7} deploymentPolicy={{ expertREnabled: false, demoMode: true }} />);
     expect(screen.getByText(/unavailable in the public demo/i)).toBeInTheDocument();
     expect(screen.queryByText('Set up private R')).not.toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: 'Check R availability' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Check again' })).not.toBeInTheDocument();
   });
 
   it('offers only analyses owned by the current researcher and links to the private result', async () => {

@@ -29,6 +29,8 @@ const VIEWS = {
       actions: [['Install', 'install'], ['Pause', 'pause', 'secondary']] }
     : { badge: ['Online', 'ok'], message: s.message || 'Ready. Analyses you start run on this computer.', actions: [['Pause', 'pause', 'secondary']] }),
   reconnecting: (s) => ({ badge: ['Reconnecting', 'warn'], message: s.message }),
+  'r-failed': (s) => ({ badge: ['R could not start', 'warn'], message: `${s.message} Analyses sent to this computer wait until R runs here.`,
+    actions: [['Try again', 'start'], ['Pause', 'pause', 'secondary']] }),
   error: (s) => ({ badge: ['Restarting', 'warn'], message: s.message, actions: [['Pause', 'pause', 'secondary']] }),
   paused: () => ({ badge: ['Paused', ''], message: 'Paused. Analyses you start wait until you resume.', actions: [['Resume', 'start']] }),
 };

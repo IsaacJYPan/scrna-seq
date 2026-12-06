@@ -31,7 +31,10 @@ function integratedLabel(params) {
   return `, ${name}-integrated${params.integrationBatch && params.integrationBatch !== 'sample' ? ` by ${params.integrationBatch}` : ''}`;
 }
 
-function seuratResultDisplayName(dataset, params = {}, samples = null) {
+function seuratResultDisplayName(dataset, params = {}, samples = null, summary = null) {
+  // The cell count tells apart runs of one file with different QC limits.
+  const cells = Number.isSafeInteger(summary?.n_cells) && summary.n_cells >= 0
+    ? `, ${summary.n_cells.toLocaleString('en-US')} cells` : '';
   const file = Array.isArray(samples) && samples.length
     ? `${samples.length} samples, ${new Set(samples.map((sample) => String(sample.conditionName || '').toLowerCase())).size} conditions`
     : typeof dataset?.originalFilename === 'string' && dataset.originalFilename.trim()
@@ -40,8 +43,8 @@ function seuratResultDisplayName(dataset, params = {}, samples = null) {
     qc: 'QC preview',
     normalize: 'normalized',
     pca: 'PCA',
-    cluster: `clusters (resolution ${params.clusterResolution}${integratedLabel(params)})`,
-    umap: `clusters (resolution ${params.clusterResolution}${integratedLabel(params)})`,
+    cluster: `clusters (resolution ${params.clusterResolution}${integratedLabel(params)}${cells})`,
+    umap: `clusters (resolution ${params.clusterResolution}${integratedLabel(params)}${cells})`,
   }[params.stopAfter || 'umap'];
   if (!file) return stage === 'QC preview' ? 'Seurat QC preview' : 'Seurat pipeline result';
   return `${file} · ${stage}`;
@@ -399,7 +402,7 @@ async function seuratPipelineHandler(ctx) {
       },
       result: {
         objectType: descriptor.resultObjectType || 'seurat',
-        displayName: seuratResultDisplayName(dataset, params, multiSample ? samples : null),
+        displayName: seuratResultDisplayName(dataset, params, multiSample ? samples : null, descriptor.summary),
         metadata: {
           source: handlerName,
           operation,

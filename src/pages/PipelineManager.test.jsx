@@ -134,7 +134,7 @@ describe('PipelineManager', () => {
     const panel = await screen.findByTestId('seurat-pipeline-panel');
     const ui = within(panel);
     expect(ui.queryByRole('heading', { name: 'Run status' })).not.toBeInTheDocument();
-    expect(ui.getByText(/Standard Seurat defaults/)).toBeInTheDocument();
+    expect(ui.getByText(/Defaults: keep cells with 200-6,000 genes/)).toBeInTheDocument();
     expect(ui.queryByLabelText('Resolution')).not.toBeInTheDocument();
     fireEvent.click(ui.getByRole('button', { name: 'Change settings' }));
     expect(ui.getAllByRole('group').map(group => group.getAttribute('aria-labelledby')).filter(Boolean)).toHaveLength(6);
@@ -694,7 +694,7 @@ describe('PipelineManager', () => {
           params: expect.objectContaining({
             minCells: 3,
             minFeatures: 200,
-            maxPercentMt: 5,
+            maxPercentMt: 20,
             normalizationMethod: 'LogNormalize',
             clusterResolution: 0.8,
           }),

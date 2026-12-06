@@ -431,7 +431,7 @@ function rscriptPath() {
 
 function detectRVersion() {
   try {
-    return execFileSync(rscriptPath(), ['-e', 'cat(R.version$major, R.version$minor, sep=".")'], { encoding: 'utf8', timeout: 30000 }).trim();
+    return execFileSync(rscriptPath(), ['-e', "cat(R.version$major, R.version$minor, sep='.')"], { encoding: 'utf8', timeout: 30000 }).trim();
   } catch {
     return fail('R was not found. Install R 4.5 or set RSCRIPT_PATH to Rscript.', 'R_NOT_FOUND');
   }
@@ -448,12 +448,25 @@ function freePort() {
   });
 }
 
-function rChildEnv(config, port, analysisRoot) {
+// Names that look like credentials never reach R.
+const SECRET_ENV = /(TOKEN|SECRET|PASSWORD|PASSWD|CREDENTIAL|API_?KEY|PRIVATE|SESSION|COOKIE|AUTH)/i;
+
+function rChildEnv(config, port, analysisRoot, { platform = process.platform, source = process.env } = {}) {
   const env = {};
-  for (const name of ['PATH', 'Path', 'PATHEXT', 'SystemRoot', 'SYSTEMROOT', 'WINDIR', 'COMSPEC', 'TEMP', 'TMP', 'TMPDIR',
-    'HOME', 'USERPROFILE', 'APPDATA', 'LOCALAPPDATA', 'R_HOME', 'R_USER', 'R_LIBS', 'R_LIBS_USER', 'R_LIBS_SITE',
-    'LANG', 'LC_ALL', 'LC_CTYPE', 'TZ']) {
-    if (process.env[name] !== undefined) env[name] = process.env[name];
+  if (platform === 'win32') {
+    // R and its DLLs on Windows read many system variables (ProgramData,
+    // SystemDrive, PROCESSOR_*, NUMBER_OF_PROCESSORS, ...); with only a
+    // short list R can crash at start (exit 0xC0000005). Pass the account's
+    // environment through, minus credentials and this app's own settings.
+    for (const [name, value] of Object.entries(source)) {
+      if (value === undefined || SECRET_ENV.test(name) || /^(CAIRN_|ELECTRON_|NODE_|npm_)/i.test(name)) continue;
+      env[name] = value;
+    }
+  } else {
+    for (const name of ['PATH', 'TEMP', 'TMP', 'TMPDIR', 'HOME', 'USER', 'LOGNAME', 'R_HOME', 'R_USER', 'R_LIBS', 'R_LIBS_USER',
+      'R_LIBS_SITE', 'LANG', 'LC_ALL', 'LC_CTYPE', 'TZ']) {
+      if (source[name] !== undefined) env[name] = source[name];
+    }
   }
   const total = os.totalmem();
   Object.assign(env, {
@@ -500,11 +513,31 @@ function confinedRServiceCommand(conf, rBackend, port, baseEnv) {
   return { command, env };
 }
 
+// Exit codes R gives when it crashes, in words.
+function describeRExit(code, signal) {
+  if (signal) return `stopped by signal ${signal}`;
+  const unsigned = Number(code) >>> 0;
+  const windows = {
+    0xC0000005: 'it crashed with an access violation; often a broken or mismatched R package DLL, or a missing system setting',
+    0xC0000135: 'a DLL it needs was not found',
+    0xC0000409: 'it crashed (stack buffer overrun)',
+    0xC00000FD: 'it crashed (stack overflow)',
+  };
+  if (windows[unsigned]) return `exit 0x${unsigned.toString(16).toUpperCase()}: ${windows[unsigned]}`;
+  return `exit ${code}`;
+}
+
+function lastLines(text, count) {
+  return String(text || '').split(/\r?\n/).map((line) => line.trimEnd()).filter(Boolean).slice(-count).join('\n');
+}
+
 function startR(config, rBackend) {
   let child = null;
   let port = null;
   let stopping = false;
   let restarts = 0;
+  let outputTail = '';
+  let lastExit = null;
 
   async function launch() {
     port = await freePort();
@@ -529,17 +562,23 @@ function startR(config, rBackend) {
     }
     // R prints its banner before Plumber is listening, so readiness comes
     // only from an authenticated /health probe.
+    // The last R output is kept so a crash can say why.
+    outputTail = '';
     const onText = (chunk) => {
-      if (process.env.CAIRN_RUNNER_VERBOSE === '1') process.stdout.write(`[R] ${chunk.toString()}`);
+      const text = chunk.toString();
+      outputTail = (outputTail + text).slice(-4000);
+      if (process.env.CAIRN_RUNNER_VERBOSE === '1') process.stdout.write(`[R] ${text}`);
     };
     child.stdout.on('data', onText);
     child.stderr.on('data', onText);
-    child.on('exit', (code) => {
+    child.on('exit', (code, signal) => {
       if (stopping) return;
       restarts += 1;
+      lastExit = { reason: describeRExit(code, signal), output: lastLines(outputTail, 12) };
       const delay = Math.min(30000, 1000 * 2 ** Math.min(restarts, 5));
-      log(`R stopped (exit ${code}). Restarting in ${Math.round(delay / 1000)}s.`);
-      emit('r-restarting', { exitCode: code });
+      log(`R stopped (${lastExit.reason}). Restarting in ${Math.round(delay / 1000)}s.`);
+      if (lastExit.output) log(`R's last output:\n${lastExit.output}`);
+      emit('r-restarting', { exitCode: code, reason: lastExit.reason, output: lastExit.output });
       setTimeout(() => { if (!stopping) launch().catch(() => {}); }, delay);
     });
   }
@@ -550,9 +589,16 @@ function startR(config, rBackend) {
       const until = Date.now() + 180000;
       while (Date.now() < until) {
         if (await this.healthy()) { restarts = 0; return; }
+        // R that dies three times before answering will not start by itself.
+        if (restarts >= 3 && lastExit) {
+          stopping = true;
+          throw Object.assign(new Error(`R stopped while starting (${lastExit.reason}).${lastExit.output ? ` Its last output: ${lastExit.output}` : ''}`),
+            { code: 'R_START_CRASHED' });
+        }
         await new Promise((resolve) => setTimeout(resolve, 500));
       }
-      throw new Error('R did not start within 3 minutes. Set CAIRN_RUNNER_VERBOSE=1 to see its output.');
+      throw Object.assign(new Error(`R did not start within 3 minutes.${outputTail ? ` Its last output: ${lastLines(outputTail, 12)}` : ''}`),
+        { code: 'R_START_TIMEOUT' });
     },
     healthy() {
       return new Promise((resolve) => {
@@ -983,7 +1029,12 @@ async function start(args) {
   log(`Starting R ${config.rVersion} …`);
   emit('starting', { rVersion: config.rVersion });
   const r = startR(config, rBackend);
-  await r.start();
+  try {
+    await r.start();
+  } catch (error) {
+    r.stop();
+    fail(error.message, error.code || 'R_START_FAILED');
+  }
   log(`Ready. Connected to ${config.server} as "${config.name || config.runnerId}".`);
   emit('ready', { server: config.server, name: config.name || config.runnerId, rVersion: config.rVersion });
 
@@ -1091,4 +1142,4 @@ if (require.main === module) {
   main().catch((error) => fail(error && error.message ? error.message : String(error)));
 }
 
-module.exports = { confinedRServiceCommand, rServiceConfinement, listImportFiles, importCopy, allowFolder, forgetFolder, findWindowsRscript, compareVersions, rscriptPath, EVENT_PREFIX, resolveKey, relayToR, handleTask, inspectFile, removeFile, readSmallFile, readFileRange, syncFromServer, uploadFile, runSandbox, confinement };
+module.exports = { rChildEnv, describeRExit, confinedRServiceCommand, rServiceConfinement, listImportFiles, importCopy, allowFolder, forgetFolder, findWindowsRscript, compareVersions, rscriptPath, EVENT_PREFIX, resolveKey, relayToR, handleTask, inspectFile, removeFile, readSmallFile, readFileRange, syncFromServer, uploadFile, runSandbox, confinement };

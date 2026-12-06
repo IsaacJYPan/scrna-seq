@@ -8,6 +8,7 @@
 const { spawn, spawnSync } = require('node:child_process');
 const fs = require('node:fs');
 const path = require('node:path');
+const os = require('node:os');
 
 const CRAN = 'https://cloud.r-project.org';
 // Needed to start the analysis service and run the standard pipelines.
@@ -93,9 +94,22 @@ function installScript(missing) {
   ].filter(Boolean).join('\n');
 }
 
+// R code goes in a temporary file, not on the command line: Rscript.exe on
+// Windows passes -e text on to R through a second command line, which breaks
+// double quotes inside the code.
+function writeRScript(code) {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'cairn-r-'));
+  const file = path.join(dir, 'script.R');
+  fs.writeFileSync(file, code, { mode: 0o600 });
+  return { file, cleanup: () => fs.rmSync(dir, { recursive: true, force: true }) };
+}
+
 function runR(rscript, code, { onLine, timeoutMs = 120000, env = process.env } = {}) {
   return new Promise((resolve, reject) => {
-    const child = spawn(rscript, ['--vanilla', '-e', code], { env, windowsHide: true, stdio: ['ignore', 'pipe', 'pipe'] });
+    const script = writeRScript(code);
+    const child = spawn(rscript, ['--vanilla', script.file], { env, windowsHide: true, stdio: ['ignore', 'pipe', 'pipe'] });
+    child.on('close', script.cleanup);
+    child.on('error', script.cleanup);
     let output = '';
     let pending = '';
     const timer = setTimeout(() => { child.kill(); reject(Object.assign(new Error('R did not finish in time.'), { code: 'R_TIMEOUT' })); }, timeoutMs);
@@ -206,6 +220,7 @@ async function installMissing(rscript, missing, { onProgress, env } = {}) {
 }
 
 module.exports = {
+  writeRScript,
   REQUIRED_PACKAGES, CRAN_PACKAGES, BIOC_PACKAGES, EXTRA_ANALYSES, EXTRA_PACKAGES, MIN_R_VERSION, unavailableAnalyses,
   checkScript, installScript, parseCheck, progressLine, checkR, installMissing, compareVersions,
   rscriptCandidates, findRscript,

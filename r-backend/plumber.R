@@ -305,14 +305,15 @@ function(res) {
     split_ok <- !is.null(samples) && !anyNA(samples) && length(unique(samples)) >= 2L && length(unique(samples)) <= 48L
     c(
       list(
-        percent_mt = round(mt_vals[sample_idx], 3),
-        nFeature_RNA = feature_vals[sample_idx],
-        nCount_RNA = count_vals[sample_idx],
+        # I() keeps these as JSON arrays even for a single cell.
+        percent_mt = I(round(mt_vals[sample_idx], 3)),
+        nFeature_RNA = I(feature_vals[sample_idx]),
+        nCount_RNA = I(count_vals[sample_idx]),
         n_cells = total_cells,
         n_values = length(sample_idx),
         sampled = total_cells > length(sample_idx)
       ),
-      if (split_ok) list(sample_id = samples[sample_idx]) else list()
+      if (split_ok) list(sample_id = I(samples[sample_idx])) else list()
     )
   }, error = function(e) { res$status <- 500; list(error = paste("Failed to compute QC distributions:", e$message))
   })
@@ -2912,11 +2913,15 @@ function(res, req) {
                 raw_mt < mt_limit &
                 raw_counts > count_min
 
+  # Same floor as the pipeline: later steps cannot run on one or two cells.
+  if (sum(keep_cells) < 3) {
+    return(public_validation_response(res, simpleError(sprintf(
+      "These limits keep %d of %d cells. Loosen them (for example a higher mitochondrial limit) and filter again.",
+      sum(keep_cells), length(keep_cells)
+    ))))
+  }
   tryCatch({
     temp_obj <- target_base[, keep_cells, drop = FALSE]
-    if (ncol(temp_obj) == 0) {
-      stop("No cells passed the selected QC thresholds. Please loosen your filters.")
-    }
     if (is.null(temp_obj@misc$cairn_pipeline)) temp_obj@misc$cairn_pipeline <- list()
     temp_obj@misc$cairn_pipeline$qc <- TRUE
     mark_live_session_changed()

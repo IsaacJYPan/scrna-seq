@@ -1634,6 +1634,7 @@ function rowToJob(row) {
     datasetId: row.dataset_id,
     jobType: row.job_type,
     executionTarget: row.execution_target || 'local',
+    runnerId: row.runner_id || null,
     status: row.status,
     parameters: JSON.parse(row.parameters_json || '{}'),
     logs: JSON.parse(row.logs_json || '[]'),

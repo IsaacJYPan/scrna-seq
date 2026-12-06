@@ -46,7 +46,7 @@ describe('renderMethodsText', () => {
     expect(text).toContain('analysis ao_result on 2026-11-24');
     expect(text).toContain('## Preprocessing and clustering');
     expect(text).toContain('Counts from a 10x Genomics HDF5 file were analysed with Seurat.');
-    expect(text).toContain('between 200 and 2,500 detected genes, at most 10% of counts from mitochondrial genes');
+    expect(text).toContain('between 200 and 6,000 detected genes, at most 10% of counts from mitochondrial genes');
     expect(text).toContain('LogNormalize, scale factor 10,000');
     expect(text).toContain('the 2,000 most variable genes');
     expect(text).toContain('computed 50 components');

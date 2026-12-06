@@ -16,6 +16,12 @@ import useProjectAnalysisJob from '../hooks/useProjectAnalysisJob';
 import { useSlurmTarget } from '../hooks/useSlurmTarget';
 import RunTargetSelect from '../components/RunTargetSelect';
 import { enrichmentRunProgress } from './enrichmentRunProgress';
+
+// Cluster ids are numbers; "0" alone reads as a count.
+function groupName(value) {
+  if (value === null || value === undefined || value === '') return 'Not reported';
+  return /^\d+$/.test(String(value)) ? `Cluster ${value}` : String(value);
+}
 import { EmptyNotice, JobLogs, Metric, StatusBadge, displayRunStatus, formatDate, runStatusTone } from '../components/analysisRunDisplay';
 import { missingAnalysisHelp } from '../runtime/analysisAvailability';
 
@@ -579,7 +585,7 @@ export default function PathwayEnrichment({
                 <Metric label="Genes mapped" value={`${summary.mappedGeneCount ?? 'NA'} / ${summary.inputGeneCount ?? 'NA'}`} detail={formatPercent(summary.mappingRate)} />
                 <Metric label="Pathways tested" value={summary.testedPathwayCount ?? 'NA'} detail="GO Biological Process" />
                 <Metric label="Significant pathways" value={summary.significantPathwayCount ?? 0} detail={`Adjusted p ≤ ${formatNumber(resolvedParams.adjustedPValueCutoff)}`} />
-                <Metric label="Comparison" value={summary.comparison?.targetGroup ?? resolvedParams.targetGroup} detail={`versus ${summary.comparison?.reference || 'rest'}`} />
+                <Metric label="Group tested" value={groupName(summary.comparison?.targetGroup ?? resolvedParams.targetGroup)} detail={`versus ${summary.comparison?.reference && summary.comparison.reference !== 'rest' ? groupName(summary.comparison.reference) : 'all other cells'}`} />
               </div>
 
               {warnings.length > 0 && (

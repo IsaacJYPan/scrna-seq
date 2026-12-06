@@ -129,7 +129,7 @@ function createLocalRunner({
     const proc = runChild('start', ['start'], (event) => {
       if (event.event === 'ready') { restartDelay = 2000; set({ phase: 'online', name: event.name, message: null }); }
       else if (event.event === 'reconnecting') set({ phase: 'reconnecting', message: 'The server cannot be reached. Retrying…' });
-      else if (event.event === 'r-restarting') set({ phase: 'starting', message: 'R stopped and is restarting.' });
+      else if (event.event === 'r-restarting') set({ phase: 'starting', message: `R stopped${event.reason ? ` (${event.reason})` : ''} and is restarting.` });
     });
     const { lastError } = await proc;
     if (!wantRunning || childKind) return undefined;
@@ -139,6 +139,12 @@ function createLocalRunner({
       return set({ phase: 'needs-pairing', message: 'This computer was disconnected in the app. Connect it again to run analyses here.' });
     }
     if (lastError?.code === 'R_NOT_FOUND') { wantRunning = false; return check(); }
+    // R itself keeps failing: retrying will not help, so say why and wait.
+    if (lastError?.code === 'R_START_CRASHED' || lastError?.code === 'R_START_TIMEOUT') {
+      wantRunning = false;
+      const reason = String(lastError.message || '').split(' Its last output:')[0];
+      return set({ phase: 'r-failed', message: `${reason} R's last output is in the log.` });
+    }
     // Anything else (server down at start, R crashed during start): retry with backoff.
     const delay = restartDelay;
     restartDelay = Math.min(restartDelay * 2, 60000);

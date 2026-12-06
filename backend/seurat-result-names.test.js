@@ -6,6 +6,8 @@ describe('Seurat result names', () => {
   it('names single-file results after the file and stage', () => {
     expect(seuratResultDisplayName({ originalFilename: 'pbmc.h5' }, { clusterResolution: 0.5 })).toBe('pbmc.h5 · clusters (resolution 0.5)');
     expect(seuratResultDisplayName({ originalFilename: 'pbmc.h5' }, { stopAfter: 'qc' })).toBe('pbmc.h5 · QC preview');
+    expect(seuratResultDisplayName({ originalFilename: 'pbmc.h5' }, { clusterResolution: 0.8 }, null, { n_cells: 1113 }))
+      .toBe('pbmc.h5 · clusters (resolution 0.8, 1,113 cells)');
   });
 
   it('names multi-sample results after the sample set and says when samples were integrated', () => {

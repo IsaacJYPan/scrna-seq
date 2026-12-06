@@ -212,7 +212,7 @@ describe('UMAPView', () => {
     render(<UMAPView {...baseProps({ callApi })} />);
 
     expect(screen.getByRole('button', { name: '3D' })).toBeDisabled();
-    expect(screen.getByText(/3D UMAP requires WebGL\. This renderer supports the 2D view only\./i)).toBeInTheDocument();
+    expect(screen.getByText(/3D view is not available on this computer's graphics; the 2D view works\./i)).toBeInTheDocument();
 
     await waitFor(() => expect(callApi).toHaveBeenCalled());
     expect(callApi.mock.calls.every(([path]) => !String(path).includes('n_components=3'))).toBe(true);
@@ -227,7 +227,7 @@ describe('UMAPView', () => {
     render(<UMAPView {...props} />);
 
     expect(screen.getByRole('button', { name: '3D' })).toBeEnabled();
-    expect(screen.queryByText(/This renderer supports the 2D view only/i)).not.toBeInTheDocument();
+    expect(screen.queryByText(/the 2D view works/i)).not.toBeInTheDocument();
     await waitFor(() => expect(props.callApi).toHaveBeenCalled());
   });
 

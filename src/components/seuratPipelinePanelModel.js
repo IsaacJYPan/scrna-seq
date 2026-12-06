@@ -10,7 +10,8 @@ export function datasetReadyForWorkflow(dataset) {
 }
 
 export function datasetResearchStatus(dataset) {
-  if (dataset?.uploadStatus === 'failed' || dataset?.validationStatus === 'invalid') return 'Needs attention';
+  if (dataset?.validationStatus === 'invalid') return 'Not a readable file of this type';
+  if (dataset?.uploadStatus === 'failed') return 'Needs attention';
   if (dataset?.uploadStatus === 'uploaded' && dataset?.validationStatus === 'valid') return 'Ready for analysis';
   if (datasetReadyForWorkflow(dataset)) return 'Ready for analysis';
   if (dataset?.uploadStatus === 'uploaded') return 'Checking data';
@@ -141,8 +142,8 @@ export const DEFAULT_SEURAT_PIPELINE_PARAMS = Object.freeze({
   minFeatures: 200,
   applyQcFilter: true,
   minFeaturesFilter: 200,
-  maxFeaturesFilter: 2500,
-  maxPercentMt: 5,
+  maxFeaturesFilter: 6000,
+  maxPercentMt: 20,
   normalizationMethod: 'LogNormalize',
   scaleFactor: 10000,
   variableFeatures: 2000,
@@ -172,7 +173,7 @@ export function pipelineDefaults(spatial) {
 export function pipelineDefaultsSummary(spatial) {
   return spatial
     ? 'Standard defaults for tissue spots: keep spots with at least 200 genes and under 25% mitochondrial RNA, 2,000 variable genes, resolution 0.8.'
-    : 'Standard Seurat defaults: keep cells with 200-2,500 genes and under 5% mitochondrial RNA, 2,000 variable genes, resolution 0.8.';
+    : 'Defaults: keep cells with 200-6,000 genes and under 20% mitochondrial RNA, 2,000 variable genes, resolution 0.8. Check the Quality control plots and tighten these if your tissue needs it.';
 }
 
 export const SEURAT_NUMERIC_CONTROLS = Object.freeze([

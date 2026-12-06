@@ -251,7 +251,7 @@ function AgentAccessProject({ currentWs, userId, projectId, refreshAnalysisObjec
         <PageTabs label="Agent access sections" idPrefix="agent-access" selected={section} onSelect={setSection} tabs={[
           { id: 'agents', label: 'Agents', count: delegations.length },
           { id: 'workflows', label: 'Workflows' },
-          { id: 'sandboxes', label: 'Test spaces' },
+          { id: 'sandboxes', label: 'Agent R workspaces' },
           { id: 'reports', label: 'Reports' },
           { id: 'proposals', label: 'Suggestions', count: proposals.filter(proposal => proposal.reviewState === 'open').length },
           { id: 'activity', label: 'Activity' },
@@ -272,7 +272,7 @@ function AgentAccessProject({ currentWs, userId, projectId, refreshAnalysisObjec
             {!delegations.length && (
               <ol className="list-decimal space-y-1 rounded-lg border border-border bg-background p-3 pl-8 text-sm text-textMuted">
                 <li>Name the agent and tick what it may do. Read only is a safe start.</li>
-                <li>Press Create agent and key at the bottom. A key appears once; copy it into the agent's settings as <code>CAIRN_AGENT_TOKEN</code>.</li>
+                <li>Press Create agent and key at the bottom. A key appears once; paste it into the agent's settings where it asks for a Cairn key (the setting is named <code>CAIRN_AGENT_TOKEN</code>).</li>
                 <li>Watch what it does under Activity and Reports, and take its access away here at any time.</li>
               </ol>
             )}
@@ -354,6 +354,9 @@ function AgentAccessProject({ currentWs, userId, projectId, refreshAnalysisObjec
             <button type="submit" disabled={Boolean(busy) || !form.agentName.trim() || form.capabilities.length === 0} className="btn btn-primary inline-flex items-center gap-2 text-sm">
               {busy === 'create' ? <Loader2 size={16} className="animate-spin" /> : <Bot size={16} />} Create agent and key
             </button>
+            {!busy && (!form.agentName.trim() || form.capabilities.length === 0) && (
+              <p className="text-xs text-textMuted">{!form.agentName.trim() ? 'Give the agent a name to create it.' : 'Choose at least one thing the agent may do.'}</p>
+            )}
           </form>
           </details>
 

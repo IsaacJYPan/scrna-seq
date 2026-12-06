@@ -10,7 +10,7 @@ vi.mock('../components/Plot', () => ({
   getPlotHoverStyle: theme => ({ theme }),
 }));
 
-import QualityControl from './QualityControl';
+import QualityControl, { qcValues } from './QualityControl';
 
 const datasetInfo = { id: 'ao_abc123', projectId: 'proj_1', name: 'PBMC 3k', ownerUserId: 7 };
 
@@ -57,9 +57,35 @@ describe('QualityControl', () => {
   it('starts from the same thresholds as the pipeline form', async () => {
     localStorage.clear();
     render(<QualityControl {...baseProps({ objectId: 'ao_defaults' })} />);
-    expect(await screen.findByLabelText('Most genes')).toHaveValue(2500);
+    expect(await screen.findByLabelText('Most genes')).toHaveValue(6000);
     expect(screen.getByLabelText('Fewest genes')).toHaveValue(200);
+    expect(screen.getByLabelText('Most mitochondrial RNA (%)')).toHaveValue(20);
+  });
+
+  it('keeps the tutorial limits for the PBMC 3k tutorial', async () => {
+    localStorage.clear();
+    render(<QualityControl {...baseProps({ objectId: 'ao_tutorial', datasetInfo: { ...datasetInfo, source: 'pbmc3k_demo' } })} />);
+    expect(await screen.findByLabelText('Most genes')).toHaveValue(2500);
     expect(screen.getByLabelText('Most mitochondrial RNA (%)')).toHaveValue(5);
+  });
+
+  // Regression: a filter that keeps one cell returned bare numbers, not lists,
+  // and the page crashed ("This page stopped working").
+  it('treats single values as one-cell lists', () => {
+    expect(qcValues(4.2)).toEqual([4.2]);
+    expect(qcValues([1, 2])).toEqual([1, 2]);
+    expect(qcValues(undefined)).toEqual([]);
+  });
+
+  it('shows the QC page for a one-cell result', async () => {
+    localStorage.clear();
+    const callApi = vi.fn(async (path) => (String(path).includes('distributions')
+      ? { percent_mt: 0.5, nFeature_RNA: 900, nCount_RNA: 2000, n_cells: 1, n_values: 1, sampled: false }
+      : { error: 'no object loaded' }));
+    render(<QualityControl {...baseProps({ callApi, objectId: 'ao_one_cell' })} />);
+    expect(await screen.findByText('Quality control')).toBeInTheDocument();
+    await waitFor(() => expect(callApi).toHaveBeenCalled());
+    expect(screen.queryByText(/stopped working/i)).not.toBeInTheDocument();
   });
 
   // Regression: hooks (usePipelineStep + the jitter useMemo calls) must run on
@@ -149,8 +175,10 @@ describe('QualityControl', () => {
       percent_mt: [1, 2, 3, 12], nFeature_RNA: [300, 400, 500, 600], nCount_RNA: [900, 800, 700, 600],
       sample_id: ['ctrl_2', 'ctrl_10', 'ctrl_2', 'ctrl_10'], n_cells: 4,
     }));
-    render(<QualityControl {...baseProps({ callApi, theme: 'light' })} />);
+    localStorage.clear();
+    render(<QualityControl {...baseProps({ callApi, theme: 'light', objectId: 'ao_samples' })} />);
     await screen.findByTestId('plot-stub');
+    fireEvent.change(screen.getByLabelText('Most mitochondrial RNA (%)'), { target: { value: '5' } });
     expect(plotSpy.mock.calls.at(-1)[0].data).toHaveLength(2);
     fireEvent.click(await screen.findByLabelText('Split by sample (2)'));
     const plot = plotSpy.mock.calls.at(-1)[0];
@@ -159,7 +187,7 @@ describe('QualityControl', () => {
     expect(violins[0].y).toEqual([1, 3]);
     expect(plot.layout.xaxis.ticktext).toEqual(['ctrl_2', 'ctrl_10']);
     expect(plot.layout.shapes[0].x1).toBe(1.5);
-    // The default 5% cutoff removes one of ctrl_10's two cells.
+    // A 5% cutoff removes one of ctrl_10's two cells.
     expect(screen.getByRole('columnheader', { name: 'Sample' })).toBeInTheDocument();
     const row = screen.getByRole('cell', { name: 'ctrl_10' }).closest('tr');
     expect(row).toHaveTextContent('50%');

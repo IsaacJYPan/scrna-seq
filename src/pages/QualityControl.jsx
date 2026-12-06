@@ -1,5 +1,5 @@
 import LiveUnavailable from '../components/LiveUnavailable';
-import { qcLossWarning } from '../components/seuratPipelinePanelModel';
+import { DEFAULT_SEURAT_PIPELINE_PARAMS, qcLossWarning } from '../components/seuratPipelinePanelModel';
 import React, { useState, useEffect } from 'react';
 import {
   ShieldCheck,
@@ -11,6 +11,11 @@ import {
   FileText,
 } from 'lucide-react';
 import Plot, { getPlotHoverStyle } from '../components/Plot';
+
+export function qcValues(value) {
+  if (value == null) return [];
+  return (Array.isArray(value) ? value : [value]).map(Number);
+}
 import { useTabParams } from '../hooks/useTabParams';
 import { usePipelineStep } from '../hooks/usePipelineStep';
 import { publicErrorMessage } from '../publicError';
@@ -68,15 +73,20 @@ export default function QualityControl({ callApi, datasetInfo, currentProvId, op
   const [distributions, setDistributions] = useState(null);
   const [loadingDist, setLoadingDist] = useState(false);
 
-  // Persisted threshold state. Start from the pipeline's own defaults (the
-  // Seurat tutorial values), so the QC page and the pipeline form agree; the
-  // live counts below show when a tissue needs other cutoffs.
-  const genericQcDefaults = {
-    mtCutoff: 5,
-    minFeatures: 200,
-    maxFeatures: 2500,
-    minCounts: 0,
-  };
+  // Persisted threshold state. Start from the pipeline's own defaults, so the
+  // QC page and the pipeline form agree; the live counts below show when a
+  // tissue needs other cutoffs. The PBMC 3k tutorial keeps the tutorial's own
+  // limits (200-2,500 genes, under 5% mitochondrial RNA), which suit that
+  // older chemistry but remove most cells from current 10x data.
+  const isPbmcTutorial = datasetInfo?.source === 'pbmc3k_demo' || datasetInfo?.metadata?.sourceType === 'pbmc3k_demo';
+  const genericQcDefaults = isPbmcTutorial
+    ? { mtCutoff: 5, minFeatures: 200, maxFeatures: 2500, minCounts: 0 }
+    : {
+      mtCutoff: DEFAULT_SEURAT_PIPELINE_PARAMS.maxPercentMt,
+      minFeatures: DEFAULT_SEURAT_PIPELINE_PARAMS.minFeaturesFilter,
+      maxFeatures: DEFAULT_SEURAT_PIPELINE_PARAMS.maxFeaturesFilter,
+      minCounts: 0,
+    };
   const [params, setParam, setParams] = useTabParams('qc', userEmail, objectId, genericQcDefaults);
   const { mtCutoff, minFeatures, maxFeatures, minCounts } = params;
   // A queued pipeline records the thresholds it filtered with. Start from those
@@ -210,16 +220,17 @@ export default function QualityControl({ callApi, datasetInfo, currentProvId, op
   };
 
   // --- Compute stats from real distribution data ---
-  const mtValues = React.useMemo(() => distributions?.percent_mt || [], [distributions]);
-  const featureValues = React.useMemo(() => distributions?.nFeature_RNA || [], [distributions]);
-  const countValues = React.useMemo(() => distributions?.nCount_RNA || [], [distributions]);
+  // A filter that keeps one cell can come back as a bare number, not a list.
+  const mtValues = React.useMemo(() => qcValues(distributions?.percent_mt), [distributions]);
+  const featureValues = React.useMemo(() => qcValues(distributions?.nFeature_RNA), [distributions]);
+  const countValues = React.useMemo(() => qcValues(distributions?.nCount_RNA), [distributions]);
 
   const mtJitter = React.useMemo(() => mtValues.map(() => (Math.random() - 0.5) * 0.4), [mtValues]);
   const featureJitter = React.useMemo(() => featureValues.map(() => (Math.random() - 0.5) * 0.4), [featureValues]);
   const countJitter = React.useMemo(() => countValues.map(() => (Math.random() - 0.5) * 0.4), [countValues]);
   // A multi-sample object reports each value's sample; QC can then be read per sample.
   const sampleIds = React.useMemo(() => (
-    Array.isArray(distributions?.sample_id) && distributions.sample_id.length === mtValues.length ? distributions.sample_id.map(String) : null
+    distributions?.sample_id != null && [].concat(distributions.sample_id).length === mtValues.length ? [].concat(distributions.sample_id).map(String) : null
   ), [distributions, mtValues]);
   const sampleNames = React.useMemo(() => (sampleIds
     ? [...new Set(sampleIds)].sort((a, b) => a.localeCompare(b, undefined, { numeric: true }))

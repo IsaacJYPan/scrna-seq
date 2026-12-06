@@ -52,7 +52,7 @@ function updateConnectionFields() {
   connectButton.textContent = ssh ? 'Verify SSH access' : 'Connect';
   document.querySelector('#unlock-identity').disabled = locked || !identityInput.value;
   cancelSsh.hidden = !ssh || (!busy && !sshChallenge);
-  endpointInput.placeholder = kindInput.value === 'local' ? 'http://localhost:3000' : 'https://analysis.example.org';
+  endpointInput.placeholder = kindInput.value === 'local' ? 'http://localhost:5173' : 'https://analysis.example.org or http://localhost:5173';
 }
 
 function selectProfile(id) {
@@ -114,6 +114,13 @@ async function refreshProfiles(selectedId) {
   if (state.warning) { error.textContent = state.warning; error.hidden = false; }
 }
 
+function isLoopbackHttp(value) {
+  try {
+    const url = new URL(String(value || '').trim());
+    return url.protocol === 'http:' && ['localhost', '127.0.0.1', '[::1]'].includes(url.hostname);
+  } catch { return false; }
+}
+
 // A server without a chosen name is called by its host.
 function defaultName() {
   if (kindInput.value === 'ssh') return document.querySelector('#ssh-host').value.trim() || 'SSH server';
@@ -131,6 +138,13 @@ function draftProfile() {
       ...(identityInput.value ? { identityFile: identityInput.value } : {}) };
     if (endpointInput.value.trim()) profile.endpoint = endpointInput.value;
   } else profile.endpoint = endpointInput.value;
+  // http://localhost and friends can only be a local server: pick that kind
+  // instead of refusing the address for not being HTTPS.
+  if (profile.kind === 'https' && isLoopbackHttp(profile.endpoint)) {
+    profile.kind = 'local';
+    kindInput.value = 'local';
+    updateConnectionFields();
+  }
   return profile;
 }
 
@@ -180,7 +194,8 @@ async function save(connect) {
 }
 
 picker.addEventListener('change', () => selectProfile(picker.value));
-kindInput.addEventListener('change', updateConnectionFields);
+kindInput.addEventListener('change', () => { error.hidden = true; updateConnectionFields(); });
+endpointInput.addEventListener('input', () => { error.hidden = true; });
 endpointInput.addEventListener('input', updateConnectionFields);
 tunnelButton.addEventListener('click', async () => {
   if (!form.reportValidity() || !endpointInput.value.trim()) return;

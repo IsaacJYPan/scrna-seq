@@ -11,6 +11,7 @@ import { mapBackendAnalysisObject } from '../backendWorkspaceModel';
 import { publicErrorMessage } from '../publicError';
 import RefreshButton from './RefreshButton';
 import { displayRunStatus, formatDate, parseErrorMessage, researcherRunNote } from './analysisRunDisplay';
+import QueuedComputeNote from './QueuedComputeNote';
 import { useSlurmTarget } from '../hooks/useSlurmTarget';
 import {
   datasetReadyForWorkflow, datasetResearchStatus, summaryDisplayEntries, qcLossWarning, CLASSIC_VISIUM_REQUIRED_FILES,
@@ -167,6 +168,26 @@ export function SeuratPipelinePanel({
   React.useEffect(() => { setRunTarget('local'); }, [activeProjectId]);
   const [loadStatus, setLoadStatus] = useState({ launching: false, refreshing: false, error: null });
   const [params, setParams] = useState(() => ({ ...DEFAULT_SEURAT_PIPELINE_PARAMS }));
+  // Settings someone changed are kept per project and kind of run, so a
+  // reload does not quietly put the defaults back.
+  const settingsKey = activeProjectId && userId ? `cairn_pipeline_settings_${userId}_${activeProjectId}_${workflowMode || 'scrna'}` : null;
+  const settingsLoadedFor = React.useRef(null);
+  React.useEffect(() => {
+    if (!settingsKey || settingsLoadedFor.current === settingsKey) return;
+    settingsLoadedFor.current = settingsKey;
+    try {
+      const saved = JSON.parse(window.localStorage.getItem(settingsKey) || 'null');
+      const defaults = pipelineDefaults(workflowMode === 'spatial');
+      if (saved && typeof saved === 'object') {
+        const known = Object.fromEntries(Object.entries(saved).filter(([key]) => key in defaults));
+        setParams({ ...defaults, ...known });
+      }
+    } catch { /* storage unavailable: defaults */ }
+  }, [settingsKey, workflowMode]);
+  React.useEffect(() => {
+    if (!settingsKey || settingsLoadedFor.current !== settingsKey) return;
+    try { window.localStorage.setItem(settingsKey, JSON.stringify(params)); } catch { /* storage unavailable */ }
+  }, [settingsKey, params]);
   // Settings start folded behind a summary so a first run is upload, then run.
   const [settingsOpen, setSettingsOpen] = useState(false);
   const spatialMode = workflowMode === 'spatial';
@@ -651,6 +672,19 @@ export function SeuratPipelinePanel({
       setLoadStatus(prev => ({ ...prev, launching: false }));
     }
   };
+
+  // A run watched here until it finished opens its result, so the workspace
+  // moves to the new version instead of staying on the one it replaced.
+  const watchedJobIds = React.useRef(new Set());
+  const autoOpenedJobIds = React.useRef(new Set());
+  React.useEffect(() => {
+    if (!job?.id) return;
+    if (['queued', 'running'].includes(job.status)) { watchedJobIds.current.add(job.id); return; }
+    if (job.status !== 'completed' || !watchedJobIds.current.has(job.id) || autoOpenedJobIds.current.has(job.id)) return;
+    if (!resultObjectId || checkpointAttached || loadStatus.launching || ['queued', 'running'].includes(loadJob?.status)) return;
+    autoOpenedJobIds.current.add(job.id);
+    void loadCheckpoint();
+  });
 
   const continueToDeg = () => {
     if (!canContinueToDeg) return;
@@ -1212,6 +1246,7 @@ export function SeuratPipelinePanel({
                     <StatusPill label={displayRunStatus(job.status)} tone={job.status === 'completed' ? 'green' : job.status === 'failed' ? 'amber' : 'blue'} />
                   </div>
                   <div className="text-xs text-textMuted">Created: {formatDate(job.createdAt)}</div>
+                  {job.status === 'queued' && <QueuedComputeNote createdAt={job.createdAt} />}
                   <div className="grid grid-cols-1 gap-2 text-xs">
                     <div>{runInput.label}: <span className="text-text">{runInput.value}</span></div>
                     {/* A run from an uploaded file has no earlier analysis; the line above names the file. */}
