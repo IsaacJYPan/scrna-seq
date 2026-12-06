@@ -352,7 +352,25 @@ function isAllowedOrigin(origin) {
   if (!origin) return false;
   const normalized = normalizeOrigin(origin);
   if (!isValidBrowserOrigin(normalized)) return false;
-  return allowedOrigins().includes(normalized);
+  const allowed = allowedOrigins();
+  if (allowed.includes(normalized)) return true;
+  // Outside production, localhost, 127.0.0.1 and [::1] name the same
+  // computer: an allowed loopback origin also allows the other names on the
+  // same scheme and port, so opening the dev app by IP does not break sign-in.
+  if (isProduction()) return false;
+  const loopback = loopbackKey(normalized);
+  return Boolean(loopback) && allowed.some((entry) => loopbackKey(entry) === loopback);
+}
+
+const LOOPBACK_HOSTS = new Set(['localhost', '127.0.0.1', '[::1]']);
+function loopbackKey(origin) {
+  try {
+    const parsed = new URL(origin);
+    if (!LOOPBACK_HOSTS.has(parsed.hostname)) return '';
+    return `${parsed.protocol}//loopback:${parsed.port || (parsed.protocol === 'https:' ? '443' : '80')}`;
+  } catch {
+    return '';
+  }
 }
 
 // â”€â”€ Web listener / ingress contract â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€

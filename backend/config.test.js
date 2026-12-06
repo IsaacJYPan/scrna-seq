@@ -138,6 +138,21 @@ describe('cookie + origin boundaries', () => {
     expect(config.isAllowedOrigin('https://evil.example.com')).toBe(false);
     expect(config.isAllowedOrigin(undefined)).toBe(false);
   });
+  it('treats loopback names as one origin outside production only', () => {
+    process.env.FRONTEND_ORIGIN = 'http://localhost:5173';
+    expect(config.isAllowedOrigin('http://127.0.0.1:5173')).toBe(true);
+    expect(config.isAllowedOrigin('http://[::1]:5173')).toBe(true);
+    expect(config.isAllowedOrigin('http://127.0.0.1:5174')).toBe(false);
+    expect(config.isAllowedOrigin('https://127.0.0.1:5173')).toBe(false);
+    expect(config.isAllowedOrigin('http://localhost.evil.example:5173')).toBe(false);
+    process.env.NODE_ENV = 'production';
+    try {
+      expect(config.isAllowedOrigin('http://127.0.0.1:5173')).toBe(false);
+      expect(config.isAllowedOrigin('http://localhost:5173')).toBe(true);
+    } finally {
+      delete process.env.NODE_ENV;
+    }
+  });
 });
 
 describe('production validation gate', () => {
