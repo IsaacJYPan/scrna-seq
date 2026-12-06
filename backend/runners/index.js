@@ -51,7 +51,9 @@ function createRunnerIntegration({ db, localProvider, computeMode, deriveRStateK
       return next();
     }
     if (!runner.online) {
-      res.status(503).json({ error: 'Your compute runner is offline. Start it on your computer and try again.', code: 'RUNNER_OFFLINE' });
+      const name = runner.name ? `"${runner.name}"` : 'The computer that runs your analyses';
+      const instead = computeMode === 'runner' ? '' : ' Or choose This app\'s server under Compute to run here instead.';
+      res.status(503).json({ error: `${name} is offline. Start the runner on it and try again.${instead}`, code: 'RUNNER_OFFLINE' });
       return undefined;
     }
     const method = String(req.method || 'GET').toUpperCase();

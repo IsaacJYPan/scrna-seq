@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { isTransientComputeBusy, publicErrorMessage } from '../publicError';
+import { isTransientComputeBusy, publicErrorMessage, responseError } from '../publicError';
 
 // Saving a version right after a step can hold R for tens of seconds, so a
 // busy R is waited out for about a minute before anything is reported.
@@ -42,7 +42,7 @@ export function useRestoredReduction({ callApi, reduction, contextKey, enabled, 
           if (data?.error && isTransientComputeBusy(data.error)) {
             throw Object.assign(new Error('The analysis server is still busy, so the saved result has not loaded yet.'), { busy: true });
           }
-          if (data?.error) throw new Error(data.error);
+          if (data?.error) throw responseError(data);
           const exists = data?.result?.exists !== false && !!data?.result;
           if (exists) callbacks.current.onResult?.(data);
           setState({ key: contextKey, loading: false, missing: !exists, error: null });

@@ -6,6 +6,7 @@ import { clusterPalette } from '../clusterColors';
 import { useRestoredReduction } from '../hooks/useRestoredReduction';
 import { categoryGridSize } from '../hooks/usePlotGeometry';
 import { interleavedScatter, orderedGroupTraces } from './UMAPView';
+import { responseError } from '../publicError';
 
 // Spots drawn where they sit on the tissue image, coloured like the UMAP, so
 // clusters can be read as tissue regions. R serves the coordinates through
@@ -78,7 +79,7 @@ export default function TissueMap({ callApi, datasetInfo, sessionReady, rSession
       const imageQuery = section ? `&image=${encodeURIComponent(section)}` : '';
       const response = await callApi(`/feature-values?gene=${encodeURIComponent(gene)}&reduction=spatial${imageQuery}`,
         {}, { useCache: false });
-      if (response?.error) throw new Error(response.error);
+      if (response?.error) throw responseError(response);
       setGeneData(response);
       setGeneInput(gene);
       setGeneStatus({ loading: false, error: null });
@@ -108,7 +109,7 @@ export default function TissueMap({ callApi, datasetInfo, sessionReady, rSession
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ column: regionColumn.trim(), label: regionName.trim(), x: region.x, y: region.y, image: shownImage || undefined }),
       }, { useCache: false });
-      if (response?.error) throw new Error(response.error);
+      if (response?.error) throw responseError(response);
       setRegionStatus({ saving: false, error: null, message: response?.message || 'Region saved.', undoable: true });
       setRegion(null); setDrawing(false); setRegionName('');
       setColorOptions(options => (options.includes(response.column) ? options : [...options, response.column]));
@@ -124,7 +125,7 @@ export default function TissueMap({ callApi, datasetInfo, sessionReady, rSession
       const response = await callApi('/undo-region', {
         method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}',
       }, { useCache: false });
-      if (response?.error) throw new Error(response.error);
+      if (response?.error) throw responseError(response);
       setRegionStatus({ saving: false, error: null, message: response?.message || 'Region removed.' });
       if (response?.column_removed) {
         setColorOptions(options => options.filter(option => option !== response.column));

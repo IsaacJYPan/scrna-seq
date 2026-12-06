@@ -3,7 +3,7 @@ import {
   X, Image, Download, RefreshCw, ChevronDown, ChevronRight,
   Type, Palette, Settings2, Layers, Loader2, CheckCircle2, AlertCircle, Info
 } from 'lucide-react';
-import { publicErrorMessage } from '../publicError';
+import { publicErrorMessage, responseError } from '../publicError';
 import { safeFigureFileName } from '../figureFileName';
 import { plotTypeLabel } from '../figures/plotTypeLabels';
 import { useFigureProject, parseTags, editorStateFromParams } from '../figures/FigureProjectContext';
@@ -222,7 +222,7 @@ export default function FigureSavePanel({
         headers: { 'Content-Type': 'application/json', 'X-Object-ID': objectId },
         body: JSON.stringify(params)
       });
-      if (data.error) throw new Error(data.error);
+      if (data.error) throw responseError(data);
       if (data.result?.base64) setPreviewB64(data.result.base64);
     } catch (e) {
       setPreviewError(publicErrorMessage(e, 'Preview could not be rendered. Review the figure settings and try again.'));
@@ -347,7 +347,7 @@ export default function FigureSavePanel({
           headers: { 'Content-Type': 'application/json', 'X-Object-ID': objectId },
           body: JSON.stringify(exportParams),
         });
-        if (data.error) throw new Error(data.error);
+        if (data.error) throw responseError(data);
         result = data.result || {};
       }
       const fileName = safeFigureFileName(result.file_name) || safeFigureFileName(result.file_path);

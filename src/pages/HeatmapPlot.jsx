@@ -4,7 +4,7 @@ import React, { useState, useEffect, useCallback } from 'react';
 import Plot, { getPlotHoverStyle } from '../components/Plot';
 import { Grid3x3, AlertTriangle, ImageDown } from 'lucide-react';
 import FigureSavePanel from '../components/FigureSavePanel';
-import { publicErrorMessage } from '../publicError';
+import { publicErrorMessage, responseError } from '../publicError';
 
 // Each gene scaled across clusters (z-score), as marker heatmaps are usually
 // shown: otherwise one highly expressed gene sets the colour range and every
@@ -50,7 +50,7 @@ export default function HeatmapPlot({ datasetInfo, pipelineState, sessionReady, 
     setError(null);
     try {
       const data = await callApi(`/heatmap?top_n=${topN}`, {}, { useCache: false });
-      if (data.error) throw new Error(data.error);
+      if (data.error) throw responseError(data);
       setHeatmapData(data);
     } catch (e) {
       setError(publicErrorMessage(e, 'The marker heatmap could not be prepared. Please try again.'));

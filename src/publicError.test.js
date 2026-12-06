@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { DEFAULT_PUBLIC_ERROR, isTransientComputeBusy, publicErrorMessage } from './publicError';
+import { DEFAULT_PUBLIC_ERROR, isTransientComputeBusy, publicErrorMessage, responseError } from './publicError';
 import { TARGET_CHANGED_MESSAGE, TARGET_CHECKING_MESSAGE, TARGET_DISCONNECTED_MESSAGE, TARGET_UNCONFIRMED_MESSAGE } from './runtime/executionTarget';
 import { SUBMISSION_RECOVERY_MESSAGES } from './executions/submissionRecoveryMessages';
 
@@ -69,5 +69,13 @@ describe('live reload message', () => {
     expect(publicErrorMessage({ message, code: 'R_REQUEST_REFUSED' })).toBe(message);
     expect(publicErrorMessage({ message, code: 'OTHER' }, 'fallback')).toBe('fallback');
     expect(publicErrorMessage({ message: 'Traceback at plumber', code: 'R_REQUEST_REFUSED' }, 'fallback')).toBe('fallback');
+  });
+
+  it('keeps the code of a response error so a placement message still shows', () => {
+    const message = '"Lab laptop" is offline. Start the runner on it and try again.';
+    const error = responseError({ error: message, code: 'RUNNER_OFFLINE' });
+    expect(error.code).toBe('RUNNER_OFFLINE');
+    expect(publicErrorMessage(error, 'The PBMC demo could not be opened.')).toBe(message);
+    expect(publicErrorMessage(responseError({ error: message }), 'fallback')).toBe('fallback');
   });
 });

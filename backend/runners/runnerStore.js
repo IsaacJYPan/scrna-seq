@@ -240,14 +240,14 @@ function createRunnerStore({ query, connect }) {
 
   async function getDefaultRunnerForUser(userId) {
     const { rows } = await query(
-      `SELECT r.id, r.last_seen_at FROM users u
+      `SELECT r.id, r.name, r.last_seen_at FROM users u
          JOIN compute_runners r ON r.id = u.default_runner_id AND r.revoked_at IS NULL
         WHERE u.id = $1`,
       [Number(userId)]
     );
     if (!rows[0]) return null;
     const lastSeen = rows[0].last_seen_at ? new Date(rows[0].last_seen_at).getTime() : 0;
-    return { id: rows[0].id, online: Date.now() - lastSeen < ONLINE_WINDOW_MS };
+    return { id: rows[0].id, name: rows[0].name || null, online: Date.now() - lastSeen < ONLINE_WINDOW_MS };
   }
 
   async function getRunnerName(runnerId) {

@@ -3,7 +3,7 @@ import React, { useState, useEffect, useCallback } from 'react';
 import { Layers, AlertTriangle, CheckCircle2, RefreshCw, GitMerge, FileText } from 'lucide-react';
 import { useTabParams } from '../hooks/useTabParams';
 import { usePipelineStep } from '../hooks/usePipelineStep';
-import { publicErrorMessage } from '../publicError';
+import { publicErrorMessage, responseError } from '../publicError';
 import IntegrationJobPanel from '../components/IntegrationJobPanel';
 
 const METHOD_INFO = {
@@ -81,7 +81,7 @@ function LiveBatchIntegration({
     setColsError(null);
     try {
       const data = await callApi('/object-info');
-      if (data.error) throw new Error(data.error);
+      if (data.error) throw responseError(data);
 
       // Filter to categorical/factor columns with ≥2 unique values
       const categorical = (data.meta_cols || []).filter(
@@ -112,7 +112,7 @@ function LiveBatchIntegration({
     if (!col || !sessionReady) return;
     try {
       const data = await callApi(`/meta-values?column=${encodeURIComponent(col)}`);
-      if (data.error) throw new Error(data.error);
+      if (data.error) throw responseError(data);
       setBatchPreview(data);
     } catch {}
   }, [callApi, sessionReady]);

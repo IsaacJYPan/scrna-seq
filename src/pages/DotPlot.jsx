@@ -4,7 +4,7 @@ import React, { useState, useEffect } from 'react';
 import Plot, { getPlotHoverStyle } from '../components/Plot';
 import { CircleDot, AlertTriangle, ImageDown } from 'lucide-react';
 import FigureSavePanel from '../components/FigureSavePanel';
-import { publicErrorMessage } from '../publicError';
+import { publicErrorMessage, responseError } from '../publicError';
 import { findGeneSuggestions } from '../geneSuggestions';
 import { orderGenesByCluster, scaleRows } from './HeatmapPlot';
 
@@ -56,7 +56,7 @@ export default function DotPlot({ datasetInfo, pipelineState, sessionReady, user
     setError(null);
     try {
       const data = await callApi(`/dot-plot?genes=${encodeURIComponent(chosen.join(','))}`, {}, { useCache: false });
-      if (data.error) throw new Error(data.error);
+      if (data.error) throw responseError(data);
       setDotData(data);
     } catch (e) {
       setError(publicErrorMessage(e, 'The dot plot could not be prepared. Please try again.'));
@@ -72,7 +72,7 @@ export default function DotPlot({ datasetInfo, pipelineState, sessionReady, user
     setError(null);
     try {
       const data = await callApi('/heatmap?top_n=2', {}, { useCache: false });
-      if (data.error) throw new Error(data.error);
+      if (data.error) throw responseError(data);
       const order = orderGenesByCluster(data.genes, scaleRows(data.z));
       const chosen = [...new Set(order.map((index) => data.genes[index]))];
       setGenes(chosen);

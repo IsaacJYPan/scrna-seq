@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { AlertTriangle, CheckCircle2, RefreshCw } from 'lucide-react';
+import { responseError } from '../publicError';
 
 const SUPPORTED_R_TARGET = 'R 4.5.x';
 
@@ -24,7 +25,7 @@ export default function Diagnostics({ apiStatus }) {
     try {
       if (!window.electronAPI?.checkREnv) throw new Error('Support status is unavailable.');
       const result = await window.electronAPI.checkREnv();
-      if (result.error) throw new Error(result.error);
+      if (result.error) throw responseError(result);
       setRVersion(result.version || 'Unknown');
       setRuntimeStatus(result.runtimeStatus || 'unknown');
     } catch {

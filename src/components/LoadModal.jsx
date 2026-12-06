@@ -17,7 +17,7 @@ import {
   Loader2,
   Archive,
 } from 'lucide-react';
-import { publicErrorMessage } from '../publicError';
+import { publicErrorMessage, responseError } from '../publicError';
 
 export function isLiveLoadResult(result) {
   if (!result || typeof result !== 'object' || Array.isArray(result)) return false;
@@ -121,7 +121,7 @@ export default function LoadModal({
       });
       const headers = { ...(options.headers || {}), 'X-Object-ID': analysisObject.id };
       const data = await window.electronAPI.apiRequest(endpoint, { ...options, headers });
-      if (data?.error) throw new Error(data.error);
+      if (data?.error) throw responseError(data);
       if (!isLiveLoadResult(data?.result)) {
         throw new Error('The R runtime returned an incomplete load summary.');
       }

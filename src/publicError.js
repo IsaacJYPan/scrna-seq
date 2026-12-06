@@ -111,3 +111,13 @@ export function isTransientComputeBusy(value) {
 }
 
 export { DEFAULT_PUBLIC_ERROR };
+
+// Turns an `{ error, code }` response into an Error that keeps its code, so
+// publicErrorMessage can still show a message the server meant people to read
+// (a computer that is offline, data kept elsewhere) instead of the fallback.
+export function responseError(data) {
+  const error = new Error(String(data?.error || ''));
+  if (data?.code) error.code = data.code;
+  if (data?.status) error.status = data.status;
+  return error;
+}

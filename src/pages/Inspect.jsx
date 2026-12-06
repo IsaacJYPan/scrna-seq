@@ -5,7 +5,7 @@ import {
   RefreshCw, CheckSquare, Square, AlertTriangle,
   Check, Plus
 } from 'lucide-react';
-import { publicErrorMessage } from '../publicError';
+import { publicErrorMessage, responseError } from '../publicError';
 import { friendlyColumnName } from '../columnLabels';
 
 function roundShown(value) {
@@ -204,7 +204,7 @@ function AddMetadataTab({ onMetaAdded, info, callApi, legacyLiveMutationToolsEna
         value_columns: selectedCols.join(','),
       });
       const data = await callApi(`/add-metadata?${params}`);
-      if (data.error) throw new Error(data.error);
+      if (data.error) throw responseError(data);
       else { setResult(data); onMetaAdded?.(); }
     } catch (e) {
       setError(publicErrorMessage(e));
@@ -226,7 +226,7 @@ function AddMetadataTab({ onMetaAdded, info, callApi, legacyLiveMutationToolsEna
           mapping: mapping,
         }),
       });
-      if (data.error) throw new Error(data.error);
+      if (data.error) throw responseError(data);
       else { setResult(data); onMetaAdded?.(); }
     } catch (e) {
       setError(publicErrorMessage(e));
@@ -487,7 +487,7 @@ function SubsetTab({ info, obj, onSubsetCreated, parentSessionPath, workspaceObj
           new_name: newName,
         }),
       }, { useCache: false });
-      if (data.error) throw new Error(data.error);
+      if (data.error) throw responseError(data);
       onSubsetCreated?.(data, newName);
     } catch (e) {
       setError(publicErrorMessage(e));

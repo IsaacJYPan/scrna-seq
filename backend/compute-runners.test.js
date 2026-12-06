@@ -498,6 +498,7 @@ describe.skipIf(!CONFIGURED)('compute runners', () => {
     const res = await api(server, '/api/r/health', { token: alice.token });
     expect(res.status).toBe(503);
     expect(res.data.code).toBe('RUNNER_OFFLINE');
+    expect(res.data.error).toMatch(/^"Lab workstation" is offline\./);
   });
 
   it('moves a new pipeline run waiting for an offline computer to the server, and keeps runs that need that computer', async () => {

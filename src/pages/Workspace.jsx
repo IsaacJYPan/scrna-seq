@@ -12,7 +12,7 @@ import {
   Trash2,
   MoreVertical,
 } from 'lucide-react';
-import { publicErrorMessage } from '../publicError';
+import { publicErrorMessage, responseError } from '../publicError';
 import LoadModal, { isLiveLoadResult } from '../components/LoadModal';
 import AiAuthorshipBadge from '../components/AiAuthorshipBadge';
 import { latestVersions } from './latestVersions';
@@ -342,7 +342,7 @@ export default function Workspace({
         `/load-data?min_cells=${minCells}&min_features=${minFeatures}`,
         { headers: { 'X-Object-ID': selectedObject.id } }
       );
-      if (data?.error) throw new Error(data.error);
+      if (data?.error) throw responseError(data);
       if (!isLiveLoadResult(data?.result)) {
         throw new Error('The R runtime returned an incomplete load summary.');
       }

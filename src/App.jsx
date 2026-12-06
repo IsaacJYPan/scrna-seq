@@ -20,7 +20,7 @@ import {
   serverUnsavedLiveChanges,
 } from './liveRState';
 import { saveAndOpenCurrentAnalysis } from './liveCheckpointSave';
-import { publicErrorMessage } from './publicError';
+import { publicErrorMessage, responseError } from './publicError';
 import { setLiveReloadWaiter } from './api';
 import { getExecutionTargetSnapshot } from './runtime/executionTarget';
 import { originalHistoryScopeChanged, prepareOriginalObjectHistory } from './analyses/openOriginalHistory';
@@ -1094,7 +1094,7 @@ export default function App() {
         setUnsavedLiveChanges(serverUnsaved);
         setLiveRecoveryNotice('');
       }
-      if (data.error) throw new Error(data.error);
+      if (data.error) throw responseError(data);
 
       if (data.provenance) {
         data.provenance.parentIds = parentIds;

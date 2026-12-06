@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { CheckCircle2, Loader2, RefreshCw, Tags } from 'lucide-react';
-import { isTransientComputeBusy, publicErrorMessage } from '../publicError';
+import { isTransientComputeBusy, publicErrorMessage, responseError } from '../publicError';
 
 // Mirrors the R-side rule for a column that can become the active identity
 // and the Study Design "cell type column" field.
@@ -102,7 +102,7 @@ export default function ClusterAnnotationPanel({
         if (!isTransientComputeBusy(data?.error) || attempt === 5) break;
         await new Promise(resolve => window.setTimeout(resolve, 400 * (attempt + 1)));
       }
-      if (data?.error) throw new Error(data.error);
+      if (data?.error) throw responseError(data);
       const values = (Array.isArray(data?.values) ? data.values : [])
         .filter(row => row && row.value !== undefined && row.value !== null)
         .map(row => ({ value: String(row.value), count: Number(row.count) || 0, label: typeof row.label === 'string' ? row.label : '' }))
@@ -142,7 +142,7 @@ export default function ClusterAnnotationPanel({
           set_identity: setIdentity,
         }),
       }, { useCache: false });
-      if (data?.error) throw new Error(data.error);
+      if (data?.error) throw responseError(data);
       setApplied({
         column: columnName.trim(),
         identity: setIdentity,
