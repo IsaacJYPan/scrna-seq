@@ -740,6 +740,7 @@ describe('API Client (electronAPI)', () => {
       updatedAt: '2026-08-01T00:00:00.000Z',
       where: 'server',
       runnerName: null,
+      serverCanRun: false,
       capabilities: { pathwayEnrichment: false, cellChat: true },
     });
     expect(global.fetch).toHaveBeenCalledWith('/api/runtime/compute-status', expect.any(Object));
@@ -758,6 +759,7 @@ describe('API Client (electronAPI)', () => {
       updatedAt: null,
       where: 'server',
       runnerName: null,
+      serverCanRun: false,
       capabilities: {},
     });
   });

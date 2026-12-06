@@ -2236,8 +2236,24 @@ async function moveQueuedProjectJobToServer(userId, projectId, jobId) {
     if (row.status !== 'queued' || !row.runner_id) {
       throw codedError('JOB_NOT_MOVABLE', 'Only a run that is still waiting for a computer can move.');
     }
-    if (!SERVER_MOVABLE_JOB_TYPES.has(row.job_type) || row.analysis_object_id) {
-      throw codedError('JOB_NOT_MOVABLE', 'This run uses results kept on that computer, so it has to run there.');
+    if (!SERVER_MOVABLE_JOB_TYPES.has(row.job_type)) {
+      throw codedError('JOB_NOT_MOVABLE', 'Only a new pipeline run can move to the server.');
+    }
+    // A pipeline's input record starts empty; refuse only when it was saved
+    // by a run on a computer, since that saved version is kept there.
+    if (row.analysis_object_id) {
+      const saved = await client.query(
+        `SELECT 1 FROM job_artifacts a JOIN jobs j ON j.id = a.job_id
+          WHERE a.artifact_type = 'checkpoint' AND a.project_id = $2 AND j.runner_id IS NOT NULL
+            AND (a.result_analysis_object_id = $1 OR a.id = (
+              SELECT e.metadata_json::jsonb ->> 'checkpointArtifactId' FROM analysis_object_edges e
+               WHERE e.child_analysis_object_id = $1 AND e.project_id = $2 AND e.edge_type = 'checkpoint_fork' LIMIT 1))
+          LIMIT 1`,
+        [row.analysis_object_id, pid]
+      );
+      if (saved.rows.length) {
+        throw codedError('JOB_NOT_MOVABLE', 'This run uses results kept on that computer, so it has to run there.');
+      }
     }
     if (row.dataset_id) {
       const dataset = await client.query('SELECT stored_on_runner_id FROM datasets WHERE id = $1', [row.dataset_id]);

@@ -5,6 +5,7 @@ import useExecutionTarget from '../runtime/useExecutionTarget';
 import ExecutionTargetEvidence from './ExecutionTargetEvidence';
 import useSubmissionRecovery from '../executions/useSubmissionRecovery';
 import { clearProjectSubmissionRecovery, clearSubmissionRecovery, selectRecoveredRun } from '../executions/submissionRecovery';
+import QueuedComputeNote from './QueuedComputeNote';
 
 const activeStatuses = new Set(['queued', 'running', 'reserved']);
 const stateLabels = { queued: 'Waiting for compute', running: 'Running', reserved: 'Preparing', completed: 'Complete', failed: 'Needs attention', canceled: 'Canceled', unknown: 'Unconfirmed' };
@@ -72,6 +73,21 @@ function WorkerObservation({ worker }) {
     </dl>
     {worker.note && <p className="text-textMuted">{worker.note}</p>}
   </section>;
+}
+
+// Says why a waiting run is waiting and, when it can, offers the server.
+function WaitingRunNote({ projectId, runId, createdAt, onMoved }) {
+  const [job, setJob] = useState(null);
+  useEffect(() => {
+    let active = true;
+    setJob(null);
+    if (!/^job_[0-9a-f]+$/.test(String(runId)) || typeof window.electronAPI?.getProjectJob !== 'function') return undefined;
+    window.electronAPI.getProjectJob(projectId, runId)
+      .then((value) => { if (active) setJob(value?.job || value || null); })
+      .catch(() => { /* the note still explains the wait without the job */ });
+    return () => { active = false; };
+  }, [projectId, runId]);
+  return <QueuedComputeNote createdAt={createdAt} job={job} projectId={projectId} onMoved={onMoved} />;
 }
 
 export default function RunMonitor({ projectId, userId }) {
@@ -241,6 +257,7 @@ export default function RunMonitor({ projectId, userId }) {
         {visibleDetail && <>
           <h4 className="font-semibold">{lastConfirmed ? 'Last confirmed server state' : 'Server state'}: {stateLabels[visibleDetail.status] || 'Unconfirmed'}</h4>
           <p className="text-xs">{label(visibleDetail)}</p>
+          {visibleDetail.status === 'queued' && !lastConfirmed && <WaitingRunNote projectId={projectId} runId={visibleDetail.id} createdAt={visibleDetail.timestamps?.createdAt} onMoved={() => readDetail(visibleDetail.id)} />}
           <dl className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-4 gap-y-1 text-xs">
             <dt>Run elapsed</dt><dd aria-label="Run elapsed time">{duration(timing?.runElapsedMs)}</dd>
             <dt>Started</dt><dd>{date(visibleDetail.timestamps?.startedAt)}</dd>

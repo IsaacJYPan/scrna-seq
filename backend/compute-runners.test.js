@@ -514,13 +514,24 @@ describe.skipIf(!CONFIGURED)('compute runners', () => {
        VALUES ($1, $2, $3, $3, '10x_h5', 'uploaded', 'valid', $4)`, [id, pid, alice.user.id, runnerId]);
     await insertDataset('ds_server', null);
     await insertDataset('ds_laptop', paired.runnerId);
-    const insertJob = async (id, jobType, datasetId) => {
-      await dbmod.query(`INSERT INTO jobs (id, owner_user_id, project_id, dataset_id, job_type, status, parameters_json)
-        VALUES ($1, $2, $3, $4, $5, 'queued', '{}')`, [id, alice.user.id, pid, datasetId, jobType]);
+    // Pipeline runs carry an input record, as real ones do.
+    const insertObject = (id) => dbmod.query(
+      `INSERT INTO analysis_objects (id, owner_user_id, project_id, object_type) VALUES ($1, $2, $3, 'seurat_object')`, [id, alice.user.id, pid]);
+    await insertObject('ao_0a0a0a0a0a0a0a0a0a0a0a01');
+    await insertObject('ao_0a0a0a0a0a0a0a0a0a0a0a02');
+    const insertJob = async (id, jobType, datasetId, objectId = null) => {
+      await dbmod.query(`INSERT INTO jobs (id, owner_user_id, project_id, dataset_id, job_type, status, parameters_json, analysis_object_id)
+        VALUES ($1, $2, $3, $4, $5, 'queued', '{}', $6)`, [id, alice.user.id, pid, datasetId, jobType, objectId]);
     };
-    await insertJob('job_a1', 'seurat.pipeline.v1', 'ds_server');
+    await insertJob('job_a1', 'seurat.pipeline.v1', 'ds_server', 'ao_0a0a0a0a0a0a0a0a0a0a0a01');
     await insertJob('job_b2', 'seurat.pipeline.v1', 'ds_laptop');
     await insertJob('job_c3', 'r.runtime.check', null);
+    // An input saved by an earlier run on the computer stays with it.
+    await insertJob('job_d4', 'seurat.pipeline.v1', 'ds_server', 'ao_0a0a0a0a0a0a0a0a0a0a0a02');
+    await dbmod.query(`UPDATE jobs SET status = 'completed', runner_id = $1 WHERE id = 'job_c3'`, [paired.runnerId]);
+    await dbmod.query(
+      `INSERT INTO job_artifacts (id, project_id, job_id, result_analysis_object_id, created_by_user_id, artifact_type, storage_kind)
+       VALUES ('art_onlaptop', $1, 'job_c3', 'ao_0a0a0a0a0a0a0a0a0a0a0a02', $2, 'checkpoint', 'local_internal')`, [pid, alice.user.id]);
     const runnerOf = async (id) => (await dbmod.query('SELECT runner_id FROM jobs WHERE id = $1', [id])).rows[0].runner_id;
     expect(await runnerOf('job_a1')).toBe(paired.runnerId);
 
@@ -538,6 +549,9 @@ describe.skipIf(!CONFIGURED)('compute runners', () => {
     expect(kept.status).toBe(409);
     expect(kept.data).toMatchObject({ code: 'JOB_NOT_MOVABLE', error: expect.stringMatching(/kept on that computer/) });
     expect((await move('job_c3')).status).toBe(409);
+    const saved = await move('job_d4');
+    expect(saved.status).toBe(409);
+    expect(saved.data.error).toMatch(/results kept on that computer/);
     expect(await runnerOf('job_b2')).toBe(paired.runnerId);
     expect([403, 404]).toContain((await move('job_b2', bob.token)).status);
   });

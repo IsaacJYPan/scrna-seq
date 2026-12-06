@@ -25,7 +25,7 @@ export function queuedComputeMessage(computeStatus, waitedMs) {
 // A new pipeline run waiting for an offline computer can run on the server
 // instead; the server refuses runs that need data kept on that computer.
 export function canOfferServerRun(computeStatus, job) {
-  return Boolean(job?.runnerId && !job.analysisObjectId
+  return Boolean(job?.runnerId
     && ['seurat.pipeline.v1', 'spatial.seurat.v1'].includes(job.jobType)
     && computeStatus?.where === 'runner' && computeStatus.status === 'unavailable' && computeStatus.serverCanRun);
 }
@@ -51,16 +51,24 @@ export default function QueuedComputeNote({ createdAt, job, projectId, onMoved }
     return () => { active = false; window.clearInterval(id); };
   }, []);
 
+  const [moved, setMoved] = useState(false);
   const started = parseServerTime(createdAt);
-  const message = queuedComputeMessage(computeStatus, started ? now - started.getTime() : 0);
+  // A run that is not bound to a computer (or was just moved off one) waits
+  // for the server, whatever computer new analyses go to.
+  const onServer = moved || (job && !job.runnerId);
+  const status = onServer && computeStatus?.where === 'runner' ? { where: 'server', status: 'ready' } : computeStatus;
+  const message = moved
+    ? 'Moved to this server. It starts when the server is free.'
+    : queuedComputeMessage(status, started ? now - started.getTime() : 0);
   if (!message) return null;
-  const offer = canOfferServerRun(computeStatus, job) && typeof window.electronAPI?.runProjectJobOnServer === 'function';
+  const offer = !moved && canOfferServerRun(computeStatus, job) && typeof window.electronAPI?.runProjectJobOnServer === 'function';
   const move = async () => {
     setMoving(true);
     setMoveError(null);
     try {
-      const moved = await window.electronAPI.runProjectJobOnServer(projectId, job.id);
-      onMoved?.(moved);
+      const next = await window.electronAPI.runProjectJobOnServer(projectId, job.id);
+      setMoved(true);
+      onMoved?.(next);
     } catch (error) {
       setMoveError(publicErrorMessage(error, 'The run could not move to the server.'));
     } finally {
