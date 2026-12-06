@@ -545,6 +545,7 @@ export default function ProjectHistory({
                   jobs={otherJobs}
                   analysisObjects={currentWs?.objects || []}
                   userId={userId}
+                  onOpenRun={openRunDetails}
                   emptyTitle="No other project runs"
                   emptyCopy="Only their saved results are recorded."
                 />
