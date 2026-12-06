@@ -38,7 +38,7 @@ function messageFor(error) {
 const SERVER_SIDE_STATES = new Set(['not-configured', 'unreachable', 'incompatible', 'demo-disabled']);
 
 const ACCESS_MESSAGES = {
-  'not-configured': 'R console is not set up on this server. Ask your administrator to turn it on.',
+  'not-configured': <>The R console is turned off on this installation. If you run the app yourself, turn it on by running <code className="whitespace-nowrap rounded bg-background px-1 py-0.5 text-xs">npm run local:setup -- --r-console</code> (it needs Docker, and the first build takes 30 to 60 minutes), then restart the app. Otherwise ask whoever runs the server.</>,
   unreachable: 'The isolated R runtime is unavailable. Ask the installation administrator to start or reconnect it, then check again.',
   incompatible: 'The R runtime does not match this installation’s supported profile. The installation administrator must update its image or connection credentials.',
   'access-required': 'Your account needs R execution access. An administrator can grant access, or an owner can give you an analyst role when project-role access is enabled.',

@@ -24,11 +24,11 @@ const CAPABILITY_LABELS = {
   'metadata.read': 'Read project and dataset metadata',
   'results.read': 'Read completed run summaries',
   'results.inspect': 'Inspect result tables, diagnostics and figure previews of its own runs',
-  'proposal.create': 'Submit code or method proposals (inert)',
+  'proposal.create': 'Suggest code or method changes (nothing runs until you accept one)',
   'workflow.plan': 'Plan runs of approved workflows in your studies',
   'workflow.executeApproved': 'Run approved workflows within study budgets',
   'run.cancelOwn': 'Cancel its own runs',
-  'development.executeCandidate': 'Run its own R code in your sandboxes (no network, read-only inputs, draft outputs)',
+  'development.executeCandidate': 'Run its own R code in test spaces you set up (no internet, cannot change your data, results stay drafts)',
   'report.write': 'Draft report sections for review',
 };
 
@@ -212,10 +212,10 @@ function AgentAccessProject({ currentWs, userId, projectId, refreshAnalysisObjec
     <div className="page-scroll custom-scrollbar">
       <div className="page-column space-y-6">
         <PageHeader title="Agent access" icon={Bot} className="border-b border-border pb-5"
-          description={<>Give an AI agent narrow, revocable access to <span className="font-bold text-text">{project?.name || 'this project'}</span>.{' '}
+          description={<>Give an AI agent limited access, which you can take back, to <span className="font-bold text-text">{project?.name || 'this project'}</span>.{' '}
             <InfoTip label="What an agent can do here">
-              <span className="block">An agent acts with its own credential, never your session. Its authority is what you delegate, narrowed by your current project role and re-checked on every request.</span>
-              <span className="block">Agents can read bounded metadata, submit inert proposals, and run approved workflows inside your studies. If you allow it, they can also run their own R in sandboxes you set up; that code is flagged as AI-written and its outputs stay drafts until you review them. They cannot export data, approve workflows, or accept results.</span>
+              <span className="block">An agent acts with its own credential, never your session. It can only do what you allow here, never more than your own project role, and this is checked on every request.</span>
+              <span className="block">Agents can read dataset details, suggest changes that do nothing until you accept them, and run approved workflows inside your studies. If you allow it, they can also run their own R in test spaces you set up; that code is marked as written by AI and its results stay drafts until you review them. They cannot export data, approve workflows, or accept results.</span>
               <span className="block">Run the agent under a separate account or isolated runtime that cannot reach your browser, SSH keys, or password. If an agent can use your own login, its actions cannot be told apart from yours.</span>
             </InfoTip></>}
           actions={<button onClick={() => { setRefreshToken((n) => n + 1); load(); }} disabled={loading || Boolean(busy)} className="btn btn-secondary">
@@ -245,7 +245,7 @@ function AgentAccessProject({ currentWs, userId, projectId, refreshAnalysisObjec
         <PageTabs label="Agent access sections" idPrefix="agent-access" selected={section} onSelect={setSection} tabs={[
           { id: 'agents', label: 'Agents', count: delegations.length },
           { id: 'workflows', label: 'Workflows' },
-          { id: 'sandboxes', label: 'Sandboxes' },
+          { id: 'sandboxes', label: 'Test spaces' },
           { id: 'reports', label: 'Reports' },
           { id: 'proposals', label: 'Proposals', count: proposals.filter(proposal => proposal.reviewState === 'open').length },
           { id: 'activity', label: 'Activity' },
@@ -257,24 +257,31 @@ function AgentAccessProject({ currentWs, userId, projectId, refreshAnalysisObjec
             className="group rounded-lg border border-border bg-surface">
           <summary className="flex cursor-pointer list-none items-center justify-between gap-3 rounded-lg p-5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary">
             <span>
-              <span className="block text-lg font-bold text-text">Delegate to a new agent</span>
-              <span className="mt-1 block text-sm text-textMuted">You remain the responsible sponsor. You can revoke it at any time.</span>
+              <span className="block text-lg font-bold text-text">Add an agent</span>
+              <span className="mt-1 block text-sm text-textMuted">You stay responsible for what it does, and you can take its access away at any time.</span>
             </span>
             <ChevronDown size={18} aria-hidden="true" className="shrink-0 text-textMuted transition-transform group-open:rotate-180" />
           </summary>
-          <form onSubmit={create} className="space-y-4 px-5 pb-5" aria-label="Delegate to a new agent">
+          <form onSubmit={create} className="space-y-4 px-5 pb-5" aria-label="Add an agent">
+            {!delegations.length && (
+              <ol className="list-decimal space-y-1 rounded-lg border border-border bg-background p-3 pl-8 text-sm text-textMuted">
+                <li>Name the agent and tick what it may do. Read only is a safe start.</li>
+                <li>Press Create agent and credential at the bottom. A key appears once; copy it into the agent's settings as <code>CAIRN_AGENT_TOKEN</code>.</li>
+                <li>Watch what it does under Activity and Reports, and take its access away here at any time.</li>
+              </ol>
+            )}
             <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
               <label className="space-y-1 text-xs font-bold text-textMuted">Agent name
                 <input required maxLength={120} value={form.agentName} onChange={e => setForm(f => ({ ...f, agentName: e.target.value }))}
                   className="w-full rounded border border-border bg-background px-3 py-2 text-sm font-normal text-text" placeholder="QC assistant" />
               </label>
-              <label className="space-y-1 text-xs font-bold text-textMuted">Client label (optional, descriptive only)
+              <label className="space-y-1 text-xs font-bold text-textMuted">Where it runs (optional note, for example "Claude Code on my laptop")
                 <input maxLength={120} value={form.clientLabel} onChange={e => setForm(f => ({ ...f, clientLabel: e.target.value }))}
                   className="w-full rounded border border-border bg-background px-3 py-2 text-sm font-normal text-text" />
               </label>
             </div>
             <fieldset className="space-y-2">
-              <legend className="text-xs font-bold text-textMuted">Capabilities</legend>
+              <legend className="text-xs font-bold text-textMuted">What it may do</legend>
               <div className="flex flex-wrap gap-2 pb-1">
                 <button type="button" className="btn btn-secondary text-xs" onClick={() => setForm(f => ({ ...f, capabilities: ['metadata.read', 'results.read'].filter(name => catalog.some(cap => cap.name === name)) }))}>Read only</button>
                 <button type="button" className="btn btn-secondary text-xs" onClick={() => setForm(f => ({ ...f, disclosureProfile: 'labels', capabilities: catalog.filter(cap => !role || (cap.sponsorRoles || []).includes(role)).map(cap => cap.name) }))}>Full analyst</button>
@@ -325,18 +332,18 @@ function AgentAccessProject({ currentWs, userId, projectId, refreshAnalysisObjec
               </label>
             </div>
             </details>
-            <p className="text-xs text-textMuted">Never available to agents: data export, approving workflows, or accepting results. Their own R runs only in sandboxes you create.</p>
+            <p className="text-xs text-textMuted">Never available to agents: data export, approving workflows, or accepting results. Their own R runs only in test spaces you create.</p>
             <button type="submit" disabled={Boolean(busy) || !form.agentName.trim() || form.capabilities.length === 0} className="btn btn-primary inline-flex items-center gap-2 text-sm">
               {busy === 'create' ? <Loader2 size={16} className="animate-spin" /> : <Bot size={16} />} Create agent and credential
             </button>
           </form>
           </details>
 
-          <section className="space-y-3" aria-label="Delegated agents">
+          <section className="space-y-3" aria-label="Your agents">
             <div className="flex flex-wrap items-center justify-between gap-3">
               <div>
-                <h3 className="text-lg font-bold text-text">Delegated agents</h3>
-                <p className="mt-1 text-sm text-textMuted">{data?.scope === 'project' ? 'All agents in this project.' : 'Agents you sponsor.'}</p>
+                <h3 className="text-lg font-bold text-text">Agents with access</h3>
+                <p className="mt-1 text-sm text-textMuted">{data?.scope === 'project' ? 'All agents in this project.' : 'Agents you added.'}</p>
               </div>
               <div className="flex flex-wrap gap-2">
                 <button type="button" disabled={Boolean(busy)} onClick={() => mutateAndReload('kill:mine', () => api.revokeAllAgentDelegations(projectId, 'mine'))} className="btn btn-secondary text-sm">
@@ -360,7 +367,7 @@ function AgentAccessProject({ currentWs, userId, projectId, refreshAnalysisObjec
                       <span className="rounded border border-violet-500/30 bg-violet-500/10 px-2 py-0.5 text-xs font-medium text-violet-700 dark:text-violet-300">agent</span>
                       <StatusBadge status={d.status} />
                     </div>
-                    <p className="text-textMuted">Sponsor: {d.sponsor.displayName}{Number(d.sponsor.userId) === Number(userId) ? ' (you)' : ''}{d.agent.clientLabel ? ` · Client: ${d.agent.clientLabel}` : ''}</p>
+                    <p className="text-textMuted">Added by {d.sponsor.displayName}{Number(d.sponsor.userId) === Number(userId) ? ' (you)' : ''}{d.agent.clientLabel ? ` · Client: ${d.agent.clientLabel}` : ''}</p>
                     <p className="flex flex-wrap items-center gap-1 text-textMuted">
                       {d.capabilities.length} permission{d.capabilities.length === 1 ? '' : 's'}{d.capabilities.includes('workflow.executeApproved') && d.usage ? ` · ${cpuUsed(d.usage.reservedCpuSeconds)} of ${Math.round((d.policy.maxReservedCpuSeconds ?? 0) / 360) / 10} CPU-hours used` : ''}
                       <InfoTip label={`Permissions and limits of ${d.agent.displayName}`}>

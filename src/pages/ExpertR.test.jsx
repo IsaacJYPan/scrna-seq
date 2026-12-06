@@ -93,7 +93,7 @@ describe('ExpertR', () => {
       .mockResolvedValueOnce({ expertREnabled: false, expertRProfile: null, expertRStatus: { state: 'not-configured' } })
       .mockResolvedValueOnce({ expertREnabled: true, expertRProfile: { id: 'expert.r.v1', packages: ['Seurat'] }, expertRStatus: { state: 'ready', accessPolicy: 'project-roles' } });
     render(<ExpertR currentWs={currentWs} datasetInfo={{ id: 'ao_private_1', projectId: 'proj_private_1' }} userId={7} deploymentPolicy={{ expertREnabled: false }} />);
-    expect(await screen.findByText(/not set up on this server/i)).toBeInTheDocument();
+    expect(await screen.findByText(/R console is turned off on this installation/i)).toBeInTheDocument();
     expect(window.electronAPI.getExpertRCapabilities).toHaveBeenCalledWith('proj_private_1');
     fireEvent.click(screen.getByText('For administrators'));
     expect(screen.getByText('node scripts/configure-private-r.js --help')).toBeInTheDocument();

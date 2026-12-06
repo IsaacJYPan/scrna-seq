@@ -137,7 +137,7 @@ export default function AgentSandboxes({ projectId, role, userId, theme, onChang
         if (mounted.current) setCluster((targets?.targets || []).find((t) => t.name === 'slurm' && t.configured) || null);
       }
     } catch (err) {
-      if (mounted.current) setError(publicErrorMessage(err?.message, 'Agent sandboxes are unavailable.'));
+      if (mounted.current) setError(publicErrorMessage(err?.message, 'Agent test spaces are unavailable.'));
     }
   }, [api, projectId, userId]);
 
@@ -147,7 +147,7 @@ export default function AgentSandboxes({ projectId, role, userId, theme, onChang
       const res = await api.getAgentSandbox(projectId, id);
       if (mounted.current) setDetail(res?.sandbox || null);
     } catch (err) {
-      if (mounted.current) setError(publicErrorMessage(err?.message, 'The sandbox could not be loaded.'));
+      if (mounted.current) setError(publicErrorMessage(err?.message, 'The test space could not be loaded.'));
     }
   }, [api, projectId]);
 
@@ -185,16 +185,16 @@ export default function AgentSandboxes({ projectId, role, userId, theme, onChang
 
   if (!api.listAgentSandboxes) return null;
   return (
-    <section className="space-y-4" aria-label="Agent sandboxes">
+    <section className="space-y-4" aria-label="Agent test spaces">
       <div>
-        <h3 className="flex items-center gap-2 text-lg font-bold text-text"><Boxes size={18} className="text-primary" /> Sandboxes for the agent's own code</h3>
-        <p className="mt-1 text-sm text-textMuted">An agent with the sandbox capability can write and run its own R scripts here. Each run gets a read-only copy of the analysis you pick, no network, and fixed CPU, memory, time, and output limits. Nothing it produces changes existing work: outputs stay drafts until you promote one, which publishes it to the project as a branch.</p>
+        <h3 className="flex items-center gap-2 text-lg font-bold text-text"><Boxes size={18} className="text-primary" /> Test spaces for the agent's own R code</h3>
+        <p className="mt-1 text-sm text-textMuted">A test space is a closed area where an agent you allow can write and run its own R scripts. Each run gets a copy of the analysis you pick that it cannot change, no internet, and fixed limits on computer time, memory and output size. Nothing it makes changes your existing work: its results stay drafts until you choose to keep one, which adds it to the project as a branch.</p>
       </div>
       {error && <p role="alert" className="rounded border border-danger/30 bg-danger/10 p-3 text-sm text-danger">{error}</p>}
 
       {canWrite && (
-        <form onSubmit={create} aria-label="Create a sandbox" className="space-y-3 rounded-lg border border-border bg-surface p-4 text-sm">
-          <h4 className="font-bold text-text">New sandbox</h4>
+        <form onSubmit={create} aria-label="Create a test space" className="space-y-3 rounded-lg border border-border bg-surface p-4 text-sm">
+          <h4 className="font-bold text-text">New test space</h4>
           <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
             <label className="space-y-1 text-xs font-bold text-textMuted">Name
               <input required maxLength={200} value={form.name} onChange={(e) => setForm((f) => ({ ...f, name: e.target.value }))} className="w-full rounded border border-border bg-background px-3 py-2 text-sm font-normal text-text" />
@@ -208,7 +208,7 @@ export default function AgentSandboxes({ projectId, role, userId, theme, onChang
                   <option value="local">This installation (2 CPUs, 8 GiB, 15 min per run)</option>
                   <option value="slurm">Slurm cluster</option>
                 </select>
-                {!cluster.sandbox?.ready && <span className="block font-normal">{cluster.sandbox?.reason || 'The cluster is not qualified for sandbox runs.'}</span>}
+                {!cluster.sandbox?.ready && <span className="block font-normal">{cluster.sandbox?.reason || 'The cluster has not been checked for agent runs yet.'}</span>}
               </label>
             )}
             {form.target === 'slurm' && cluster?.sandbox?.ready && (
@@ -252,12 +252,12 @@ export default function AgentSandboxes({ projectId, role, userId, theme, onChang
             )}
           </fieldset>
           <button type="submit" disabled={Boolean(busy) || !form.name.trim() || form.objectIds.length === 0} className="btn btn-primary text-sm">
-            {busy === 'create' ? <Loader2 size={16} className="animate-spin" /> : null} Create sandbox
+            {busy === 'create' ? <Loader2 size={16} className="animate-spin" /> : null} Create test space
           </button>
         </form>
       )}
 
-      {sandboxes.length === 0 ? <p className="text-sm text-textMuted">No sandboxes yet.</p> : (
+      {sandboxes.length === 0 ? <p className="text-sm text-textMuted">No test spaces yet.</p> : (
         <ul className="space-y-2">
           {sandboxes.map((s) => (
             <li key={s.id} className="rounded-lg border border-border bg-surface p-4 text-sm">

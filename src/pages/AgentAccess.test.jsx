@@ -57,7 +57,7 @@ describe('AgentAccess', () => {
   it('shows the agent, its sponsor, and effective limits, and offers only delegable capabilities', async () => {
     render(<AgentAccess currentWs={workspace} userId={7} />);
     expect(await screen.findByText('QC helper', { selector: 'p' })).toBeInTheDocument();
-    expect(screen.getByText(/Sponsor: Dana \(you\)/)).toBeInTheDocument();
+    expect(screen.getByText(/Added by Dana \(you\)/)).toBeInTheDocument();
     expect(screen.getByText(/10 open proposals, 60 requests\/min, no runs/)).toBeInTheDocument();
     expect(screen.getByLabelText(/Read project and dataset metadata/)).toBeEnabled();
     expect(screen.queryByText('workflow.executeApproved')).not.toBeInTheDocument();
@@ -68,7 +68,7 @@ describe('AgentAccess', () => {
     render(<AgentAccess currentWs={workspace} userId={7} />);
     await screen.findByText('QC helper', { selector: 'p' });
     fireEvent.change(screen.getByLabelText('Agent name'), { target: { value: 'New agent' } });
-    fireEvent.click(screen.getByLabelText(/Submit code or method proposals/));
+    fireEvent.click(screen.getByLabelText(/Suggest code or method changes/));
     fireEvent.click(screen.getByRole('button', { name: /create agent and credential/i }));
     expect(await screen.findByTestId('agent-token')).toHaveTextContent(TOKEN);
     // The one-time token appears above the form, so focus moves to it.
