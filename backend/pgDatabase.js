@@ -1071,6 +1071,7 @@ function rowToAnalysisObject(row) {
     metadata: JSON.parse(row.metadata_json || '{}'),
     createdByProvenanceId: row.created_by_provenance_id,
     createdAt: row.created_at,
+    hiddenAt: row.hidden_at || null,
     // Present only on reads that join it (AI_AUTHORSHIP_SELECT).
     ...(row.ai_authorship ? { aiAuthorship: aiAuthorshipFromRow(row.ai_authorship) } : {}),
     ...(row.agent_trial ? { agentTrial: agentTrialFromRow(row.agent_trial) } : {}),
@@ -1412,6 +1413,9 @@ async function listProjectAnalysisObjects(userId, projectId, filters = {}) {
   for (const [field, column] of Object.entries(allowed)) {
     if (filters[field]) { params.push(String(filters[field])); clauses.push(`${column} = $${params.length}`); }
   }
+  // Hidden datasets stay in every internal read; a list for people leaves
+  // them out unless asked.
+  if (filters.excludeHidden) clauses.push('ao.hidden_at IS NULL');
   const { rows } = await query(
     `SELECT ao.*, ${AI_AUTHORSHIP_SELECT}, ${AGENT_TRIAL_SELECT}, ${SAVED_VERSION_SELECT} FROM analysis_objects ao WHERE ${clauses.join(' AND ')} ORDER BY ao.created_at DESC, ao.id DESC`,
     params
@@ -1499,7 +1503,7 @@ async function discardEmptyProjectAnalysisObject(userId, projectId, objectId) {
     );
     const row = rows[0];
     if (!row) throw codedError('ANALYSIS_OBJECT_NOT_FOUND', 'Analysis object not found.');
-    const inUse = () => codedError('ANALYSIS_OBJECT_IN_USE', 'This dataset holds data or results, so it was not removed.');
+    const inUse = () => codedError('ANALYSIS_OBJECT_IN_USE', 'This dataset holds data or results, so it cannot be deleted. Hide it from the list instead; its runs and saved versions are kept.');
     if (Number(row.owner_user_id) !== Number(membership.userId)) throw inUse();
     if (row.storage_uri || row.object_hash || row.parent_object_id || row.created_by_provenance_id) throw inUse();
     for (const table of DISCARD_CASCADE_TABLES) {
@@ -1531,6 +1535,33 @@ async function discardEmptyProjectAnalysisObject(userId, projectId, objectId) {
   } finally {
     client.release();
   }
+}
+
+// Hide a dataset that holds data or results, with every version made from it,
+// or show it again. Nothing is deleted: runs, saved versions and lineage still
+// refer to it. Its creator, or a project owner or administrator, may do this.
+async function setProjectAnalysisObjectHidden(userId, projectId, objectId, hidden) {
+  const membership = await requireProjectRole(userId, projectId, ANALYSIS_WRITE_ROLES);
+  const pid = String(projectId);
+  const row = await getProjectAnalysisObjectRow(objectId, pid);
+  if (!row) throw codedError('ANALYSIS_OBJECT_NOT_FOUND', 'Analysis object not found.');
+  const manager = ['owner', 'admin'].includes(membership.role);
+  if (!manager && Number(row.ownerUserId) !== Number(membership.userId)) {
+    throw codedError('FORBIDDEN', 'Only the person who made this dataset, or a project owner or administrator, can hide it.');
+  }
+  const { rows } = await query(
+    `WITH RECURSIVE subtree(id) AS (
+       SELECT id FROM analysis_objects WHERE id = $1 AND project_id = $2
+       UNION
+       SELECT ao.id FROM analysis_objects ao JOIN subtree s ON ao.parent_object_id = s.id
+        WHERE ao.project_id = $2
+     )
+     UPDATE analysis_objects SET hidden_at = ${hidden ? 'now()' : 'NULL'}, updated_at = now()
+      WHERE id IN (SELECT id FROM subtree)
+      RETURNING id`,
+    [String(objectId), pid]
+  );
+  return { id: row.id, hidden: !!hidden, affectedIds: rows.map((r) => r.id) };
 }
 
 async function createJob(ownerUserId, input = {}) {
@@ -3400,6 +3431,7 @@ module.exports = {
   updateProjectAnalysisObjectSummary,
   renameProjectAnalysisObject,
   discardEmptyProjectAnalysisObject,
+  setProjectAnalysisObjectHidden,
   rowToAnalysisObject,
   toPublicAnalysisObject,
   // jobs

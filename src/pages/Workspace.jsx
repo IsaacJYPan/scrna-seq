@@ -16,6 +16,8 @@ import { publicErrorMessage } from '../publicError';
 import LoadModal, { isLiveLoadResult } from '../components/LoadModal';
 import AiAuthorshipBadge from '../components/AiAuthorshipBadge';
 import { latestVersions } from './latestVersions';
+import HiddenDatasets from '../components/HiddenDatasets';
+import { mapBackendAnalysisObject } from '../backendWorkspaceModel';
 
 function boundedDemoSetting(value, fallback, minimum, maximum) {
   const parsed = Number(value);
@@ -60,6 +62,8 @@ export default function Workspace({
   const [objectActionError, setObjectActionError] = useState('');
   const [editName, setEditName] = useState('');
   const [confirmDeleteId, setConfirmDeleteId] = useState(null);
+  const [hideOffer, setHideOffer] = useState(null);
+  const [hiddenRefresh, setHiddenRefresh] = useState(0);
   const [loadError, setLoadError] = useState(null);
 
   // Projects come from the backend. The selected project ID may be cached as a
@@ -148,18 +152,47 @@ export default function Workspace({
     onSelectAnalysisObject?.(obj.projectId, id);
   };
 
-  // Only a record that never received data can be removed; the server checks
-  // and refuses anything holding data, results or history.
-  const removeEmptyObject = (obj) => {
+  const dropObjects = (ids) => {
+    const gone = new Set(ids);
+    updateActiveWorkspace({
+      objects: currentWs.objects.filter(o => !gone.has(o.id)),
+      selectedObjectIds: (currentWs.selectedObjectIds || []).filter(id => !gone.has(id)),
+    });
+  };
+
+  // A record that never received data is deleted. One that holds data,
+  // results or history cannot be, because runs and saved versions refer to
+  // it; the person is offered to hide it from the list instead.
+  const removeObject = (obj) => {
     setObjectActionError('');
+    setHideOffer(null);
     const api = window.electronAPI || {};
     if (!api.discardEmptyProjectAnalysisObject) return;
     api.discardEmptyProjectAnalysisObject(obj.projectId, obj.id)
-      .then(() => updateActiveWorkspace({
-        objects: currentWs.objects.filter(o => o.id !== obj.id),
-        selectedObjectIds: (currentWs.selectedObjectIds || []).filter(id => id !== obj.id),
-      }))
-      .catch(error => setObjectActionError(publicErrorMessage(error, `"${obj.name}" could not be removed.`)));
+      .then(() => dropObjects([obj.id]))
+      .catch(error => {
+        if (error?.code === 'ANALYSIS_OBJECT_IN_USE' && api.setProjectAnalysisObjectHidden) setHideOffer(obj);
+        else setObjectActionError(publicErrorMessage(error, `"${obj.name}" could not be removed.`));
+      });
+  };
+
+  const hideObject = (obj) => {
+    setHideOffer(null);
+    window.electronAPI.setProjectAnalysisObjectHidden(obj.projectId, obj.id, true)
+      .then((result) => {
+        dropObjects(result?.affectedIds || [obj.id]);
+        setHiddenRefresh((n) => n + 1);
+      })
+      .catch(error => setObjectActionError(publicErrorMessage(error, `"${obj.name}" could not be hidden.`)));
+  };
+
+  // Datasets shown again come back into the list without reloading the page.
+  const restoreObjects = async (ids) => {
+    const wanted = new Set(ids);
+    const all = await window.electronAPI.listProjectAnalysisObjects(activeProjectId);
+    const known = new Set(currentWs.objects.map(o => o.id));
+    const back = all.filter(o => wanted.has(o.id) && !known.has(o.id)).map(mapBackendAnalysisObject);
+    if (back.length) updateActiveWorkspace({ objects: [...currentWs.objects, ...back] });
   };
 
   const handleRenameObject = (e, objId, currentName) => {
@@ -459,6 +492,18 @@ export default function Workspace({
             </div>
 
             {objectActionError && <p className="mb-2 text-sm text-danger" role="alert">{objectActionError}</p>}
+            {hideOffer && (
+              <div role="alert" className="mb-3 rounded-lg border border-amber-500/30 bg-amber-500/10 p-3 text-sm text-amber-800 dark:text-amber-200">
+                <p>
+                  &ldquo;{hideOffer.name}&rdquo; holds data or results, so it cannot be deleted: runs and saved versions refer to it.
+                  You can hide it, and the versions made from it, from this list instead. Nothing is lost, and you can show it again.
+                </p>
+                <div className="mt-2 flex gap-2">
+                  <button type="button" className="btn btn-secondary text-xs" onClick={() => hideObject(hideOffer)}>Hide it</button>
+                  <button type="button" className="btn btn-ghost text-xs" onClick={() => setHideOffer(null)}>Cancel</button>
+                </div>
+              </div>
+            )}
             <div className="grid grid-cols-1 gap-3">
               {!activeProjectId ? (
                 <div className="empty-note">
@@ -645,11 +690,11 @@ export default function Workspace({
                               && (!obj.ownerUserId || Number(obj.ownerUserId) === Number(userId)) && (
                               <button
                                 data-close-popover
-                                onClick={() => removeEmptyObject(obj)}
+                                onClick={() => removeObject(obj)}
                                 className="min-h-11 w-full rounded-lg text-left px-3 py-2 text-sm text-text hover:bg-black/5 flex items-center gap-2"
-                                title="Removes a dataset that holds no data, such as one whose loading failed"
+                                title="Deletes a dataset that holds no data. One that holds data can be hidden from the list instead."
                               >
-                                <Trash2 size={14} /> Remove if empty
+                                <Trash2 size={14} /> Remove
                               </button>
                             )}
                             
@@ -716,6 +761,7 @@ export default function Workspace({
                 {setActiveTab && <button type="button" className="font-medium text-primary hover:underline" onClick={() => setActiveTab('history')}>View history</button>}
               </p>
             )}
+            {canWriteProject && <HiddenDatasets projectId={activeProjectId} refreshKey={hiddenRefresh} onShown={restoreObjects} />}
           </div>
         </div>
       </div>

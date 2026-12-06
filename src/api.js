@@ -774,6 +774,8 @@ export const electronAPI = {
     req(`/api/projects/${projectId}/analysis-objects/${objectId}/name`, { method: 'PATCH', body: JSON.stringify({ displayName }) }),
   discardEmptyProjectAnalysisObject: async (projectId, objectId) =>
     req(`/api/projects/${projectId}/analysis-objects/${objectId}/empty`, { method: 'DELETE' }),
+  setProjectAnalysisObjectHidden: async (projectId, objectId, hidden) =>
+    req(`/api/projects/${projectId}/analysis-objects/${objectId}/hidden`, { method: 'POST', body: JSON.stringify({ hidden: hidden === true }) }),
   updateProjectAnalysisObjectSummary: async (projectId, objectId, summary) =>
     req(`/api/projects/${projectId}/analysis-objects/${objectId}/summary`, { method: 'PATCH', body: JSON.stringify(summary || {}) }),
   // Read-only analysis-object lineage (DAG). The edge table is the graph source;

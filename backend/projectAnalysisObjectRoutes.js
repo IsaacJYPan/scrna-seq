@@ -82,7 +82,8 @@ function projectAnalysisObjectRoutes({ db, checkpointPlacement = null }) {
       datasetId: typeof req.query.datasetId === 'string' ? req.query.datasetId : undefined,
       parentObjectId: typeof req.query.parentObjectId === 'string' ? req.query.parentObjectId : undefined,
       lineageRootId: typeof req.query.lineageRootId === 'string' ? req.query.lineageRootId : undefined,
-      objectType: typeof req.query.objectType === 'string' ? req.query.objectType : undefined
+      objectType: typeof req.query.objectType === 'string' ? req.query.objectType : undefined,
+      excludeHidden: req.query.includeHidden !== 'true',
     };
     try {
       res.json((await db.listProjectAnalysisObjects(req.user.id, req.params.projectId, filters)).map(db.toPublicAnalysisObject));
@@ -138,6 +139,21 @@ function projectAnalysisObjectRoutes({ db, checkpointPlacement = null }) {
     }
     try {
       res.json(await db.discardEmptyProjectAnalysisObject(req.user.id, req.params.projectId, req.params.objectId));
+    } catch (e) {
+      sendProjectResourceError(res, e, 'ProjectAnalysisObjects');
+    }
+  });
+
+  // Hide a dataset that holds data (and the versions made from it) from the
+  // project's lists, or show it again. Nothing is deleted.
+  router.post('/analysis-objects/:objectId/hidden', async (req, res) => {
+    if (!isValidAnalysisObjectIdFormat(req.params.objectId)) {
+      return res.status(400).json({ error: 'Malformed analysis object ID.' });
+    }
+    const body = req.body && typeof req.body === 'object' ? req.body : {};
+    if (typeof body.hidden !== 'boolean') return res.status(400).json({ error: 'Say whether to hide or show it.' });
+    try {
+      res.json(await db.setProjectAnalysisObjectHidden(req.user.id, req.params.projectId, req.params.objectId, body.hidden));
     } catch (e) {
       sendProjectResourceError(res, e, 'ProjectAnalysisObjects');
     }

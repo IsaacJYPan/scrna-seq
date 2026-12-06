@@ -18,7 +18,7 @@ describe('deliberate original history navigation', () => {
   it('reads only source metadata and prepares the explicitly requested object', async () => {
     const state = setup(), result = state.run(); state.finish();
     expect(await result).toMatchObject({ projectId: 'proj_one', objects: [{ id: 'ao_saved' }], selectObject: true });
-    expect(state.api.listProjectAnalysisObjects).toHaveBeenCalledExactlyOnceWith('proj_one');
+    expect(state.api.listProjectAnalysisObjects).toHaveBeenCalledExactlyOnceWith('proj_one', { includeHidden: 'true' });
     expect(state.scope.objectId).toBe('ao_current');
   });
   it('blocks before fetching when another object has unsaved live changes', async () => {

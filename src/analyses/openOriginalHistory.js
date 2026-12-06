@@ -16,7 +16,7 @@ export async function prepareOriginalObjectHistory({ api, objectId, getScope, ge
   if (!before.projectId) throw new Error('Choose a project first.');
   if (target.blocked) throw changed();
   if (!allowDirtyRead && before.unsavedLiveChanges && before.objectId !== objectId) throw dirty();
-  const objects = (await api.listProjectAnalysisObjects(before.projectId)).map(mapBackendAnalysisObject);
+  const objects = (await api.listProjectAnalysisObjects(before.projectId, { includeHidden: 'true' })).map(mapBackendAnalysisObject);
   const after = getScope(), currentTarget = getTarget();
   if (originalHistoryScopeChanged(before, after, target, currentTarget, selection, getSelection())) throw changed();
   if (!allowDirtyRead && after.unsavedLiveChanges && after.objectId !== objectId) throw dirty();
