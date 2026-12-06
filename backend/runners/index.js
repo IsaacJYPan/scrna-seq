@@ -419,7 +419,8 @@ function createRunnerIntegration({ db, localProvider, computeMode, deriveRStateK
     const runner = await store.getDefaultRunnerForUser(userId);
     if (!runner) return computeMode === 'runner' ? { status: 'unavailable', updatedAt: null, where: 'runner', capabilities: {} } : null;
     const runnerName = await store.getRunnerName(runner.id).catch(() => null);
-    if (!runner.online) return { status: 'unavailable', updatedAt: null, where: 'runner', runnerName, capabilities: {} };
+    // serverCanRun: a run waiting for this computer may move to the server.
+    if (!runner.online) return { status: 'unavailable', updatedAt: null, where: 'runner', runnerName, capabilities: {}, serverCanRun: computeMode !== 'runner' };
     const cached = runnerHealth.get(runner.id);
     if (cached && Date.now() - cached.at < 30000) return { ...cached.value, runnerName };
     let value;

@@ -35,7 +35,7 @@ const LOAD_FILE_MESSAGES = new Set([
 
 // Codes whose server message tells the person where their analyses run and
 // what to change; the message names a computer, not internals.
-const COMPUTE_PLACEMENT_CODES = new Set(['DATA_ON_OTHER_COMPUTER', 'RUNNER_OFFLINE', 'RUNNER_REQUIRED']);
+const COMPUTE_PLACEMENT_CODES = new Set(['DATA_ON_OTHER_COMPUTER', 'RUNNER_OFFLINE', 'RUNNER_REQUIRED', 'JOB_NOT_MOVABLE']);
 
 function unpackError(value) {
   const raw = String(value?.message || value || '').trim();

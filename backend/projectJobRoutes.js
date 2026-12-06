@@ -329,6 +329,21 @@ function projectJobRoutes({ db, guidedDemoMode, checkObjectPlacement = null, che
     }
   });
 
+  // Run a queued analysis here instead of on the computer it is waiting for.
+  router.post('/jobs/:jobId/run-on-server', async (req, res) => {
+    if (!isValidJobIdFormat(req.params.jobId)) {
+      return res.status(400).json({ error: 'Malformed job ID.' });
+    }
+    try {
+      const job = await db.moveQueuedProjectJobToServer(req.user.id, req.params.projectId, req.params.jobId);
+      res.json(db.toPublicJob(job));
+    } catch (e) {
+      // The reason names the computer and what the run needs, nothing internal.
+      if (e.code === 'JOB_NOT_MOVABLE') return res.status(409).json({ error: e.message, code: e.code });
+      sendProjectResourceError(res, e, 'ProjectJobs');
+    }
+  });
+
   return router;
 }
 

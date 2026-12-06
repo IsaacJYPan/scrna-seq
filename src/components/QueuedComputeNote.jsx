@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { parseServerTime } from './analysisRunDisplay';
+import { publicErrorMessage } from '../publicError';
 
 const POLL_MS = 5000;
 
@@ -21,8 +22,18 @@ export function queuedComputeMessage(computeStatus, waitedMs) {
   return null;
 }
 
-export default function QueuedComputeNote({ createdAt }) {
+// A new pipeline run waiting for an offline computer can run on the server
+// instead; the server refuses runs that need data kept on that computer.
+export function canOfferServerRun(computeStatus, job) {
+  return Boolean(job?.runnerId && !job.analysisObjectId
+    && ['seurat.pipeline.v1', 'spatial.seurat.v1'].includes(job.jobType)
+    && computeStatus?.where === 'runner' && computeStatus.status === 'unavailable' && computeStatus.serverCanRun);
+}
+
+export default function QueuedComputeNote({ createdAt, job, projectId, onMoved }) {
   const [computeStatus, setComputeStatus] = useState(null);
+  const [moving, setMoving] = useState(false);
+  const [moveError, setMoveError] = useState(null);
   const [now, setNow] = useState(() => Date.now());
 
   useEffect(() => {
@@ -43,5 +54,28 @@ export default function QueuedComputeNote({ createdAt }) {
   const started = parseServerTime(createdAt);
   const message = queuedComputeMessage(computeStatus, started ? now - started.getTime() : 0);
   if (!message) return null;
-  return <p className="text-xs text-textMuted" role="status">{message}</p>;
+  const offer = canOfferServerRun(computeStatus, job) && typeof window.electronAPI?.runProjectJobOnServer === 'function';
+  const move = async () => {
+    setMoving(true);
+    setMoveError(null);
+    try {
+      const moved = await window.electronAPI.runProjectJobOnServer(projectId, job.id);
+      onMoved?.(moved);
+    } catch (error) {
+      setMoveError(publicErrorMessage(error, 'The run could not move to the server.'));
+    } finally {
+      setMoving(false);
+    }
+  };
+  return (
+    <div className="space-y-1">
+      <p className="text-xs text-textMuted" role="status">{message}</p>
+      {offer && (
+        <button type="button" onClick={move} disabled={moving} className="btn btn-secondary text-xs">
+          {moving ? 'Moving…' : 'Run on the server instead'}
+        </button>
+      )}
+      {moveError && <p role="alert" className="text-xs text-danger">{moveError}</p>}
+    </div>
+  );
 }

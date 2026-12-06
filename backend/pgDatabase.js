@@ -2209,6 +2209,58 @@ async function getProjectJob(userId, projectId, jobId) {
   return rowToJob(rows[0]);
 }
 
+// A queued run waiting for a computer that is offline (or whose R cannot
+// start) can run on this server instead, when the server runs R and the run
+// needs nothing kept only on that computer: a new pipeline from a dataset the
+// server holds.
+const SERVER_MOVABLE_JOB_TYPES = new Set(['seurat.pipeline.v1', 'spatial.seurat.v1']);
+async function moveQueuedProjectJobToServer(userId, projectId, jobId) {
+  if (config.computeMode() === 'runner') {
+    throw codedError('JOB_NOT_MOVABLE', 'This server does not run analyses itself.');
+  }
+  const pid = String(projectId);
+  const actorUserId = Number(userId);
+  const p = await connect();
+  const client = await p.connect();
+  try {
+    await client.query('BEGIN');
+    const locked = await client.query('SELECT * FROM jobs WHERE id = $1 AND project_id = $2 FOR UPDATE', [String(jobId), pid]);
+    const row = locked.rows[0];
+    if (!row) throw codedError('JOB_NOT_FOUND', 'Job not found.');
+    const membership = await client.query('SELECT role FROM project_members WHERE project_id = $1 AND user_id = $2', [pid, actorUserId]);
+    const role = membership.rows[0]?.role;
+    if (!role) throw codedError('NOT_FOUND', 'Project not found.');
+    if (!PROJECT_JOB_WRITE_ROLES.includes(role) || Number(row.owner_user_id) !== actorUserId) {
+      throw codedError('FORBIDDEN', 'Only the person who started this run can move it.');
+    }
+    if (row.status !== 'queued' || !row.runner_id) {
+      throw codedError('JOB_NOT_MOVABLE', 'Only a run that is still waiting for a computer can move.');
+    }
+    if (!SERVER_MOVABLE_JOB_TYPES.has(row.job_type) || row.analysis_object_id) {
+      throw codedError('JOB_NOT_MOVABLE', 'This run uses results kept on that computer, so it has to run there.');
+    }
+    if (row.dataset_id) {
+      const dataset = await client.query('SELECT stored_on_runner_id FROM datasets WHERE id = $1', [row.dataset_id]);
+      if (dataset.rows[0]?.stored_on_runner_id) {
+        throw codedError('JOB_NOT_MOVABLE', 'This dataset is kept on that computer, so the run has to happen there.');
+      }
+    }
+    const logEntry = normalizeJobLogEntry({ level: 'info', message: 'Moved from the computer to this server.' });
+    const moved = await client.query(
+      `UPDATE jobs SET runner_id = NULL, logs_json = (COALESCE(logs_json::jsonb, '[]'::jsonb) || $2::jsonb)::text, updated_at = now()
+        WHERE id = $1 RETURNING *`,
+      [String(jobId), JSON.stringify([logEntry])]
+    );
+    await client.query('COMMIT');
+    return rowToJob(moved.rows[0]);
+  } catch (error) {
+    await client.query('ROLLBACK').catch(() => {});
+    throw error;
+  } finally {
+    client.release();
+  }
+}
+
 async function cancelProjectJob(userId, projectId, jobId) {
   const pid = String(projectId);
   const actorUserId = Number(userId);
@@ -3453,6 +3505,7 @@ module.exports = {
   listProjectJobs,
   getProjectJob,
   cancelProjectJob,
+  moveQueuedProjectJobToServer,
   transitionJobStatus,
   updateJobStatusForUser,
   appendJobLogForUser,

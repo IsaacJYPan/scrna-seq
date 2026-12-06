@@ -496,6 +496,47 @@ describe.skipIf(!CONFIGURED)('compute runners', () => {
     expect(res.status).toBe(503);
     expect(res.data.code).toBe('RUNNER_OFFLINE');
   });
+
+  it('moves a new pipeline run waiting for an offline computer to the server, and keeps runs that need that computer', async () => {
+    const alice = await createUserWithToken({ email: 'alice@example.com' });
+    const bob = await createUserWithToken({ email: 'bob@example.com' });
+    const paired = await pairRunner(server, alice);
+    const org = await api(server, '/api/organizations', { method: 'POST', token: alice.token, body: { name: 'Lab' } });
+    const project = await api(server, '/api/projects', { method: 'POST', token: alice.token, body: { organizationId: org.data.id, name: 'P' } });
+    expect(project.status).toBe(201);
+    const pid = project.data.id;
+    const insertDataset = (id, runnerId) => dbmod.query(
+      `INSERT INTO datasets (id, project_id, owner_user_id, created_by_user_id, file_type, upload_status, validation_status, stored_on_runner_id)
+       VALUES ($1, $2, $3, $3, '10x_h5', 'uploaded', 'valid', $4)`, [id, pid, alice.user.id, runnerId]);
+    await insertDataset('ds_server', null);
+    await insertDataset('ds_laptop', paired.runnerId);
+    const insertJob = async (id, jobType, datasetId) => {
+      await dbmod.query(`INSERT INTO jobs (id, owner_user_id, project_id, dataset_id, job_type, status, parameters_json)
+        VALUES ($1, $2, $3, $4, $5, 'queued', '{}')`, [id, alice.user.id, pid, datasetId, jobType]);
+    };
+    await insertJob('job_a1', 'seurat.pipeline.v1', 'ds_server');
+    await insertJob('job_b2', 'seurat.pipeline.v1', 'ds_laptop');
+    await insertJob('job_c3', 'r.runtime.check', null);
+    const runnerOf = async (id) => (await dbmod.query('SELECT runner_id FROM jobs WHERE id = $1', [id])).rows[0].runner_id;
+    expect(await runnerOf('job_a1')).toBe(paired.runnerId);
+
+    const move = (id, token = alice.token) => api(server, `/api/projects/${pid}/jobs/${id}/run-on-server`, { method: 'POST', token, body: {} });
+    const moved = await move('job_a1');
+    expect(moved.status).toBe(200);
+    expect(moved.data.runnerId).toBeNull();
+    expect(moved.data.logs.map((entry) => entry.message)).toContain('Moved from the computer to this server.');
+    expect(await runnerOf('job_a1')).toBeNull();
+    // The server's own worker now claims it.
+    expect((await dbmod.claimNextJob('worker_local', { leaseSeconds: 30 })).id).toBe('job_a1');
+    expect((await move('job_a1')).status).toBe(409);
+
+    const kept = await move('job_b2');
+    expect(kept.status).toBe(409);
+    expect(kept.data).toMatchObject({ code: 'JOB_NOT_MOVABLE', error: expect.stringMatching(/kept on that computer/) });
+    expect((await move('job_c3')).status).toBe(409);
+    expect(await runnerOf('job_b2')).toBe(paired.runnerId);
+    expect([403, 404]).toContain((await move('job_b2', bob.token)).status);
+  });
 });
 
 describe.skipIf(!CONFIGURED)('saved versions on another computer', () => {
