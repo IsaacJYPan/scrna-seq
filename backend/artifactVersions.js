@@ -8,12 +8,12 @@ const previews = require('./artifactPreviews');
 const { RETAINED_TYPED_LIMITS, projectRetainedTypedPreview, projectRetainedMetrics, projectRetainedEmbedding, validateRetainedRasterMetadata } = require('./retainedTypedPreviews');
 const { projectTypedSource } = require('./analysisSnapshotTypedSources');
 const { projectInertSource } = require('./analysisSnapshotInertSources');
-const snapshotTypedContract = import('../shared/analysisSnapshotTypedResult.mjs');
-const snapshotInertContract = import('../shared/analysisSnapshotInertResult.mjs');
-const snapshotContract = import('../shared/analysisSnapshotPreparationDispatch.mjs');
+const snapshotTypedContract = Promise.resolve(require('../shared/analysisSnapshotTypedResult.mjs'));
+const snapshotInertContract = Promise.resolve(require('../shared/analysisSnapshotInertResult.mjs'));
+const snapshotContract = Promise.resolve(require('../shared/analysisSnapshotPreparationDispatch.mjs'));
 const { DOWNLOADABLE_ARTIFACT_TYPES, authorizeArtifactDownload } = require('./researchExports');
 const { getPrivateRArtifactPolicy } = require('./privateRArtifactPolicy');
-const analysisContract = import('../shared/analysisModel.mjs');
+const analysisContract = Promise.resolve(require('../shared/analysisModel.mjs'));
 const { validateResultSemantics } = require('../shared/resultSemantics.mjs');
 
 const READ_ROLES = ['owner', 'admin', 'analyst', 'viewer'];

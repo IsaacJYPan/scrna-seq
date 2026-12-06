@@ -3,7 +3,7 @@
 const crypto = require('node:crypto');
 const config = require('./config');
 const projectAudit = require('./projectAudit');
-const contract = import('../shared/analysisAttachmentComment.mjs');
+const contract = Promise.resolve(require('../shared/analysisAttachmentComment.mjs'));
 const UUID = /^[a-f0-9]{8}-[a-f0-9]{4}-[1-5][a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/i;
 const time = value => new Date(value).toISOString();
 const error = (code, message, status = 400) => Object.assign(new Error(message), { code, status });

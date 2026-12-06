@@ -5,8 +5,8 @@ const config = require('./config');
 const { getServiceExecutionIdentity } = require('./executionTargets');
 const { createArtifactVersionService } = require('./artifactVersions');
 const { createServerDataImportService } = require('./serverDataImports');
-const contracts = Promise.all([import('../shared/analysisLocalIntake.mjs'), import('../shared/artifactImport.mjs'),
-  import('../shared/analysisAttachment.mjs'), import('../shared/analysisServerIntake.mjs'), import('../shared/serverDataImport.mjs')]);
+const contracts = Promise.all([Promise.resolve(require('../shared/analysisLocalIntake.mjs')), Promise.resolve(require('../shared/artifactImport.mjs')),
+  Promise.resolve(require('../shared/analysisAttachment.mjs')), Promise.resolve(require('../shared/analysisServerIntake.mjs')), Promise.resolve(require('../shared/serverDataImport.mjs'))]);
 const UUID = /^[a-f0-9]{8}-[a-f0-9]{4}-[1-5][a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/i;
 const digest = text => crypto.createHash('sha256').update(text, 'utf8').digest('hex');
 const time = value => new Date(value).toISOString();

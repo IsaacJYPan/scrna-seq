@@ -3,7 +3,7 @@
 const crypto = require('node:crypto');
 const db = require('./pgDatabase');
 const storage = require('./storage');
-const contract = import('../shared/researchAnalysis.mjs');
+const contract = Promise.resolve(require('../shared/researchAnalysis.mjs'));
 const READ_ROLES = ['owner', 'admin', 'analyst', 'viewer'];
 const WRITE_ROLES = ['owner', 'admin', 'analyst'];
 const SOURCE_SQL = `

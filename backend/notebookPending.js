@@ -1,7 +1,7 @@
 'use strict';
 
 const crypto = require('node:crypto');
-const pendingContract = import('../shared/notebookPending.mjs');
+const pendingContract = Promise.resolve(require('../shared/notebookPending.mjs'));
 const digest = value => crypto.createHash('sha256').update(value, 'utf8').digest('hex');
 const failure = (code, message, status = 400) => Object.assign(new Error(message), { code, status });
 const iso = value => new Date(value).toISOString();

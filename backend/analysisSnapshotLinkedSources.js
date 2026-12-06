@@ -1,8 +1,8 @@
 'use strict';
 
 const crypto = require('node:crypto');
-const contract = import('../shared/researchAnalysis.mjs');
-const snapshots = import('../shared/analysisSnapshotPreparationDispatch.mjs');
+const contract = Promise.resolve(require('../shared/researchAnalysis.mjs'));
+const snapshots = Promise.resolve(require('../shared/analysisSnapshotPreparationDispatch.mjs'));
 const { typedSnapshotMetadata } = require('./analysisSnapshotTypedSources');
 const { inertSnapshotMetadata } = require('./analysisSnapshotInertSources');
 const SCHEMA = 'cairn.analysis-snapshot-preparation.v2';

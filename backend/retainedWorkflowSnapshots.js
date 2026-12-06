@@ -3,11 +3,11 @@
 const crypto = require('node:crypto');
 const db = require('./pgDatabase');
 const storage = require('./storage');
-const snapshotContract = import('../shared/workflowSnapshot.mjs');
-const packages = import('../shared/recipePackage.mjs');
-const workflowPackages = import('../shared/workflowPackage.mjs');
-const publicationContext = import('../shared/analysisSnapshotWorkflowContext.mjs');
-const typedPublication = import('../shared/analysisSnapshotTypedResult.mjs');
+const snapshotContract = Promise.resolve(require('../shared/workflowSnapshot.mjs'));
+const packages = Promise.resolve(require('../shared/recipePackage.mjs'));
+const workflowPackages = Promise.resolve(require('../shared/workflowPackage.mjs'));
+const publicationContext = Promise.resolve(require('../shared/analysisSnapshotWorkflowContext.mjs'));
+const typedPublication = Promise.resolve(require('../shared/analysisSnapshotTypedResult.mjs'));
 const { EXPERT_R_PROFILE } = require('./expertR');
 const { validateEnvironmentReference } = require('./rEnvironment');
 const { validateResultSemantics } = require('../shared/resultSemantics.mjs');

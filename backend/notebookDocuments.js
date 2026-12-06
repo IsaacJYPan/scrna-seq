@@ -2,10 +2,10 @@
 
 const crypto = require('node:crypto');
 const db = require('./pgDatabase');
-const contract = import('../shared/notebookDocument.mjs');
-const draftContract = import('../shared/notebookDraft.mjs');
-const scriptContract = import('../shared/scriptDocument.mjs');
-const pendingContract = import('../shared/notebookPending.mjs');
+const contract = Promise.resolve(require('../shared/notebookDocument.mjs'));
+const draftContract = Promise.resolve(require('../shared/notebookDraft.mjs'));
+const scriptContract = Promise.resolve(require('../shared/scriptDocument.mjs'));
+const pendingContract = Promise.resolve(require('../shared/notebookPending.mjs'));
 const READ_ROLES = ['owner', 'admin', 'analyst', 'viewer'];
 const WRITE_ROLES = ['owner', 'admin', 'analyst'];
 const digest = text => crypto.createHash('sha256').update(text, 'utf8').digest('hex');

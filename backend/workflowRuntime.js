@@ -7,7 +7,7 @@ const { expertRPlacement } = require('./expertRPlacement');
 const { expertRAccessSql } = require('./expertRAccess');
 const { getExpertREnvironment } = require('./expertSandboxClient');
 const { pinExpertREnvironment } = require('./rEnvironment');
-const contract = Promise.all([import('../shared/workflowPackage.mjs'), import('../shared/workflowState.mjs'), import('../shared/recipePackage.mjs')])
+const contract = Promise.all([Promise.resolve(require('../shared/workflowPackage.mjs')), Promise.resolve(require('../shared/workflowState.mjs')), Promise.resolve(require('../shared/recipePackage.mjs'))])
   .then(([packages, state, recipes]) => ({ ...packages, ...state, ...recipes }));
 function canonical(value) {
   if (Array.isArray(value)) return value.map(canonical);

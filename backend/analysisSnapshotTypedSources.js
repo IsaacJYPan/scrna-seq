@@ -1,7 +1,7 @@
 'use strict';
 
 const crypto = require('node:crypto');
-const contract = import('../shared/analysisSnapshotTypedResult.mjs');
+const contract = Promise.resolve(require('../shared/analysisSnapshotTypedResult.mjs'));
 const formats = { table: 'org.cairn.table', metrics: 'org.ietf.json', figure: 'org.w3.png', scatter: 'org.cairn.coordinates' };
 
 // This is a projection of an already authorized owning source, never another
