@@ -11,6 +11,7 @@ import RefreshButton from '../components/RefreshButton';
 import {
   formatApiError, isProjectAccessError, loadableCheckpointCandidates, emptyHistoryState, displayStatus, isRoutineVersionJob, isVersionArtifact,
 } from './projectHistory/historyDisplay';
+import { selectRecoveredRun } from '../executions/submissionRecovery';
 import { Section, EmptyState, JobList, ArtifactList, ProvenanceList, LineageSummary, FigureList } from './projectHistory/HistoryLists';
 
 export default function ProjectHistory({
@@ -316,6 +317,12 @@ export default function ProjectHistory({
     }
   };
 
+  const monitorRef = useRef(null);
+  const openRunDetails = job => {
+    selectRecoveredRun(activeProjectId, job.id);
+    monitorRef.current?.scrollIntoView?.({ behavior: 'smooth', block: 'start' });
+  };
+
   const launchJobRetry = async job => {
     const api = window.electronAPI || {};
     const projectId = activeProjectId;
@@ -447,6 +454,7 @@ export default function ProjectHistory({
                 userId={userId}
                 onRetry={launchJobRetry}
                 retryState={retryState?.projectId === activeProjectId ? retryState : null}
+                onOpenRun={openRunDetails}
               />
               {(versionJobs.length > 0 || versionArtifacts.length > 0) && (
                 <details className="mt-3">
@@ -497,7 +505,7 @@ export default function ProjectHistory({
               />
             </Section>
 
-            {!historyState.loading && <RunMonitor key={`monitor:${activeProjectId}:${userId}`} projectId={activeProjectId} userId={userId} />}
+            {!historyState.loading && <div ref={monitorRef} className="scroll-mt-4"><RunMonitor key={`monitor:${activeProjectId}:${userId}`} projectId={activeProjectId} userId={userId} /></div>}
 
             <div className="space-y-2">
               <button

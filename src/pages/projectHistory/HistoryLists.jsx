@@ -62,6 +62,7 @@ export function JobList({
   userId,
   onRetry,
   retryState,
+  onOpenRun,
   emptyTitle = 'No runs yet',
   emptyCopy = '',
 }) {
@@ -114,7 +115,14 @@ export function JobList({
               </div>
               )}
             </div>
-            <p className="text-xs text-textMuted">{formatDate(job.createdAt)}</p>
+            <div className="flex flex-col items-end gap-1">
+              <p className="text-xs text-textMuted">{formatDate(job.createdAt)}</p>
+              {onOpenRun && (
+                <button type="button" onClick={() => onOpenRun(job)} className="text-xs font-semibold text-primary hover:underline">
+                  Details
+                </button>
+              )}
+            </div>
           </div>
           {(['failed', 'canceled'].includes(job.status) || job.error) && (
             <div className="mt-3 rounded border border-danger/30 bg-danger/10 px-3 py-2 text-xs text-danger">

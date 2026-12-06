@@ -2,6 +2,12 @@ import React from 'react';
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import ProjectHistory from './ProjectHistory';
+import { selectRecoveredRun } from '../executions/submissionRecovery';
+
+vi.mock('../executions/submissionRecovery', async importOriginal => {
+  const actual = await importOriginal();
+  return { ...actual, selectRecoveredRun: vi.fn(actual.selectRecoveredRun) };
+});
 
 const currentWs = {
   id: 'ws-1',
@@ -259,6 +265,18 @@ describe('ProjectHistory', () => {
     expect(within(selectedSection).getByText('PBMC preprocessing')).toBeInTheDocument();
     expect(within(selectedSection).queryByText('Spatial preprocessing')).not.toBeInTheDocument();
     expect(screen.getByText(/Other project activity \(1 runs/i)).toBeInTheDocument();
+  });
+
+  it('opens a dataset run in run monitoring from its Details link', async () => {
+    window.electronAPI.listProjectJobs.mockResolvedValueOnce([{
+      id: 'job_selected', jobType: 'pbmc.pipeline.v1', analysisObjectId: 'ao_abc123',
+      ownerUserId: 7, status: 'queued', createdAt: '2026-07-01T00:00:00.000Z',
+    }]);
+    render(<ProjectHistory currentWs={currentWs} datasetInfo={{ id: 'ao_abc123', projectId: 'proj_1' }} userId={7} />);
+
+    const selectedSection = (await screen.findByText('Runs for this dataset')).closest('section');
+    fireEvent.click(within(selectedSection).getByRole('button', { name: 'Details' }));
+    expect(selectRecoveredRun).toHaveBeenCalledWith('proj_1', 'job_selected');
   });
 
   it('retries an owned failed run as a separate immutable run', async () => {
