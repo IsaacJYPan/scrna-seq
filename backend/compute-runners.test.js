@@ -169,8 +169,8 @@ describe.skipIf(!CONFIGURED)('compute runners', () => {
       createWorker: (options) => { const worker = createJobWorker(options); created.push(worker); return { ...worker, start() {} }; },
     });
     try {
-      // A runner counts as online once it has contacted the server.
-      await api(server, '/api/runner/v1/whoami', { headers: runnerHeaders(paired.runnerToken) });
+      // A runner counts as online once it has asked for work.
+      await api(server, '/api/runner/v1/tasks', { headers: runnerHeaders(paired.runnerToken) });
       await dispatcher.scan();
       expect(dispatcher.activeRunnerIds()).toEqual([paired.runnerId]);
       expect((await created[0].runOnce()).status).toBe('completed');
