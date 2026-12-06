@@ -41,6 +41,8 @@ function bytes(value) {
 function ResourceObservation({ resources, lastConfirmed }) {
   const observed = resources?.state === 'observed' && resources.scope === 'r-container';
   const limits = resources?.limits || (observed ? { cpuLimit: resources.cpuLimit, memoryBytes: resources.memoryLimitBytes } : null);
+  // Nothing measured and nothing configured: an empty box only adds noise.
+  if (!observed && !limits && !resources?.note) return null;
   return <section aria-label="Runtime resources" className="rounded border border-border p-3 space-y-2 text-xs">
     <h5 className="font-medium">Runtime resources</h5>
     {observed ? <>
@@ -255,16 +257,16 @@ export default function RunMonitor({ projectId, userId }) {
       <section aria-label="Selected run monitoring" className="min-w-0 space-y-3">
         {checking && !visibleDetail && <p role="status" className="text-sm">Checking the selected run…</p>}
         {visibleDetail && <>
-          <h4 className="font-semibold">{lastConfirmed ? 'Last confirmed server state' : 'Server state'}: {stateLabels[visibleDetail.status] || 'Unconfirmed'}</h4>
+          <h4 className="font-semibold">{lastConfirmed ? 'Last confirmed status' : 'Status'}: {stateLabels[visibleDetail.status] || 'Unconfirmed'}</h4>
           <p className="text-xs">{label(visibleDetail)}</p>
           {visibleDetail.status === 'queued' && !lastConfirmed && <WaitingRunNote projectId={projectId} runId={visibleDetail.id} createdAt={visibleDetail.timestamps?.createdAt} onMoved={() => readDetail(visibleDetail.id)} />}
-          <dl className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-4 gap-y-1 text-xs">
+          {visibleDetail.status !== 'queued' && <dl className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-4 gap-y-1 text-xs">
             <dt>Run elapsed</dt><dd aria-label="Run elapsed time">{duration(timing?.runElapsedMs)}</dd>
             <dt>Started</dt><dd>{date(visibleDetail.timestamps?.startedAt)}</dd>
             <dt>Finished</dt><dd>{date(visibleDetail.timestamps?.completedAt || visibleDetail.timestamps?.canceledAt)}</dd>
-          </dl>
+          </dl>}
           {visibleDetail.error?.message && <p className="rounded border border-danger/30 p-3 text-xs text-danger">{visibleDetail.error.message}</p>}
-          {activeStatuses.has(visibleDetail.status) && <>
+          {activeStatuses.has(visibleDetail.status) && visibleDetail.status !== 'queued' && <>
             <div className="rounded border border-border p-3 text-xs space-y-1">
               <p>Progress is not reported.</p>
               <p>Remaining time is unknown.</p>
@@ -301,7 +303,7 @@ export default function RunMonitor({ projectId, userId }) {
             {visibleDetail.kernel && <><dt>Kernel</dt><dd className="break-all">{visibleDetail.kernel.id}</dd><dt>Generation</dt><dd className="break-all">{visibleDetail.kernel.generation}</dd><dt>Command order</dt><dd>{visibleDetail.kernel.order}</dd></>}
           </dl></details>}
         </>}
-        {!visibleDetail && !checking && visibleItems.length > 0 && <p className="text-sm text-textMuted">Select your run to inspect its current server observations.</p>}
+        {!visibleDetail && !checking && visibleItems.length > 0 && <p className="text-sm text-textMuted">Choose a run to see its status.</p>}
       </section>
     </div>
   </section>;

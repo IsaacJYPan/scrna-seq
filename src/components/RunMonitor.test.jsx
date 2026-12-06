@@ -10,7 +10,7 @@ const row = { id: 'job_one', projectId: 'project', kind: 'job', operation: 'expe
 const observation = { ...row, checkedAt: '2026-10-09T10:01:10Z', target: { kind: 'service', id: `svc_${'a'.repeat(32)}`, label: 'Research compute', runtimeKind: 'sandbox-r' }, progress: { state: 'unknown', percent: null, remainingMs: null, note: 'This runtime does not report fractional completion.' }, resources: { state: 'observed', scope: 'r-container', observedAt: '2026-10-09T10:01:09Z', cpuPercent: 150.2, memoryBytes: 123 * 1024 ** 2, limits: { cpuLimit: 2, memoryBytes: 1024 ** 3 } }, worker: { state: 'lease-current', heartbeatAt: '2026-10-09T10:00:40Z', leaseExpiresAt: '2026-10-09T10:02:40Z', note: 'The worker has a current lease; this does not predict completion.' }, logs: { items: [{ ts: '2026-10-09T10:00:06Z', level: 'info', message: '<script>scientific note</script>' }], available: true, redacted: true, truncated: false } };
 beforeEach(() => { vi.useRealTimers(); vi.resetAllMocks(); listRunMonitoring.mockResolvedValue({ items: [row], nextCursor: null }); getRunMonitoring.mockResolvedValue(observation); });
 afterEach(() => { delete window.desktopShell; vi.useRealTimers(); });
-const open = async () => { fireEvent.click(await screen.findByRole('button', { name: /job_one/ })); await screen.findByRole('heading', { name: 'Server state: Running' }); };
+const open = async () => { fireEvent.click(await screen.findByRole('button', { name: /job_one/ })); await screen.findByRole('heading', { name: 'Status: Running' }); };
 
 it('shows honest progress, service elapsed, retained target and container observations separate from limits', async () => {
   render(<RunMonitor {...props} />); await open();
@@ -57,7 +57,7 @@ it('polls only the selected active durable record and stops after its terminal r
   expect(listRunMonitoring).toHaveBeenCalledTimes(1);
   getRunMonitoring.mockResolvedValue({ ...observation, status: 'completed', timestamps: { ...row.timestamps, completedAt: '2026-10-09T10:01:10Z' }, progress: { state: 'complete', percent: 100 }, resources: { state: 'unavailable' } });
   await act(async () => vi.advanceTimersByTimeAsync(5000));
-  expect(screen.getByRole('heading', { name: 'Server state: Complete' })).toBeVisible();
+  expect(screen.getByRole('heading', { name: 'Status: Complete' })).toBeVisible();
   const count = getRunMonitoring.mock.calls.length;
   await act(async () => vi.advanceTimersByTimeAsync(20000));
   expect(getRunMonitoring).toHaveBeenCalledTimes(count);
@@ -74,7 +74,7 @@ it('preserves last confirmed state and frozen elapsed on SSH disconnect, then re
   const elapsed = screen.getByLabelText('Run elapsed time').textContent;
   const lastObserved = screen.getByLabelText('Last run observation').textContent;
   act(() => notify({ ...target, status: 'disconnected', sshTunnel: { state: 'disconnected' } }));
-  expect(screen.getByRole('heading', { name: 'Last confirmed server state: Running' })).toBeVisible();
+  expect(screen.getByRole('heading', { name: 'Last confirmed status: Running' })).toBeVisible();
   expect(screen.getByRole('button', { name: 'Refresh monitoring' })).toBeDisabled();
   const count = getRunMonitoring.mock.calls.length;
   await act(async () => vi.advanceTimersByTimeAsync(15000));
@@ -86,7 +86,7 @@ it('preserves last confirmed state and frozen elapsed on SSH disconnect, then re
   expect(screen.queryByText('Current laptop profile')).not.toBeInTheDocument();
   getRunMonitoring.mockResolvedValue({ ...observation, status: 'completed', progress: { state: 'complete' } });
   await act(async () => notify(target));
-  expect(screen.getByRole('heading', { name: 'Server state: Complete' })).toBeVisible();
+  expect(screen.getByRole('heading', { name: 'Status: Complete' })).toBeVisible();
   expect(getRunMonitoring).toHaveBeenCalledTimes(count + 1);
   expect(getRunMonitoring.mock.calls.at(-1).slice(0, 2)).toEqual(['project', 'job_one']);
 });
@@ -95,10 +95,10 @@ it('retains observations after a service failure and refresh checks the same rec
   render(<RunMonitor {...props} />); await open();
   getRunMonitoring.mockRejectedValueOnce(new Error('Run monitoring could not be reached.'));
   fireEvent.click(screen.getByRole('button', { name: 'Refresh monitoring' }));
-  expect(await screen.findByRole('heading', { name: 'Last confirmed server state: Running' })).toBeVisible();
+  expect(await screen.findByRole('heading', { name: 'Last confirmed status: Running' })).toBeVisible();
   expect(screen.getByLabelText('Run elapsed time')).toHaveTextContent('1m 5s');
   fireEvent.click(screen.getByRole('button', { name: 'Refresh monitoring' }));
-  await screen.findByRole('heading', { name: 'Server state: Running' });
+  await screen.findByRole('heading', { name: 'Status: Running' });
   expect(getRunMonitoring.mock.calls.every(([, id]) => id === 'job_one')).toBe(true);
 });
 
@@ -143,10 +143,10 @@ it('keeps polling the same active record after a temporary service failure', asy
   fireEvent.click(screen.getByRole('button', { name: /job_one/ })); await act(async () => {});
   getRunMonitoring.mockRejectedValueOnce(new Error('Run monitoring could not be reached.'));
   await act(async () => vi.advanceTimersByTimeAsync(5000));
-  expect(screen.getByRole('heading', { name: 'Last confirmed server state: Running' })).toBeVisible();
+  expect(screen.getByRole('heading', { name: 'Last confirmed status: Running' })).toBeVisible();
   getRunMonitoring.mockResolvedValue({ ...observation, checkedAt: '2026-10-09T10:01:20Z' });
   await act(async () => vi.advanceTimersByTimeAsync(5000));
-  expect(screen.getByRole('heading', { name: 'Server state: Running' })).toBeVisible();
+  expect(screen.getByRole('heading', { name: 'Status: Running' })).toBeVisible();
   expect(getRunMonitoring).toHaveBeenCalledTimes(3);
   expect(getRunMonitoring.mock.calls.every(([, id]) => id === 'job_one')).toBe(true);
 });
@@ -157,15 +157,15 @@ it('ages unchanged active observations into last confirmed state and checks age 
   fireEvent.click(screen.getByRole('button', { name: /job_one/ })); await act(async () => {});
   const elapsed = screen.getByLabelText('Run elapsed time').textContent;
   await act(async () => vi.advanceTimersByTimeAsync(10000));
-  expect(screen.getByRole('heading', { name: 'Last confirmed server state: Running' })).toBeVisible();
+  expect(screen.getByRole('heading', { name: 'Last confirmed status: Running' })).toBeVisible();
   expect(screen.getByLabelText('Run elapsed time')).toHaveTextContent(elapsed);
   expect(screen.getByText('Last confirmed container sample; current resource usage is unknown.')).toBeVisible();
   getRunMonitoring.mockResolvedValue({ ...observation, checkedAt: '2026-10-09T10:01:25Z' });
   await act(async () => vi.advanceTimersByTimeAsync(5000));
-  expect(screen.getByRole('heading', { name: 'Server state: Running' })).toBeVisible();
+  expect(screen.getByRole('heading', { name: 'Status: Running' })).toBeVisible();
   vi.setSystemTime(Date.now() + 11000);
   fireEvent.focus(window);
-  expect(screen.getByRole('heading', { name: 'Last confirmed server state: Running' })).toBeVisible();
+  expect(screen.getByRole('heading', { name: 'Last confirmed status: Running' })).toBeVisible();
 });
 
 it('shows container allowances separately when a measured sample has no configured policy object', async () => {
