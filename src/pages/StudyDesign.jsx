@@ -608,6 +608,8 @@ export default function StudyDesign({ currentWs, datasetInfo, userId, callApi })
           results={contrastResults}
           pendingRuns={pendingRuns}
           versionNames={Object.fromEntries(objects.map((object) => [object.id, object.displayName || object.name || '']))}
+          parentById={Object.fromEntries(objects.filter((object) => object.parentObjId && !object.isSubset).map((object) => [object.id, object.parentObjId]))}
+          currentColumns={Array.isArray(objectInfo?.meta_cols) ? objectInfo.meta_cols.map((col) => col.name) : null}
         />
       </div>
     </div>

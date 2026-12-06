@@ -582,7 +582,29 @@ function runIsPending(queuedAt, result) {
   return !(finished && finished.getTime() >= new Date(queuedAt).getTime() - 1000);
 }
 
-export function SavedContrasts({ contrasts, canWriteStudyDesign, busy, runContrast, results = {}, pendingRuns = {}, versionNames = {}, runTargetControl = null, currentObjectId = '', moveToCurrent = null }) {
+// True when `objectId` is an earlier saved version that `currentObjectId`
+// continues from, so changes made since (such as new labels) are only in the
+// current one.
+export function isEarlierVersion(objectId, currentObjectId, parentById = {}) {
+  if (!objectId || !currentObjectId || objectId === currentObjectId) return false;
+  const seen = new Set();
+  let id = parentById[currentObjectId];
+  while (id && !seen.has(id)) {
+    if (id === objectId) return true;
+    seen.add(id);
+    id = parentById[id];
+  }
+  return false;
+}
+
+export function SavedContrasts({ contrasts, canWriteStudyDesign, busy, runContrast, results = {}, pendingRuns = {}, versionNames = {}, runTargetControl = null, currentObjectId = '', moveToCurrent = null, parentById = {}, currentColumns = null }) {
+  // The open version's columns are known only while it is loaded; a
+  // comparison on it whose grouping column is missing cannot run.
+  const missingGrouping = (item) =>
+    Array.isArray(currentColumns) &&
+    item.analysisObjectId === currentObjectId &&
+    !!item.cellTypeColumn &&
+    !currentColumns.includes(item.cellTypeColumn);
   return (
     <div className="card p-4">
       <h3 className="font-semibold mb-3">Saved comparisons</h3>
@@ -607,7 +629,23 @@ export function SavedContrasts({ contrasts, canWriteStudyDesign, busy, runContra
               >
                 {contrastDescription(item)}
               </p>
-              {versionNames[item.analysisObjectId] && (
+              {isEarlierVersion(item.analysisObjectId, currentObjectId, parentById) ? (
+                <div role="status" className="mt-2 rounded border border-amber-500/30 bg-amber-500/10 p-2 text-xs text-amber-700 dark:text-amber-300">
+                  This comparison runs on an earlier saved version
+                  {versionNames[item.analysisObjectId] ? ` (${versionNames[item.analysisObjectId]})` : ''}. Changes made since, such as
+                  new cell-type labels, are only in the open version.
+                  {moveToCurrent && (
+                    <button
+                      type="button"
+                      className="btn btn-secondary ml-2 text-xs"
+                      disabled={!canWriteStudyDesign || !!busy}
+                      onClick={() => moveToCurrent(item)}
+                    >
+                      Run on the open version instead
+                    </button>
+                  )}
+                </div>
+              ) : versionNames[item.analysisObjectId] && (
                 <p className="mt-1 text-xs text-textMuted">
                   Runs on: {versionNames[item.analysisObjectId]}
                   {moveToCurrent && currentObjectId && item.analysisObjectId !== currentObjectId && (
@@ -635,11 +673,16 @@ export function SavedContrasts({ contrasts, canWriteStudyDesign, busy, runContra
               <button
                 type="button"
                 className="btn btn-secondary text-xs mt-2"
-                disabled={!canWriteStudyDesign || item.status === 'invalid' || !!busy || runIsPending(pendingRuns[item.id], results[item.id])}
+                disabled={!canWriteStudyDesign || item.status === 'invalid' || !!busy || runIsPending(pendingRuns[item.id], results[item.id]) || missingGrouping(item)}
                 onClick={() => runContrast(item)}
               >
                 Run comparison
               </button>
+              {missingGrouping(item) && (
+                <p className="mt-1 text-xs text-red-700 dark:text-red-300">
+                  This version has no {groupingName(item.cellTypeColumn)} column. Add the labels first, or save the comparison again with another grouping.
+                </p>
+              )}
               {runIsPending(pendingRuns[item.id], results[item.id]) && (
                 <p role="status" className="mt-2 text-xs text-textMuted">
                   Run started at {new Date(pendingRuns[item.id]).toLocaleTimeString()}. The result appears here when it finishes; progress is in Runs &amp; Results.
