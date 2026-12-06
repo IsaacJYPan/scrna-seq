@@ -146,6 +146,7 @@ async function checkpointSaveHandler(ctx) {
         objectType: ownedObject.objectType || 'seurat',
         displayName: savedVersionDisplayName(ownedObject.displayName || 'Analysis', {
           resolution: descriptor.summary?.resolution,
+          stage: descriptor.summary?.stage,
         }),
         metadata: {
           source: 'checkpoint.save.v1',

@@ -70,6 +70,8 @@ export default function ExpertR({ currentWs, datasetInfo, deploymentPolicy = {},
   const [inputBusy, setInputBusy] = useState(false);
   const [capability, setCapability] = useState(null);
   const [checkingRuntime, setCheckingRuntime] = useState(false);
+  // The result of the last check someone asked for, so the button visibly answers.
+  const [checkResult, setCheckResult] = useState('');
   const capabilityRequest = useRef(0);
   const consoleDetails = useRef(null);
   const policy = capability || deploymentPolicy;
@@ -95,10 +97,14 @@ export default function ExpertR({ currentWs, datasetInfo, deploymentPolicy = {},
   const refreshCapability = async () => {
     if (typeof window.electronAPI?.getExpertRCapabilities !== 'function') return;
     const requestId = ++capabilityRequest.current;
-    setCheckingRuntime(true); setError('');
+    setCheckingRuntime(true); setError(''); setCheckResult('');
     try {
       const value = await window.electronAPI.getExpertRCapabilities(projectId);
-      if (capabilityRequest.current === requestId) setCapability(value);
+      if (capabilityRequest.current === requestId) {
+        setCapability(value);
+        const time = new Date().toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
+        setCheckResult(value?.expertRStatus?.state === 'ready' ? `Checked at ${time}: R is ready.` : `Checked at ${time}: R is still not available.`);
+      }
     } catch {
       if (capabilityRequest.current === requestId) {
         setCapability({ expertREnabled: false, expertRProfile: null, expertRStatus: { state: 'unreachable' } });
@@ -171,6 +177,7 @@ export default function ExpertR({ currentWs, datasetInfo, deploymentPolicy = {},
           {error && <p role="alert" className="mt-3 text-sm text-red-300">{error}</p>}
           {!publicDemo && <>
             <button type="button" className="btn btn-secondary mt-4" disabled={checkingRuntime || typeof window.electronAPI?.getExpertRCapabilities !== 'function'} onClick={refreshCapability}>{checkingRuntime ? 'Checking R availability…' : 'Check R availability'}</button>
+            {checkResult && !checkingRuntime && <span role="status" className="ml-3 text-sm text-textMuted">{checkResult}</span>}
             <details className="mt-4 text-sm"><summary className="cursor-pointer text-text">For administrators</summary>
               <p className="mt-3">R console runs in a separate, isolated R runtime, and needs a project role or account grant.</p>
               <p className="mt-3">The installation administrator can configure a pinned R image and the dedicated isolated runtime using:</p>
@@ -200,6 +207,7 @@ export default function ExpertR({ currentWs, datasetInfo, deploymentPolicy = {},
         <p className="flex items-center gap-2"><ShieldCheck size={18} className="shrink-0 text-success" />Private, isolated runs · results stay private until shared.</p>
         {policy.expertRStatus?.state === 'ready' && <p role="status" className="text-textMuted">{policy.expertRStatus.runtime?.location === 'runner' ? `Runs on "${policy.expertRStatus.runtime.computer}"` : 'Isolated R runtime ready'} · {policy.expertRStatus.accessPolicy === 'project-roles' ? 'Project-role access' : 'Approved-account access'}</p>}
         <button type="button" className="btn btn-secondary text-sm" disabled={checkingRuntime || typeof window.electronAPI?.getExpertRCapabilities !== 'function'} onClick={refreshCapability}>{checkingRuntime ? 'Checking R availability…' : 'Check R availability'}</button>
+            {checkResult && !checkingRuntime && <span role="status" className="ml-3 text-sm text-textMuted">{checkResult}</span>}
       </div>
       {error && <div role="alert" className="text-sm text-red-300">{error}</div>}
       {job && <div className="flex flex-wrap items-center gap-3 text-sm"><span role="status" aria-live="polite" className="text-success">Run submitted. Results will remain private until you choose to share them.</span><button type="button" className="btn btn-secondary text-xs" onClick={() => setActiveTab?.('history')}>View in Runs &amp; Results</button></div>}

@@ -33,4 +33,15 @@ describe('analysis display names', () => {
       .toBe('4 samples · clusters (resolution 0.5)');
     expect(savedVersionDisplayName('PBMC', {})).toBe('PBMC');
   });
+
+  it('names a saved version for the steps its data has been through', () => {
+    const clustered = 'pbmc_ctrl.h5 · clusters (resolution 0.8)';
+    expect(savedVersionDisplayName(clustered, { stage: 'qc' })).toBe('pbmc_ctrl.h5 · QC filtered');
+    expect(savedVersionDisplayName(clustered, { stage: 'normalize' })).toBe('pbmc_ctrl.h5 · normalized');
+    expect(savedVersionDisplayName(clustered, { stage: 'pca' })).toBe('pbmc_ctrl.h5 · PCA');
+    expect(savedVersionDisplayName(clustered, { stage: 'cluster', resolution: 0.5 })).toBe('pbmc_ctrl.h5 · clusters (resolution 0.5)');
+    expect(savedVersionDisplayName('pbmc_ctrl.h5 · PCA', { stage: 'cluster', resolution: 1.2 })).toBe('pbmc_ctrl.h5 · clusters (resolution 1.2)');
+    // A name the person chose is left alone.
+    expect(savedVersionDisplayName('My T cells', { stage: 'qc' })).toBe('My T cells');
+  });
 });

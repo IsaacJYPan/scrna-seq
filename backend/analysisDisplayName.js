@@ -44,8 +44,20 @@ function derivedAnalysisDisplayName(sourceName, kind, createdAt) {
 // A saved version is named for what it now holds, not when it was saved
 // (its time is in the history). The one setting names carry, the clustering
 // resolution, follows the live analysis.
-function savedVersionDisplayName(sourceName, { resolution } = {}) {
+// The part after " · " in a generated name says how far the analysis went.
+const GENERATED_STAGE = /\s+\u00b7\s+(?:raw cells|QC preview|QC filtered|normalized|PCA|clusters \([^)]*\))$/i;
+const STAGE_LABELS = { raw: 'raw cells', qc: 'QC filtered', normalize: 'normalized', pca: 'PCA' };
+
+function savedVersionDisplayName(sourceName, { resolution, stage } = {}) {
   let name = analysisBaseName(sourceName);
+  // Re-running an earlier step (QC again, say) drops later results, so a
+  // generated name follows the steps the saved data has actually been through.
+  const label = STAGE_LABELS[stage];
+  if (label && GENERATED_STAGE.test(name)) name = name.replace(GENERATED_STAGE, ` \u00b7 ${label}`);
+  else if ((stage === 'cluster' || stage === 'umap') && GENERATED_STAGE.test(name) && !/clusters \(/i.test(name)
+    && typeof resolution === 'number' && Number.isFinite(resolution)) {
+    name = name.replace(GENERATED_STAGE, ` \u00b7 clusters (resolution ${resolution})`);
+  }
   if (typeof resolution === 'number' && Number.isFinite(resolution)) {
     const value = String(Math.round(resolution * 1000) / 1000);
     name = name.replace(/\bresolution \d+(?:\.\d+)?/i, `resolution ${value}`);

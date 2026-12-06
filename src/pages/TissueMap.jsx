@@ -223,8 +223,8 @@ export default function TissueMap({ callApi, datasetInfo, sessionReady, rSession
   return (
     <div className="page-scroll flex flex-col custom-scrollbar">
       <PageHeader title="Tissue Map" description="Spots in their place on the tissue, coloured by cluster, another grouping or a gene." className="mb-6" />
-      {restored.error && <div role="alert" className="card p-4 mb-4 text-danger">
-        {restored.error} <button onClick={restored.retry} className="underline">Retry</button>
+      {restored.error && <div role="alert" className="card p-4 mb-4 text-left text-sm text-danger">
+        {restored.error}{' '}<button type="button" onClick={restored.retry} className="inline underline">Try again</button>
       </div>}
       {restored.missing && !restored.error && (
         <div className="card p-6 text-sm text-textMuted">

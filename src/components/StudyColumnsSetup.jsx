@@ -274,7 +274,7 @@ export default function StudyColumnsSetup({
               {busy === 'import-samples' ? 'Saving…' : 'Use these samples'}
             </button>}
             {bySample && unlabelled.length > 0 && (
-              <span className="text-xs text-textMuted">{unlabelled.length} sample{unlabelled.length === 1 ? '' : 's'} still need a condition.</span>
+              <span className="text-xs text-textMuted">{unlabelled.length} sample{unlabelled.length === 1 ? ' still needs' : 's still need'} a condition.</span>
             )}
           </div>
         </div>

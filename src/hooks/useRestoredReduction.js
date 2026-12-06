@@ -1,7 +1,9 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { isTransientComputeBusy, publicErrorMessage } from '../publicError';
 
-const BUSY_RETRY_ATTEMPTS = 8;
+// Saving a version right after a step can hold R for tens of seconds, so a
+// busy R is waited out for about a minute before anything is reported.
+const BUSY_RETRY_ATTEMPTS = 35;
 
 // A stored browser result cannot establish what exists in the active R object.
 // Read the current reduction without entering the analysis/provenance path.
@@ -37,6 +39,9 @@ export function useRestoredReduction({ callApi, reduction, contextKey, enabled, 
             await new Promise(resolve => window.setTimeout(resolve, Math.min(300 * (retry + 1), 2000)));
           }
           if (generation.current !== token || request.signal.aborted) return;
+          if (data?.error && isTransientComputeBusy(data.error)) {
+            throw Object.assign(new Error('The analysis server is still busy, so the saved result has not loaded yet.'), { busy: true });
+          }
           if (data?.error) throw new Error(data.error);
           const exists = data?.result?.exists !== false && !!data?.result;
           if (exists) callbacks.current.onResult?.(data);
@@ -44,7 +49,7 @@ export function useRestoredReduction({ callApi, reduction, contextKey, enabled, 
         } catch (error) {
           if (generation.current !== token || request.signal.aborted) return;
           setState({ key: contextKey, loading: false, missing: false,
-            error: publicErrorMessage(error, 'The existing result could not be loaded. Try again.') });
+            error: error?.busy ? error.message : publicErrorMessage(error, 'The existing result could not be loaded. Try again.') });
         }
       })();
     }

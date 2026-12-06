@@ -26,7 +26,7 @@ const CAPABILITY_LABELS = {
   'results.inspect': 'Inspect result tables, diagnostics and figure previews of its own runs',
   'proposal.create': 'Suggest code or method changes (nothing runs until you accept one)',
   'workflow.plan': 'Plan runs of approved workflows in your studies',
-  'workflow.executeApproved': 'Run approved workflows within study budgets',
+  'workflow.executeApproved': 'Run approved workflows, within the limits set below',
   'run.cancelOwn': 'Cancel its own runs',
   'development.executeCandidate': 'Run its own R code in test spaces you set up (no internet, cannot change your data, results stay drafts)',
   'report.write': 'Draft report sections for review',
@@ -34,6 +34,10 @@ const CAPABILITY_LABELS = {
 
 function errorText(error, fallback) {
   return publicErrorMessage(error?.message || fallback, fallback);
+}
+
+function sameSet(a, b) {
+  return a.length === b.length && b.length > 0 && b.every(item => a.includes(item));
 }
 
 function formatDate(value) {
@@ -134,6 +138,8 @@ function AgentAccessProject({ currentWs, userId, projectId, refreshAnalysisObjec
 
   const role = data?.viewerRole || project?.role || null;
   const catalog = (data?.catalog || []).filter(c => c.availability === 'delegable');
+  const readOnlyPreset = ['metadata.read', 'results.read'].filter(name => catalog.some(cap => cap.name === name));
+  const fullPreset = catalog.filter(cap => !role || (cap.sponsorRoles || []).includes(role)).map(cap => cap.name);
   const canManageProject = role === 'owner' || role === 'admin';
 
   // Inspecting results shows cluster labels, gene names and figure captions, so it
@@ -214,7 +220,7 @@ function AgentAccessProject({ currentWs, userId, projectId, refreshAnalysisObjec
         <PageHeader title="Agent access" icon={Bot} className="border-b border-border pb-5"
           description={<>Give an AI agent limited access, which you can take back, to <span className="font-bold text-text">{project?.name || 'this project'}</span>.{' '}
             <InfoTip label="What an agent can do here">
-              <span className="block">An agent acts with its own credential, never your session. It can only do what you allow here, never more than your own project role, and this is checked on every request.</span>
+              <span className="block">An agent signs in with its own key, never your login. It can only do what you allow here, never more than your own project role, and this is checked on every request.</span>
               <span className="block">Agents can read dataset details, suggest changes that do nothing until you accept them, and run approved workflows inside your studies. If you allow it, they can also run their own R in test spaces you set up; that code is marked as written by AI and its results stay drafts until you review them. They cannot export data, approve workflows, or accept results.</span>
               <span className="block">Run the agent under a separate account or isolated runtime that cannot reach your browser, SSH keys, or password. If an agent can use your own login, its actions cannot be told apart from yours.</span>
             </InfoTip></>}
@@ -232,7 +238,7 @@ function AgentAccessProject({ currentWs, userId, projectId, refreshAnalysisObjec
 
         {issued && (
           <div ref={issuedRef} role="status" className="rounded-lg border border-amber-500/40 bg-amber-500/10 p-4 text-sm">
-            <div className="flex items-center gap-2 font-bold text-text"><KeyRound size={17} /> Credential for {issued.agentName}</div>
+            <div className="flex items-center gap-2 font-bold text-text"><KeyRound size={17} /> Access key for {issued.agentName}</div>
             <p className="mt-1 text-textMuted">Copy it now; it is not shown again. Give it to the agent as <code>CAIRN_AGENT_TOKEN</code>. Expires {formatDate(issued.expiresAt)}.</p>
             <div className="mt-3 flex flex-wrap items-center gap-2">
               <code data-testid="agent-token" className="min-w-0 flex-1 break-all rounded border border-border bg-background px-3 py-2 text-xs text-text">{issued.token}</code>
@@ -247,7 +253,7 @@ function AgentAccessProject({ currentWs, userId, projectId, refreshAnalysisObjec
           { id: 'workflows', label: 'Workflows' },
           { id: 'sandboxes', label: 'Test spaces' },
           { id: 'reports', label: 'Reports' },
-          { id: 'proposals', label: 'Proposals', count: proposals.filter(proposal => proposal.reviewState === 'open').length },
+          { id: 'proposals', label: 'Suggestions', count: proposals.filter(proposal => proposal.reviewState === 'open').length },
           { id: 'activity', label: 'Activity' },
         ]} />
         <TabPanel idPrefix="agent-access" id="agents" selected={section} className="space-y-7">
@@ -266,7 +272,7 @@ function AgentAccessProject({ currentWs, userId, projectId, refreshAnalysisObjec
             {!delegations.length && (
               <ol className="list-decimal space-y-1 rounded-lg border border-border bg-background p-3 pl-8 text-sm text-textMuted">
                 <li>Name the agent and tick what it may do. Read only is a safe start.</li>
-                <li>Press Create agent and credential at the bottom. A key appears once; copy it into the agent's settings as <code>CAIRN_AGENT_TOKEN</code>.</li>
+                <li>Press Create agent and key at the bottom. A key appears once; copy it into the agent's settings as <code>CAIRN_AGENT_TOKEN</code>.</li>
                 <li>Watch what it does under Activity and Reports, and take its access away here at any time.</li>
               </ol>
             )}
@@ -283,8 +289,20 @@ function AgentAccessProject({ currentWs, userId, projectId, refreshAnalysisObjec
             <fieldset className="space-y-2">
               <legend className="text-xs font-bold text-textMuted">What it may do</legend>
               <div className="flex flex-wrap gap-2 pb-1">
-                <button type="button" className="btn btn-secondary text-xs" onClick={() => setForm(f => ({ ...f, capabilities: ['metadata.read', 'results.read'].filter(name => catalog.some(cap => cap.name === name)) }))}>Read only</button>
-                <button type="button" className="btn btn-secondary text-xs" onClick={() => setForm(f => ({ ...f, disclosureProfile: 'labels', capabilities: catalog.filter(cap => !role || (cap.sponsorRoles || []).includes(role)).map(cap => cap.name) }))}>Full analyst</button>
+                {[
+                  { label: 'Read only', capabilities: readOnlyPreset },
+                  { label: 'Full analyst', capabilities: fullPreset, disclosureProfile: 'labels' },
+                ].map(preset => {
+                  const selected = sameSet(form.capabilities, preset.capabilities);
+                  return (
+                    <button key={preset.label} type="button" aria-pressed={selected}
+                      className={`btn text-xs ${selected ? 'btn-primary' : 'btn-secondary'}`}
+                      onClick={() => setForm(f => ({ ...f, capabilities: preset.capabilities, ...(preset.disclosureProfile ? { disclosureProfile: preset.disclosureProfile } : {}) }))}>
+                      {selected && <Check size={14} />} {preset.label}
+                    </button>
+                  );
+                })}
+                <span className="self-center text-xs text-textMuted">or pick below</span>
               </div>
               {catalog.map(cap => {
                 const allowed = !role || (cap.sponsorRoles || []).includes(role);
@@ -301,8 +319,8 @@ function AgentAccessProject({ currentWs, userId, projectId, refreshAnalysisObjec
               <label className="space-y-1 text-xs font-bold text-textMuted">Visible to the agent
                 <select value={form.disclosureProfile} onChange={e => setForm(f => ({ ...f, disclosureProfile: e.target.value }))}
                   className="w-full rounded border border-border bg-background px-3 py-2 text-sm font-normal text-text">
-                  <option value="identifiers">Identifiers and status only</option>
-                  <option value="labels">Also names (needed to inspect results)</option>
+                  <option value="identifiers">Only run status and internal IDs (no names)</option>
+                  <option value="labels">Also dataset, sample and file names (needed to inspect results)</option>
                 </select>
                 {inspectWithoutLabels && (
                   <span role="alert" className="block font-normal text-warning">The agent will be refused when it inspects results unless it can see names and filenames.</span>
@@ -316,7 +334,7 @@ function AgentAccessProject({ currentWs, userId, projectId, refreshAnalysisObjec
               </label>
             </div>
             <details className="text-xs">
-              <summary className="cursor-pointer font-bold text-textMuted">Limits · {form.maxOutstandingRuns} active run{Number(form.maxOutstandingRuns) === 1 ? '' : 's'}, {form.maxCpuHours} CPU-hours, {form.maxOpenProposals} open proposals</summary>
+              <summary className="cursor-pointer font-bold text-textMuted">Limits · {form.maxOutstandingRuns} active run{Number(form.maxOutstandingRuns) === 1 ? '' : 's'}, {form.maxCpuHours} CPU-hours, {form.maxOpenProposals} open suggestions</summary>
             <div className="mt-2 grid grid-cols-1 gap-3 md:grid-cols-3">
               <label className="space-y-1 text-xs font-bold text-textMuted">Max active runs
                 <input type="number" min={0} max={10} value={form.maxOutstandingRuns} onChange={e => setForm(f => ({ ...f, maxOutstandingRuns: e.target.value }))}
@@ -326,7 +344,7 @@ function AgentAccessProject({ currentWs, userId, projectId, refreshAnalysisObjec
                 <input type="number" min={0} max={1000} value={form.maxCpuHours} onChange={e => setForm(f => ({ ...f, maxCpuHours: e.target.value }))}
                   className="w-full rounded border border-border bg-background px-3 py-2 text-sm font-normal text-text" />
               </label>
-              <label className="space-y-1 text-xs font-bold text-textMuted">Max open proposals
+              <label className="space-y-1 text-xs font-bold text-textMuted">Max open suggestions
                 <input type="number" min={0} max={50} value={form.maxOpenProposals} onChange={e => setForm(f => ({ ...f, maxOpenProposals: e.target.value }))}
                   className="w-full rounded border border-border bg-background px-3 py-2 text-sm font-normal text-text" />
               </label>
@@ -334,7 +352,7 @@ function AgentAccessProject({ currentWs, userId, projectId, refreshAnalysisObjec
             </details>
             <p className="text-xs text-textMuted">Never available to agents: data export, approving workflows, or accepting results. Their own R runs only in test spaces you create.</p>
             <button type="submit" disabled={Boolean(busy) || !form.agentName.trim() || form.capabilities.length === 0} className="btn btn-primary inline-flex items-center gap-2 text-sm">
-              {busy === 'create' ? <Loader2 size={16} className="animate-spin" /> : <Bot size={16} />} Create agent and credential
+              {busy === 'create' ? <Loader2 size={16} className="animate-spin" /> : <Bot size={16} />} Create agent and key
             </button>
           </form>
           </details>
@@ -345,7 +363,7 @@ function AgentAccessProject({ currentWs, userId, projectId, refreshAnalysisObjec
                 <h3 className="text-lg font-bold text-text">Agents with access</h3>
                 <p className="mt-1 text-sm text-textMuted">{data?.scope === 'project' ? 'All agents in this project.' : 'Agents you added.'}</p>
               </div>
-              <div className="flex flex-wrap gap-2">
+              {delegations.length > 0 && <div className="flex flex-wrap gap-2">
                 <button type="button" disabled={Boolean(busy)} onClick={() => mutateAndReload('kill:mine', () => api.revokeAllAgentDelegations(projectId, 'mine'))} className="btn btn-secondary text-sm">
                   <Power size={16} /> Revoke all my agents
                 </button>
@@ -354,10 +372,10 @@ function AgentAccessProject({ currentWs, userId, projectId, refreshAnalysisObjec
                     <Power size={16} /> Revoke every agent in project
                   </button>
                 )}
-              </div>
+              </div>}
             </div>
             {delegations.length === 0 ? (
-              <div className="rounded-lg border border-dashed border-border p-6 text-center text-sm text-textMuted">No agents have been delegated.</div>
+              <div className="rounded-lg border border-dashed border-border p-6 text-center text-sm text-textMuted">No agents have access yet. Add one above.</div>
             ) : delegations.map(d => (
               <article key={d.id} className="rounded-lg border border-border bg-surface p-4 text-sm">
                 <div className="flex flex-wrap items-start justify-between gap-3">
@@ -373,8 +391,8 @@ function AgentAccessProject({ currentWs, userId, projectId, refreshAnalysisObjec
                       <InfoTip label={`Permissions and limits of ${d.agent.displayName}`}>
                         <span className="block font-bold text-text">Can</span>
                         {d.capabilities.map((cap) => <span key={cap} className="block">• {CAPABILITY_LABELS[cap] || cap}</span>)}
-                        <span className="block"><b className="text-text">Sees:</b> {d.disclosureProfile === 'labels' ? 'identifiers, status and names' : 'identifiers and status only'}</span>
-                        <span className="block"><b className="text-text">Limits:</b> {d.policy.maxOpenProposals} open proposal{d.policy.maxOpenProposals === 1 ? '' : 's'}, {d.policy.maxRequestsPerMinute} requests/min, {d.capabilities.includes('workflow.executeApproved') ? `${d.policy.maxOutstandingRuns ?? 0} active run${(d.policy.maxOutstandingRuns ?? 0) === 1 ? '' : 's'}, ${Math.round((d.policy.maxReservedCpuSeconds ?? 0) / 360) / 10} CPU-hours` : 'no runs'}</span>
+                        <span className="block"><b className="text-text">Sees:</b> {d.disclosureProfile === 'labels' ? 'run status, IDs and names' : 'run status and internal IDs only'}</span>
+                        <span className="block"><b className="text-text">Limits:</b> {d.policy.maxOpenProposals} open suggestion{d.policy.maxOpenProposals === 1 ? '' : 's'}, {d.policy.maxRequestsPerMinute} requests/min, {d.capabilities.includes('workflow.executeApproved') ? `${d.policy.maxOutstandingRuns ?? 0} active run${(d.policy.maxOutstandingRuns ?? 0) === 1 ? '' : 's'}, ${Math.round((d.policy.maxReservedCpuSeconds ?? 0) / 360) / 10} CPU-hours` : 'no runs'}</span>
                       </InfoTip>
                     </p>
                     <p className="text-textMuted">Expires {formatDate(d.expiresAt)}{d.revokedAt ? ` · Revoked ${formatDate(d.revokedAt)} (${d.revocationReason})` : ''}</p>
@@ -382,9 +400,9 @@ function AgentAccessProject({ currentWs, userId, projectId, refreshAnalysisObjec
                   {d.status === 'active' && (
                     <div className="flex flex-wrap gap-2">
                       {Number(d.sponsor.userId) === Number(userId) && (
-                        <button type="button" disabled={Boolean(busy)} onClick={() => issueCredential(d)} className="btn btn-secondary text-sm"><KeyRound size={16} /> New credential</button>
+                        <button type="button" disabled={Boolean(busy)} onClick={() => issueCredential(d)} className="btn btn-secondary text-sm"><KeyRound size={16} /> New key</button>
                       )}
-                      <button type="button" disabled={Boolean(busy)} onClick={() => { if (window.confirm(`Revoke ${d.agent.displayName}? Its credentials stop working immediately and this cannot be undone.`)) mutateAndReload(`revoke:${d.id}`, () => api.revokeAgentDelegation(projectId, d.id)); }} className="btn btn-secondary text-sm text-danger">Revoke</button>
+                      <button type="button" disabled={Boolean(busy)} onClick={() => { if (window.confirm(`Revoke ${d.agent.displayName}? Its keys stop working immediately and this cannot be undone.`)) mutateAndReload(`revoke:${d.id}`, () => api.revokeAgentDelegation(projectId, d.id)); }} className="btn btn-secondary text-sm text-danger">Revoke</button>
                     </div>
                   )}
                 </div>
@@ -394,7 +412,7 @@ function AgentAccessProject({ currentWs, userId, projectId, refreshAnalysisObjec
                       <li key={c.id} className="flex flex-wrap items-center justify-between gap-2 text-xs text-textMuted">
                         <span><code>{c.hint}</code> · <StatusBadge status={c.status} /> · last used {formatDate(c.lastUsedAt)} · expires {formatDate(c.expiresAt)}</span>
                         {c.status === 'active' && d.status === 'active' && (
-                          <button type="button" disabled={Boolean(busy)} onClick={() => mutateAndReload(`cred:${c.id}`, () => api.revokeAgentCredential(projectId, d.id, c.id))} className="text-danger underline">Revoke credential</button>
+                          <button type="button" disabled={Boolean(busy)} onClick={() => mutateAndReload(`cred:${c.id}`, () => api.revokeAgentCredential(projectId, d.id, c.id))} className="text-danger underline">Revoke key</button>
                         )}
                       </li>
                     ))}
@@ -426,11 +444,11 @@ function AgentAccessProject({ currentWs, userId, projectId, refreshAnalysisObjec
         <TabPanel idPrefix="agent-access" id="proposals" selected={section}>
           <section className="space-y-3" aria-label="Agent proposals">
             <div>
-              <h3 className="text-lg font-bold text-text">Proposals</h3>
-              <p className="mt-1 text-sm text-textMuted">Proposals are shown as plain text and never run. Noting a proposal is not an approval.</p>
+              <h3 className="text-lg font-bold text-text">Suggestions</h3>
+              <p className="mt-1 text-sm text-textMuted">Code or method changes an agent suggests. They are shown as plain text and never run. Marking one as noted does not approve it.</p>
             </div>
             {proposals.length === 0 ? (
-              <div className="rounded-lg border border-dashed border-border p-6 text-center text-sm text-textMuted">No proposals yet.</div>
+              <div className="rounded-lg border border-dashed border-border p-6 text-center text-sm text-textMuted">No suggestions yet.</div>
             ) : proposals.map(p => (
               <article key={p.id} className="rounded-lg border border-border bg-surface p-4 text-sm">
                 <button type="button" onClick={() => toggleProposal(p)} aria-expanded={expanded === p.id} className="flex w-full items-start gap-2 text-left">

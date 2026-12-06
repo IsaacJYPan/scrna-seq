@@ -1,5 +1,5 @@
 import LiveUnavailable from '../components/LiveUnavailable';
-import { AlertTriangle, ChevronRight, FileText, Sparkles } from 'lucide-react';
+import { AlertTriangle, ChevronRight, FileText, SlidersHorizontal, Sparkles } from 'lucide-react';
 import { useTabParams } from '../hooks/useTabParams';
 import { usePipelineStep } from '../hooks/usePipelineStep';
 import PageHeader from '../components/PageHeader';
@@ -26,7 +26,7 @@ export default function Normalization({ callApi, datasetInfo, currentProvId: _cu
       : null;
   const endpoint = `/normalize?method=${method}&scale_factor=${scaleFactor}&nfeatures=${nFeatures}${varsToRegress ? `&vars_to_regress=${encodeURIComponent(varsToRegress)}` : ''}`;
 
-  const { running, result, error, runStep: runNormalization } = usePipelineStep({
+  const { running, result, error, setResult, runStep: runNormalization } = usePipelineStep({
     callApi,
     endpoint,
     ipcContext: {
@@ -77,15 +77,21 @@ export default function Normalization({ callApi, datasetInfo, currentProvId: _cu
               onClick={() => openProvenance(result.provenance.id)}
             ><FileText size={15} /> View recorded analysis</button>
           )}
+          {result ? (
+            // Finished: offer the settings again rather than a faded "done" button.
+            <button onClick={() => setResult(null)} disabled={running} className="btn btn-secondary flex items-center justify-center gap-2">
+              <SlidersHorizontal size={16} /> Change settings and run again
+            </button>
+          ) : (
           <button
             onClick={() => runNormalization(false)}
             disabled={running || Boolean(validationError)}
-            className={`btn ${result ? 'bg-success/20 text-success border border-success' : 'btn-primary'} flex items-center justify-center gap-2`}
+            className="btn btn-primary flex items-center justify-center gap-2"
           >
             {running && <span className="animate-spin border-2 border-white border-t-transparent rounded-full w-4 h-4"></span>}
-            {!running && result && <Sparkles size={16} />}
-            {result ? 'Normalization done' : pipelineState?.normalize ? 'Run again' : 'Run normalization'}
+            {running ? 'Normalizing…' : pipelineState?.normalize ? 'Run again' : 'Run normalization'}
           </button>
+          )}
         </>} />
 
       {error && (
@@ -190,7 +196,7 @@ export default function Normalization({ callApi, datasetInfo, currentProvId: _cu
       )}
 
       {result && (
-        <div className="card p-6 border-t-4 border-t-success bg-success/5 animate-in fade-in slide-in-from-bottom-2">
+        <div className="card p-6 border-t-4 border-t-success">
           <div className="flex flex-col gap-3 border-b border-border/50 pb-3 mb-5 sm:flex-row sm:items-center">
             <div className="w-8 h-8 rounded-full bg-success/20 flex items-center justify-center text-success">
               <Sparkles size={16} />

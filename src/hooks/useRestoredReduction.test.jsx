@@ -30,8 +30,8 @@ describe('useRestoredReduction', () => {
     const { result } = renderHook(() => useRestoredReduction({
       callApi, reduction: 'umap', contextKey: 'k', enabled: true,
     }));
-    await vi.advanceTimersByTimeAsync(15000);
+    await vi.advanceTimersByTimeAsync(90000);
     await waitFor(() => expect(result.current.error).toMatch(/busy/i));
-    expect(callApi).toHaveBeenCalledTimes(8);
+    expect(callApi).toHaveBeenCalledTimes(35);
   });
 });

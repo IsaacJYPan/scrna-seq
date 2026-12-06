@@ -341,6 +341,22 @@ function projectDatasetRoutes({ db, config, durableStorage, serverDataImports, u
     if (typeof req.query.validationStatus === 'string') filters.validationStatus = req.query.validationStatus;
     try {
       const rows = await db.listDatasetsForProject(req.user.id, req.params.projectId, filters);
+      // .h5 files uploaded before the server checked them stay `pending`.
+      // Check a few per listing, once each, so a bad old file stops showing
+      // as ready.
+      const unchecked = rows.filter(row => row.fileType === 'tenx_h5' && row.uploadStatus === 'uploaded'
+        && row.validationStatus === 'pending' && !row.storedOnRunnerId && row.internalStorageKey).slice(0, 5);
+      for (const row of unchecked) {
+        try {
+          const validation = await validateStoredDataset(durableStorage, row);
+          if (validation.validationStatus === 'pending') continue;
+          const updated = await db.setDatasetValidationResult(req.params.projectId, row.id,
+            validation.validationStatus, validation.validationErrors, validation.spatial);
+          if (updated) rows[rows.indexOf(row)] = updated;
+        } catch (error) {
+          console.warn('[Datasets] Could not check an earlier upload:', error?.code || error?.message);
+        }
+      }
       res.json(rows.map(db.toPublicDataset));
     } catch (e) {
       sendDatasetError(res, e);

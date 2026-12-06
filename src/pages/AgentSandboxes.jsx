@@ -188,7 +188,7 @@ export default function AgentSandboxes({ projectId, role, userId, theme, onChang
     <section className="space-y-4" aria-label="Agent test spaces">
       <div>
         <h3 className="flex items-center gap-2 text-lg font-bold text-text"><Boxes size={18} className="text-primary" /> Test spaces for the agent's own R code</h3>
-        <p className="mt-1 text-sm text-textMuted">A test space is a closed area where an agent you allow can write and run its own R scripts. Each run gets a copy of the analysis you pick that it cannot change, no internet, and fixed limits on computer time, memory and output size. Nothing it makes changes your existing work: its results stay drafts until you choose to keep one, which adds it to the project as a branch.</p>
+        <p className="mt-1 text-sm text-textMuted">A test space is a closed area where an agent you allow can write and run its own R scripts. Each run gets a copy of the analysis you pick that it cannot change, no internet, and fixed limits on computer time, memory and output size. Your existing work is never changed. Its results stay drafts until you choose to keep one, which adds it to the project as a branch.</p>
       </div>
       {error && <p role="alert" className="rounded border border-danger/30 bg-danger/10 p-3 text-sm text-danger">{error}</p>}
 

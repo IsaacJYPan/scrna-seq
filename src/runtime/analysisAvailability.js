@@ -18,6 +18,7 @@ export function missingAnalysisHelp(computeStatus, analysis) {
   }
   return {
     title: `${label} is not available on this analysis server.`,
-    detail: `${packages} ${analysis === 'cellChat' ? 'is' : 'are'} not installed. Whoever runs the server can install ${analysis === 'cellChat' ? 'it' : 'them'} by running the local setup with the install-r-packages option.`,
+    detail: `${packages} ${analysis === 'cellChat' ? 'is' : 'are'} not installed. If you run the app yourself, install ${analysis === 'cellChat' ? 'it' : 'them'} with the command below (10 to 30 minutes), then restart the app. Otherwise ask whoever runs the server.`,
+    command: 'npm run local:setup -- --install-r-packages',
   };
 }

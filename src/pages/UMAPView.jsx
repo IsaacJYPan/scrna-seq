@@ -443,8 +443,8 @@ export default function UMAPView({ callApi, datasetInfo, pcaProvId, clusterProvI
           Seurat calculates the embedding; the input is not measured patient data and these results are not biological evidence.
         </p>
       )}
-      {restored.error && <div role="alert" className="card p-4 mb-4 text-danger">
-        {restored.error} <button onClick={restored.retry} className="underline">Try again</button>
+      {restored.error && <div role="alert" className="card p-4 mb-4 text-left text-sm text-danger">
+        {restored.error}{' '}<button type="button" onClick={restored.retry} className="inline underline">Try again</button>
       </div>}
       {error && (
         <div className="card p-4 mb-4 bg-danger/10 border-danger text-danger flex items-center gap-3">

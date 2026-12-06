@@ -595,6 +595,7 @@ export default function CellChat({
           <div className="rounded-lg border border-amber-500/30 bg-amber-500/10 p-4 text-sm text-amber-900 dark:text-amber-200" role="alert">
             <p className="font-bold">{missingAnalysisHelp(computeStatus, 'cellChat').title}</p>
             <p className="mt-1">{missingAnalysisHelp(computeStatus, 'cellChat').detail}</p>
+            {missingAnalysisHelp(computeStatus, 'cellChat').command && <code className="mt-2 inline-block whitespace-nowrap rounded bg-background px-1.5 py-0.5 text-xs text-text">{missingAnalysisHelp(computeStatus, 'cellChat').command}</code>}
           </div>
         )}
 

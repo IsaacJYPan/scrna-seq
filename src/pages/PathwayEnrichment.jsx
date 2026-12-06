@@ -171,6 +171,7 @@ export default function PathwayEnrichment({
     objectAssays.length && !objectAssays.includes(params.assay) ? { ...params, assay: objectAssays[0] } : params
   ), [objectAssays, params]);
   const [targetGroupsLoading, setTargetGroupsLoading] = useState(false);
+  const [targetGroupsChecked, setTargetGroupsChecked] = useState(false);
 
   const activeProjectId = datasetInfo?.projectId || currentWs?.selectedProjectId || currentWs?.projects?.[0]?.id || null;
   const selectedObjectId = objectId || datasetInfo?.id || currentWs?.selectedObjectIds?.[0] || null;
@@ -226,6 +227,7 @@ export default function PathwayEnrichment({
       && !loading
       && !runActive
   );
+  const noClusters = params.groupBy === 'seurat_clusters' && !targetGroupsLoading && targetGroupsChecked && targetGroups.length === 0;
   // Say which choices are still missing next to the disabled Start button.
   const missingChoices = [
     !(targetGroupIsValid && targetGroupIsAvailable) && 'a cluster',
@@ -251,6 +253,7 @@ export default function PathwayEnrichment({
     let canceled = false;
     setTargetGroups([]);
     setTargetGroupsLoading(false);
+    setTargetGroupsChecked(false);
     if (!callApi || !sessionReady || !liveObjectAttached
         || !datasetInfo || params.groupBy !== 'seurat_clusters') {
       return () => { canceled = true; };
@@ -258,7 +261,10 @@ export default function PathwayEnrichment({
     setTargetGroupsLoading(true);
     readWhileBusy(callApi, '/meta-values?column=seurat_clusters', () => !canceled)
       .then(response => {
-        if (canceled || response?.error || !Array.isArray(response?.values)) return;
+        if (canceled) return;
+        // An answer, even "no such column", means the clusters were looked for.
+        setTargetGroupsChecked(true);
+        if (response?.error || !Array.isArray(response?.values)) return;
         const values = response.values
           .map(row => String(row?.value ?? '').trim())
           .filter(isSafeTargetGroup)
@@ -431,6 +437,7 @@ export default function PathwayEnrichment({
             <p className="mt-1">{computeStatus?.capabilities?.pathwayEnrichment === false
               ? missingAnalysisHelp(computeStatus, 'pathwayEnrichment').detail
               : `${computeStatus?.where === 'runner' ? 'Your connected computer' : 'The analysis server'} has not reported whether it can run this yet. Try again in a minute.`}{slurmTarget ? ' You can also run it on the Slurm cluster (Run on, below).' : ''}</p>
+            {computeStatus?.capabilities?.pathwayEnrichment === false && missingAnalysisHelp(computeStatus, 'pathwayEnrichment').command && <code className="mt-2 inline-block whitespace-nowrap rounded bg-background px-1.5 py-0.5 text-xs text-text">{missingAnalysisHelp(computeStatus, 'pathwayEnrichment').command}</code>}
           </div>
         )}
 
@@ -601,6 +608,10 @@ export default function PathwayEnrichment({
             <EmptyNotice title="Pathway analysis completed without a summary">Review the run notes. If the private result table completed, its authorized export is available in Runs &amp; Results.</EmptyNotice>
           ) : runActive ? (
             <EmptyNotice title="Run in progress">The leading pathways appear here when the run finishes.</EmptyNotice>
+          ) : !enrichmentAvailable ? (
+            <EmptyNotice title="No pathways yet">Pathways appear here once pathway enrichment can run here (see the note above).</EmptyNotice>
+          ) : noClusters ? (
+            <EmptyNotice title="No clusters in this version">Pathway enrichment compares one cluster with the rest. Run Cluster first, then come back.</EmptyNotice>
           ) : (
             <EmptyNotice title="No pathways yet">Choose a cluster and species above, then press Run pathway enrichment.</EmptyNotice>
           )}

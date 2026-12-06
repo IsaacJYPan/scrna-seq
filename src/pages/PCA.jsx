@@ -154,8 +154,8 @@ export default function PCA({ callApi, datasetInfo, currentProvId: _currentProvI
       {!pipelineState?.normalize && <p role="status" className="text-sm text-textMuted mb-4">
         You can look at the saved PCA. To run it again, normalize first.
       </p>}
-      {restored.error && <div role="alert" className="card p-4 mb-4 text-danger">
-        {restored.error} <button onClick={restored.retry} className="underline">Try again</button>
+      {restored.error && <div role="alert" className="card p-4 mb-4 text-left text-sm text-danger">
+        {restored.error}{' '}<button type="button" onClick={restored.retry} className="inline underline">Try again</button>
       </div>}
       {restored.missing && !result && <p role="status" className="text-sm text-textMuted mb-4">
         This dataset has no PCA yet. Run PCA to create one.

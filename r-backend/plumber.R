@@ -787,6 +787,15 @@ function(req, res) {
       value <- if (length(runs)) global_obj@commands[[runs[length(runs)]]]@params$resolution else NULL
       if (is.numeric(value) && length(value) == 1L && is.finite(value)) value else NULL
     }, error = function(e) NULL)
+    # How far the analysis has gone, so the saved version is named for it.
+    stage <- tryCatch({
+      if ("umap" %in% reductions && length(cluster_counts) > 0) "umap"
+      else if ("pca" %in% reductions && length(cluster_counts) > 0) "cluster"
+      else if ("pca" %in% reductions) "pca"
+      else if (length(VariableFeatures(global_obj)) > 0) "normalize"
+      else if (isTRUE(global_obj@misc$cairn_pipeline$qc)) "qc"
+      else "raw"
+    }, error = function(e) NULL)
     response_out <- list(
       ok = TRUE,
       summary = list(
@@ -794,6 +803,7 @@ function(req, res) {
         n_features = nrow(global_obj),
         n_clusters = length(cluster_counts),
         resolution = resolution,
+        stage = stage,
         cluster_sizes = as.list(head(as.integer(cluster_counts), 256L)),
         assays = as.list(head(as.character(assays), 64L)),
         reductions = as.list(head(as.character(reductions), 64L))
@@ -2920,6 +2930,7 @@ function(res, req) {
   make_provenance(
     result = list(
       message = "QC metrics calculated and cells filtered.",
+      pre_filter_cells = ncol(target_base),
       post_filter_cells = cells_after,
       removed_mt = removed_mt_count,
       removed_features = removed_feature_count,
@@ -2941,6 +2952,7 @@ function(res, req) {
       min_counts = count_min,
       summary = list(
         message = "QC metrics calculated and cells filtered.",
+        pre_filter_cells = ncol(target_base),
         post_filter_cells = cells_after,
         removed_mt = removed_mt_count,
         removed_features = removed_feature_count,

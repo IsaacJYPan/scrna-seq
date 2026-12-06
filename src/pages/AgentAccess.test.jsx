@@ -58,7 +58,7 @@ describe('AgentAccess', () => {
     render(<AgentAccess currentWs={workspace} userId={7} />);
     expect(await screen.findByText('QC helper', { selector: 'p' })).toBeInTheDocument();
     expect(screen.getByText(/Added by Dana \(you\)/)).toBeInTheDocument();
-    expect(screen.getByText(/10 open proposals, 60 requests\/min, no runs/)).toBeInTheDocument();
+    expect(screen.getByText(/10 open suggestions, 60 requests\/min, no runs/)).toBeInTheDocument();
     expect(screen.getByLabelText(/Read project and dataset metadata/)).toBeEnabled();
     expect(screen.queryByText('workflow.executeApproved')).not.toBeInTheDocument();
     expect(screen.queryByText('workflow.approve')).not.toBeInTheDocument();
@@ -69,7 +69,7 @@ describe('AgentAccess', () => {
     await screen.findByText('QC helper', { selector: 'p' });
     fireEvent.change(screen.getByLabelText('Agent name'), { target: { value: 'New agent' } });
     fireEvent.click(screen.getByLabelText(/Suggest code or method changes/));
-    fireEvent.click(screen.getByRole('button', { name: /create agent and credential/i }));
+    fireEvent.click(screen.getByRole('button', { name: /create agent and key/i }));
     expect(await screen.findByTestId('agent-token')).toHaveTextContent(TOKEN);
     // The one-time token appears above the form, so focus moves to it.
     await waitFor(() => expect(screen.getByRole('button', { name: /copy/i })).toHaveFocus());
@@ -83,7 +83,7 @@ describe('AgentAccess', () => {
 
   it('renders proposal content as inert text and records a non-approval review', async () => {
     const { container } = render(<AgentAccess currentWs={workspace} userId={7} />);
-    fireEvent.click(await screen.findByRole('tab', { name: /Proposals/ }));
+    fireEvent.click(await screen.findByRole('tab', { name: /Suggestions/ }));
     fireEvent.click(await screen.findByRole('button', { name: /Add QC metric/ }));
     expect(await screen.findByText(/<img src=x onerror=alert\(1\)>/)).toBeInTheDocument();
     expect(container.querySelector('img')).toBeNull();

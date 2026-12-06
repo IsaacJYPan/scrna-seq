@@ -1,4 +1,5 @@
 import LiveUnavailable from '../components/LiveUnavailable';
+import { qcLossWarning } from '../components/seuratPipelinePanelModel';
 import React, { useState, useEffect } from 'react';
 import {
   ShieldCheck,
@@ -81,6 +82,8 @@ export default function QualityControl({ callApi, datasetInfo, currentProvId, op
   // A queued pipeline records the thresholds it filtered with. Start from those
   // rather than generic defaults, unless the person has already edited them.
   const recordedThresholds = pipelineState?.qcThresholds || null;
+  const laterSteps = [['normalize', 'Normalize'], ['integrate', 'Integration'], ['pca', 'PCA'], ['cluster', 'Cluster'], ['umap', 'UMAP'], ['annotate', 'Annotation']]
+    .filter(([key]) => pipelineState?.[key]).map(([, label]) => label);
   const recordedKey = recordedThresholds ? `${objectId}:${JSON.stringify(recordedThresholds)}` : '';
   useEffect(() => {
     if (!recordedThresholds) return;
@@ -413,6 +416,12 @@ export default function QualityControl({ callApi, datasetInfo, currentProvId, op
           </button>
         </>} />
 
+      {canMutate && laterSteps.length > 0 && (
+        <p role="note" className="mb-6 rounded-lg border border-amber-500/30 bg-amber-500/10 px-4 py-3 text-sm text-amber-900 dark:text-amber-200">
+          Filtering again starts over from the original cells and clears the later steps already run here ({laterSteps.join(', ')}). You will need to run them again afterwards.
+        </p>
+      )}
+
       {!canMutate && (
         <div role="note" className="card p-4 mb-6 border-primary/30 bg-primary/5 text-sm text-textMuted">
           {projectRole === 'viewer'
@@ -463,6 +472,13 @@ export default function QualityControl({ callApi, datasetInfo, currentProvId, op
                 {removed.length > 0 && <span className="text-danger">Removed {removed.map(([label, value]) => `${Number(value).toLocaleString()} ${label}`).join(' · ')}</span>}
               </div>
             )}
+            {(() => {
+              const warning = qcLossWarning({
+                preFilterCells: Number(summary?.pre_filter_cells),
+                postFilterCells: Number(count),
+              }, false, 'Compare them with the plots below, and change them and click Filter again if needed, before reading much into later steps.');
+              return warning && <p role="status" className="mt-2 rounded border border-amber-500/40 bg-amber-500/10 px-3 py-2 text-sm text-amber-900 dark:text-amber-200">{warning}</p>;
+            })()}
             {!result && recordedThresholds && (
               <p className="text-xs text-textMuted mt-2">
                 This analysis was filtered at: mitochondrial RNA ≤ {recordedThresholds.mtCutoff}% · genes {recordedThresholds.minFeatures}–{recordedThresholds.maxFeatures} · RNA counts ≥ {recordedThresholds.minCounts}.

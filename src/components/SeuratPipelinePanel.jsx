@@ -314,7 +314,8 @@ export function SeuratPipelinePanel({
       if (multiSampleMode) {
         setMultiSampleRows(prev => prev.filter(row => next.some(dataset => dataset.id === row.datasetId)));
       } else {
-        setSelectedDatasetId(prev => (next.some(dataset => dataset.id === prev) ? prev : (next[0]?.id || '')));
+        setSelectedDatasetId(prev => (next.some(dataset => dataset.id === prev && datasetReadyForWorkflow(dataset))
+          ? prev : (next.find(datasetReadyForWorkflow)?.id || '')));
       }
     } catch (error) {
       setDatasetStatus(prev => ({ ...prev, error: parseErrorMessage(error) }));
@@ -471,7 +472,7 @@ export function SeuratPipelinePanel({
             batch: '',
           }]);
           setSelectedDatasetId(prev => prev || created.id);
-        } else {
+        } else if (datasetReadyForWorkflow(created)) {
           setSelectedDatasetId(created.id);
         }
       }
@@ -498,7 +499,7 @@ export function SeuratPipelinePanel({
           datasetId: created.id, sampleName: defaultSampleName(created), conditionName: '', donorCode: '', batch: '',
         }]);
         setSelectedDatasetId(prev => prev || created.id);
-      } else {
+      } else if (datasetReadyForWorkflow(created)) {
         setSelectedDatasetId(created.id);
       }
       setServerChoice(null);
@@ -527,7 +528,7 @@ export function SeuratPipelinePanel({
           datasetId: created.id, sampleName: defaultSampleName(created), conditionName: '', donorCode: '', batch: '',
         }]);
         setSelectedDatasetId(prev => prev || created.id);
-      } else {
+      } else if (datasetReadyForWorkflow(created)) {
         setSelectedDatasetId(created.id);
       }
       setComputerChoice(null);
@@ -658,7 +659,7 @@ export function SeuratPipelinePanel({
   };
 
   const canLaunch = canWriteProject && !!activeProjectId && !!selectedDatasetId && !jobStatus.launching
-    && (!spatialMode || activeDatasetReady)
+    && activeDatasetReady
     && (!severalSections || spatialSectionsValid(spatialSections))
     && (!multiSampleMode || (activeDatasetReady && multiSampleDesignValid));
 
@@ -982,6 +983,7 @@ export function SeuratPipelinePanel({
                             type={multiSampleMode || spatialMode ? 'checkbox' : 'radio'}
                             name="seurat-pipeline-dataset"
                             checked={selected}
+                            disabled={dataset.validationStatus === 'invalid' || dataset.uploadStatus === 'failed'}
                             onChange={() => (multiSampleMode
                               ? toggleMultiSampleDataset(dataset)
                               : spatialMode ? toggleSpatialSection(dataset) : setSelectedDatasetId(dataset.id))}
@@ -1143,6 +1145,12 @@ export function SeuratPipelinePanel({
                 </button>
               )}
               </div>
+              {!multiSampleMode && !severalSections && activeDataset && !activeDatasetReady && (
+                <p className="mt-2 text-sm text-danger">The selected file did not pass its check, so it cannot be analysed. Choose another file, or upload a new copy.</p>
+              )}
+              {!multiSampleMode && !severalSections && !activeDataset && datasets.length > 0 && (
+                <p className="mt-2 text-sm text-textMuted">Choose a file above to run.</p>
+              )}
               {!spatialMode && <p className="mt-2 text-xs text-textMuted">Not sure about the thresholds? Preview QC runs only the quality-control step and keeps every cell. When it finishes, open the result to see its distributions on Quality control.</p>}
               </div>
             </div>
@@ -1325,6 +1333,15 @@ export function SeuratPipelinePanel({
                   </button>
                 )}
               </div>
+              {!canContinueToDeg && (
+                <p className="mt-2 text-xs text-textMuted">
+                  {!resultObjectId
+                    ? 'These open once the run has saved its result.'
+                    : loadJob?.id && loadJob.status !== 'completed'
+                      ? 'These open once the saved version has finished opening.'
+                      : 'Click Open saved version first; these steps work on the opened result.'}
+                </p>
+              )}
               </>) : (
                 <div className="mt-4">
                   <button onClick={() => setActiveTab('history')} className="btn btn-secondary text-sm">
