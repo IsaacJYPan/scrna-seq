@@ -70,6 +70,9 @@ describe.skipIf(!CONFIGURED)('compute runners', () => {
     const who = await api(server, '/api/runner/v1/whoami', { headers: runnerHeaders(paired.runnerToken) });
     expect(who.status).toBe(200);
     expect(who.data.name).toBe('Lab workstation');
+    // Checking who it is does not count as running; asking for work does.
+    expect((await api(server, '/api/runners', { token: alice.token })).data.runners[0].online).toBe(false);
+    await api(server, '/api/runner/v1/tasks', { headers: runnerHeaders(paired.runnerToken) });
 
     const list = await api(server, '/api/runners', { token: alice.token });
     expect(list.data.runners).toHaveLength(1);
