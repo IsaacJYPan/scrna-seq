@@ -530,8 +530,9 @@ describe.skipIf(!CONFIGURED)('compute runners', () => {
     await insertJob('job_d4', 'seurat.pipeline.v1', 'ds_server', 'ao_0a0a0a0a0a0a0a0a0a0a0a02');
     await dbmod.query(`UPDATE jobs SET status = 'completed', runner_id = $1 WHERE id = 'job_c3'`, [paired.runnerId]);
     await dbmod.query(
-      `INSERT INTO job_artifacts (id, project_id, job_id, result_analysis_object_id, created_by_user_id, artifact_type, storage_kind)
-       VALUES ('art_onlaptop', $1, 'job_c3', 'ao_0a0a0a0a0a0a0a0a0a0a0a02', $2, 'checkpoint', 'local_internal')`, [pid, alice.user.id]);
+      `INSERT INTO job_artifacts (id, project_id, job_id, result_analysis_object_id, created_by_user_id, artifact_type, storage_kind, status, storage_uri)
+       VALUES ('art_onlaptop', $1, 'job_c3', 'ao_0a0a0a0a0a0a0a0a0a0a0a02', $2, 'checkpoint', 'local_internal', 'available', $3)`,
+      [pid, alice.user.id, storage.projectStorageFileKey(pid, 'artifacts', 'art_onlaptop', 'checkpoint.rds')]);
     const runnerOf = async (id) => (await dbmod.query('SELECT runner_id FROM jobs WHERE id = $1', [id])).rows[0].runner_id;
     expect(await runnerOf('job_a1')).toBe(paired.runnerId);
 
@@ -551,9 +552,16 @@ describe.skipIf(!CONFIGURED)('compute runners', () => {
     expect((await move('job_c3')).status).toBe(409);
     const saved = await move('job_d4');
     expect(saved.status).toBe(409);
-    expect(saved.data.error).toMatch(/results kept on that computer/);
+    expect(saved.data.error).toMatch(/saved version kept on that computer\. Copy it to the server first/);
     expect(await runnerOf('job_b2')).toBe(paired.runnerId);
     expect([403, 404]).toContain((await move('job_b2', bob.token)).status);
+    // Once the saved version has been copied to the server, the run can move.
+    const local = storage.createLocalStorageProvider({ root: config.storageRoot() });
+    const copied = local.resolveKey(storage.projectStorageFileKey(pid, 'artifacts', 'art_onlaptop', 'checkpoint.rds'));
+    fs.mkdirSync(path.dirname(copied), { recursive: true });
+    fs.writeFileSync(copied, 'rds');
+    expect((await move('job_d4')).status).toBe(200);
+    expect(await runnerOf('job_d4')).toBeNull();
   });
 });
 

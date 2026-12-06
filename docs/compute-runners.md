@@ -269,7 +269,9 @@ seconds rather than waiting out open connections.
 - Saved versions (checkpoints) stay on the computer that wrote them unless they
   are copied to the server. A job that reads one is refused, with a message
   naming that computer, when another computer is the default; copy it to the
-  server or choose that computer on the Compute page to continue. Copy progress
+  server or choose that computer on the Compute page to continue. A waiting
+  run that reads one can move to the server ("Run on the server instead")
+  once the saved version has been copied there. Copy progress
   is kept in the server's memory, so a copy running during a server restart
   has to be started again.
 - The desktop app uses the R installed on the computer; it does not ship its

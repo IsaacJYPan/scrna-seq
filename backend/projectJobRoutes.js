@@ -15,7 +15,7 @@ const { rejectProjectResourceFields, sendProjectResourceError } = require('./pro
 // Mounted at /api/projects/:projectId after authentication and JSON body
 // parsing. Status, owners and storage are server-managed; a submission is
 // idempotent by its client request id.
-function projectJobRoutes({ db, guidedDemoMode, checkObjectPlacement = null, checkDatasetPlacement = null }) {
+function projectJobRoutes({ db, guidedDemoMode, checkObjectPlacement = null, checkDatasetPlacement = null, checkpointOnServer = null }) {
   const router = express.Router({ mergeParams: true });
 
   router.post('/jobs', async (req, res) => {
@@ -335,7 +335,7 @@ function projectJobRoutes({ db, guidedDemoMode, checkObjectPlacement = null, che
       return res.status(400).json({ error: 'Malformed job ID.' });
     }
     try {
-      const job = await db.moveQueuedProjectJobToServer(req.user.id, req.params.projectId, req.params.jobId);
+      const job = await db.moveQueuedProjectJobToServer(req.user.id, req.params.projectId, req.params.jobId, { checkpointOnServer });
       res.json(db.toPublicJob(job));
     } catch (e) {
       // The reason names the computer and what the run needs, nothing internal.

@@ -2214,13 +2214,21 @@ async function getProjectJob(userId, projectId, jobId) {
 // needs nothing kept only on that computer: a new pipeline from a dataset the
 // server holds.
 const SERVER_MOVABLE_JOB_TYPES = new Set(['seurat.pipeline.v1', 'spatial.seurat.v1']);
-async function moveQueuedProjectJobToServer(userId, projectId, jobId) {
+async function moveQueuedProjectJobToServer(userId, projectId, jobId, { checkpointOnServer = null } = {}) {
   if (config.computeMode() === 'runner') {
     throw codedError('JOB_NOT_MOVABLE', 'This server does not run analyses itself.');
   }
   const pid = String(projectId);
   const actorUserId = Number(userId);
   const p = await connect();
+  // Where the input's saved version is kept is checked before the
+  // transaction: the check reads storage and may use its own connection.
+  let inputOnServer = false;
+  if (checkpointOnServer) {
+    const pending = await p.query('SELECT analysis_object_id FROM jobs WHERE id = $1 AND project_id = $2', [String(jobId), pid]);
+    const objectId = pending.rows[0]?.analysis_object_id;
+    inputOnServer = Boolean(objectId) && await checkpointOnServer(pid, objectId);
+  }
   const client = await p.connect();
   try {
     await client.query('BEGIN');
@@ -2240,8 +2248,8 @@ async function moveQueuedProjectJobToServer(userId, projectId, jobId) {
       throw codedError('JOB_NOT_MOVABLE', 'Only a new pipeline run can move to the server.');
     }
     // A pipeline's input record starts empty; refuse only when it was saved
-    // by a run on a computer, since that saved version is kept there.
-    if (row.analysis_object_id) {
+    // by a run on a computer and has not been copied to this server.
+    if (row.analysis_object_id && !inputOnServer) {
       const saved = await client.query(
         `SELECT 1 FROM job_artifacts a JOIN jobs j ON j.id = a.job_id
           WHERE a.artifact_type = 'checkpoint' AND a.project_id = $2 AND j.runner_id IS NOT NULL
@@ -2252,7 +2260,7 @@ async function moveQueuedProjectJobToServer(userId, projectId, jobId) {
         [row.analysis_object_id, pid]
       );
       if (saved.rows.length) {
-        throw codedError('JOB_NOT_MOVABLE', 'This run uses results kept on that computer, so it has to run there.');
+        throw codedError('JOB_NOT_MOVABLE', 'This run uses a saved version kept on that computer. Copy it to the server first, or run it there.');
       }
     }
     if (row.dataset_id) {
