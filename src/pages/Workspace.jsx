@@ -57,7 +57,7 @@ export default function Workspace({
   const [showLoadModal, setShowLoadModal] = useState(false);
   const [loadingId, setLoadingId] = useState(null);
   const [editingId, setEditingId] = useState(null);
-  const [renameError, setRenameError] = useState('');
+  const [objectActionError, setObjectActionError] = useState('');
   const [editName, setEditName] = useState('');
   const [confirmDeleteId, setConfirmDeleteId] = useState(null);
   const [loadError, setLoadError] = useState(null);
@@ -148,6 +148,20 @@ export default function Workspace({
     onSelectAnalysisObject?.(obj.projectId, id);
   };
 
+  // Only a record that never received data can be removed; the server checks
+  // and refuses anything holding data, results or history.
+  const removeEmptyObject = (obj) => {
+    setObjectActionError('');
+    const api = window.electronAPI || {};
+    if (!api.discardEmptyProjectAnalysisObject) return;
+    api.discardEmptyProjectAnalysisObject(obj.projectId, obj.id)
+      .then(() => updateActiveWorkspace({
+        objects: currentWs.objects.filter(o => o.id !== obj.id),
+        selectedObjectIds: (currentWs.selectedObjectIds || []).filter(id => id !== obj.id),
+      }))
+      .catch(error => setObjectActionError(publicErrorMessage(error, `"${obj.name}" could not be removed.`)));
+  };
+
   const handleRenameObject = (e, objId, currentName) => {
     e.stopPropagation();
     setEditingId(objId);
@@ -167,7 +181,7 @@ export default function Workspace({
         .then(() => updateActiveWorkspace({
           objects: currentWs.objects.map(o => o.id === objId ? { ...o, name: trimmed } : o),
         }))
-        .catch(error => setRenameError(error?.message || 'The name could not be saved.'));
+        .catch(error => setObjectActionError(error?.message || 'The name could not be saved.'));
       return;
     }
     if (trimmed) {
@@ -429,7 +443,7 @@ export default function Workspace({
               )}
             </div>
 
-            {renameError && <p className="mb-2 text-sm text-danger" role="alert">{renameError}</p>}
+            {objectActionError && <p className="mb-2 text-sm text-danger" role="alert">{objectActionError}</p>}
             <div className="grid grid-cols-1 gap-3">
               {!activeProjectId ? (
                 <div className="empty-note">
@@ -560,7 +574,12 @@ export default function Workspace({
                         <span className="text-xs text-textMuted">
                           {new Date(obj.timestamp).toLocaleDateString()}
                         </span>
-                        {!(obj.metadata?.source === 'dataset' && obj.metadata?.scientific_output === false) && <span className={`text-xs font-semibold px-1.5 py-0.5 rounded border ${
+                        {obj.hasSavedVersion === false && obj.liveState !== 'attached'
+                          && !(obj.metadata?.source === 'dataset' && obj.metadata?.scientific_output === false) && (
+                          <span className="text-xs font-semibold px-1.5 py-0.5 rounded border text-textMuted bg-black/5 border-border">No data yet</span>
+                        )}
+                        {!(obj.metadata?.source === 'dataset' && obj.metadata?.scientific_output === false)
+                          && !(obj.hasSavedVersion === false && obj.liveState !== 'attached') && <span className={`text-xs font-semibold px-1.5 py-0.5 rounded border ${
                           obj.liveState === 'attached'
                             ? 'text-success bg-success/10 border-success/30'
                             : 'text-amber-400 bg-amber-500/10 border-amber-500/30'
@@ -601,10 +620,21 @@ export default function Workspace({
                             {obj.isBackendAnalysisObject && canWriteProject && (
                               <button
                                 data-close-popover
-                                onClick={() => { setRenameError(''); setEditingId(obj.id); setEditName(obj.name); }}
+                                onClick={() => { setObjectActionError(''); setEditingId(obj.id); setEditName(obj.name); }}
                                 className="min-h-11 w-full rounded-lg text-left px-3 py-2 text-sm text-text hover:bg-black/5 flex items-center gap-2"
                               >
                                 <Edit2 size={14} /> Rename
+                              </button>
+                            )}
+                            {obj.isBackendAnalysisObject && canWriteProject
+                              && (!obj.ownerUserId || Number(obj.ownerUserId) === Number(userId)) && (
+                              <button
+                                data-close-popover
+                                onClick={() => removeEmptyObject(obj)}
+                                className="min-h-11 w-full rounded-lg text-left px-3 py-2 text-sm text-text hover:bg-black/5 flex items-center gap-2"
+                                title="Removes a dataset that holds no data, such as one whose loading failed"
+                              >
+                                <Trash2 size={14} /> Remove if empty
                               </button>
                             )}
                             

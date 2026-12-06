@@ -124,7 +124,12 @@ export default function LoadModal({
       onLoaded(data, displayName, analysisObject);
       return analysisObject;
     } catch (error) {
-      if (analysisObject && error && typeof error === 'object') error.analysisObject = analysisObject;
+      // Every source creates its record before R reads any data, so a failed
+      // load leaves an empty record; let the workspace remove it.
+      if (analysisObject) {
+        if (error && typeof error === 'object') error.analysisObject = analysisObject;
+        onLoadFailed?.(analysisObject);
+      }
       throw error;
     }
   };
@@ -140,7 +145,6 @@ export default function LoadModal({
         metadata: { minCells, minFeatures },
       });
     } catch (err) {
-      if (err?.analysisObject) onLoadFailed?.(err.analysisObject);
       setError(publicErrorMessage(err, 'The PBMC demo could not be opened. Please try again.'));
     }
     setLoadingId(null);

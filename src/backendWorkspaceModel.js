@@ -130,6 +130,9 @@ export function mapBackendAnalysisObject(object, liveResult = {}) {
     assays: Array.isArray(summary.assays) ? summary.assays : [],
     reductions: Array.isArray(summary.reductions) ? summary.reductions : [],
     isBackendAnalysisObject: true,
+    // false when nothing was ever saved for it (for example a load that
+    // failed), so there is no saved version to reopen; unknown otherwise.
+    ...(typeof object.hasSavedVersion === 'boolean' ? { hasSavedVersion: object.hasSavedVersion } : {}),
     // Set when an agent's own sandbox script produced this object; it carries
     // the run's review state (see AiAuthorshipBadge).
     aiAuthorship: object.aiAuthorship && typeof object.aiAuthorship === 'object' ? object.aiAuthorship : null,

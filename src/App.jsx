@@ -608,11 +608,24 @@ export default function App() {
   }, [patchActiveWorkspace, user]);
 
   // A DB-backed object must be created before R can accept its server-verified
-  // private key. If the live load fails, keep that durable record visible and
-  // selected so the owner gets a concrete recovery action instead of an
-  // unexplained object appearing after the next sign-in.
-  const handleAnalysisObjectLoadFailed = useCallback((projectId, analysisObject) => {
+  // private key. If that first load fails, the record holds no data, so remove
+  // it rather than leave an empty dataset in the project. If the server keeps
+  // it (it already holds data or results), show it selected so the owner gets
+  // a concrete recovery action instead of an unexplained object later.
+  const handleAnalysisObjectLoadFailed = useCallback(async (projectId, analysisObject) => {
     if (!projectId || !analysisObject?.id) return;
+    try {
+      const discarded = await window.electronAPI?.discardEmptyProjectAnalysisObject?.(projectId, analysisObject.id);
+      if (discarded?.discarded) {
+        patchActiveWorkspace(ws => ({
+          objects: ws.objects.filter(obj => obj.id !== analysisObject.id),
+          selectedObjectIds: (ws.selectedObjectIds || []).filter(id => id !== analysisObject.id),
+        }));
+        return;
+      }
+    } catch {
+      // Kept by the server, or not reachable: fall through and show it.
+    }
     const objectCard = mapBackendAnalysisObject(analysisObject);
     cacheSelectedProject(localStorage, user, projectId);
     cacheSelectedAnalysisObject(localStorage, user, projectId, analysisObject.id);
@@ -1304,6 +1317,9 @@ export default function App() {
   }, [user?.email, datasetInfo?.id, resetPipelineState, patchActiveWorkspace]);
 
   const datasetUploadedOnly = datasetInfo?.metadata?.source === 'dataset' && datasetInfo?.metadata?.scientific_output === false;
+  // Nothing was ever saved for it (a load that failed), so there is no
+  // saved version to reopen; offer loading again instead.
+  const datasetNeverSaved = datasetInfo?.hasSavedVersion === false && !datasetUploadedOnly;
   const pipelineProbeKeyRef = React.useRef(null);
   const pipelineProbeAttachedRef = React.useRef(false);
   const pipelineProbeAttemptsRef = React.useRef(0);
@@ -1373,6 +1389,9 @@ export default function App() {
         if (datasetUploadedOnly) {
           finishLiveReload(false);
           setLiveRecoveryNotice('');
+        } else if (datasetNeverSaved) {
+          finishLiveReload(false);
+          setLiveRecoveryNotice('This dataset has no data yet, because loading it did not finish. Load it again with Add dataset, or remove it from its menu.');
         } else if (/^ao_/.test(objectId) && projectId && api.createProjectJob && api.getProjectJob && !liveReopenTriedRef.current.has(objectId)) {
           liveReopenTriedRef.current.add(objectId);
           setLiveReopening(true);
@@ -1452,7 +1471,7 @@ export default function App() {
         pipelineProbeRetryTimeoutRef.current = null;
       }
     };
-  }, [user?.email, datasetInfo?.id, datasetInfo?.liveState, rSessionId, sessionCheckDone, pipelineProbeRetry, resetPipelineState, patchActiveWorkspace, activeProjectIdForPipeline, datasetUploadedOnly, finishLiveReload]);
+  }, [user?.email, datasetInfo?.id, datasetInfo?.liveState, rSessionId, sessionCheckDone, pipelineProbeRetry, resetPipelineState, patchActiveWorkspace, activeProjectIdForPipeline, datasetUploadedOnly, datasetNeverSaved, finishLiveReload]);
 
 
 

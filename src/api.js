@@ -772,6 +772,8 @@ export const electronAPI = {
   // storage/state/owner/project field. R execution/state is unchanged.
   renameProjectAnalysisObject: async (projectId, objectId, displayName) =>
     req(`/api/projects/${projectId}/analysis-objects/${objectId}/name`, { method: 'PATCH', body: JSON.stringify({ displayName }) }),
+  discardEmptyProjectAnalysisObject: async (projectId, objectId) =>
+    req(`/api/projects/${projectId}/analysis-objects/${objectId}/empty`, { method: 'DELETE' }),
   updateProjectAnalysisObjectSummary: async (projectId, objectId, summary) =>
     req(`/api/projects/${projectId}/analysis-objects/${objectId}/summary`, { method: 'PATCH', body: JSON.stringify(summary || {}) }),
   // Read-only analysis-object lineage (DAG). The edge table is the graph source;

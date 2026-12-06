@@ -50,6 +50,8 @@ export function publicErrorMessage(value, fallback = DEFAULT_PUBLIC_ERROR) {
   if (message === 'Invalid email or password.') return message;
   if (message === LIVE_RELOAD_MESSAGE) return message;
   if (COMPUTE_PLACEMENT_CODES.has(value?.code)) return message;
+  // Removing a dataset that holds data is refused with a plain explanation.
+  if (value?.code === 'ANALYSIS_OBJECT_IN_USE') return message;
   // Account form validation tells the person which field to change.
   if (ACCOUNT_FORM_MESSAGE.test(message)) return message;
 

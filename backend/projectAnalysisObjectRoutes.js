@@ -130,6 +130,19 @@ function projectAnalysisObjectRoutes({ db, checkpointPlacement = null }) {
     }
   });
 
+  // Remove a dataset record whose first load failed before any data arrived.
+  // The store refuses (409) once the record holds data, results or history.
+  router.delete('/analysis-objects/:objectId/empty', async (req, res) => {
+    if (!isValidAnalysisObjectIdFormat(req.params.objectId)) {
+      return res.status(400).json({ error: 'Malformed analysis object ID.' });
+    }
+    try {
+      res.json(await db.discardEmptyProjectAnalysisObject(req.user.id, req.params.projectId, req.params.objectId));
+    } catch (e) {
+      sendProjectResourceError(res, e, 'ProjectAnalysisObjects');
+    }
+  });
+
   // Rename a saved result so similar runs can be told apart. The name is a
   // label only; identity, lineage, provenance and files are unchanged.
   router.patch('/analysis-objects/:objectId/name', async (req, res) => {

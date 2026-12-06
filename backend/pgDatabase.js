@@ -1074,6 +1074,8 @@ function rowToAnalysisObject(row) {
     // Present only on reads that join it (AI_AUTHORSHIP_SELECT).
     ...(row.ai_authorship ? { aiAuthorship: aiAuthorshipFromRow(row.ai_authorship) } : {}),
     ...(row.agent_trial ? { agentTrial: agentTrialFromRow(row.agent_trial) } : {}),
+    // Present only on reads that join it (SAVED_VERSION_SELECT).
+    ...(typeof row.has_saved_version === 'boolean' ? { hasSavedVersion: row.has_saved_version } : {}),
   };
 }
 
@@ -1102,6 +1104,16 @@ function agentTrialFromRow(value) {
 // An object produced by an agent's own sandbox script is the output of
 // AI-written code. The flag travels with the object, with the run's current
 // review state, so every view can show that a person must (or did) review it.
+// Whether a saved version (checkpoint) can be reopened for this object: the
+// same artifacts resolveCheckpointArtifact accepts, including a fork's alias.
+const SAVED_VERSION_SELECT = `(
+  EXISTS (SELECT 1 FROM job_artifacts ja
+           WHERE ja.result_analysis_object_id = ao.id AND ja.artifact_type = 'checkpoint'
+             AND ja.storage_kind = 'local_internal' AND ja.status = 'available')
+  OR EXISTS (SELECT 1 FROM jobs fj
+              WHERE fj.result_analysis_object_id = ao.id AND fj.job_type = 'checkpoint.fork.v1'
+                AND fj.status = 'completed')) AS has_saved_version`;
+
 const AI_AUTHORSHIP_SELECT = `(
   SELECT jsonb_build_object('sandboxRunId', sr.id, 'sandboxId', sr.sandbox_id, 'agentName', ap.display_name,
            'reviewState', sr.review_state, 'reviewedAt', sr.reviewed_at, 'reason', sr.agent_reason,
@@ -1401,7 +1413,7 @@ async function listProjectAnalysisObjects(userId, projectId, filters = {}) {
     if (filters[field]) { params.push(String(filters[field])); clauses.push(`${column} = $${params.length}`); }
   }
   const { rows } = await query(
-    `SELECT ao.*, ${AI_AUTHORSHIP_SELECT}, ${AGENT_TRIAL_SELECT} FROM analysis_objects ao WHERE ${clauses.join(' AND ')} ORDER BY ao.created_at DESC, ao.id DESC`,
+    `SELECT ao.*, ${AI_AUTHORSHIP_SELECT}, ${AGENT_TRIAL_SELECT}, ${SAVED_VERSION_SELECT} FROM analysis_objects ao WHERE ${clauses.join(' AND ')} ORDER BY ao.created_at DESC, ao.id DESC`,
     params
   );
   return rows.map(rowToAnalysisObject);
@@ -1411,7 +1423,7 @@ async function getProjectAnalysisObject(userId, projectId, objectId) {
   const membership = await requireProjectRole(userId, projectId, ANALYSIS_READ_ROLES);
   if (typeof objectId !== 'string' || objectId === '') return null;
   const { rows } = await query(
-    `SELECT ao.*, ${AI_AUTHORSHIP_SELECT}, ${AGENT_TRIAL_SELECT} FROM analysis_objects ao
+    `SELECT ao.*, ${AI_AUTHORSHIP_SELECT}, ${AGENT_TRIAL_SELECT}, ${SAVED_VERSION_SELECT} FROM analysis_objects ao
       WHERE ao.id = $1 AND ao.project_id = $2
         AND ${expertRAnalysisObjectVisibilitySql('ao', '$3')}`,
     [objectId, String(projectId), Number(membership.userId)]
@@ -1464,6 +1476,61 @@ async function renameProjectAnalysisObject(userId, projectId, objectId, displayN
     [name, String(objectId), pid]
   );
   return getProjectAnalysisObjectRow(objectId, pid);
+}
+
+// A live load creates its record before R reads any data. When that first
+// load fails, the record holds nothing, and the loader may remove it so an
+// empty dataset does not stay in the project. Only the creator may, and only
+// while nothing refers to it: no saved files, parent, children, runs (other
+// than failed attempts to reopen it), live commands or workflows. Anything else referring to it makes the delete fail
+// on its foreign key, which is reported as "in use".
+const DISCARD_CASCADE_TABLES = ['live_execution_records', 'workflow_instances', 'workflow_snapshots'];
+
+async function discardEmptyProjectAnalysisObject(userId, projectId, objectId) {
+  const membership = await requireProjectRole(userId, projectId, ANALYSIS_WRITE_ROLES);
+  const pid = String(projectId);
+  const p = await connect();
+  const client = await p.connect();
+  try {
+    await client.query('BEGIN');
+    const { rows } = await client.query(
+      `SELECT * FROM analysis_objects WHERE id = $1 AND project_id = $2 FOR UPDATE`,
+      [String(objectId), pid]
+    );
+    const row = rows[0];
+    if (!row) throw codedError('ANALYSIS_OBJECT_NOT_FOUND', 'Analysis object not found.');
+    const inUse = () => codedError('ANALYSIS_OBJECT_IN_USE', 'This dataset holds data or results, so it was not removed.');
+    if (Number(row.owner_user_id) !== Number(membership.userId)) throw inUse();
+    if (row.storage_uri || row.object_hash || row.parent_object_id || row.created_by_provenance_id) throw inUse();
+    for (const table of DISCARD_CASCADE_TABLES) {
+      const used = await client.query(`SELECT 1 FROM ${table} WHERE analysis_object_id = $1 LIMIT 1`, [row.id]);
+      if (used.rows.length) throw inUse();
+    }
+    await client.query('SAVEPOINT discard_object');
+    try {
+      // Attempts to reopen a saved version it never had leave failed restore
+      // runs behind; they record nothing but the failure, so they go with it.
+      await client.query(
+        `DELETE FROM jobs WHERE analysis_object_id = $1 AND job_type = 'checkpoint.load.v1'
+            AND status IN ('failed', 'canceled') AND result_analysis_object_id IS NULL`,
+        [row.id]
+      );
+      await client.query('DELETE FROM analysis_objects WHERE id = $1', [row.id]);
+    } catch (e) {
+      if (e && e.code === '23503') {
+        await client.query('ROLLBACK TO SAVEPOINT discard_object');
+        throw inUse();
+      }
+      throw e;
+    }
+    await client.query('COMMIT');
+    return { id: row.id, discarded: true };
+  } catch (e) {
+    await client.query('ROLLBACK').catch(() => {});
+    throw e;
+  } finally {
+    client.release();
+  }
 }
 
 async function createJob(ownerUserId, input = {}) {
@@ -3332,6 +3399,7 @@ module.exports = {
   getProjectAnalysisObject,
   updateProjectAnalysisObjectSummary,
   renameProjectAnalysisObject,
+  discardEmptyProjectAnalysisObject,
   rowToAnalysisObject,
   toPublicAnalysisObject,
   // jobs

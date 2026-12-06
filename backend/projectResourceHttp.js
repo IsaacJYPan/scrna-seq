@@ -49,6 +49,7 @@ function sendProjectResourceError(res, e, context) {
     case 'METADATA_VALUE_ALREADY_BOUND':
     case 'SAMPLE_ALREADY_BOUND':
     case 'DATA_ON_OTHER_COMPUTER':
+    case 'ANALYSIS_OBJECT_IN_USE':
       return res.status(409).json({ error: e.message, code: e.code, ...(e.canCopyToServer ? { canCopyToServer: true } : {}) });
     case 'INVALID_OBJECT_TYPE':
     case 'INVALID_METADATA':
