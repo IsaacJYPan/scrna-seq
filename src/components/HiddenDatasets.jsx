@@ -24,8 +24,9 @@ export default function HiddenDatasets({ projectId, refreshKey = 0, onShown }) {
     }
   }, [projectId]);
 
+  // Loaded up front so the link only appears when something is hidden.
   useEffect(() => {
-    if (open) void load();
+    void load();
   }, [open, load, refreshKey]);
 
   const show = async (obj) => {
@@ -42,6 +43,7 @@ export default function HiddenDatasets({ projectId, refreshKey = 0, onShown }) {
   };
 
   if (!projectId) return null;
+  if (!open && !error && (hidden === null || hidden.length === 0)) return null;
   return (
     <div className="mt-3 text-sm">
       <button type="button" className="font-medium text-primary hover:underline" onClick={() => setOpen((v) => !v)} aria-expanded={open}>
