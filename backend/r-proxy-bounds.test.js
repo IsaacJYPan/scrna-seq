@@ -389,6 +389,27 @@ describe('bounded authenticated R proxy policy', () => {
     }
   });
 
+  it('passes only R\'s fixed messages about an unusable loaded file', () => {
+    process.env.R_PROXY_MAX_RESPONSE_BYTES = '1024';
+    const plain = 'This .rds file does not hold a Seurat object. Save the Seurat object itself with saveRDS() and try again.';
+    for (const scenario of [
+      { status: 422, body: JSON.stringify({ error: [plain] }), expected: { error: plain, code: 'LOAD_FILE_INVALID' } },
+      { status: 422, body: JSON.stringify({ error: 'RDS load failed: C:\\secret' }), expected: { error: 'R request failed.' } },
+      { status: 500, body: JSON.stringify({ error: plain }), expected: { error: 'R request failed.' } },
+    ]) {
+      const proxyRes = new EventEmitter();
+      proxyRes.statusCode = scenario.status;
+      proxyRes.headers = { 'content-type': 'application/json' };
+      proxyRes.destroy = vi.fn();
+      const res = fakeResponse();
+      handleBoundedRProxyResponse(proxyRes, {}, res);
+      proxyRes.emit('data', Buffer.from(scenario.body));
+      proxyRes.emit('end');
+      expect(res.statusCode).toBe(scenario.status);
+      expect(JSON.parse(res.rawBody.toString('utf8'))).toEqual(scenario.expected);
+    }
+  });
+
   it('parses and sanitizes JSON success even when upstream omits content type', () => {
     process.env.R_PROXY_MAX_RESPONSE_BYTES = '256';
     const proxyRes = new EventEmitter();

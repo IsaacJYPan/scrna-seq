@@ -182,6 +182,8 @@ function(res) {
     r_home = R.home(),
     # Built-in tutorial data the load dialog can offer.
     datasets = list(pbmc3k = dir.exists(pbmc3k_demo_path())),
+    # Whether the load dialog can offer opening .rds files (off unless trusted).
+    rds_load = identical(Sys.getenv("ALLOW_TRUSTED_RDS_LOAD"), "true"),
     packages = list(
       Seurat = package_available("Seurat"),
       dplyr = package_available("dplyr"),
@@ -548,6 +550,9 @@ function(res, req) {
 }
 
 
+rds_unreadable_message <- "This file could not be read as an R .rds file. Check that it was saved with saveRDS() and copied completely."
+rds_not_seurat_message <- "This .rds file does not hold a Seurat object. Save the Seurat object itself with saveRDS() and try again."
+
 #* Load a Seurat RDS object from a local file
 #* @post /load-rds
 #* @parser json
@@ -564,8 +569,8 @@ function(res, req) {
     # Note: RDS deserialization can execute arbitrary code in R.
     # Validate the class immediately to mitigate some risk.
     if (!file.exists(path)) stop(paste("File not found:", path))
-    obj <- readRDS(path)
-    if (!inherits(obj, "Seurat")) stop("RDS file does not contain a Seurat object.")
+    obj <- tryCatch(readRDS(path), error = function(e) stop(rds_unreadable_message, call. = FALSE))
+    if (!inherits(obj, "Seurat")) stop(rds_not_seurat_message, call. = FALSE)
     mark_live_session_changed()
     global_obj <<- obj
     mark_live_session_changed()
@@ -590,7 +595,12 @@ function(res, req) {
       operation = "load",
       parameters = list(path = path)
     )
-  }, error = function(e) { res$status <- 500; list(error = paste("RDS load failed:", e$message)) })
+  }, error = function(e) {
+    # Say plainly what is wrong with the file; other failures keep their detail.
+    plain <- conditionMessage(e) %in% c(rds_unreadable_message, rds_not_seurat_message)
+    res$status <- if (plain) 422 else 500
+    list(error = if (plain) conditionMessage(e) else paste("RDS load failed:", conditionMessage(e)))
+  })
 }
 
 #* Load an H5AD / H5Seurat file (requires SeuratDisk)

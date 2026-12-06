@@ -327,6 +327,23 @@ describe('Workspace backend-backed project/object UI', () => {
     expect(screen.getByText(/demo data is not installed/i)).toBeInTheDocument();
   });
 
+  it('grays out opening .rds files when the server has it turned off', async () => {
+    window.electronAPI.apiRequest.mockImplementation(async () => ({ status: 'ok', datasets: { pbmc3k: true }, rds_load: [false] }));
+    renderWorkspace({
+      currentWs: {
+        ...baseWorkspace,
+        projects: [{ id: 'proj_1', name: 'PBMC Project', role: 'owner', isBackendProject: true }],
+        selectedProjectId: 'proj_1',
+      },
+      deploymentPolicy: { legacyLocalImportsEnabled: true },
+    });
+    fireEvent.click(screen.getAllByRole('button', { name: /Add dataset/i })[0]);
+    await waitFor(() => expect(screen.queryByRole('button', { name: /Seurat object \(\.rds\)/i })).not.toBeInTheDocument());
+    fireEvent.click(screen.getByRole('button', { name: /More sources and options/i }));
+    expect(screen.getByRole('button', { name: /Seurat object \(\.rds\)/i })).toBeDisabled();
+    expect(screen.getByText(/can run code when it is opened/i)).toBeInTheDocument();
+  });
+
   it('surfaces a failed PBMC live load as a recoverable selected object', async () => {
     const onCreateAnalysisObjectForLoad = vi.fn(async () => ({
       id: 'ao_failed123',

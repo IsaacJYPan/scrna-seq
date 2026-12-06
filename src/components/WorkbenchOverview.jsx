@@ -8,6 +8,7 @@ export default function WorkbenchOverview({
   activeProjectObjects,
   pipelineState,
   setActiveTab,
+  setShowLoadModal,
   onReloadPbmcDemo,
 }) {
   const hasProject = !!activeProject;
@@ -44,6 +45,13 @@ export default function WorkbenchOverview({
         'Reload the PBMC dataset to continue your analysis.';
       actionLabel = 'Reload PBMC demo';
       action = onReloadPbmcDemo;
+    } else if (selectedObject?.hasSavedVersion === false) {
+      // Its first load never finished, so there is no saved version to open.
+      nextAction = canWriteProject
+        ? 'Loading this dataset did not finish, so it has no data yet. Load it again, or remove it from its menu below.'
+        : 'Loading this dataset did not finish, so it has no data yet.';
+      actionLabel = 'Add dataset';
+      if (canWriteProject && typeof setShowLoadModal === 'function') action = () => setShowLoadModal(true);
     } else {
       nextAction =
         'Open a saved version from Runs & Results to continue your analysis.';

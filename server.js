@@ -181,6 +181,8 @@ function trustedRdsLoadEnabled(env = process.env) {
   return env.NODE_ENV !== 'production' && env.ALLOW_TRUSTED_RDS_LOAD === 'true';
 }
 
+// Opening an .rds file runs R's deserializer, which can execute code in the file.
+const RDS_LOAD_DISABLED_MESSAGE = 'Opening .rds files is turned off on this server, because an .rds file can run code when it is opened. Whoever runs the server can turn it on for files they trust.';
 const RDS_DESERIALIZATION_PROXY_PATHS = new Set(['/load-rds', '/restore-session']);
 
 // ── Internal-only R endpoints (never reachable through the public proxy) ──────
@@ -278,7 +280,8 @@ function validateRProxyPaths(req, res, next) {
     const normalizedProxyPath = normalizeRProxyPath(req.path);
     if (RDS_DESERIALIZATION_PROXY_PATHS.has(normalizedProxyPath) && !trustedRdsLoadEnabled()) {
       return res.status(403).json({
-        error: 'RDS loading is disabled. Set ALLOW_TRUSTED_RDS_LOAD=true only for trusted local/dev inputs.'
+        error: RDS_LOAD_DISABLED_MESSAGE,
+        code: 'RDS_LOAD_DISABLED',
       });
     }
 

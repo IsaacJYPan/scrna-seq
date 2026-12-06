@@ -225,7 +225,8 @@ function buildRChildEnv(env = process.env, options = {}) {
       child.R_TEST_DEG_DELAY_MS = degDelay;
     }
   }
-  if (env.ALLOW_TRUSTED_RDS_LOAD === 'true') child.ALLOW_TRUSTED_RDS_LOAD = 'true';
+  // Same rule as the proxy: never in production.
+  if (env.ALLOW_TRUSTED_RDS_LOAD === 'true' && env.NODE_ENV !== 'production') child.ALLOW_TRUSTED_RDS_LOAD = 'true';
   // Runtime identity for approved workflows (r-backend/lib/workflowTrust.R):
   // an image digest, or a digest of this plain R installation.
   if (/^sha256:[0-9a-f]{64}$/.test(trimmed(env.CAIRN_RUNTIME_IMAGE_DIGEST))) {

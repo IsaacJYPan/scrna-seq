@@ -43,12 +43,16 @@ export default function LoadModal({
   const [error, setError] = useState(null);
   // null = not known yet; the demo stays offered unless R says its data is missing.
   const [demoInstalled, setDemoInstalled] = useState(null);
+  // null = not known yet; .rds stays offered unless R says opening it is off.
+  const [rdsLoadEnabled, setRdsLoadEnabled] = useState(null);
   React.useEffect(() => {
     let cancelled = false;
     Promise.resolve(window.electronAPI?.apiRequest?.('/health'))
       .then((health) => {
         const installed = health?.datasets?.pbmc3k;
         if (!cancelled && typeof installed === 'boolean') setDemoInstalled(installed);
+        const rdsLoad = Array.isArray(health?.rds_load) ? health.rds_load[0] : health?.rds_load;
+        if (!cancelled && typeof rdsLoad === 'boolean') setRdsLoadEnabled(rdsLoad);
       })
       .catch(() => {});
     return () => { cancelled = true; };
@@ -353,7 +357,10 @@ export default function LoadModal({
       icon: <HardDrive size={22} className="text-violet-400" />,
       title: 'Seurat object (.rds)',
       common: true,
-      desc: 'A Seurat object saved with saveRDS. Only open files you made or trust.',
+      desc: rdsLoadEnabled === false
+        ? 'Turned off on this server, because an .rds file can run code when it is opened. Whoever runs the server can turn it on for files they trust.'
+        : 'A Seurat object saved with saveRDS. Only open files you made or trust.',
+      unavailable: rdsLoadEnabled === false,
       action: loadRds,
     },
     {

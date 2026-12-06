@@ -1390,8 +1390,10 @@ export default function App() {
           finishLiveReload(false);
           setLiveRecoveryNotice('');
         } else if (datasetNeverSaved) {
+          // The status bar and the Workspace next step explain an empty
+          // dataset, so no floating notice repeats it.
           finishLiveReload(false);
-          setLiveRecoveryNotice('This dataset has no data yet, because loading it did not finish. Load it again with Add dataset, or remove it from its menu.');
+          setLiveRecoveryNotice('');
         } else if (/^ao_/.test(objectId) && projectId && api.createProjectJob && api.getProjectJob && !liveReopenTriedRef.current.has(objectId)) {
           liveReopenTriedRef.current.add(objectId);
           setLiveReopening(true);

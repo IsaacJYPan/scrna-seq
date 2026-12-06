@@ -317,7 +317,7 @@ describe.skipIf(!CONFIGURED)('R proxy HTTP policy', () => {
       body: { path: `vault/${serverModule.sanitizeVaultSegment(user.email)}/trusted-local.rds` }
     });
     expect(res.status).toBe(403);
-    expect(res.data.error).toMatch(/RDS loading is disabled/i);
+    expect(res.data.error).toMatch(/Opening .rds files is turned off/i);
   });
 
   it('blocks legacy session restore by the same default RDS trust gate', async () => {
@@ -328,7 +328,7 @@ describe.skipIf(!CONFIGURED)('R proxy HTTP policy', () => {
       body: { path: `vault/${serverModule.sanitizeVaultSegment(user.email)}/uploaded.rds` },
     });
     expect(res.status).toBe(403);
-    expect(res.data.error).toMatch(/RDS loading is disabled/i);
+    expect(res.data.error).toMatch(/Opening .rds files is turned off/i);
   });
 
   it('does not reveal path-validation details when RDS loading is disabled', async () => {
@@ -339,7 +339,7 @@ describe.skipIf(!CONFIGURED)('R proxy HTTP policy', () => {
       body: { path: '../outside.rds' }
     });
     expect(res.status).toBe(403);
-    expect(res.data.error).toMatch(/RDS loading is disabled/i);
+    expect(res.data.error).toMatch(/Opening .rds files is turned off/i);
   });
 
   it('does not reveal restore path details while the RDS trust gate is closed', async () => {
@@ -350,7 +350,7 @@ describe.skipIf(!CONFIGURED)('R proxy HTTP policy', () => {
       body: { path: '../outside.rds' },
     });
     expect(res.status).toBe(403);
-    expect(res.data.error).toMatch(/RDS loading is disabled/i);
+    expect(res.data.error).toMatch(/Opening .rds files is turned off/i);
   });
 
   it('requires auth before the RDS trust gate', async () => {

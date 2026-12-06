@@ -59,4 +59,9 @@ describe('live reload message', () => {
     expect(publicErrorMessage('The open analysis is being reloaded. Try again in a moment.'))
       .toBe('The open analysis is being reloaded. Try again in a moment.');
   });
+  it('keeps the plain reason a loaded .rds file was refused', () => {
+    const message = 'This .rds file does not hold a Seurat object. Save the Seurat object itself with saveRDS() and try again.';
+    expect(publicErrorMessage(new Error(message))).toBe(message);
+    expect(publicErrorMessage(new Error('RDS load failed: something internal'), 'fallback')).toBe('fallback');
+  });
 });

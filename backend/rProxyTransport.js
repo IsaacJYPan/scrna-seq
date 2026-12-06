@@ -196,6 +196,23 @@ function createRProxyTransport({ config, db, rRuntimeConfig, apiToken, deriveRSt
 
   const R_PROXY_MAX_REQUEST_BYTES = 256 * 1024;
 
+  // R's fixed messages for a loaded file that is not usable. They say how to
+  // fix the file and hold no paths or internals, so they pass through as-is.
+  const R_LOAD_FILE_MESSAGES = new Set([
+    'This file could not be read as an R .rds file. Check that it was saved with saveRDS() and copied completely.',
+    'This .rds file does not hold a Seurat object. Save the Seurat object itself with saveRDS() and try again.',
+  ]);
+
+  function loadFileMessage(chunks, received) {
+    try {
+      const body = JSON.parse(Buffer.concat(chunks, received).toString('utf8'));
+      const message = Array.isArray(body?.error) ? body.error[0] : body?.error;
+      return R_LOAD_FILE_MESSAGES.has(message) ? message : null;
+    } catch {
+      return null;
+    }
+  }
+
   function isJsonMediaType(value) {
     const mediaType = String(value || '').split(';', 1)[0].trim().toLowerCase();
     return mediaType === 'application/json'
@@ -343,6 +360,11 @@ function createRProxyTransport({ config, db, rRuntimeConfig, apiToken, deriveRSt
       markRProxyAdmissionSettled(req);
       const upstreamStatus = proxyRes.statusCode || 502;
       if (upstreamStatus < 200 || upstreamStatus >= 300) {
+        const fileMessage = upstreamStatus === 422 ? loadFileMessage(chunks, received) : null;
+        if (fileMessage) {
+          sendRProxyFailure(res, 422, fileMessage, 'LOAD_FILE_INVALID');
+          return;
+        }
         sendRProxyFailure(res, upstreamStatus, 'R request failed.');
         return;
       }

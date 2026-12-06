@@ -26,6 +26,13 @@ const CELLCHAT_OWNER_MESSAGES = new Set([
   'The analysis could not be set up from this dataset. Check the groups and species.',
 ]);
 
+// A loaded .rds file that is not a usable Seurat object; the message says how to fix the file.
+const LOAD_FILE_MESSAGES = new Set([
+  'This file could not be read as an R .rds file. Check that it was saved with saveRDS() and copied completely.',
+  'This .rds file does not hold a Seurat object. Save the Seurat object itself with saveRDS() and try again.',
+  'Opening .rds files is turned off on this server, because an .rds file can run code when it is opened. Whoever runs the server can turn it on for files they trust.',
+]);
+
 // Codes whose server message tells the person where their analyses run and
 // what to change; the message names a computer, not internals.
 const COMPUTE_PLACEMENT_CODES = new Set(['DATA_ON_OTHER_COMPUTER', 'RUNNER_OFFLINE', 'RUNNER_REQUIRED']);
@@ -57,6 +64,7 @@ export function publicErrorMessage(value, fallback = DEFAULT_PUBLIC_ERROR) {
 
   if (EXPERT_R_OWNER_MESSAGES.has(message)) return message;
   if (CELLCHAT_OWNER_MESSAGES.has(message)) return message;
+  if (LOAD_FILE_MESSAGES.has(message)) return message;
   if ([TARGET_CHANGED_MESSAGE, TARGET_CHECKING_MESSAGE, TARGET_DISCONNECTED_MESSAGE, TARGET_UNCONFIRMED_MESSAGE].includes(message)) return message;
   if (Object.values(SUBMISSION_RECOVERY_MESSAGES).includes(message)) return message;
 

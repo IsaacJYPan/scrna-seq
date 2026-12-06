@@ -1,6 +1,6 @@
 import WorkbenchOverview from '../components/WorkbenchOverview';
 import DetailsPopover from '../components/DetailsPopover';
-import React, { useRef, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import {
   FileUp,
   CheckCircle,
@@ -278,8 +278,23 @@ export default function Workspace({
   const selectedObject = displayObject;
   const activeProject = currentWs.projects?.find(project => project.id === activeProjectId) || null;
   const canWriteProject = PROJECT_WRITE_ROLES.has(activeProject?.role);
-  const canReloadPbmcDemo = selectedObject?.source === 'pbmc3k_demo'
-    && selectedObject?.metadata?.curatedDemo !== true
+  const isPbmcDemoObject = selectedObject?.source === 'pbmc3k_demo' && selectedObject?.metadata?.curatedDemo !== true;
+  // null = not known yet. R reports whether the demo's data is installed;
+  // reloading is offered only when it can work.
+  const [pbmcDemoInstalled, setPbmcDemoInstalled] = useState(null);
+  useEffect(() => {
+    if (!isPbmcDemoObject) return undefined;
+    let cancelled = false;
+    Promise.resolve(window.electronAPI?.apiRequest?.('/health'))
+      .then((health) => {
+        const installed = health?.datasets?.pbmc3k;
+        if (!cancelled && typeof installed === 'boolean') setPbmcDemoInstalled(installed);
+      })
+      .catch(() => {});
+    return () => { cancelled = true; };
+  }, [isPbmcDemoObject]);
+  const canReloadPbmcDemo = isPbmcDemoObject
+    && pbmcDemoInstalled !== false
     && canWriteProject
     && (!selectedObject?.ownerUserId || Number(selectedObject.ownerUserId) === Number(userId));
 

@@ -59,4 +59,9 @@ describe('Analysis status', () => {
     expect(onOpenHistory).toHaveBeenCalledOnce();
     expect(onSave).not.toHaveBeenCalled();
   });
+  it('says a dataset whose first load never finished has no data, without offering Open', () => {
+    render(<AnalysisStatusBar {...base} datasetInfo={{ id: 'ao_1', name: 'PBMC', liveState: 'detached', hasSavedVersion: false }} />);
+    expect(screen.getByRole('status')).toHaveTextContent('No data yet');
+    expect(screen.queryByRole('button', { name: /open dataset/i })).not.toBeInTheDocument();
+  });
 });
