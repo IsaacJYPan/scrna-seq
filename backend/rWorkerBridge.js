@@ -235,7 +235,19 @@ function createDefaultRCaller(config = {}) {
       );
       if (typeof deadline.unref === 'function') deadline.unref();
       // Collapse every transport-level error to a generic, host/URL-free code.
-      req.on('error', () => finishErr(codedError('R_UNREACHABLE', 'R runtime is unreachable.')));
+      req.on('error', (transportError) => {
+        const err = codedError('R_UNREACHABLE', 'R runtime is unreachable.');
+        // R never took the request (refused), or the R process itself closed the
+        // connection: plumber does not drop a connection while its handler runs,
+        // so over a direct (plain HTTP) connection a reset means that R process
+        // is gone and its handler can no longer write a completion receipt.
+        const lowLevel = transportError && transportError.code;
+        if (lowLevel === 'ECONNREFUSED'
+            || (endpoint.protocol === 'http:' && (lowLevel === 'ECONNRESET' || lowLevel === 'EPIPE'))) {
+          err.rHandlerReturned = true;
+        }
+        finishErr(err);
+      });
       if (payload) req.write(payload);
       req.end();
     });
@@ -771,6 +783,7 @@ async function runRBridgeOperation(args = {}) {
       );
     }
     const bridgeError = codedError(safe.code, safe.message);
+    if (err && err.rHandlerReturned === true) bridgeError.rHandlerReturned = true;
     throw completionReceipt ? markRSideEffectsPossible(bridgeError) : bridgeError;
   }
 

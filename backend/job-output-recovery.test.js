@@ -1724,6 +1724,34 @@ describe.skipIf(!CONFIGURED)('durable output crash-window recovery', () => {
     expect(removedOutputs).toBe(0);
   });
 
+  it('fails at once when the R process went away and wrote no receipt', async () => {
+    const { user, project } = await seedProject('r-gone-no-receipt@example.com');
+    const source = await db.createProjectAnalysisObject(user.id, project.id, { objectType: 'seurat' });
+    const job = await db.createProjectJob(user.id, project.id, {
+      jobType: 'pbmc.pipeline.v1', analysisObjectId: source.id, parameters: {},
+    });
+    const worker = createJobWorker({
+      db,
+      workerId: 'worker-r-gone',
+      now: () => T0,
+      callR: async () => {
+        throw Object.assign(new Error('connection reset'), { code: 'R_UNREACHABLE', rHandlerReturned: true });
+      },
+      deriveRObjectStateKey,
+      storageProvider: {
+        inspect: () => ({ ok: true }),
+        remove: () => true,
+        readCompletionReceipt: async () => {
+          throw Object.assign(new Error('missing'), { code: 'STORAGE_OBJECT_MISSING' });
+        },
+      },
+      logger: silentLogger(),
+    });
+
+    await expect(worker.runOnce()).resolves.toMatchObject({ status: 'failed', error: { code: 'R_UNREACHABLE' } });
+    expect(await db.getWorkerJob(job.id)).toMatchObject({ status: 'failed' });
+  });
+
   it('fails and cleans a missing receipt only after the singleton R readiness barrier', async () => {
     const { user, project } = await seedProject('missing-receipt-r-barrier@example.com');
     const source = await db.createProjectAnalysisObject(user.id, project.id, {

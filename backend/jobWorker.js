@@ -1353,7 +1353,12 @@ function createJobWorker(options = {}) {
   // nothing the recovery grace could adopt later: fail now instead of holding
   // the job for minutes. A present or unreadable receipt keeps the recovery path.
   async function settleReturnedRFailure(job, error) {
-    if (!error || error.rSideEffectsPossible !== true || error.rHandlerReturned !== true) return error;
+    if (!error || error.rHandlerReturned !== true) return error;
+    // R refused the connection or its process went away, and this request
+    // could not have written a receipt: nothing is left to recover.
+    if (error.rSideEffectsPossible !== true) {
+      return error.code === 'R_UNREACHABLE' ? definiteRFailureFrom(error) : error;
+    }
     if (!COMPLETION_RECEIPT_JOB_TYPES.has(job.jobType) || typeof storageProvider.readCompletionReceipt !== 'function') {
       return error;
     }

@@ -397,6 +397,34 @@ function createStandaloneWorkerRuntime(options = {}) {
     });
   }
 
+  // A job the previous worker in this slot left running (it stopped, or its R
+  // did, mid-run) keeps its claim until recovery settles it, at most a few
+  // minutes. Wait for that instead of refusing to start, which would take the
+  // whole app down right when someone restarts it after a crash.
+  async function acquireSlotWhenSettled() {
+    const configuredWait = options.claimWaitMs ?? (env.WORKER_START_CLAIM_WAIT_SECONDS !== undefined
+      ? Number(env.WORKER_START_CLAIM_WAIT_SECONDS) * 1000 : 10 * 60 * 1000);
+    const waitMs = Number.isFinite(Number(configuredWait)) && Number(configuredWait) >= 0 ? Number(configuredWait) : 0;
+    const claimRetryMs = Number(options.claimRetryMs) || 5000;
+    const deadline = Date.now() + waitMs;
+    let announced = false;
+    for (;;) {
+      try {
+        return await db.acquireStandaloneWorkerLock({
+          slot: runtimeConfig.poolSlot,
+          poolSize: runtimeConfig.poolSize,
+        });
+      } catch (error) {
+        if (error?.code !== 'WORKER_ACTIVE_CLAIM_EXISTS' || Date.now() >= deadline) throw error;
+        if (!announced) {
+          announced = true;
+          logger.warn?.(`[worker] slot ${runtimeConfig.poolSlot}: waiting for an interrupted job to settle before starting.`);
+        }
+        await new Promise((resolve) => setTimeout(resolve, claimRetryMs));
+      }
+    }
+  }
+
   async function performStart(startOptions = {}) {
     if (!runtimeConfig.enabled) {
       throw Object.assign(new Error('Standalone worker is disabled. Set ENABLE_JOB_WORKER=true.'), { code: 'WORKER_DISABLED' });
@@ -411,10 +439,7 @@ function createStandaloneWorkerRuntime(options = {}) {
           code: 'WORKER_TOPOLOGY_LOCK_UNAVAILABLE',
         });
       }
-      topologyLock = await db.acquireStandaloneWorkerLock({
-        slot: runtimeConfig.poolSlot,
-        poolSize: runtimeConfig.poolSize,
-      });
+      topologyLock = await acquireSlotWhenSettled();
       if (computeConfig && computeConfig.mode === 'owned') {
         computeProcess = startComputeR({
           env, logger, token: computeConfig.token, port: computeConfig.port,

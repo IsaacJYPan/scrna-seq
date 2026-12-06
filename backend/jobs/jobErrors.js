@@ -11,6 +11,7 @@ const SAFE_HANDLER_DOMAIN_MESSAGES = Object.freeze({
   WORKFLOW_TRUST_UNAVAILABLE: 'The approved plan of this agent run could not be checked, so it did not run.',
   WORKFLOW_TRUST_MISSING: 'This agent run has no approved plan, so it did not run.',
   ANALYSIS_OBJECT_NOT_FOUND: 'Analysis object not found.',
+  R_UNREACHABLE: 'The analysis server stopped or restarted while this job ran, so it did not finish. Run it again.',
   SLURM_UNAVAILABLE: 'The Slurm target is not configured for this installation.',
   SLURM_SUBMIT_FAILED: 'The cluster did not accept the job. Check the Slurm partition and account settings.',
   SLURM_COMMAND_FAILED: 'A cluster command failed. Check the login node connection and try again.',
@@ -91,6 +92,7 @@ function isIndeterminateRExecutionFailure(error) {
   // malformed responses and non-200 statuses, not only timeouts/disconnects.
   return (
     !!error &&
+    error.rOutcomeDefinite !== true &&
     (error.rSideEffectsPossible === true ||
       error.code === 'R_TIMEOUT' ||
       error.code === 'R_UNREACHABLE' ||
@@ -108,6 +110,7 @@ function definiteRFailureFrom(error) {
     : codedError(error.code, error.message);
   if (error.rStatus !== undefined) definite.rStatus = error.rStatus;
   if (error.rCode !== undefined) definite.rCode = error.rCode;
+  definite.rOutcomeDefinite = true;
   return definite;
 }
 

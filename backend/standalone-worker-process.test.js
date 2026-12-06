@@ -306,7 +306,7 @@ describe.skipIf(!CONFIGURED)('standalone worker OS-process coordination', () => 
     const job = await db.createJobForUser(user.id, { jobType: 'generic' });
     const holder = await startLockHolder();
 
-    const refused = await runWorkerOnce();
+    const refused = await runWorkerOnce({ WORKER_START_CLAIM_WAIT_SECONDS: '0' });
     expect(refused.code).toBe(1);
     expect(refused.stderr).toContain('WORKER_TOPOLOGY_LOCKED');
     expect((await db.getWorkerJob(job.id)).attempts).toBe(0);
@@ -353,7 +353,7 @@ describe.skipIf(!CONFIGURED)('standalone worker OS-process coordination', () => 
     expect(staleToken).toMatch(/^wct_/);
     expect((await db.getWorkerJob(job.id)).status).toBe('running');
 
-    const refused = await runWorkerOnce();
+    const refused = await runWorkerOnce({ WORKER_START_CLAIM_WAIT_SECONDS: '0' });
     expect(refused.code).toBe(1);
     expect(refused.stderr).toContain('WORKER_ACTIVE_CLAIM_EXISTS');
     await db.reapExpiredJobs({ now: '2030-01-01 00:00:02' });

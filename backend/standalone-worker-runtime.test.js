@@ -110,6 +110,8 @@ function makeRuntime(overrides = {}) {
     createJobWorker: overrides.createJobWorker || (() => worker),
     rComputeConfig: overrides.rComputeConfig === undefined ? null : overrides.rComputeConfig,
     startOwnedComputeR: overrides.startOwnedComputeR,
+    claimWaitMs: overrides.claimWaitMs,
+    claimRetryMs: overrides.claimRetryMs,
     logger: silentLogger(),
   });
   return { runtime, db, worker, root };
@@ -237,6 +239,31 @@ describe('standalone worker readiness and drain lifecycle', () => {
     const { runtime } = makeRuntime({ db, createJobWorker: create });
     await expect(runtime.start()).rejects.toMatchObject({ code: 'WORKER_TOPOLOGY_LOCKED' });
     expect(create).not.toHaveBeenCalled();
+  });
+
+  it('waits for an interrupted job in its slot to settle instead of refusing to start', async () => {
+    let attempts = 0;
+    const db = fakeDb({
+      acquireStandaloneWorkerLock: vi.fn(async () => {
+        attempts += 1;
+        if (attempts < 3) throw Object.assign(new Error('claim'), { code: 'WORKER_ACTIVE_CLAIM_EXISTS' });
+        return { check: vi.fn(async () => {}), release: vi.fn(async () => {}) };
+      }),
+    });
+    const { runtime } = makeRuntime({ db, claimWaitMs: 1000, claimRetryMs: 5 });
+    await expect(runtime.start({ autoStart: false })).resolves.toMatchObject({ ready: true });
+    expect(attempts).toBe(3);
+    await runtime.shutdown();
+  });
+
+  it('still refuses once an interrupted job outlasts the wait', async () => {
+    const db = fakeDb({
+      acquireStandaloneWorkerLock: vi.fn(async () => {
+        throw Object.assign(new Error('claim'), { code: 'WORKER_ACTIVE_CLAIM_EXISTS' });
+      }),
+    });
+    const { runtime } = makeRuntime({ db, claimWaitMs: 20, claimRetryMs: 5 });
+    await expect(runtime.start({ autoStart: false })).rejects.toMatchObject({ code: 'WORKER_ACTIVE_CLAIM_EXISTS' });
   });
 
   it('treats a post-start topology-lock loss as fatal and drains before exit', async () => {
