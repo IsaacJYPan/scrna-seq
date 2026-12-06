@@ -203,14 +203,39 @@ function createRProxyTransport({ config, db, rRuntimeConfig, apiToken, deriveRSt
     'This .rds file does not hold a Seurat object. Save the Seurat object itself with saveRDS() and try again.',
   ]);
 
-  function loadFileMessage(chunks, received) {
+  function rErrorSummary(chunks, received) {
     try {
       const body = JSON.parse(Buffer.concat(chunks, received).toString('utf8'));
       const message = Array.isArray(body?.error) ? body.error[0] : body?.error;
-      return R_LOAD_FILE_MESSAGES.has(message) ? message : null;
+      return String(message ?? '').replace(/[\r\n\t]+/g, ' ').slice(0, 300) || '(no message)';
+    } catch {
+      return '(non-JSON reply)';
+    }
+  }
+
+  function rErrorMessage(chunks, received) {
+    try {
+      const body = JSON.parse(Buffer.concat(chunks, received).toString('utf8'));
+      const message = Array.isArray(body?.error) ? body.error[0] : body?.error;
+      return typeof message === 'string' ? message.trim() : null;
     } catch {
       return null;
     }
+  }
+
+  // R answers this way when it holds no open analysis (it restarted, or its
+  // computer did). The wording differs between endpoints.
+  const R_MISSING_OBJECT = /^(?:No (?:input )?object(?: loaded)?\b|No object to save$|A loaded Seurat object is required\.$)/;
+
+  // R's 4xx replies are written by the app's own checks (a setting out of
+  // range, a step that must run first, a size limit) and tell the person what
+  // to change. Raw R errors come back as 500 and stay hidden. A message that
+  // looks like it holds a path, address or internals is hidden as well.
+  const R_REFUSAL_STATUSES = new Set([400, 409, 413, 422]);
+  const UNSAFE_R_DETAIL = /[\\/<>`]|https?:|\b(?:traceback|rscript|plumber|error in|execution halted)\b/i;
+  function publicRRefusal(message) {
+    if (!message || message.length > 240 || /[\r\n]/.test(message) || UNSAFE_R_DETAIL.test(message)) return null;
+    return message;
   }
 
   function isJsonMediaType(value) {
@@ -360,9 +385,21 @@ function createRProxyTransport({ config, db, rRuntimeConfig, apiToken, deriveRSt
       markRProxyAdmissionSettled(req);
       const upstreamStatus = proxyRes.statusCode || 502;
       if (upstreamStatus < 200 || upstreamStatus >= 300) {
-        const fileMessage = upstreamStatus === 422 ? loadFileMessage(chunks, received) : null;
-        if (fileMessage) {
-          sendRProxyFailure(res, 422, fileMessage, 'LOAD_FILE_INVALID');
+        // The browser only sees a generic failure; keep R's reason in the
+        // server log so whoever runs the server can tell what went wrong.
+        console.warn(`[r-proxy] ${String(req.path || req.url || '').split('?')[0].slice(0, 80)} -> ${upstreamStatus}: ${rErrorSummary(chunks, received)}`);
+        const message = rErrorMessage(chunks, received);
+        if (upstreamStatus === 422 && R_LOAD_FILE_MESSAGES.has(message)) {
+          sendRProxyFailure(res, 422, message, 'LOAD_FILE_INVALID');
+          return;
+        }
+        if (message && R_MISSING_OBJECT.test(message)) {
+          sendRProxyFailure(res, 409, 'The open analysis is being reloaded. Try again in a moment.', 'LIVE_OBJECT_MISSING');
+          return;
+        }
+        const refusal = R_REFUSAL_STATUSES.has(upstreamStatus) ? publicRRefusal(message) : null;
+        if (refusal) {
+          sendRProxyFailure(res, upstreamStatus, refusal, 'R_REQUEST_REFUSED');
           return;
         }
         sendRProxyFailure(res, upstreamStatus, 'R request failed.');
@@ -378,10 +415,12 @@ function createRProxyTransport({ config, db, rRuntimeConfig, apiToken, deriveRSt
       if (parsed && typeof parsed === 'object' && !Array.isArray(parsed) && parsed.error !== undefined) {
         // R restarted (or its computer did) and no longer holds the open
         // analysis; the app reloads the saved version when it sees this code.
-        if (parsed.error === 'No object loaded') {
+        const message = Array.isArray(parsed.error) ? parsed.error[0] : parsed.error;
+        if (typeof message === 'string' && R_MISSING_OBJECT.test(message.trim())) {
           sendRProxyFailure(res, 409, 'The open analysis is being reloaded. Try again in a moment.', 'LIVE_OBJECT_MISSING');
           return;
         }
+        console.warn(`[r-proxy] ${String(req.path || req.url || '').split('?')[0].slice(0, 80)} -> 200 with error: ${rErrorSummary(chunks, received)}`);
         sendRProxyFailure(res, 502, 'R request failed.');
         return;
       }

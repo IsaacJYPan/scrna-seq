@@ -64,4 +64,10 @@ describe('live reload message', () => {
     expect(publicErrorMessage(new Error(message))).toBe(message);
     expect(publicErrorMessage(new Error('RDS load failed: something internal'), 'fallback')).toBe('fallback');
   });
+  it('shows a step R refused before running, and only with its code', () => {
+    const message = 'PCA requires normalized variable features. Run normalization first.';
+    expect(publicErrorMessage({ message, code: 'R_REQUEST_REFUSED' })).toBe(message);
+    expect(publicErrorMessage({ message, code: 'OTHER' }, 'fallback')).toBe('fallback');
+    expect(publicErrorMessage({ message: 'Traceback at plumber', code: 'R_REQUEST_REFUSED' }, 'fallback')).toBe('fallback');
+  });
 });

@@ -483,7 +483,7 @@ async function rRequest(endpoint, options) {
       }
       
       if (!res.ok) {
-        if (typeof data === 'object' && data.error) return { ...data, error: publicErrorMessage(data.error) };
+        if (typeof data === 'object' && data.error) return { ...data, error: publicErrorMessage({ message: data.error, code: data.code }) };
         return { error: publicErrorMessage(typeof data === 'string' ? data : res.statusText) };
       }
       

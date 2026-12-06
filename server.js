@@ -892,6 +892,26 @@ if (require.main === module) {
   let ownedRProcess = null;
   let topologyWatchdog = null;
   let shuttingDown = false;
+  // The interactive R holds every open analysis. If it exits (a crash, or
+  // someone restarting it), start it again so the app can reload the open
+  // analysis instead of failing every step until the server restarts.
+  const WEB_R_RESTART_DELAYS_MS = [1000, 2000, 5000, 10000, 30000];
+  let webRRestarts = 0;
+  const superviseWebR = () => {
+    const child = startWebRBackend();
+    ownedRProcess = child;
+    if (!child || typeof child.on !== 'function') return;
+    const startedAt = Date.now();
+    child.on('exit', (code, signal) => {
+      if (shuttingDown || ownedRProcess !== child) return;
+      if (Date.now() - startedAt > 60000) webRRestarts = 0;
+      const delay = WEB_R_RESTART_DELAYS_MS[Math.min(webRRestarts, WEB_R_RESTART_DELAYS_MS.length - 1)];
+      webRRestarts += 1;
+      console.warn(`[R] exited (${signal || code}); restarting in ${Math.round(delay / 1000)}s.`);
+      const timer = setTimeout(() => { if (!shuttingDown) superviseWebR(); }, delay);
+      if (typeof timer.unref === 'function') timer.unref();
+    });
+  };
   const onShutdownSignal = (initialExitCode = 0) => {
     if (shuttingDown) return;
     shuttingDown = true;
@@ -942,7 +962,7 @@ if (require.main === module) {
       });
       console.log(`[web] listening on ${WEB_HOST}:${PORT}.`);
       // With CAIRN_COMPUTE_MODE=runner the app server has no R of its own.
-      ownedRProcess = COMPUTE_MODE === 'runner' ? null : startWebRBackend();
+      if (COMPUTE_MODE !== 'runner') superviseWebR();
       runnerIntegration.startDispatcher();
     } catch (error) {
       const code = error && typeof error.code === 'string'

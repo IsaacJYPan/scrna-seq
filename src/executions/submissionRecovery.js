@@ -285,6 +285,12 @@ function accepted(record, receipt) {
   return { ...record, state: 'accepted', jobId: receipt.jobId, requestHash: receipt.requestHash, confirmed: true };
 }
 
+// The server stores a request id in the same transaction as its job, and no
+// request stays in flight this long. A receipt the server has never heard of
+// after this window was therefore never accepted and need not block new work.
+const SETTLED_AFTER_MS = 10 * 60 * 1000;
+const settled = record => Date.now() - Date.parse(record?.createdAt || '') > SETTLED_AFTER_MS;
+
 // The server refused the request outright, so nothing was accepted. A conflict
 // on the request id itself is different: an earlier copy may have been.
 function refusedBeforeAcceptance(error) {
@@ -300,7 +306,9 @@ export async function submitWithRecovery({ projectId, instanceId, kind = 'job', 
     // their receipts are read again. Read them now (a GET, never a resubmission)
     // so an accepted run does not block the next one. Requests whose reply was
     // lost, and missing receipts, still need the person's check in Runs & Results.
-    for (const item of snapshot.records.filter(entry => entry.projectId === projectId && !entry.confirmed && entry.state === 'accepted')) {
+    // Unconfirmed requests old enough to have settled are read too: the server
+    // either has their receipt or never accepted them.
+    for (const item of snapshot.records.filter(entry => entry.projectId === projectId && !entry.confirmed && (entry.state === 'accepted' || settled(entry)))) {
       await checkSubmissionReceipt(item.requestId);
     }
     const context = contextNow();
@@ -366,6 +374,10 @@ export async function checkSubmissionReceipt(requestId, { signal } = {}) {
           if (matchesContext(context) && accessError.status === 401) await clearSubmissionRecovery({ preserveOwner: true });
           else if (matchesContext(context) && [403, 404].includes(accessError.status)) await clearProjectSubmissionRecovery(record.projectId);
           else if (matchesContext(context)) emit({ ...snapshot, error: 'Project access and submission acceptance could not be checked. No work was replayed.' });
+          return null;
+        }
+        if (record.state !== 'accepted' && settled(record)) {
+          await alterLedger(latest => ({ ...latest, records: latest.records.filter(item => item.requestId !== requestId || item.state === 'accepted'), error: '' }), { context, record });
           return null;
         }
         await alterLedger(latest => ({ ...latest, records: latest.records.map(item => item.requestId === requestId && (record.state === 'accepted' || item.state !== 'accepted')

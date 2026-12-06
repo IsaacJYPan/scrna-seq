@@ -168,7 +168,11 @@ function createRPlumberRuntime({ rRuntimeConfig, apiToken, plumberPort, supporte
       rejectReadyOnce('R backend process could not be launched.');
     });
 
-    process.on('exit', () => rProcess.kill());
+    const killOnExit = () => rProcess.kill();
+    process.on('exit', killOnExit);
+    if (typeof rProcess.once === 'function') {
+      rProcess.once('exit', () => process.removeListener('exit', killOnExit));
+    }
     // Avoid an unhandled rejection when startPlumber is used in degraded mode without
     // awaiting readiness. Callers that gate worker startup still await rProcess.ready.
     ready.catch(() => {});

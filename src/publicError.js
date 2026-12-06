@@ -59,6 +59,9 @@ export function publicErrorMessage(value, fallback = DEFAULT_PUBLIC_ERROR) {
   if (COMPUTE_PLACEMENT_CODES.has(value?.code)) return message;
   // Removing a dataset that holds data is refused with a plain explanation.
   if (value?.code === 'ANALYSIS_OBJECT_IN_USE') return message;
+  // An analysis step R refused before running (a setting out of range, a
+  // step that must run first, a size limit); the message says what to change.
+  if (value?.code === 'R_REQUEST_REFUSED') return message;
   // Account form validation tells the person which field to change.
   if (ACCOUNT_FORM_MESSAGE.test(message)) return message;
 

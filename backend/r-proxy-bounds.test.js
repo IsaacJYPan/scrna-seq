@@ -410,6 +410,35 @@ describe('bounded authenticated R proxy policy', () => {
     }
   });
 
+  it('passes R\'s own refusals of a step and hides raw R errors', () => {
+    process.env.R_PROXY_MAX_RESPONSE_BYTES = '1024';
+    const refusal = 'PCA requires normalized variable features. Run normalization first.';
+    const missing = { error: 'The open analysis is being reloaded. Try again in a moment.', code: 'LIVE_OBJECT_MISSING' };
+    for (const scenario of [
+      { status: 400, body: { error: refusal }, expected: 400, out: { error: refusal, code: 'R_REQUEST_REFUSED' } },
+      { status: 413, body: { error: ['PCA scaling exceeds the dense value limit.'] }, expected: 413,
+        out: { error: 'PCA scaling exceeds the dense value limit.', code: 'R_REQUEST_REFUSED' } },
+      { status: 400, body: { error: 'cannot open /srv/private/x.h5' }, expected: 400, out: { error: 'R request failed.' } },
+      { status: 400, body: { error: 'Error in RunPCA: bad' }, expected: 400, out: { error: 'R request failed.' } },
+      { status: 500, body: { error: 'PCA failed: subscript out of bounds' }, expected: 500, out: { error: 'R request failed.' } },
+      { status: 400, body: { error: 'No input object loaded.' }, expected: 409, out: missing },
+      { status: 200, body: { error: 'No object' }, expected: 409, out: missing },
+      { status: 200, body: { error: 'No object loaded. Restore a saved version first.' }, expected: 409, out: missing },
+    ]) {
+      const proxyRes = new EventEmitter();
+      proxyRes.statusCode = scenario.status;
+      proxyRes.headers = { 'content-type': 'application/json' };
+      proxyRes.destroy = vi.fn();
+      const res = fakeResponse();
+      vi.spyOn(console, 'warn').mockImplementation(() => {});
+      handleBoundedRProxyResponse(proxyRes, {}, res);
+      proxyRes.emit('data', Buffer.from(JSON.stringify(scenario.body)));
+      proxyRes.emit('end');
+      expect(res.statusCode).toBe(scenario.expected);
+      expect(JSON.parse(res.rawBody.toString('utf8'))).toEqual(scenario.out);
+    }
+  });
+
   it('parses and sanitizes JSON success even when upstream omits content type', () => {
     process.env.R_PROXY_MAX_RESPONSE_BYTES = '256';
     const proxyRes = new EventEmitter();

@@ -124,6 +124,18 @@ it('requires an explicit forget decision after a missing receipt, while checking
   expect(stored().records).toEqual([]);
 });
 
+it('drops an old unconfirmed request the server never received, so it no longer blocks new work', async () => {
+  vi.useFakeTimers({ toFake: ['Date'] });
+  await expect(submit({ submit: async () => { throw new Error('Lost reply'); } })).rejects.toThrow('unconfirmed');
+  vi.setSystemTime(Date.now() + 11 * 60 * 1000);
+  fetch.mockImplementation(async (url, options) => url.includes('job-submissions') ? { ok: false, status: 404 }
+    : response(url === '/api/auth/installation' ? installation : options?.method === 'POST' ? { submission: receipt } : { id: 'proj_one' }));
+  const next = vi.fn(async () => ({ submission: admitted({ requestId: '00000000-0000-4000-8000-000000000002' }) }));
+  await submitWithRecovery({ projectId: 'proj_one', requestId: '00000000-0000-4000-8000-000000000002', submit: next });
+  expect(next).toHaveBeenCalledOnce();
+  expect(stored().records.map(item => item.requestId)).toEqual(['00000000-0000-4000-8000-000000000002']);
+});
+
 it.each([403, 404])('clears private project locators when project access is authoritatively denied (%i)', async status => {
   await submit();
   fetch.mockResolvedValue({ ok: false, status });
