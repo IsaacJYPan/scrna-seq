@@ -110,7 +110,9 @@ async function main() {
     metadata: { source: 'dataset', fileType: 'tenx_h5' },
   });
   const job = await db.createProjectJob(owner.id, project.id, {
-    jobType: 'seurat.pipeline.v1', datasetId: dataset.id, analysisObjectId: inputObject.id, parameters: {},
+    jobType: 'seurat.pipeline.v1', datasetId: dataset.id, analysisObjectId: inputObject.id,
+    // The Seurat PBMC 3k tutorial's QC thresholds; the app's defaults are looser.
+    parameters: { maxFeaturesFilter: 2500, maxPercentMt: 5 },
   });
   console.log(`INFO seeded job ${job.id}`);
 
