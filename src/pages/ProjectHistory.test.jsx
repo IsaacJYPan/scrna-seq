@@ -279,6 +279,19 @@ describe('ProjectHistory', () => {
     expect(selectRecoveredRun).toHaveBeenCalledWith('proj_1', 'job_selected');
   });
 
+  it('lists runs for the dataset the status bar shows when nothing else is selected', async () => {
+    window.electronAPI.listProjectJobs.mockResolvedValueOnce([{
+      id: 'job_raw', jobType: 'seurat.pipeline.v1', analysisObjectId: 'ao_raw1',
+      ownerUserId: 7, status: 'queued', createdAt: '2026-07-01T00:00:00.000Z',
+    }]);
+    const rawInput = { id: 'ao_raw1', projectId: 'proj_1', displayName: 'pbmc_ctrl raw input', objectType: 'matrix' };
+    render(<ProjectHistory currentWs={{ ...currentWs, objects: [...currentWs.objects, rawInput], selectedObjectIds: [] }} datasetInfo={rawInput} userId={7} />);
+
+    expect(await screen.findByText('pbmc_ctrl raw input', { selector: 'span' })).toBeInTheDocument();
+    const selectedSection = (await screen.findByText('Runs for this dataset')).closest('section');
+    expect(await within(selectedSection).findByText('Standard preprocessing')).toBeInTheDocument();
+  });
+
   it('retries an owned failed run as a separate immutable run', async () => {
     const failed = {
       id: 'job_failed_retry',
@@ -368,7 +381,7 @@ describe('ProjectHistory', () => {
     render(
       <ProjectHistory
         currentWs={{ ...currentWs, selectedObjectIds: [] }}
-        datasetInfo={{ id: 'ao_abc123', projectId: 'proj_1' }}
+        datasetInfo={{ id: 'ao_abc123', projectId: 'proj_other' }}
       />
     );
 

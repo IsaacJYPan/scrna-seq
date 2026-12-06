@@ -32,7 +32,8 @@ export default function ProjectHistory({
   const selectedObject = (currentWs?.objects || []).find(object => (
     object.projectId === activeProjectId && selectedIds.includes(object.id)
   )) || (
-    datasetInfo?.projectId === activeProjectId && selectedIds.includes(datasetInfo.id)
+    // With nothing else selected, follow the dataset the status bar shows.
+    datasetInfo?.projectId === activeProjectId && (selectedIds.length === 0 || selectedIds.includes(datasetInfo.id))
       ? datasetInfo
       : null
   );
