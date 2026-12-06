@@ -45,3 +45,12 @@ button.secondary:hover { background: #e1e4e8; }
 .host-verification button { padding: 0 18px; }
 .optional { color: #555c66; font-weight: 400; }
 .save-only { justify-self: start; padding: 0 16px; }
+.choice { display: grid; gap: 6px; margin: 24px 0 0; }
+.choice h2 { margin: 0; font-size: 18px; }
+.choice p { margin: 0; color: #555c66; line-height: 1.5; }
+.choice .actions button { margin-top: 8px; }
+.progress { color: #1d4a99 !important; font-size: 14px; }
+.divider { display: flex; align-items: center; gap: 12px; margin: 28px 0 0; color: #6b717b; font-size: 13px; }
+.divider::before, .divider::after { content: ""; flex: 1; border-top: 1px solid #dfe2e6; }
+.divider + .lede { margin-top: 16px; }
+.choice .error { color: #b42318; }

@@ -4,7 +4,7 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self'; script-src 'self'; connect-src 'none'; base-uri 'none'; form-action 'none'" />
-    <title>Connect Cairn</title>
+    <title>Start Cairn</title>
     <link rel="stylesheet" href="setup.css" />
     <script src="setup.js" defer></script>
   </head>
@@ -16,9 +16,18 @@
           <circle cx="25" cy="12.5" r="2.2" />
         </svg>
       </div>
-      <h1>Connect to your server</h1>
-      <p class="lede">Enter the address of the server your lab uses for analyses.</p>
+      <h1>Where should Cairn run?</h1>
       <p id="current-target" class="connection-state" role="status" hidden></p>
+      <section class="choice" aria-labelledby="built-in-title">
+        <h2 id="built-in-title">On this computer</h2>
+        <p>Cairn, its database and R run here. Your data stays on this computer. Needs R 4.5.</p>
+        <div class="actions"><button id="use-built-in" type="button">Use this computer</button>
+          <button id="open-built-in-data" class="secondary" type="button" hidden>Open data folder</button></div>
+        <p id="built-in-status" class="progress" role="status" hidden></p>
+        <p id="built-in-error" class="error" role="alert" hidden></p>
+      </section>
+      <div class="divider"><span>or connect to a server</span></div>
+      <p class="lede">Enter the address of the server your lab uses for analyses.</p>
       <div id="profile-picker" class="profile-picker" hidden>
         <label for="saved-target">Server</label>
         <select id="saved-target"><option value="">New server</option></select>

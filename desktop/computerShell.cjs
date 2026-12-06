@@ -8,6 +8,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const { pathToFileURL } = require('node:url');
 const { createLocalRunner, R_DOWNLOAD_URL } = require('./localRunner.cjs');
+const rSetup = require('./rSetup.cjs');
 const { name: APP_NAME } = require('../shared/brand.json');
 
 const COMPUTER_FILE = path.join(__dirname, 'computer.html');
@@ -19,10 +20,11 @@ const TRAY_LABELS = {
   starting: 'Starting…', online: 'Online', reconnecting: 'Reconnecting…', error: 'Restarting…', paused: 'Paused',
 };
 
-// Packaged builds carry the runner and R files as plain resources; a
-// development checkout uses the repository folders.
+// Packaged builds carry the server files (with the runner and the R
+// service) as plain resources in resources/server; a development checkout
+// uses the repository folders.
 function resourcePaths(app) {
-  const base = app.isPackaged ? process.resourcesPath : path.join(__dirname, '..');
+  const base = app.isPackaged ? path.join(process.resourcesPath, 'server') : path.join(__dirname, '..');
   return {
     runnerScript: path.join(base, 'runner', 'cairn-runner.cjs'),
     rBackendDir: path.join(base, 'r-backend'),
@@ -31,7 +33,6 @@ function resourcePaths(app) {
 
 function installComputer({ app, BrowserWindow, Tray, Menu, ipcMain, shell, nativeImage, Notification, getMainWindow, openApp }) {
   const { runnerScript, rBackendDir } = resourcePaths(app);
-  const runnerModule = require(runnerScript);
   let computerWindow = null;
   let tray = null;
   let notifiedBackground = false;
@@ -39,8 +40,7 @@ function installComputer({ app, BrowserWindow, Tray, Menu, ipcMain, shell, nativ
   const runner = createLocalRunner({
     runnerScript, rBackendDir,
     homeDir: path.join(app.getPath('userData'), 'runner'),
-    findRscript: () => process.env.RSCRIPT_PATH
-      || (process.platform === 'win32' ? runnerModule.findWindowsRscript() : 'Rscript'),
+    findRscript: () => rSetup.findRscript() || 'Rscript',
     onChange: (status) => {
       if (computerWindow && !computerWindow.isDestroyed()) computerWindow.webContents.send('computer:status', status);
       updateTray(status);

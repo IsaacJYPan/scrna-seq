@@ -508,7 +508,11 @@ function startR(config, rBackend) {
 
   async function launch() {
     port = await freePort();
-    const env = rChildEnv(config, port, path.dirname(rBackend));
+    // R keeps its working files (vault, sessions) here, never beside the
+    // installed scripts.
+    const analysisRoot = path.join(HOME, 'r-service');
+    fs.mkdirSync(analysisRoot, { recursive: true, mode: 0o700 });
+    const env = rChildEnv(config, port, analysisRoot);
     const confined = rServiceConfinement(rBackend);
     if (confined.confined) {
       const { command, env: confinedEnv } = confinedRServiceCommand(confined, rBackend, port, env);

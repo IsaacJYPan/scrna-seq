@@ -10,10 +10,12 @@ const { createSshConnectionManager } = require('./sshConnection.cjs');
 const { createSshTunnel, createHttpsConnectProxy, disposeOwnedTunnels } = require('./sshTunnel.cjs');
 const { unlockNativeIdentity } = require('./sshCredentials.cjs');
 const { installComputer } = require('./computerShell.cjs');
+const { createBuiltInServer } = require('./builtInServer.cjs');
+const { findRscript } = require('./rSetup.cjs');
 const packageMetadata = require('../package.json');
 const { isAllowedNavigation, normalizeServerUrl, verifyServiceCompatibility,
   normalizeTargetProfile, normalizeTargetSettings, profileForServerUrl,
-  targetServiceIdentity, targetSessionPartition } = require('./desktopConfig.cjs');
+  targetServiceIdentity, targetSessionPartition, BUILT_IN_PROFILE } = require('./desktopConfig.cjs');
 
 const SETTINGS_FILE = 'desktop-settings.json';
 const SETUP_FILE = path.join(__dirname, 'setup.html');
@@ -29,6 +31,8 @@ let changingTarget = false;
 let starting = true;
 let sshManager = null;
 let computer = null;
+let builtIn = null;
+let builtInStatus = null;
 // Started from the sign-in item: run analyses from the tray without a window.
 const startHidden = process.argv.includes('--hidden');
 const selectedIdentities = new Set();
@@ -254,11 +258,55 @@ async function prepareRuntime(profile, scope, signal) {
     runtime.state = 'connected'; runtime.authentication = { ...runtime.authentication, applicationConnected: true }; return runtime;
   } catch (error) { await disposeRuntime(runtime); throw error; }
 }
+// The app's own server, database and R (desktop/builtInServer.cjs). In a
+// packaged app they ship as resources/server and resources/postgres; from a
+// source checkout the repository itself is the server and
+// npm run desktop:prepare puts PostgreSQL in build/postgres.
+function builtInServer() {
+  if (builtIn) return builtIn;
+  const repo = path.join(__dirname, '..');
+  builtIn = createBuiltInServer({
+    dataDir: path.join(app.getPath('userData'), 'built-in'),
+    serverRoot: app.isPackaged ? path.join(process.resourcesPath, 'server') : repo,
+    postgresDir: process.env.CAIRN_POSTGRES_DIR
+      || (app.isPackaged ? path.join(process.resourcesPath, 'postgres') : path.join(repo, 'build', 'postgres')),
+    findRscript: () => findRscript(),
+    onStatus: message => publishBuiltInStatus({ state: 'starting', message }),
+    onExit: error => {
+      publishBuiltInStatus({ state: 'stopped', message: error.message });
+      if (connectedProfile?.kind !== 'builtin' || app.isQuitting) return;
+      void disposeRuntime(connectedRuntime, error.message);
+      connectedProfile = null; connectedRuntime = null;
+      settingsWarning = error.message;
+      void showSetup();
+    },
+  });
+  return builtIn;
+}
+function publishBuiltInStatus(status) {
+  builtInStatus = status;
+  for (const entry of windowTargets.values()) if (!entry.profile && !entry.window.isDestroyed()) {
+    entry.window.webContents.send('desktop:built-in-status', status);
+  }
+}
+async function startBuiltIn(profile) {
+  publishBuiltInStatus({ state: 'starting', message: 'Starting…' });
+  try {
+    const { url } = await builtInServer().start();
+    publishBuiltInStatus({ state: 'running', message: null });
+    return normalizeTargetProfile({ ...profile, endpoint: url });
+  } catch (error) {
+    publishBuiltInStatus({ state: 'failed', message: error.message });
+    throw error;
+  }
+}
+
 async function connectProfile(profile, nextSettings = settings, scope = 'startup') {
   if (profile.kind === 'ssh' && !profile.endpoint) throw new Error('Add the original HTTPS application address to open the project service through SSH.');
   const controller = new AbortController(); pendingConnections.set(scope, controller);
   let runtime = null, candidate = null;
   try {
+    if (profile.kind === 'builtin') profile = await startBuiltIn(profile);
     if (profile.kind === 'ssh') runtime = await prepareRuntime(profile, scope, controller.signal);
     else runtime = await prepareDirectRuntime(profile, controller.signal);
     if (controller.signal.aborted) throw new Error('The connection was canceled.');
@@ -268,7 +316,7 @@ async function connectProfile(profile, nextSettings = settings, scope = 'startup
       for (const entry of windowTargets.values()) if (entry.runtime === runtime) entry.profile = profile;
       publishTargetStatus(runtime); mainWindow?.show(); mainWindow?.focus();
       if (setupWindow && setupWindow !== mainWindow) setupWindow.destroy();
-      computer?.setServer(profile.kind === 'ssh' ? null : profile.endpoint);
+      computer?.setServer(['ssh', 'builtin'].includes(profile.kind) ? null : profile.endpoint);
       return targetSummary(profile, 'connected', runtime);
     }
     candidate = createWindow({ profile, runtime });
@@ -280,6 +328,8 @@ async function connectProfile(profile, nextSettings = settings, scope = 'startup
     if (runtime !== connectedRuntime) await disposeRuntime(runtime);
     throw error;
   } finally { pendingConnections.delete(scope); }
+  // Another target replaces the built-in server, which then stops.
+  if (profile.kind !== 'builtin' && connectedProfile?.kind === 'builtin') void builtIn?.stop();
   const previousMain = mainWindow;
   const previousSetup = setupWindow;
   mainWindow = candidate;
@@ -289,7 +339,7 @@ async function connectProfile(profile, nextSettings = settings, scope = 'startup
   setupWindow = null;
   computer?.keepRunningOnClose(candidate);
   // Analyses run here only when this computer can reach the server directly.
-  computer?.setServer(profile.kind === 'ssh' ? null : profile.endpoint);
+  computer?.setServer(['ssh', 'builtin'].includes(profile.kind) ? null : profile.endpoint);
   if (!(startHidden && starting && computer?.hasTray())) candidate.show();
   if (previousSetup && previousSetup !== candidate && !previousSetup.isDestroyed()) previousSetup.destroy();
   if (previousMain && previousMain !== previousSetup && previousMain !== candidate && !previousMain.isDestroyed()) previousMain.destroy();
@@ -418,6 +468,21 @@ app.whenReady().then(async () => {
       return true;
     });
   });
+  ipcMain.handle('desktop:use-built-in', event => {
+    assertTrustedFrame(event, { setupOnly: true });
+    return changeSettings(async () => {
+      const profile = settings.profiles.find(item => item.kind === 'builtin') || BUILT_IN_PROFILE;
+      const profiles = [...settings.profiles.filter(item => item.id !== profile.id), profile];
+      return connectProfile(profile, { ...settings, profiles }, event.sender.id);
+    });
+  });
+  ipcMain.handle('desktop:get-built-in-status', event => { assertTrustedFrame(event, { setupOnly: true }); return builtInStatus; });
+  ipcMain.handle('desktop:open-built-in-data', async event => {
+    assertTrustedFrame(event);
+    const folder = path.join(app.getPath('userData'), 'built-in');
+    await fs.mkdir(folder, { recursive: true });
+    return shell.openPath(folder);
+  });
   ipcMain.handle('desktop:open-target-settings', event => { assertTrustedFrame(event); return showSetup(); });
   ipcMain.handle('desktop:disconnect-target', event => {
     assertTrustedFrame(event, { setupOnly: true });
@@ -440,19 +505,32 @@ app.whenReady().then(async () => {
     if (settings.selectedProfileId) {
       const selected = settings.profiles.find(profile => profile.id === settings.selectedProfileId);
       if (selected?.kind === 'ssh' && !selected.endpoint) { await showSetup(); return; }
+      // Starting the built-in server takes a few seconds; the setup window
+      // shows its progress and closes when the app opens.
+      if (selected?.kind === 'builtin' && !startHidden) await showSetup();
       await openProfile(settings.selectedProfileId); return;
     }
   } catch (error) {
     settingsWarning = ['DESKTOP_TLS_REJECTED', 'DESKTOP_SERVICE_UPGRADE_REQUIRED', 'DESKTOP_SERVICE_INVALID',
       'DESKTOP_SERVICE_REJECTED', 'DESKTOP_SERVICE_TIMEOUT', 'DESKTOP_SERVICE_UNREACHABLE'].includes(error?.code)
-      ? error.message : 'The selected target could not be connected. Check its settings or choose another target.';
+      ? error.message : /^BUILTIN_/.test(error?.code || '') ? error.message
+        : 'The selected target could not be connected. Check its settings or choose another target.';
   }
   await showSetup();
 }).finally(() => { starting = false; });
 
 app.on('window-all-closed', () => { if (process.platform !== 'darwin' && !starting && !changingTarget) app.quit(); });
-app.on('before-quit', () => {
+let builtInStopped = false;
+app.on('before-quit', event => {
   app.isQuitting = true;
+  // The database and the server stop before the app exits, so the next start
+  // finds a cleanly shut down database.
+  if (builtIn && !builtInStopped) {
+    event.preventDefault();
+    builtInStopped = true;
+    void builtIn.stop().finally(() => app.quit());
+    return;
+  }
   computer?.dispose();
   for (const controller of pendingConnections.values()) controller.abort();
   disposeOwnedTunnels();

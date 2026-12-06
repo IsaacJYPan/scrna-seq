@@ -65,6 +65,12 @@ function createDevRuntime(options = {}) {
   const spawnFn = options.spawn || spawn;
   const logger = options.logger || console;
   const exit = options.exit || ((code) => process.exit(code));
+  // The desktop app's built-in mode serves the built pages from the web
+  // service, sends each process's output to a log file and runs the children
+  // on Electron's Node.
+  const withVite = options.vite !== false;
+  const execPath = options.execPath || process.execPath;
+  const stdioFor = options.stdio || ((_label, ipc) => (ipc ? ['inherit', 'inherit', 'inherit', 'ipc'] : 'inherit'));
   const explicitExternalR = env.R_RUNTIME_MODE === 'external'
     || (env.R_BACKEND_URL && env.R_RUNTIME_MODE !== 'owned');
   const sharedToken = env.R_API_TOKEN
@@ -113,10 +119,10 @@ function createDevRuntime(options = {}) {
   let stopPromise = null;
 
   function launch(label, script, args, childEnv, ipc = false) {
-    const child = spawnFn(process.execPath, [script, ...args], {
+    const child = spawnFn(execPath, [script, ...args], {
       cwd: root,
       env: childEnv,
-      stdio: ipc ? ['inherit', 'inherit', 'inherit', 'ipc'] : 'inherit',
+      stdio: stdioFor(label, ipc),
       windowsHide: true,
     });
     const record = { label, child };
@@ -144,7 +150,7 @@ function createDevRuntime(options = {}) {
       }, true);
     }
     const viteScript = path.join(root, 'node_modules', 'vite', 'bin', 'vite.js');
-    launch('vite', viteScript, [], common, false);
+    if (withVite) launch('vite', viteScript, [], common, false);
     launch('web', path.join(root, 'server.js'), [], {
       ...common,
       ENABLE_JOB_WORKER: 'false',

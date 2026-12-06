@@ -17,6 +17,15 @@ contextBridge.exposeInMainWorld('desktopShell', Object.freeze({
   cancelSshVerification: () => ipcRenderer.invoke('desktop:cancel-ssh-verification'),
   openSshHostTrust: () => ipcRenderer.invoke('desktop:open-ssh-host-trust'),
   unlockSshIdentity: (identityFile) => ipcRenderer.invoke('desktop:unlock-ssh-identity', identityFile),
+  useBuiltIn: () => ipcRenderer.invoke('desktop:use-built-in'),
+  getBuiltInStatus: () => ipcRenderer.invoke('desktop:get-built-in-status'),
+  openBuiltInData: () => ipcRenderer.invoke('desktop:open-built-in-data'),
+  onBuiltInStatus: listener => {
+    if (typeof listener !== 'function') throw new TypeError('A status listener is required.');
+    const handler = (_event, status) => listener(status);
+    ipcRenderer.on('desktop:built-in-status', handler);
+    return () => ipcRenderer.removeListener('desktop:built-in-status', handler);
+  },
   openTargetSettings: () => ipcRenderer.invoke('desktop:open-target-settings'),
   disconnectTarget: () => ipcRenderer.invoke('desktop:disconnect-target'),
   onTargetStatus: listener => {

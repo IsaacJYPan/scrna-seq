@@ -23,7 +23,9 @@ root_dir <- if (basename(script_dir) == "r-backend") {
 } else {
   normalizePath(script_dir, winslash = "/")
 }
-Sys.setenv(ANALYSIS_ROOT = root_dir)
+# A launcher that keeps working files elsewhere (the desktop app, a runner)
+# sets ANALYSIS_ROOT itself; the vault and sessions folders go there.
+if (!nzchar(Sys.getenv("ANALYSIS_ROOT"))) Sys.setenv(ANALYSIS_ROOT = root_dir)
 
 # Set sample CSV path as environment variable so plumber.R can read it
 csv_path <- file.path(script_dir, "sample_data.csv")

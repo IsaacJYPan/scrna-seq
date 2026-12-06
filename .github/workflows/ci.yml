@@ -235,6 +235,12 @@ jobs:
       - name: Run Unit Tests
         run: npm run test:unit
 
+      - name: Run the desktop app's built-in server
+        # The desktop app's "On this computer" mode: bundled PostgreSQL 16,
+        # web service, workers and R, started and stopped twice on one data
+        # folder, the way desktop/builtInServer.cjs does it.
+        run: npm run build && npm run test:desktop:built-in
+
       - name: Run real backup and restore drill
         # Creates an isolated source DB, writes durable dataset/artifact bytes,
         # runs real pg_dump + pg_restore into a new DB/roots, verifies hashes,

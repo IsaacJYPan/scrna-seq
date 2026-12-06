@@ -73,7 +73,8 @@ runs can also go to a Slurm cluster ([setup](docs/agent-automation.md#slurm-exec
 
 The React app is in `src/`, the Express API and workers in `backend/`, and the
 Plumber service and analysis functions in `r-backend/`. `deploy/` holds the
-Compose profiles; `desktop/` is the Electron client for hosted installations.
+Compose profiles; `desktop/` is the Electron app, which either
+runs Cairn and its database on the user's computer or connects to a server.
 
 Start with the JavaScript checks:
 
@@ -92,7 +93,7 @@ services.
 ## Deployment
 
 The [deployment guide](docs/deployment.md) covers Docker Compose, HTTPS, storage,
-backups, and the [Windows desktop client](docs/deployment.md#windows-desktop-application).
+backups, and the [Windows desktop app](docs/deployment.md#windows-desktop-application).
 R and PostgreSQL run alongside the web server. Keep both on the private network;
 Express handles accounts and project access. Shared results are saved checkpoints,
 not another user's live R session.

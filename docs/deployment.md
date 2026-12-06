@@ -808,12 +808,36 @@ and checks an unsigned installer instead (everything except the signature),
 labels the artifact `unsigned`, and shows a warning. Unsigned installers are for
 testing; Windows warns users who run them.
 
-The installed application is a sandboxed Electron client for the same HTTPS
-deployment; it does not bundle or start Postgres, R, or Docker. It does carry
-the compute runner and the R service files (under `resources/runner` and
-`resources/r-backend`), so **This computer…** in its menu can run a user's
-analyses with the R installed on their computer; see
-[compute-runners.md](compute-runners.md#with-the-desktop-app-windows). Operators can
+The installed application can run Cairn in two ways, chosen on its first
+screen (**Where should Cairn run?**):
+
+- **On this computer.** The app starts its own copy of the Cairn server, its
+  two job workers and a bundled PostgreSQL 16, all listening on `127.0.0.1`
+  only. Nothing else needs to be installed except R 4.5 (4.3 or later works);
+  there is no Docker and no separate PostgreSQL. Everything is kept in the
+  app's data folder under `built-in/` (on Windows,
+  `%APPDATA%\Cairn\built-in`): `postgres-16/` (the database), `storage/`,
+  `vault/`, `r-service/`, `logs/` and `settings.json`, which holds the
+  generated database password and session secrets (readable only by the
+  user). **Open data folder** on the first screen opens it; startup errors
+  name the log file to read. Quitting the app stops the server and the
+  database. Ports are chosen from free local ports and remembered, and the
+  browser session survives a port change.
+- **Connect to a server.** The app is a sandboxed client for an HTTPS
+  deployment (or a local server started with `npm run local`). It also carries
+  the compute runner, so **This computer…** in its menu can run a user's
+  analyses with the R installed on their computer; see
+  [compute-runners.md](compute-runners.md#with-the-desktop-app-windows).
+
+`npm run desktop:prepare` builds the web app, stages the server files the
+installer carries (`build/desktop-server`: tracked source files only, plus the
+server's production packages) and downloads the PostgreSQL 16 binaries for the
+target platform into `build/postgres` from the `@embedded-postgres` npm
+packages. The `desktop:package` and `desktop:dist*` scripts run it first. CI
+runs `npm run test:desktop:built-in`, which starts the built-in server from a
+temporary data folder, signs up, restarts it and signs in again.
+
+Operators can
 embed the first server URL with `CAIRN_DESKTOP_URL` at build time, or users
 can enter it on the setup screen. The client checks the bounded public
 `/api/service/compatibility` descriptor through the selected connection before

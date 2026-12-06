@@ -124,7 +124,7 @@ function createRPlumberRuntime({ rRuntimeConfig, apiToken, plumberPort, supporte
         token: apiToken,
         port: plumberPort,
         storageRoot: config.storageRoot(),
-        analysisRoot: appRoot,
+        analysisRoot: process.env.ANALYSIS_ROOT || appRoot,
       })
     });
 

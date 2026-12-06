@@ -12,6 +12,8 @@ export default [
       'scratch/**',
       'out/**',
       'release/**',
+      'build/desktop-server/**',
+      'build/postgres/**',
       'playwright/report/**',
       'playwright-report/**',
       'test-results/**',

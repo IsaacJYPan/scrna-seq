@@ -16,19 +16,26 @@ module.exports = {
   directories: {
     output: 'release/desktop',
   },
+  // The app shell needs no npm packages: the pages come from the server and
+  // the server's own packages are staged in resources/server.
   files: [
-    'dist/**/*',
     'desktop/**/*',
     '!desktop/**/*.test.js',
     'shared/brand.json',
     'package.json',
+    '!node_modules/**/*',
   ],
-  // The runner and the R service run outside the app archive, as files Rscript
-  // and Electron's Node can read directly.
+  // The server (with the runner and the R service) and PostgreSQL run outside
+  // the app archive, as files Rscript and Electron's Node read directly.
+  // npm run desktop:prepare stages them from git-tracked files only, so local
+  // working folders (r-backend/vault, sessions, data) never reach an installer.
   extraResources: [
-    { from: 'runner/cairn-runner.cjs', to: 'runner/cairn-runner.cjs' },
-    { from: 'r-backend', to: 'r-backend', filter: ['**/*', '!tests/**', '!Dockerfile*', '!.*'] },
+    { from: 'build/desktop-server', to: 'server' },
+    { from: 'build/postgres', to: 'postgres' },
   ],
+  // electron-builder never copies a node_modules folder from extraResources,
+  // so the server's packages are added after packing (before signing).
+  afterPack: './scripts/desktop-after-pack.cjs',
   win: {
     target: [{ target: 'nsis', arch: ['x64'] }],
     icon: 'build/icon.ico',

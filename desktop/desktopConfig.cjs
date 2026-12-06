@@ -90,7 +90,16 @@ function normalizeTargetProfile(value) {
   if (typeof id !== 'string' || !/^[a-zA-Z0-9_-]{1,80}$/.test(id)) throw new Error('The target identifier is invalid.');
   const name = normalizedLabel(value.name, 'target name');
   const kind = value.kind;
-  if (!['local', 'https', 'ssh'].includes(kind)) throw new Error('Choose a local, HTTPS, or SSH target.');
+  if (!['local', 'https', 'ssh', 'builtin'].includes(kind)) throw new Error('Choose a local, HTTPS, or SSH target.');
+  if (kind === 'builtin') {
+    // The app's own server on this computer. Its address changes with the port
+    // it gets at each start, so only a running profile carries one.
+    if (value.ssh != null) throw new Error('SSH settings belong only to SSH profiles.');
+    if (value.endpoint == null) return { id, name, kind };
+    const endpoint = normalizeServerUrl(value.endpoint);
+    if (!LOOPBACK_HOSTS.has(new URL(endpoint).hostname)) throw new Error('The built-in server runs only on this computer.');
+    return { id, name, kind, endpoint };
+  }
   if (kind === 'ssh') {
     let endpoint;
     if (value.endpoint != null) {
@@ -131,6 +140,8 @@ function normalizeTargetProfile(value) {
 
 function targetServiceIdentity(value, resolved) {
   const profile = normalizeTargetProfile(value);
+  // One browser session for the built-in server, whatever port it starts on.
+  if (profile.kind === 'builtin') return 'builtin:this-computer';
   if (profile.kind !== 'ssh') return `service:${profile.endpoint}`;
   const ssh = profile.ssh;
   const identity = `ssh:${resolved?.username || ssh.username || ''}@${resolved?.host || ssh.host}:${resolved?.port || ssh.port || 'config'}/${ssh.remoteHost}:${ssh.remotePort}`;
@@ -149,6 +160,8 @@ function profileForServerUrl(value, name = 'Saved server') {
     kind: LOOPBACK_HOSTS.has(new URL(endpoint).hostname) ? 'local' : 'https', endpoint });
 }
 
+const BUILT_IN_PROFILE = Object.freeze({ id: 'built-in', name: 'This computer', kind: 'builtin' });
+
 function normalizeTargetSettings(value) {
   if (value?.serverUrl && value.schemaVersion == null && value.profiles == null) {
     const profile = profileForServerUrl(value.serverUrl);
@@ -159,7 +172,9 @@ function normalizeTargetSettings(value) {
   if (value.schemaVersion !== 1 || !Array.isArray(value.profiles) || value.profiles.length > 50) {
     throw new Error('The saved target settings are not supported.');
   }
-  const profiles = value.profiles.map(normalizeTargetProfile);
+  // A running built-in profile's address is not saved.
+  const profiles = value.profiles.map(normalizeTargetProfile)
+    .map(profile => (profile.kind === 'builtin' ? { id: profile.id, name: profile.name, kind: profile.kind } : profile));
   if (new Set(profiles.map(profile => profile.id)).size !== profiles.length) throw new Error('Saved target identifiers must be unique.');
   const selectedProfileId = value.selectedProfileId || null;
   if (selectedProfileId && !profiles.some(profile => profile.id === selectedProfileId)) {
@@ -170,4 +185,4 @@ function normalizeTargetSettings(value) {
 
 module.exports = { isAllowedNavigation, normalizeServerUrl, verifyServerConnection, verifyServiceCompatibility,
   normalizeTargetProfile, normalizeTargetSettings, profileForServerUrl,
-  targetServiceIdentity, targetSessionPartition };
+  targetServiceIdentity, targetSessionPartition, BUILT_IN_PROFILE };

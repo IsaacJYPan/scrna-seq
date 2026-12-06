@@ -5,7 +5,9 @@
 // on stdin-free arguments; nothing is downloaded except by R's own installer
 // from CRAN and Bioconductor.
 
-const { spawn } = require('node:child_process');
+const { spawn, spawnSync } = require('node:child_process');
+const fs = require('node:fs');
+const path = require('node:path');
 
 const CRAN = 'https://cloud.r-project.org';
 // Needed to start the analysis service and run the standard pipelines.
@@ -115,6 +117,49 @@ function runR(rscript, code, { onLine, timeoutMs = 120000, env = process.env } =
   });
 }
 
+// Where R installs itself on each system. An app opened from Finder or the
+// Start menu does not see the PATH of a terminal, so the usual install folders
+// are checked by name too.
+function rscriptCandidates({ env = process.env, platform = process.platform, exists = fs.existsSync,
+  list = (dir) => fs.readdirSync(dir) } = {}) {
+  const found = [];
+  if (env.RSCRIPT_PATH) found.push(env.RSCRIPT_PATH);
+  if (platform === 'win32') {
+    const roots = [env.ProgramFiles, env.ProgramW6432, env.LOCALAPPDATA && path.win32.join(env.LOCALAPPDATA, 'Programs')]
+      .filter(Boolean).map((root) => path.win32.join(root, 'R'));
+    const versions = [];
+    for (const root of [...new Set(roots)]) {
+      let names = [];
+      try { names = list(root); } catch { continue; }
+      for (const name of names) {
+        const match = /^R-(\d+\.\d+\.\d+)$/.exec(name);
+        if (!match) continue;
+        for (const sub of [['bin', 'x64'], ['bin']]) {
+          const candidate = path.win32.join(root, name, ...sub, 'Rscript.exe');
+          if (exists(candidate)) { versions.push({ version: match[1], path: candidate }); break; }
+        }
+      }
+    }
+    versions.sort((a, b) => compareVersions(b.version, a.version));
+    found.push(...versions.map((v) => v.path), 'Rscript.exe');
+  } else {
+    if (platform === 'darwin') found.push('/Library/Frameworks/R.framework/Resources/bin/Rscript', '/opt/homebrew/bin/Rscript');
+    found.push('/usr/local/bin/Rscript', '/usr/bin/Rscript', 'Rscript');
+  }
+  return [...new Set(found)];
+}
+
+// The first Rscript that runs, or null.
+function findRscript(options = {}) {
+  const run = options.run || ((file) => spawnSync(file, ['--version'], { windowsHide: true, timeout: 20000 }));
+  for (const candidate of rscriptCandidates(options)) {
+    if (path.isAbsolute(candidate) && !(options.exists || fs.existsSync)(candidate)) continue;
+    const result = run(candidate);
+    if (result && result.status === 0) return candidate;
+  }
+  return null;
+}
+
 function compareVersions(a, b) {
   const pa = String(a).split('.').map(Number);
   const pb = String(b).split('.').map(Number);
@@ -163,4 +208,5 @@ async function installMissing(rscript, missing, { onProgress, env } = {}) {
 module.exports = {
   REQUIRED_PACKAGES, CRAN_PACKAGES, BIOC_PACKAGES, EXTRA_ANALYSES, EXTRA_PACKAGES, MIN_R_VERSION, unavailableAnalyses,
   checkScript, installScript, parseCheck, progressLine, checkR, installMissing, compareVersions,
+  rscriptCandidates, findRscript,
 };

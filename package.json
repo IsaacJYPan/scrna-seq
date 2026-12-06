@@ -20,9 +20,9 @@
     "build": "vite build",
     "start": "node server.js",
     "desktop": "electron .",
-    "desktop:package": "npm run build && electron-builder --config electron-builder.config.cjs --dir -c.forceCodeSigning=false",
-    "desktop:dist": "npm run build && electron-builder --config electron-builder.config.cjs --publish never",
-    "desktop:dist:unsigned": "npm run build && electron-builder --config electron-builder.config.cjs --publish never -c.forceCodeSigning=false",
+    "desktop:package": "npm run desktop:prepare && electron-builder --config electron-builder.config.cjs --dir -c.forceCodeSigning=false",
+    "desktop:dist": "npm run desktop:prepare && electron-builder --config electron-builder.config.cjs --publish never",
+    "desktop:dist:unsigned": "npm run desktop:prepare && electron-builder --config electron-builder.config.cjs --publish never -c.forceCodeSigning=false",
     "worker": "node --require ./scripts/enable-job-worker.cjs worker.js",
     "worker:once": "node --require ./scripts/enable-job-worker.cjs worker.js --once",
     "pipeline:pack": "node scripts/pack-pipeline.mjs",
@@ -94,6 +94,7 @@
     "test:desktop:ssh-ui": "node scripts/verify-desktop-ssh-ui.js",
     "test:desktop:bastion-ui": "node scripts/verify-desktop-bastion-ui.js",
     "test:desktop:tunnel-ui": "node scripts/verify-desktop-tunnel-ui.js",
+    "test:desktop:built-in": "node scripts/fetch-embedded-postgres.js && node scripts/verify-desktop-built-in.js",
     "test:remote-compute-browser": "npm run build && node scripts/verify-remote-compute-ui.js",
     "test:runtime-monitor-browser": "npm run build && node scripts/verify-remote-compute-ui.js",
     "test:server-data-import-browser": "npm run build && node scripts/verify-server-data-import-ui.js",
@@ -140,7 +141,8 @@
     "check": "npm run test:backend && npm run test:frontend && npm run lint && npm run build",
     "check:ci-preflight": "node scripts/require-test-database.js && npm audit --audit-level=high && npm run lint && npm run test:deployment:compose && npm run test:frontend && npm run build && npm run test:backend && npm run test:tools && npm run test:desktop",
     "check:browser-preflight": "node scripts/require-test-database.js && npm run build && npm run test:plots && npm run test:cellchat-browser && node scripts/verify-browser-deployment-flow.js",
-    "test:plots": "node scripts/verify-plot-rendering.js"
+    "test:plots": "node scripts/verify-plot-rendering.js",
+    "desktop:prepare": "npm run build && node scripts/stage-desktop-server.js && node scripts/fetch-embedded-postgres.js"
   },
   "dependencies": {
     "@codemirror/commands": "6.11.1",

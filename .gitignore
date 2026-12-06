@@ -129,3 +129,7 @@ trusted-methods/dist/
 
 # Local copy settings (npm run local:setup)
 local/
+
+# Desktop app build inputs (scripts/stage-desktop-server.js, scripts/fetch-embedded-postgres.js)
+build/desktop-server/
+build/postgres/

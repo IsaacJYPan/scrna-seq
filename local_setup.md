@@ -12,6 +12,12 @@ The repository's work-in-progress lives on the `runner-protocol` branch until
 it is merged; if `scripts/local-setup.js` is missing, run
 `git fetch origin runner-protocol && git checkout runner-protocol`.
 
+For someone who only wants to use Cairn on their own computer, the desktop
+installer is simpler: install R, run the installer and choose **Use this
+computer**. It bundles the server and PostgreSQL, so none of the steps below
+are needed ([details](docs/deployment.md#windows-desktop-application)). The
+steps below are for working on the code or adding a Slurm cluster.
+
 ### 1. Prerequisites
 
 Run `npm run local:setup -- --check` first if `node_modules` exists, otherwise

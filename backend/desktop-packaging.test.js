@@ -55,4 +55,19 @@ describe('Windows release packaging contract', () => {
     expect(preload).toContain('openTargetSettings:');
     expect(preload).toContain('onTargetStatus:');
   });
+
+  it('ships the built-in server and database as plain resources, without page libraries', () => {
+    expect(buildConfig.extraResources).toEqual([
+      { from: 'build/desktop-server', to: 'server' },
+      { from: 'build/postgres', to: 'postgres' },
+    ]);
+    expect(buildConfig.files).toContain('!node_modules/**/*');
+    expect(buildConfig.files).not.toContain('dist/**/*');
+    expect(buildConfig.afterPack).toBe('./scripts/desktop-after-pack.cjs');
+    expect(pkg.scripts['desktop:prepare']).toContain('stage-desktop-server.js');
+    expect(pkg.scripts['desktop:prepare']).toContain('fetch-embedded-postgres.js');
+    for (const name of ['desktop:package', 'desktop:dist', 'desktop:dist:unsigned']) {
+      expect(pkg.scripts[name]).toMatch(/^npm run desktop:prepare && /);
+    }
+  });
 });

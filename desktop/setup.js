@@ -79,7 +79,9 @@ function selectProfile(id) {
 
 async function refreshProfiles(selectedId) {
   const state = await window.desktopShell.getTargetProfiles();
-  profiles = state.profiles;
+  // The built-in server has its own button; the picker lists servers only.
+  profiles = state.profiles.filter(profile => profile.kind !== 'builtin');
+  document.querySelector('#open-built-in-data').hidden = !state.profiles.some(profile => profile.kind === 'builtin');
   picker.replaceChildren();
   const empty = document.createElement('option');
   empty.value = ''; empty.textContent = 'New server'; picker.append(empty);
@@ -97,7 +99,7 @@ async function refreshProfiles(selectedId) {
   disconnectButton.hidden = target?.kind !== 'ssh' || target.status !== 'connected';
   const currentTarget = document.querySelector('#current-target');
   currentTarget.textContent = target?.status === 'connected'
-    ? 'Connected to ' + target.name
+    ? (target.kind === 'builtin' ? 'Running on this computer' : 'Connected to ' + target.name)
     : target?.status === 'configuration_only'
       ? target.name + ': SSH configuration saved. No managed SSH connection is active.'
       : target?.sshTunnel ? target.name + ': SSH tunnel disconnected. ' + (target.sshTunnel.message || 'Reconnect to continue.') : '';
@@ -253,5 +255,35 @@ removeButton.addEventListener('click', async () => {
   catch (reason) { showError(reason); }
   finally { setBusy(false); }
 });
+const builtInButton = document.querySelector('#use-built-in');
+const builtInProgress = document.querySelector('#built-in-status');
+const builtInError = document.querySelector('#built-in-error');
+function showBuiltInStatus(status) {
+  const starting = status?.state === 'starting';
+  builtInButton.disabled = starting || busy;
+  builtInButton.textContent = starting ? 'Starting…' : 'Use this computer';
+  builtInProgress.textContent = starting ? status.message || 'Starting…' : '';
+  builtInProgress.hidden = !builtInProgress.textContent;
+  const failed = ['failed', 'stopped'].includes(status?.state) && status.message;
+  builtInError.textContent = failed ? status.message : '';
+  builtInError.hidden = !failed;
+  // The logs a failure points to are in the data folder.
+  if (failed) document.querySelector('#open-built-in-data').hidden = false;
+}
+builtInButton.addEventListener('click', async () => {
+  error.hidden = true;
+  showBuiltInStatus({ state: 'starting', message: 'Starting…' });
+  setBusy(true);
+  try { await window.desktopShell.useBuiltIn(); }
+  catch (reason) {
+    showBuiltInStatus({ state: 'failed', message: String(reason?.message || 'Cairn could not start on this computer.')
+      .replace(/^Error invoking remote method '[^']+': (?:Error: )?/, '') });
+  } finally { setBusy(false); builtInButton.disabled = false; }
+});
+document.querySelector('#open-built-in-data').addEventListener('click', () => window.desktopShell.openBuiltInData().catch(showError));
+if (window.desktopShell) {
+  window.desktopShell.onBuiltInStatus(showBuiltInStatus);
+  window.desktopShell.getBuiltInStatus().then(showBuiltInStatus).catch(() => {});
+}
 if (window.desktopShell) refreshProfiles().catch(showError);
 else showError(new Error('Open the desktop app to configure execution targets.'));

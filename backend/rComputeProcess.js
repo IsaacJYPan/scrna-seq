@@ -27,7 +27,7 @@ function startOwnedComputeR(options = {}) {
     token: options.token,
     port: options.port,
     storageRoot: options.storageRoot,
-    analysisRoot: root,
+    analysisRoot: env.ANALYSIS_ROOT || root,
   });
   let child = null;
   let stopped = false;
