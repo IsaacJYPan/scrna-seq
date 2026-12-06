@@ -223,14 +223,58 @@ async function validateClassicVisiumZip(handle, sizeBytes) {
   return { valid: true, errors: null, layout: 'visium' };
 }
 
+const HDF5_SIGNATURE = Buffer.from([0x89, 0x48, 0x44, 0x46, 0x0d, 0x0a, 0x1a, 0x0a]);
+const H5_NOT_HDF5 = 'This file is not a 10x HDF5 (.h5) file. Use the filtered_feature_bc_matrix.h5 file from Cell Ranger.';
+const H5_TRUNCATED = 'This .h5 file is incomplete: it is shorter than the file says it should be. Copy or download it again.';
+
+function readUnsigned(buffer, offset, size) {
+  if (offset + size > buffer.length) return null;
+  let value = 0;
+  for (let i = size - 1; i >= 0; i -= 1) value = value * 256 + buffer[offset + i];
+  return value;
+}
+
+// Checks the HDF5 superblock: the signature (at 0 or a power-of-two offset
+// after a user block) and that the file is as long as the superblock says.
+// A copy cut short, or any other kind of file, fails here instead of at the
+// first analysis step.
+async function validateTenxH5(handle, sizeBytes) {
+  for (let base = 0; base + 64 <= sizeBytes; base = base === 0 ? 512 : base * 2) {
+    const head = await readExact(handle, 64, base);
+    if (!head.subarray(0, 8).equals(HDF5_SIGNATURE)) continue;
+    const version = head[8];
+    let offsetSize;
+    let eofAt;
+    if (version === 0 || version === 1) {
+      offsetSize = head[13];
+      eofAt = (version === 0 ? 24 : 28) + 2 * offsetSize;
+    } else if (version === 2 || version === 3) {
+      offsetSize = head[9];
+      eofAt = 12 + 2 * offsetSize;
+    } else {
+      return { valid: false, errors: [H5_NOT_HDF5] };
+    }
+    if (![2, 4, 8].includes(offsetSize)) return { valid: false, errors: [H5_NOT_HDF5] };
+    const eof = readUnsigned(head, eofAt, offsetSize);
+    if (eof === null) return { valid: false, errors: [H5_NOT_HDF5] };
+    if (base + eof > sizeBytes) return { valid: false, errors: [H5_TRUNCATED] };
+    return { valid: true, errors: null };
+  }
+  return { valid: false, errors: [H5_NOT_HDF5] };
+}
+
 async function validateStoredDataset(provider, dataset) {
-  if (dataset?.fileType !== 'visium_zip') return { validationStatus: 'pending', validationErrors: null };
+  if (dataset?.fileType !== 'visium_zip' && dataset?.fileType !== 'tenx_h5') {
+    return { validationStatus: 'pending', validationErrors: null };
+  }
   const opened = await provider.openVerifiedRead(dataset.internalStorageKey, {
     checksumSha256: dataset.sha256,
     sizeBytes: dataset.fileSizeBytes,
   });
   try {
-    const result = await validateClassicVisiumZip(opened.handle, opened.stat.size);
+    const result = dataset.fileType === 'tenx_h5'
+      ? await validateTenxH5(opened.handle, opened.stat.size)
+      : await validateClassicVisiumZip(opened.handle, opened.stat.size);
     return {
       validationStatus: result.valid ? 'valid' : 'invalid',
       validationErrors: result.errors,
@@ -252,5 +296,6 @@ module.exports = {
   readZipEntry,
   inspectZipInventory,
   validateClassicVisiumZip,
+  validateTenxH5,
   validateStoredDataset,
 };
