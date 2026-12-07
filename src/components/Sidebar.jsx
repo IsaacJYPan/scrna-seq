@@ -263,6 +263,24 @@ export default function Sidebar({
             <Menu size={16} aria-hidden="true" /><span className="hidden text-[10px] leading-3 sm:block">Menu</span>
           </button>
 
+        {isCollapsed && !isPhone && hasProject && (
+          <div className="hidden flex-col items-center gap-1 sm:flex" role="group" aria-label="Main pages">
+            {[
+              { id: 'workspace', label: 'Projects', icon: FolderOpen },
+              { id: 'analyses', label: 'Analyses', icon: FileText },
+              { id: 'study-design', label: 'Study design', icon: TestTubes },
+              { id: 'pipeline-manager', label: 'Pipelines', icon: Workflow },
+              { id: 'history', label: 'Runs & results', icon: History },
+            ].map(({ id, label, icon: Icon }) => (
+              <button key={id} type="button" title={label} aria-label={label}
+                aria-current={activeTab === id ? 'page' : undefined}
+                onClick={() => setActiveTab(id)}
+                className={`nav-rail-button flex h-10 w-10 items-center justify-center rounded-md transition-colors ${activeTab === id ? 'nav-rail-button-active' : ''}`}>
+                <Icon size={18} strokeWidth={1.75} aria-hidden="true" />
+              </button>
+            ))}
+          </div>
+        )}
         <span className="nav-rail-title min-w-0 flex-1 truncate text-sm font-semibold sm:hidden">{currentWorkspace?.name || APP_NAME}</span>
         <div className="nav-rail-divider my-1 hidden h-px w-8 sm:block" />
 
