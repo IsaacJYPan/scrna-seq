@@ -374,7 +374,7 @@ async function main({ artifactDirectory } = {}) {
     const outsider = await login(users.outsider);
     for (const url of [catalog(), catalog() + '?kind=results', `/api/artifact-versions/${service.project.id}/${material.ownerCsv.reference.versionId}/preview`]) assert((await api(outsider, url)).status === 404, 'A nonmember discovered project saved source.');
     const boundary = await login(users.owner); await openAnalyses(boundary, secondProject); await bring(boundary);
-    await work(boundary).getByText('No datasets yet', { exact: true }).waitFor();
+    await work(boundary).getByText('No analysis versions yet', { exact: true }).waitFor();
     assert((await api(boundary, `/api/artifact-versions/${secondProject.id}/${material.ownerCsv.reference.versionId}/preview`)).status === 404, 'An authorized other project granted access to the original project source.');
     await capture(boundary, 'separate-project-no-source-leak-light-1366', 'light');
     check('A project reader inspects only their own saved CSV without adoption; colleague/private versions, nonmembers and other project namespaces retain their actual access boundaries.');
