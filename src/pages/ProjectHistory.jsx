@@ -529,7 +529,7 @@ export default function ProjectHistory({
             </div>
 
             <details className="space-y-2">
-              <summary className="cursor-pointer text-base font-semibold text-text">Inspect or import artifact files</summary>
+              <summary className="cursor-pointer text-base font-semibold text-text">Inspect or import saved files</summary>
               <p className="mt-2 mb-4 text-sm text-textMuted">Imports stay private. Inspect exact saved versions or add a file without changing earlier contents.</p>
               <ArtifactInspector key={activeProjectId} projectId={activeProjectId} canWrite={canFork && deploymentPolicy?.demoMode !== true} userId={userId} />
             </details>
@@ -554,7 +554,7 @@ export default function ProjectHistory({
             )}
 
             <Section title="Branches and derived datasets" subtitle="A branch is a new dataset in your workspace; the original is unchanged.">
-              <LineageSummary lineage={historyState.lineage} selectedObjectId={selectedObjectId} />
+              <LineageSummary lineage={historyState.lineage} selectedObjectId={selectedObjectId} onOpenProjects={setActiveTab ? () => setActiveTab('workspace') : undefined} />
             </Section>
 
             <details className="space-y-2">

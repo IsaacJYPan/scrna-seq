@@ -313,11 +313,12 @@ export function ProvenanceList({ provenance }) {
   );
 }
 
-export function LineageSummary({ lineage, selectedObjectId }) {
+export function LineageSummary({ lineage, selectedObjectId, onOpenProjects }) {
   if (!selectedObjectId) {
     return (
       <EmptyState title="No dataset selected">
-        Select one on the Projects page to see its lineage.
+        Choose a dataset to see where it came from.
+        {onOpenProjects && <> <button type="button" onClick={onOpenProjects} className="font-semibold text-primary hover:underline">Open Projects</button></>}
       </EmptyState>
     );
   }

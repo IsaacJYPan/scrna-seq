@@ -10,10 +10,10 @@ const { chromium } = require('playwright');
 
 const ROOT = path.resolve(__dirname, '..');
 const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jf1sAAAAASUVORK5CYII=', 'base64');
-// Artifact versions sit inside a collapsed "Inspect or import artifact files"
+// Artifact versions sit inside a collapsed "Inspect or import saved files"
 // panel on Runs & Results; open it after each navigation.
 async function openArtifactInspector(page) {
-  const summary = page.locator('summary', { hasText: 'Inspect or import artifact files' });
+  const summary = page.locator('summary', { hasText: 'Inspect or import saved files' });
   await summary.waitFor();
   if (!(await summary.evaluate(node => node.parentElement.open))) await summary.click();
 }

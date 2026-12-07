@@ -130,7 +130,7 @@ async function main({ artifactDirectory, configureServerData, verifyServerImport
     await nav(target, /^Projects,/);
     await target.getByRole('button', { name: new RegExp('^' + escaped(service.project.name) + '(?:$|\\s)') }).click();
     await nav(target, 'Runs & Results');
-    const summary = target.locator('summary').filter({ hasText: /^Inspect or import artifact files$/ });
+    const summary = target.locator('summary').filter({ hasText: /^Inspect or import saved files$/ });
     await summary.waitFor();
     if (!(await summary.locator('..').evaluate(node => node.open))) await summary.click();
     await region(target).waitFor();

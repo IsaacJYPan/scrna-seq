@@ -42,7 +42,7 @@ async function main() {
     await toggle.click(); await waitFor(async () => await page.evaluate(() => document.documentElement.dataset.theme === 'dark' ? 'dark' : 'light') === theme, 'The actual theme did not change.');
     if (opened) await page.getByRole('button', { name: 'Collapse sidebar', exact: true }).click();
   }
-  async function openInspector() { await nav('Runs & Results'); await page.getByText('Inspect or import artifact files', { exact: true }).click(); await inspector().getByRole('heading', { name: 'Artifact versions', exact: true }).waitFor(); }
+  async function openInspector() { await nav('Runs & Results'); await page.getByText('Inspect or import saved files', { exact: true }).click(); await inspector().getByRole('heading', { name: 'Artifact versions', exact: true }).waitFor(); }
   async function select(output) { await inspector().getByRole('button').filter({ hasText: output.id }).click(); await viewer().getByText('Saved checksum verified · preview from this exact version', { exact: true }).waitFor(); }
   const graph = scope => scope.locator('.js-plotly-plot');
   async function chartReady(scope) {

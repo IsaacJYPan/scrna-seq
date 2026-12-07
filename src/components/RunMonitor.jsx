@@ -250,7 +250,7 @@ export default function RunMonitor({ projectId, userId }) {
         </button></li>)}
         </ul>
         {loading && <p role="status" className="text-sm">Loading run observations…</p>}
-        {!loading && !visibleItems.length && <p className="text-sm text-textMuted">{hiddenVersionCount ? 'No analysis runs in this project yet.' : 'You have no server jobs or R commands in this project.'}</p>}
+        {!loading && !visibleItems.length && <p className="text-sm text-textMuted">{hiddenVersionCount ? 'No analysis runs in this project yet.' : 'No runs or R commands in this project yet.'}</p>}
         {hiddenVersionCount > 0 && <button type="button" className="text-xs text-textMuted underline" onClick={() => setShowVersionItems(value => !value)}>{showVersionItems ? 'Hide saves and restores' : `Show saves and restores (${hiddenVersionCount})`}</button>}
         {scopeMatches && cursor && <button type="button" className="btn btn-secondary text-xs" disabled={connection.blocked || loading} onClick={() => readList(cursor)}>More monitored runs</button>}
       </div>

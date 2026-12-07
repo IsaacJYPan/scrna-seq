@@ -155,7 +155,7 @@ describe('ProjectHistory', () => {
     expect(screen.getByText('Runs & results')).toBeInTheDocument();
     expect(screen.getAllByText(/analysis history/i).length).toBeGreaterThan(0);
     expect(await screen.findByText('PBMC preprocessing')).toBeInTheDocument();
-    expect(screen.getByText(/Inspect or import artifact files/i)).toBeInTheDocument();
+    expect(screen.getByText(/Inspect or import saved files/i)).toBeInTheDocument();
 
     const selectedRuns = screen.getByText('Runs for this dataset').closest('section');
     const selectedResults = screen.getByText('Saved results for this dataset').closest('section');

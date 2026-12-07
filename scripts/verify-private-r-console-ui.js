@@ -658,7 +658,7 @@ cat("Restored original cells:", ncol(restored_obj)); display_table(restored_tabl
     const expandSidebar = page.getByRole('button', { name: 'Expand sidebar', exact: true });
     if (await expandSidebar.isVisible()) await expandSidebar.click();
     await page.getByRole('button', { name: /^Runs & Results(?:,|$)/ }).click();
-    await page.getByText('Inspect or import artifact files', { exact: true }).click();
+    await page.getByText('Inspect or import saved files', { exact: true }).click();
     const inspector = page.getByRole('region', { name: 'Artifact versions', exact: true });
     await inspector.getByRole('button', { name: /^Condition plot · v1/ }).click();
     await inspector.getByText('Saved checksum verified · preview from this exact version', { exact: true }).waitFor();
