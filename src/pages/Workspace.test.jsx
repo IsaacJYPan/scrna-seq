@@ -180,7 +180,7 @@ describe('Workspace backend-backed project/object UI', () => {
     renderWorkspace({ onCreateProject: vi.fn(async () => { throw new Error('boom'); }) });
     fireEvent.click(screen.getByRole('button', { name: 'Create project' }));
     fireEvent.change(screen.getByLabelText('Project name'), { target: { value: 'Walkthrough' } });
-    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Create' }));
     expect(await screen.findByRole('alert')).toHaveTextContent('The project could not be created. Please try again.');
     expect(alertSpy).not.toHaveBeenCalled();
     alertSpy.mockRestore();

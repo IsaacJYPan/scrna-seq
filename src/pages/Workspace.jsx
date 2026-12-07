@@ -442,11 +442,11 @@ export default function Workspace({
                     className="bg-surface border border-border text-sm text-text px-3 py-1.5 rounded focus:outline-none focus:border-primary w-56"
                     autoFocus
                   />
-                  <button onClick={handleCreateProject} disabled={!newProjectName.trim() || newNameTaken || isSubmittingProject} className="btn btn-primary text-xs px-3 py-1.5">{isSubmittingProject ? 'Saving…' : 'Save'}</button>
+                  <button onClick={handleCreateProject} disabled={!newProjectName.trim() || newNameTaken || isSubmittingProject} className="btn btn-primary text-xs px-3 py-1.5">{isSubmittingProject ? 'Creating…' : 'Create'}</button>
                   <button onClick={closeCreateProject} disabled={isSubmittingProject} aria-label="Cancel project creation" title="Cancel" className="text-textMuted hover:text-text px-2"><X size={14} /></button>
                   {createProjectError
                     ? <p role="alert" className="absolute right-0 top-full mt-1 text-right text-xs text-danger">{createProjectError}</p>
-                    : <p className={`absolute right-0 top-full mt-1 whitespace-nowrap text-right text-xs ${newNameTaken || (newProjectName && !newProjectName.trim()) ? 'text-danger' : 'text-textMuted'}`}>{newNameTaken ? 'Another project already has this name.' : newProjectName && !newProjectName.trim() ? 'A name cannot be only spaces.' : newProjectName.length >= 80 ? `${newProjectName.length} of 100 characters` : ''}</p>}
+                    : <p className={`absolute right-0 top-full mt-1 whitespace-nowrap text-right text-xs ${newNameTaken || (newProjectName && !newProjectName.trim()) ? 'text-danger' : 'text-textMuted'}`}>{newNameTaken ? 'Another project already has this name.' : newProjectName && !newProjectName.trim() ? 'A name cannot be only spaces.' : newProjectName.length >= 80 ? `${newProjectName.length} of 100 characters` : !newProjectName ? 'Type a name, then press Create.' : ''}</p>}
                 </div>
               ) : renameDraft !== null ? (
                 <div className="relative flex flex-wrap items-center justify-end gap-2">

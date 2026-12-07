@@ -172,7 +172,7 @@ export default function AnalysisBranches({ currentWs, datasetInfo, userId, setAc
   return (
     <div className="page-scroll custom-scrollbar">
       <div className="page-column space-y-5">
-        <PageHeader title="Analysis Branches" icon={GitBranch} description="Try alternative analyses from a saved version without changing the original." titleAction={<RefreshButton onClick={refresh} disabled={loading || !!busy} loading={loading} />} />
+        <PageHeader title="Analysis Branches" icon={GitBranch} description="Try alternative analyses from a saved dataset version without changing the original." titleAction={<RefreshButton onClick={refresh} disabled={loading || !!busy} loading={loading} />} />
 
         {error && <div className="rounded-lg border border-danger/30 bg-danger/10 p-3 text-sm text-danger">{error}</div>}
 
@@ -193,7 +193,7 @@ export default function AnalysisBranches({ currentWs, datasetInfo, userId, setAc
             {loading ? (
               <div className="rounded-xl border border-border bg-surface p-10 grid place-items-center"><Loader2 className="animate-spin text-primary" /></div>
             ) : branches.length === 0 ? (
-              <div className="rounded-xl border border-dashed border-border bg-surface p-6 text-sm text-textMuted"><p className="font-medium text-text">No branches yet</p><p className="mt-1">A branch is your own copy of a saved version where you can try something different, such as another QC cutoff or clustering resolution. The original version is not changed, and only you see the branch until you choose Share for review.</p></div>
+              <div className="rounded-xl border border-dashed border-border bg-surface p-6 text-sm text-textMuted"><p className="font-medium text-text">No branches yet</p><p className="mt-1">A branch is your own copy of a saved dataset version where you can try something different, such as another QC cutoff or clustering resolution. The original version is not changed, and only you see the branch until you choose Share for review.</p></div>
             ) : branches.map((branch) => {
               const owned = branch.ownerUserId === Number(userId);
               const branchReviews = reviews.filter((review) => review.branchId === branch.id);
@@ -306,10 +306,10 @@ export default function AnalysisBranches({ currentWs, datasetInfo, userId, setAc
               <label className="block space-y-1 text-sm"><span>Branch name</span><input className="input w-full" value={name} onChange={(event) => setName(event.target.value)} placeholder="e.g. alternate QC strategy" maxLength={80} /></label>
               <label className="block space-y-1 text-sm"><span>Description</span><textarea className="input w-full min-h-20" value={description} onChange={(event) => setDescription(event.target.value)} placeholder="What are you testing?" maxLength={1000} /></label>
               <label className="block space-y-1 text-sm"><span>Start from</span><select aria-label="Branch source dataset" className="input w-full" value={baseObjectId} onChange={(event) => setBaseObjectId(event.target.value)}>
-                <option value="">Choose one of your saved versions</option>
+                <option value="">Choose a saved dataset version</option>
                 {latestVersions(ownedObjects, [baseObjectId, datasetInfo?.id]).map((object) => <option key={object.id} value={object.id} title={savedAnalysisLabel(object)}>{savedAnalysisLabel(object)}</option>)}
               </select></label>
-              {ownedObjects.length === 0 && <p className="text-xs text-textMuted">Branches start from a saved dataset version, and you have none yet. Add one under Projects or run a pipeline first.</p>}
+              {ownedObjects.length === 0 && <p className="text-xs text-textMuted">Branches start from a saved dataset version, and you have none yet. Run a pipeline under Pipelines, or load a dataset under Projects, first.</p>}
               <button className="btn btn-primary w-full" disabled={!name.trim() || !baseObjectId || !!busy}>{busy === 'create' ? 'Creating…' : 'Create private branch'}</button>
               {objects.some((object) => Number(object.ownerUserId) !== Number(userId)) && (
                 <div className="rounded-lg border border-primary/25 bg-primary/5 p-3 text-xs text-textMuted">

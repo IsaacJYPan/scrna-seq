@@ -309,7 +309,7 @@ async function main() {
     await page.getByText('No projects yet').waitFor({ timeout: 15_000 });
     await page.getByRole('button', { name: /Create project/i }).click();
     await page.getByPlaceholder('Project Name').fill('DB Flow Project');
-    await page.getByRole('button', { name: /^Save$/ }).click();
+    await page.getByRole('button', { name: /^Create$/ }).click();
     await page.getByText('DB Flow Project').first().waitFor({ timeout: 10_000 });
 
     await page.getByRole('button', { name: /Add dataset/i }).first().click();
