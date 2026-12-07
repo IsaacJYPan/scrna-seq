@@ -108,6 +108,22 @@ describe('StudyDesign', () => {
     expect(container.textContent).not.toMatch(/job_new|job_old/);
   });
 
+  it('shows a failed condition save beside the condition form, not at the top', async () => {
+    Object.assign(window.electronAPI, {
+      listStudyConditions: vi.fn(async () => []),
+      listBiologicalSamples: vi.fn(async () => []),
+      listAnalysisObjectSampleBindings: vi.fn(async () => []),
+      listConditionContrasts: vi.fn(async () => []),
+      createStudyCondition: vi.fn(async () => { throw new Error('A condition with this name already exists.'); }),
+    });
+    render(<StudyDesign currentWs={workspace} datasetInfo={{ id: 'ao_private_1', projectId: 'proj_private_1' }} />);
+    fireEvent.change(await screen.findByLabelText('Condition name'), { target: { value: 'control' } });
+    fireEvent.click(screen.getByRole('button', { name: /Add condition/ }));
+    const alert = await screen.findByRole('alert');
+    expect(alert).toHaveTextContent('A condition with this name already exists.');
+    expect(alert.tagName).toBe('P');
+  });
+
   it('registers and maps the samples recorded when a multi-condition analysis was prepared', async () => {
     const conditions = [];
     const samples = [];

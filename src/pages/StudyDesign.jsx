@@ -52,6 +52,9 @@ function errorMessage(error, fallback = 'This change was not saved. Check the na
 
 const CONTROL_NAME = /^(control|ctrl|ctl|untreated|healthy|normal|wt|wild[ _-]?type|vehicle|baseline|mock|naive|unstim(ulated)?)$/i;
 
+// Saves from these forms report their errors beside the form instead of at the top.
+const INLINE_ERROR_SOURCES = new Set(['condition', 'sample', 'binding']);
+
 export default function StudyDesign({ currentWs, datasetInfo, userId, callApi, uploadedOnly = false, onOpenProjects }) {
   const formId = useId();
   const selectIds = {
@@ -115,6 +118,8 @@ export default function StudyDesign({ currentWs, datasetInfo, userId, callApi, u
   const [busy, setBusy] = useState('');
   const [savedContrastName, setSavedContrastName] = useState('');
   const [error, setError] = useState('');
+  // Which form a failed save came from, so its message shows beside that form.
+  const [errorSource, setErrorSource] = useState('');
   const [conditionComparisonStarted, setConditionComparisonStarted] = useState(false);
   const [singleSampleWarning, setSingleSampleWarning] = useState(null);
   const [contrastResults, setContrastResults] = useState({});
@@ -179,6 +184,7 @@ export default function StudyDesign({ currentWs, datasetInfo, userId, callApi, u
     setSingleSampleWarning(null);
     setBusy('refresh');
     setError('');
+    setErrorSource('');
     try {
       const [nextConditions, nextSamples, nextContrasts, nextBindings] = await Promise.all([
         window.electronAPI.listStudyConditions(projectId),
@@ -273,11 +279,13 @@ export default function StudyDesign({ currentWs, datasetInfo, userId, callApi, u
     if (!canWriteStudyDesign || busy) return;
     setBusy(key);
     setError('');
+    setErrorSource('');
     try {
       await action();
       await refresh();
     } catch (mutationError) {
       setError(errorMessage(mutationError));
+      setErrorSource(key);
     } finally {
       setBusy('');
     }
@@ -295,6 +303,7 @@ export default function StudyDesign({ currentWs, datasetInfo, userId, callApi, u
     const plan = planRecordedSampleImport({ recorded: design, conditions, samples, bindings });
     if (plan.conflicts.length) {
       setError(plan.conflicts.join(' '));
+      setErrorSource('');
       return;
     }
     if (planIsEmpty(plan)) return;
@@ -474,7 +483,7 @@ export default function StudyDesign({ currentWs, datasetInfo, userId, callApi, u
           icon={FlaskConical}
           titleAction={<RefreshButton onClick={() => void refresh()} disabled={!!busy} />}
         />
-        {error && (
+        {error && !INLINE_ERROR_SOURCES.has(errorSource) && (
           <div
             role="alert"
             className="rounded-lg border border-red-500/30 bg-red-500/10 p-3 text-sm text-red-700 dark:text-red-300"
@@ -606,6 +615,7 @@ export default function StudyDesign({ currentWs, datasetInfo, userId, callApi, u
                 busy={busy}
                 onSubmit={createCondition}
               />
+              {error && errorSource === 'condition' && <p role="alert" className="text-sm text-danger">{error}</p>}
               {conditions.length > 0 && <BiologicalSamples
                 formId={formId}
                 samples={samples}
@@ -616,6 +626,7 @@ export default function StudyDesign({ currentWs, datasetInfo, userId, callApi, u
                 busy={busy}
                 onSubmit={createSample}
               />}
+              {error && errorSource === 'sample' && <p role="alert" className="text-sm text-danger">{error}</p>}
               {samples.length > 0 && objectId && <SampleMappings
                 binding={binding}
                 setBinding={setBinding}
@@ -627,6 +638,7 @@ export default function StudyDesign({ currentWs, datasetInfo, userId, callApi, u
                 bindings={bindings}
                 onSubmit={createBinding}
               />}
+              {error && errorSource === 'binding' && <p role="alert" className="text-sm text-danger">{error}</p>}
             </div>
           </details>
           {!compareFirst.value && comparisonForm}
