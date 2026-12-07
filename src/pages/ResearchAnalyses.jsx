@@ -284,14 +284,13 @@ function ProjectAnalyses({ projectId, projectName, role, userId, theme, isActive
     <div className="page-column lg:flex lg:h-full lg:min-h-0 lg:flex-col">
       <header className="mb-7 flex shrink-0 flex-wrap items-start justify-between gap-4">
         <div><h2 className="page-title">Analyses</h2></div>
-        <div className="flex flex-wrap gap-3"><button ref={adoptionButton} type="button" className="btn btn-secondary inline-flex items-center gap-2 text-sm" disabled={!!mutation || connection.blocked || !!pendingCreate.current}
+        <div className="flex flex-wrap items-center gap-3">{notice && <p role="status" className="text-sm text-success">{notice}</p>}<button ref={adoptionButton} type="button" className="btn btn-secondary inline-flex items-center gap-2 text-sm" disabled={!!mutation || connection.blocked || !!pendingCreate.current}
           onClick={() => { setAdoptionVisited(true); setAdoptionOpen(true); }}><FileText size={16} />Link saved work</button>
           {canWrite && <button type="button" className="btn btn-primary inline-flex items-center gap-2" disabled={!!mutation || connection.blocked}
           onClick={() => { setCreating(true); setError(''); setNotice(''); }}><Plus size={16} />New analysis</button>}</div>
       </header>
       {connection.blocked && <p role="status" className="mb-4 text-sm text-textMuted">Reconnect to this workspace to save changes. Your current draft is kept here.</p>}
       {error && <p role="alert" className="mb-4 rounded border border-danger/30 bg-danger/5 p-3 text-sm text-danger">{error}</p>}
-      {notice && <p role="status" className="mb-4 text-sm text-success">{notice}</p>}
       {creating && <form onSubmit={create} aria-label="New analysis" className="mb-7 max-w-2xl space-y-4 rounded-lg border border-border bg-surface p-5 lg:max-h-[55%] lg:shrink-0 lg:overflow-auto">
         <h3 className="font-semibold">Start an analysis</h3>
         <label className="block text-sm">Analysis name<input aria-label="Analysis name" autoFocus required maxLength={160} value={newName} disabled={!!mutation || !!pendingCreate.current}
