@@ -257,7 +257,15 @@ export default function App() {
   // Choosing the page you are already on returns it to its main view.
   const [sidebarReselect, setSidebarReselect] = useState({});
   const selectFromSidebar = useCallback(id => {
-    if (id === activeTab) setSidebarReselect(previous => ({ ...previous, [id]: (previous[id] || 0) + 1 }));
+    if (id === activeTab) {
+      setSidebarReselect(previous => ({ ...previous, [id]: (previous[id] || 0) + 1 }));
+      // ...and back to its top, wherever the page scrolls.
+      requestAnimationFrame(() => {
+        const root = document.querySelector(`[data-tab-content="${id}"]`);
+        if (!root) return;
+        [root, ...root.querySelectorAll('*')].forEach(element => { if (element.scrollTop > 0) element.scrollTop = 0; });
+      });
+    }
     setActiveTab(id);
   }, [activeTab]);
   const returnToWorkspace = useCallback(() => setActiveTab('workspace'), []);

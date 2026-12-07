@@ -230,7 +230,7 @@
     border-radius: 3px;
     font: inherit;
   }
-  .input::placeholder, input::placeholder, textarea::placeholder { color: var(--color-textMuted); opacity: 1; }
+  .input::placeholder, input::placeholder, textarea::placeholder { color: var(--color-textMuted); opacity: 0.7; }
   textarea.input { min-height: 5rem; padding-block: 0.625rem; }
   .badge {
     display: inline-flex;

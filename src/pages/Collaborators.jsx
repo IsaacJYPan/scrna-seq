@@ -288,7 +288,7 @@ function CollaboratorsProject({ currentWs, userId, refreshProjects, activeProjec
               <h3 className="flex items-center gap-2 text-lg font-bold text-text">Add existing user</h3>
               <p className="mt-1 text-sm text-textMuted">The user must already have an account. This is immediate membership, not an emailed invitation.</p>
             </div>
-            <div className="grid grid-cols-1 items-start gap-3 md:grid-cols-[minmax(0,1fr)_180px_auto]">
+            <div className="grid grid-cols-1 items-start gap-3 md:grid-cols-[minmax(0,1fr)_240px_auto]">
               <label className="space-y-1 text-xs font-bold text-textMuted">
                 Account email
                 <input
@@ -303,18 +303,17 @@ function CollaboratorsProject({ currentWs, userId, refreshProjects, activeProjec
                 />
                 {emailProblem && <span id="collaborator-email-problem" className="block text-xs font-normal text-danger">{emailProblem}</span>}
               </label>
-              <label className="space-y-1 text-xs font-bold text-textMuted">
+              <div><label className="space-y-1 text-xs font-bold text-textMuted">
                 Role
                 <select value={newRole} onChange={event => setNewRole(event.target.value)} className="mt-1 block w-full rounded border border-border bg-background px-3 py-2 text-sm font-normal text-text">
                   {availableAddRoles.map(role => <option key={role} value={role}>{role.charAt(0).toUpperCase() + role.slice(1)}</option>)}
                 </select>
-              </label>
+              </label><p className="mt-1.5 text-xs text-textMuted">{ROLE_HELP[newRole]}</p></div>
               <button type="submit" disabled={interactionBlocked || !email.trim()} className="btn btn-primary inline-flex items-center justify-center gap-2 text-sm md:mt-[1.375rem]">
                 {mutation === 'add' ? <Loader2 size={16} className="animate-spin" /> : <UserPlus size={16} />}
                 Add member
               </button>
             </div>
-            <p className="mt-3 text-xs text-textMuted">{ROLE_HELP[newRole]}</p>
             {error && errorTarget === 'add' && <ErrorNotice message={error} className="mt-4" />}
           </form>
         )}
