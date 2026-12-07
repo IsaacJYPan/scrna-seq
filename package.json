@@ -124,7 +124,7 @@
     "test:retained-results-browser": "npm run build && node scripts/verify-retained-results-ui.js",
     "test:execution-history-browser": "node scripts/verify-execution-history-ui.js",
     "test:backend": "npm run test:backend:postgres",
-    "test:backend:postgres": "vitest run backend/ --environment node --fileParallelism=false",
+    "test:backend:postgres": "vitest run backend/ --environment node --fileParallelism=false --hookTimeout=30000",
     "init:postgres": "node scripts/init-postgres.js",
     "test:visual": "node scripts/test_visual_ux.js",
     "test:visual:smoke": "node scripts/test_visual_ux.js --no-snapshots",
