@@ -3,6 +3,7 @@ import { CheckCircle2, Download, Layers, Loader2, Search } from 'lucide-react';
 import PipelineTemplatePreview from './PipelineTemplatePreview';
 import { DEFAULT_PIPELINE_ID, resolvePipelineManifest } from '../pipelines/pipelineRegistry';
 import { downloadPipeline } from '../pipelines/pipelineFiles';
+import { sentenceCase } from '../sentenceCase';
 
 function workflowName(definition) {
   return definition.id === DEFAULT_PIPELINE_ID ? 'Standard scRNA-seq workflow' : definition.name;
@@ -139,7 +140,7 @@ export default function PipelineCatalog({
                   ) : isActive ? (
                     <CheckCircle2 size={15} />
                   ) : null}
-                  {isActive ? 'Open pipeline' : 'Use pipeline'}
+                  {isActive ? 'Go to Run analysis' : 'Use pipeline'}
                 </button>
                 <button
                   type="button"
@@ -152,7 +153,7 @@ export default function PipelineCatalog({
                 </button>
               </div>
               <p className="mt-3 text-xs text-textMuted">
-                Switching pipelines changes the steps in the sidebar. Your data is not changed.
+                Switching pipelines changes which analysis steps are offered once a dataset is open. Your data is not changed.
               </p>
             </div>
             <div>
@@ -166,7 +167,7 @@ export default function PipelineCatalog({
                       <span className="w-5 shrink-0 text-right text-xs text-textMuted">
                         {index + 1}
                       </span>
-                      <span className="text-text">{step.label}</span>
+                      <span className="text-text">{sentenceCase(step.label)}</span>
                       {step.optional && (
                         <span className="ml-auto text-xs text-textMuted">Optional</span>
                       )}

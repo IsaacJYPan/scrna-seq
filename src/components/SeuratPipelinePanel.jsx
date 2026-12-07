@@ -193,7 +193,12 @@ export function SeuratPipelinePanel({
   const spatialMode = workflowMode === 'spatial';
   const modeDefaults = pipelineDefaults(spatialMode);
   const changedSettingCount = Object.entries(modeDefaults)
-    .filter(([key, value]) => String(params[key] ?? '') !== String(value ?? '')).length;
+    .filter(([key, value]) => {
+      const current = params[key];
+      // 0.80 and 0.8 are the same setting; only count real differences.
+      if (typeof value === 'number' && current !== '' && current !== null && Number.isFinite(Number(current))) return Number(current) !== value;
+      return String(current ?? '') !== String(value ?? '');
+    }).length;
   // Switching between cells and tissue spots swaps the defaults, unless the
   // person already changed a setting.
   React.useEffect(() => {
