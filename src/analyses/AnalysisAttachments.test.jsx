@@ -75,7 +75,7 @@ async function fillForm(caption = '  Imported score comparison  ') {
   fireEvent.click(inside().getByRole('button', { name: 'Choose saved file' }));
   fireEvent.click(await inside().findByRole('radio', { name: /scores.csv/ }));
   fireEvent.change(inside().getByLabelText('Result caption'), { target: { value: caption } });
-  fireEvent.click(inside().getByText('Add where it came from (optional)'));
+  fireEvent.click(inside().getByText('Where it came from (optional)'));
   fireEvent.change(inside().getByLabelText('Where this result came from'), { target: { value: '  External lab  ' } });
   return inside().getByRole('form', { name: 'Attach a table or figure' });
 }
@@ -335,7 +335,7 @@ it('saves normalized caption and context against the exact frozen head while pre
   render(<AnalysisAttachments {...props} />); const form = await beginCorrection(privateItem);
   expect(within(form).getByText(/Current attached source/)).toBeVisible();
   fireEvent.change(within(form).getByLabelText('Result caption'), { target: { value: '  Corrected private caption  ' } });
-  fireEvent.click(within(form).getByText('Add where it came from (optional)'));
+  fireEvent.click(within(form).getByText('Where it came from (optional)'));
   fireEvent.change(within(form).getByLabelText('Where this result came from'), { target: { value: '  Supplied by colleague  ' } });
   const body = await saveCorrection();
   expect(correctAnalysisAttachment).toHaveBeenCalledWith(projectId, analysis.id, privateItem.id, expect.objectContaining({

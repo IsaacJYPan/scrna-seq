@@ -14,7 +14,7 @@ async function verifyCorrections(env) {
   const record = value => { acceptedIds.add(value.acceptedRevision.id); return value; };
   async function start(target, caption) { await closeDetails(target); await card(target, caption).getByRole('button', { name: 'Edit caption or source', exact: true }).click(); await correctionForm(target).waitFor(); }
   async function note(target, label, text) {
-    const summary = correctionForm(target).locator('summary').filter({ hasText: 'Add where it came from (optional)' });
+    const summary = correctionForm(target).locator('summary').filter({ hasText: 'Where it came from (optional)' });
     if (!(await summary.locator('..').evaluate(node => node.open))) await summary.click();
     await correctionForm(target).getByLabel(label, { exact: true }).fill(text);
   }

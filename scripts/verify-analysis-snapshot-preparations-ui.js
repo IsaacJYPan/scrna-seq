@@ -74,7 +74,7 @@ async function verifyPreparations(env) {
   await form(page).getByRole('spinbutton', { name: 'Rows to include for finding 1', exact: true }).fill('2');
   await form(page).getByRole('checkbox', { name: /Supplied R method/ }).check();
   await form(page).locator('summary').filter({ hasText: /^Notes and reproduction prerequisites/ }).click();
-  await form(page).getByRole('textbox', { name: 'Summary (optional)', exact: true }).fill('Private exact preview with four supplied result formats.');
+  await form(page).getByRole('textbox', { name: 'Summary', exact: true }).fill('Private exact preview with four supplied result formats.');
   await form(page).getByRole('button', { name: 'Return to save changes', exact: true }).click();
   await until(() => page.getByRole('button', { name: 'Save now', exact: true }).evaluate(node => node === document.activeElement), 'Returning to save did not restore the overview save focus.');
   assert(await page.getByRole('textbox', { name: 'Research question or notes', exact: true }).inputValue() === dirty, 'Preparing discarded the unsaved overview.');
@@ -85,7 +85,7 @@ async function verifyPreparations(env) {
   await openAnalysis(page, study); await page.getByRole('button', { name: 'Prepare sharing', exact: true }).click();
   await until(() => form(page).getByRole('button', { name: 'Prepare private preview', exact: true }).isEnabled(), 'The preserved preparation draft did not recover current access.');
   assert(await form(page).getByRole('spinbutton', { name: 'First data row for finding 1', exact: true }).inputValue() === '3'
-    && await form(page).getByRole('textbox', { name: 'Summary (optional)', exact: true }).inputValue() === 'Private exact preview with four supplied result formats.'
+    && await form(page).getByRole('textbox', { name: 'Summary', exact: true }).inputValue() === 'Private exact preview with four supplied result formats.'
     && await form(page).getByRole('checkbox', { name: /Supplied R method/ }).isChecked(), 'Ordinary analysis navigation discarded or changed the private preparation draft.');
   check('Ordinary back/save focus and navigation to another analysis preserve the unsent exact selection and overview draft without saving or leaking the selection to another analysis.');
   await matrix(page, 'snapshot-choose-saved-material', () => form(page).getByRole('heading', { name: '1. Choose an analysis version', exact: true }).scrollIntoViewIfNeeded());

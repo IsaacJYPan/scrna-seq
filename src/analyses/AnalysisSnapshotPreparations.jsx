@@ -6,7 +6,7 @@ import LinkedSnapshotChoices from './LinkedSnapshotChoices';
 import { formatDateTime } from '../dates';
 
 const RetainedSnapshotFindings = React.lazy(() => import('./RetainedSnapshotFindings'));
-const labels = { summary: 'Summary (optional)', decisions: 'Decisions to retain (optional)', limitations: 'Limitations (optional)' };
+const labels = { summary: 'Summary', decisions: 'Decisions to retain', limitations: 'Limitations' };
 const status = value => ({ preparing: 'Preview unfinished', failed: 'Preview could not be completed', ready: 'Ready for private review', deleted: 'Private preparation removed' }[value] || 'Completion unconfirmed');
 const time = value => formatDateTime(value);
 const key = value => JSON.stringify(value);

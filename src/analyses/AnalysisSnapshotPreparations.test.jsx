@@ -660,7 +660,7 @@ it('retries only the original normalized v2 selection after a genuine missing ch
 it('creates only an exact owner/service-bound private recipe and keeps selected source and supplied notes distinct', async () => {
   const storage = vi.spyOn(Storage.prototype, 'setItem'); await frame(); await choose();
   fireEvent.click(screen.getByText('Notes and reproduction prerequisites (optional)'));
-  fireEvent.change(screen.getByRole('textbox', { name: 'Summary (optional)' }), { target: { value: '  Measured observations\r\nfor review  ' } });
+  fireEvent.change(screen.getByRole('textbox', { name: 'Summary' }), { target: { value: '  Measured observations\r\nfor review  ' } });
   fireEvent.click(screen.getByRole('checkbox', { name: /Supporting saved notebook/ }));
   const recipe = await submit(); await screen.findByTestId('prepared-result');
   expect(recipe).toMatchObject({ serviceId: scope.serviceId, projectId: scope.projectId, analysisId: scope.analysisId, ownerUserId: scope.userId, analysisVersion: 2,
@@ -849,9 +849,9 @@ it('does not let an older held read steal later navigation or mutate unsent note
   fireEvent.click(screen.getByRole('button', { name: 'Check original preparation' })); await screen.findByText('Checking the original preparation…');
   fireEvent.click(screen.getByRole('button', { name: 'Saved preparations' })); fireEvent.click(screen.getByRole('button', { name: 'New preparation' }));
   fireEvent.click(screen.getByText('Notes and reproduction prerequisites (optional)'));
-  fireEvent.change(screen.getByRole('textbox', { name: 'Summary (optional)' }), { target: { value: 'Later unsent notes' } });
+  fireEvent.change(screen.getByRole('textbox', { name: 'Summary' }), { target: { value: 'Later unsent notes' } });
   await act(async () => held.resolve(value)); expect(screen.getByRole('form', { name: 'Prepare private snapshot' })).toBeVisible();
-  expect(screen.getByRole('textbox', { name: 'Summary (optional)' })).toHaveValue('Later unsent notes'); expect(screen.queryByTestId('prepared-result')).not.toBeInTheDocument();
+  expect(screen.getByRole('textbox', { name: 'Summary' })).toHaveValue('Later unsent notes'); expect(screen.queryByTestId('prepared-result')).not.toBeInTheDocument();
   expect(value.recipe.notes.summary).toBeNull(); expect(writes()).toHaveLength(0);
 });
 
