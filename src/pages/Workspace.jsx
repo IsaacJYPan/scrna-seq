@@ -44,6 +44,7 @@ export default function Workspace({
   setActiveWsIndex: _setActiveWsIndex,
   resetPipelineAfterSubset: _resetPipelineAfterSubset,
   setActiveTab,
+  addDatasetRequest = 0,
   userEmail: _userEmail,
   userId,
   backendModelStatus,
@@ -59,6 +60,12 @@ export default function Workspace({
 }) {
   const selectedObjects = currentWs.objects.filter(obj => currentWs.selectedObjectIds?.includes(obj.id));
   const [showLoadModal, setShowLoadModal] = useState(false);
+  const handledAddRequest = useRef(addDatasetRequest);
+  useEffect(() => {
+    if (addDatasetRequest === handledAddRequest.current) return;
+    handledAddRequest.current = addDatasetRequest;
+    setShowLoadModal(true);
+  }, [addDatasetRequest]);
   const [loadingId, setLoadingId] = useState(null);
   const [editingId, setEditingId] = useState(null);
   const [objectActionError, setObjectActionError] = useState('');

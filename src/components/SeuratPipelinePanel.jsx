@@ -115,6 +115,7 @@ export function SeuratPipelinePanel({
   updateActiveWorkspace,
   onSelectAnalysisObject,
   setActiveTab,
+  onAddDataset,
   datasetUploadsEnabled = true,
   canWriteProject = false,
   userId,
@@ -267,6 +268,7 @@ export function SeuratPipelinePanel({
     ))
     && new Set(multiSampleRows.map(row => String(row.sampleName || '').trim().toLocaleLowerCase('en-US'))).size === multiSampleRows.length
     && multiSampleConditionCounts.size >= 2;
+  const projectHasDatasets = (currentWs.objects || []).some(object => object.projectId === activeProjectId);
   const inputObjects = (currentWs.objects || [])
     .filter(object => object.projectId === activeProjectId && object.datasetId === selectedDatasetId);
   const selectedInputObject = selectedObject?.projectId === activeProjectId && selectedObject?.datasetId === selectedDatasetId
@@ -1235,13 +1237,17 @@ export function SeuratPipelinePanel({
                 <p className="mt-1 break-words font-semibold text-text">{selectedObject?.displayName || selectedObject?.name || 'No dataset selected'}</p>
                 {!guidedReady && <p className="mt-1 text-sm text-textMuted">{selectedObject?.objectType === 'matrix'
                   ? 'These files have not been analyzed yet. Run the whole pipeline on them first, then inspect the result here one step at a time.'
-                  : 'Choose a dataset on the Projects page to inspect it one step at a time.'}</p>}
+                  : projectHasDatasets
+                    ? 'Choose a dataset on the Projects page to inspect it one step at a time.'
+                    : 'This project has no datasets yet. Add one, then inspect it here one step at a time. To start from .h5 files instead, use Run whole pipeline.'}</p>}
               </div>
               <div className="flex flex-wrap gap-2">
                 {!guidedReady && selectedObject?.objectType === 'matrix' && <button type="button" onClick={() => setAnalysisApproach('automatic')} className="btn btn-primary text-sm">Run whole pipeline</button>}
-                <button type="button" onClick={() => setActiveTab?.('workspace')} className="btn btn-secondary text-sm">
-                  {guidedReady ? 'Change dataset' : 'Choose a dataset'}
-                </button>
+                {!guidedReady && !projectHasDatasets && canWriteProject && onAddDataset
+                  ? <button type="button" onClick={onAddDataset} className="btn btn-primary text-sm">Add dataset</button>
+                  : <button type="button" onClick={() => setActiveTab?.('workspace')} className="btn btn-secondary text-sm">
+                    {guidedReady ? 'Change dataset' : 'Choose a dataset'}
+                  </button>}
               </div>
             </div>
             {!guidedReady && <p className="text-xs text-textMuted">Each step opens once a dataset is ready.</p>}

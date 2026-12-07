@@ -177,6 +177,16 @@ describe('PipelineManager', () => {
     expect(window.electronAPI.createProjectJob).not.toHaveBeenCalled();
   });
 
+  it('offers Add dataset on the step-by-step path when the project has no datasets', async () => {
+    const onAddDataset = vi.fn();
+    renderPipelineManager({ currentWs: { ...currentWs, objects: [] }, datasetInfo: null, onAddDataset });
+    const ui = within(await screen.findByTestId('seurat-pipeline-panel'));
+    fireEvent.click(ui.getByRole('tab', { name: 'Inspect step by step' }));
+    expect(ui.getByText(/This project has no datasets yet/)).toBeInTheDocument();
+    fireEvent.click(ui.getByRole('button', { name: 'Add dataset' }));
+    expect(onAddDataset).toHaveBeenCalled();
+  });
+
   it('opens individual inspection pages on the selected live analysis without submitting a whole job', async () => {
     const { props } = renderPipelineManager({ currentWs: {
       ...currentWs, objects: [{ ...currentWs.objects[0], liveState: 'attached' }],

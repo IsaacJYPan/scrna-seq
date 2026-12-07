@@ -261,6 +261,9 @@ export default function App() {
     setActiveTab(id);
   }, [activeTab]);
   const returnToWorkspace = useCallback(() => setActiveTab('workspace'), []);
+  // Other pages ask Projects to open its Add dataset dialog by bumping this.
+  const [addDatasetRequest, setAddDatasetRequest] = useState(0);
+  const requestAddDataset = useCallback(() => { setAddDatasetRequest((count) => count + 1); setActiveTab('workspace'); }, []);
   const [activeWorkflow, setActiveWorkflow] = useState(null);
   const workflowNavigation = React.useRef(null);
   const [savedWorkflowNotice, setSavedWorkflowNotice] = useState('');
@@ -1598,6 +1601,7 @@ export default function App() {
       userId: user?.id ?? null,
       objectId: datasetInfo?.id ?? null,
       onOpenProjects: returnToWorkspace,
+      onAddDataset: requestAddDataset,
       deploymentPolicy,
       activeProjectId,
       setActiveTab,
@@ -1630,6 +1634,7 @@ export default function App() {
             activeWsIndex={activeWsIndex}
             setActiveWsIndex={setActiveWsIndex}
             setActiveTab={setActiveTab}
+            addDatasetRequest={addDatasetRequest}
             backendModelStatus={backendModelStatus}
             onSelectProject={handleSelectProject}
             onCreateProject={handleCreateProject}

@@ -83,6 +83,7 @@ export default function PipelineManager({
   updateActiveWorkspace,
   onSelectAnalysisObject,
   setActiveTab,
+  onAddDataset,
   activePipeline,
   onPipelineSelectionChanged,
   onOpenWorkflow,
@@ -289,6 +290,7 @@ export default function PipelineManager({
                 updateActiveWorkspace={updateActiveWorkspace}
                 onSelectAnalysisObject={onSelectAnalysisObject}
                 setActiveTab={setActiveTab}
+                onAddDataset={onAddDataset}
                 datasetUploadsEnabled={deploymentPolicy.datasetUploadsEnabled !== false}
                 canWriteProject={canWriteProject}
                 userId={userId}
