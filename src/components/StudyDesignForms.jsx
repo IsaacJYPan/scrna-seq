@@ -72,7 +72,7 @@ export function ConditionsForm({ conditions, conditionName, setConditionName, bu
         </button>
       </div>
       {duplicate && (
-        <p className="text-sm text-amber-700 dark:text-amber-300" role="status">
+        <p className="text-sm text-danger" role="status">
           {duplicate.name === conditionName.trim()
             ? `${duplicate.name} is already a condition. Use a different name.`
             : `${conditionName.trim()} matches the existing condition ${duplicate.name} (names are not case-sensitive). Use a different name.`}
@@ -529,7 +529,7 @@ export function ComparisonForm({
             <p id="study-paired-help" className="mt-1 text-xs text-textMuted">
               {contrast.unitOfReplication === 'donor'
                 ? 'Tick when each donor gave a sample in every condition; the model then compares conditions within each donor.'
-                : 'For when each donor or animal gave a sample in every condition. Set Replicates are to Independent donors to use it.'}
+                : 'For when each donor or animal gave a sample in every condition. To use it, choose Independent donors under Replicates are.'}
             </p>
           </div>
           <div>
@@ -557,7 +557,7 @@ export function ComparisonForm({
       </details>
       {!overall && sameCondition && <p className="sm:col-span-2 text-sm text-amber-700 dark:text-amber-300">Choose two different conditions.</p>}
       {shortConditions.length > 0 && <p className="sm:col-span-2 text-sm text-amber-700 dark:text-amber-300">
-        Each compared condition needs at least two samples, because samples are the replicates. {shortConditions.map((item) => `${item.name} has ${item.count}`).join(' and ')}.{onOpenSetup
+        Each compared condition needs at least two samples, because samples are the replicates. Right now: {shortConditions.map((item) => `${item.name}, ${item.count} sample${item.count === 1 ? '' : 's'}`).join('; ')}.{onOpenSetup
           ? <>{' '}<button type="button" className="font-medium underline" onClick={onOpenSetup}>Add samples</button></>
           : ' Add samples under Set up conditions and samples.'}
       </p>}

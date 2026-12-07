@@ -17,7 +17,7 @@ describe('ComparisonForm', () => {
     render(<ComparisonForm contrast={{ ...base, numeratorConditionId: 'c1', denominatorConditionId: 'c2' }} setContrast={vi.fn()} conditions={conditions}
       samples={[{ id: 's1', conditionId: 'c1' }, { id: 's2', conditionId: 'c1' }, { id: 's3', conditionId: 'c2' }]}
       selectIds={selectIds} busy={false} objectId="ao_1" onSubmit={vi.fn()} />);
-    expect(screen.getByText(/at least two samples/)).toHaveTextContent('control has 1.');
+    expect(screen.getByText(/at least two samples/)).toHaveTextContent('control, 1 sample.');
     expect(screen.getByText(/at least two samples/)).not.toHaveTextContent('treated has');
   });
 
@@ -25,7 +25,7 @@ describe('ComparisonForm', () => {
     renderForm('sample');
     const paired = screen.getByRole('checkbox', { name: 'Paired by donor' });
     expect(paired).toBeDisabled();
-    expect(paired).toHaveAccessibleDescription(/Set Replicates are to Independent donors/);
+    expect(paired).toHaveAccessibleDescription(/choose Independent donors under Replicates are/);
   });
 
   it('says what pairing means for donors', () => {
