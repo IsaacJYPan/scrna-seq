@@ -354,7 +354,7 @@ function CollaboratorsProject({ currentWs, userId, refreshProjects, activeProjec
                         {soleOwner && canManage && <p className="mt-1 text-xs text-textMuted">The only owner cannot be removed or given another role. Make someone else an owner first.</p>}
                       </div>
                       <div className="flex flex-wrap items-center gap-2">
-                        <select
+                        {!soleOwner && <select
                           aria-label={`Role for ${member.email}`}
                           value={member.role}
                           disabled={!editable || soleOwner || interactionBlocked}
@@ -363,7 +363,7 @@ function CollaboratorsProject({ currentWs, userId, refreshProjects, activeProjec
                           className="rounded border border-border bg-background px-2 py-2 text-sm text-text disabled:cursor-not-allowed disabled:opacity-60"
                         >
                           {(roleOptions.includes(member.role) ? roleOptions : [member.role, ...roleOptions]).map(role => <option key={role} value={role}>{role.charAt(0).toUpperCase() + role.slice(1)}</option>)}
-                        </select>
+                        </select>}
                         {confirming ? (
                           <div className="flex items-center gap-2">
                             <button aria-label={`Confirm remove ${member.email} from ${activeProject?.name || 'this project'}`} onClick={() => removeMember(member)} disabled={interactionBlocked} className="btn border-danger/40 bg-danger/10 text-xs text-danger hover:bg-danger/20">Confirm remove</button>

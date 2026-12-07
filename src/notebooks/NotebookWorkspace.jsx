@@ -30,20 +30,17 @@ function NotebookExportFeedback({ feedback }) {
 }
 
 function SharedSourceRecovery({ record, payload, busy, blocked, onCheck, onRetry, onReviewSaved, onReviewSource, onCopy, onReviewUnsubmitted, onCopyUnsubmitted, pending }) {
-  // A dismissed "saved" notice stays dismissed when the page is opened again.
-  const [dismissed, setDismissedState] = useState(() => { try { return localStorage.getItem('cairn.notebookSavedNoticeDismissed'); } catch { return null; } });
-  const setDismissed = key => { setDismissedState(key); try { localStorage.setItem('cairn.notebookSavedNoticeDismissed', key); } catch { /* per-viewer convenience only */ } };
   if (!record || record.phase === 'resolved' && !record.unsubmittedPayload) return null;
   const saved = record.journal?.state === 'succeeded' && !payload;
-  const savedKey = saved ? `${record.journal.requestId || ''}:${record.journal.outcome?.version || ''}` : null;
-  if (saved && !record.unsubmittedPayload && dismissed === savedKey) return null;
+  // A plain successful save is already shown as "Saved version N" in the header.
+  if (saved && !record.unsubmittedPayload) return null;
   const rejected = record.journal?.state === 'rejected';
   if (!record.journal && !record.error && !record.phase) return record.checking
     ? <p role="status" className="text-xs text-textMuted">Checking previous shared submissions…</p> : null;
   return <section aria-label="Shared source recovery" className="space-y-2 rounded border border-border bg-surface p-3 text-sm">
-    <p className="font-medium">{saved ? `Your last save is version ${record.journal.outcome?.version || 'available'}.`
+    <p className="font-medium">{saved ? `You have edits made after version ${record.journal.outcome?.version || 'your last save'}.`
       : rejected ? 'Your submitted source is available privately.' : 'A shared submission needs confirmation.'}</p>
-    <p className="text-xs leading-relaxed text-textMuted">{saved ? 'Edits since then are kept as your private copy until you save again.'
+    <p className="text-xs leading-relaxed text-textMuted">{saved ? 'Only you can see them until you save again.'
       : rejected ? 'A newer shared version prevented this save. Review the submitted source or keep it as a separate document.'
         : record.phase === 'unconfirmed' ? 'Recovery storage has not been confirmed. Keep this window open and retry the original request.'
           : record.loaded ? 'The original request is kept privately. Retry checks that submission; it does not create a replacement.'
@@ -52,7 +49,6 @@ function SharedSourceRecovery({ record, payload, busy, blocked, onCheck, onRetry
       {payload && <button type="button" className="text-primary underline" onClick={onReviewSource}>Review submitted source</button>}
       {!saved && !rejected && payload && <button type="button" className="text-primary underline" disabled={busy || blocked || record.checking} onClick={onRetry}>Check original submission</button>}
       {saved && <button type="button" className="text-primary underline" disabled={busy || blocked} onClick={onReviewSaved}>Review saved result</button>}
-      {saved && !record.unsubmittedPayload && <button type="button" className="text-textMuted underline" onClick={() => setDismissed(savedKey)}>Dismiss</button>}
       {!record.loaded && <button type="button" className="text-primary underline" disabled={busy || blocked || record.checking} onClick={onCheck}>Check shared submission</button>}
       {rejected && payload && onCopy && <button type="button" className="text-primary underline" disabled={busy || blocked} onClick={onCopy}>Copy submitted source as a new document</button>}
     </div>
