@@ -1,7 +1,8 @@
 import React from 'react';
 import { journalLimit, unresolvedSubmission } from './usePrivateRSession';
+import { formatDateTime } from '../../dates';
 
-const date = (value) => (value ? new Date(value).toLocaleString() : 'Unavailable');
+const date = (value) => (value ? formatDateTime(value) : 'Unavailable');
 export const commandOutcome = (entry) =>
   entry?.interrupted || entry?.result?.interrupted ? 'interrupted' : entry.status;
 

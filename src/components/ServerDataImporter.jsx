@@ -5,6 +5,7 @@ import { artifactBytesLabel } from '../artifacts/privateRArtifactPolicy';
 import useExecutionTarget from '../runtime/useExecutionTarget';
 import { TARGET_DISCONNECTED_MESSAGE } from '../runtime/executionTarget';
 import ServerDataFilePicker from './ServerDataFilePicker';
+import { formatDateTime } from '../dates';
 
 const unconfirmed = 'Import completion is unconfirmed. Reconnect to the same server and check this import request. No import will be submitted again automatically.';
 const uncertainCodes = ['SERVER_DATA_IMPORT_UNCONFIRMED', 'TARGET_EXECUTION_UNCONFIRMED'];
@@ -212,7 +213,7 @@ export default function ServerDataImporter({ projectId, userId, canWrite = false
       <div className="flex flex-wrap justify-between gap-2"><p className="text-sm font-medium">Your import requests on this server</p><button type="button" className="btn btn-secondary text-xs" disabled={blocked || savedLoading} onClick={() => loadSaved()}>Refresh saved imports</button></div>
       <p className="text-xs text-textMuted">Open a request to check its original outcome. This list never starts a copy or attaches a result.</p>
       <ul aria-label="Saved server import requests" className="space-y-2 max-h-72 overflow-y-auto">{savedItems.map(item => <li key={item.requestId}><button type="button" disabled={blocked || checking || importing} onClick={() => checkStatus(item.requestId)} className="w-full rounded border border-border p-2 text-left text-sm space-y-1">
-        <span className="block font-medium break-words [overflow-wrap:anywhere]">{item.name}</span><span className="block text-xs text-textMuted">{item.status === 'succeeded' ? item.acceptanceState === 'legacy-unrecorded' ? 'Completed · historical details incomplete' : 'Completed · check saved file availability' : item.status === 'failed' ? 'Failed · source was not replayed' : 'Copy pending'} · {new Date(item.createdAt).toLocaleString()}</span>
+        <span className="block font-medium break-words [overflow-wrap:anywhere]">{item.name}</span><span className="block text-xs text-textMuted">{item.status === 'succeeded' ? item.acceptanceState === 'legacy-unrecorded' ? 'Completed · historical details incomplete' : 'Completed · check saved file availability' : item.status === 'failed' ? 'Failed · source was not replayed' : 'Copy pending'} · {formatDateTime(item.createdAt)}</span>
         <span className="block text-xs font-mono break-all">{item.requestId}</span>
       </button></li>)}</ul>
       {savedLoading && <p role="status" className="text-xs text-textMuted">Loading saved server imports…</p>}
@@ -237,7 +238,7 @@ export default function ServerDataImporter({ projectId, userId, canWrite = false
         <button className="btn btn-primary text-sm" disabled={blocked || pending || !selected.selectionToken}>{importing ? 'Starting server import…' : 'Import selected server file'}</button>
       </form>}
     </>}
-    {(importing || receipt?.status === 'pending') && !uncertain && <div role="status" className="text-sm text-textMuted space-y-1"><p>Copying and verifying an immutable snapshot in server storage…</p>{Number.isSafeInteger(receipt?.bytesCopied) && Number.isSafeInteger(receipt?.reservedBytes) && <><progress aria-label="Server snapshot copy progress" className="w-full" value={receipt.bytesCopied} max={Math.max(1, receipt.reservedBytes)} /><p className="text-xs">{artifactBytesLabel(receipt.bytesCopied)} of {artifactBytesLabel(receipt.reservedBytes)} copied.</p></>}{receipt?.expiresAt && <p className="text-xs">Import deadline: {new Date(receipt.expiresAt).toLocaleString()}</p>}</div>}
+    {(importing || receipt?.status === 'pending') && !uncertain && <div role="status" className="text-sm text-textMuted space-y-1"><p>Copying and verifying an immutable snapshot in server storage…</p>{Number.isSafeInteger(receipt?.bytesCopied) && Number.isSafeInteger(receipt?.reservedBytes) && <><progress aria-label="Server snapshot copy progress" className="w-full" value={receipt.bytesCopied} max={Math.max(1, receipt.reservedBytes)} /><p className="text-xs">{artifactBytesLabel(receipt.bytesCopied)} of {artifactBytesLabel(receipt.reservedBytes)} copied.</p></>}{receipt?.expiresAt && <p className="text-xs">Import deadline: {formatDateTime(receipt.expiresAt)}</p>}</div>}
     {requestId.current && <div className="text-xs space-y-2"><div className="break-all">Import request: {requestId.current}</div><button type="button" className="btn btn-secondary text-xs" disabled={blocked || checking || importing} onClick={() => checkStatus()}>{checking ? 'Checking server import…' : 'Check server import status'}</button>
       {uncertain && missingChecked && originalRequest.current && writer && <button type="button" className="btn btn-secondary text-xs ml-2" disabled={blocked || checking || importing} onClick={() => send(originalRequest.current)}>Retry original server import</button>}
     </div>}

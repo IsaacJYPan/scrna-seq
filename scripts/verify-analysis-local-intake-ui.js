@@ -139,7 +139,7 @@ async function verifyIntakes(env) {
   await database.query("UPDATE project_members SET role='owner' WHERE project_id=$1 AND user_id=$2", [service.project.id, accounts.owner.id]);
   // Refresh the app-level membership snapshot loaded during the reader login.
   await restart(); await region(page).getByRole('button', { name: 'Attach outside result', exact: true }).waitFor();
-  await panel(page).getByRole('button', { name: 'Close import panel', exact: true }).click();
+  await panel(page).getByRole('button', { name: 'Close imports', exact: true }).click();
   const currentCard = region(page).getByRole('list', { name: 'Attached outside results', exact: true }).getByRole('listitem').filter({ has: page.getByText(newer.acceptedRevision.caption, { exact: true }) });
   await currentCard.getByRole('button', { name: 'Edit caption or source', exact: true }).click();
   const correction = region(page).getByRole('form', { name: 'Correct outside result', exact: true });

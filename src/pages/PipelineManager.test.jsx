@@ -183,7 +183,7 @@ describe('PipelineManager', () => {
     } });
     const ui = within(await screen.findByTestId('seurat-pipeline-panel'));
     fireEvent.click(ui.getByRole('tab', { name: 'Inspect step by step' }));
-    for (const [name, route] of [['Inspect', 'inspect'], ['Quality control', 'qc'], ['Normalization', 'normalize'], ['Integration (optional)', 'integrate'], ['PCA', 'pca'], ['Clustering', 'cluster'], ['UMAP', 'umap']]) {
+    for (const [name, route] of [['Inspect', 'inspect'], ['Quality control', 'qc'], ['Normalize', 'normalize'], ['Integration (optional)', 'integrate'], ['PCA', 'pca'], ['Cluster', 'cluster'], ['UMAP', 'umap']]) {
       fireEvent.click(ui.getByRole('button', { name: `Open ${name}`, exact: true }));
       expect(props.onSelectAnalysisObject).toHaveBeenLastCalledWith('proj_1', 'ao_abc123');
       expect(props.setActiveTab).toHaveBeenLastCalledWith(route);

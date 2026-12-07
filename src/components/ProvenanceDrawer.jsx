@@ -1,5 +1,6 @@
 import React, { useEffect, useRef } from 'react';
 import { X } from 'lucide-react';
+import { formatDateTime } from '../dates';
 
 export default function ProvenanceDrawer({ provId, chain, onClose }) {
   const panelRef = useRef(null);
@@ -27,7 +28,7 @@ export default function ProvenanceDrawer({ provId, chain, onClose }) {
     ? target.operation.replace(/[_-]/g, ' ').replace(/\b\w/g, c => c.toUpperCase())
     : 'Computation Step';
 
-  const timestamp = new Date(target.timestamp).toLocaleString();
+  const timestamp = formatDateTime(target.timestamp);
 
   return (
     <>

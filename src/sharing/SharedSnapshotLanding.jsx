@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { Microscope, Moon, Sun } from 'lucide-react';
 import { readSnapshotPublicationView, readSnapshotPublicationDocument } from '../analyses/snapshotPublicationApi';
 import { APP_NAME } from '../brand';
+import { formatDateTime } from '../dates';
 
 const RetainedSnapshotFindings = React.lazy(() => import('../analyses/RetainedSnapshotFindings'));
 const SharedRevisionDiscussion = React.lazy(() => import('./SharedRevisionDiscussion'));
@@ -99,8 +100,8 @@ export default function SharedSnapshotLanding({ state, onRefresh, onReadFailure,
       {withdrawn && <section aria-label="Withdrawn shared snapshot" className="space-y-3 rounded border border-border bg-surface p-4 sm:p-6">
         <h1 className="text-xl font-semibold">Snapshot withdrawn</h1>
         <p className="text-sm text-textMuted">This exact publication no longer provides findings or supporting source. Its identity and original publication remain recorded.</p>
-        <p className="break-words text-sm">Published by {record.publisherLabel} · <time dateTime={record.publishedAt}>{new Date(record.publishedAt).toLocaleString()}</time></p>
-        <p className="text-xs text-textMuted">Withdrawn <time dateTime={record.policy.withdrawnAt}>{new Date(record.policy.withdrawnAt).toLocaleString()}</time>. Checking the original publication does not reactivate it.</p>
+        <p className="break-words text-sm">Published by {record.publisherLabel} · <time dateTime={record.publishedAt}>{formatDateTime(record.publishedAt)}</time></p>
+        <p className="text-xs text-textMuted">Withdrawn <time dateTime={record.policy.withdrawnAt}>{formatDateTime(record.policy.withdrawnAt)}</time>. Checking the original publication does not reactivate it.</p>
       </section>}
 
       {snapshot && <>
@@ -108,7 +109,7 @@ export default function SharedSnapshotLanding({ state, onRefresh, onReadFailure,
           <div><p className="mb-1 text-xs font-medium text-textMuted">Analysis version {snapshot.analysis.version}</p>
             <h1 className="whitespace-pre-wrap break-words text-2xl font-semibold">{snapshot.analysis.name}</h1></div>
           <div><h2 className="text-sm font-semibold">Research question</h2><p className="mt-1 whitespace-pre-wrap break-words text-sm text-textMuted">{snapshot.analysis.description || 'No research question was supplied in this dataset.'}</p></div>
-          <p className="break-words text-sm text-textMuted">Published by {record.publisherLabel} · <time dateTime={record.publishedAt}>{new Date(record.publishedAt).toLocaleString()}</time></p>
+          <p className="break-words text-sm text-textMuted">Published by {record.publisherLabel} · <time dateTime={record.publishedAt}>{formatDateTime(record.publishedAt)}</time></p>
           <p className="text-xs text-textMuted">These are the selected findings from this saved version. Reproduction has not been checked. Original data and compute access are governed separately.</p>
         </section>
         <React.Suspense fallback={<p role="status" className="text-sm text-textMuted">Opening retained findings…</p>}>

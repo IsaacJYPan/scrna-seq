@@ -10,6 +10,7 @@ import {
   validRetainedTypedPreview,
 } from '../artifacts/retainedTypedPreview';
 import RetainedEmbedding from './RetainedEmbedding';
+import { formatDateTime } from '../dates';
 
 const opaqueMessage =
   'This saved artifact has no supported browser preview. Only its saved metadata is shown; its contents have not been read or verified here.';
@@ -317,7 +318,7 @@ function ArtifactEvidence({ version, reference, compact, copied, copy }) {
             <dt className="text-textMuted">Source file</dt>
             <dd className="break-all">{version.sourceImport.relativePath}</dd>
             <dt className="text-textMuted">Saved</dt>
-            <dd>{new Date(version.sourceImport.importedAt).toLocaleString()}</dd>
+            <dd>{formatDateTime(version.sourceImport.importedAt)}</dd>
             <dt className="text-textMuted">Server import</dt>
             <dd className="break-all">{version.sourceImport.importId}</dd>
             {Object.entries(version.sourceImport.sampleMetadata || {}).map(([key, value]) => (

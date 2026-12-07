@@ -10,6 +10,7 @@ import { SEURAT_PARAMETER_LABELS } from '../components/SeuratPipelineSettings';
 import StudyColumnField, { trimLabelMap } from '../components/StudyColumnField';
 import { apiUrl } from '../api';
 import useComputeRunner from '../runtime/useComputeRunner';
+import { formatDateTime, formatDay } from '../dates';
 
 
 // Notes the agents running a study wrote after its first trial: their
@@ -199,7 +200,7 @@ export function savedResultLabel(o, all = []) {
   const base = savedResultBase(o);
   const clashes = all.filter((other) => savedResultBase(other) === base).length > 1;
   if (!o.createdAt) return base;
-  if (!clashes) return NAME_HAS_DATE.test(base) ? base : `${base} · ${new Date(o.createdAt).toLocaleDateString()}`;
+  if (!clashes) return NAME_HAS_DATE.test(base) ? base : `${base} · ${formatDay(o.createdAt)}`;
   return `${base} · ${new Date(o.createdAt).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' })}`;
 }
 
@@ -877,7 +878,7 @@ export default function AgentWorkflows({ projectId, role, onChanged, onOpenResul
                     <div className="space-y-3 border-t border-border p-3">
                       {notes.slice(-5).map((note) => (
                         <div key={note.id} className="text-xs text-text">
-                          <p className="mb-1 text-textMuted">{note.agent?.displayName || 'Agent'} · {note.tabLabel || note.tab} · {new Date(note.createdAt).toLocaleString()} · AI-written</p>
+                          <p className="mb-1 text-textMuted">{note.agent?.displayName || 'Agent'} · {note.tabLabel || note.tab} · {formatDateTime(note.createdAt)} · AI-written</p>
                           <div className="prose prose-sm max-w-none text-text"><AgentMarkdown>{note.markdown}</AgentMarkdown></div>
                         </div>
                       ))}

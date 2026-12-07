@@ -3,6 +3,7 @@ import { normalizeAnalysisAttachmentComment, ANALYSIS_ATTACHMENT_COMMENT_LIMITS 
 import { listAnalysisAttachmentComments, createAnalysisAttachmentComment, getAnalysisAttachmentCommentRequest } from './analysisAttachmentApi';
 import { validateAttachmentCommentList, validateAttachmentCommentAcceptance } from './analysisAttachmentCommentValidation';
 import { publicErrorMessage } from '../publicError';
+import { formatDateTime } from '../dates';
 
 const denied = failure => [401, 403].includes(failure.status) || failure.status === 404
   && failure.code !== 'ANALYSIS_ATTACHMENT_COMMENT_REQUEST_NOT_FOUND';
@@ -106,7 +107,7 @@ export default function RevisionDiscussion({ projectId, analysisId, userId, atta
     {loading && <p role="status" className="text-xs text-textMuted">Loading discussion…</p>}
     {loaded && !items.length && <p className="text-sm text-textMuted">No comments on this revision yet.</p>}
     <ol aria-label="Revision comments" className="space-y-3">{items.map(item => <li key={item.id} className="min-w-0 rounded-lg border border-border bg-background p-3">
-      <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1 text-xs text-textMuted"><span className="min-w-0 max-w-full break-words font-medium text-text">{item.authorDisplayName}{item.authorUserId === Number(userId) ? ' · You' : ''}</span><time dateTime={item.createdAt}>{new Date(item.createdAt).toLocaleString()}</time></div>
+      <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1 text-xs text-textMuted"><span className="min-w-0 max-w-full break-words font-medium text-text">{item.authorDisplayName}{item.authorUserId === Number(userId) ? ' · You' : ''}</span><time dateTime={item.createdAt}>{formatDateTime(item.createdAt)}</time></div>
       <p className="mt-2 whitespace-pre-wrap break-words text-sm leading-relaxed">{item.body}</p>
     </li>)}</ol>
     <div className="flex flex-wrap gap-2">{cursor && <button type="button" className="btn btn-secondary text-xs" disabled={!available || loading} onClick={() => void load(cursor)}>Load older comments</button>}

@@ -7,9 +7,10 @@ import useExecutionTarget from '../runtime/useExecutionTarget';
 import { TARGET_DISCONNECTED_MESSAGE } from '../runtime/executionTarget';
 import ExactDetails from './ExactDetails';
 import { displayOperationLabel, displayStatus } from '../pages/projectHistory/historyDisplay';
+import { formatDateTime } from '../dates';
 
 const kinds = { all: 'All runs', guided: 'Pipeline and analysis runs', workflow: 'Recipe steps', 'expert-r': 'R scripts', 'live-r': 'Interactive R edits', 'r-console':'Private R console', provenance: 'Imported records' };
-const date = value => value ? new Date(value).toLocaleString() : 'Not recorded';
+const date = value => value ? formatDateTime(value) : 'Not recorded';
 const statusText = item => item.outcome || (item.status === 'failed' ? 'Failed' : displayStatus(item.status) === 'Unknown' ? item.status : displayStatus(item.status));
 const precision = value => String(value || 'unavailable').replace(/-/g, ' ');
 function ArtifactRows({ items, onInspect }) {

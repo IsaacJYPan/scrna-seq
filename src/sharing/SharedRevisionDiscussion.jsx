@@ -3,6 +3,7 @@ import { listSharedRevisionComments } from './sharedRevisionDiscussionApi';
 import { validateAttachmentCommentList } from '../analyses/analysisAttachmentCommentValidation';
 import { ANALYSIS_ATTACHMENT_COMMENT_LIMITS } from '../../shared/analysisAttachmentComment.mjs';
 import useExecutionTarget from '../runtime/useExecutionTarget';
+import { formatDateTime } from '../dates';
 
 const invalid = () => Object.assign(new Error('The discussion response could not be verified.'), { code: 'INVALID_SHARED_DISCUSSION' });
 function appendPage(previous, page, cursor) {
@@ -84,7 +85,7 @@ function Discussion({ projectId, analysisId, attachment, userId, usable, onCheck
         {!!items.length && <ol aria-label="Saved revision comments" className="space-y-3">{items.map(item => <li key={item.id} className="min-w-0 rounded border border-border bg-background p-3">
           <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1 text-xs text-textMuted">
             <span className="min-w-0 break-words font-medium text-text">{item.authorDisplayName}{item.authorUserId === Number(userId) ? ' · You' : ''}</span>
-            <time dateTime={item.createdAt}>{new Date(item.createdAt).toLocaleString()}</time>
+            <time dateTime={item.createdAt}>{formatDateTime(item.createdAt)}</time>
           </div><p className="mt-2 whitespace-pre-wrap break-words text-sm leading-relaxed">{item.body}</p>
         </li>)}</ol>}
         <div className="flex flex-wrap gap-3">

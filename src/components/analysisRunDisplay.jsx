@@ -1,5 +1,6 @@
 import React from 'react';
 import { publicErrorMessage } from '../publicError';
+import { formatDateTime } from '../dates';
 
 // Shared presentation helpers for the job-backed analysis pages (differential
 // expression, pathway enrichment, CellChat, workspace runs). Keep these free of
@@ -19,7 +20,7 @@ export function parseServerTime(value) {
 export function formatDate(value) {
   if (!value) return 'Unknown';
   const date = parseServerTime(value);
-  return date ? date.toLocaleString() : String(value);
+  return date ? formatDateTime(date) : String(value);
 }
 
 const RUN_STATUS_LABELS = {

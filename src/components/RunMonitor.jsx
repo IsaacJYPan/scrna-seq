@@ -6,6 +6,7 @@ import ExecutionTargetEvidence from './ExecutionTargetEvidence';
 import useSubmissionRecovery from '../executions/useSubmissionRecovery';
 import { clearProjectSubmissionRecovery, clearSubmissionRecovery, selectRecoveredRun } from '../executions/submissionRecovery';
 import QueuedComputeNote from './QueuedComputeNote';
+import { formatDateTime } from '../dates';
 
 const activeStatuses = new Set(['queued', 'running', 'reserved']);
 const stateLabels = { queued: 'Waiting for compute', running: 'Running', reserved: 'Preparing', completed: 'Complete', failed: 'Needs attention', canceled: 'Canceled', unknown: 'Unconfirmed' };
@@ -21,7 +22,7 @@ const operationLabels = {
 const versionOperations = new Set(['checkpoint.save.v1', 'checkpoint.load.v1']);
 const isRoutineVersionItem = item => versionOperations.has(item.operation) && !['failed', 'canceled'].includes(item.status);
 const label = item => operationLabels[item.operation] || item.operation || 'Analysis run';
-const date = value => value && Number.isFinite(Date.parse(value)) ? new Date(value).toLocaleString() : 'Not reported';
+const date = value => value && Number.isFinite(Date.parse(value)) ? formatDateTime(value) : 'Not reported';
 const number = value => typeof value === 'number' && Number.isFinite(value) && value >= 0;
 function duration(value) {
   if (!number(value)) return 'Not reported';

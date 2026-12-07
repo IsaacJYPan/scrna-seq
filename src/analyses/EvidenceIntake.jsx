@@ -5,6 +5,7 @@ import { artifactBytesLabel } from '../artifacts/privateRArtifactPolicy';
 import { publicErrorMessage } from '../publicError';
 import { evidenceFilename, evidenceSize } from './evidenceIntakeAdapters';
 import useEvidenceIntake, { evidenceContextLabels as labels } from './useEvidenceIntake';
+import { formatDateTime } from '../dates';
 
 function importStatus(outcome) {
   if (outcome?.status === 'accepted') return outcome.receipt.availability === 'recorded' ? 'Accepted · saved file recorded' : 'Accepted · original file unavailable';
@@ -22,7 +23,7 @@ export default function EvidenceIntake(props) {
   const confirmed = lastCheck === 'confirmed', canPrepare = sourceKind === 'local' ? !!file : !!serverSelection && sourceAllowed !== false;
   const checksum = imported?.status === 'accepted' ? imported.receipt.acceptance.sha256 : frozen?.sourceKind === 'local' ? recipe.importRequest.sha256 : null;
   return <section aria-label={legacyLocal ? 'Local result intake' : 'Result intake'} className="space-y-4 rounded-lg border border-border bg-surface p-4 sm:p-5">
-    <header className="flex flex-wrap items-start justify-between gap-2"><div className="min-w-0"><h3 className="font-semibold">Import a table or figure</h3><p className="mt-1 max-w-xl text-xs leading-relaxed text-textMuted">Save a private request, import the file, then attach the result. You can recover saved requests after reopening this workspace.</p></div><button type="button" className="text-xs text-textMuted underline" onClick={props.onClose}>Close import panel</button></header>
+    <header className="flex flex-wrap items-start justify-between gap-2"><div className="min-w-0"><h3 className="font-semibold">Import a table or figure</h3><p className="mt-1 max-w-xl text-xs leading-relaxed text-textMuted">Save a private request, import the file, then attach the result. You can recover saved requests after reopening this workspace.</p></div><button type="button" className="text-xs text-textMuted underline" onClick={props.onClose}>Close imports</button></header>
     {error && <p role="alert" className="whitespace-pre-wrap break-words text-sm text-danger">{error}</p>}
     {notice && <p role="status" className="text-sm leading-relaxed">{notice}</p>}
     {busy && <p role="status" className="text-sm text-textMuted">{phase}</p>}
@@ -67,7 +68,7 @@ export default function EvidenceIntake(props) {
     {!available ? <p className="text-xs text-textMuted">Reconnect to this workspace to recover the original request.</p> : !active || !canWrite || allowed === false ? <p className="text-xs text-textMuted">You can recover your accepted requests with current read access. Continuing imports or attachments requires write access to an active analysis.</p> : null}
     <section aria-label={legacyLocal ? 'Your saved local imports' : 'Your saved imports'} className="space-y-3 border-t border-border pt-4"><div className="flex flex-wrap items-center justify-between gap-2"><h4 className="text-sm font-semibold">Your saved import requests</h4><button type="button" className="text-xs text-textMuted underline" disabled={!available || loading} onClick={() => void load()}>Refresh import requests</button></div>
       <p className="text-xs leading-relaxed text-textMuted">Only your requests in this analysis and workspace appear here. Opening one checks its original outcomes.</p>{loading && <p role="status" className="text-xs text-textMuted">Finding saved import requests…</p>}{loaded && !items.length && !error && <p className="text-xs text-textMuted">No saved import requests are available here.</p>}
-      <ul className="space-y-2">{items.map(item => <li key={item.requestId} className="min-w-0 border-b border-border pb-3"><p className="break-words text-sm font-medium">{item.name}</p><p className="mt-1 whitespace-pre-wrap break-words text-xs text-textMuted">{item.caption}</p><p className="mt-2 text-xs text-textMuted">{item.sourceKind === 'server' ? 'Server file' : 'Local file'} · {new Date(item.createdAt).toLocaleString()} · file: {item.importStatus} · attachment: {item.attachmentStatus}</p><button type="button" className="mt-2 text-xs text-primary underline" disabled={!available || busy} onClick={() => void check(item.requestId)}>Open saved import request</button></li>)}</ul>
+      <ul className="space-y-2">{items.map(item => <li key={item.requestId} className="min-w-0 border-b border-border pb-3"><p className="break-words text-sm font-medium">{item.name}</p><p className="mt-1 whitespace-pre-wrap break-words text-xs text-textMuted">{item.caption}</p><p className="mt-2 text-xs text-textMuted">{item.sourceKind === 'server' ? 'Server file' : 'Local file'} · {formatDateTime(item.createdAt)} · file: {item.importStatus} · attachment: {item.attachmentStatus}</p><button type="button" className="mt-2 text-xs text-primary underline" disabled={!available || busy} onClick={() => void check(item.requestId)}>Open saved import request</button></li>)}</ul>
       {cursor && <button type="button" className="btn btn-secondary text-xs" disabled={!available || loading} onClick={() => void load(cursor)}>Load older import requests</button>}
     </section>
   </section>;

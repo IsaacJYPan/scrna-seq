@@ -3,6 +3,7 @@ import { Download, GitBranch, Loader2, RefreshCw, ShieldCheck } from 'lucide-rea
 import { publicErrorMessage } from '../publicError';
 import PageHeader from '../components/PageHeader';
 import { latestVersions } from './latestVersions';
+import { formatDateTime } from '../dates';
 
 function messageFor(error, fallback) {
   return publicErrorMessage(error, fallback);
@@ -388,7 +389,7 @@ export default function AnalysisBranches({ currentWs, datasetInfo, userId, setAc
               ) : auditEvents.slice(0, 8).map((event) => (
                 <div key={event.id} className="border-t border-border pt-2 first:border-0 first:pt-0">
                   <div className="text-xs font-semibold text-text">{activityLabel(event.action)}</div>
-                  <div className="text-xs text-textMuted">{new Date(event.createdAt).toLocaleString()}</div>
+                  <div className="text-xs text-textMuted">{formatDateTime(event.createdAt)}</div>
                 </div>
               ))}
             </div>

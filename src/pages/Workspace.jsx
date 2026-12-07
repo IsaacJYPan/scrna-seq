@@ -18,6 +18,7 @@ import AiAuthorshipBadge from '../components/AiAuthorshipBadge';
 import { latestVersions } from './latestVersions';
 import HiddenDatasets from '../components/HiddenDatasets';
 import { mapBackendAnalysisObject } from '../backendWorkspaceModel';
+import { formatDay } from '../dates';
 
 function boundedDemoSetting(value, fallback, minimum, maximum) {
   const parsed = Number(value);
@@ -693,7 +694,7 @@ export default function Workspace({
                           </> : null;
                         })()}
                         <span className="text-xs text-textMuted">
-                          {new Date(obj.timestamp).toLocaleDateString()}
+                          {formatDay(obj.timestamp)}
                         </span>
                         {obj.hasSavedVersion === false && obj.liveState !== 'attached'
                           && !(obj.metadata?.source === 'dataset' && obj.metadata?.scientific_output === false) && (

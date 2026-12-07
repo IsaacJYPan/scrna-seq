@@ -4,10 +4,11 @@ import { listExistingWork } from './researchAnalysisApi';
 import { normalizeResearchAnalysisCreate, validateResearchAnalysisReference } from '../../shared/researchAnalysis.mjs';
 import { publicErrorMessage } from '../publicError';
 import { savedReferenceId } from './savedWorkReference';
+import { formatDay } from '../dates';
 
 const RetainedWorkView = React.lazy(() => import('./RetainedWorkView'));
 const version = item => savedReferenceId(item.reference);
-const time = value => new Date(value).toLocaleDateString();
+const time = value => formatDay(value);
 const unreadable = () => new Error('The saved-work list could not be read. Refresh to try again.');
 function validate(result, kind, projectId, userId) {
   if (result?.projectId !== projectId || result.kind !== kind || !Array.isArray(result.items) || result.items.length > 30) throw unreadable();

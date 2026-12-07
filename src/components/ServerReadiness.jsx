@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useId, useRef, useState } from 'react';
 import { RefreshCw, X } from 'lucide-react';
 import { READINESS_REMEDIATIONS, readRuntimeReadiness, readinessFailureMessage, readinessVerdict } from '../runtime/runtimeReadiness';
+import { formatDateTime } from '../dates';
 
 const LABELS = {
   ready: 'Available when checked', unknown: 'Not verified', unreachable: 'Cannot reach service',
@@ -10,7 +11,7 @@ const LABELS = {
 };
 const ACCESS = { allowed: 'Execution access allowed', 'access-required': 'Execution access required', 'access-revoked': 'Execution access revoked', 'demo-disabled': 'Unavailable in the demonstration', unknown: 'Execution access not verified' };
 const SCOPE = { guided: 'Guided analysis', workers: 'Queued analysis', 'private-r': 'Custom R', 'private-r-work': 'Custom R temporary storage', 'private-r-storage': 'Custom R result storage', 'durable-storage': 'Saved project storage', 'private-storage': 'Private input storage' };
-const date = value => value ? new Date(value).toLocaleString() : 'Not recorded';
+const date = value => value ? formatDateTime(value) : 'Not recorded';
 function bytes(value) {
   if (value == null) return 'Not verified';
   if (value === 0) return '0 B';

@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { listAnalysisAttachmentRevisions } from './analysisAttachmentApi';
 import { validateAttachmentHistory } from './analysisAttachmentValidation';
 import { publicErrorMessage } from '../publicError';
+import { formatDateTime } from '../dates';
 
 export default function AttachmentRevisionHistory({ projectId, analysisId, userId, attachmentId, headRevisionId, selectedRevisionId, available, onOpen, onDenied, onAuthority }) {
   const [open, setOpen] = useState(false), [items, setItems] = useState([]), [cursor, setCursor] = useState(null);
@@ -39,7 +40,7 @@ export default function AttachmentRevisionHistory({ projectId, analysisId, userI
       <ul aria-label="Attachment revision history" className="space-y-2">{items.map(item => <li key={item.revision.id} className="rounded border border-border p-3">
         <div className="flex flex-wrap items-center justify-between gap-2"><span className="text-xs font-medium">Revision {item.revision.revisionNumber}{item.revision.id === observedHead ? ' · Current' : ''}{item.revision.id === selectedRevisionId ? ' · Viewing' : ''}</span>
           <button type="button" className="text-xs text-primary underline" disabled={!available} onClick={() => onOpen(item.revision)}>Open revision {item.revision.revisionNumber}</button></div>
-        <p className="mt-2 whitespace-pre-wrap break-words text-xs">{item.revision.caption}</p><p className="mt-2 text-xs text-textMuted">{new Date(item.revision.createdAt).toLocaleString()} · {item.sourceAccess === 'available' ? 'Exact source available to you' : item.sourceAccess === 'restricted' ? 'Private source access is restricted' : 'Original source unavailable'}</p>
+        <p className="mt-2 whitespace-pre-wrap break-words text-xs">{item.revision.caption}</p><p className="mt-2 text-xs text-textMuted">{formatDateTime(item.revision.createdAt)} · {item.sourceAccess === 'available' ? 'Exact source available to you' : item.sourceAccess === 'restricted' ? 'Private source access is restricted' : 'Original source unavailable'}</p>
       </li>)}</ul>
       <button type="button" className="btn btn-secondary text-xs" disabled={loading || !available} onClick={() => void load(cursor || null)}>{cursor ? 'Load more revisions' : 'Refresh revisions'}</button>
     </div>

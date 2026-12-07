@@ -3,6 +3,7 @@ import { listServerDataFiles, listServerDataImports, listServerDataRoots } from 
 import { artifactBytesLabel } from '../artifacts/privateRArtifactPolicy';
 import { normalizeServerDataImportPath, SERVER_DATA_IMPORT_ROOT_ID } from '../../shared/serverDataImport.mjs';
 import useExecutionTarget from '../runtime/useExecutionTarget';
+import { formatDateTime } from '../dates';
 
 const invalid = () => Object.assign(new Error('The server folder response could not be confirmed. Refresh the folder before choosing a file.'), { code: 'SERVER_DATA_SELECTION_INVALID' });
 const ordinary = value => value && typeof value === 'object' && !Array.isArray(value) && Object.getPrototypeOf(value) === Object.prototype;
@@ -139,7 +140,7 @@ export default function ServerDataFilePicker({ projectId, userId, serviceId, ava
         const reason = file.kind === 'file' ? unsupported(file) : null;
         return <button key={file.relativePath} type="button" className={`w-full border rounded p-2 text-left text-sm ${selectedPath === file.relativePath ? 'border-primary bg-primary/5' : 'border-border'}`} disabled={!usable || disabled || loading || !!reason}
           onClick={() => file.kind === 'directory' ? void browse(chosenRoot, file.relativePath) : (() => { setSelectedPath(file.relativePath); callbacks().onSelect?.({ rootId, rootLabel: chosenRoot.label, file: { ...file }, limits: { ...limits }, serviceId: boundService.current }); })()}
-          aria-label={`${file.kind === 'directory' ? 'Open folder' : 'Select server file'} ${file.name}`}><span className="block break-all">{file.name}{file.kind === 'directory' ? ' /' : ''}</span>{file.kind === 'file' && <span className="text-xs text-textMuted">{artifactBytesLabel(file.sizeBytes)} · {reason || new Date(file.modifiedAt).toLocaleString()}</span>}</button>;
+          aria-label={`${file.kind === 'directory' ? 'Open folder' : 'Select server file'} ${file.name}`}><span className="block break-all">{file.name}{file.kind === 'directory' ? ' /' : ''}</span>{file.kind === 'file' && <span className="text-xs text-textMuted">{artifactBytesLabel(file.sizeBytes)} · {reason || formatDateTime(file.modifiedAt)}</span>}</button>;
       })}</div>
       {loaded && !loading && !failed && items.length === 0 && <p className="text-sm text-textMuted">No supported files or folders are available here.</p>}
       {cursor && <button type="button" className="btn btn-secondary text-xs" disabled={!usable || disabled || loading} onClick={() => void browse(chosenRoot, directory, cursor)}>More server files</button>}

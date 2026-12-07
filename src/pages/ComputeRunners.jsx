@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { CheckCircle2, Cpu, Laptop, Loader2, Server, Trash2 } from 'lucide-react';
 import { apiUrl } from '../api';
+import { formatDay } from '../dates';
 
 async function request(path, options = {}) {
   let response;
@@ -31,7 +32,7 @@ function lastSeenText(runner) {
   if (minutes < 60) return `Offline · seen ${minutes} min ago`;
   const hours = Math.round(minutes / 60);
   if (hours < 48) return `Offline · seen ${hours} h ago`;
-  return `Offline · seen ${new Date(runner.lastSeenAt).toLocaleDateString()}`;
+  return `Offline · seen ${formatDay(runner.lastSeenAt)}`;
 }
 
 function initialCode() {

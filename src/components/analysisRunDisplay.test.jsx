@@ -1,6 +1,7 @@
 import React from 'react';
 import { describe, expect, it } from 'vitest';
 import { render, screen } from '@testing-library/react';
+import { formatDateTime } from '../dates';
 import {
   EmptyNotice,
   JobLogs,
@@ -17,13 +18,13 @@ describe('analysis run display helpers', () => {
     expect(parseServerTime('2026-11-20 02:44:14').toISOString()).toBe('2026-11-20T02:44:14.000Z');
     expect(parseServerTime('2026-11-20T02:44:14.000Z').toISOString()).toBe('2026-11-20T02:44:14.000Z');
     expect(parseServerTime('not a date')).toBeNull();
-    expect(formatDate('2026-11-20 02:44:14')).toBe(new Date('2026-11-20T02:44:14Z').toLocaleString());
+    expect(formatDate('2026-11-20 02:44:14')).toBe(formatDateTime('2026-11-20T02:44:14Z'));
   });
 
   it('formats dates and keeps unparseable values visible', () => {
     expect(formatDate(null)).toBe('Unknown');
     expect(formatDate('not a date')).toBe('not a date');
-    expect(formatDate('2026-01-02T03:04:05Z')).toBe(new Date('2026-01-02T03:04:05Z').toLocaleString());
+    expect(formatDate('2026-01-02T03:04:05Z')).toBe(formatDateTime('2026-01-02T03:04:05Z'));
   });
 
   it('labels run statuses with a page-specific fallback', () => {

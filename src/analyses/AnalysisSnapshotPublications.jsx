@@ -3,9 +3,10 @@ import React, { useEffect, useRef } from 'react';
 import useSnapshotPublications from './useSnapshotPublications';
 import { readSnapshotPublicationView, readSnapshotPublicationDocument } from './snapshotPublicationApi';
 import SharedSnapshotCopyLink from '../sharing/SharedSnapshotCopyLink';
+import { formatDateTime } from '../dates';
 
 const RetainedSnapshotFindings = React.lazy(() => import('./RetainedSnapshotFindings'));
-const time = value => new Date(value).toLocaleString();
+const time = value => formatDateTime(value);
 function ExactSnapshot({ value }) {
   return <details className="text-xs text-textMuted"><summary className="cursor-pointer">Exact snapshot</summary>
     <dl className="mt-2 space-y-2 break-all"><div><dt>Snapshot SHA-256</dt><dd>{value.snapshotSha256}</dd></div>
