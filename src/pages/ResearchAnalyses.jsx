@@ -6,6 +6,7 @@ import { publicErrorMessage } from '../publicError';
 import { createAnalysis, getAnalysis, listAnalyses, listReferenceOptions, updateAnalysis } from '../analyses/researchAnalysisApi';
 import { RESEARCH_ANALYSIS_ID, RESEARCH_ANALYSIS_LIMITS } from '../../shared/researchAnalysis.mjs';
 import { savedReferenceId, savedReferenceTitle } from '../analyses/savedWorkReference';
+import { formatDay } from '../dates';
 
 const NotebookWorkspace = React.lazy(() => import('../notebooks/NotebookWorkspace'));
 const ExistingWorkBrowser = React.lazy(() => import('../analyses/ExistingWorkBrowser'));
@@ -40,7 +41,7 @@ function rebaseDraft(draft, latest) {
 }
 const describeTime = value => {
   const date = new Date(value);
-  return Number.isNaN(date.getTime()) ? 'Saved in this project' : `Updated ${date.toLocaleDateString()}`;
+  return Number.isNaN(date.getTime()) ? 'Saved in this project' : `Updated ${formatDay(date)}`;
 };
 
 const NOTICE_MS = 6000;
@@ -335,7 +336,7 @@ function ProjectAnalyses({ projectId, projectName, role, userId, theme, isActive
           {!loading && !error && !items.length && <div className="py-5"><p className="text-sm font-medium">{status === 'archived' ? 'No archived analyses' : 'No analyses yet'}</p><p className="mt-1 text-sm text-textMuted">{status === 'archived' ? 'Archived work stays available here.' : canWrite ? 'Click New analysis and write down the question you want to answer.' : 'Analyses created by your project colleagues will appear here.'}</p></div>}
           <ul aria-label="Analysis list" tabIndex={0} className="divide-y divide-border rounded focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary lg:min-h-0 lg:flex-1 lg:overflow-auto">{items.map(item => <li key={item.id}><button ref={element => { if (element) rowButtons.current.set(item.id, element); else rowButtons.current.delete(item.id); }} type="button" disabled={!!mutation} aria-pressed={selected?.id === item.id} onClick={() => void open(item)}
             className={`w-full rounded px-3 py-4 text-left transition-colors hover:bg-primary/5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary ${selected?.id === item.id ? 'bg-primary/10' : ''}`}>
-            <span className="block break-words text-sm font-semibold">{item.name}</span><span className="mt-1.5 block text-xs text-textMuted">{describeTime(item.updatedAt)}{drafts[item.id] ? ' · Draft edited' : ''}</span>
+            <span className="block break-words text-sm font-semibold">{item.name}</span><span className="mt-1.5 block text-xs text-textMuted">{describeTime(item.updatedAt)}{drafts[item.id] ? ' · Unsaved changes' : ''}</span>
           </button></li>)}</ul>
           {nextCursor && <button type="button" className="btn btn-secondary mt-4 shrink-0" disabled={loading} onClick={() => void load(nextCursor)}>Load more analyses</button>}
         </section>
@@ -343,7 +344,7 @@ function ProjectAnalyses({ projectId, projectName, role, userId, theme, isActive
           {!selected ? (items.length ? <div className="px-2 pt-2 text-sm text-textMuted"><p>Select an analysis to open its question and linked material.</p></div> : null) : <div className="space-y-5">
             <button ref={detailBack} type="button" className="inline-flex items-center gap-2 rounded text-sm text-textMuted underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary lg:hidden" onClick={() => setDetailOpen(false)}><ArrowLeft size={15} />All analyses</button>
             <div className="flex flex-wrap items-center justify-between gap-2"><span className="text-xs text-textMuted">{selected.status === 'archived' ? 'Archived' : 'Project analysis'}</span>
-              {!canWrite && <span className="text-xs text-textMuted">View access</span>}{dirty && <span role="status" className="text-xs text-primary">Draft edited</span>}</div>
+              {!canWrite && <span className="text-xs text-textMuted">View access</span>}{dirty && <span role="status" className="text-xs text-primary">Unsaved changes</span>}</div>
             <div className="flex flex-wrap gap-2">
               <button type="button" className="btn btn-secondary inline-flex items-center gap-2 text-sm" onClick={() => { setNotebookVisited(true); setNotebookOpen(true); }}><FileText size={15} />Open documents</button>
               <button ref={attachmentsButton} type="button" className="btn btn-secondary inline-flex items-center gap-2 text-sm" onClick={() => { setAttachmentsVisited(true); setAttachmentsOpen(true); }}><Link2 size={15} />Attach outside results</button>
@@ -389,7 +390,7 @@ function ProjectAnalyses({ projectId, projectName, role, userId, theme, isActive
             {canWrite && <div className="flex flex-wrap items-center gap-3 border-t border-border pt-4">
               {selected.status === 'active' && <button ref={saveChangesButton} type="button" className="btn btn-primary inline-flex items-center gap-2" disabled={!!mutation || !dirty || !draft.name.trim() || !!conflict || overReferenceLimit || connection.blocked} onClick={() => void save()}>{mutation === 'save' && <Loader2 size={15} className="animate-spin" />}{mutation === 'save' ? 'Saving…' : 'Save now'}</button>}
               <button type="button" className="btn btn-secondary inline-flex items-center gap-2 text-sm" disabled={!!mutation || !!conflict || overReferenceLimit || connection.blocked || !draft.name.trim()} onClick={() => void save(selected.status === 'archived' ? 'active' : 'archived')}><Archive size={14} />{selected.status === 'archived' ? 'Restore analysis' : dirty ? 'Save and archive' : 'Archive'}</button>
-              {selected.status === 'active' && <span className="text-xs text-textMuted" aria-live="polite">{mutation === 'save' ? '' : dirty ? (autosaveReady ? 'Unsaved edits. Saving in a moment.' : 'Unsaved edits.') : 'Edits save on their own a moment after you stop typing.'}</span>}
+              {selected.status === 'active' && <span className="text-xs text-textMuted" aria-live="polite">{mutation === 'save' ? '' : !draft.name.trim() ? 'Enter a name to save. Changes are kept here until the analysis has one.' : dirty ? (autosaveReady ? 'Unsaved changes. Saving in a moment.' : 'Unsaved changes.') : 'Edits save on their own a moment after you stop typing.'}</span>}
             </div>}
             <p className="text-xs leading-relaxed text-textMuted">The analysis has its own identity. Linked objects and results keep their original versions and access rules.</p>
           </div>}

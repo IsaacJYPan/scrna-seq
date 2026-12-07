@@ -288,7 +288,7 @@ export default function NotebookWorkspace({ projectId, projectName, analysis, ro
     {docs.index.error && <p role="alert" className="text-xs text-danger">{docs.index.error}</p>}
     <ul className="space-y-1">{docs.index.items.map(item => <li key={item.id}><button type="button" aria-current={selectedId === item.id ? 'page' : undefined}
       className={`w-full break-words rounded p-2 text-left text-sm focus-visible:ring-2 focus-visible:ring-primary ${selectedId === item.id ? 'bg-primary/10 font-semibold text-text' : 'text-textMuted hover:bg-primary/5'}`} onClick={() => void docs.open(item.id)}>
-      {item.title}{' '}<span className="mt-1 block text-xs font-normal text-textMuted">{item.documentKind === 'script' || scriptInfo(docs.drafts[item.id]?.content || (selectedId === item.id ? draft?.content : null)) ? `${item.defaultLanguage === 'python' ? 'Python' : 'R'} script` : `${item.cellCount} ${item.cellCount === 1 ? 'cell' : 'cells'}`} · {docs.drafts[item.id]?.dirty ? 'Draft edited' : `v${item.version}`}</span>
+      {item.title}{' '}<span className="mt-1 block text-xs font-normal text-textMuted">{item.documentKind === 'script' || scriptInfo(docs.drafts[item.id]?.content || (selectedId === item.id ? draft?.content : null)) ? `${item.defaultLanguage === 'python' ? 'Python' : 'R'} script` : `${item.cellCount} ${item.cellCount === 1 ? 'cell' : 'cells'}`} · {docs.drafts[item.id]?.dirty ? 'Unsaved changes' : `v${item.version}`}</span>
     </button></li>)}</ul>
     {!docs.index.loading && !docs.index.items.length && <p className="text-xs leading-relaxed text-textMuted">No documents yet.</p>}
     {docs.index.nextCursor && <button type="button" className="text-xs text-primary underline" disabled={docs.index.loading} onClick={() => void docs.loadMore()}>More documents</button>}
@@ -323,7 +323,7 @@ export default function NotebookWorkspace({ projectId, projectName, analysis, ro
 
   if (!analysis) return null;
   return <AnalysisShell projectName={projectName} analysisName={analysis.name} documentTitle={draft?.title || 'Documents'} onOpenOverview={onOpenOverview}
-    outline={outline} status={<span className={draft?.dirty ? 'text-primary' : 'text-textMuted'}>{draft?.dirty ? 'Draft edited' : selected ? `Saved version ${selected.version}` : 'Project documents'}</span>}
+    outline={outline} status={<span className={draft?.dirty ? 'text-primary' : 'text-textMuted'}>{draft?.dirty ? 'Unsaved changes' : selected ? `Saved version ${selected.version}` : 'Project documents'}</span>}
     inspector={inspectorContent} inspectorTitle={inspector?.kind === 'source' ? 'Saved source' : inspector?.kind === 'submission-source' ? inspector.unsubmitted ? 'Unsubmitted source' : 'Submitted source' : inspector?.kind === 'private-source' ? 'Private draft' : 'Linked material'} onCloseInspector={() => setInspector(null)}
     toolbar={<>{selected && <button type="button" className="btn btn-secondary text-xs" onClick={() => void inspectSaved(selected.versionId)}>Saved source</button>}
       {script && <button type="button" className="btn btn-secondary text-xs" title="Export the current edited script source" onClick={exportScript}>Export script</button>}
@@ -345,7 +345,7 @@ export default function NotebookWorkspace({ projectId, projectName, analysis, ro
         } : undefined} />}
       {Object.entries(imports).filter(([, mode]) => mode).map(([scope, mode]) => <div key={scope} hidden={scope !== analysis.id}>{importPanel(scope, mode)}</div>)}
       {pendingImportKind && !imports[analysis.id] && importPanel(analysis.id, pendingImportKind)}
-      {creatingHere && <form aria-label="New notebook" className="space-y-4 rounded-lg border border-border bg-surface p-5" onSubmit={async event => {
+      {creatingHere && <form aria-label="New notebook" className="space-y-4 rounded-lg border border-border bg-surface p-5" onKeyDown={event => { if (event.key === 'Escape' && !docs.creating && !docs.pendingCreate) { event.preventDefault(); setCreation(null); } }} onSubmit={async event => {
         event.preventDefault();
         if (!docs.pendingCreate && !creation?.title?.trim()) return;
         const created = await docs.create(creation?.title || '', creation?.language || 'R');
@@ -353,7 +353,7 @@ export default function NotebookWorkspace({ projectId, projectName, analysis, ro
       }}>
         <h3 className="text-lg font-semibold">New notebook</h3><p className="text-sm text-textMuted">Source in this notebook is shared with project members. Saving does not execute code.</p>
         <label className="block text-sm">Notebook title<input autoFocus aria-label="New notebook title" maxLength={160} className="input mt-2 w-full" value={creation?.title || ''} disabled={docs.creating || docs.pendingCreate} onChange={event => setCreation(current => ({ ...current, title: event.target.value }))} placeholder="For example, cell composition across donors" /></label>
-        <label className="block text-sm">Default language<select aria-label="New notebook language" className="input ml-3" value={creation?.language || 'R'} disabled={docs.creating || docs.pendingCreate} onChange={event => setCreation(current => ({ ...current, language: event.target.value }))}><option value="R">R</option><option value="python">Python</option></select></label>
+        <label className="block text-sm">Default language<select aria-label="New notebook language" className="input mt-2 block w-full sm:w-48" value={creation?.language || 'R'} disabled={docs.creating || docs.pendingCreate} onChange={event => setCreation(current => ({ ...current, language: event.target.value }))}><option value="R">R</option><option value="python">Python</option></select></label>
         {docs.creationProblem && <p role="alert" className="text-sm text-danger">{docs.creationProblem.message}</p>}
         <div className="flex flex-wrap gap-3"><button type="submit" className="btn btn-primary" disabled={docs.creating || connection.blocked || (!docs.pendingCreate && !creation?.title?.trim())}>{docs.creating ? 'Creating…' : docs.pendingCreate ? 'Retry create' : 'Create notebook'}</button>
           <button type="button" className="btn btn-secondary" disabled={docs.creating || docs.pendingCreate} onClick={() => setCreation(null)}>Cancel</button></div>

@@ -10,6 +10,7 @@ import AgentSandboxes from './AgentSandboxes';
 import AgentReports from './AgentReports';
 import ExactDetails from '../components/ExactDetails';
 import { PageTabs, TabPanel } from '../components/PageTabs';
+import { formatDateTime } from '../dates';
 
 // Human governance for delegated agents (docs/spec.md phases 0-1). This page
 // only displays and changes delegations; every rule is enforced server-side.
@@ -43,7 +44,7 @@ function sameSet(a, b) {
 function formatDate(value) {
   if (!value) return '—';
   const date = new Date(value);
-  return Number.isNaN(date.getTime()) ? '—' : date.toLocaleString();
+  return Number.isNaN(date.getTime()) ? '—' : formatDateTime(date);
 }
 
 function StatusBadge({ status }) {
