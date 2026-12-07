@@ -811,7 +811,7 @@ it('hides old retained bodies while deletion completion is unconfirmed and recov
 it('keeps a source-specific chooser failure local without revoking owned preparation access or unsent choices', async () => {
   await frame(); await choose();
   state.onOptions = request => request.query.get('kind') === 'results' ? failure(404, 'ANALYSIS_SNAPSHOT_SOURCE_UNAVAILABLE') : snapshotOptions(request.query.get('kind'));
-  fireEvent.click(within(screen.getByRole('region', { name: 'Choose retained findings' })).getByRole('button', { name: 'Refresh saved choices' }));
+  fireEvent.click(within(screen.getByRole('region', { name: 'Choose retained findings' })).getByRole('button', { name: 'Refresh attached tables and figures' }));
   await screen.findByRole('alert'); expect(screen.getByRole('spinbutton', { name: 'First data row for finding 1' })).toHaveValue(1);
   expect(screen.getByRole('button', { name: 'Prepare private preview' })).toBeEnabled();
 });

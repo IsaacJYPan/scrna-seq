@@ -101,6 +101,9 @@ export default function AccountSecurity({ user, onPasswordChanged, onSessionInva
               onChange={setNewPassword}
               autoComplete="new-password"
             />
+            {newPassword && !meetsLength && (
+              <p className="-mt-2 text-sm text-textMuted">{passwordPolicy.minLength - newPasswordLength} more characters to go.</p>
+            )}
             <PasswordField
               id="confirm-password"
               label="Confirm new password"
@@ -109,9 +112,6 @@ export default function AccountSecurity({ user, onPasswordChanged, onSessionInva
               autoComplete="new-password"
             />
 
-            {newPassword && !meetsLength && (
-              <p className="text-sm text-textMuted">{passwordPolicy.minLength - newPasswordLength} more characters to go.</p>
-            )}
             {/* Only flag a mismatch once the confirmation has diverged or is complete. */}
             {confirmation && !confirmationMatches && (confirmation.length >= newPassword.length || !newPassword.startsWith(confirmation)) && (
               <p className="text-sm text-danger">The new passwords do not match.</p>

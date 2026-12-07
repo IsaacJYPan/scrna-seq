@@ -169,8 +169,10 @@ function ProjectAnalyses({ projectId, projectName, role, userId, theme, isActive
   useEffect(() => {
     if (returnSignal === lastReturn.current) return;
     lastReturn.current = returnSignal;
+    // A sidebar click first leaves any sub-page; once on the analysis itself, it returns to the list.
+    if (!(notebookOpen || attachmentsOpen || preparationOpen || publicationsOpen || adoptionOpen)) setDetailOpen(false);
     setNotebookOpen(false); setAttachmentsOpen(false); setPreparationOpen(false); setPublicationsOpen(false); setAdoptionOpen(false);
-  }, [returnSignal]);
+  }, [returnSignal]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const open = async item => {
     setNotebookOpen(false);

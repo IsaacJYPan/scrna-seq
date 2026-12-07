@@ -23,7 +23,7 @@ function Choices({ state, overviewDirty, onReturnToSave }) {
     if (results.length + linkedResults.length < limits.results && !results.some(value => key(value) === key(item))) setResults(previous => [...previous, item]);
   };
   function more(kind) {
-    return <div className="flex flex-wrap items-center gap-3 text-xs"><button type="button" className="btn btn-secondary px-2.5 py-1 text-xs" disabled={!!optionLoading[kind]} onClick={() => void loadOptions(kind)}>Refresh saved choices</button>
+    return <div className="flex flex-wrap items-center gap-3 text-xs"><button type="button" className="btn btn-secondary px-2.5 py-1 text-xs" disabled={!!optionLoading[kind]} onClick={() => void loadOptions(kind)}>{kind === 'results' ? 'Refresh attached tables and figures' : 'Refresh saved sources'}</button>
       {options[kind]?.cursor && <button type="button" className="btn btn-secondary px-2.5 py-1 text-xs" disabled={!!optionLoading[kind]} onClick={() => void loadOptions(kind, options[kind].cursor)}>Load older saved choices</button>}{optionLoading[kind] && <span role="status">Loading saved versions…</span>}</div>;
   }
   return <form aria-label="Prepare private snapshot" onSubmit={prepare} className="mx-auto w-full max-w-4xl space-y-7 pb-8">
