@@ -341,6 +341,12 @@
     border-color: var(--color-border) !important;
   }
 
+  /* Fields the app has marked invalid keep a red border, focused or not. */
+  :root .input[aria-invalid="true"], :root .input[aria-invalid="true"]:focus,
+  :root:not([data-theme="dark"]) .input[aria-invalid="true"] {
+    border-color: var(--color-danger) !important;
+  }
+
   :root:not([data-theme="dark"]) table thead.bg-slate-800,
   :root:not([data-theme="dark"]) thead.bg-slate-800 {
     background-color: color-mix(in srgb, var(--color-background) 60%, #fff) !important;

@@ -2,7 +2,7 @@ import SeuratPipelineSettings from './SeuratPipelineSettings';
 import { guessDonors } from './guessDonors';
 import { applySampleSheet, sampleSheetTemplate } from '../sampleSheet';
 import React, { useState } from 'react';
-import { FileUp, Zap, Loader2, RefreshCw, Archive, FolderOpen, Laptop } from 'lucide-react';
+import { FileUp, Zap, Loader2, RefreshCw, Archive, FolderOpen, Laptop, Lock } from 'lucide-react';
 import ServerDataFilePicker from './ServerDataFilePicker';
 import ComputerFilePicker from './ComputerFilePicker';
 import useComputeRunner from '../runtime/useComputeRunner';
@@ -1250,7 +1250,7 @@ export function SeuratPipelinePanel({
                   </button>}
               </div>
             </div>
-            {!guidedReady && <p className="text-sm text-textMuted">The steps below stay locked until then.</p>}
+            {!guidedReady && <p className="text-sm text-textMuted">The steps below unlock once a dataset is chosen.</p>}
             <ol className="divide-y divide-border rounded border border-border bg-background/40">
               {[
                 ['inspect', 'Inspect', 'Check the input data and metadata.'],
@@ -1268,6 +1268,7 @@ export function SeuratPipelinePanel({
                   </div>
                   {guidedReady && <button type="button" onClick={() => openGuidedStep(route)}
                     className="btn btn-secondary text-sm" aria-label={`Open ${title}`}>Open</button>}
+                  {!guidedReady && <span className="inline-flex items-center gap-1 text-xs text-textMuted"><Lock size={13} aria-hidden="true" />Locked</span>}
                 </li>
               ))}
             </ol>
