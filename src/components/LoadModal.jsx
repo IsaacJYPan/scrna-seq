@@ -26,6 +26,21 @@ export function isLiveLoadResult(result) {
   return Number.isFinite(cells) && cells > 0 && Number.isFinite(features) && features > 0;
 }
 
+// Whole-number filter field. What the person typed stays visible until it is a
+// valid count, so a stray minus sign or letter is never silently rewritten.
+function CountInput({ value, onChange, label, onValidityChange, max = 100000 }) {
+  const [draft, setDraft] = React.useState(String(value));
+  React.useEffect(() => { setDraft(current => (Number(current) === value && /^\d+$/.test(current) ? current : String(value))); }, [value]);
+  const valid = /^\d+$/.test(draft) && Number(draft) <= max;
+  React.useEffect(() => { onValidityChange?.(label, valid); }, [label, valid, onValidityChange]);
+  return <>
+    <input type="text" inputMode="numeric" aria-label={label} aria-invalid={!valid} value={draft}
+      onChange={event => { const next = event.target.value.trim(); setDraft(next); if (/^\d+$/.test(next) && Number(next) <= max) onChange(Number(next)); }}
+      onBlur={() => { if (!valid) setDraft(String(value)); }}
+      className={`w-16 rounded border bg-transparent px-1 text-xs text-white text-right focus:outline-none focus:ring-2 focus:ring-cyan-500 ${valid ? 'border-transparent' : 'border-danger'}`} />
+  </>;
+}
+
 export default function LoadModal({
   onClose,
   onLoaded,
@@ -40,6 +55,10 @@ export default function LoadModal({
   const [showMore, setShowMore] = useState(false);
   const [minCells, setMinCells] = useState(3);
   const [minFeatures, setMinFeatures] = useState(200);
+  const [invalidFilters, setInvalidFilters] = useState([]);
+  const trackFilterValidity = React.useCallback((label, valid) => {
+    setInvalidFilters(current => valid ? current.filter(item => item !== label) : current.includes(label) ? current : [...current, label]);
+  }, []);
   const [error, setError] = useState(null);
   // null = not known yet; the demo stays offered unless R says its data is missing.
   const [demoInstalled, setDemoInstalled] = useState(null);
@@ -485,19 +504,11 @@ export default function LoadModal({
               <div className="flex gap-3">
                 <div className="flex-1 flex items-center justify-between bg-slate-800 rounded-lg px-3 py-2 border border-slate-700">
                   <span className="text-xs text-slate-400 font-medium">min.cells</span>
-                  <input
-                    type="number" min="0" value={minCells}
-                    onChange={e => setMinCells(parseInt(e.target.value) || 0)}
-                    className="w-16 bg-transparent text-xs text-white text-right focus:outline-none"
-                  />
+                  <CountInput label="Minimum cells per gene" value={minCells} onChange={setMinCells} onValidityChange={trackFilterValidity} />
                 </div>
                 <div className="flex-1 flex items-center justify-between bg-slate-800 rounded-lg px-3 py-2 border border-slate-700">
                   <span className="text-xs text-slate-400 font-medium">min.features</span>
-                  <input
-                    type="number" min="0" value={minFeatures}
-                    onChange={e => setMinFeatures(parseInt(e.target.value) || 0)}
-                    className="w-16 bg-transparent text-xs text-white text-right focus:outline-none"
-                  />
+                  <CountInput label="Minimum genes per cell" value={minFeatures} onChange={setMinFeatures} onValidityChange={trackFilterValidity} />
                 </div>
               </div>
             </div>
@@ -645,26 +656,19 @@ export default function LoadModal({
                       <label className="flex-1 flex items-center justify-between gap-2 bg-slate-800 rounded-lg px-3 py-2 border border-slate-700">
                         <span className="text-xs text-slate-400">Keep genes found in at least</span>
                         <span className="flex items-center gap-1 text-xs text-slate-400">
-                          <input
-                            type="number" min="0" value={minCells}
-                            onChange={e => setMinCells(parseInt(e.target.value) || 0)}
-                            className="w-12 bg-transparent text-xs text-white text-right focus:outline-none"
-                          />
+                          <CountInput label="Minimum cells per gene" value={minCells} onChange={setMinCells} onValidityChange={trackFilterValidity} />
                           cells
                         </span>
                       </label>
                       <label className="flex-1 flex items-center justify-between gap-2 bg-slate-800 rounded-lg px-3 py-2 border border-slate-700">
                         <span className="text-xs text-slate-400">Keep cells with at least</span>
                         <span className="flex items-center gap-1 text-xs text-slate-400">
-                          <input
-                            type="number" min="0" value={minFeatures}
-                            onChange={e => setMinFeatures(parseInt(e.target.value) || 0)}
-                            className="w-12 bg-transparent text-xs text-white text-right focus:outline-none"
-                          />
+                          <CountInput label="Minimum genes per cell" value={minFeatures} onChange={setMinFeatures} onValidityChange={trackFilterValidity} />
                           genes
                         </span>
                       </label>
                     </div>
+                    {invalidFilters.length > 0 && <p role="alert" className="mt-2 text-xs text-danger">Enter a whole number from 0 to 100,000. Until then the last valid value ({minCells} cells, {minFeatures} genes) is used.</p>}
                   </div>
                 )}
                 {moreOptions.map(renderOption)}

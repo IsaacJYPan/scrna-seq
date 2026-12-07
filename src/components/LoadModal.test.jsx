@@ -24,3 +24,16 @@ it('keeps H5AD offered when the server has SeuratDisk', async () => {
   expect(await screen.findByText('AnnData (.h5ad) or .h5seurat files. Needs the SeuratDisk R package.')).toBeInTheDocument();
   expect(screen.getByText('H5AD / H5Seurat').closest('button')).not.toBeDisabled();
 });
+
+it('keeps what was typed in a starting filter and flags it instead of rewriting it', async () => {
+  renderModal({ h5ad_load: [true], datasets: { pbmc3k: true }, rds_load: [true] });
+  fireEvent.click(screen.getByText('More sources and options'));
+  const field = await screen.findByRole('textbox', { name: 'Minimum genes per cell' });
+  fireEvent.change(field, { target: { value: '-5abc' } });
+  expect(field).toHaveValue('-5abc');
+  expect(field).toHaveAttribute('aria-invalid', 'true');
+  expect(screen.getByRole('alert')).toHaveTextContent('Enter a whole number from 0 to 100,000');
+  fireEvent.change(field, { target: { value: '250' } });
+  expect(field).toHaveValue('250');
+  expect(field).toHaveAttribute('aria-invalid', 'false');
+});
