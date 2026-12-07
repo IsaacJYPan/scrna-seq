@@ -1724,6 +1724,8 @@ export default function App() {
 
   return (
     <div className="flex flex-col sm:flex-row bg-background text-text overflow-hidden relative h-dvh w-screen">
+      <a href="#main-content" onClick={(event) => { event.preventDefault(); document.getElementById('main-content')?.focus(); }}
+        className="sr-only focus:not-sr-only focus:absolute focus:left-3 focus:top-3 focus:z-[100] focus:rounded-md focus:bg-surface focus:px-3 focus:py-2 focus:text-sm focus:text-text focus:shadow-lg focus:outline focus:outline-2 focus:outline-primary">Skip to main content</a>
       <Sidebar
         activeTab={activeTab}
         setActiveTab={selectFromSidebar}
@@ -1747,7 +1749,7 @@ export default function App() {
         figuresCount={figuresCount}
         deploymentPolicy={deploymentPolicy}
       />
-      <main className="flex-1 flex flex-col relative overflow-hidden min-h-0 min-w-0">
+      <main id="main-content" tabIndex={-1} className="flex-1 flex flex-col relative overflow-hidden min-h-0 min-w-0 focus:outline-none">
         <h1 className="sr-only">{APP_NAME} Workbench — {TAB_TITLES[activeTab] || 'Current view'}</h1>
         <ExecutionTargetIndicator deploymentPolicy={deploymentPolicy} userId={user?.id} projectId={activeProjectIdForPipeline} projectName={currentWs?.projects?.find(project => project.id === activeProjectIdForPipeline)?.name || ''} onOpenProjects={returnToWorkspace} onOpenCompute={() => setActiveTab('compute')} />
         {/* Notices float over the page so they never push its content around. */}
