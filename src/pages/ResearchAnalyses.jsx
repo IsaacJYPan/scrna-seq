@@ -44,6 +44,14 @@ const describeTime = value => {
 };
 
 const NOTICE_MS = 6000;
+const NAME_MAX = 160;
+
+// Shows how close a name is to its length limit once it gets near it.
+function NameCount({ value }) {
+  const length = [...(value || '')].length;
+  if (length < NAME_MAX - 20) return null;
+  return <span className={`mt-1 block text-xs ${length >= NAME_MAX ? 'text-amber-700 dark:text-amber-300' : 'text-textMuted'}`}>{length} of {NAME_MAX} characters</span>;
+}
 
 function ProjectAnalyses({ projectId, projectName, role, userId, theme, isActive, returnSignal = 0, onOpenWorkspace, onOpenAdvanced, onOpenOriginal, onOpenWorkflow, connection }) {
   const [items, setItems] = useState([]);
@@ -309,7 +317,7 @@ function ProjectAnalyses({ projectId, projectName, role, userId, theme, isActive
       {creating && <form onSubmit={create} aria-label="New analysis" className="mb-7 max-w-2xl space-y-4 rounded-lg border border-border bg-surface p-5 lg:max-h-[55%] lg:shrink-0 lg:overflow-auto">
         <h3 className="font-semibold">Start an analysis</h3>
         <label className="block text-sm">Analysis name<input aria-label="Analysis name" autoFocus required maxLength={160} value={newName} disabled={!!mutation || !!pendingCreate.current}
-          onChange={event => setNewName(event.target.value)} className="mt-1.5 w-full rounded border border-border bg-background px-3 py-2" placeholder="For example, treatment response across donors" /></label>
+          onChange={event => setNewName(event.target.value)} className="mt-1.5 w-full rounded border border-border bg-background px-3 py-2" placeholder="For example, treatment response across donors" /><NameCount value={newName} /></label>
         <label className="block text-sm">Research question or notes<textarea aria-label="Research question or notes" value={newDescription} maxLength={8000} disabled={!!mutation || !!pendingCreate.current}
           onChange={event => setNewDescription(event.target.value)} rows={3} className="mt-1.5 w-full rounded border border-border bg-background px-3 py-2" /></label>
         {pendingCreate.current && !mutation && <p className="text-xs text-textMuted">Retry checks the same creation request. It will not create a second copy.</p>}
@@ -354,7 +362,7 @@ function ProjectAnalyses({ projectId, projectName, role, userId, theme, isActive
               }}>Keep my edits with latest saved work</button>
               <p className="text-xs text-textMuted">Your edits are kept. Untouched text and links use the latest saved version; your added or removed links are applied to it. Review the merged material before saving.</p>
             </section>}
-            <label className="block text-sm font-medium">Analysis name<input aria-label="Analysis name" value={draft.name} maxLength={160} readOnly={!canWrite || selected.status === 'archived'} disabled={!!mutation} onChange={event => edit({ name: event.target.value })} className="mt-2 w-full rounded border border-border bg-surface px-3 py-2.5 text-base font-semibold" /></label>
+            <label className="block text-sm font-medium">Analysis name<input aria-label="Analysis name" value={draft.name} maxLength={160} readOnly={!canWrite || selected.status === 'archived'} disabled={!!mutation} onChange={event => edit({ name: event.target.value })} className="mt-2 w-full rounded border border-border bg-surface px-3 py-2.5 text-base font-semibold" /><NameCount value={draft.name} /></label>
             <label className="block text-sm font-medium">Research question or notes<textarea aria-label="Research question or notes" value={draft.description} maxLength={8000} readOnly={!canWrite || selected.status === 'archived'} disabled={!!mutation} onChange={event => edit({ description: event.target.value })} rows={5} className="mt-2 w-full rounded border border-border bg-surface px-3 py-2.5 text-sm leading-relaxed" /></label>
             <section aria-label="Linked material" className="border-t border-border pt-5">
               <div className="mb-3 flex flex-wrap items-center justify-between gap-2"><h3 className="text-sm font-semibold">Linked material</h3>{canWrite && selected.status !== 'archived' && <button type="button" className="btn btn-secondary inline-flex items-center gap-2 text-xs" disabled={!!mutation || optionsLoading || connection.blocked} onClick={() => options === null ? void showOptions() : setOptions(null)}><Link2 size={14} />{options === null ? 'Link saved material' : 'Close picker'}</button>}</div>
