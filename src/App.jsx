@@ -1,6 +1,7 @@
 import { copySavedVersionToServer } from './savedVersionCopy';
 import React, { useState, useEffect, useCallback, useRef } from 'react';
 import ExecutionTargetIndicator from './components/ExecutionTargetIndicator';
+import LiveUnavailable from './components/LiveUnavailable';
 import AnalysisStatusBar from './components/AnalysisStatusBar';
 import { SubmissionRecoveryNotice } from './components/SubmissionRecovery';
 import { clearSubmissionRecovery } from './executions/submissionRecovery';
@@ -1320,6 +1321,12 @@ export default function App() {
   // Nothing was ever saved for it (a load that failed), so there is no
   // saved version to reopen; offer loading again instead.
   const datasetNeverSaved = datasetInfo?.hasSavedVersion === false && !datasetUploadedOnly;
+  // Explore and Results pages work on analyzed data. Uploaded files that no
+  // pipeline has processed get the same "Not analyzed yet" card as the
+  // workflow steps instead of controls that cannot work yet.
+  const needsAnalyzedData = (page) => (datasetUploadedOnly && !liveReopening
+    ? <LiveUnavailable uploadedOnly onOpenTab={setActiveTab} />
+    : page);
   const pipelineProbeKeyRef = React.useRef(null);
   const pipelineProbeAttachedRef = React.useRef(false);
   const pipelineProbeAttemptsRef = React.useRef(0);
@@ -1662,22 +1669,22 @@ export default function App() {
         <ErrorBoundary key="pca" onReturn={returnToWorkspace}><TabContent id="pca" activeTab={activeTab} contextKey={objKey}><PCA key={objKey} {...props} /></TabContent></ErrorBoundary>
         <ErrorBoundary key="cluster" onReturn={returnToWorkspace}><TabContent id="cluster" activeTab={activeTab} contextKey={objKey}><Clustering key={objKey} {...props} /></TabContent></ErrorBoundary>
         <ErrorBoundary key="umap" onReturn={returnToWorkspace}><TabContent id="umap" activeTab={activeTab} contextKey={objKey}><UMAPView key={objKey} {...props} /></TabContent></ErrorBoundary>
-        <ErrorBoundary key="featureplot" onReturn={returnToWorkspace}><TabContent id="featureplot" activeTab={activeTab} contextKey={objKey}><FeaturePlot key={objKey} {...props} /></TabContent></ErrorBoundary>
+        <ErrorBoundary key="featureplot" onReturn={returnToWorkspace}><TabContent id="featureplot" activeTab={activeTab} contextKey={objKey}>{needsAnalyzedData(<FeaturePlot key={objKey} {...props} />)}</TabContent></ErrorBoundary>
         <ErrorBoundary key="tissue" onReturn={returnToWorkspace}><TabContent id="tissue" activeTab={activeTab} contextKey={objKey}><TissueMap key={objKey} {...props} /></TabContent></ErrorBoundary>
-        <ErrorBoundary key="heatmap" onReturn={returnToWorkspace}><TabContent id="heatmap" activeTab={activeTab} contextKey={objKey}><HeatmapPlot key={objKey} {...props} /></TabContent></ErrorBoundary>
-        <ErrorBoundary key="dotplot" onReturn={returnToWorkspace}><TabContent id="dotplot" activeTab={activeTab} contextKey={objKey}><DotPlot key={objKey} {...props} /></TabContent></ErrorBoundary>
-        <ErrorBoundary key="explore" onReturn={returnToWorkspace}><TabContent id="explore" activeTab={activeTab} contextKey={objKey}><ExploratoryAnalysis key={objKey} {...props} /></TabContent></ErrorBoundary>
-        <ErrorBoundary key="geneviewer" onReturn={returnToWorkspace}><TabContent id="geneviewer" activeTab={activeTab} contextKey={objKey}><GeneViewer key={objKey} {...props} /></TabContent></ErrorBoundary>
-        <ErrorBoundary key="deg" onReturn={returnToWorkspace}><TabContent id="deg" activeTab={activeTab} contextKey={objKey}><DifferentialExpression key={objKey} {...props} /></TabContent></ErrorBoundary>
+        <ErrorBoundary key="heatmap" onReturn={returnToWorkspace}><TabContent id="heatmap" activeTab={activeTab} contextKey={objKey}>{needsAnalyzedData(<HeatmapPlot key={objKey} {...props} />)}</TabContent></ErrorBoundary>
+        <ErrorBoundary key="dotplot" onReturn={returnToWorkspace}><TabContent id="dotplot" activeTab={activeTab} contextKey={objKey}>{needsAnalyzedData(<DotPlot key={objKey} {...props} />)}</TabContent></ErrorBoundary>
+        <ErrorBoundary key="explore" onReturn={returnToWorkspace}><TabContent id="explore" activeTab={activeTab} contextKey={objKey}>{needsAnalyzedData(<ExploratoryAnalysis key={objKey} {...props} />)}</TabContent></ErrorBoundary>
+        <ErrorBoundary key="geneviewer" onReturn={returnToWorkspace}><TabContent id="geneviewer" activeTab={activeTab} contextKey={objKey}>{needsAnalyzedData(<GeneViewer key={objKey} {...props} />)}</TabContent></ErrorBoundary>
+        <ErrorBoundary key="deg" onReturn={returnToWorkspace}><TabContent id="deg" activeTab={activeTab} contextKey={objKey}>{needsAnalyzedData(<DifferentialExpression key={objKey} {...props} />)}</TabContent></ErrorBoundary>
         <ErrorBoundary key="history" onReturn={returnToWorkspace}><TabContent id="history" activeTab={activeTab}><ProjectHistory {...props} refreshAnalysisObjects={refreshAnalysisObjects} onSelectAnalysisObject={handleSelectAnalysisObject} onLiveObjectAttached={handleLiveObjectAttached} setActiveTab={setActiveTab} /></TabContent></ErrorBoundary>
-        <ErrorBoundary key="enrichment" onReturn={returnToWorkspace}><TabContent id="enrichment" activeTab={activeTab} contextKey={objKey}><PathwayEnrichment key={objKey} {...props} /></TabContent></ErrorBoundary>
-        <ErrorBoundary key="cellchat" onReturn={returnToWorkspace}><TabContent id="cellchat" activeTab={activeTab} contextKey={objKey}><CellChat key={objKey} {...props} /></TabContent></ErrorBoundary>
+        <ErrorBoundary key="enrichment" onReturn={returnToWorkspace}><TabContent id="enrichment" activeTab={activeTab} contextKey={objKey}>{needsAnalyzedData(<PathwayEnrichment key={objKey} {...props} />)}</TabContent></ErrorBoundary>
+        <ErrorBoundary key="cellchat" onReturn={returnToWorkspace}><TabContent id="cellchat" activeTab={activeTab} contextKey={objKey}>{needsAnalyzedData(<CellChat key={objKey} {...props} />)}</TabContent></ErrorBoundary>
         <ErrorBoundary key="integrate" onReturn={returnToWorkspace}><TabContent id="integrate" activeTab={activeTab} contextKey={objKey}><BatchIntegration key={objKey} {...props} /></TabContent></ErrorBoundary>
         <ErrorBoundary key="publication" onReturn={returnToWorkspace}><TabContent id="publication" activeTab={activeTab}><Publication {...props} isActive={activeTab === 'publication'}
           projectId={galleryProjectId} projectName={galleryProject?.name || ''} projectRole={galleryProject?.role || null}
           figureRefreshToken={figureRefreshToken}
           onOpenAnalysisObject={(projectId, objectId) => handleSelectAnalysisObject(projectId, objectId)} /></TabContent></ErrorBoundary>
-        <ErrorBoundary key="validation" onReturn={returnToWorkspace}><TabContent id="validation" activeTab={activeTab}><Validation {...props} /></TabContent></ErrorBoundary>
+        <ErrorBoundary key="validation" onReturn={returnToWorkspace}><TabContent id="validation" activeTab={activeTab}>{needsAnalyzedData(<Validation {...props} />)}</TabContent></ErrorBoundary>
         <ErrorBoundary key="team" onReturn={returnToWorkspace}><TabContent id="team" activeTab={activeTab}><Collaborators {...props} workspaces={workspaces} setWorkspaces={setWorkspaces} activeWsIndex={activeWsIndex} /></TabContent></ErrorBoundary>
         <ErrorBoundary key="agents" onReturn={returnToWorkspace}><TabContent id="agents" activeTab={activeTab}><AgentAccess {...props} refreshAnalysisObjects={refreshAnalysisObjects} onSelectAnalysisObject={handleSelectAnalysisObject} setActiveTab={setActiveTab} /></TabContent></ErrorBoundary>
         <ErrorBoundary key="diagnostics" onReturn={returnToWorkspace}><TabContent id="diagnostics" activeTab={activeTab}><Diagnostics apiStatus={apiStatus} /></TabContent></ErrorBoundary>
