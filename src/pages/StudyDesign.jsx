@@ -85,6 +85,10 @@ export default function StudyDesign({ currentWs, datasetInfo, userId, callApi, u
   // Opens once conditions exist but samples are still missing, and then stays
   // as the person left it (adding the first sample must not fold it away).
   const [setupOpen, setSetupOpen] = useState(false);
+  // Where the comparison form sits is fixed when the project's design first
+  // loads: above the setup when the design is already complete, below it
+  // otherwise, so finishing the setup does not push the panel being edited.
+  const [compareFirst, setCompareFirst] = useState({ projectId: null, value: false });
   const [sample, setSample] = useState({
     name: '',
     conditionId: '',
@@ -185,6 +189,8 @@ export default function StudyDesign({ currentWs, datasetInfo, userId, callApi, u
       if (request !== designRequestRef.current) return;
       setConditions(nextConditions || []);
       setSamples(nextSamples || []);
+      setCompareFirst((current) => current.projectId === projectId ? current
+        : { projectId, value: (nextConditions || []).length >= 2 && (nextSamples || []).length > 0 });
       setContrasts(nextContrasts || []);
       setBindings(nextBindings || []);
       setBindingsContext({ projectId, objectId });
@@ -445,6 +451,20 @@ export default function StudyDesign({ currentWs, datasetInfo, userId, callApi, u
 
   const branchChoices = latestVersions(objects, [objectId, datasetInfo?.id]);
 
+  const comparisonForm = conditions.length >= 2 && samples.length > 0 && <ComparisonForm
+      contrast={contrast}
+      setContrast={setContrast}
+      conditions={conditions}
+      selectIds={selectIds}
+      busy={busy}
+      objectId={objectId}
+      cellTypeColumns={columns}
+      batchesKnown={samples.some((item) => item.batch)}
+      samples={samples}
+      onSubmit={createContrast}
+      savedNotice={savedContrastName ? `Saved "${savedContrastName}". Run it under Saved comparisons below.` : ''}
+    />;
+
   return (
     <div className="page-scroll custom-scrollbar text-text">
       <div className="page-column space-y-5">
@@ -568,18 +588,7 @@ export default function StudyDesign({ currentWs, datasetInfo, userId, callApi, u
         ))}
 
         <fieldset disabled={!canWriteStudyDesign} className="space-y-4 min-w-0">
-          {conditions.length >= 2 && samples.length > 0 && <ComparisonForm
-            contrast={contrast}
-            setContrast={setContrast}
-            conditions={conditions}
-            selectIds={selectIds}
-            busy={busy}
-            objectId={objectId}
-            cellTypeColumns={columns}
-            batchesKnown={samples.some((item) => item.batch)}
-            onSubmit={createContrast}
-            savedNotice={savedContrastName ? `Saved "${savedContrastName}". Run it under Saved comparisons below.` : ''}
-          />}
+          {compareFirst.value && comparisonForm}
 
           <details className="card min-w-0 p-4" open={setupOpen} onToggle={(event) => setSetupOpen(event.currentTarget.open)}>
             <summary className="cursor-pointer text-sm font-medium">
@@ -619,9 +628,11 @@ export default function StudyDesign({ currentWs, datasetInfo, userId, callApi, u
               />}
             </div>
           </details>
+          {!compareFirst.value && comparisonForm}
         </fieldset>
 
         <SavedContrasts
+          formShown={Boolean(comparisonForm)}
           contrasts={contrasts}
           canWriteStudyDesign={canWriteStudyDesign}
           busy={busy}

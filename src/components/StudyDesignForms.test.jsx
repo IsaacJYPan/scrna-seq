@@ -12,6 +12,15 @@ function renderForm(unitOfReplication) {
 }
 
 describe('ComparisonForm', () => {
+  it('says which compared condition has too few samples to act as replicates', () => {
+    const conditions = [{ id: 'c1', name: 'treated' }, { id: 'c2', name: 'control' }];
+    render(<ComparisonForm contrast={{ ...base, numeratorConditionId: 'c1', denominatorConditionId: 'c2' }} setContrast={vi.fn()} conditions={conditions}
+      samples={[{ id: 's1', conditionId: 'c1' }, { id: 's2', conditionId: 'c1' }, { id: 's3', conditionId: 'c2' }]}
+      selectIds={selectIds} busy={false} objectId="ao_1" onSubmit={vi.fn()} />);
+    expect(screen.getByText(/at least two samples/)).toHaveTextContent('control has 1.');
+    expect(screen.getByText(/at least two samples/)).not.toHaveTextContent('treated has');
+  });
+
   it('says why pairing is off for independent samples', () => {
     renderForm('sample');
     const paired = screen.getByRole('checkbox', { name: 'Paired by donor' });

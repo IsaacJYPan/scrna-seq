@@ -338,6 +338,7 @@ export function ComparisonForm({
   cellTypeColumns = [],
   batchesKnown = false,
   savedNotice = '',
+  samples = null,
 }) {
   const adjustBatch = Array.isArray(contrast.covariates) && contrast.covariates.includes('batch');
   const overall = contrast.testKind === 'overall';
@@ -368,6 +369,11 @@ export function ComparisonForm({
     </div>
   );
   const sameCondition = contrast.numeratorConditionId && contrast.numeratorConditionId === contrast.denominatorConditionId;
+  // Samples are the replicates, so each compared condition needs two or more.
+  const comparedIds = overall ? included : [contrast.numeratorConditionId, contrast.denominatorConditionId].filter(Boolean);
+  const shortConditions = Array.isArray(samples) && !sameCondition ? comparedIds
+    .map((id) => ({ name: conditions.find((item) => item.id === id)?.name || 'A condition', count: samples.filter((item) => item.conditionId === id).length }))
+    .filter((item) => item.count < 2) : [];
   return (
     <form className="card min-w-0 p-4 grid grid-cols-1 sm:grid-cols-2 gap-3" onSubmit={onSubmit}>
       <div className="sm:col-span-2">
@@ -506,6 +512,9 @@ export function ComparisonForm({
         </div>
       </details>
       {!overall && sameCondition && <p className="sm:col-span-2 text-sm text-amber-700 dark:text-amber-300">Choose two different conditions.</p>}
+      {shortConditions.length > 0 && <p className="sm:col-span-2 text-sm text-amber-700 dark:text-amber-300">
+        Each compared condition needs at least two samples, because samples are the replicates. {shortConditions.map((item) => `${item.name} has ${item.count}`).join(' and ')}. Add samples under Set up conditions and samples.
+      </p>}
       {overall && contrast.denominatorConditionId && included.length < 2 && (
         <p className="sm:col-span-2 text-sm text-amber-700 dark:text-amber-300">Tick at least two conditions besides the reference.</p>
       )}
@@ -699,7 +708,7 @@ export function isEarlierVersion(objectId, currentObjectId, parentById = {}) {
   return false;
 }
 
-export function SavedContrasts({ contrasts, canWriteStudyDesign, busy, runContrast, results = {}, pendingRuns = {}, versionNames = {}, runTargetControl = null, currentObjectId = '', moveToCurrent = null, parentById = {}, currentColumns = null }) {
+export function SavedContrasts({ formShown = false, contrasts, canWriteStudyDesign, busy, runContrast, results = {}, pendingRuns = {}, versionNames = {}, runTargetControl = null, currentObjectId = '', moveToCurrent = null, parentById = {}, currentColumns = null }) {
   // The open version's columns are known only while it is loaded; a
   // comparison on it whose grouping column is missing cannot run.
   const missingGrouping = (item) =>
@@ -712,7 +721,7 @@ export function SavedContrasts({ contrasts, canWriteStudyDesign, busy, runContra
       <h3 className="font-semibold mb-3">Saved comparisons</h3>
       {contrasts.length > 0 && runTargetControl && <div className="mb-3 max-w-xs">{runTargetControl}</div>}
       {contrasts.length === 0 ? (
-        <p className="text-sm text-textMuted">No saved comparisons yet. Add at least two conditions and a sample under Set up conditions and samples, and a form to compare conditions appears.</p>
+        <p className="text-sm text-textMuted">{formShown ? 'No saved comparisons yet. Save one with Compare conditions, then run it here.' : 'No saved comparisons yet. Add at least two conditions and a sample under Set up conditions and samples, and a form to compare conditions appears.'}</p>
       ) : (
         <div className="space-y-2">
           {contrasts.map((item) => (
