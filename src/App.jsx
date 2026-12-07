@@ -108,7 +108,7 @@ const TAB_TITLES = {
   account: 'Account security',
   analyses: 'Analyses',
   workspace: 'Workbench', 'pipeline-manager': 'Pipelines', team: 'Collaborators', agents: 'Agent access',
-  'agent-notebook': 'Agent notebook',
+  'agent-notebook': 'Agent activity',
   branches: 'Analysis Branches',
   'study-design': 'Study Design',
   'expert-r': 'R console',
