@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { Upload } from 'lucide-react';
 import { serializeWorkflow, WORKFLOW_LIMITS } from '../../shared/workflowPackage.mjs';
 import { inspectForInstalledExecutor, inspectRecipePackage } from '../../shared/recipePackage.mjs';
 import { readPipelineFile, downloadPipeline } from '../pipelines/pipelineFiles';
@@ -50,7 +51,7 @@ export default function WorkflowLibrary({ userEmail, projectId, selectedObject, 
   return <section className="rounded-xl border border-border bg-surface/50 p-5" aria-label="Workflow files">
     <div className="flex items-center justify-between gap-4">
       <h3 className="text-lg font-semibold">Workflow files</h3>
-      <label className="btn btn-secondary cursor-pointer text-sm">Import workflow
+      <label className="btn btn-secondary inline-flex cursor-pointer items-center gap-2 text-sm"><Upload size={15} aria-hidden="true" />Import workflow
         <input aria-label="Workflow package file" type="file" accept=".json" className="sr-only" onChange={async event => {
           const file = event.target.files?.[0]; event.target.value = ''; setPending(null); setError('');
           if (!file) return;

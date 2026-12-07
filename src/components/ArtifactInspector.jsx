@@ -159,7 +159,7 @@ function ArtifactInspectorScope({ projectId, canWrite = false, userId }) {
   const canReplace = writer && selected?.canReplace && (!userId || selected.ownerId === String(userId));
   const frozen = !!pending;
   return <section aria-label="Saved files" className="rounded-xl border border-border bg-surface/50 p-5 space-y-4">
-    <div className="flex flex-wrap items-center justify-between gap-3"><div><h3 className="text-lg font-semibold">Saved files</h3><p className="text-sm text-textMuted">Inspect exact saved files, analysis versions, and private workflow outputs. Full analysis objects stay in storage.</p></div>
+    <div className="flex flex-wrap items-center justify-between gap-3"><div><h3 className="text-lg font-semibold">Saved files</h3><p className="text-sm text-textMuted">Look at saved tables, figures and analysis versions, or import a file of your own.</p></div>
       <RefreshButton label="Refresh saved files" disabled={loading} loading={loading} onClick={() => refresh()} />
     </div>
     {(writer || frozen) && <form onSubmit={submit} className="rounded-lg border border-border p-3 space-y-3" aria-label="Import a file">
@@ -170,7 +170,7 @@ function ArtifactInspectorScope({ projectId, canWrite = false, userId }) {
         {(canReplace || pending?.previousVersionId) && <label className="text-sm flex items-center gap-2"><input type="checkbox" checked={frozen ? !!pending.previousVersionId : replacement} onChange={event => { if (!pendingRef.current) setReplacement(event.target.checked); }} disabled={frozen || importing || !writer} />New version of the selected file</label>}
         {!frozen && <button className="btn btn-primary text-sm" disabled={!file || importing || !writer}>{replacement ? 'Save as new version' : 'Import file'}</button>}
       </div>
-      <p className="text-xs text-textMuted">Imports stay private. Replacing a managed file saves a new version and retains earlier contents. RDS files are not opened here; open them in R.</p>
+      <p className="text-xs text-textMuted">Only you can see a file you import. Replacing a file saves a new version and keeps the earlier one. RDS files can't be previewed here; open them in the R console.</p>
     </form>}
     {(pending || confirmation) && <section aria-label="Artifact import recovery" className="space-y-3 rounded-lg border border-border p-3 text-sm">
       {pending ? <>
@@ -216,7 +216,7 @@ function ArtifactInspectorScope({ projectId, canWrite = false, userId }) {
         {nextCursor && <button className="btn btn-secondary text-sm" disabled={loading} onClick={() => refresh(nextCursor)}>More saved files</button>}
       </div>
       <div className="min-w-0 space-y-3">{selected ? <RetainedArtifactView key={`${selected.versionId}:${inspection}`} projectId={projectId} userId={userId}
-        reference={{ kind: 'artifact-version', versionId: selected.versionId, sha256: selected.sha256 }} /> : <p className="text-sm text-textMuted">Select a saved file to see its details and preview.</p>}</div>
+        reference={{ kind: 'artifact-version', versionId: selected.versionId, sha256: selected.sha256 }} /> : items.length > 0 && <p className="text-sm text-textMuted">Select a saved file to see its details and preview.</p>}</div>
     </div>
   </section>;
 }
