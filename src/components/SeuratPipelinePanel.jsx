@@ -1210,6 +1210,9 @@ export function SeuratPipelinePanel({
               {!multiSampleMode && !severalSections && activeDataset && !activeDatasetReady && (
                 <p className="mt-2 text-sm text-danger">The selected file did not pass its check, so it cannot be analysed. Choose another file, or upload a new copy.</p>
               )}
+              {!datasetStatus.loading && datasets.length === 0 && canWriteProject && (
+                <p className="mt-2 text-sm text-textMuted">{datasetUploadsEnabled ? 'Add an input file above to run.' : 'Choose a server folder above to run.'}</p>
+              )}
               {!multiSampleMode && !severalSections && !activeDataset && datasets.length > 0 && (
                 <p className="mt-2 text-sm text-textMuted">Choose a file above to run.</p>
               )}

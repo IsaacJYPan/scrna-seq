@@ -371,7 +371,7 @@ export function ComparisonForm({
   return (
     <form className="card min-w-0 p-4 grid grid-cols-1 sm:grid-cols-2 gap-3" onSubmit={onSubmit}>
       <div className="sm:col-span-2">
-        <h2 className="font-semibold">2. Compare conditions</h2>
+        <h2 className="font-semibold">Compare conditions</h2>
         <p className="mt-1 text-sm text-textMuted">
           {overall
             ? 'Genes that differ anywhere across the conditions, tested within each cell type with samples as replicates.'
@@ -398,7 +398,7 @@ export function ComparisonForm({
       ) : conditionSelect(selectIds.numeratorCondition, 'Compare', 'numeratorConditionId', 'Positive fold changes mean higher here.')}
       {conditionSelect(selectIds.denominatorCondition, 'Against (reference)', 'denominatorConditionId', 'Usually the control.')}
       <label className="block space-y-1 text-sm">
-        <span className="font-medium">Cell type column</span>
+        <span className="font-medium">Cell type or cluster column</span>
         {cellTypeColumns.length ? (
           <select
             className="input w-full"
@@ -509,6 +509,11 @@ export function ComparisonForm({
       {overall && contrast.denominatorConditionId && included.length < 2 && (
         <p className="sm:col-span-2 text-sm text-amber-700 dark:text-amber-300">Tick at least two conditions besides the reference.</p>
       )}
+      {!busy && (!objectId
+        ? <p className="sm:col-span-2 text-sm text-textMuted">Choose a dataset on the Projects page to save a comparison for it.</p>
+        : !contrast.denominatorConditionId || (!overall && !contrast.numeratorConditionId)
+          ? <p className="sm:col-span-2 text-sm text-textMuted">Choose the conditions to compare.</p>
+          : null)}
       <button
         className="btn btn-primary text-sm w-full sm:w-fit sm:col-span-2 sm:justify-self-start"
         disabled={

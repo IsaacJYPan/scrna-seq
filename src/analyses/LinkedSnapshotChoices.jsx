@@ -43,8 +43,8 @@ export default function LinkedSnapshotChoices({ state, disabled }) {
     setLinkedResults(previous => [...previous, { kind: option.typed ? 'typed-analysis-reference' : 'analysis-reference', reference: option.reference,
       ...(option.typed ? { descriptorSha256: option.descriptorSha256 } : {}), caption: option.label, view }]);
   };
-  return <section aria-label={`Linked in dataset ${analysisVersion}`} className="space-y-4 border-t border-border pt-5">
-    <div><h4 className="font-medium">Linked in dataset {analysisVersion}</h4>
+  return <section aria-label={`Linked in analysis version ${analysisVersion}`} className="space-y-4 border-t border-border pt-5">
+    <div><h4 className="font-medium">Linked in analysis version {analysisVersion}</h4>
       <p className="mt-1 text-sm text-textMuted">Choose findings already linked to this exact saved version. Linked selections are kept separately for each dataset version.</p>
       <p className="mt-2 text-xs text-textMuted">Eligibility is based on recorded metadata. Contents are checked when preparing a finding. Reference-only items include no contents or data access.</p></div>
     <ul aria-label="Linked saved references" className="space-y-3">{choices.map(option => {
@@ -75,7 +75,7 @@ export default function LinkedSnapshotChoices({ state, disabled }) {
       {typedCollection?.cursor && <button type="button" className="text-primary underline" disabled={!!loading} onClick={() => void loadOptions('analysis-typed-references', typedCollection.cursor)}>Load more typed references</button>}</div>
     <InertSnapshotChoices key={analysisVersion} state={state} disabled={disabled} />
     <ol aria-label="Selected linked findings" className="space-y-3">{linkedResults.map((item, index) => <li key={index} className="space-y-3 rounded border border-border p-3">
-      <p className="text-sm font-medium">Linked finding {index + 1} · {item.view.family === 'table' ? 'Table excerpt' : item.view.family === 'metrics' ? 'Metrics' : item.view.family === 'embedding' ? 'Embedding sample' : item.view.family === 'text' ? 'Source text prefix' : 'Figure'} · Dataset {analysisVersion}</p>
+      <p className="text-sm font-medium">Linked finding {index + 1} · {item.view.family === 'table' ? 'Table excerpt' : item.view.family === 'metrics' ? 'Metrics' : item.view.family === 'embedding' ? 'Embedding sample' : item.view.family === 'text' ? 'Source text prefix' : 'Figure'} · Analysis version {analysisVersion}</p>
       <label className="block text-sm">Caption for linked finding {index + 1}<textarea value={item.caption} required maxLength={2000} disabled={disabled} rows={2}
         onChange={event => edit(index, { caption: event.target.value })} className="input mt-2 block w-full" /></label>
       <p className="text-xs text-textMuted">This caption is supplied for this snapshot.</p>

@@ -562,19 +562,19 @@ it('keeps linked caption, row window and reference-only selections separate for 
     return snapshotOptions('analysis-references', true, [linkedOption(version)], version);
   };
   const storage = vi.spyOn(Storage.prototype, 'setItem'); await frame();
-  let linked = await screen.findByRole('region', { name: 'Linked in dataset 2', exact: true });
+  let linked = await screen.findByRole('region', { name: 'Linked in analysis version 2', exact: true });
   fireEvent.click(await within(linked).findByRole('button', { name: 'Add linked table excerpt', exact: true }));
   fireEvent.change(within(linked).getByRole('textbox', { name: 'Caption for linked finding 1' }), { target: { value: 'Keep my old-version interpretation' } });
   fireEvent.change(within(linked).getByRole('spinbutton', { name: 'First data row for linked finding 1' }), { target: { value: '8' } });
   fireEvent.click(within(linked).getByRole('button', { name: 'Include reference only', exact: true }));
   fireEvent.change(within(linked).getByRole('textbox', { name: 'Note for linked prerequisite 1' }), { target: { value: 'The contents require a separate data agreement.' } });
   fireEvent.click(screen.getByRole('radio', { name: /Saved version 1/ }));
-  linked = screen.getByRole('region', { name: 'Linked in dataset 1', exact: true });
+  linked = screen.getByRole('region', { name: 'Linked in analysis version 1', exact: true });
   expect(within(linked).queryByRole('textbox', { name: 'Caption for linked finding 1' })).not.toBeInTheDocument();
   fireEvent.click(await within(linked).findByRole('button', { name: 'Add linked table excerpt', exact: true }));
   expect(within(linked).getByRole('textbox', { name: 'Caption for linked finding 1' })).toHaveValue('Linked measured result for version 1');
   fireEvent.click(screen.getByRole('radio', { name: /Saved version 2/ }));
-  linked = screen.getByRole('region', { name: 'Linked in dataset 2', exact: true });
+  linked = screen.getByRole('region', { name: 'Linked in analysis version 2', exact: true });
   expect(within(linked).getByRole('textbox', { name: 'Caption for linked finding 1' })).toHaveValue('Keep my old-version interpretation');
   expect(within(linked).getByRole('spinbutton', { name: 'First data row for linked finding 1' })).toHaveValue(8);
   expect(within(linked).getByRole('textbox', { name: 'Note for linked prerequisite 1' })).toHaveValue('The contents require a separate data agreement.');
@@ -601,7 +601,7 @@ it('fences a late linked-options reply and can explicitly revisit a version whos
 it('keeps restricted prerequisites inert and requires an actual finding before preparation', async () => {
   const option = linkedOption(2, { label: 'Saved linked reference', viewFamily: null, referenceOnlyReason: 'restricted-or-unavailable' });
   state.onLinkedOptions = request => snapshotOptions('analysis-references', true, [option], Number(request.query.get('analysisVersion')));
-  await frame(); const linked = screen.getByRole('region', { name: 'Linked in dataset 2', exact: true });
+  await frame(); const linked = screen.getByRole('region', { name: 'Linked in analysis version 2', exact: true });
   fireEvent.click(await within(linked).findByRole('button', { name: 'Include reference only', exact: true }));
   expect(within(linked).queryByRole('button', { name: /Add linked/ })).not.toBeInTheDocument();
   expect(screen.getByRole('button', { name: 'Prepare private preview', exact: true })).toBeDisabled();
@@ -627,7 +627,7 @@ it('loads another saved version after a source-choice service failure while pres
 it('submits one explicit mixed v2 intent with supplied captions and reference-only prerequisites, keeping attached context exact', async () => {
   const restricted = linkedOption(4, { label: 'Saved restricted reference', viewFamily: null, referenceOnlyReason: 'restricted-or-unavailable' });
   state.onLinkedOptions = request => snapshotOptions('analysis-references', true, [linkedOption(2), restricted], Number(request.query.get('analysisVersion')));
-  await frame(); await choose(); const linked = screen.getByRole('region', { name: 'Linked in dataset 2', exact: true });
+  await frame(); await choose(); const linked = screen.getByRole('region', { name: 'Linked in analysis version 2', exact: true });
   fireEvent.click(await within(linked).findByRole('button', { name: 'Add linked table excerpt', exact: true }));
   fireEvent.change(within(linked).getByRole('textbox', { name: 'Caption for linked finding 1' }), { target: { value: '  Supplied snapshot finding\nwith context  ' } });
   fireEvent.click(within(screen.getByText('Saved restricted reference', { exact: true }).closest('li')).getByRole('button', { name: 'Include reference only', exact: true }));
@@ -646,7 +646,7 @@ it('retries only the original normalized v2 selection after a genuine missing ch
     if (writes().length === 1) throw new Error('The original request did not reach acceptance.');
     const record = linkedRecord(request.body); state.records.set(record.requestId, record); return record;
   };
-  await frame(); const linked = screen.getByRole('region', { name: 'Linked in dataset 2', exact: true });
+  await frame(); const linked = screen.getByRole('region', { name: 'Linked in analysis version 2', exact: true });
   fireEvent.click(await within(linked).findByRole('button', { name: 'Add linked table excerpt', exact: true }));
   const original = await submit(); await screen.findByRole('alert');
   expect(screen.queryByRole('button', { name: 'Retry original preparation', exact: true })).not.toBeInTheDocument();
@@ -821,7 +821,7 @@ it('retains current-reader metadata when only resuming write access is refused',
   state.onResume = () => { state.allowed = false; return failure(403, 'ANALYSIS_SNAPSHOT_WRITE_REQUIRED'); };
   await reviewSaved(); fireEvent.click(screen.getByRole('button', { name: 'Resume original preparation' })); await screen.findByRole('alert');
   fireEvent.click(screen.getByRole('button', { name: 'Saved preparations' }));
-  expect(await screen.findByText('PBMC saved question 2 · Dataset 2')).toBeVisible();
+  expect(await screen.findByText('PBMC saved question 2 · Analysis version 2')).toBeVisible();
   expect(screen.getByRole('button', { name: 'Open private preparation' })).toBeEnabled(); expect(writes('resume')).toHaveLength(1);
 });
 

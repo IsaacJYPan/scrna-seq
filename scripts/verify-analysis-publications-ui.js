@@ -234,16 +234,16 @@ async function main({ linkedResults = false, typedResults = false, capturedResul
     if (linkedResults) {
       const selectVersion = version => choices.getByRole('radio', { name: new RegExp(`Saved version ${version} ·`) }).check();
       await selectVersion(selectedAnalysisVersion);
-      let linked = choices.getByRole('region', { name: `Linked in dataset ${selectedAnalysisVersion}`, exact: true });
+      let linked = choices.getByRole('region', { name: `Linked in analysis version ${selectedAnalysisVersion}`, exact: true });
       await linked.getByRole('list', { name: 'Linked saved references' }).getByRole('listitem').filter({ has: page.getByText(findings.table.name, { exact: true }) }).getByRole('button', { name: 'Add linked table excerpt', exact: true }).click();
       await linked.getByRole('textbox', { name: 'Caption for linked finding 1', exact: true }).fill('A deliberate treated-cell excerpt from the older dataset');
       await linked.getByRole('spinbutton', { name: 'First data row for linked finding 1', exact: true }).fill('2');
       await linked.getByRole('spinbutton', { name: 'Rows to include for linked finding 1', exact: true }).fill('1');
       await selectVersion(latestAnalysisVersion);
-      await choices.getByRole('region', { name: `Linked in dataset ${latestAnalysisVersion}`, exact: true }).waitFor();
+      await choices.getByRole('region', { name: `Linked in analysis version ${latestAnalysisVersion}`, exact: true }).waitFor();
       assert(!(await choices.getByRole('textbox', { name: 'Caption for linked finding 1', exact: true }).count()), 'An older version selection leaked into the later saved version.');
       await selectVersion(selectedAnalysisVersion);
-      linked = choices.getByRole('region', { name: `Linked in dataset ${selectedAnalysisVersion}`, exact: true });
+      linked = choices.getByRole('region', { name: `Linked in analysis version ${selectedAnalysisVersion}`, exact: true });
       assert(await linked.getByRole('textbox', { name: 'Caption for linked finding 1', exact: true }).inputValue() === 'A deliberate treated-cell excerpt from the older dataset'
         && await linked.getByRole('spinbutton', { name: 'First data row for linked finding 1', exact: true }).inputValue() === '2', 'Returning to the older saved version lost its deliberate caption or table window.');
       await linked.getByRole('list', { name: 'Linked saved references' }).getByRole('listitem').filter({ has: page.getByText(findings.figure.name, { exact: true }) }).getByRole('button', { name: 'Add linked figure', exact: true }).click();
