@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import DetailsPopover from './DetailsPopover';
 import ServerReadiness from './ServerReadiness';
 import useExecutionTarget from '../runtime/useExecutionTarget';
@@ -27,6 +27,13 @@ export default function ExecutionTargetIndicator({ deploymentPolicy = {}, projec
   const computeAttention = runnerRequired || (runner && !runner.online);
   const [error, setError] = useState('');
   const [readinessOpen, setReadinessOpen] = useState(false);
+  const bar = useRef(null);
+  // The readiness dialog opens from inside the Connection details popover,
+  // which closes first, so focus goes back to that popover's button.
+  const closeReadiness = () => {
+    setReadinessOpen(false);
+    requestAnimationFrame(() => bar.current?.querySelector('summary')?.focus());
+  };
   const shell = window.desktopShell;
 
   const endpoint = target?.endpoint || window.location.origin;
@@ -39,7 +46,7 @@ export default function ExecutionTargetIndicator({ deploymentPolicy = {}, projec
   const [verdict, setVerdict] = useState(null);
   useEffect(() => { setVerdict(null); }, [projectId, disconnected, runner?.id]);
   const setupAttention = !runner && !runnerRequired && verdict?.ok === false;
-  return <><div aria-label="Execution target" className="shrink-0 h-12 flex items-center justify-between gap-3 border-b border-border bg-surface px-4 text-xs text-text">
+  return <><div ref={bar} aria-label="Execution target" className="shrink-0 h-12 flex items-center justify-between gap-3 border-b border-border bg-surface px-4 text-xs text-text">
     <div className="min-w-0 flex-1">
       {pageLabel
         ? <span className="block truncate text-sm font-semibold">{pageLabel}</span>
@@ -81,5 +88,5 @@ export default function ExecutionTargetIndicator({ deploymentPolicy = {}, projec
       shell.openTargetSettings().catch(() => setError('Server settings could not be opened. Try the desktop connection menu.'));
       }}>Change server</button>}
     </DetailsPopover>
-  </div>{readinessOpen && <ServerReadiness projectId={projectId} userId={userId} target={target} onClose={() => setReadinessOpen(false)} onReport={report => setVerdict(readinessVerdict(report))} />}</>;
+  </div>{readinessOpen && <ServerReadiness projectId={projectId} userId={userId} target={target} onClose={closeReadiness} onReport={report => setVerdict(readinessVerdict(report))} />}</>;
 }
