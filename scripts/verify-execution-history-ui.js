@@ -77,7 +77,7 @@ async function verifyExecutionHistoryUi({ page, fixtures, newSource, directory, 
     await open(newSource.id, 'expert-r'); await expand('Executed source');
     assert(await region.getByText('Private source version ' + newSource.sourceVersionId, { exact: true }).isVisible(), 'New terminal R job lost its retained private source version.');
     assert(await region.getByText(newSource.code, { exact: true }).isVisible(), 'New failed R job did not retain exact source.');
-    assert((await region.innerText()).includes('failed'), 'Failed job history was missing.');
+    assert(/\bfailed\b/i.test(await region.innerText()), 'Failed job history was missing.');
     await page.screenshot({ path: path.join(directory, 'retained-r-source.png'), fullPage: true });
     checks.push('New real database enqueue retains immutable creator-private R source through failure while terminal transport parameters erase the script.');
   }

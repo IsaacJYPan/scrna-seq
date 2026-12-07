@@ -284,9 +284,11 @@ export default function StudyDesign({ currentWs, datasetInfo, userId, callApi, u
     try {
       await action();
       await refresh();
+      return true;
     } catch (mutationError) {
       setError(errorMessage(mutationError));
       setErrorSource(key);
+      return false;
     } finally {
       setBusy('');
     }
@@ -401,14 +403,23 @@ export default function StudyDesign({ currentWs, datasetInfo, userId, callApi, u
   const [removal, setRemoval] = useState(null);
   const deleteCondition = (item) => { setError(''); setRemoval({ kind: 'condition', item }); };
   const deleteSample = (item) => { setError(''); setRemoval({ kind: 'sample', item }); };
-  const confirmRemoval = () => {
+  const [removed, setRemoved] = useState(null);
+  useEffect(() => {
+    if (!removed) return undefined;
+    const timer = setTimeout(() => setRemoved(null), 6000);
+    return () => clearTimeout(timer);
+  }, [removed]);
+  const confirmRemoval = async () => {
     const { kind, item } = removal;
-    setRemoval(null);
-    void mutate(kind, () => (kind === 'condition'
+    setRemoval(null); setRemoved(null);
+    const ok = await mutate(kind, () => (kind === 'condition'
       ? window.electronAPI.deleteStudyCondition(projectId, item.id)
       : window.electronAPI.deleteBiologicalSample(projectId, item.id)));
+    if (ok) setRemoved({ kind, name: item.name });
   };
-  const removalPrompt = (kind) => removal?.kind === kind && (
+  const removalPrompt = (kind) => removed?.kind === kind && removal?.kind !== kind
+    ? <p role="status" className="text-sm text-success">Removed the {kind} {removed.name}.</p>
+    : removal?.kind === kind && (
     <div role="group" aria-label={`Remove ${kind}`} className="flex flex-wrap items-center gap-3 rounded border border-border bg-surface p-3 text-sm">
       <span>{kind === 'condition'
         ? `Remove the condition ${removal.item.name}?`

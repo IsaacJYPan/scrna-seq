@@ -10,7 +10,7 @@ import { displayOperationLabel, displayStatus } from '../pages/projectHistory/hi
 
 const kinds = { all: 'All runs', guided: 'Pipeline and analysis runs', workflow: 'Recipe steps', 'expert-r': 'R scripts', 'live-r': 'Interactive R edits', 'r-console':'Private R console', provenance: 'Imported records' };
 const date = value => value ? new Date(value).toLocaleString() : 'Not recorded';
-const statusText = item => item.outcome || (displayStatus(item.status) === 'Unknown' ? item.status : displayStatus(item.status));
+const statusText = item => item.outcome || (item.status === 'failed' ? 'Failed' : displayStatus(item.status) === 'Unknown' ? item.status : displayStatus(item.status));
 const precision = value => String(value || 'unavailable').replace(/-/g, ' ');
 function ArtifactRows({ items, onInspect }) {
   return <ul className="space-y-2">{items.map((item, index) => <li key={`${item.versionId || item.analysisObjectId || item.datasetId || 'input'}-${index}`} className="rounded border border-border p-2 text-xs space-y-1">
