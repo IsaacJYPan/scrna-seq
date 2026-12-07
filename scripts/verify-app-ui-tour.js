@@ -683,17 +683,17 @@ async function pipelineLayoutTour(browser, theme, width) {
     await page.emulateMedia({ reducedMotion: 'reduce' });
     check(`${label}: approach respects reduced motion`, await guided.evaluate(el => getComputedStyle(el).transitionDuration.split(',').every(value => parseFloat(value) <= 0.001)));
     await page.emulateMedia({ reducedMotion: 'no-preference' });
-    await click(ui.getByRole('button', { name: 'Multiple conditions', exact: true }));
+    await click(ui.getByRole('button', { name: 'Single-cell RNA, several samples', exact: true }));
     for (const dataset of datasets) await click(ui.getByRole('checkbox', { name: new RegExp(dataset.originalFilename.replace('.', '\\.')) }));
     for (const dataset of datasets) await ui.getByLabel(`Condition for ${dataset.originalFilename}`).fill(dataset.originalFilename.startsWith('control') ? 'control' : 'treated');
-    check(`${label}: multi-condition design enables one run`, await ui.getByRole('button', { name: 'Prepare multi-condition analysis', exact: true }).isEnabled());
+    check(`${label}: multi-condition design enables one run`, await ui.getByRole('button', { name: 'Run pipeline', exact: true }).isEnabled());
     await shot('multiple-conditions'); await audit('multiple conditions');
     await click(ui.getByRole('button', { name: 'Spatial transcriptomics (Visium)', exact: true }));
     check(`${label}: spatial selection preserves unsupported-format guidance`, await ui.getByText(/Visium HD and Xenium are not accepted/).isVisible());
     await shot('spatial');
-    await click(ui.getByRole('button', { name: 'Single-cell RNA', exact: true }));
+    await click(ui.getByRole('button', { name: 'Single-cell RNA, one sample', exact: true }));
     await ui.getByText('control_1.h5', { exact: true }).waitFor();
-    await click(ui.getByRole('button', { name: 'Run Seurat preprocessing', exact: true }));
+    await click(ui.getByRole('button', { name: 'Run pipeline', exact: true }));
     await ui.getByRole('heading', { name: 'Run status', exact: true }).waitFor();
     check(`${label}: complete run submits exactly one job`, submissions.length === 1 && submissions[0].jobType === 'seurat.pipeline.v1', submissions);
     check(`${label}: complete run carries edited numeric settings`, submissions[0]?.parameters?.clusterResolution === 0.65

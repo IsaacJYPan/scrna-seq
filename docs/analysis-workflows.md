@@ -7,14 +7,14 @@ conditions. Each step runs Seurat on your private analysis; queued steps run on
 the saved version.
 
 1. **Create a project**, then choose **Add dataset → 10X H5 analysis workflow →
-   Multiple conditions**. Upload one Cell Ranger `filtered_feature_bc_matrix.h5`
+   Single-cell RNA, several samples**. Upload one Cell Ranger `filtered_feature_bc_matrix.h5`
    per biological sample. Enter each sample's condition, and its donor code and
    batch if known, or open **Paste a sample sheet** and paste one line per file
    (file name, condition, donor, batch) from a spreadsheet. The sheet is kept if
    you leave the page, and is restored from the last preparation otherwise. The
    files are checked when the run starts.
 2. Set QC, normalization, PCA, clustering, and UMAP settings and choose
-   **Prepare multi-condition analysis**. If cells separate by sample or
+   **Run pipeline**. If cells separate by sample or
    condition rather than by cell type (colour the UMAP by `condition`), set
    **Sample integration → Seurat RPCA across samples** and run it again: RPCA
    aligns the same cell types across samples for clustering and UMAP only, and

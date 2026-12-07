@@ -854,7 +854,7 @@ export function SeuratPipelinePanel({
               onClick={() => selectWorkflowMode('scrna')}
               className="segmented-option"
             >
-              Single-cell RNA
+              Single-cell RNA, one sample
             </button>
             <button
               type="button"
@@ -862,7 +862,7 @@ export function SeuratPipelinePanel({
               onClick={() => selectWorkflowMode('multisample')}
               className="segmented-option"
             >
-              Multiple conditions
+              Single-cell RNA, several samples
             </button>
             <button
               type="button"
@@ -1191,9 +1191,7 @@ export function SeuratPipelinePanel({
                 className="btn btn-primary inline-flex items-center gap-2 text-sm disabled:opacity-50"
               >
                 {jobStatus.launching ? <Loader2 size={16} className="animate-spin" /> : <Zap size={16} />}
-                {spatialMode
-                  ? 'Run spatial pipeline'
-                  : multiSampleMode ? 'Prepare multi-condition analysis' : 'Run Seurat preprocessing'}
+                Run pipeline
               </button>
               {!spatialMode && (
                 <button type="button" onClick={() => launchPipeline({ preview: true })} disabled={!canLaunch}
@@ -1225,14 +1223,14 @@ export function SeuratPipelinePanel({
             <p className="max-w-3xl text-sm leading-relaxed text-textMuted">Run and review one step at a time. Use each result to choose the settings for the next step.</p>
             <div className="flex flex-wrap items-center justify-between gap-3 rounded border border-border bg-background/40 px-4 py-3">
               <div className="min-w-0">
-                <p className="text-xs text-textMuted">Analysis to inspect</p>
+                <p className="text-xs text-textMuted">Dataset to inspect</p>
                 <p className="mt-1 break-words font-semibold text-text">{selectedObject?.displayName || selectedObject?.name || 'No dataset selected'}</p>
                 {!guidedReady && <p className="mt-1 text-sm text-textMuted">{selectedObject?.objectType === 'matrix'
                   ? 'These files have not been analyzed yet. Run the whole pipeline on them first, then inspect the result here one step at a time.'
-                  : 'Open an analysis in the workspace to start inspecting its steps.'}</p>}
+                  : 'Choose a dataset on the Projects page to inspect it one step at a time.'}</p>}
               </div>
               <button type="button" onClick={() => setActiveTab?.('workspace')} className="btn btn-secondary text-sm">
-                {guidedReady ? 'Change analysis' : 'Choose a dataset'}
+                {guidedReady ? 'Change dataset' : 'Choose a dataset'}
               </button>
             </div>
             <ol className="divide-y divide-border rounded border border-border bg-background/40">

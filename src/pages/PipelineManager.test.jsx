@@ -124,7 +124,7 @@ describe('PipelineManager', () => {
     expect(await screen.findByText(/project is read-only for your role/i)).toBeInTheDocument();
     expect(screen.getByText(/uploads are disabled for your role/i)).toBeInTheDocument();
     expect(screen.queryByTestId('seurat-pipeline-upload')).not.toBeInTheDocument();
-    expect(screen.getByRole('button', { name: /Run Seurat preprocessing/i })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Run pipeline' })).toBeDisabled();
     expect(window.electronAPI.uploadDataset).not.toHaveBeenCalled();
     expect(window.electronAPI.createSeuratPipelineJob).not.toHaveBeenCalled();
   });
@@ -153,7 +153,7 @@ describe('PipelineManager', () => {
     expect(ui.getByLabelText('Scale factor')).toHaveValue(12000);
     fireEvent.click(ui.getByRole('tab', { name: 'Inspect step by step' }));
     expect(ui.getByRole('tabpanel', { name: 'Inspect step by step' })).toBeVisible();
-    expect(ui.queryByRole('button', { name: /Run Seurat preprocessing/i })).not.toBeInTheDocument();
+    expect(ui.queryByRole('button', { name: 'Run pipeline' })).not.toBeInTheDocument();
     fireEvent.click(ui.getByRole('tab', { name: 'Run whole pipeline' }));
     expect(ui.getByLabelText('Resolution')).toHaveValue(0.65);
     expect(window.electronAPI.createSeuratPipelineJob).not.toHaveBeenCalled();
@@ -202,9 +202,9 @@ describe('PipelineManager', () => {
     fireEvent.change(ui.getByLabelText('PCA components'), { target: { value: '0' } });
     expect(ui.getByText('Use a number from 2 to 100.')).toBeInTheDocument();
     expect(ui.getByText(/One setting needs fixing before this can run/)).toBeInTheDocument();
-    expect(ui.getByRole('button', { name: /Run Seurat preprocessing/i })).toBeDisabled();
+    expect(ui.getByRole('button', { name: 'Run pipeline' })).toBeDisabled();
     fireEvent.change(ui.getByLabelText('PCA components'), { target: { value: '30' } });
-    expect(ui.getByRole('button', { name: /Run Seurat preprocessing/i })).toBeEnabled();
+    expect(ui.getByRole('button', { name: 'Run pipeline' })).toBeEnabled();
   });
 
   it('submits edited numeric parameters as numbers in one complete pipeline job', async () => {
@@ -223,7 +223,7 @@ describe('PipelineManager', () => {
     fireEvent.click(ui.getByLabelText('Apply QC filter'));
     fireEvent.click(ui.getByText('Reproducibility'));
     fireEvent.change(ui.getByLabelText('Seed (default 42)'), { target: { value: '42' } });
-    fireEvent.click(ui.getByRole('button', { name: /Run Seurat preprocessing/i }));
+    fireEvent.click(ui.getByRole('button', { name: 'Run pipeline' }));
     await waitFor(() => expect(window.electronAPI.createSeuratPipelineJob).toHaveBeenCalledTimes(1));
     expect(window.electronAPI.createSeuratPipelineJob).toHaveBeenCalledWith('proj_1', expect.objectContaining({
       analysisObjectId: 'ao_abc123', datasetId: 'ds_numeric',
@@ -533,7 +533,7 @@ describe('PipelineManager', () => {
       'visium_zip'
     );
 
-    fireEvent.click(screen.getByRole('button', { name: /Run spatial pipeline/i }));
+    fireEvent.click(screen.getByRole('button', { name: 'Run pipeline' }));
     await waitFor(() => {
       expect(window.electronAPI.createProjectAnalysisObject).toHaveBeenCalledWith(
         'proj_1',
@@ -576,7 +576,7 @@ describe('PipelineManager', () => {
 
     renderPipelineManager({ currentWs: { ...currentWs, objects: [], selectedObjectIds: [] }, datasetInfo: null });
     fireEvent.click(await screen.findByRole('button', { name: /Spatial transcriptomics/i }));
-    const run = await screen.findByRole('button', { name: /Run spatial pipeline/i });
+    const run = await screen.findByRole('button', { name: 'Run pipeline' });
     await waitFor(() => expect(run).toBeEnabled());
     fireEvent.click(run);
     await waitFor(() => {
@@ -606,7 +606,7 @@ describe('PipelineManager', () => {
     expect(window.electronAPI.listProjectJobs).toHaveBeenCalledWith('proj_1', expect.objectContaining({ datasetId: 'ds_waiting1' }));
     expect(window.electronAPI.getProjectJob).toHaveBeenCalledWith('proj_1', 'job_wait');
     expect(await screen.findByText(/A run is already waiting/)).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: /Run Seurat preprocessing/i })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Run pipeline' })).toBeDisabled();
   });
 
   it('checks a file kept on a computer again and shows the new result', async () => {
@@ -730,7 +730,7 @@ describe('PipelineManager', () => {
       'tenx_h5'
     );
 
-    fireEvent.click(screen.getByRole('button', { name: /Run Seurat preprocessing/i }));
+    fireEvent.click(screen.getByRole('button', { name: 'Run pipeline' }));
 
     await waitFor(() => {
       expect(window.electronAPI.createProjectAnalysisObject).toHaveBeenCalledWith(
@@ -791,7 +791,7 @@ describe('PipelineManager', () => {
     window.electronAPI.createSeuratPipelineJob.mockResolvedValueOnce({ id: 'job_second', status: 'queued' });
     window.electronAPI.getProjectJob.mockResolvedValueOnce({ id: 'job_second', status: 'completed', resultAnalysisObjectId: 'ao_result_second' });
     window.electronAPI.getProjectAnalysisObject.mockResolvedValueOnce({ id: 'ao_result_second', projectId: 'proj_1', objectType: 'seurat' });
-    fireEvent.click(screen.getByRole('button', { name: /Run Seurat preprocessing/i }));
+    fireEvent.click(screen.getByRole('button', { name: 'Run pipeline' }));
     await waitFor(() => expect(window.electronAPI.getProjectAnalysisObject).toHaveBeenLastCalledWith('proj_1', 'ao_result_second'));
     expect(screen.getByRole('button', { name: 'Inspect this result step by step' })).toBeDisabled();
     expect(screen.getByRole('button', { name: /Continue to marker analysis/i })).toBeDisabled();
@@ -843,7 +843,7 @@ describe('PipelineManager', () => {
       datasetInfo: null,
     });
 
-    fireEvent.click(await screen.findByRole('button', { name: 'Multiple conditions' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Single-cell RNA, several samples' }));
     const files = [
       new File(['h5'], 'control_1.h5'),
       new File(['h5'], 'control_2.h5'),
@@ -860,7 +860,7 @@ describe('PipelineManager', () => {
     fireEvent.change(screen.getByLabelText('Condition for treated_2.h5'), { target: { value: 'treated' } });
 
     expect(screen.getByText(/Each condition has at least two samples/i)).toBeInTheDocument();
-    const launch = screen.getByRole('button', { name: /Prepare multi-condition analysis/i });
+    const launch = screen.getByRole('button', { name: 'Run pipeline' });
     expect(screen.queryByLabelText('Donor code for control_1.h5')).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole('checkbox', { name: 'Also record donor and batch' }));
     fireEvent.change(screen.getByLabelText('Donor code for control_1.h5'), { target: { value: 'donor/1' } });
@@ -910,7 +910,7 @@ describe('PipelineManager', () => {
       };
     });
     renderPipelineManager({ currentWs: { ...currentWs, objects: [], selectedObjectIds: [] }, datasetInfo: null });
-    fireEvent.click(await screen.findByRole('button', { name: 'Multiple conditions' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Single-cell RNA, several samples' }));
     const upload = screen.getByTestId('seurat-pipeline-upload');
     fireEvent.change(upload, { target: { files: [new File(['a'], 'a.h5'), new File(['b'], 'b.h5')] } });
     expect(await screen.findByLabelText('Condition for b.h5')).toBeInTheDocument();
@@ -925,7 +925,7 @@ describe('PipelineManager', () => {
     const boxes = screen.getAllByRole('checkbox', { name: /a\.h5/ });
     fireEvent.click(boxes.find(box => !box.checked));
     expect(await screen.findByText(/identical contents: a\.h5, a\.h5/)).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: /Prepare multi-condition analysis/i })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Run pipeline' })).toBeDisabled();
   });
 });
 

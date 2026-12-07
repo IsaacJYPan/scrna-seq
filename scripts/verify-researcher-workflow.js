@@ -65,7 +65,7 @@ const mainText = (page) => page.locator('main').innerText();
     await page.getByRole('textbox', { name: 'Project Name' }).press('Enter');
     await page.getByRole('button', { name: 'Add dataset' }).click();
     await page.getByRole('button', { name: /10X H5 analysis workflow/ }).click();
-    await page.getByRole('button', { name: 'Multiple conditions' }).click();
+    await page.getByRole('button', { name: 'Single-cell RNA, several samples' }).click();
     const files = fs.readdirSync(dataDir).filter(f => /^donor\d_(ctrl|stim)\.h5$/.test(f)).sort();
     await page.getByTestId('seurat-pipeline-upload').setInputFiles(files.map(f => path.join(dataDir, f)));
     await waitFor(page, async () => (await page.getByRole('textbox', { name: /^Condition for donor/ }).count()) === files.length, { label: 'uploads', timeout: 120000 });
@@ -74,8 +74,8 @@ const mainText = (page) => page.locator('main').innerText();
       await page.getByRole('textbox', { name: `Condition for ${f}` }).fill(condition);
       await page.getByRole('textbox', { name: `Donor code for ${f}` }).fill(`D${donor}`);
     }
-    const prepare = page.getByRole('button', { name: 'Prepare multi-condition analysis' });
-    if (!(await prepare.isEnabled())) throw new Error('Prepare multi-condition analysis stayed disabled after valid uploads');
+    const prepare = page.getByRole('button', { name: 'Run pipeline' });
+    if (!(await prepare.isEnabled())) throw new Error('Run pipeline stayed disabled after valid uploads');
     await prepare.click();
 
     step('Wait for multi-condition preparation');

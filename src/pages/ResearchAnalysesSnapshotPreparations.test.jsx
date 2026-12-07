@@ -108,14 +108,15 @@ it.each(['user', 'project', 'connection'])('resets scoped preparation and overvi
   if (scope === 'user') expect(preparation()).toHaveAttribute('data-user', '2'); expect(updateAnalysis).not.toHaveBeenCalled();
 });
 
-it('passes current activity/connection fences without dropping drafts during a temporary disconnect or inactive page', async () => {
+it('passes current activity/connection fences without dropping drafts during a temporary disconnect or a visit to another page', async () => {
   const view = render(<ResearchAnalyses {...defaults} />); await openAnalysis(); await enterPreparation();
   fireEvent.change(preparationDraft(), { target: { value: 'Kept through transport interruption.' } });
   useExecutionTarget.mockReturnValue({ ...connection, blocked: true, epoch: 2 }); view.rerender(<ResearchAnalyses {...defaults} />);
   expect(preparation()).toHaveAttribute('data-available', 'false'); expect(preparationDraft()).toBeDisabled();
   useExecutionTarget.mockReturnValue({ ...connection, epoch: 3 }); view.rerender(<ResearchAnalyses {...defaults} isActive={false} />);
   expect(preparation()).toHaveAttribute('data-active', 'false'); expect(preparationDraft()).toHaveValue('Kept through transport interruption.');
-  view.rerender(<ResearchAnalyses {...defaults} />); expect(preparationDraft()).toBeEnabled(); expect(preparationDraft()).toHaveValue('Kept through transport interruption.');
+  view.rerender(<ResearchAnalyses {...defaults} />); expect(question()).toBeVisible();
+  await enterPreparation(); expect(preparationDraft()).toBeEnabled(); expect(preparationDraft()).toHaveValue('Kept through transport interruption.');
   expect(updateAnalysis).not.toHaveBeenCalled();
 });
 

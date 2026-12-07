@@ -1,8 +1,8 @@
 import React, { useId } from 'react';
 
 const STEPS = [
-  { title: 'Input', description: 'Initial detection limits', keys: ['minCells', 'minFeatures'] },
-  { title: 'Quality control', description: 'Filter cells before normalization', keys: ['minFeaturesFilter', 'maxFeaturesFilter', 'maxPercentMt'] },
+  { title: 'Input', description: 'Drop nearly empty genes and cells while loading', keys: ['minCells', 'minFeatures'] },
+  { title: 'Quality control', description: 'Remove low-quality cells before normalization', keys: ['minFeaturesFilter', 'maxFeaturesFilter', 'maxPercentMt'] },
   { title: 'Normalization', description: 'Normalize RNA and select features', keys: ['scaleFactor', 'variableFeatures'] },
   { title: 'PCA', description: 'Calculate principal components', keys: ['pcaDims'] },
   { title: 'Clustering', description: 'Group cells by expression', keys: ['clusterDims', 'clusterResolution'] },
@@ -12,7 +12,7 @@ const STEPS = [
 // Plain-language names for the Seurat pipeline parameters, shared with the
 // agent study form so both describe a setting the same way.
 export const SEURAT_PARAMETER_LABELS = {
-  minCells: 'Min cells per gene', minFeatures: 'Min genes per cell',
+  minCells: 'Min cells per gene', minFeatures: 'Min genes per cell on load',
   minFeaturesFilter: 'Min detected genes', maxFeaturesFilter: 'Max detected genes',
   maxPercentMt: 'Max mitochondrial RNA (%)', pcaDims: 'PCA components',
   clusterDims: 'PCs for clustering', clusterResolution: 'Resolution',

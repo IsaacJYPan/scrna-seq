@@ -183,7 +183,7 @@ async function runSeuratPipeline(page, lane, pipelineInputPath, runDirectory) {
     await page.getByTestId('seurat-pipeline-upload').setInputFiles(pipelineInputPath);
     await panel.getByText(path.basename(pipelineInputPath), { exact: true })
       .waitFor({ state: 'visible', timeout: 120_000 });
-    const launch = panel.getByRole('button', { name: 'Run Seurat preprocessing', exact: true });
+    const launch = panel.getByRole('button', { name: 'Run pipeline', exact: true });
     await waitFor(() => launch.isEnabled(), 30_000, 'Seurat pipeline launch did not enable after upload.');
     await launch.click();
     pipelineJob = await waitFor(async () => {

@@ -363,12 +363,11 @@ function CollaboratorsProject({ currentWs, userId, refreshProjects, activeProjec
                             <button aria-label={`Confirm remove ${member.email} from ${activeProject?.name || 'this project'}`} onClick={() => removeMember(member)} disabled={interactionBlocked} className="btn border-danger/40 bg-danger/10 text-xs text-danger hover:bg-danger/20">Confirm remove</button>
                             <button aria-label={`Keep ${member.email}`} onClick={() => setConfirmRemoveKey(null)} disabled={interactionBlocked} className="btn btn-secondary text-xs">Keep</button>
                           </div>
-                        ) : (
+                        ) : !soleOwner && (
                           <button
                             aria-label={`Remove ${member.email}`}
                             onClick={() => setConfirmRemoveKey(removeKey)}
-                            disabled={!editable || soleOwner || interactionBlocked}
-                            title={soleOwner ? 'A project needs at least one owner. Make someone else an owner first.' : undefined}
+                            disabled={!editable || interactionBlocked}
                             className="btn btn-secondary inline-flex items-center gap-2 text-xs text-danger disabled:cursor-not-allowed disabled:opacity-60"
                           >
                             {busy ? <Loader2 size={14} className="animate-spin" /> : <Trash2 size={14} />}

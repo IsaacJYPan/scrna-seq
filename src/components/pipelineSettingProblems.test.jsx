@@ -22,6 +22,12 @@ describe('pipelineSettingProblems', () => {
     expect(pipelineSettingProblems({ ...swapped, maxPercentMt: -1, applyQcFilter: false })).toEqual({});
   });
 
+  it('keeps clustering and UMAP within the PCA components', () => {
+    const problems = pipelineSettingProblems({ ...DEFAULT_SEURAT_PIPELINE_PARAMS, pcaDims: 20, clusterDims: 30, umapDims: 20 });
+    expect(problems.clusterDims).toBe('Use at most 20, the number of PCA components.');
+    expect(problems.umapDims).toBeUndefined();
+  });
+
   it('ignores the scale factor under SCTransform', () => {
     expect(pipelineSettingProblems({ ...DEFAULT_SEURAT_PIPELINE_PARAMS, scaleFactor: 0, normalizationMethod: 'SCTransform' })).toEqual({});
   });

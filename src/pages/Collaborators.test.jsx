@@ -59,7 +59,7 @@ describe('Collaborators', () => {
     window.electronAPI.addProjectMember = vi.fn(async () => { throw new Error('No user found with that email.'); });
     render(<Collaborators currentWs={ownerWorkspace} userId={1} refreshProjects={vi.fn()} />);
     expect(await screen.findByText('analyst@example.org')).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Remove owner@example.org' })).toBeDisabled();
+    expect(screen.queryByRole('button', { name: 'Remove owner@example.org' })).toBeNull();
     expect(screen.getByLabelText('Role for owner@example.org')).toBeDisabled();
     expect(screen.getByText(/The only owner cannot be removed/)).toBeInTheDocument();
     fireEvent.change(screen.getByLabelText('Account email'), { target: { value: 'nobody@example.org' } });
