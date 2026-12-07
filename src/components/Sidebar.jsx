@@ -271,6 +271,9 @@ export default function Sidebar({
               { id: 'study-design', label: 'Study design', icon: TestTubes },
               { id: 'pipeline-manager', label: 'Pipelines', icon: Workflow },
               { id: 'history', label: 'Runs & results', icon: History },
+              ...(deploymentPolicy.demoMode ? [] : [{ id: 'agent-notebook', label: 'Agent activity', icon: NotebookPen }]),
+              { id: 'branches', label: 'Analysis branches', icon: GitBranch },
+              { id: 'team', label: 'Collaborators', icon: Users },
             ].map(({ id, label, icon: Icon }) => (
               <button key={id} type="button" title={label} aria-label={label}
                 aria-current={activeTab === id ? 'page' : undefined}
