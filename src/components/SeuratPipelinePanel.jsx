@@ -1244,6 +1244,7 @@ export function SeuratPipelinePanel({
                 </button>
               </div>
             </div>
+            {!guidedReady && <p className="text-xs text-textMuted">Each step opens once a dataset is ready.</p>}
             <ol className="divide-y divide-border rounded border border-border bg-background/40">
               {[
                 ['inspect', 'Inspect', 'Check the input data and metadata.'],
@@ -1259,8 +1260,8 @@ export function SeuratPipelinePanel({
                     <span className="pipeline-step-number" aria-hidden="true">{index + 1}.</span>
                     <div><h4 className="font-semibold text-text">{title}</h4><p className="mt-1 text-xs leading-relaxed text-textMuted">{description}</p></div>
                   </div>
-                  <button type="button" onClick={() => openGuidedStep(route)} disabled={!guidedReady}
-                    className="btn btn-secondary text-sm" aria-label={`Open ${title}`}>Open</button>
+                  {guidedReady && <button type="button" onClick={() => openGuidedStep(route)}
+                    className="btn btn-secondary text-sm" aria-label={`Open ${title}`}>Open</button>}
                 </li>
               ))}
             </ol>

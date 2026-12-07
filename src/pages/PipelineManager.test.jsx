@@ -168,7 +168,7 @@ describe('PipelineManager', () => {
     fireEvent.keyDown(automatic, { key: 'ArrowRight' });
     expect(guided).toHaveAttribute('aria-selected', 'true');
     expect(guided).toHaveFocus();
-    expect(ui.getByRole('button', { name: 'Open Quality control' })).toBeDisabled();
+    expect(ui.queryByRole('button', { name: 'Open Quality control' })).toBeNull();
     fireEvent.click(ui.getByRole('button', { name: 'Choose a dataset' }));
     expect(props.setActiveTab).toHaveBeenCalledWith('workspace');
     fireEvent.keyDown(guided, { key: 'Home' });

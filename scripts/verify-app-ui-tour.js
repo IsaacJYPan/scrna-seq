@@ -618,7 +618,7 @@ async function pipelineLayoutTour(browser, theme, width) {
     check(`${label}: controls fit within step rows`, geometry.every(row => !row.overflowing && !row.outside), geometry);
     if (width < 600) check(`${label}: UMAP wraps when space is limited`, geometry.find(row => row.title === 'UMAP').lines > 1, geometry);
     await click(guided);
-    check(`${label}: unopened analysis requires workspace selection`, await ui.getByRole('button', { name: 'Open Quality control' }).isDisabled());
+    check(`${label}: unopened analysis requires workspace selection`, (await ui.getByRole('button', { name: 'Open Quality control' }).count()) === 0);
     await click(ui.getByRole('button', { name: 'Choose / open analysis' }));
     await click(page.getByRole('button', { name: 'Add dataset', exact: true }).first());
     await click(page.getByRole('button', { name: /PBMC 3k Demo Dataset/ }));
