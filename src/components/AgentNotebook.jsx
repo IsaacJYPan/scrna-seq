@@ -337,11 +337,11 @@ export default function AgentNotebook({ projectId, role, theme, onOpenTab, api: 
         </p>
       )}
       {empty && (
-        <div className="rounded-lg border border-dashed border-border p-6 text-center">
+        <div className="rounded-lg border border-dashed border-border p-6">
           <p className="font-bold text-text">No agent work yet</p>
           <p className="mt-2 text-sm text-textMuted">When an AI agent runs an analysis step, writes its own R script or adds a note, it appears here in order.</p>
           {onOpenTab && (
-            <button type="button" onClick={() => onOpenTab('agents')} className="btn btn-secondary mt-4 text-sm">Set up an agent in Agent access</button>
+            <button type="button" onClick={() => onOpenTab('agents')} className="btn btn-secondary mt-4 text-sm">Set up agent access</button>
           )}
         </div>
       )}

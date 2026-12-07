@@ -105,7 +105,7 @@ describe('AgentNotebook', () => {
     const onOpenTab = vi.fn();
     render(<AgentNotebook projectId="proj_1" api={api} onOpenTab={onOpenTab} />);
     expect(await screen.findByText('No agent work yet')).toBeInTheDocument();
-    fireEvent.click(screen.getByRole('button', { name: 'Set up an agent in Agent access' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Set up agent access' }));
     expect(onOpenTab).toHaveBeenCalledWith('agents');
   });
 });

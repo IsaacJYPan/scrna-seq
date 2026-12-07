@@ -347,7 +347,7 @@ function CollaboratorsProject({ currentWs, userId, refreshProjects, activeProjec
                         <div className="flex flex-wrap items-center gap-2">
                           <p className="truncate font-bold text-text">{member.displayName || member.email}</p>
                           {Number(member.userId) === Number(userId) && <span className="text-xs text-textMuted">(you)</span>}
-                          <span className={`rounded border px-2 py-0.5 text-xs font-medium ${roleBadge(member.role)}`}>{member.role}</span>
+                          <span className={`rounded border px-2 py-0.5 text-xs font-medium capitalize ${roleBadge(member.role)}`}>{member.role}</span>
                         </div>
                         <p className="mt-1 truncate text-sm text-textMuted">{member.email}</p>
                         <p className="mt-2 text-xs text-textMuted">{ROLE_HELP[member.role]}</p>

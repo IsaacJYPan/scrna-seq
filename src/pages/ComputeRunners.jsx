@@ -195,7 +195,7 @@ export default function ComputeRunners({ isActive }) {
                     <p className="text-xs text-textMuted">Shared with other people using this app. For large datasets, connect your own computer.</p>
                   </div>
                   {!hasDefault
-                    ? <span className="rounded-full bg-primary/10 px-2.5 py-1 text-xs font-medium text-primary">Default</span>
+                    ? (state.runners.length > 0 && <span className="rounded-full bg-primary/10 px-2.5 py-1 text-xs font-medium text-primary">Default</span>)
                     : <button type="button" className="btn btn-secondary px-3 py-1.5 text-xs" onClick={() => makeDefault(null)}>Use for new analyses</button>}
                 </li>
               )}
@@ -238,7 +238,7 @@ export default function ComputeRunners({ isActive }) {
           )}
           {!pendingCode && (
             <details className="mt-3 text-sm">
-              <summary className="w-fit cursor-pointer text-textMuted hover:text-text">Use the command-line runner instead</summary>
+              <summary className="w-fit cursor-pointer text-textMuted hover:text-text">No desktop app? Connect with a terminal command</summary>
               <ol className="mt-2 list-decimal space-y-1 pl-5 leading-6 text-textMuted">
                 <li>
                   On the computer that should run analyses, <a href="/api/runners/download" download className="font-semibold text-primary underline">download the runner</a> and

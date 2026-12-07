@@ -173,7 +173,7 @@ export function pipelineDefaults(spatial) {
 export function pipelineDefaultsSummary(spatial) {
   return spatial
     ? 'Standard defaults for tissue spots: keep spots with at least 200 genes and under 25% mitochondrial RNA, 2,000 variable genes, resolution 0.8.'
-    : 'Defaults: keep cells with 200-6,000 genes and under 20% mitochondrial RNA, 2,000 variable genes, resolution 0.8. Check the Quality control plots and tighten these if your tissue needs it.';
+    : 'Defaults: keep cells with 200–6,000 genes and under 20% mitochondrial RNA, 2,000 variable genes, resolution 0.8. Check the Quality control plots and tighten these if your tissue needs it.';
 }
 
 export const SEURAT_NUMERIC_CONTROLS = Object.freeze([

@@ -12,7 +12,7 @@ it('keeps the command-line steps folded away and points to the desktop app', asy
   render(<ComputeRunners isActive />);
   expect(await screen.findByText('Connect a computer')).toBeInTheDocument();
   expect(screen.getByText(/Open the desktop app on that computer/)).toBeInTheDocument();
-  expect(screen.getByText('Use the command-line runner instead').closest('details')).not.toHaveAttribute('open');
+  expect(screen.getByText('No desktop app? Connect with a terminal command').closest('details')).not.toHaveAttribute('open');
 });
 
 it('asks to approve a code the desktop app opened, and makes that computer the default', async () => {
