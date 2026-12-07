@@ -3,7 +3,7 @@ import React, { useId } from 'react';
 const STEPS = [
   { title: 'Input', description: 'Drop nearly empty genes and cells while loading', keys: ['minCells', 'minFeatures'] },
   { title: 'Quality control', description: 'Remove low-quality cells before normalization', keys: ['minFeaturesFilter', 'maxFeaturesFilter', 'maxPercentMt'] },
-  { title: 'Normalization', description: 'Normalize RNA and select features', keys: ['scaleFactor', 'variableFeatures'] },
+  { title: 'Normalization', description: 'Normalize RNA and pick variable genes', keys: ['scaleFactor', 'variableFeatures'] },
   { title: 'PCA', description: 'Calculate principal components', keys: ['pcaDims'] },
   { title: 'Clustering', description: 'Group cells by expression', keys: ['clusterDims', 'clusterResolution'] },
   { title: 'UMAP', description: 'Create the cell embedding', keys: ['umapDims', 'umapNeighbors', 'umapMinDist'] },
