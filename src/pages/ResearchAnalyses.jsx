@@ -65,7 +65,7 @@ function ProjectAnalyses({ projectId, projectName, role, userId, theme, isActive
   const [notebookVisited, setNotebookVisited] = useState(false);
   const [notebookOpen, setNotebookOpen] = useState(false);
   const [attachmentsVisited, setAttachmentsVisited] = useState(false), [attachmentsOpen, setAttachmentsOpen] = useState(false);
-  const attachmentsButton = useRef(null);
+  const attachmentsButton = useRef(null), documentsButton = useRef(null);
   const [preparationOpen, setPreparationOpen] = useState(false), [preparationAnalyses, setPreparationAnalyses] = useState({});
   const preparationButton = useRef(null), saveChangesButton = useRef(null);
   const [publicationsOpen, setPublicationsOpen] = useState(false), [publicationAnalyses, setPublicationAnalyses] = useState({});
@@ -348,7 +348,7 @@ function ProjectAnalyses({ projectId, projectName, role, userId, theme, isActive
             <div className="flex flex-wrap items-center justify-between gap-2">{selected.status === 'archived' ? <span className="text-xs text-textMuted">Archived</span> : <span />}
               {!canWrite && <span className="text-xs text-textMuted">View access</span>}{dirty && <span role="status" className="text-xs text-primary">Unsaved changes</span>}</div>
             <div className="flex flex-wrap gap-2">
-              <button type="button" className="btn btn-secondary inline-flex items-center gap-2 text-sm" onClick={() => { setNotebookVisited(true); setNotebookOpen(true); }}><FileText size={15} />Open documents</button>
+              <button ref={documentsButton} type="button" className="btn btn-secondary inline-flex items-center gap-2 text-sm" onClick={() => { setNotebookVisited(true); setNotebookOpen(true); }}><FileText size={15} />Open documents</button>
               <button ref={attachmentsButton} type="button" className="btn btn-secondary inline-flex items-center gap-2 text-sm" onClick={() => { setAttachmentsVisited(true); setAttachmentsOpen(true); }}><Link2 size={15} />Attach tables or figures</button>
               <button ref={preparationButton} type="button" className="btn btn-secondary inline-flex items-center gap-2 text-sm" onClick={() => { setPreparationAnalyses(previous => ({ ...previous, [selected.id]: selected })); setPreparationOpen(true); }}><Share2 size={15} />{canWrite && selected.status === 'active' ? 'Prepare sharing' : 'Saved preparations'}</button>
               <button ref={publicationsButton} type="button" className="btn btn-secondary inline-flex items-center gap-2 text-sm" onClick={() => {
@@ -404,7 +404,7 @@ function ProjectAnalyses({ projectId, projectName, role, userId, theme, isActive
     {notebookVisited && <div hidden={!notebookOpen} className="absolute inset-0">
       <React.Suspense fallback={<p role="status" className="p-8 text-sm text-textMuted">Opening notebooks…</p>}>
         <NotebookWorkspace projectId={projectId} projectName={projectName} analysis={selected} role={role} userId={userId} theme={theme}
-          connection={connection} isActive={isActive && notebookOpen} onOpenOverview={() => setNotebookOpen(false)}
+          connection={connection} isActive={isActive && notebookOpen} onOpenOverview={() => { setNotebookOpen(false); requestAnimationFrame(() => documentsButton.current?.focus({ preventScroll: true })); }}
           onOpenAdvanced={onOpenAdvanced} onOpenWorkflow={onOpenWorkflow} referenceLabel={labelForReference} />
       </React.Suspense>
     </div>}
