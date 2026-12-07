@@ -55,6 +55,18 @@ describe('Collaborators', () => {
     });
   });
 
+  it('explains a missing account and protects the only owner', async () => {
+    window.electronAPI.addProjectMember = vi.fn(async () => { throw new Error('No user found with that email.'); });
+    render(<Collaborators currentWs={ownerWorkspace} userId={1} refreshProjects={vi.fn()} />);
+    expect(await screen.findByText('analyst@example.org')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Remove owner@example.org' })).toBeDisabled();
+    expect(screen.getByLabelText('Role for owner@example.org')).toBeDisabled();
+    expect(screen.getByText(/The only owner cannot be removed/)).toBeInTheDocument();
+    fireEvent.change(screen.getByLabelText('Account email'), { target: { value: 'nobody@example.org' } });
+    fireEvent.click(screen.getByRole('button', { name: /add member/i }));
+    expect(await screen.findByText(/No Cairn account uses that email/)).toBeInTheDocument();
+  });
+
   it('renders analysts and viewers as read-only member lists', async () => {
     const viewerWorkspace = {
       ...ownerWorkspace,
@@ -70,13 +82,15 @@ describe('Collaborators', () => {
 
   it('shows backend permission conflicts and refreshes authoritative member state', async () => {
     window.electronAPI.updateProjectMemberRole.mockRejectedValueOnce(new Error('Cannot demote the last owner of the project.'));
+    // A stale list still shows a second owner the server has since demoted.
+    window.electronAPI.listProjectMembers.mockResolvedValueOnce([members[0], { ...members[1], role: 'owner' }]);
     const refreshProjects = vi.fn(async () => {});
     render(<Collaborators currentWs={ownerWorkspace} userId={1} refreshProjects={refreshProjects} />);
 
     await screen.findByText('owner@example.org');
     fireEvent.change(screen.getByLabelText('Role for owner@example.org'), { target: { value: 'admin' } });
 
-    expect(await screen.findByRole('alert')).toHaveTextContent(/last owner/i);
+    expect(await screen.findByRole('alert')).toHaveTextContent(/at least one owner/i);
     expect(window.electronAPI.listProjectMembers.mock.calls.length).toBeGreaterThanOrEqual(2);
     expect(refreshProjects).toHaveBeenCalled();
   });

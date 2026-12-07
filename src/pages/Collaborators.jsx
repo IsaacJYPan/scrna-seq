@@ -12,8 +12,21 @@ const ROLE_HELP = {
   viewer: 'Can look at the project datasets, saved results and history, but not change them.',
 };
 
+// What the server says when a member change is refused, in the words a
+// project owner would use. Only owners and admins reach these.
+const MEMBER_MESSAGES = {
+  'No user found with that email.': 'No Cairn account uses that email. Ask them to sign up first, then add them here.',
+  'User is already a member of this project.': 'That person is already on this project.',
+  'Cannot demote the last owner of the project.': 'A project needs at least one owner. Make someone else an owner first.',
+  'Cannot remove the last owner of the project.': 'A project needs at least one owner. Make someone else an owner first.',
+  'Project member not found.': 'That person is no longer on this project. Refresh the list.',
+  'A member email is required.': 'Enter the email of the person to add.',
+};
+
 function parseError(error, fallback) {
   if (!error) return fallback;
+  const raw = typeof error.message === 'string' ? error.message.trim() : '';
+  if (MEMBER_MESSAGES[raw]) return MEMBER_MESSAGES[raw];
   try {
     const parsed = JSON.parse(error.message);
     return publicErrorMessage(parsed.error || fallback, fallback);
@@ -240,7 +253,7 @@ function CollaboratorsProject({ currentWs, userId, refreshProjects, activeProjec
 
         {error && (
           <div role="alert" className="rounded-lg border border-danger/30 bg-danger/10 p-4 text-danger">
-            <div className="flex items-center gap-2 font-bold"><AlertTriangle size={18} /> Request rejected</div>
+            <div className="flex items-center gap-2 font-bold"><AlertTriangle size={18} /> Not changed</div>
             <p className="mt-1 text-sm">{error}</p>
           </div>
         )}
@@ -292,6 +305,8 @@ function CollaboratorsProject({ currentWs, userId, refreshProjects, activeProjec
               {members.map(member => {
                 const isOwnerTarget = member.role === 'owner';
                 const adminBlocked = actorRole === 'admin' && isOwnerTarget;
+                // The server refuses to remove or demote the only owner; say so up front.
+                const soleOwner = isOwnerTarget && members.filter(other => other.role === 'owner').length === 1;
                 const editable = canManage && !adminBlocked;
                 const busy = mutation?.endsWith(`:${member.userId}`);
                 const removeKey = `${activeProjectId}:${member.userId}`;
@@ -308,12 +323,14 @@ function CollaboratorsProject({ currentWs, userId, refreshProjects, activeProjec
                         </div>
                         <p className="mt-1 truncate text-sm text-textMuted">{member.email}</p>
                         <p className="mt-2 text-xs text-textMuted">{ROLE_HELP[member.role]}</p>
+                        {soleOwner && canManage && <p className="mt-1 text-xs text-textMuted">The only owner cannot be removed or given another role. Make someone else an owner first.</p>}
                       </div>
                       <div className="flex flex-wrap items-center gap-2">
                         <select
                           aria-label={`Role for ${member.email}`}
                           value={member.role}
-                          disabled={!editable || interactionBlocked}
+                          disabled={!editable || soleOwner || interactionBlocked}
+                          title={soleOwner ? 'A project needs at least one owner. Make someone else an owner first.' : undefined}
                           onChange={event => changeRole(member, event.target.value)}
                           className="rounded border border-border bg-background px-2 py-2 text-sm text-text disabled:cursor-not-allowed disabled:opacity-60"
                         >
@@ -328,7 +345,8 @@ function CollaboratorsProject({ currentWs, userId, refreshProjects, activeProjec
                           <button
                             aria-label={`Remove ${member.email}`}
                             onClick={() => setConfirmRemoveKey(removeKey)}
-                            disabled={!editable || interactionBlocked}
+                            disabled={!editable || soleOwner || interactionBlocked}
+                            title={soleOwner ? 'A project needs at least one owner. Make someone else an owner first.' : undefined}
                             className="btn btn-secondary inline-flex items-center gap-2 text-xs text-danger disabled:cursor-not-allowed disabled:opacity-60"
                           >
                             {busy ? <Loader2 size={14} className="animate-spin" /> : <Trash2 size={14} />}
