@@ -1,4 +1,4 @@
-import { ArrowLeft } from 'lucide-react';
+import { ArrowLeft, RefreshCw } from 'lucide-react';
 import React, { useEffect, useRef } from 'react';
 import useSnapshotPublications from './useSnapshotPublications';
 import { readSnapshotPublicationView, readSnapshotPublicationDocument } from './snapshotPublicationApi';
@@ -40,9 +40,9 @@ export default function AnalysisSnapshotPublications(props) {
     <header className="flex shrink-0 flex-wrap items-center justify-between gap-3 border-b border-border px-4 py-3 sm:px-8">
       <div className="min-w-0"><button type="button" className="btn btn-secondary inline-flex items-center gap-1.5 text-xs" onClick={props.onBack}><ArrowLeft size={14} aria-hidden="true" />{props.returnToPreparation ? 'Back to private preparation' : 'Back to analysis'}</button>
         <h2 ref={heading} tabIndex={-1} className="mt-1 text-lg font-semibold focus-visible:outline-none">Published snapshots</h2></div>
-      <div className="flex flex-wrap gap-3 text-xs"><button type="button" aria-current={mode === 'list' ? 'page' : undefined} className={mode === 'list' ? 'font-semibold text-text' : 'text-primary underline'} onClick={() => navigate('list')}>Browse published snapshots</button>
-        <button type="button" aria-current={mode === 'activity' ? 'page' : undefined} className={mode === 'activity' ? 'font-semibold text-text' : 'text-primary underline'} disabled={!activityAvailable} onClick={showActivity}>Your sharing history</button>
-        <button type="button" className="text-primary underline" disabled={!props.available || state.loading || state.activityLoading} aria-label="Refresh sharing access" onClick={refresh}>Refresh</button></div>
+      <div className="flex flex-wrap items-center gap-2"><div className="segmented"><button type="button" aria-current={mode === 'list' ? 'page' : undefined} aria-pressed={mode === 'list'} className="segmented-option" onClick={() => navigate('list')}>Browse published snapshots</button>
+        <button type="button" aria-current={mode === 'activity' ? 'page' : undefined} aria-pressed={mode === 'activity'} className="segmented-option disabled:opacity-50" disabled={!activityAvailable} onClick={showActivity}>Your sharing history</button></div>
+        <button type="button" className="btn btn-ghost p-2" disabled={!props.available || state.loading || state.activityLoading} aria-label="Refresh sharing access" title="Refresh" onClick={refresh}><RefreshCw size={15} aria-hidden="true" /></button></div>
     </header>
     <div className="min-h-0 flex-1 overflow-auto px-4 py-5 sm:px-8"><div className="mx-auto max-w-5xl space-y-5 pb-8">
       {!props.available && <p role="status" className="text-sm text-textMuted">Reconnect to the same workspace. The original sharing request is kept in this panel.</p>}
@@ -56,7 +56,7 @@ export default function AnalysisSnapshotPublications(props) {
       {mode === 'list' && <section aria-label="Project published snapshots" className="space-y-4">
         <h3 className="font-semibold">Findings shared with this project</h3><p className="text-sm text-textMuted">Read the results colleagues chose to share. Nothing needs to be rerun; you only need to be connected to this workspace.</p>
         {state.loading && <p role="status" className="text-sm text-textMuted">Finding published snapshots…</p>}
-        {state.loaded && !state.items.length && <p className="text-sm text-textMuted">No snapshots have been published in this analysis. A researcher can prepare selected findings, review them, then publish them here.</p>}
+        {state.loaded && !state.items.length && <p className="text-sm text-textMuted">Nothing has been published from this analysis yet. Anyone who can edit it can use Prepare sharing on the analysis page to choose findings, review them and publish them here.</p>}
         <ul className="space-y-3">{state.items.map(item => <li key={item.publicationId} className="min-w-0 rounded border border-border bg-surface p-4">
           <p className="break-words text-sm font-semibold">{item.selection ? `${item.selection.analysisName} · Analysis version ${item.selection.analysisVersion}` : 'Withdrawn snapshot'}</p>
           <p className="mt-1 break-words text-xs text-textMuted">Published by {item.publisherLabel} · {time(item.publishedAt)}</p>
