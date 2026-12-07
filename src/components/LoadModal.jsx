@@ -599,8 +599,8 @@ export default function LoadModal({
       <div className="fixed inset-0 bg-black/60 backdrop-blur-sm z-40" onClick={requestClose} aria-hidden="true" />
       <div className="fixed inset-0 z-50 flex items-center justify-center p-4 sm:p-8 pointer-events-none">
         <div ref={dialogRef} role="dialog" aria-modal="true" aria-labelledby="dataset-loader-title" onKeyDown={trapDialogFocus} className="bg-slate-900 border border-slate-700 rounded-2xl shadow-2xl w-full max-w-xl pointer-events-auto max-h-[calc(100dvh-2rem)] sm:max-h-[90vh] overflow-y-auto custom-scrollbar">
-          {/* Header */}
-          <div className="flex items-center justify-between px-7 pt-7 pb-5 border-b border-slate-800">
+          {/* Header stays in view so Close is always reachable while the list scrolls. */}
+          <div className="sticky top-0 z-10 flex items-center justify-between rounded-t-2xl bg-slate-900 px-7 pt-7 pb-5 border-b border-slate-800">
             <div>
               <h3 id="dataset-loader-title" className="text-lg font-semibold text-white tracking-tight">Add dataset</h3>
               <p className="text-xs text-slate-400 mt-0.5">Where is your data? Most people start with Cell Ranger .h5 files.</p>
@@ -634,14 +634,13 @@ export default function LoadModal({
             )}
             {showMore && (
               <>
-                {moreOptions.map(renderOption)}
                 {showFilterControls && (
                   <div className="rounded-xl border border-slate-700/50 bg-slate-800/40 p-4">
                     <div className="flex items-center gap-1.5 text-xs font-medium text-slate-300">
                       <SlidersHorizontal size={12} />
                       Starting filters
                     </div>
-                    <p className="text-xs text-slate-400 mt-1">Used for the demo and folder imports. Uploaded .h5 files set these in their workflow.</p>
+                    <p className="text-xs text-slate-400 mt-1">Apply to the demo and folder imports below. Uploaded .h5 files set these in their pipeline settings.</p>
                     <div className="flex flex-col sm:flex-row gap-3 mt-3">
                       <label className="flex-1 flex items-center justify-between gap-2 bg-slate-800 rounded-lg px-3 py-2 border border-slate-700">
                         <span className="text-xs text-slate-400">Keep genes found in at least</span>
@@ -668,6 +667,7 @@ export default function LoadModal({
                     </div>
                   </div>
                 )}
+                {moreOptions.map(renderOption)}
               </>
             )}
           </div>
