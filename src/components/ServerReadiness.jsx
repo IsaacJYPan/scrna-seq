@@ -142,13 +142,13 @@ export default function ServerReadiness({ projectId, userId, target, onClose, ap
               <StatusRow title="Guided R analysis" state={report.guided.state}><p>R version: {report.guided.rVersion || 'Not verified'}</p>
                 <details className="mt-2"><summary className="cursor-pointer">Required and optional packages</summary><ul className="mt-2 space-y-1">{report.guided.packages.length ? report.guided.packages.map(pkg => <li key={pkg.name}>{pkg.name}: {pkg.state === 'available' ? 'Available when checked' : pkg.state === 'missing' ? 'Missing' : 'Not verified'}</li>) : <li>Package availability has not been verified.</li>}</ul></details>
               </StatusRow>
-              <StatusRow title="Queued analysis worker" state={report.workers.state}><p>{report.workers.mode === 'standalone' ? 'Durable worker' : report.workers.mode === 'embedded' ? 'Local development worker' : 'Worker mode not verified'} · Updated: {date(report.workers.updatedAt)}</p><p>Pathway enrichment: {support(report.workers.capabilities.pathwayEnrichment)} · CellChat: {support(report.workers.capabilities.cellChat)}</p></StatusRow>
+              <StatusRow title="Queued analysis worker" state={report.workers.state}><p>{report.workers.mode === 'standalone' ? 'Separate worker process' : report.workers.mode === 'embedded' ? 'Local development worker' : 'Worker mode not verified'} · Updated: {date(report.workers.updatedAt)}</p><p>Pathway enrichment: {support(report.workers.capabilities.pathwayEnrichment)} · CellChat: {support(report.workers.capabilities.cellChat)}</p></StatusRow>
               <StatusRow title="Custom R runtime" state={privateR.state}><p>{ACCESS[privateR.accessState]}</p><p>Interactive console: {support(privateR.capabilities.persistentKernel)} · Interrupt: {support(privateR.capabilities.persistentKernelInterrupt)} · Save R outputs: {support(privateR.capabilities.persistentKernelPublications)}</p></StatusRow>
               <StatusRow title="Shared cluster scheduler" state={report.scheduler.state}><p>Direct isolated workers are supported. Submission to a shared cluster scheduler has not been implemented.</p></StatusRow>
             </div>
           </section>
-          <section aria-label="Pinned R environment" className="space-y-3">
-            <h3 className="font-semibold">Pinned R environment</h3>
+          <section aria-label="R version and packages" className="space-y-3">
+            <h3 className="font-semibold">R version and packages</h3>
             {privateR.environment ? <div className="rounded-lg border border-border bg-background p-3 text-xs text-textMuted">
               <p className="font-medium text-text">R {privateR.environment.rVersion} · Bioconductor {privateR.environment.bioconductor}</p>
               <p className="mt-2">Runtime availability is shown above. This record identifies the configured exact environment; existing runs may require a different recorded version.</p>

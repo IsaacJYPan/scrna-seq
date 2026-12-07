@@ -189,7 +189,7 @@ async function workbench(browser, theme, width) {
         const details = page.getByRole('button', { name: 'Dataset details', exact: true });
         await stableControl(page, details, name + ' details');
         await details.press('Enter');
-        check(name + ': data details accessible', await page.getByText('Matrix density', { exact: true }).isVisible());
+        check(name + ': data details accessible', await page.getByText('Counts that are not zero', { exact: true }).isVisible());
         await capture(page, name + '-details'); await details.press('Escape');
         check(name + ': Escape restores focus', await details.evaluate(el => el === document.activeElement));
       }

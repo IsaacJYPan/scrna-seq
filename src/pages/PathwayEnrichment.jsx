@@ -615,7 +615,7 @@ export default function PathwayEnrichment({
           ) : runActive ? (
             <EmptyNotice title="Run in progress">The leading pathways appear here when the run finishes.</EmptyNotice>
           ) : !enrichmentAvailable ? (
-            <EmptyNotice title="No pathways yet">Pathways appear here once pathway enrichment can run here (see the note above).</EmptyNotice>
+            <EmptyNotice title="No pathways yet">Pathway enrichment is not set up where your analyses run. The note above says what is missing.</EmptyNotice>
           ) : noClusters ? (
             <EmptyNotice title="No clusters in this version">Pathway enrichment compares one cluster with the rest. Run Cluster first, then come back.</EmptyNotice>
           ) : (

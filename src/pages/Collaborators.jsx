@@ -9,7 +9,7 @@ const ROLE_HELP = {
   owner: 'Full project and membership control. Only owners can grant or remove owner access.',
   admin: 'Can manage non-owner members and project resources.',
   analyst: 'Can create analyses, run approved workflows, and create branches from saved versions.',
-  viewer: 'Can read shared project metadata, saved results, and lineage only.',
+  viewer: 'Can look at the project datasets, saved results and history, but not change them.',
 };
 
 function parseError(error, fallback) {

@@ -35,7 +35,7 @@ it('retains useful pinned identity while showing unavailable runtime and insuffi
   report.storage.durable = { state: 'insufficient-resources', writable: true, freeBytes: 0, minFreeBytes: 1024 ** 3, reservedBytes: 0 };
   report.issues = [{ code: 'PRIVATE_R_UNAVAILABLE', scope: 'private-r', state: 'unavailable' }, { code: 'STORAGE_PRESSURE', scope: 'durable-storage', state: 'insufficient-resources' }];
   render(<ServerReadiness {...props} api={{ getRuntimeReadiness: async () => report }} />);
-  expect(await screen.findByText('Pinned R environment', { exact: true })).toBeVisible();
+  expect(await screen.findByText('R version and packages', { exact: true })).toBeVisible();
   expect(screen.getByText(/Runtime availability is shown above/)).toBeVisible(); expect(screen.getByText('Unavailable when checked', { exact: true })).toBeVisible();
   expect(screen.getByText(/Observed free: 0 B/)).toBeVisible(); expect(screen.getByText(/expand storage before starting heavy work/)).toBeVisible();
 });

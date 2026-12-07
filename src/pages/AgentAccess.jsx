@@ -331,7 +331,7 @@ function AgentAccessProject({ currentWs, userId, projectId, refreshAnalysisObjec
               <label className="space-y-1 text-xs font-bold text-textMuted">Visible to the agent
                 <select value={form.disclosureProfile} onChange={e => setForm(f => ({ ...f, disclosureProfile: e.target.value }))}
                   className="w-full rounded border border-border bg-background px-3 py-2 text-sm font-normal text-text">
-                  <option value="identifiers">Only run status and internal IDs (no names)</option>
+                  <option value="identifiers">Run status only, without dataset or sample names</option>
                   <option value="labels">Also dataset, sample and file names (needed to inspect results)</option>
                 </select>
                 {inspectWithoutLabels && (

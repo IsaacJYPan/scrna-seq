@@ -485,8 +485,8 @@ export default function Workspace({
                   <DetailsPopover label="Dataset details">
                     {activeCount > 1 && <p className="mb-2">{activeCount} analyses selected. Counts describe the primary analysis.</p>}
                     <dl className="space-y-2">
-                      <div><dt className="text-textMuted">Matrix density</dt><dd>{Number.isFinite(displayObject.density) ? `${displayObject.density}% non-zero values` : 'Unavailable for this dataset'}</dd></div>
-                      <div><dt className="text-textMuted">Branch</dt><dd className="break-words">{currentWs.activeBranch}</dd></div>
+                      {Number.isFinite(displayObject.density) && <div><dt className="text-textMuted">Counts that are not zero</dt><dd>{displayObject.density}%</dd></div>}
+                      {currentWs.activeBranch && currentWs.activeBranch !== 'main' && <div><dt className="text-textMuted">Branch</dt><dd className="break-words">{currentWs.activeBranch}</dd></div>}
                     </dl>
                     <p className="mt-3 text-textMuted">Your live workspace is private. Share saved versions through Runs &amp; Results.</p>
                   </DetailsPopover>
