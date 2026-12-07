@@ -33,9 +33,9 @@ export default function PipelineCatalog({
     );
   }, [definitions, query]);
   const preview =
-    definitions.find((item) => item.id === previewId) ||
-    definitions.find((item) => item.id === selectedId) ||
-    definitions[0];
+    filtered.find((item) => item.id === previewId) ||
+    filtered.find((item) => item.id === selectedId) ||
+    filtered[0];
   const manifest = preview ? resolvePipelineManifest(preview.manifest) : null;
   const isActive = preview?.id === selectedId;
 
@@ -151,9 +151,11 @@ export default function PipelineCatalog({
                   <Download size={15} /> Export definition
                 </button>
               </div>
-              <p className="mt-3 text-xs text-textMuted">
-                Switching pipelines changes which analysis steps are offered once a dataset is open. Your data is not changed.
-              </p>
+              {definitions.length > 1 && (
+                <p className="mt-3 text-xs text-textMuted">
+                  Switching pipelines changes which analysis steps are offered once a dataset is open. Your data is not changed.
+                </p>
+              )}
             </div>
             <div>
               <details>

@@ -245,7 +245,7 @@ it.each(['navigation', 'read-only'])('does not admit source text after %s change
   } } });
   fireEvent.click(screen.getByRole('button', { name: 'Prepare private preview' })); await waitFor(() => expect(pending).toBeTruthy());
   if (change === 'navigation') fireEvent.click(screen.getByRole('button', { name: 'Saved preparations' }));
-  else { state.allowed = false; fireEvent.click(screen.getByRole('button', { name: 'Refresh access and saved preparations' })); await screen.findByText(/New previews require write access/); }
+  else { state.allowed = false; fireEvent.click(screen.getByRole('button', { name: 'Refresh access and saved preparations' })); await screen.findByText(/Only people who can edit this analysis can prepare new previews/); }
   await act(async () => held.resolve(await actual(pending.algorithm, pending.bytes))); expect(writes()).toHaveLength(0);
   if (change === 'navigation') expect(screen.getByRole('region', { name: 'Your private preparations' })).toBeVisible();
   else expect(screen.getByRole('button', { name: 'Prepare private preview' })).toBeDisabled();
@@ -453,7 +453,7 @@ it.each(['navigation', 'read-only'])('does not submit after %s changes while the
   offerCaptured(); await frame(); await addCaptured(); const hold = holdFirstCapturedContextHash();
   fireEvent.click(screen.getByRole('button', { name: 'Prepare private preview' })); await hold.wait();
   if (change === 'navigation') fireEvent.click(screen.getByRole('button', { name: 'Saved preparations' }));
-  else { state.allowed = false; fireEvent.click(screen.getByRole('button', { name: 'Refresh access and saved preparations' })); await screen.findByText(/New previews require write access/); }
+  else { state.allowed = false; fireEvent.click(screen.getByRole('button', { name: 'Refresh access and saved preparations' })); await screen.findByText(/Only people who can edit this analysis can prepare new previews/); }
   await act(async () => hold.release()); expect(writes()).toHaveLength(0);
   if (change === 'navigation') expect(screen.getByRole('region', { name: 'Your private preparations' })).toBeVisible();
   else expect(screen.getByRole('button', { name: 'Prepare private preview' })).toBeDisabled();
@@ -550,7 +550,7 @@ it('does not let a held positive typed descriptor validation restore writes afte
   const hold = holdFirstTypedDescriptorHash(); state.onTypedOptions = () => typedOptions();
   await frame(); await hold.wait(); await choose(); state.allowed = false;
   fireEvent.click(screen.getByRole('button', { name: 'Refresh access and saved preparations' }));
-  await screen.findByText('New previews require write access to an active analysis. You can still recover your own saved preparations.');
+  await screen.findByText('Only people who can edit this analysis can prepare new previews, and only while it is active. You can still open your own saved preparations.');
   await act(async () => hold.release());
   expect(screen.getByRole('button', { name: 'Prepare private preview' })).toBeDisabled();
   expect(screen.getByRole('button', { name: 'Add linked table excerpt' })).toBeDisabled(); expect(writes()).toHaveLength(0);
@@ -867,7 +867,7 @@ it('rejects a held old-account read after the parent replaces its scoped child',
   fireEvent.click(screen.getByRole('button', { name: 'Check original preparation' })); await screen.findByText('Checking the original preparation…');
   state.onList = () => ({ ...snapshotList([], false), ownerUserId: 8 });
   view.rerender(<AnalysisSnapshotPreparations key="new-owner" {...view.props} userId={8} canWrite={false} />);
-  await screen.findByText('No saved private preparations are available.');
+  await screen.findByText('No saved preparations yet. Choose New preparation to pick results to share.');
   await act(async () => held.resolve(value));
   expect(screen.queryByTestId('prepared-result')).not.toBeInTheDocument(); expect(screen.queryByText('Measured expression contrast')).not.toBeInTheDocument();
   expect(writes()).toHaveLength(0);

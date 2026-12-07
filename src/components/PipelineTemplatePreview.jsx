@@ -1,4 +1,5 @@
 import React from 'react';
+import { sentenceCase } from '../sentenceCase';
 import { FileClock, TableProperties } from 'lucide-react';
 
 const VIEW_LABELS = Object.freeze({
@@ -115,7 +116,7 @@ export default function PipelineTemplatePreview({ manifest }) {
         <div className="space-y-3">
           {renderedTabs.map((tab, tabIndex) => (
             <details key={tab.id} open={tabIndex === 0} className="rounded-lg border border-border bg-surface/50">
-              <summary className="cursor-pointer px-4 py-3 font-bold text-text">{tab.label}</summary>
+              <summary className="cursor-pointer px-4 py-3 font-bold text-text">{sentenceCase(tab.label)}</summary>
               <div className="grid gap-4 border-t border-border p-4 lg:grid-cols-2">
                 <fieldset disabled className="space-y-3">
                   <legend className="mb-2 text-xs font-medium text-textMuted">Settings</legend>

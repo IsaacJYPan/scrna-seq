@@ -182,7 +182,7 @@ describe('durable project analyses', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Keep my edits with latest saved work' }));
     expect(editor('Analysis name')).toHaveValue('My edited question');
     fireEvent.click(screen.getByRole('button', { name: 'Save now' }));
-    await screen.findByText('Changes saved. Previous revisions are retained.');
+    await screen.findByText('Changes saved. Earlier versions are kept.');
     expect(updateAnalysis.mock.calls[1][2]).toMatchObject({ expectedVersion: 2, name: 'My edited question', description: 'My interpretation.', references: [reference] });
   });
 
@@ -210,7 +210,7 @@ describe('durable project analyses', () => {
     fireEvent.click(await screen.findByRole('checkbox', { name: /Cell metadata.csv/ }));
     expect(updateAnalysis).not.toHaveBeenCalled();
     fireEvent.click(screen.getByRole('button', { name: 'Save now' }));
-    await screen.findByText('Changes saved. Previous revisions are retained.');
+    await screen.findByText('Changes saved. Earlier versions are kept.');
     expect(updateAnalysis).toHaveBeenCalledWith('project_one', second.id, expect.objectContaining({ references: [reference] }));
     expect(JSON.stringify(updateAnalysis.mock.calls[0][2])).not.toContain('access');
     expect(within(screen.getByRole('region', { name: 'Linked material' })).getByRole('button', { name: /Unlink Cell metadata.csv/ })).toBeVisible();
@@ -232,7 +232,7 @@ describe('durable project analyses', () => {
     await open(first.name);
     fireEvent.change(editor('Research question or notes'), { target: { value: 'New confirmed interpretation.' } });
     fireEvent.click(screen.getByRole('button', { name: 'Save now' }));
-    await screen.findByText('Changes saved. Previous revisions are retained.');
+    await screen.findByText('Changes saved. Earlier versions are kept.');
     await act(async () => { reply({ analysis: first }); });
     expect(editor('Research question or notes')).toHaveValue('New confirmed interpretation.');
     expect(screen.getByRole('button', { name: 'Save now' })).toBeDisabled();
@@ -257,10 +257,10 @@ describe('durable project analyses', () => {
     render(<ResearchAnalyses {...defaults} />);
     await open(first.name);
     fireEvent.click(screen.getByRole('button', { name: 'Archive', exact: true }));
-    await screen.findByText('Analysis archived. It remains available under Archived.');
+    await screen.findByText('Analysis archived. Choose Archived analyses in the list menu to find it again.');
     expect(editor('Analysis name')).toHaveAttribute('readonly');
     fireEvent.click(screen.getByRole('button', { name: 'Restore analysis' }));
-    await screen.findByText('Changes saved. Previous revisions are retained.');
+    await screen.findByText('Analysis restored. It is back in Active analyses.');
     expect(updateAnalysis.mock.calls[1][2]).toMatchObject({ expectedVersion: 2, status: 'active' });
     expect(editor('Analysis name')).not.toHaveAttribute('readonly');
   });
@@ -279,7 +279,7 @@ describe('durable project analyses', () => {
     expect(editor('Analysis name')).toHaveValue('Colleague title');
     expect(editor('Research question or notes')).toHaveValue('My new interpretation.');
     fireEvent.click(screen.getByRole('button', { name: 'Save now' }));
-    await screen.findByText('Changes saved. Previous revisions are retained.');
+    await screen.findByText('Changes saved. Earlier versions are kept.');
     expect(updateAnalysis.mock.calls[1][2]).toMatchObject({ expectedVersion: 2, name: 'Colleague title', references: [reference, colleagueReference] });
   });
 
@@ -307,7 +307,7 @@ describe('durable project analyses', () => {
     await waitFor(() => expect(listAnalyses).toHaveBeenCalledTimes(2));
     fireEvent.change(editor('Research question or notes'), { target: { value: 'Latest interpretation.' } });
     fireEvent.click(screen.getByRole('button', { name: 'Save now' }));
-    await screen.findByText('Changes saved. Previous revisions are retained.');
+    await screen.findByText('Changes saved. Earlier versions are kept.');
     await act(async () => { reply({ analyses: [first, second], nextCursor: null }); });
     expect(editor('Research question or notes')).toHaveValue('Latest interpretation.');
   });
@@ -325,7 +325,7 @@ describe('durable project analyses', () => {
     savedAnalyses = [latest, second];
     await act(async () => { replyToRead({ analysis: latest }); });
     await act(async () => { replyToSave({ analysis: { ...first, version: 2, description: 'Saved as revision two.' } }); });
-    await screen.findByText('Changes saved. Previous revisions are retained.');
+    await screen.findByText('Changes saved. Earlier versions are kept.');
     expect(editor('Research question or notes')).toHaveValue('Later colleague revision.');
   });
 
@@ -343,7 +343,7 @@ describe('durable project analyses', () => {
     await screen.findByRole('region', { name: 'Newer saved version' });
     fireEvent.click(screen.getByRole('button', { name: 'Keep my edits with latest saved work' }));
     fireEvent.click(screen.getByRole('button', { name: 'Save now' }));
-    await screen.findByText('Changes saved. Previous revisions are retained.');
+    await screen.findByText('Changes saved. Earlier versions are kept.');
     expect(updateAnalysis.mock.calls[1][2].references).toEqual([remote, local]);
   });
 

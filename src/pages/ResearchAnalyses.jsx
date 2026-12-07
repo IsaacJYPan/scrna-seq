@@ -241,8 +241,10 @@ function ProjectAnalyses({ projectId, projectName, role, userId, theme, isActive
       });
       if (!mounted.current) return;
       applySaved(result.analysis);
-      setNotice(desiredStatus === 'archived' ? 'Analysis archived. It remains available under Archived.'
-        : automatic ? 'All changes saved.' : 'Changes saved. Previous revisions are retained.');
+      const restored = desiredStatus === 'active' && selected.status === 'archived';
+      setNotice(desiredStatus === 'archived' ? 'Analysis archived. Choose Archived analyses in the list menu to find it again.'
+        : restored ? 'Analysis restored. It is back in Active analyses.'
+        : automatic ? 'All changes saved.' : 'Changes saved. Earlier versions are kept.');
     } catch (failure) {
       if (!mounted.current) return;
       if (failure.code === 'ANALYSIS_VERSION_CONFLICT' && failure.analysis?.id === id && failure.analysis.projectId === projectId) {
@@ -315,7 +317,7 @@ function ProjectAnalyses({ projectId, projectName, role, userId, theme, isActive
       </header>
       {connection.blocked && <p role="status" className="mb-4 text-sm text-textMuted">Reconnect to this workspace to save changes. Your current draft is kept here.</p>}
       {error && <p role="alert" className="mb-4 rounded border border-danger/30 bg-danger/5 p-3 text-sm text-danger">{error}</p>}
-      {creating && <form onSubmit={create} aria-label="New analysis" className="mb-7 max-w-2xl space-y-4 rounded-lg border border-border bg-surface p-5 lg:max-h-[55%] lg:shrink-0 lg:overflow-auto">
+      {creating && <form onSubmit={create} onKeyDown={event => { if (event.key === 'Escape' && !mutation && !pendingCreate.current) { event.preventDefault(); setCreating(false); } }} aria-label="New analysis" className="mb-7 max-w-2xl space-y-4 rounded-lg border border-border bg-surface p-5 lg:max-h-[55%] lg:shrink-0 lg:overflow-auto">
         <h3 className="font-semibold">Start an analysis</h3>
         <label className="block text-sm">Analysis name<input aria-label="Analysis name" autoFocus required maxLength={160} value={newName} disabled={!!mutation || !!pendingCreate.current}
           onChange={event => setNewName(event.target.value)} className="mt-1.5 w-full rounded border border-border bg-background px-3 py-2" placeholder="For example, treatment response across donors" /><NameCount value={newName} /></label>
@@ -333,7 +335,7 @@ function ProjectAnalyses({ projectId, projectName, role, userId, theme, isActive
             <RefreshButton label="Refresh analyses" disabled={loading || connection.blocked} loading={loading} onClick={() => void load()} />
           </div>
           {loading && !items.length && <p role="status" className="py-6 text-sm text-textMuted">Loading analyses…</p>}
-          {!loading && !error && !items.length && <div className="py-5"><p className="text-sm font-medium">{status === 'archived' ? 'No archived analyses' : 'No analyses yet'}</p><p className="mt-1 text-sm text-textMuted">{status === 'archived' ? 'Archived work stays available here.' : canWrite ? 'Click New analysis and write down the question you want to answer.' : 'Analyses created by your project colleagues will appear here.'}</p></div>}
+          {!loading && !error && !items.length && <div className="py-5"><p className="text-sm font-medium">{status === 'archived' ? 'No archived analyses' : selected?.status === 'archived' ? 'No active analyses' : 'No analyses yet'}</p><p className="mt-1 text-sm text-textMuted">{status === 'archived' ? 'Archived work stays available here.' : selected?.status === 'archived' ? 'The analysis you archived is listed under Archived analyses.' : canWrite ? 'Click New analysis and write down the question you want to answer.' : 'Analyses created by your project colleagues will appear here.'}</p></div>}
           <ul aria-label="Analysis list" tabIndex={0} className="divide-y divide-border rounded focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary lg:min-h-0 lg:flex-1 lg:overflow-auto">{items.map(item => <li key={item.id}><button ref={element => { if (element) rowButtons.current.set(item.id, element); else rowButtons.current.delete(item.id); }} type="button" disabled={!!mutation} aria-pressed={selected?.id === item.id} onClick={() => void open(item)}
             className={`w-full rounded px-3 py-4 text-left transition-colors hover:bg-primary/5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary ${selected?.id === item.id ? 'bg-primary/10' : ''}`}>
             <span className="block break-words text-sm font-semibold">{item.name}</span><span className="mt-1.5 block text-xs text-textMuted">{describeTime(item.updatedAt)}{drafts[item.id] ? ' · Unsaved changes' : ''}</span>

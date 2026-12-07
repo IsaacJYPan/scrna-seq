@@ -248,7 +248,7 @@ export default function useSnapshotPreparations({ projectId, analysisId, userId,
     setAnalysisVersion(version);
     if (allowedRef.current === true) setError('');
   };
-  const navigate = next => { cancelAction(); setMode(next); };
+  const navigate = next => { cancelAction(); if (next !== mode) setError(''); setMode(next); };
   return { mode, setMode: navigate, analysisVersion, setAnalysisVersion: chooseAnalysisVersion, results, setResults, linkedResults, setLinkedResults,
     linkedPrerequisites, setLinkedPrerequisites, capturedOffers, keepCapturedOffer, documents, setDocuments, notes, setNotes, prerequisites, setPrerequisites,
     library, cursor, loaded, loading, options, optionLoading, selected, original, lastCheck, allowed, phase, busy: !!phase, error, notice,
