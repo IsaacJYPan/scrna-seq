@@ -357,6 +357,7 @@ export default function NotebookWorkspace({ projectId, projectName, analysis, ro
         {docs.creationProblem && <p role="alert" className="text-sm text-danger">{docs.creationProblem.message}</p>}
         <div className="flex flex-wrap gap-3"><button type="submit" className="btn btn-primary" disabled={docs.creating || connection.blocked || (!docs.pendingCreate && !creation?.title?.trim())}>{docs.creating ? 'Creating…' : docs.pendingCreate ? 'Retry create' : 'Create notebook'}</button>
           <button type="button" className="btn btn-secondary" disabled={docs.creating || docs.pendingCreate} onClick={() => setCreation(null)}>Cancel</button></div>
+        {!docs.pendingCreate && !creation?.title?.trim() && <p className="text-xs text-textMuted">Enter a title to create the notebook.</p>}
       </form>}
       {docs.problem && (!docs.problem.submissionRejected || draft?.dirty) && <div role="alert" className="space-y-3 rounded border border-danger/30 bg-danger/5 p-4 text-sm"><p>{docs.problem.message}</p>
         {docs.problem.currentHead && <><p className="text-textMuted">Saved when checked: {docs.problem.currentHead.title}, version {docs.problem.currentHead.version}. {draft?.dirty ? 'Your edits remain in this draft.' : 'The submitted source is kept separately below.'}</p>
