@@ -19,7 +19,7 @@ function PasswordField({ id, label, value, onChange, autoComplete }) {
         />
         <button
           type="button"
-          className="absolute inset-y-0 right-0 flex w-11 items-center justify-center text-textMuted hover:text-text"
+          className="absolute inset-y-0 right-0 flex w-11 items-center justify-center rounded-r-lg text-textMuted hover:text-text focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
           onClick={() => setVisible((current) => !current)}
           aria-label={visible ? `Hide ${label.toLowerCase()}` : `Show ${label.toLowerCase()}`}
         >
@@ -86,7 +86,7 @@ export default function AccountSecurity({ user, onPasswordChanged, onSessionInva
             </div>
           </div>
 
-          <form className="space-y-4" onSubmit={submit}>
+          <form className="max-w-xl space-y-4" onSubmit={submit}>
             <PasswordField
               id="current-password"
               label="Current password"
@@ -110,9 +110,10 @@ export default function AccountSecurity({ user, onPasswordChanged, onSessionInva
             />
 
             {newPassword && !meetsLength && (
-              <p className="text-sm text-danger">Add {passwordPolicy.minLength - newPasswordLength} more characters.</p>
+              <p className="text-sm text-textMuted">{passwordPolicy.minLength - newPasswordLength} more characters to go.</p>
             )}
-            {confirmation && !confirmationMatches && (
+            {/* Only flag a mismatch once the confirmation has diverged or is complete. */}
+            {confirmation && !confirmationMatches && (confirmation.length >= newPassword.length || !newPassword.startsWith(confirmation)) && (
               <p className="text-sm text-danger">The new passwords do not match.</p>
             )}
             {status.message && (

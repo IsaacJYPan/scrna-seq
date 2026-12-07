@@ -14,7 +14,7 @@ describe('AccountSecurity', () => {
     fireEvent.change(screen.getByLabelText('New password'), { target: { value: 'too short' } });
     fireEvent.change(screen.getByLabelText('Confirm new password'), { target: { value: 'different' } });
 
-    expect(screen.getByText(/add 6 more characters/i)).toBeInTheDocument();
+    expect(screen.getByText('6 more characters to go.')).toBeInTheDocument();
     expect(screen.getByText(/do not match/i)).toBeInTheDocument();
     expect(screen.getByRole('button', { name: /update password/i })).toBeDisabled();
   });
