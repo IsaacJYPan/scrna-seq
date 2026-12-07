@@ -8,6 +8,8 @@ vi.mock('../analyses/researchAnalysisApi', () => ({
   createAnalysis: vi.fn(), getAnalysis: vi.fn(), listAnalyses: vi.fn(), listReferenceOptions: vi.fn(), updateAnalysis: vi.fn(), listExistingWork: vi.fn(),
 }));
 
+vi.mock('../notebooks/NotebookWorkspace', () => ({ default: () => <p>Notebook workspace</p> }));
+
 const reference = { kind: 'artifact-version', versionId: `av_${'b'.repeat(24)}`, sha256: 'c'.repeat(64) };
 const first = { id: `ra_${'a'.repeat(24)}`, projectId: 'project_one', name: 'Treatment response', description: 'Compare samples.',
   version: 1, status: 'active', references: [{ reference, access: 'available' }], updatedAt: '2026-10-20T12:00:00Z' };
@@ -111,6 +113,17 @@ describe('durable project analyses', () => {
     await open(first.name);
     expect(editor('Research question or notes')).toHaveValue('My mobile draft.');
     expect(createAnalysis).not.toHaveBeenCalled(); expect(updateAnalysis).not.toHaveBeenCalled();
+  });
+
+  it('returns to the analysis overview when the page is opened again from the sidebar', async () => {
+    const view = render(<ResearchAnalyses {...defaults} />); await open(first.name);
+    fireEvent.click(screen.getByRole('button', { name: 'Open documents' }));
+    expect(await screen.findByText('Notebook workspace')).toBeVisible();
+    expect(screen.queryByRole('region', { name: 'Selected analysis' })).toBeNull();
+    view.rerender(<ResearchAnalyses {...defaults} isActive={false} />);
+    view.rerender(<ResearchAnalyses {...defaults} isActive />);
+    expect(panel()).toBeVisible();
+    expect(editor('Analysis name')).toHaveValue(first.name);
   });
 
   it('requires an explicit project and gives viewers a read-only analysis', async () => {

@@ -143,6 +143,17 @@ function ProjectAnalyses({ projectId, projectName, role, userId, theme, isActive
     ...previous, [selected.id]: { ...(previous[selected.id] || draftFor(selected)), ...change },
   }));
 
+  // Coming back to Analyses from another page shows the analysis itself,
+  // not whichever sub-page (documents, sharing, ...) was open last.
+  // The sub-pages stay mounted, so their unsaved work is kept.
+  const wasActive = useRef(isActive);
+  useEffect(() => {
+    if (isActive && !wasActive.current) {
+      setNotebookOpen(false); setAttachmentsOpen(false); setPreparationOpen(false); setPublicationsOpen(false);
+    }
+    wasActive.current = isActive;
+  }, [isActive]);
+
   const open = async item => {
     setNotebookOpen(false);
     setAttachmentsOpen(false);
