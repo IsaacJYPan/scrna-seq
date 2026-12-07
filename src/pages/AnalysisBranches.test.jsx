@@ -39,7 +39,7 @@ describe('AnalysisBranches', () => {
 
   it('creates private branches from the selected project object', async () => {
     render(<AnalysisBranches currentWs={workspace} datasetInfo={workspace.objects[0]} userId={1} />);
-    await screen.findByText(/no final project analysis has been selected/i);
+    await screen.findByText(/none chosen yet/i);
 
     fireEvent.change(screen.getByPlaceholderText('e.g. alternate QC strategy'), {
       target: { value: 'owner/qc-strategy' },

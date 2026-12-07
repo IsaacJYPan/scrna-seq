@@ -1,7 +1,8 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { Download, GitBranch, Loader2, RefreshCw, ShieldCheck } from 'lucide-react';
+import { Download, GitBranch, Loader2, ShieldCheck } from 'lucide-react';
 import { publicErrorMessage } from '../publicError';
 import PageHeader from '../components/PageHeader';
+import RefreshButton from '../components/RefreshButton';
 import { latestVersions } from './latestVersions';
 import { formatDateTime } from '../dates';
 
@@ -171,9 +172,7 @@ export default function AnalysisBranches({ currentWs, datasetInfo, userId, setAc
   return (
     <div className="page-scroll custom-scrollbar">
       <div className="page-column space-y-5">
-        <PageHeader title="Analysis Branches" icon={GitBranch} description="Try alternative analyses from a saved version without changing the original." actions={<button className="btn btn-secondary text-sm" onClick={refresh} disabled={loading || !!busy}>
-            <RefreshCw size={15} className={loading ? 'animate-spin' : ''} /> Refresh
-          </button>} />
+        <PageHeader title="Analysis Branches" icon={GitBranch} description="Try alternative analyses from a saved version without changing the original." titleAction={<RefreshButton onClick={refresh} disabled={loading || !!busy} loading={loading} />} />
 
         {error && <div className="rounded-lg border border-danger/30 bg-danger/10 p-3 text-sm text-danger">{error}</div>}
 
@@ -188,7 +187,7 @@ export default function AnalysisBranches({ currentWs, datasetInfo, userId, setAc
                   <span className="text-textMuted">Project selection revision {finalProjectAnalysis.version}</span>
                   {finalObject && <span className="text-textMuted">· {savedAnalysisLabel(finalObject)}</span>}
                 </div>
-              ) : <p className="mt-2 text-sm text-textMuted">No final project analysis has been selected yet.</p>}
+              ) : <p className="mt-2 text-sm text-textMuted">None chosen yet. After a branch is approved, choose Set as final project analysis so collaborators know which result to report.</p>}
             </div>
 
             {loading ? (
