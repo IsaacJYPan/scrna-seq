@@ -433,10 +433,10 @@ export function ComparisonForm({
           </div>
           <span className="block text-xs text-textMuted">Each is compared with the reference in one test.</span>
         </fieldset>
-      ) : conditionSelect(selectIds.numeratorCondition, 'Compare', 'numeratorConditionId', 'Positive fold changes mean higher here.')}
+      ) : conditionSelect(selectIds.numeratorCondition, 'Compare', 'numeratorConditionId', 'Genes higher in this condition get a positive fold change (the ratio between the two).')}
       {conditionSelect(selectIds.denominatorCondition, 'Against (reference)', 'denominatorConditionId', 'Usually the control.')}
       <label className="block space-y-1 text-sm">
-        <span className="font-medium">Cell type or cluster column</span>
+        <span className="font-medium">Compare within each</span>
         {cellTypeColumns.length ? (
           <select
             className="input w-full"
@@ -453,7 +453,7 @@ export function ComparisonForm({
             onChange={(event) => setContrast({ ...contrast, cellTypeColumn: event.target.value })}
           />
         )}
-        <span className="block text-xs text-textMuted">Clusters, or cell-type labels if you added them.</span>
+        <span className="block text-xs text-textMuted">{cellTypeColumns.length ? 'Clusters, or cell-type labels if you added them.' : 'Clusters (seurat_clusters), or the name of a cell-type label column. Choose a dataset to pick from its own groupings.'}</span>
       </label>
       <details className="sm:col-span-2 text-sm">
         <summary className="cursor-pointer text-textMuted">Advanced</summary>
@@ -757,7 +757,7 @@ export function SavedContrasts({ formShown = false, contrasts, canWriteStudyDesi
       <h3 className="font-semibold mb-3">Saved comparisons</h3>
       {contrasts.length > 0 && runTargetControl && <div className="mb-3 max-w-xs">{runTargetControl}</div>}
       {contrasts.length === 0 ? (
-        <p className="text-sm text-textMuted">{formShown ? 'No saved comparisons yet. Save one with Compare conditions, then run it here.' : 'No saved comparisons yet. Add at least two conditions and a sample under Set up conditions and samples, and a form to compare conditions appears.'}</p>
+        <p className="text-sm text-textMuted">{formShown ? 'No saved comparisons yet. Save one with Compare conditions, then run it here.' : 'No saved comparisons yet. Add at least two conditions and their samples under Set up conditions and samples, and a form to compare conditions appears. Each compared condition needs at least two samples, because samples are the replicates.'}</p>
       ) : (
         <div className="space-y-2">
           {contrasts.map((item) => (
