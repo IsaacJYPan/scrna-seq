@@ -192,7 +192,7 @@ export default function ComputeRunners({ isActive }) {
                   <Server size={18} className="text-textMuted" />
                   <div className="min-w-0 flex-1">
                     <p className="text-sm font-medium text-text">This app’s server</p>
-                    <p className="text-xs text-textMuted">Shared; best for small datasets</p>
+                    <p className="text-xs text-textMuted">Shared with other people using this app. For large datasets, connect your own computer.</p>
                   </div>
                   {!hasDefault
                     ? <span className="rounded-full bg-primary/10 px-2.5 py-1 text-xs font-medium text-primary">Default</span>

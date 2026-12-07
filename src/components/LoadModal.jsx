@@ -15,7 +15,7 @@ import {
   FolderTree,
   Plus,
   Loader2,
-  Archive,
+  Upload,
 } from 'lucide-react';
 import { publicErrorMessage, responseError } from '../publicError';
 
@@ -348,7 +348,7 @@ export default function LoadModal({
     },
     {
       id: 'pipeline-manager',
-      icon: <Archive size={22} className="text-blue-400" />,
+      icon: <Upload size={22} className="text-blue-400" />,
       title: 'Upload 10x .h5 files',
       common: true,
       desc: 'One or more filtered_feature_bc_matrix.h5 files from Cell Ranger. Cairn runs the standard Seurat steps on them.',
