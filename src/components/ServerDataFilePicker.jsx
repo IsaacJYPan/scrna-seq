@@ -37,7 +37,7 @@ function folderResponse(value, selectedRoot, directory) {
 // A source selector only: every request is GET metadata. Copying, request
 // admission, attachment intent and retained outcomes belong to the caller.
 export default function ServerDataFilePicker({ projectId, userId, serviceId, available = true, disabled = false, refreshKey = 0,
-  onSelect, onAuthority, onDenied, onError, onLimits, onLoading, allowedExtensions, maxFileBytes, sizeLimitBytes, unsupportedLabel }) {
+  onSelect, onAuthority, onDenied, onError, onLimits, onLoading, allowedExtensions, maxFileBytes, sizeLimitBytes, unsupportedLabel, emptyAction = null }) {
   const connection = useExecutionTarget();
   const [roots, setRoots] = useState([]), [limits, setLimits] = useState(null), [rootId, setRootId] = useState('');
   const [directory, setDirectory] = useState(''), [items, setItems] = useState([]), [cursor, setCursor] = useState(null);
@@ -150,9 +150,9 @@ export default function ServerDataFilePicker({ projectId, userId, serviceId, ava
       <p className="text-xs leading-relaxed text-textMuted">{failed
         ? 'Server folders could not be opened. Check your connection or ask for access to a data folder, then refresh. Your saved files and import requests are kept.'
         : 'No allowed server folders are configured for this project. Ask the server administrator to grant access to a data folder.'}</p>
-      <button type="button" className="btn btn-secondary text-xs" disabled={loading} onClick={() => void discover.current()}>Refresh server folders</button>
+      <div className="flex flex-wrap gap-2"><button type="button" className="btn btn-secondary text-xs" disabled={loading} onClick={() => void discover.current()}>Refresh server folders</button>{emptyAction}</div>
     </div>}
     {loading && <p role="status" className="text-xs text-textMuted">Loading server folders…</p>}
-    {limits && sizeLimitBytes === undefined && <p className="text-xs text-textMuted">Server import limit: {artifactBytesLabel(maximum)} per file · space for saved files {artifactBytesLabel(limits.managedQuotaBytes)}.</p>}
+    {limits && roots.length > 0 && sizeLimitBytes === undefined && <p className="text-xs text-textMuted">Server import limit: {artifactBytesLabel(maximum)} per file · space for saved files {artifactBytesLabel(limits.managedQuotaBytes)}.</p>}
   </section>;
 }
