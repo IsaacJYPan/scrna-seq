@@ -294,7 +294,7 @@ export default function Sidebar({
               onClick={() => setTheme?.(theme === 'dark' ? 'light' : 'dark')}
               title={theme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'}
             >
-              {theme === 'dark' ? <Sun size={18} aria-hidden="true" /> : <Moon size={18} aria-hidden="true" />}<span className="text-[10px] leading-3">{theme === 'dark' ? 'Light' : 'Dark'}</span>
+              {theme === 'dark' ? <Sun size={18} aria-hidden="true" /> : <Moon size={18} aria-hidden="true" />}<span className="text-[10px] leading-3">Theme</span>
             </button>
             <button
               aria-label="Log out"

@@ -16,7 +16,7 @@ const R_STATUS = {
   'demo-disabled': 'R console: not part of the guided demo',
 };
 
-export default function ExecutionTargetIndicator({ deploymentPolicy = {}, projectId, projectName = '', onOpenProjects, onOpenCompute, userId }) {
+export default function ExecutionTargetIndicator({ deploymentPolicy = {}, projectId, projectName = '', onOpenProjects, onOpenCompute, userId, pageLabel = '' }) {
   const { target, blocked, error: connectionError } = useExecutionTarget();
   const compute = useComputeRunner(userId);
   // Where analyses run for this user: their connected computer when they have
@@ -41,7 +41,9 @@ export default function ExecutionTargetIndicator({ deploymentPolicy = {}, projec
   const setupAttention = !runner && !runnerRequired && verdict?.ok === false;
   return <><div aria-label="Execution target" className="shrink-0 h-12 flex items-center justify-between gap-3 border-b border-border bg-surface px-4 text-xs text-text">
     <div className="min-w-0 flex-1">
-      {onOpenProjects
+      {pageLabel
+        ? <span className="block truncate text-sm font-semibold">{pageLabel}</span>
+        : onOpenProjects
         ? <button type="button" onClick={onOpenProjects} title={projectName ? `${projectName}. Switch project` : "Switch project"} className="block max-w-full truncate rounded px-1 -mx-1 text-sm font-semibold hover:bg-black/5 dark:hover:bg-white/5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary">{projectName || 'Select a project'}</button>
         : <span className="block truncate text-sm font-semibold" title={projectName || undefined}>{projectName || 'No project selected'}</span>}
     </div>

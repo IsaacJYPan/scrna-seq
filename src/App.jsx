@@ -1751,7 +1751,7 @@ export default function App() {
       />
       <main className="flex-1 flex flex-col relative overflow-hidden min-h-0 min-w-0">
         <h1 className="sr-only">{APP_NAME} Workbench — {TAB_TITLES[activeTab] || 'Current view'}</h1>
-        <ExecutionTargetIndicator deploymentPolicy={deploymentPolicy} userId={user?.id} projectId={activeProjectIdForPipeline} projectName={currentWs?.projects?.find(project => project.id === activeProjectIdForPipeline)?.name || ''} onOpenProjects={returnToWorkspace} onOpenCompute={() => setActiveTab('compute')} />
+        <ExecutionTargetIndicator deploymentPolicy={deploymentPolicy} userId={user?.id} pageLabel={activeTab === 'compute' || activeTab === 'account' ? 'Your account' : ''} projectId={activeProjectIdForPipeline} projectName={currentWs?.projects?.find(project => project.id === activeProjectIdForPipeline)?.name || ''} onOpenProjects={returnToWorkspace} onOpenCompute={() => setActiveTab('compute')} />
         {/* Notices float over the page so they never push its content around. */}
         <div className="pointer-events-none absolute bottom-4 right-4 z-40 flex w-[min(28rem,calc(100%-2rem))] flex-col gap-2">
           <div className="pointer-events-auto overflow-hidden rounded-lg shadow-lg empty:hidden"><SubmissionRecoveryNotice userId={user?.id} projectId={activeProjectIdForPipeline} onOpen={() => setActiveTab('history')} /></div>
