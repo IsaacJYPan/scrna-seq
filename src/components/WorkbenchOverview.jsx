@@ -74,7 +74,7 @@ export default function WorkbenchOverview({
     }
   } else if (hasProject && hasObject && !pipelineState?.qc) {
     nextAction = 'Review cell quality and choose filtering thresholds.';
-    actionLabel = 'Open Quality Control';
+    actionLabel = 'Open Quality control';
     action = () => setActiveTab('qc');
   } else if (hasProject && hasObject && !pipelineState?.normalize) {
     nextAction = 'Run normalization before PCA and clustering.';

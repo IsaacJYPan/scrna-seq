@@ -390,6 +390,7 @@ export default function Workspace({
               <h2 className="page-title">Projects</h2>
               {isCreatingProject ? (
                 <div className="flex flex-wrap items-center justify-end gap-2">
+                  <span className="text-sm font-medium text-text" aria-hidden="true">New project</span>
                   <input
                     type="text"
                     value={newProjectName}
@@ -407,9 +408,11 @@ export default function Workspace({
                   <button onClick={handleCreateProject} disabled={!newProjectName.trim() || isSubmittingProject} className="btn btn-primary text-xs px-3 py-1.5">{isSubmittingProject ? 'Saving…' : 'Save'}</button>
                   <button onClick={() => { setIsCreatingProject(false); setCreateProjectError(''); }} disabled={isSubmittingProject} aria-label="Cancel project creation" className="text-textMuted hover:text-text px-2"><X size={14} /></button>
                   {createProjectError && <p role="alert" className="basis-full text-right text-xs text-danger">{createProjectError}</p>}
+                  {!createProjectError && !newProjectName.trim() && <p className="basis-full text-right text-xs text-textMuted">Enter a name to save the project.</p>}
                 </div>
               ) : renameDraft !== null ? (
                 <div className="flex flex-wrap items-center justify-end gap-2">
+                  <span className="text-sm font-medium text-text" aria-hidden="true">Rename “{activeProject?.name}” to</span>
                   <input
                     type="text"
                     value={renameDraft}
@@ -426,6 +429,7 @@ export default function Workspace({
                   <button onClick={handleRenameProject} disabled={!renameDraft.trim() || isRenamingProject} className="btn btn-primary text-xs px-3 py-1.5">{isRenamingProject ? 'Saving…' : 'Save name'}</button>
                   <button onClick={() => { setRenameDraft(null); setRenameError(''); }} disabled={isRenamingProject} aria-label="Cancel rename" className="text-textMuted hover:text-text px-2"><X size={14} /></button>
                   {renameError && <p role="alert" className="basis-full text-right text-xs text-danger">{renameError}</p>}
+                  {!renameError && !renameDraft.trim() && <p className="basis-full text-right text-xs text-textMuted">Enter a name to save it.</p>}
                 </div>
               ) : currentWs.projects?.length > 0 && (
                 // With no projects, the empty state below holds the one create button.

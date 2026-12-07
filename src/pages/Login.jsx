@@ -247,7 +247,7 @@ export default function Login({ onLogin, notice = '', theme = 'light', setTheme,
                 </button>
               </div>
               {mode === 'signup' && (
-                <p className={`mt-2 ml-0.5 text-xs ${password && !passwordMeetsLength ? 'text-danger' : 'text-textMuted'}`}>
+                <p className={`ml-0.5 pb-1 text-xs ${password && !passwordMeetsLength ? 'text-danger' : 'text-textMuted'}`}>
                   Use at least {passwordPolicy.minLength} characters, without your name or email username. A long passphrase works well.
                 </p>
               )}
