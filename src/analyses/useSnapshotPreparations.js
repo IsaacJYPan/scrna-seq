@@ -16,8 +16,8 @@ const optionKey = (kind, value) => kind === 'analysis-versions' ? value.version 
   : ['analysis-references', 'analysis-typed-references', 'analysis-inert-references'].includes(kind) ? JSON.stringify(value.reference)
     : kind === 'captured-workflow-outputs' ? JSON.stringify([value.stepId, value.port, value.reference]) : value.versionId;
 
-const OPTION_RETRY_MS = 400;
-const OPTION_LABELS = { 'analysis-versions': 'Analysis versions', results: 'Saved results', documents: 'Documents', 'analysis-references': 'Linked material', 'analysis-typed-references': 'Linked typed material', 'analysis-inert-references': 'Text and JSON sources', 'captured-workflow-outputs': 'Workflow outputs' };
+const OPTION_RETRY_MS = 250;
+const OPTION_LABELS = { 'analysis-versions': 'Analysis versions', results: 'Saved results', documents: 'Documents', 'analysis-references': 'Linked material', 'analysis-typed-references': 'Linked results', 'analysis-inert-references': 'Text and JSON sources', 'captured-workflow-outputs': 'Workflow outputs' };
 export default function useSnapshotPreparations({ projectId, analysisId, userId, savedAnalysis, canWrite, available, isActive }) {
   const [mode, setMode] = useState(canWrite && savedAnalysis?.status === 'active' ? 'choose' : 'library');
   const [analysisVersion, setAnalysisVersion] = useState(savedAnalysis?.version || 1);
@@ -105,11 +105,12 @@ export default function useSnapshotPreparations({ projectId, analysisId, userId,
       // The page asks for several lists at once; on a busy or embedded
       // database one can fail briefly, so try once more before reporting it.
       let raw;
-      try { raw = await request(); } catch (first) {
-        if (denied(first) || controller.signal.aborted) throw first;
-        await new Promise(resolve => setTimeout(resolve, OPTION_RETRY_MS));
-        if (controller.signal.aborted) throw first;
-        raw = await request();
+      for (let attempt = 1; ; attempt += 1) {
+        try { raw = await request(); break; } catch (failure) {
+          if (denied(failure) || controller.signal.aborted || attempt >= 3) throw failure;
+          await new Promise(resolve => setTimeout(resolve, OPTION_RETRY_MS * attempt));
+          if (controller.signal.aborted) throw failure;
+        }
       }
       const result = await validateSnapshotPreparationOptions(raw, scope(), kind, linked ? version : undefined, captured ? snapshotReference : undefined);
       if (!mounted.current || controller.signal.aborted || optionRequests.current.get(key) !== controller) return;
@@ -119,7 +120,7 @@ export default function useSnapshotPreparations({ projectId, analysisId, userId,
     } catch (caught) {
       if (!mounted.current || controller.signal.aborted || optionRequests.current.get(key) !== controller) return;
       if (denied(caught)) revoke();
-      if (!linked || versionRef.current === version) setError(publicErrorMessage(caught, `${OPTION_LABELS[kind] || 'Saved material'} could not be listed. Your current selection is kept.`));
+      if (!linked || versionRef.current === version) setError(publicErrorMessage(caught, `${OPTION_LABELS[kind] || 'Saved material'} could not be loaded. Try again in a moment; anything you already chose is kept.`));
     } finally { if (mounted.current && optionRequests.current.get(key) === controller) setOptionLoading(previous => ({ ...previous, [key]: false })); }
   }, [usable, projectId, analysisId, analysisVersion, scope, observe, revoke]);
   useEffect(() => { if (usable) void load(); }, [usable, load]);

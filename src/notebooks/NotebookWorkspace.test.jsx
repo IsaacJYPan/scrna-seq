@@ -317,7 +317,7 @@ describe('notebook workspace editing and review flows', () => {
     append(view, '# deliberate edit');
     fireEvent.click(screen.getByRole('button', { name: 'Saved source', exact: true }));
     const inspection = await screen.findByRole('complementary', { name: 'Saved source' });
-    expect(within(inspection).getByText(/This snapshot records saved code, not an execution/)).toBeVisible();
+    expect(within(inspection).getByText(/This shows the saved code; it has not been run/)).toBeVisible();
     expect(inspection.querySelector('pre').textContent).toBe(sourceR);
     expect(view.state.sliceDoc()).toBe(`${sourceR}# deliberate edit`);
     fireEvent.click(within(inspection).getByRole('button', { name: 'Close inspector' }));

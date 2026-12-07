@@ -141,7 +141,7 @@ export default function useNotebookDraftAutosave({ projectId, analysisId, userId
           recovery: acceptedCurrent ? null : result.draft, updatedAt: result.draft?.updatedAt || null,
           needsConfirmation: !acceptedCurrent && !result.draft,
           state: acceptedCurrent ? currentMatches ? 'saved' : 'pending' : result.draft ? 'conflict' : 'failed',
-          message: acceptedCurrent ? currentMatches ? 'Private draft checkpointed. Shared saved source is unchanged.' : 'Newer local edits are waiting for private autosave.'
+          message: acceptedCurrent ? currentMatches ? 'Your edits are kept privately. The shared saved version is unchanged until you save.' : 'Newer local edits are waiting for private autosave.'
             : result.draft ? 'Your earlier checkpoint was confirmed. Another window has a newer private draft; review both copies.'
               : 'Your earlier checkpoint was confirmed, then removed in another window. Current edits are kept only here; retry private autosave or explicitly save shared source.' });
         return acceptedCurrent ? result : null;
