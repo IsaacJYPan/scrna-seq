@@ -95,3 +95,16 @@ it('checks readiness only after an explicit request and invalidates the report w
   expect(await screen.findByRole('alert')).toHaveTextContent(/SSH connection is disconnected/);
   expect(screen.queryByText('R 4.5.3 · Bioconductor 3.22')).not.toBeInTheDocument(); expect(window.electronAPI.getRuntimeReadiness).toHaveBeenCalledOnce();
 });
+
+it('keeps the last readiness verdict in the connection details after the check closes', async () => {
+  const fixture = readinessFixture();
+  window.electronAPI = { getRuntimeReadiness: vi.fn(async () => ({ ...fixture, guided: { ...fixture.guided, state: 'incompatible' } })) };
+  render(<ExecutionTargetIndicator userId={1} projectId="project_one" />);
+  fireEvent.click(screen.getByText('Connection details')); fireEvent.click(screen.getByRole('button', { name: 'Check server readiness' }));
+  const dialog = await screen.findByRole('dialog', { name: 'Server readiness' });
+  expect(await screen.findAllByText('Guided R needs an R update. Guided analyses may fail until it is fixed.')).not.toHaveLength(0);
+  fireEvent.click(screen.getByRole('button', { name: 'Close server readiness' }));
+  expect(dialog).not.toBeInTheDocument();
+  expect(screen.getByText('Guided R needs an R update. Guided analyses may fail until it is fixed.')).toBeInTheDocument();
+  expect(screen.getByText('Analysis server')).toHaveAttribute('title', 'Guided R needs an R update. Guided analyses may fail until it is fixed.');
+});

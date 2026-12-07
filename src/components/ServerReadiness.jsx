@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useId, useRef, useState } from 'react';
 import { RefreshCw, X } from 'lucide-react';
-import { READINESS_REMEDIATIONS, readRuntimeReadiness, readinessFailureMessage } from '../runtime/runtimeReadiness';
+import { READINESS_REMEDIATIONS, readRuntimeReadiness, readinessFailureMessage, readinessVerdict } from '../runtime/runtimeReadiness';
 
 const LABELS = {
   ready: 'Available when checked', unknown: 'Not verified', unreachable: 'Cannot reach service',
@@ -53,7 +53,7 @@ function Limits({ title, value, kernel = false }) {
   </div>;
 }
 
-export default function ServerReadiness({ projectId, userId, target, onClose, api = window.electronAPI }) {
+export default function ServerReadiness({ projectId, userId, target, onClose, onReport, api = window.electronAPI }) {
   const [report, setReport] = useState(null);
   const [error, setError] = useState('');
   const [checking, setChecking] = useState(false);
@@ -61,6 +61,7 @@ export default function ServerReadiness({ projectId, userId, target, onClose, ap
   const [refresh, setRefresh] = useState(0);
   const panel = useRef(null), closeButton = useRef(null), request = useRef(0);
   const close = useRef(onClose); close.current = onClose;
+  const reported = useRef(onReport); reported.current = onReport;
   const titleId = useId();
   const endpoint = target?.endpoint || window.location.origin;
   const targetKey = `${target?.id || ''}:${endpoint}:${target?.status || ''}:${target?.sshTunnel?.state || ''}`;
@@ -90,7 +91,7 @@ export default function ServerReadiness({ projectId, userId, target, onClose, ap
     } else {
       setChecking(true);
       readRuntimeReadiness(api, projectId, { signal: controller.signal }).then(value => {
-        if (request.current === current) setReport(value);
+        if (request.current === current) { setReport(value); reported.current?.(value); }
       }).catch(failure => {
         if (request.current === current && failure?.name !== 'AbortError') setError(readinessFailureMessage(failure));
       }).finally(() => { if (request.current === current) setChecking(false); });
@@ -115,6 +116,7 @@ export default function ServerReadiness({ projectId, userId, target, onClose, ap
     else if (!event.shiftKey && document.activeElement === controls.at(-1)) { event.preventDefault(); controls[0].focus(); }
   };
   const privateR = report?.privateR;
+  const verdict = readinessVerdict(report);
   const visibleIssues = report?.issues.filter((issue, index, all) => all.findIndex(other => other.code === issue.code && other.scope === issue.scope && other.package === issue.package) === index);
   return <div className="fixed inset-0 z-[60] flex items-center justify-center bg-black/50 p-3 sm:p-6" onClick={event => { if (event.target === event.currentTarget) close.current?.(); }}>
     <section ref={panel} role="dialog" aria-modal="true" aria-labelledby={titleId} onKeyDown={trapFocus} className="flex max-h-[calc(100dvh-1.5rem)] w-full max-w-3xl flex-col overflow-hidden rounded-xl border border-border bg-surface text-text shadow-2xl sm:max-h-[90vh]">
@@ -134,6 +136,7 @@ export default function ServerReadiness({ projectId, userId, target, onClose, ap
         <p className="text-xs leading-relaxed text-textMuted">Checks describe the selected server. They do not start an analysis or reserve resources. Work continues to use this server.</p>
         {error && <p role="alert" className="rounded-lg border border-amber-500/40 bg-amber-500/10 p-3 text-sm text-amber-800 dark:text-amber-200">{error}</p>}
         {report && <>
+          <p className={`rounded-lg border p-3 font-medium ${verdict.ok ? 'border-success/40 bg-success/10 text-success' : verdict.ok === false ? 'border-amber-500/40 bg-amber-500/10 text-amber-800 dark:text-amber-200' : 'border-border bg-background text-textMuted'}`}>{verdict.text}</p>
           {stale && <p role="status" className="rounded-lg border border-border bg-background p-3 text-xs text-textMuted">This observation is no longer current. Check again before planning heavy work.</p>}
           <section aria-label="Analysis capabilities" className="space-y-3">
             <h3 className="font-semibold">Analysis capabilities</h3>

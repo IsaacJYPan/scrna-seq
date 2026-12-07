@@ -94,3 +94,15 @@ export function readinessFailureMessage(error) {
   if (error?.status === 403 || error?.status === 404) return 'Readiness for this project is unavailable. Ask a project owner to review your access or choose another project.';
   return 'The selected server could not be reached or did not confirm readiness. Check the connection, then try again.';
 }
+
+// One plain verdict for guided analysis on this server. Custom R, storage
+// details and the scheduler are reported separately and do not block it.
+const VERDICT_LABELS = { incompatible: 'needs an R update', 'missing-packages': 'is missing R packages', 'not-configured': 'is not set up', unreachable: 'cannot be reached', 'authentication-failed': 'could not authenticate', unavailable: 'is unavailable', 'insufficient-resources': 'is short of resources' };
+export function readinessVerdict(report) {
+  if (!report) return null;
+  const parts = [['Guided R', report.guided?.state], ['The analysis worker', report.workers?.state], ['The server', report.service?.state]];
+  const problem = parts.find(([, value]) => value && value !== 'ready' && value !== 'unknown');
+  if (problem) return { ok: false, text: `${problem[0]} ${VERDICT_LABELS[problem[1]] || 'needs attention'}. Guided analyses may fail until it is fixed.` };
+  if (parts.some(([, value]) => value !== 'ready')) return { ok: null, text: 'Guided analysis could not be fully verified on this server.' };
+  return { ok: true, text: 'Ready for guided analysis.' };
+}
