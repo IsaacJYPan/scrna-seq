@@ -28,6 +28,15 @@ describe('Collaborators', () => {
     vi.restoreAllMocks();
   });
 
+  it('explains an incomplete email in the page instead of adding the member', async () => {
+    render(<Collaborators currentWs={ownerWorkspace} userId={1} refreshProjects={vi.fn()} />);
+    expect(await screen.findByText('analyst@example.org')).toBeInTheDocument();
+    fireEvent.change(screen.getByLabelText('Account email'), { target: { value: 'not-an-email' } });
+    fireEvent.click(screen.getByRole('button', { name: /add member/i }));
+    expect(await screen.findByText('Enter a full email address, like researcher@example.org.')).toBeInTheDocument();
+    expect(window.electronAPI.addProjectMember).not.toHaveBeenCalled();
+  });
+
   it('loads members and wires add, role-change, and confirmed removal to the project APIs', async () => {
     render(<Collaborators currentWs={ownerWorkspace} userId={1} refreshProjects={vi.fn()} />);
 

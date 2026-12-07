@@ -91,6 +91,7 @@ function CollaboratorsProject({ currentWs, userId, refreshProjects, activeProjec
   const [errorTarget, setErrorTarget] = useState(null);
   const [mutation, setMutation] = useState(null);
   const [email, setEmail] = useState('');
+  const [emailProblem, setEmailProblem] = useState('');
   const [newRole, setNewRole] = useState('viewer');
   const [confirmRemoveKey, setConfirmRemoveKey] = useState(null);
   const mutationInProgress = Boolean(mutation);
@@ -174,6 +175,8 @@ function CollaboratorsProject({ currentWs, userId, refreshProjects, activeProjec
     const api = window.electronAPI || {};
     const projectId = activeProjectId;
     if (!projectId || !email.trim() || !api.addProjectMember || interactionBlocked) return;
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())) { setEmailProblem('Enter a full email address, like researcher@example.org.'); return; }
+    setEmailProblem('');
     setMutation('add');
     setError(null);
     setErrorTarget(null);
@@ -280,30 +283,33 @@ function CollaboratorsProject({ currentWs, userId, refreshProjects, activeProjec
         {error && !errorShownInPlace && <ErrorNotice message={error} />}
 
         {canManage && (
-          <form onSubmit={addMember} className="panel">
+          <form noValidate onSubmit={addMember} className="panel">
             <div className="mb-4">
               <h3 className="flex items-center gap-2 text-lg font-bold text-text">Add existing user</h3>
               <p className="mt-1 text-sm text-textMuted">The user must already have an account. This is immediate membership, not an emailed invitation.</p>
             </div>
-            <div className="grid grid-cols-1 gap-3 md:grid-cols-[minmax(0,1fr)_180px_auto]">
+            <div className="grid grid-cols-1 items-start gap-3 md:grid-cols-[minmax(0,1fr)_180px_auto]">
               <label className="space-y-1 text-xs font-bold text-textMuted">
                 Account email
                 <input
                   type="email"
                   required
                   value={email}
-                  onChange={event => setEmail(event.target.value)}
+                  onChange={event => { setEmail(event.target.value); setEmailProblem(''); }}
                   placeholder="researcher@example.org"
-                  className="w-full rounded border border-border bg-background px-3 py-2 text-sm font-normal text-text focus:border-primary focus:outline-none"
+                  aria-invalid={emailProblem ? true : undefined}
+                  aria-describedby={emailProblem ? 'collaborator-email-problem' : undefined}
+                  className={`mt-1 block w-full rounded border bg-background px-3 py-2 text-sm font-normal text-text focus:border-primary focus:outline-none ${emailProblem ? 'border-danger' : 'border-border'}`}
                 />
+                {emailProblem && <span id="collaborator-email-problem" className="block text-xs font-normal text-danger">{emailProblem}</span>}
               </label>
               <label className="space-y-1 text-xs font-bold text-textMuted">
                 Role
-                <select value={newRole} onChange={event => setNewRole(event.target.value)} className="w-full rounded border border-border bg-background px-3 py-2 text-sm font-normal text-text">
-                  {availableAddRoles.map(role => <option key={role} value={role}>{role}</option>)}
+                <select value={newRole} onChange={event => setNewRole(event.target.value)} className="mt-1 block w-full rounded border border-border bg-background px-3 py-2 text-sm font-normal text-text">
+                  {availableAddRoles.map(role => <option key={role} value={role}>{role.charAt(0).toUpperCase() + role.slice(1)}</option>)}
                 </select>
               </label>
-              <button type="submit" disabled={interactionBlocked || !email.trim()} className="btn btn-primary mt-auto inline-flex items-center justify-center gap-2 text-sm">
+              <button type="submit" disabled={interactionBlocked || !email.trim()} className="btn btn-primary inline-flex items-center justify-center gap-2 text-sm md:mt-[1.375rem]">
                 {mutation === 'add' ? <Loader2 size={16} className="animate-spin" /> : <UserPlus size={16} />}
                 Add member
               </button>
@@ -356,7 +362,7 @@ function CollaboratorsProject({ currentWs, userId, refreshProjects, activeProjec
                           onChange={event => changeRole(member, event.target.value)}
                           className="rounded border border-border bg-background px-2 py-2 text-sm text-text disabled:cursor-not-allowed disabled:opacity-60"
                         >
-                          {(roleOptions.includes(member.role) ? roleOptions : [member.role, ...roleOptions]).map(role => <option key={role} value={role}>{role}</option>)}
+                          {(roleOptions.includes(member.role) ? roleOptions : [member.role, ...roleOptions]).map(role => <option key={role} value={role}>{role.charAt(0).toUpperCase() + role.slice(1)}</option>)}
                         </select>
                         {confirming ? (
                           <div className="flex items-center gap-2">
