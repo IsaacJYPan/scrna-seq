@@ -423,8 +423,8 @@ export default function LoadModal({
         className={`w-full flex items-center gap-4 p-4 rounded-xl border text-left transition-colors group ${
           active
             ? 'bg-primary/10 border-primary'
-            : 'bg-slate-800/60 border-slate-700/50 hover:border-slate-600 hover:bg-slate-800'
-        } ${opt.unavailable ? 'cursor-not-allowed border-dashed hover:bg-slate-800/60' : opt.pending ? 'cursor-wait opacity-60 hover:bg-slate-800/60' : isLoading && !active ? 'opacity-50 cursor-not-allowed' : ''}`}
+            : opt.unavailable || opt.pending ? 'bg-slate-800/60 border-slate-700/50' : 'bg-slate-800/60 border-slate-700/50 hover:border-slate-600 hover:bg-slate-800'
+        } ${opt.unavailable ? 'cursor-not-allowed border-dashed' : opt.pending ? 'cursor-wait opacity-60' : isLoading && !active ? 'opacity-50 cursor-not-allowed' : ''}`}
       >
         <div className={`w-10 h-10 rounded-lg bg-background border border-border flex items-center justify-center flex-shrink-0 transition-colors ${opt.unavailable ? 'opacity-50' : ''}`}>
           {active
