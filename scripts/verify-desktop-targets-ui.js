@@ -214,7 +214,7 @@ async function runDesktopTargetAcceptance({ artifactDirectory } = {}) {
     checks.push('remote renderer cannot alter native connection settings');
 
     let setup = await assertTargetIndicator({ page, name: 'Saved server', endpoint: first.origin,
-      rStatus: 'Custom R available', application, artifactDirectory: output });
+      rStatus: 'R console: available', application, artifactDirectory: output });
     page = await connect(application, setup, { name: 'Second workstation', origin: second.origin });
     await page.getByRole('heading', { name: 'ServiceB', exact: true }).waitFor();
     const isolated = await browserState(page);
@@ -297,7 +297,7 @@ async function runDesktopTargetAcceptance({ artifactDirectory } = {}) {
     const preserved = await browserState(page);
     assert(preserved.cookie === 'session=ServiceA' && preserved.projectId === 'ServiceA-project' && preserved.objectId === 'ServiceA-object',
       'Returning to a service did not restore its own isolated credentials and selections.');
-    await assertTargetIndicator({ page, name: 'Saved server', endpoint: first.origin, rStatus: 'Custom R available' });
+    await assertTargetIndicator({ page, name: 'Saved server', endpoint: first.origin, rStatus: 'R console: available' });
     assert(first.requests.filter(request => request.path === '/api/service/compatibility').every(request => request.cookie === '')
       && second.requests.filter(request => request.path === '/api/service/compatibility').every(request => request.cookie === ''),
     'Public compatibility checks leaked a persisted account cookie.');

@@ -9,11 +9,11 @@ afterEach(() => { delete window.desktopShell; delete window.electronAPI; });
 it('shows verified R availability with browser server details on demand', () => {
   render(<ExecutionTargetIndicator deploymentPolicy={{ expertRStatus: { state: 'ready' } }} />);
   expect(screen.getByText('Analysis server')).toBeVisible();
-  expect(screen.getByText('Custom R available')).not.toBeVisible();
+  expect(screen.getByText('R console: available')).not.toBeVisible();
   expect(screen.getByText(`Server: ${window.location.origin}`)).not.toBeVisible();
   fireEvent.click(screen.getByText('Connection details'));
   expect(screen.getByText(`Server: ${window.location.origin}`)).toBeVisible();
-  expect(screen.getByText('Custom R available')).toBeVisible();
+  expect(screen.getByText('R console: available')).toBeVisible();
   expect(screen.queryByRole('button', { name: 'Change server' })).not.toBeInTheDocument();
 });
 
@@ -25,7 +25,7 @@ it('shows the window-bound desktop target and opens native settings', async () =
   render(<ExecutionTargetIndicator deploymentPolicy={{ expertRStatus: { state: 'access-revoked' } }} />);
   fireEvent.click(screen.getByText('Connection details'));
   expect(await screen.findByText('Server: Lab workstation')).toBeVisible();
-  expect(screen.getByText('Custom R access revoked')).toBeVisible();
+  expect(screen.getByText('R console: your access was removed')).toBeVisible();
   fireEvent.click(screen.getByRole('button', { name: 'Change server' }));
   expect(window.desktopShell.openTargetSettings).toHaveBeenCalledOnce();
 });
@@ -44,7 +44,7 @@ it('preserves initially disconnected target metadata and provides reconnect inst
     endpoint: 'https://analysis.example.org', status: 'disconnected', sshTunnel: { state: 'disconnected' } })) };
   render(<ExecutionTargetIndicator deploymentPolicy={{ expertRStatus: { state: 'not-configured' } }} />);
   expect(await screen.findByText('SSH tunnel disconnected')).toBeVisible();
-  expect(screen.getByText('Custom R setup required')).not.toBeVisible();
+  expect(screen.getByText('R console: turned off on this server')).not.toBeVisible();
   fireEvent.click(screen.getByText('Connection details'));
   expect(screen.getByText('Server: Lab server')).toBeVisible();
   expect(screen.getByText(/Reconnect through server settings/)).toBeVisible();

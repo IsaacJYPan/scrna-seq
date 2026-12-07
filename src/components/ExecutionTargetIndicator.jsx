@@ -4,14 +4,15 @@ import ServerReadiness from './ServerReadiness';
 import useExecutionTarget from '../runtime/useExecutionTarget';
 import useComputeRunner from '../runtime/useComputeRunner';
 
+// The R console and agent R scripts, in plain words.
 const R_STATUS = {
-  ready: 'Custom R available',
-  'not-configured': 'Custom R setup required',
-  unreachable: 'Custom R unavailable',
-  incompatible: 'Custom R update required',
-  'access-required': 'Custom R access required',
-  'access-revoked': 'Custom R access revoked',
-  'demo-disabled': 'Guided demo',
+  ready: 'R console: available',
+  'not-configured': 'R console: turned off on this server',
+  unreachable: 'R console: not reachable right now',
+  incompatible: 'R console: needs an R update on this server',
+  'access-required': 'R console: ask a project admin for access',
+  'access-revoked': 'R console: your access was removed',
+  'demo-disabled': 'R console: not part of the guided demo',
 };
 
 export default function ExecutionTargetIndicator({ deploymentPolicy = {}, projectId, projectName = '', onOpenProjects, onOpenCompute, userId }) {
@@ -29,7 +30,7 @@ export default function ExecutionTargetIndicator({ deploymentPolicy = {}, projec
 
   const endpoint = target?.endpoint || window.location.origin;
   const runtime = R_STATUS[deploymentPolicy.expertRStatus?.state]
-    || (deploymentPolicy.demoMode ? 'Guided demo' : deploymentPolicy.expertREnabled ? 'Custom R available' : 'Custom R status unavailable');
+    || (deploymentPolicy.demoMode ? 'R console: not part of the guided demo' : deploymentPolicy.expertREnabled ? 'R console: available' : 'R console: status unknown');
   const disconnected = target?.sshTunnel?.state && target.sshTunnel.state !== 'connected';
   return <><div aria-label="Execution target" className="shrink-0 h-12 flex items-center justify-between gap-3 border-b border-border bg-surface px-4 text-xs text-text">
     <div className="min-w-0 flex-1">
@@ -55,12 +56,11 @@ export default function ExecutionTargetIndicator({ deploymentPolicy = {}, projec
       <p className="font-medium break-words">Server: {target?.name || endpoint}</p>
       {target && <p className="mt-1 break-all text-textMuted">{endpoint}</p>}
       <p className="mt-3 font-medium">{runtime}</p>
-      <p className="mt-1 text-textMuted">Availability of advanced R tools on this server.</p>
       {runner
         ? <p className="mt-3">Analyses run on your computer <span className="font-medium">{runner.name}</span> ({runner.online ? 'online' : 'offline: start the runner on it to continue'}). This server keeps your projects and results.</p>
         : runnerRequired
           ? <p className="mt-3">This server does not run analyses itself. Connect a computer on the Compute page to run them.</p>
-          : <p className="mt-3">Analysis jobs, recipes, and R commands run on this server. Your browser displays bounded previews and figures.</p>}
+          : <p className="mt-3">Analyses run on this server. Your browser shows their results and figures.</p>}
       {computeLabel && onOpenCompute && <button type="button" data-close-popover className="btn btn-secondary mt-3" onClick={onOpenCompute}>{runnerRequired ? 'Connect a computer' : 'Compute settings'}</button>}
       {disconnected && <p className="mt-3 text-amber-800 dark:text-amber-200">SSH tunnel disconnected. Reconnect through server settings.</p>}
       {blocked && <p role="status" className="mt-3 text-amber-800 dark:text-amber-200">New server work is blocked until this connection is restored. Existing work is not rerun automatically; reconnect to inspect its retained status.</p>}
