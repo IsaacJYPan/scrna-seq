@@ -389,7 +389,7 @@ describe('ProjectHistory', () => {
       expect(window.electronAPI.listProjectJobs).toHaveBeenCalledWith('proj_1');
     });
     expect(window.electronAPI.getProjectAnalysisObjectLineage).not.toHaveBeenCalled();
-    expect(screen.getByText(/No dataset selected/i)).toBeInTheDocument();
+    expect(screen.getByText(/Choose a dataset to see its runs and saved results/i)).toBeInTheDocument();
   });
 
   it('keeps checkpoint forks unavailable to project viewers', async () => {

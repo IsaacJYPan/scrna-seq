@@ -378,9 +378,12 @@ export default function ProjectHistory({
       <div className="page-column space-y-8">
         <PageHeader title="Runs & Results" icon={Briefcase} titleAction={<RefreshButton onClick={loadHistory} disabled={historyState.loading} loading={historyState.loading} />} />
 
-        <p className="text-sm text-textMuted">
-          Selected dataset: <span className="font-medium text-text">{selectedObject?.displayName || selectedObject?.name || 'none'}</span>
-        </p>
+        {selectedObject ? <p className="text-sm text-textMuted">
+          Selected dataset: <span className="font-medium text-text">{selectedObject.displayName || selectedObject.name}</span>
+        </p> : <p className="text-sm text-textMuted">
+          Choose a dataset to see its runs and saved results. Every run in this project is listed under Run monitoring.
+          {setActiveTab && <>{' '}<button type="button" onClick={() => setActiveTab('workspace')} className="font-medium text-primary hover:underline">Open Projects</button></>}
+        </p>}
 
         <SubmissionRecovery projectId={activeProjectId} userId={userId} />
 
@@ -447,6 +450,7 @@ export default function ProjectHistory({
         ) : (
           <>
 
+            {selectedObject && <>
             <Section title="Runs for this dataset">
               <JobList
                 jobs={analysisRuns}
@@ -506,6 +510,8 @@ export default function ProjectHistory({
               />
             </Section>
 
+            </>}
+
             {!historyState.loading && <div ref={monitorRef} className="scroll-mt-4"><RunMonitor key={`monitor:${activeProjectId}:${userId}`} projectId={activeProjectId} userId={userId} /></div>}
 
             <div className="space-y-2">
@@ -553,9 +559,9 @@ export default function ProjectHistory({
               </details>
             )}
 
-            <Section title="Branches and derived datasets" subtitle="A branch is a new dataset in your workspace; the original is unchanged.">
+            {selectedObject && <Section title="Branches and derived datasets" subtitle="A branch is a new dataset in your workspace; the original is unchanged.">
               <LineageSummary lineage={historyState.lineage} selectedObjectId={selectedObjectId} onOpenProjects={setActiveTab ? () => setActiveTab('workspace') : undefined} />
-            </Section>
+            </Section>}
 
             <details className="space-y-2">
               <summary className="cursor-pointer text-base font-semibold text-text">Project records</summary>
