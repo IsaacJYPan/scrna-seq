@@ -99,7 +99,7 @@ async function verifyArtifactVersionsUi({ page, artifactDirectory, corruptVersio
   await region.getByText(/Only its saved metadata is shown; its contents have not been read or verified here\./).waitFor();
   assert(await region.getByText('Saved checksum verified · preview from this exact version', { exact: true }).count() === 0, 'Untrusted RDS was presented as browser-verified.');
   assert(await region.getByText('Metadata only', { exact: true }).isVisible(), 'Untrusted RDS offered an unsafe preview.');
-  assert(await region.getByText(/RDS files open only in an appropriate private runtime/).isVisible(), 'Metadata-only object restriction was absent.');
+  assert(await region.getByText(/RDS files are not opened here; open them in R/).isVisible(), 'Metadata-only object restriction was absent.');
   assert(await region.getByRole('img').count() === 0 && await region.getByRole('table').count() === 0, 'Opaque RDS was deserialized in the inspector.');
   await page.screenshot({ path: path.join(directory, 'opaque-object-metadata.png'), fullPage: true });
   checks.push('Untrusted RDS remains metadata-only with integrity status and no object transfer or deserialization.');

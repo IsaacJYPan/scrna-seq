@@ -170,7 +170,7 @@ function ArtifactInspectorScope({ projectId, canWrite = false, userId }) {
         {(canReplace || pending?.previousVersionId) && <label className="text-sm flex items-center gap-2"><input type="checkbox" checked={frozen ? !!pending.previousVersionId : replacement} onChange={event => { if (!pendingRef.current) setReplacement(event.target.checked); }} disabled={frozen || importing || !writer} />New version of the selected file</label>}
         {!frozen && <button className="btn btn-primary text-sm" disabled={!file || importing || !writer}>{replacement ? 'Save as new version' : 'Import file'}</button>}
       </div>
-      <p className="text-xs text-textMuted">Imports stay private. Replacing a managed file saves a new version and retains earlier contents. RDS files open only in an appropriate private runtime.</p>
+      <p className="text-xs text-textMuted">Imports stay private. Replacing a managed file saves a new version and retains earlier contents. RDS files are not opened here; open them in R.</p>
     </form>}
     {(pending || confirmation) && <section aria-label="Artifact import recovery" className="space-y-3 rounded-lg border border-border p-3 text-sm">
       {pending ? <>

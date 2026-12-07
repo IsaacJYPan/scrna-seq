@@ -49,7 +49,7 @@ async function verifyRecovery(context, dataRoot) {
   const settled = async requestId => { await until(async () => (await rowFor(requestId))?.status === 'completed', 'The actual server copy did not complete.', 90000); return rowFor(requestId); };
   const membership = role => database.query("INSERT INTO project_members(project_id,user_id,role) VALUES($1,$2,$3) ON CONFLICT(project_id,user_id) DO UPDATE SET role=EXCLUDED.role", [projectId, ownerId, role]);
   async function browse(target, filename, name) {
-    const browseButton = importer(target).getByRole('button', { name: /^(?:Browse server data|Reload authorized data roots)$/ });
+    const browseButton = importer(target).getByRole('button', { name: /^(?:Browse server data|Reload server folders)$/ });
     await browseButton.click();
     await importer(target).getByRole('button', { name: 'Select server file ' + filename, exact: true }).click();
     await importer(target).getByLabel('Server artifact name', { exact: true }).fill(name);

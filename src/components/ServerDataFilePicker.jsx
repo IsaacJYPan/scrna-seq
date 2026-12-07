@@ -153,6 +153,6 @@ export default function ServerDataFilePicker({ projectId, userId, serviceId, ava
       <button type="button" className="btn btn-secondary text-xs" disabled={loading} onClick={() => void discover.current()}>Refresh server folders</button>
     </div>}
     {loading && <p role="status" className="text-xs text-textMuted">Loading server folders…</p>}
-    {limits && sizeLimitBytes === undefined && <p className="text-xs text-textMuted">Server import limit: {artifactBytesLabel(maximum)} per file · managed artifact quota {artifactBytesLabel(limits.managedQuotaBytes)}.</p>}
+    {limits && sizeLimitBytes === undefined && <p className="text-xs text-textMuted">Server import limit: {artifactBytesLabel(maximum)} per file · space for saved files {artifactBytesLabel(limits.managedQuotaBytes)}.</p>}
   </section>;
 }

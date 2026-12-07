@@ -59,7 +59,7 @@ it('keeps incompatible and oversized files visibly disabled without claiming tha
   expect(await screen.findByRole('button', { name: 'Select server file cells.rds' })).toBeDisabled();
   expect(screen.getByRole('button', { name: 'Select server file large.csv' })).toBeDisabled();
   expect(screen.getByRole('button', { name: 'Select server file empty.csv' })).toBeDisabled();
-  expect(screen.getByText('Server import limit: 1000 bytes per file · managed artifact quota 5.0 GiB.')).toBeVisible();
+  expect(screen.getByText('Server import limit: 1000 bytes per file · space for saved files 5.0 GiB.')).toBeVisible();
   expect(screen.queryByText('No supported files or folders are available here.')).not.toBeInTheDocument();
 });
 

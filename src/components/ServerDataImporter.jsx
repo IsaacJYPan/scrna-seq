@@ -202,8 +202,8 @@ export default function ServerDataImporter({ projectId, userId, canWrite = false
   }
 
   return <section aria-label="Import server data" className="rounded-lg border border-border p-3 space-y-3">
-    <div className="flex flex-wrap items-center justify-between gap-3"><div className="min-w-0"><h4 className="font-medium">Import data already on this server</h4><p className="text-xs text-textMuted">Choose a file from an authorized data folder. The server saves a private, verified snapshot; full file contents stay on the server.</p></div>
-      <div className="flex flex-wrap gap-2">{writer && <button type="button" className="btn btn-secondary text-sm" disabled={blocked || loading || pending} onClick={openBrowser}>{open ? 'Reload authorized data roots' : 'Browse server data'}</button>}
+    <div className="flex flex-wrap items-center justify-between gap-3"><div className="min-w-0"><h4 className="font-medium">Import data already on this server</h4><p className="text-xs text-textMuted">Choose a file from a folder the server administrator has shared with this project. The server keeps a private, checked copy; the file itself stays on the server.</p></div>
+      <div className="flex flex-wrap gap-2">{writer && <button type="button" className="btn btn-secondary text-sm" disabled={blocked || loading || pending} onClick={openBrowser}>{open ? 'Reload server folders' : 'Browse server data'}</button>}
         <button type="button" className="btn btn-secondary text-sm" disabled={blocked || savedLoading} onClick={() => savedOpen ? setSavedOpen(false) : loadSaved()} aria-expanded={savedOpen}>Saved server imports</button></div>
     </div>
     {blocked && <p role="status" className="text-sm text-textMuted">{TARGET_DISCONNECTED_MESSAGE}</p>}
