@@ -7,8 +7,8 @@ async function verifyCorrections(env) {
   const { service, database, page, study, table, figure, accounts, requests, faults, baselineAttachment,
     region, details, api, login, openAnalysis, openOutside, prepare, submit, closeDetails, theme, capture, matrix, until, assert, check, attachmentPath, expectedDiagnostics, faultPaths } = env;
   const acceptedIds = new Set();
-  const correctionForm = target => region(target).getByRole('form', { name: 'Correct outside result', exact: true });
-  const cards = target => region(target).getByRole('list', { name: 'Attached outside results', exact: true });
+  const correctionForm = target => region(target).getByRole('form', { name: 'Correct attached item', exact: true });
+  const cards = target => region(target).getByRole('list', { name: 'Attached items', exact: true });
   const card = (target, caption) => cards(target).getByRole('listitem').filter({ has: target.getByText(caption, { exact: true }) });
   const revisionsPath = attachmentId => `${attachmentPath()}/${attachmentId}/revisions`;
   const record = value => { acceptedIds.add(value.acceptedRevision.id); return value; };
@@ -73,18 +73,18 @@ async function verifyCorrections(env) {
   check('A real second-account analyst corrects supplied context while private source ownership and byte access stay with the original owner.');
 
   await page.setViewportSize({ width: 1366, height: 768 });
-  await region(page).getByRole('button', { name: 'Attach outside result', exact: true }).waitFor();
+  await region(page).getByRole('button', { name: 'Attach a table or figure', exact: true }).waitFor();
   await database.query("UPDATE project_members SET role='viewer' WHERE project_id=$1 AND user_id=$2", [service.project.id, accounts.owner.id]);
   await history(page); await details(page).getByRole('button', { name: 'Refresh revisions', exact: true }).click();
-  await until(async () => !(await region(page).getByRole('button', { name: 'Attach outside result', exact: true }).count()), 'A fresh history read left stale writer controls after a real downgrade.');
+  await until(async () => !(await region(page).getByRole('button', { name: 'Attach a table or figure', exact: true }).count()), 'A fresh history read left stale writer controls after a real downgrade.');
   assert(await details(page).getByRole('cell', { name: 'one, two', exact: true }).isVisible(), 'A read-only history response removed permitted original evidence.');
   await capture(page, 'fresh-history-read-disables-stale-writer');
   await database.query("UPDATE project_members SET role='owner' WHERE project_id=$1 AND user_id=$2", [service.project.id, accounts.owner.id]);
   await refresh(page, third.acceptedRevision.caption);
-  await region(page).getByRole('button', { name: 'Attach outside result', exact: true }).waitFor();
+  await region(page).getByRole('button', { name: 'Attach a table or figure', exact: true }).waitFor();
   await database.query("UPDATE project_members SET role='viewer' WHERE project_id=$1 AND user_id=$2", [service.project.id, accounts.owner.id]);
   await history(page); await openSaved(page, attachmentId, first.acceptedRevision);
-  await until(async () => !(await region(page).getByRole('button', { name: 'Attach outside result', exact: true }).count()), 'A fresh exact revision read left stale writer controls after a real downgrade.');
+  await until(async () => !(await region(page).getByRole('button', { name: 'Attach a table or figure', exact: true }).count()), 'A fresh exact revision read left stale writer controls after a real downgrade.');
   await capture(page, 'fresh-exact-read-disables-stale-writer');
   await database.query("UPDATE project_members SET role='owner' WHERE project_id=$1 AND user_id=$2", [service.project.id, accounts.owner.id]);
   check('Fresh history and exact-revision reads apply actual downgraded write authority while preserving permitted private evidence; an explicit catalog refresh can observe restored access.');
@@ -135,7 +135,7 @@ async function verifyCorrections(env) {
   await region(page).getByRole('button', { name: 'Inspect saved correction', exact: true }).click();
   await details(page).getByRole('heading', { name: lostCaption, exact: true }).waitFor(); await details(page).getByRole('img').waitFor();
   await matrix(page, 'recovered-old-correction-current-reader', () => details(page).getByRole('heading', { name: lostCaption, exact: true }).scrollIntoViewIfNeeded());
-  assert(!(await region(page).getByRole('button', { name: 'Attach outside result', exact: true }).count()), 'Recovering an old correction restored fresh writer controls.');
+  assert(!(await region(page).getByRole('button', { name: 'Attach a table or figure', exact: true }).count()), 'Recovering an old correction restored fresh writer controls.');
   const retained = await api(page, `${attachmentPath()}/requests/${input.requestId}`); assert(retained.attachment.headRevisionId === eighth.acceptedRevision.id, 'Old accepted correction recovery moved the current head backwards.');
   check('A genuinely accepted lost correction is recovered after a newer second-account correction and owner-to-reader downgrade; the UI opens the original accepted revision, preserves the newer head and grants no write authority.');
 
@@ -158,7 +158,7 @@ async function verifyCorrections(env) {
   await refresh(page, lastCaption);
   await until(() => recovery.getByRole('button', { name: 'Check attachment outcome', exact: true }).isEnabled(), 'A fresh read-only catalog did not fence the older correction acknowledgement.');
   readonly.release(); await page.waitForTimeout(350);
-  assert(!(await region(page).getByRole('button', { name: 'Attach outside result', exact: true }).count()) && !(await region(page).getByRole('region', { name: 'Attachment confirmed', exact: true }).count()), 'An older accepted correction restored writer controls after a current read-only catalog.');
+  assert(!(await region(page).getByRole('button', { name: 'Attach a table or figure', exact: true }).count()) && !(await region(page).getByRole('region', { name: 'Attachment confirmed', exact: true }).count()), 'An older accepted correction restored writer controls after a current read-only catalog.');
   await capture(page, 'fresh-readonly-catalog-fences-held-correction');
   const reading = page.waitForResponse(response => new URL(response.url()).pathname === `${attachmentPath()}/requests/${readonlyInput.requestId}`);
   await recovery.getByRole('button', { name: 'Check attachment outcome', exact: true }).click(); const ninth = record(await (await reading).json());
@@ -169,7 +169,7 @@ async function verifyCorrections(env) {
   assert(rows.rows.length === 9 && rows.rows.every(row => Number(row.source_owner_user_id) === accounts.owner.id) && Number(rows.rows[2].actor_user_id) === accounts.colleague.id, 'Immutable history lost a revision or conflated authorship and source ownership.');
   assert(acceptedIds.size === 9, 'The correction fixture did not account for every genuine accepted revision.');
   await database.query("UPDATE project_members SET role='owner' WHERE project_id=$1 AND user_id=$2", [service.project.id, accounts.owner.id]);
-  await closeDetails(page); await refresh(page, ninth.acceptedRevision.caption); await until(() => region(page).getByRole('button', { name: 'Attach outside result', exact: true }).isVisible(), 'The restored writer could not continue the original baseline checks.');
+  await closeDetails(page); await refresh(page, ninth.acceptedRevision.caption); await until(() => region(page).getByRole('button', { name: 'Attach a table or figure', exact: true }).isVisible(), 'The restored writer could not continue the original baseline checks.');
   check('A genuine late historical response preserves the newer selection, while all nine immutable revisions retain the independent original source owner.');
   return acceptedIds.size;
 }

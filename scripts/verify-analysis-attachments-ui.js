@@ -46,9 +46,9 @@ async function main({ artifactDirectory, verifyCorrections, verifyIntakes, verif
   let extraRevisions = 0, expectedAnalysisVersion = 1;
   const base = () => `/api/projects/${service.project.id}/analyses`;
   const attachmentPath = (analysis = study) => `${base()}/${analysis.id}/attachments`;
-  const region = target => target.getByRole('region', { name: 'Outside results', exact: true });
-  const form = target => region(target).getByRole('form', { name: 'Attach outside result', exact: true });
-  const details = target => region(target).getByRole('region', { name: 'Outside result details', exact: true });
+  const region = target => target.getByRole('region', { name: 'Tables and figures', exact: true });
+  const form = target => region(target).getByRole('form', { name: 'Attach a table or figure', exact: true });
+  const details = target => region(target).getByRole('region', { name: 'Attached item details', exact: true });
   const check = message => { checks.push(message); console.log('PASS: ' + message); };
   async function api(target, pathname, { method = 'GET', body, expected = 200 } = {}) {
     if (expected >= 400) expectedDiagnostics.add(`${expected} ${pathname}`);
@@ -98,7 +98,7 @@ async function main({ artifactDirectory, verifyCorrections, verifyIntakes, verif
     await target.getByRole('list', { name: 'Analysis list', exact: true }).getByRole('button', { name: new RegExp('^' + escape(analysis.name)) }).click();
     await target.getByRole('region', { name: 'Selected analysis', exact: true }).waitFor();
   }
-  async function openOutside(target) { await target.getByRole('button', { name: 'Attach tables or figures', exact: true }).click(); await region(target).waitFor(); await until(() => region(target).getByRole('button', { name: 'Refresh results', exact: true }).isEnabled(), 'Outside results did not finish loading.'); }
+  async function openOutside(target) { await target.getByRole('button', { name: 'Attach tables or figures', exact: true }).click(); await region(target).waitFor(); await until(() => region(target).getByRole('button', { name: 'Refresh results', exact: true }).isEnabled(), 'Tables and figures did not finish loading.'); }
   async function importFile(target, bytes, name, filename, mime) {
     const value = await target.evaluate(async ({ pathname, bytes, name, filename, mime, requestId }) => {
       const body = new FormData(); body.append('file', new Blob([new Uint8Array(bytes)], { type: mime }), filename); body.append('name', name); body.append('requestId', requestId);
@@ -108,7 +108,7 @@ async function main({ artifactDirectory, verifyCorrections, verifyIntakes, verif
     assert(value.status === 201 && value.value.sha256 === sha(bytes), 'A genuine seed import did not retain exact synthetic bytes.'); return value.value;
   }
   async function prepare(target, version, caption, supplied = {}) {
-    if (!(await form(target).count())) await region(target).getByRole('button', { name: 'Attach outside result', exact: true }).click();
+    if (!(await form(target).count())) await region(target).getByRole('button', { name: 'Attach a table or figure', exact: true }).click();
     await form(target).getByRole('button', { name: 'Choose saved file', exact: true }).click();
     const label = form(target).locator('label').filter({ has: target.locator('input[type=radio]') }).filter({ hasText: version.name });
     await label.getByRole('radio').check();
@@ -126,7 +126,7 @@ async function main({ artifactDirectory, verifyCorrections, verifyIntakes, verif
     await region(target).getByRole('region', { name: 'Attachment confirmed', exact: true }).waitFor(); return value;
   }
   async function closeDetails(target) {
-    const button = details(target).getByRole('button', { name: /^(?:Back to outside results|Close details)$/ }); if (await button.count()) await button.click();
+    const button = details(target).getByRole('button', { name: /^(?:Back to tables and figures|Close details)$/ }); if (await button.count()) await button.click();
   }
   async function theme(target, value) {
     const state = await target.evaluate(() => document.documentElement.dataset.theme === 'dark' ? 'dark' : 'light');
@@ -139,7 +139,7 @@ async function main({ artifactDirectory, verifyCorrections, verifyIntakes, verif
   async function capture(target, name) {
     await target.waitForTimeout(350); // Existing sidebar/theme transition only.
     const measure = await target.evaluate(() => ({ width: innerWidth, scroll: document.documentElement.scrollWidth }));
-    assert(measure.scroll <= measure.width + 1, 'Outside results created whole-page horizontal overflow.');
+    assert(measure.scroll <= measure.width + 1, 'Tables and figures created whole-page horizontal overflow.');
     await target.screenshot({ path: path.join(directory, name + '.png'), fullPage: true }); screenshots.push(name + '.png'); profiles.push({ filename: name + '.png', viewport: target.viewportSize(), theme: await target.evaluate(() => document.documentElement.dataset.theme || 'light') });
   }
   async function matrix(target, prefix, focus) {
@@ -190,7 +190,7 @@ async function main({ artifactDirectory, verifyCorrections, verifyIntakes, verif
       await page.getByRole('list', { name: 'Analysis list', exact: true }).getByRole('button', { name: new RegExp('^' + escape(analysis.name)) }).click();
     };
     await chooseAnalysis(otherStudy); await openOutside(page);
-    await region(page).getByRole('button', { name: 'Attach outside result', exact: true }).click();
+    await region(page).getByRole('button', { name: 'Attach a table or figure', exact: true }).click();
     await form(page).getByLabel('Result caption', { exact: true }).fill('Independent caption draft for the other analysis.');
     await region(page).getByRole('button', { name: 'Back to analysis', exact: true }).click(); await chooseAnalysis(study); await openOutside(page);
     assert(await form(page).getByLabel('Result caption', { exact: true }).inputValue() === 'Synthetic sample summary: retain condition and quoted notes.', 'Navigating analyses discarded a caption draft.');
@@ -224,7 +224,7 @@ async function main({ artifactDirectory, verifyCorrections, verifyIntakes, verif
     await prepare(page, figure, 'Actual held acknowledgement must preserve the selected table.');
     const held = service.interceptNextResponse({ method: 'POST', pathname: attachmentPath(), mode: 'hold' }); faults.push(held);
     await form(page).getByRole('button', { name: 'Attach result', exact: true }).click(); await until(() => held.observation(), 'Actual accepted attachment acknowledgement was not held.');
-    await region(page).getByRole('list', { name: 'Attached outside results', exact: true }).getByRole('listitem').filter({ hasText: first.acceptedRevision.caption }).getByRole('button', { name: 'View result', exact: true }).click();
+    await region(page).getByRole('list', { name: 'Attached items', exact: true }).getByRole('listitem').filter({ hasText: first.acceptedRevision.caption }).getByRole('button', { name: 'View result', exact: true }).click();
     await details(page).getByRole('cell', { name: 'one, two', exact: true }).waitFor(); held.release();
     await region(page).getByRole('region', { name: 'Attachment confirmed', exact: true }).waitFor();
     assert(await details(page).getByRole('cell', { name: 'one, two', exact: true }).isVisible(), 'A late accepted reply redirected the later selected table.');
@@ -255,14 +255,14 @@ async function main({ artifactDirectory, verifyCorrections, verifyIntakes, verif
     await until(() => recovery.getByRole('button', { name: 'Check attachment outcome', exact: true }).isEnabled(), 'The lost reply did not preserve its original pending attachment.');
     await database.query("UPDATE project_members SET role='viewer' WHERE project_id=$1 AND user_id=$2", [service.project.id, accounts.owner.id]);
     await recovery.getByRole('button', { name: 'Check attachment outcome', exact: true }).click(); await region(page).getByRole('region', { name: 'Attachment confirmed', exact: true }).waitFor();
-    await until(async () => !(await region(page).getByRole('button', { name: 'Attach outside result', exact: true }).count()), 'The current reader regained a fresh writer control.');
+    await until(async () => !(await region(page).getByRole('button', { name: 'Attach a table or figure', exact: true }).count()), 'The current reader regained a fresh writer control.');
     const accepted = await api(page, `${attachmentPath()}/requests/${lostRequest.requestId}`); assert(accepted.canWrite === false && accepted.acceptedRevision.caption === lostRequest.caption, 'Owner reader did not recover exact original acceptance.');
     await capture(page, 'reader-recovered-accepted-request');
     check('An actual accepted lost reply is recovered under current reader authority, with original identity and no new write permission or duplicate attachment.');
 
     const colleague = await login('colleague'); await openAnalysis(colleague); await openOutside(colleague);
     const privatePosts = requests.filter(item => item.actor === 'colleague' && /\/artifact-versions\//.test(item.pathname)).length;
-    await region(colleague).getByRole('list', { name: 'Attached outside results', exact: true }).getByRole('button', { name: 'View result', exact: true }).first().click();
+    await region(colleague).getByRole('list', { name: 'Attached items', exact: true }).getByRole('button', { name: 'View result', exact: true }).first().click();
     await details(colleague).getByText('This source remains private to its owner. The attachment has not granted access to the file.', { exact: true }).waitFor();
     assert(requests.filter(item => item.actor === 'colleague' && /\/artifact-versions\//.test(item.pathname)).length === privatePosts, 'A restricted attachment attempted a private source read.');
     await matrix(colleague, 'restricted-colleague-context');
@@ -279,7 +279,7 @@ async function main({ artifactDirectory, verifyCorrections, verifyIntakes, verif
     await page.setViewportSize({ width: 390, height: 844 }); await capture(page, 'missing-source-context-retained');
     await database.query("UPDATE project_members SET role='owner' WHERE project_id=$1 AND user_id=$2", [service.project.id, accounts.owner.id]);
     await region(page).getByRole('button', { name: 'Refresh results', exact: true }).click();
-    await region(page).getByRole('button', { name: 'Attach outside result', exact: true }).waitFor();
+    await region(page).getByRole('button', { name: 'Attach a table or figure', exact: true }).waitFor();
     await prepare(page, table, 'Accepted held result must not restore revoked project access.');
     const revoked = service.interceptNextResponse({ method: 'POST', pathname: attachmentPath(), mode: 'hold' }); faults.push(revoked);
     await form(page).getByRole('button', { name: 'Attach result', exact: true }).click(); await until(() => revoked.observation(), 'A real pre-revocation acceptance was not held.');
@@ -287,13 +287,13 @@ async function main({ artifactDirectory, verifyCorrections, verifyIntakes, verif
     await database.query('DELETE FROM project_members WHERE project_id=$1 AND user_id=$2', [service.project.id, accounts.owner.id]);
     expectedDiagnostics.add(`404 ${attachmentPath()}?limit=30`);
     await region(page).getByRole('button', { name: 'Refresh results', exact: true }).click();
-    await until(async () => await region(page).getByRole('list', { name: 'Attached outside results', exact: true }).getByRole('listitem').count() === 0, 'Revocation left protected attachment material visible.');
+    await until(async () => await region(page).getByRole('list', { name: 'Attached items', exact: true }).getByRole('listitem').count() === 0, 'Revocation left protected attachment material visible.');
     await until(() => recovery.getByRole('button', { name: 'Check attachment outcome', exact: true }).isEnabled(), 'Scope denial did not leave the original request recoverable.');
     revoked.release(); await page.waitForTimeout(400); // Let the deliberately held old acknowledgement finish at the proxy.
-    assert(!(await region(page).getByRole('button', { name: 'Attach outside result', exact: true }).count()) && !(await region(page).getByRole('region', { name: 'Attachment confirmed', exact: true }).count())
-      && await region(page).getByRole('list', { name: 'Attached outside results', exact: true }).getByRole('listitem').count() === 0, 'A late acceptance restored source material or writer controls after current access denial.');
+    assert(!(await region(page).getByRole('button', { name: 'Attach a table or figure', exact: true }).count()) && !(await region(page).getByRole('region', { name: 'Attachment confirmed', exact: true }).count())
+      && await region(page).getByRole('list', { name: 'Attached items', exact: true }).getByRole('listitem').count() === 0, 'A late acceptance restored source material or writer controls after current access denial.');
     assert((await recovery.innerText()).includes(revokeRequest.caption), 'Current denial discarded the original uncertain request.');
-    assert(!(await region(page).getByText('No outside results attached', { exact: true }).count()), 'An access denial was presented as an empty attachment collection.');
+    assert(!(await region(page).getByText('No tables or figures attached', { exact: true }).count()), 'An access denial was presented as an empty attachment collection.');
     await recovery.scrollIntoViewIfNeeded();
     await capture(page, 'scope-denied-late-acceptance-390');
     await page.setViewportSize({ width: 1366, height: 768 }); await theme(page, 'dark'); await capture(page, 'scope-denied-late-acceptance-dark-1366');
@@ -311,10 +311,10 @@ async function main({ artifactDirectory, verifyCorrections, verifyIntakes, verif
     await region(page).getByRole('region', { name: 'Attachment confirmed', exact: true }).waitFor();
     await until(() => blockedRefreshes > 0, 'The deliberate post-recovery catalog outage did not occur.');
     await until(async () => await region(page).getByRole('button', { name: 'Refresh results', exact: true }).isEnabled(), 'The catalog outage left its loading control stuck.');
-    await region(page).getByRole('alert').filter({ hasText: /Outside results could not be (?:loaded|refreshed)/ }).waitFor();
-    assert(await region(page).getByRole('list', { name: 'Attached outside results', exact: true }).getByRole('listitem').count() === 0, 'The catalog outage allowed a successful collection response before the recovery capture.');
+    await region(page).getByRole('alert').filter({ hasText: /Tables and figures could not be (?:loaded|refreshed)/ }).waitFor();
+    assert(await region(page).getByRole('list', { name: 'Attached items', exact: true }).getByRole('listitem').count() === 0, 'The catalog outage allowed a successful collection response before the recovery capture.');
     assert(!(await region(page).getByText(/Access to this analysis could not be confirmed/).count()), 'A fresh authorized receipt retained stale access-denial copy after a separate catalog outage.');
-    assert(!(await region(page).getByRole('button', { name: 'Attach outside result', exact: true }).count()), 'Recovering a restored current reader request enabled new attachment writes.');
+    assert(!(await region(page).getByRole('button', { name: 'Attach a table or figure', exact: true }).count()), 'Recovering a restored current reader request enabled new attachment writes.');
     await capture(page, 'restored-reader-original-receipt-catalog-offline'); await page.unroute('**/attachments?**', abortRefresh);
     check('After access is restored, an authenticated original receipt clears stale denial while a separate catalog outage preserves the confirmed result and current reader limits.');
 

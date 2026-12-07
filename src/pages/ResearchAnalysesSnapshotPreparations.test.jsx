@@ -26,7 +26,7 @@ vi.mock('../notebooks/NotebookWorkspace', () => ({ default: function Notebook(pr
 vi.mock('../analyses/AnalysisAttachments', () => ({ default: function Attachments(props) {
   const [source, setSource] = React.useState('');
   return <section aria-label="Mock outside result context"><input aria-label="Chosen outside source" value={source} onChange={event => setSource(event.target.value)} />
-    <button type="button" onClick={props.onClose}>Back from outside results</button></section>;
+    <button type="button" onClick={props.onClose}>Back from tables and figures</button></section>;
 } }));
 
 const first = { id: 'ra_' + 'a'.repeat(24), projectId: 'project_one', name: 'Treatment response', description: 'Compare samples.',
@@ -90,7 +90,7 @@ it('preserves existing notebook source and outside-result inspection context whi
   fireEvent.click(screen.getByRole('button', { name: 'Back from documents' }));
   fireEvent.click(screen.getByRole('button', { name: 'Attach tables or figures' }));
   fireEvent.change(await screen.findByRole('textbox', { name: 'Chosen outside source' }), { target: { value: 'Earlier exact CSV revision and discussion.' } });
-  fireEvent.click(screen.getByRole('button', { name: 'Back from outside results' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Back from tables and figures' }));
   await enterPreparation(); fireEvent.change(preparationDraft(), { target: { value: 'Only a private sharing selection.' } }); await back();
   fireEvent.click(screen.getByRole('button', { name: 'Open documents' })); expect(screen.getByRole('textbox', { name: 'Unsent notebook source' })).toHaveValue('ncol(unsaved_object)');
   fireEvent.click(screen.getByRole('button', { name: 'Back from documents' })); fireEvent.click(screen.getByRole('button', { name: 'Attach tables or figures' }));

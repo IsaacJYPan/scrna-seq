@@ -10,7 +10,7 @@ async function request(endpoint, { signal, body } = {}) {
       ...(body === undefined ? {} : { body: JSON.stringify(body) }),
     });
     const result = await response.json().catch(() => null);
-    if (!response.ok) throw Object.assign(new Error(result?.error || 'Outside results could not be loaded.'), { status: response.status, code: result?.code,
+    if (!response.ok) throw Object.assign(new Error(result?.error || 'Tables and figures could not be loaded.'), { status: response.status, code: result?.code,
       attachment: result?.attachment, submittedExpectedHeadRevisionId: result?.submittedExpectedHeadRevisionId });
     if (!result || typeof result !== 'object') throw new Error('The attachment service returned an unreadable response.');
     return result;

@@ -60,24 +60,24 @@ const savedItems = items => listAnalysisAttachments.mockResolvedValue({ ...commo
 async function beginCorrection(item = originalItem) {
   const row = (await inside().findAllByRole('listitem')).find(element => element.textContent.includes(item.revision.caption));
   fireEvent.click(within(row).getByRole('button', { name: 'Edit caption or source' }));
-  return inside().getByRole('form', { name: 'Correct outside result' });
+  return inside().getByRole('form', { name: 'Correct attached item' });
 }
 async function saveCorrection(count = 1) {
   fireEvent.click(inside().getByRole('button', { name: 'Save correction', exact: true }));
   await waitFor(() => expect(correctAnalysisAttachment).toHaveBeenCalledTimes(count));
   return correctAnalysisAttachment.mock.calls[count - 1][3];
 }
-const collection = () => screen.getAllByRole('region', { name: 'Outside results' }).find(element => !element.closest('[hidden]'));
+const collection = () => screen.getAllByRole('region', { name: 'Tables and figures' }).find(element => !element.closest('[hidden]'));
 const inside = () => within(collection());
 async function fillForm(caption = '  Imported score comparison  ') {
-  await inside().findByText('No outside results attached');
-  fireEvent.click(inside().getByRole('button', { name: 'Attach outside result', exact: true }));
+  await inside().findByText('No tables or figures attached');
+  fireEvent.click(inside().getByRole('button', { name: 'Attach a table or figure', exact: true }));
   fireEvent.click(inside().getByRole('button', { name: 'Choose saved file' }));
   fireEvent.click(await inside().findByRole('radio', { name: /scores.csv/ }));
   fireEvent.change(inside().getByLabelText('Result caption'), { target: { value: caption } });
   fireEvent.click(inside().getByText('Add where it came from (optional)'));
   fireEvent.change(inside().getByLabelText('Where this result came from'), { target: { value: '  External lab  ' } });
-  return inside().getByRole('form', { name: 'Attach outside result' });
+  return inside().getByRole('form', { name: 'Attach a table or figure' });
 }
 async function submit() {
   fireEvent.click(inside().getByRole('button', { name: 'Attach result', exact: true }));
@@ -103,7 +103,7 @@ it.each(['restricted', 'unavailable'])('retains imported caption and unknown sup
   expect(inside().getByText(/Execution evidence for this attachment is unknown/)).toBeVisible();
   expect(inside().getAllByText('Unknown / not supplied')).toHaveLength(4);
   expect(preview.render).not.toHaveBeenCalled();
-  expect(inside().queryByRole('button', { name: 'Attach outside result', exact: true })).not.toBeInTheDocument();
+  expect(inside().queryByRole('button', { name: 'Attach a table or figure', exact: true })).not.toBeInTheDocument();
 });
 
 it('lets a current project reader discuss a private source revision while keeping attachment correction and private preview unavailable', async () => {
@@ -130,7 +130,7 @@ it('keeps revision discussion drafts independent when selecting another attached
   vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockReturnValue({ width: 1100 });
   savedItems([originalItem, secondItem]); render(<AnalysisAttachments {...props} />);
   const choose = async caption => {
-    const row = within(await inside().findByRole('list', { name: 'Attached outside results' })).getAllByRole('listitem').find(item => item.textContent.includes(caption));
+    const row = within(await inside().findByRole('list', { name: 'Attached items' })).getAllByRole('listitem').find(item => item.textContent.includes(caption));
     fireEvent.click(within(row).getByRole('button', { name: 'View result' }));
     const text = await inside().findByRole('textbox', { name: 'Comment on this revision' }); await waitFor(() => expect(text).toBeEnabled()); return text;
   };
@@ -179,7 +179,7 @@ it('recovers acceptance for a current reader through GET without another create'
   await inside().findByRole('region', { name: 'Attachment confirmed' });
   expect(createAnalysisAttachment).toHaveBeenCalledTimes(1);
   expect(inside().getByText(/Attaching new ones needs edit access/)).toBeVisible();
-  expect(inside().queryByRole('button', { name: 'Attach outside result', exact: true })).not.toBeInTheDocument();
+  expect(inside().queryByRole('button', { name: 'Attach a table or figure', exact: true })).not.toBeInTheDocument();
 });
 
 it('keeps an acknowledgement with changed source or caption unconfirmed', async () => {
@@ -237,8 +237,8 @@ it('keeps a newer inspected attachment when an earlier create finishes late', as
 it('preserves a caption and supplied context while navigating between analyses without copying the selected source', async () => {
   const view = render(<AnalysisAttachments {...props} />); await fillForm('An unsaved caption');
   await act(async () => view.rerender(<AnalysisAttachments {...props} analysis={otherAnalysis} />));
-  await inside().findByText('No outside results attached');
-  fireEvent.click(inside().getByRole('button', { name: 'Attach outside result', exact: true }));
+  await inside().findByText('No tables or figures attached');
+  fireEvent.click(inside().getByRole('button', { name: 'Attach a table or figure', exact: true }));
   expect(inside().getByLabelText('Result caption')).toHaveValue('');
   expect(inside().queryByText(/Selected: scores.csv/)).not.toBeInTheDocument();
   await act(async () => view.rerender(<AnalysisAttachments {...props} />));
@@ -252,7 +252,7 @@ it('clears server-derived sources after a fresh access denial while keeping the 
   render(<AnalysisAttachments {...props} />); await fillForm('My private draft caption');
   fireEvent.click(inside().getByRole('button', { name: 'Preview scores.csv' }));
   await inside().findByLabelText('Authorized artifact preview');
-  fireEvent.click(inside().getByRole('button', { name: 'Back to outside results' }));
+  fireEvent.click(inside().getByRole('button', { name: 'Back to tables and figures' }));
   listAnalysisAttachments.mockRejectedValueOnce(Object.assign(new Error('Project access was removed.'), { status: 403, code: 'FORBIDDEN' }));
   fireEvent.click(inside().getByRole('button', { name: 'Refresh results' }));
   await inside().findByRole('alert');
@@ -281,7 +281,7 @@ it('does not restore stale acceptance or write controls after a fresh scope deni
   expect(within(recovery).getByText(body.requestId)).toBeInTheDocument();
   expect(within(recovery).getByRole('heading')).toHaveTextContent('Attachment completion is unconfirmed');
   expect(inside().queryByRole('region', { name: 'Attachment confirmed' })).not.toBeInTheDocument();
-  expect(inside().queryByRole('button', { name: 'Attach outside result', exact: true })).not.toBeInTheDocument();
+  expect(inside().queryByRole('button', { name: 'Attach a table or figure', exact: true })).not.toBeInTheDocument();
   expect(inside().getByRole('button', { name: 'Choose saved file' })).toBeDisabled();
   expect(inside().getByLabelText('Result caption')).toHaveValue('Keep the denied request');
   expect(inside().getByLabelText('Where this result came from')).toHaveValue('  External lab  ');
@@ -364,7 +364,7 @@ it('changes the source only when a different owned exact saved version is select
 it('keeps separate create and correction drafts for two attachments, including each source and supplied context', async () => {
   savedItems([originalItem, secondItem]); render(<AnalysisAttachments {...props} />);
   await inside().findByText(originalItem.revision.caption);
-  fireEvent.click(inside().getByRole('button', { name: 'Attach outside result', exact: true }));
+  fireEvent.click(inside().getByRole('button', { name: 'Attach a table or figure', exact: true }));
   fireEvent.click(inside().getByRole('button', { name: 'Choose saved file' }));
   fireEvent.click(await inside().findByRole('radio', { name: /scores.csv/ }));
   fireEvent.change(inside().getByLabelText('Result caption'), { target: { value: 'Unsaved new attachment' } });
@@ -374,8 +374,8 @@ it('keeps separate create and correction drafts for two attachments, including e
   await beginCorrection(secondItem);
   fireEvent.change(inside().getByLabelText('Result caption'), { target: { value: 'Second correction draft' } });
   fireEvent.change(inside().getByLabelText('Code or method reference'), { target: { value: 'Second method note' } });
-  fireEvent.click(inside().getByRole('button', { name: 'Attach outside result', exact: true }));
-  expect(inside().getByRole('form', { name: 'Attach outside result' })).toBeVisible();
+  fireEvent.click(inside().getByRole('button', { name: 'Attach a table or figure', exact: true }));
+  expect(inside().getByRole('form', { name: 'Attach a table or figure' })).toBeVisible();
   expect(inside().getByLabelText('Result caption')).toHaveValue('Unsaved new attachment');
   expect(inside().getByText(/Selected: scores.csv/)).toBeVisible();
   await beginCorrection();
@@ -552,7 +552,7 @@ it.each(['history', 'exact revision'])('honors current reader authority from a f
     await waitFor(() => expect(getAnalysisAttachmentRevision).toHaveBeenCalledTimes(1));
   }
   await waitFor(() => expect(inside().queryByRole('button', { name: 'Edit caption or source' })).not.toBeInTheDocument());
-  expect(inside().queryByRole('button', { name: 'Attach outside result', exact: true })).not.toBeInTheDocument();
+  expect(inside().queryByRole('button', { name: 'Attach a table or figure', exact: true })).not.toBeInTheDocument();
   expect(inside().getByLabelText('Authorized artifact preview')).toHaveTextContent(originalItem.revision.reference.versionId);
   expect(correctAnalysisAttachment).not.toHaveBeenCalled();
 });
@@ -585,7 +585,7 @@ it.each(['catalog', 'options', 'correction'])('a fresh read-only historical obse
     : transport === 'options' ? { ...common, items: [option], nextCursor: null } : acceptedCorrection(body);
   await act(async () => completion.resolve(oldReply));
   expect(inside().queryByRole('button', { name: 'Edit caption or source' })).not.toBeInTheDocument();
-  expect(inside().queryByRole('button', { name: 'Attach outside result', exact: true })).not.toBeInTheDocument();
+  expect(inside().queryByRole('button', { name: 'Attach a table or figure', exact: true })).not.toBeInTheDocument();
   expect(inside().getByRole('button', { name: 'Save correction' })).toBeDisabled();
   expect(inside().getByLabelText('Result caption')).toHaveValue('My retained correction draft');
   if (transport === 'correction') {
@@ -631,7 +631,7 @@ it.each(['catalog', 'options'])('a fresh read-only %s response fences an older a
   expect(signal.aborted).toBe(true);
   await act(async () => completion.resolve(acceptedCorrection(body)));
   expect(inside().queryByRole('region', { name: 'Attachment confirmed' })).not.toBeInTheDocument();
-  expect(inside().queryByRole('button', { name: 'Attach outside result', exact: true })).not.toBeInTheDocument();
+  expect(inside().queryByRole('button', { name: 'Attach a table or figure', exact: true })).not.toBeInTheDocument();
   const recovery = inside().getByRole('region', { name: 'Attachment recovery' });
   expect(within(recovery).getByText(body.requestId)).toBeInTheDocument();
   expect(within(recovery).getByRole('heading')).toHaveTextContent('Attachment completion is unconfirmed');
@@ -675,6 +675,6 @@ it.each(['new selection', 'blocked', 'denied', 'unmounted'])('ignores a held exa
   if (interruption === 'new selection') {
     expect(inside().getByRole('heading', { name: later.revision.caption })).toBeVisible();
     expect(inside().getByLabelText('Authorized artifact preview')).toHaveTextContent(reference.versionId);
-  } else expect(screen.queryByRole('region', { name: 'Outside result details' })).not.toBeInTheDocument();
+  } else expect(screen.queryByRole('region', { name: 'Attached item details' })).not.toBeInTheDocument();
   expect(correctAnalysisAttachment).not.toHaveBeenCalled();
 });

@@ -14,7 +14,7 @@ async function verifyDiscussion(env) {
   const comments = (target, number) => discussion(target, number).getByRole('list', { name: 'Revision comments', exact: true });
   const editor = (target, number) => discussion(target, number).getByRole('textbox', { name: 'Comment on this revision', exact: true });
   const recovery = (target, number) => discussion(target, number).getByRole('region', { name: 'Comment recovery', exact: true });
-  const card = (target, caption) => region(target).getByRole('list', { name: 'Attached outside results', exact: true }).getByRole('listitem').filter({ has: target.getByText(caption, { exact: true }) });
+  const card = (target, caption) => region(target).getByRole('list', { name: 'Attached items', exact: true }).getByRole('listitem').filter({ has: target.getByText(caption, { exact: true }) });
   const commentPath = revision => `${attachmentPath()}/${revision.attachmentId}/revisions/${revision.id}/comments`;
   const receiptPath = input => `${attachmentPath()}/comment-requests/${input.requestId}`;
   const analysisPath = attachmentPath().replace(/\/attachments$/, '');
@@ -74,7 +74,7 @@ async function verifyDiscussion(env) {
   const colleague = await login('colleague'); await openAnalysis(colleague, study); await openOutside(colleague);
   const beforeSourceReads = requests.filter(item => item.actor === 'colleague' && /\/artifact-versions\//.test(item.pathname)).length;
   await inspect(colleague, caption, 1);
-  assert(!(await region(colleague).getByRole('button', { name: 'Attach outside result', exact: true }).count()), 'A current project reader gained evidence write controls.');
+  assert(!(await region(colleague).getByRole('button', { name: 'Attach a table or figure', exact: true }).count()), 'A current project reader gained evidence write controls.');
   await comments(colleague, 1).getByText(ownerBody, { exact: true }).waitFor();
   await post(colleague, first, 'Reader discussion: the supplied table helps check the experimental groups.');
   await matrix(colleague, 'reader-private-source-discussion', () => discussion(colleague, 1).getByRole('heading', { name: /^Discussion/ }).scrollIntoViewIfNeeded());
@@ -85,7 +85,7 @@ async function verifyDiscussion(env) {
   const draftTwo = 'Independent unsent observation specific to corrected revision two.';
   await editor(page, 1).fill(draftOne); await closeDetails(page);
   await card(page, caption).getByRole('button', { name: 'Edit caption or source', exact: true }).click();
-  const correction = region(page).getByRole('form', { name: 'Correct outside result', exact: true });
+  const correction = region(page).getByRole('form', { name: 'Correct attached item', exact: true });
   const newCaption = 'Discussion fixture: corrected interpretation, same exact sample source.';
   await correction.getByLabel('Result caption', { exact: true }).fill(newCaption);
   const waitingCorrection = page.waitForResponse(response => response.request().method() === 'POST' && new URL(response.url()).pathname === `${attachmentPath()}/${first.attachmentId}/revisions`);

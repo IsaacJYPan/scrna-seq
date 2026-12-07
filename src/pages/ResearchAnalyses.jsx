@@ -407,7 +407,7 @@ function ProjectAnalyses({ projectId, projectName, role, userId, theme, isActive
       </React.Suspense>
     </div>}
     {attachmentsVisited && selected && <div hidden={!attachmentsOpen} className="absolute inset-0">
-      <React.Suspense fallback={<p role="status" className="p-8 text-sm text-textMuted">Opening outside results…</p>}>
+      <React.Suspense fallback={<p role="status" className="p-8 text-sm text-textMuted">Opening tables and figures…</p>}>
         <AnalysisAttachments projectId={projectId} projectName={projectName} analysis={selected} role={role} userId={userId}
           connection={connection} isActive={isActive && attachmentsOpen} onClose={() => { setAttachmentsOpen(false); requestAnimationFrame(() => attachmentsButton.current?.focus({ preventScroll: true })); }} />
       </React.Suspense>
