@@ -383,7 +383,7 @@ export default function ProjectHistory({
         </p> : <p className="text-sm text-textMuted">
           {(currentWs?.objects || []).length
             ? 'Choose a dataset to see its runs and saved results. Every run in this project is listed under Recent runs.'
-            : 'This project has no datasets yet. Load one to start running analyses; every run will be listed here.'}
+            : 'This project has no datasets yet. Add one under Projects, or run a pipeline on .h5 files. Every run is listed here.'}
           {setActiveTab && <>{' '}<button type="button" onClick={() => setActiveTab('workspace')} className="font-medium text-primary hover:underline">Open Projects</button></>}
         </p>}
 
