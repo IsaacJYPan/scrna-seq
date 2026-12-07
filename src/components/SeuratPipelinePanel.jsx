@@ -1249,10 +1249,10 @@ export function SeuratPipelinePanel({
               {[
                 ['inspect', 'Inspect', 'Check the input data and metadata.'],
                 ['qc', 'Quality control', 'Review distributions and choose cell filters.'],
-                ['normalize', 'Normalization', 'Choose a method and variable features.'],
+                ['normalize', 'Normalize', 'Choose a method and variable features.'],
                 ['integrate', 'Integration (optional)', 'Combine samples when integration is needed.'],
                 ['pca', 'PCA', 'Review principal components before choosing dimensions.'],
-                ['cluster', 'Clustering', 'Compare groups and adjust resolution.'],
+                ['cluster', 'Cluster', 'Compare groups and adjust resolution.'],
                 ['umap', 'UMAP', 'Review the cell embedding.'],
               ].map(([route, title, description], index) => (
                 <li key={route} className="flex flex-wrap items-center justify-between gap-3 p-4">

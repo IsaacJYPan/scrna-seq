@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { ArrowLeft, FileImage, Plus, RefreshCw } from 'lucide-react';
+import { ArrowLeft, FileImage, Plus, RefreshCw, X } from 'lucide-react';
 import { normalizeAnalysisAttachmentCreate, normalizeAnalysisAttachmentCorrection, ANALYSIS_ATTACHMENT_LIMITS } from '../../shared/analysisAttachment.mjs';
 import { createAnalysisAttachment, correctAnalysisAttachment, getAnalysisAttachmentRequest, getAnalysisAttachmentRevision, listAnalysisAttachments, listAnalysisAttachmentOptions } from './analysisAttachmentApi';
 import { validateAttachmentAcceptance, validateAttachmentCorrectionAcceptance, validateAttachmentRevision, validateAttachmentList, validateAttachmentOptions } from './analysisAttachmentValidation';
@@ -228,7 +228,7 @@ function AttachmentCollection({ projectId, projectName, analysis, userId, role, 
           <h3 className="text-sm font-semibold">Attached results</h3><div className="flex flex-wrap gap-2">
             <button type="button" className="btn btn-secondary text-xs" disabled={loading || connection.blocked} onClick={() => void load()}><RefreshCw size={14} className="mr-1 inline" />Refresh results</button>
             <button type="button" className="btn btn-secondary text-xs" disabled={connection.blocked} onClick={() => intakeOpen ? setIntakeOpen(false) : openIntake(false)}>{intakeOpen ? 'Close imports' : canWrite ? 'Import files' : 'Saved imports'}</button>
-            {canWrite && <button ref={formButton} type="button" className="btn btn-primary text-xs" disabled={busy || !!pending || connection.blocked} onClick={() => { if (formOpen && !editing) { rememberDraft(); setFormOpen(false); } else beginForm(null); setError(''); }}><Plus size={14} className="mr-1 inline" />{formOpen && !editing ? 'Close attachment form' : 'Attach outside result'}</button>}
+            {canWrite && <button ref={formButton} type="button" className="btn btn-primary text-xs" disabled={busy || !!pending || connection.blocked} onClick={() => { if (formOpen && !editing) { rememberDraft(); setFormOpen(false); } else beginForm(null); setError(''); }}>{formOpen && !editing ? <><X size={14} className="mr-1 inline" aria-hidden="true" />Close attachment form</> : <><Plus size={14} className="mr-1 inline" />Attach outside result</>}</button>}
           </div>
         </div>
         <div ref={list} tabIndex={0} aria-label="Outside results and attachment form" className="min-h-0 min-w-0 flex-1 space-y-4 overflow-auto rounded focus-visible:ring-2 focus-visible:ring-primary">

@@ -627,7 +627,7 @@ async function pipelineLayoutTour(browser, theme, width) {
     check(`${label}: approach survives leaving and returning`, await guided.getAttribute('aria-selected') === 'true');
     check(`${label}: live analysis enables inspection`, await ui.getByRole('button', { name: 'Open Quality control' }).isEnabled());
     await shot('step-by-step'); await audit('step by step'); await pause(1400);
-    for (const [name, route] of [['Inspect', 'inspect'], ['Quality control', 'qc'], ['Normalization', 'normalize'], ['Integration (optional)', 'integrate'], ['PCA', 'pca'], ['Clustering', 'cluster'], ['UMAP', 'umap']]) {
+    for (const [name, route] of [['Inspect', 'inspect'], ['Quality control', 'qc'], ['Normalize', 'normalize'], ['Integration (optional)', 'integrate'], ['PCA', 'pca'], ['Cluster', 'cluster'], ['UMAP', 'umap']]) {
       await click(ui.getByRole('button', { name: `Open ${name}`, exact: true }));
       await prepareView(page, route); await pause(650);
       check(`${label}: opens ${name}`, !(await ui.isVisible()) && !(await page.getByRole('heading', { name: 'This page stopped working', exact: true }).isVisible()));
