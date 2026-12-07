@@ -382,7 +382,7 @@ export default function ProjectHistory({
           Selected dataset: <span className="font-medium text-text">{selectedObject.displayName || selectedObject.name}</span>
         </p> : <p className="text-sm text-textMuted">
           {(currentWs?.objects || []).length
-            ? 'Choose a dataset to see its runs and saved results. Every run in this project is listed under Run monitoring.'
+            ? 'Choose a dataset to see its runs and saved results. Every run in this project is listed under Recent runs.'
             : 'This project has no datasets yet. Load one to start running analyses; every run will be listed here.'}
           {setActiveTab && <>{' '}<button type="button" onClick={() => setActiveTab('workspace')} className="font-medium text-primary hover:underline">Open Projects</button></>}
         </p>}
@@ -566,12 +566,12 @@ export default function ProjectHistory({
             </Section>}
 
             <details className="space-y-2">
-              <summary className="cursor-pointer text-base font-semibold text-text">Project records <span className="font-normal text-sm text-textMuted">where each result came from, and saved figures</span></summary>
+              <summary className="cursor-pointer text-base font-semibold text-text">Result sources and figures <span className="font-normal text-sm text-textMuted">where each result came from, and figures you saved</span></summary>
               <div className="mt-4 space-y-6">
-                <Section title="Where results came from">
+                <Section nested title="Where results came from">
                   <ProvenanceList provenance={historyState.provenance} />
                 </Section>
-                <Section title="Figures">
+                <Section nested title="Figures">
                   <FigureList figures={historyState.figures} />
                 </Section>
               </div>

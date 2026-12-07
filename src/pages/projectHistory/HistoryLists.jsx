@@ -13,12 +13,12 @@ function StatusBadge({ children, tone = 'slate' }) {
   );
 }
 
-export function Section({ title, subtitle, children }) {
+export function Section({ title, subtitle, children, nested = false }) {
   return (
     <section className="space-y-3">
       <div className="flex items-start justify-between gap-4">
         <div>
-          <h3 className="text-lg font-semibold text-text">{title}</h3>
+          <h3 className={`${nested ? 'text-sm' : 'text-lg'} font-semibold text-text`}>{title}</h3>
           {subtitle && <p className="mt-1 text-sm text-textMuted">{subtitle}</p>}
         </div>
       </div>

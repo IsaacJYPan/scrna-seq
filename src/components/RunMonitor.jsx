@@ -234,7 +234,7 @@ export default function RunMonitor({ projectId, userId }) {
   const logs = visibleDetail?.logs;
   return <section aria-label="Run monitoring" className="space-y-3">
     <div>
-      <div className="flex items-center gap-1.5"><h3 className="text-lg font-semibold">Run monitoring</h3><RefreshButton onClick={refresh} disabled={connection.blocked || loading || checking} loading={loading || checking} label="Refresh monitoring" /></div>
+      <div className="flex items-center gap-1.5"><h3 className="text-lg font-semibold">Recent runs</h3><RefreshButton onClick={refresh} disabled={connection.blocked || loading || checking} loading={loading || checking} label="Refresh monitoring" /></div>
     </div>
     {(connection.blocked || stale) && <p className="text-xs text-textMuted">Server connection: {connection.blocked ? 'disconnected or unconfirmed' : 'status could not be checked'}{connection.target?.sshTunnel ? ', SSH tunnel' : ''}.</p>}
     {connection.blocked && <p role="status" className="rounded border border-amber-300 p-3 text-sm">The selected server connection is unavailable. Last confirmed observations remain visible; current computation status is unknown. Reconnect to check the same run. No work is resubmitted.</p>}
@@ -251,7 +251,7 @@ export default function RunMonitor({ projectId, userId }) {
         </button></li>)}
         </ul>
         {loading && <p role="status" className="text-sm">Loading run observations…</p>}
-        {!loading && !visibleItems.length && <p className="text-sm text-textMuted">{hiddenVersionCount ? 'No analysis runs in this project yet.' : 'No runs or R commands in this project yet.'}</p>}
+        {!loading && !visibleItems.length && <p className="text-sm text-textMuted">{hiddenVersionCount ? 'No analysis runs in this project yet.' : 'No runs in this project yet. Runs you start on Pipelines or in the R console appear here.'}</p>}
         {hiddenVersionCount > 0 && <button type="button" className="text-xs text-textMuted underline" onClick={() => setShowVersionItems(value => !value)}>{showVersionItems ? 'Hide saves and restores' : `Show saves and restores (${hiddenVersionCount})`}</button>}
         {scopeMatches && cursor && <button type="button" className="btn btn-secondary text-xs" disabled={connection.blocked || loading} onClick={() => readList(cursor)}>More monitored runs</button>}
       </div>
