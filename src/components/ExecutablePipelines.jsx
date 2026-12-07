@@ -150,12 +150,14 @@ export default function ExecutablePipelines({
       aria-labelledby="installed-pipelines-heading"
     >
       <div className="flex flex-wrap items-start justify-between gap-3">
-        <div>
+        <div className="min-w-0 flex-1">
           <h3 id="installed-pipelines-heading" className="text-lg font-semibold text-text">
             R pipelines
           </h3>
           <p className="mt-1 text-sm text-textMuted">
             Reusable R scripts with their own settings. Import one, then run it on a dataset.
+          </p>
+          <p className="mt-2 text-sm text-amber-800 dark:text-amber-200">
             Installed pipelines are saved in this web browser only. Signing in on another computer won't show them.
           </p>
         </div>
@@ -163,7 +165,7 @@ export default function ExecutablePipelines({
           type="button"
           onClick={() => fileInput.current?.click()}
           disabled={busy || !storageKey}
-          className="btn btn-secondary inline-flex items-center gap-2 text-sm"
+          className="btn btn-secondary inline-flex shrink-0 items-center gap-2 text-sm"
         >
           <Upload size={15} />
           Import pipeline
