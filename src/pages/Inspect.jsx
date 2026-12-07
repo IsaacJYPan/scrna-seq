@@ -385,7 +385,7 @@ function AddMetadataTab({ onMetaAdded, info, callApi, legacyLiveMutationToolsEna
                     <div key={value} className="flex items-center gap-3 bg-surface p-2 rounded-lg border border-border">
                       <div className="w-1/2 flex items-center justify-between gap-2 px-2">
                         <span className="text-sm text-text truncate" title={value}>{value}</span>
-                        <span className="shrink-0 text-xs text-textMuted">{count?.toLocaleString()} cells</span>
+                        <span className="shrink-0 text-xs text-textMuted">{count?.toLocaleString()} {count === 1 ? 'cell' : 'cells'}</span>
                       </div>
                       <div className="text-textMuted" aria-hidden="true">→</div>
                       <input

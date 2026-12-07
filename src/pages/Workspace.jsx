@@ -677,7 +677,7 @@ export default function Workspace({
                         {(() => {
                           if (obj.id === displayObject?.id) return null;
                           const size = Number.isFinite(obj.cells) && Number.isFinite(obj.features)
-                            ? `${obj.cells.toLocaleString()} cells × ${obj.features.toLocaleString()} features`
+                            ? `${obj.cells.toLocaleString()} ${obj.cells === 1 ? 'cell' : 'cells'} × ${obj.features.toLocaleString()} features`
                             : obj.metadata?.source === 'dataset' && obj.metadata?.scientific_output === false
                               ? (() => {
                                 const files = Array.isArray(obj.metadata?.sampleDatasetIds) ? 'Input files' : 'Input file';

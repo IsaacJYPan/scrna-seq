@@ -64,7 +64,7 @@ export default function HiddenDatasets({ projectId, refreshKey = 0, onShown }) {
                     <span className="block truncate text-text">{obj.displayName || 'Untitled dataset'}</span>
                     <span className="block text-xs text-textMuted">
                       {[
-                        Number.isFinite(obj.metadata?.summary?.cells) ? `${obj.metadata.summary.cells.toLocaleString()} cells` : null,
+                        Number.isFinite(obj.metadata?.summary?.cells) ? `${obj.metadata.summary.cells.toLocaleString()} ${obj.metadata.summary.cells === 1 ? 'cell' : 'cells'}` : null,
                         obj.createdAt ? `made ${formatDate(obj.createdAt)}` : null,
                         obj.hiddenAt ? `hidden ${formatDate(obj.hiddenAt)}` : null,
                       ].filter(Boolean).join(' · ')}

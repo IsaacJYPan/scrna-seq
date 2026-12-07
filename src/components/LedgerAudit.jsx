@@ -101,7 +101,7 @@ export default function LedgerAudit({ audit, fileUrl }) {
       <Table caption="Cluster labels" columns={['ID', 'Group', 'Label', 'Markers', 'Confidence', 'Alternatives', 'Evidence']} rows={audit.labels.map((label) => (
         <tr key={label.id} id={ledgerAnchor(label.id)}>
           <td className={`${td} font-mono text-[10px]`}>{label.id}</td>
-          <td className={td}>{label.grouping} {label.group}{label.cells !== null ? <span className="block text-textMuted">{label.cells} cells</span> : null}</td>
+          <td className={td}>{label.grouping} {label.group}{label.cells !== null ? <span className="block text-textMuted">{label.cells} {label.cells === 1 ? 'cell' : 'cells'}</span> : null}</td>
           <td className={td}>{label.label}</td>
           <td className={td}>{label.markers.join(', ')}</td>
           <td className={td}>{label.confidence}</td>
