@@ -78,6 +78,9 @@ function AgentAccessProject({ currentWs, userId, projectId, refreshAnalysisObjec
   const [loading, setLoading] = useState(false);
   const [busy, setBusy] = useState(null);
   const [error, setError] = useState(null);
+  // A failed page load is not a rejected request: nothing below can work
+  // until the page loads, so only the reason and Refresh are shown.
+  const [loadError, setLoadError] = useState(null);
   const [issued, setIssued] = useState(null);
   const [copied, setCopied] = useState(false);
   const issuedRef = useRef(null);
@@ -104,6 +107,7 @@ function AgentAccessProject({ currentWs, userId, projectId, refreshAnalysisObjec
     if (!projectId || !api.listAgentDelegations) return;
     setLoading(true);
     setError(null);
+    setLoadError(null);
     try {
       const [delegations, proposalList, auditList] = await Promise.all([
         api.listAgentDelegations(projectId),
@@ -115,7 +119,7 @@ function AgentAccessProject({ currentWs, userId, projectId, refreshAnalysisObjec
       setProposals(Array.isArray(proposalList?.proposals) ? proposalList.proposals : []);
       setAudit(Array.isArray(auditList?.events) ? auditList.events : []);
     } catch (err) {
-      if (mounted.current) setError(errorText(err, 'Agent access is unavailable.'));
+      if (mounted.current) setLoadError(errorText(err, 'The server did not answer.'));
     } finally {
       if (mounted.current) setLoading(false);
     }
@@ -248,6 +252,14 @@ function AgentAccessProject({ currentWs, userId, projectId, refreshAnalysisObjec
           </div>
         )}
 
+        {loadError && (
+          <div role="alert" className="rounded-lg border border-danger/30 bg-danger/10 p-4 text-danger">
+            <div className="flex items-center gap-2 font-bold"><AlertTriangle size={18} /> Agent access could not load</div>
+            <p className="mt-1 text-sm">{loadError} Press Refresh to try again.</p>
+          </div>
+        )}
+
+        {!loadError && <>
         <PageTabs label="Agent access sections" idPrefix="agent-access" selected={section} onSelect={setSection} tabs={[
           { id: 'agents', label: 'Agents', count: delegations.length },
           { id: 'workflows', label: 'Workflows' },
@@ -504,6 +516,7 @@ function AgentAccessProject({ currentWs, userId, projectId, refreshAnalysisObjec
             )}
           </section>
         </TabPanel>
+        </>}
       </div>
     </div>
   );

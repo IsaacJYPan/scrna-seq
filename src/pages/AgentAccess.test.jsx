@@ -54,6 +54,14 @@ describe('AgentAccess', () => {
     vi.restoreAllMocks();
   });
 
+  it('says the page could not load instead of showing a form that cannot work', async () => {
+    window.electronAPI.listAgentDelegations = vi.fn(async () => { throw new Error('offline'); });
+    render(<AgentAccess currentWs={workspace} userId={7} />);
+    expect(await screen.findByText('Agent access could not load')).toBeInTheDocument();
+    expect(screen.queryByText('Request rejected')).not.toBeInTheDocument();
+    expect(screen.queryByLabelText(/Read project and dataset metadata/)).not.toBeInTheDocument();
+  });
+
   it('shows the agent, its sponsor, and effective limits, and offers only delegable capabilities', async () => {
     render(<AgentAccess currentWs={workspace} userId={7} />);
     expect(await screen.findByText('QC helper', { selector: 'p' })).toBeInTheDocument();
