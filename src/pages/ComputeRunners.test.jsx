@@ -31,3 +31,19 @@ it('asks to approve a code the desktop app opened, and makes that computer the d
   await waitFor(() => expect(screen.getByText(/Connected "laptop"/)).toBeInTheDocument());
   expect(calls).toContainEqual([expect.stringContaining('/api/runners/default'), 'PUT']);
 });
+
+it('counts missing code characters and drops a failed attempt once the code is edited', async () => {
+  vi.stubGlobal('fetch', vi.fn(async (url) => (String(url).endsWith('/api/runners/pair')
+    ? json({ error: 'That code is wrong or has expired. Start pairing again on the runner.' }, 400)
+    : json({ runners: [], computeMode: 'hybrid' }))));
+  render(<ComputeRunners isActive />);
+  const input = await screen.findByLabelText('Code');
+  fireEvent.change(input, { target: { value: 'abc' } });
+  expect(screen.getByText('5 more characters to go.')).toBeInTheDocument();
+  expect(screen.getByRole('button', { name: 'Connect' })).toBeDisabled();
+  fireEvent.change(input, { target: { value: 'zzzz-9999' } });
+  fireEvent.click(screen.getByRole('button', { name: 'Connect' }));
+  expect(await screen.findByText(/wrong or has expired/)).toBeInTheDocument();
+  fireEvent.change(input, { target: { value: 'ZZZZ-999' } });
+  expect(screen.queryByText(/wrong or has expired/)).not.toBeInTheDocument();
+});

@@ -109,6 +109,7 @@ export default function ComputeRunners({ isActive }) {
   // The desktop app and the runner open this page with ?pair=CODE.
   const pendingCode = Boolean(initialPairCode) && pairing.phase !== 'success';
   const inDesktopApp = typeof window !== 'undefined' && Boolean(window.desktopShell);
+  const codeLength = code.replace(/[^A-Z0-9]/g, '').length;
   const codeForm = (
     <form className="mt-4 flex flex-wrap items-end gap-3" onSubmit={approve}>
       <div className="space-y-1.5">
@@ -116,7 +117,12 @@ export default function ComputeRunners({ isActive }) {
         <input
           id="runner-code"
           value={code}
-          onChange={(event) => setCode(event.target.value.toUpperCase())}
+          onChange={(event) => {
+            setCode(event.target.value.toUpperCase());
+            // An edited code has not been tried yet; drop the last attempt's error.
+            setPairing((current) => (current.phase === 'error' ? { phase: 'idle', message: '' } : current));
+          }}
+          aria-describedby={codeLength > 0 && codeLength !== 8 ? 'runner-code-hint' : undefined}
           placeholder="ABCD-1234"
           autoComplete="off"
           spellCheck={false}
@@ -135,9 +141,13 @@ export default function ComputeRunners({ isActive }) {
           className="w-full rounded-lg border border-border bg-background px-3 py-2.5 text-sm text-text outline-none focus:border-primary"
         />
       </div>
-      <button type="submit" className="btn btn-primary" disabled={code.replace(/[^A-Z0-9]/g, '').length !== 8 || pairing.phase === 'saving'}>
+      <button type="submit" className="btn btn-primary" disabled={codeLength !== 8 || pairing.phase === 'saving'}>
         {pairing.phase === 'saving' ? 'Connecting…' : 'Connect'}
       </button>
+      {codeLength > 0 && codeLength !== 8 && <p id="runner-code-hint" className="basis-full text-xs text-textMuted">
+        {codeLength > 8 ? 'The code has 8 letters and digits; this has too many.'
+          : `${8 - codeLength} more character${8 - codeLength === 1 ? '' : 's'} to go.`}
+      </p>}
     </form>
   );
 
