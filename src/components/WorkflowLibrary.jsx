@@ -17,7 +17,7 @@ function ExecutionDiagnostics({ inspection }) {
   </div>;
 }
 
-export default function WorkflowLibrary({ userEmail, projectId, selectedObject, enabled, unsavedLiveChanges, onOpen, runtimeProfileId }) {
+export default function WorkflowLibrary({ userEmail, projectId, selectedObject, enabled, consoleEnabled = enabled, showConsoleNote = true, unsavedLiveChanges, onOpen, runtimeProfileId }) {
   const key = `cairn:workflows:${userEmail}`;
   const [library, setLibrary] = useState(() => {
     try {
@@ -98,6 +98,8 @@ export default function WorkflowLibrary({ userEmail, projectId, selectedObject, 
       </div>
     </div>;
     })}
-    {(!enabled || unsavedLiveChanges) && <p className="mt-3 text-sm text-textMuted">{unsavedLiveChanges ? 'Your latest steps are still saving. Try again once the bar at the top says All changes saved.' : 'Running imported workflows needs the R console, which is off on this server. You can still import and export files.'}</p>}
+    {(unsavedLiveChanges || (!enabled && (consoleEnabled || showConsoleNote))) && <p className="mt-3 text-sm text-textMuted">{unsavedLiveChanges
+      ? 'Your latest steps are still saving. Try again once the bar at the top says All changes saved.'
+      : consoleEnabled ? 'Select a dataset you own in a project you can edit.' : 'Running imported workflows needs the R console, which is off on this server. You can still import and export files.'}</p>}
   </section>;
 }

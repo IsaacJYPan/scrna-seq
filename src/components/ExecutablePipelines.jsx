@@ -37,6 +37,7 @@ export default function ExecutablePipelines({
   unsavedLiveChanges,
   onSubmitted,
   setActiveTab,
+  showConsoleNote = true,
 }) {
   const { blocked } = useExecutionTarget();
   const storageKey = userEmail ? `cairn:pipelines:${userEmail}` : null;
@@ -176,7 +177,7 @@ export default function ExecutablePipelines({
           className="hidden"
         />
       </div>
-      {!enabled && (
+      {!enabled && showConsoleNote && (
         <p className="mt-3 text-sm text-textMuted">
           {deploymentPolicy.demoMode
             ? 'The public demo runs built-in pipelines only.'

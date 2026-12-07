@@ -311,9 +311,17 @@ export default function PipelineManager({
             </TabPanel>
             <TabPanel idPrefix="pipelines" id="imported" selected={activeSection}>
               <div className="space-y-6">
+              {deploymentPolicy.expertREnabled !== true && (
+                <p className="text-sm text-textMuted">
+                  {deploymentPolicy.demoMode
+                    ? 'The public demo runs built-in pipelines only. You can still import, install and export files here.'
+                    : 'Running imported workflows and R pipelines needs the R console, which is off on this server. You can still import, install and export files here.'}
+                </p>
+              )}
               <WorkflowLibrary key={`workflow:${userEmail}:${activeProjectId}`}
                 userEmail={userEmail} projectId={activeProjectId} selectedObject={selectedObject}
                 runtimeProfileId={deploymentPolicy.expertRProfile?.id}
+                consoleEnabled={deploymentPolicy.expertREnabled === true} showConsoleNote={false}
                 enabled={deploymentPolicy.expertREnabled === true && canWriteProject && Number(selectedObject?.ownerUserId) === Number(userId)}
                 unsavedLiveChanges={unsavedLiveChanges} onOpen={onOpenWorkflow} />
               <ExecutablePipelines
@@ -327,6 +335,7 @@ export default function PipelineManager({
                 unsavedLiveChanges={unsavedLiveChanges}
                 onSubmitted={onExpertRSubmitted}
                 setActiveTab={setActiveTab}
+                showConsoleNote={false}
               />
               </div>
             </TabPanel>
