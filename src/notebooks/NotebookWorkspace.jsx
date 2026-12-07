@@ -30,8 +30,11 @@ function NotebookExportFeedback({ feedback }) {
 }
 
 function SharedSourceRecovery({ record, payload, busy, blocked, onCheck, onRetry, onReviewSaved, onReviewSource, onCopy, onReviewUnsubmitted, onCopyUnsubmitted, pending }) {
+  const [dismissed, setDismissed] = useState(null);
   if (!record || record.phase === 'resolved' && !record.unsubmittedPayload) return null;
   const saved = record.journal?.state === 'succeeded' && !payload;
+  const savedKey = saved ? `${record.journal.requestId || ''}:${record.journal.outcome?.version || ''}` : null;
+  if (saved && !record.unsubmittedPayload && dismissed === savedKey) return null;
   const rejected = record.journal?.state === 'rejected';
   if (!record.journal && !record.error && !record.phase) return record.checking
     ? <p role="status" className="text-xs text-textMuted">Checking previous shared submissions…</p> : null;
@@ -47,6 +50,7 @@ function SharedSourceRecovery({ record, payload, busy, blocked, onCheck, onRetry
       {payload && <button type="button" className="text-primary underline" onClick={onReviewSource}>Review submitted source</button>}
       {!saved && !rejected && payload && <button type="button" className="text-primary underline" disabled={busy || blocked || record.checking} onClick={onRetry}>Check original submission</button>}
       {saved && <button type="button" className="text-primary underline" disabled={busy || blocked} onClick={onReviewSaved}>Review saved result</button>}
+      {saved && !record.unsubmittedPayload && <button type="button" className="text-textMuted underline" onClick={() => setDismissed(savedKey)}>Dismiss</button>}
       {!record.loaded && <button type="button" className="text-primary underline" disabled={busy || blocked || record.checking} onClick={onCheck}>Check shared submission</button>}
       {rejected && payload && onCopy && <button type="button" className="text-primary underline" disabled={busy || blocked} onClick={onCopy}>Copy submitted source as a new document</button>}
     </div>
@@ -284,7 +288,7 @@ export default function NotebookWorkspace({ projectId, projectName, analysis, ro
     {docs.index.error && <p role="alert" className="text-xs text-danger">{docs.index.error}</p>}
     <ul className="space-y-1">{docs.index.items.map(item => <li key={item.id}><button type="button" aria-current={selectedId === item.id ? 'page' : undefined}
       className={`w-full break-words rounded p-2 text-left text-sm focus-visible:ring-2 focus-visible:ring-primary ${selectedId === item.id ? 'bg-primary/10 font-semibold text-text' : 'text-textMuted hover:bg-primary/5'}`} onClick={() => void docs.open(item.id)}>
-      {item.title}{' '}<span className="mt-1 block text-xs font-normal text-textMuted">{item.documentKind === 'script' || scriptInfo(docs.drafts[item.id]?.content || (selectedId === item.id ? draft?.content : null)) ? `${item.defaultLanguage === 'python' ? 'Python' : 'R'} script` : `${item.cellCount} cells`} · {docs.drafts[item.id]?.dirty ? 'Draft edited' : `v${item.version}`}</span>
+      {item.title}{' '}<span className="mt-1 block text-xs font-normal text-textMuted">{item.documentKind === 'script' || scriptInfo(docs.drafts[item.id]?.content || (selectedId === item.id ? draft?.content : null)) ? `${item.defaultLanguage === 'python' ? 'Python' : 'R'} script` : `${item.cellCount} ${item.cellCount === 1 ? 'cell' : 'cells'}`} · {docs.drafts[item.id]?.dirty ? 'Draft edited' : `v${item.version}`}</span>
     </button></li>)}</ul>
     {!docs.index.loading && !docs.index.items.length && <p className="text-xs leading-relaxed text-textMuted">No documents yet.</p>}
     {docs.index.nextCursor && <button type="button" className="text-xs text-primary underline" disabled={docs.index.loading} onClick={() => void docs.loadMore()}>More documents</button>}
@@ -421,8 +425,8 @@ export default function NotebookWorkspace({ projectId, projectName, analysis, ro
             setRemoved(previous => ({ ...previous, [selectedId]: null }));
           }}>Undo removal</button></p>}
         {canWrite && <div className="flex flex-wrap gap-3 border-t border-border pt-4">{script ? <button type="button" className="btn btn-secondary text-sm" disabled={sourceFrozen || docs.creating || docs.pendingCreate} onClick={() => void docs.create(`${[...draft.title].slice(0, 149).join('')} (notebook)`, script.language, copyScriptToNotebook(draft.content))}>Copy to a notebook</button> : <><button type="button" className="btn btn-secondary inline-flex items-center gap-2 text-sm" disabled={sourceFrozen} onClick={() => add('code')}><Plus size={15} />Add code cell</button><button type="button" className="btn btn-secondary text-sm" disabled={sourceFrozen} onClick={() => add('markdown')}>Add Markdown</button></>}</div>}
-      </> : selectedId ? !docs.problem && <p role="status" className="py-10 text-sm text-textMuted">Loading document…</p> : !creatingHere && <div className="py-12 text-center"><FileText size={30} className="mx-auto mb-4 text-textMuted" /><h3 className="text-xl font-semibold">Write alongside your research question</h3><p className="mx-auto mt-3 max-w-md text-sm leading-relaxed text-textMuted">Import a Jupyter notebook or ordinary R or Python script, or keep code and Markdown in a notebook. Saved versions remain part of this analysis.</p>
-        {canWrite && <button type="button" className="btn btn-primary mt-6" onClick={() => setCreation({ analysisId: analysis.id, title: '', language: 'R' })}>Create a notebook</button>}</div>}
+      </> : selectedId ? !docs.problem && <p role="status" className="py-10 text-sm text-textMuted">Loading document…</p> : !creatingHere && <div className="py-12 text-center"><FileText size={30} className="mx-auto mb-4 text-textMuted" /><h3 className="text-xl font-semibold">{docs.index.items.length ? 'Choose a document to open' : 'Write alongside your research question'}</h3><p className="mx-auto mt-3 max-w-md text-sm leading-relaxed text-textMuted">{docs.index.items.length ? 'Pick one from the Documents list, or start a new notebook.' : 'Import a Jupyter notebook or ordinary R or Python script, or keep code and Markdown in a notebook. Saved versions remain part of this analysis.'}</p>
+        {canWrite && <button type="button" className="btn btn-primary mt-6" onClick={() => setCreation({ analysisId: analysis.id, title: '', language: 'R' })}>{docs.index.items.length ? 'Create another notebook' : 'Create a notebook'}</button>}</div>}
     </div>
   </AnalysisShell>;
 }
