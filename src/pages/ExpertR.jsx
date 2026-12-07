@@ -166,10 +166,11 @@ export default function ExpertR({ currentWs, datasetInfo, deploymentPolicy = {},
     const status = policy.expertRStatus?.state;
     const publicDemo = deploymentPolicy.demoMode || status === 'demo-disabled';
     return (
-      <div className="h-full overflow-y-auto bg-background p-8 text-textMuted">
-        <div className="mx-auto max-w-2xl rounded-xl border border-border bg-surface p-6">
+      <div className="page-scroll custom-scrollbar text-textMuted">
+        <div className="page-column">
           <PageHeader title="R console" icon={Code2} />
-          <p className="mt-3 text-sm">
+          <div className="mt-6 max-w-2xl rounded-xl border border-border bg-surface p-6">
+          <p className="text-sm">
             {ACCESS_MESSAGES[status] || (publicDemo
               ? 'R console is intentionally unavailable in the public demo.'
               : 'R console is not enabled for your account. Ask a project owner or your administrator.')}
@@ -190,6 +191,7 @@ export default function ExpertR({ currentWs, datasetInfo, deploymentPolicy = {},
               Open project collaborators
             </button>
           )}
+          </div>
         </div>
       </div>
     );
