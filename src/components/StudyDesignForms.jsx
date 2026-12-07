@@ -25,6 +25,10 @@ export function contrastDescription(item) {
 const CONTRAST_STATUS_LABELS = { valid: 'Ready', ready: 'Ready', warning: 'Ready', invalid: 'Cannot run' };
 
 export function ConditionsForm({ conditions, conditionName, setConditionName, busy, onSubmit }) {
+  const typed = conditionName.trim().toLocaleLowerCase('en-US');
+  const duplicate = typed
+    ? conditions.find((item) => String(item.name || '').trim().toLocaleLowerCase('en-US') === typed)
+    : null;
   return (
     <form className="card min-w-0 p-4 space-y-3" onSubmit={onSubmit}>
       <h3 className="font-semibold">Conditions</h3>
@@ -50,11 +54,16 @@ export function ConditionsForm({ conditions, conditionName, setConditionName, bu
         </label>
         <button
           className="btn btn-primary w-full sm:w-fit shrink-0"
-          disabled={!!busy || !conditionName.trim()}
+          disabled={!!busy || !conditionName.trim() || !!duplicate}
         >
           {busy === 'condition' && <Loader2 size={14} className="animate-spin" />}Add condition
         </button>
       </div>
+      {duplicate && (
+        <p className="text-sm text-textMuted" role="status">
+          {duplicate.name} is already a condition. Use a different name.
+        </p>
+      )}
     </form>
   );
 }
@@ -69,14 +78,23 @@ export function BiologicalSamples({
   busy,
   onSubmit,
 }) {
+  // Keep the form open after adding a sample, so several can be added in a row.
+  const [formOpen, setFormOpen] = React.useState(samples.length === 0);
+  const missing = !sample.name.trim() && !sample.conditionId
+    ? 'Enter a sample name and choose its condition.'
+    : !sample.name.trim()
+      ? 'Enter a sample name.'
+      : !sample.conditionId
+        ? (conditions.length ? 'Choose its condition.' : 'Add a condition above first.')
+        : '';
   return (
     <section className="card min-w-0 p-4 space-y-3" aria-labelledby={formId + '-samples-heading'}>
       <h3 id={formId + '-samples-heading'} className="font-semibold">
         Biological samples
       </h3>
       <p className="text-sm text-textMuted">
-        {samples.length} registered sample{samples.length === 1 ? '' : 's'}. Donor and condition
-        assignments define the independent replicates.
+        {samples.length} registered sample{samples.length === 1 ? '' : 's'}. Add one row per
+        sample that was prepared separately; comparisons count samples (or donors), not cells.
       </p>
       {samples.length > 0 && (
         <div
@@ -120,7 +138,7 @@ export function BiologicalSamples({
           </table>
         </div>
       )}
-      <details open={samples.length === 0}>
+      <details open={formOpen} onToggle={(event) => setFormOpen(event.currentTarget.open)}>
         <summary className="cursor-pointer text-sm font-medium">Add a biological sample</summary>
         <div className="mt-3">
           {' '}
@@ -151,7 +169,7 @@ export function BiologicalSamples({
             </div>
             <div className="grid min-w-0 grid-cols-1 sm:grid-cols-2 gap-2">
               <label className="block min-w-0 space-y-1 text-sm">
-                <span>Donor code</span>
+                <span>Donor code <span className="text-textMuted">(optional)</span></span>
                 <input
                   className="input w-full"
                   value={sample.donorCode}
@@ -159,7 +177,7 @@ export function BiologicalSamples({
                 />
               </label>
               <label className="block min-w-0 space-y-1 text-sm">
-                <span>Batch</span>
+                <span>Batch <span className="text-textMuted">(optional)</span></span>
                 <input
                   className="input w-full"
                   value={sample.batch}
@@ -179,13 +197,14 @@ export function BiologicalSamples({
                 <option value="spatial">Spatial (metadata only)</option>
               </select>
             </div>
-            <div className="sm:col-span-2">
+            <div className="flex flex-col gap-2 sm:col-span-2 sm:flex-row sm:items-center">
               <button
                 className="btn btn-primary text-sm w-full sm:w-fit sm:self-start"
-                disabled={!!busy || !sample.name.trim() || !sample.conditionId}
+                disabled={!!busy || !!missing}
               >
                 Add sample
               </button>
+              {missing && <span className="text-xs text-textMuted">{missing}</span>}
             </div>
           </form>
         </div>
@@ -688,7 +707,7 @@ export function SavedContrasts({ contrasts, canWriteStudyDesign, busy, runContra
       <h3 className="font-semibold mb-3">Saved comparisons</h3>
       {contrasts.length > 0 && runTargetControl && <div className="mb-3 max-w-xs">{runTargetControl}</div>}
       {contrasts.length === 0 ? (
-        <p className="text-sm text-slate-400">No saved comparisons yet.</p>
+        <p className="text-sm text-textMuted">No saved comparisons yet. Add at least two conditions and a sample under Set up conditions and samples, and a form to compare conditions appears.</p>
       ) : (
         <div className="space-y-2">
           {contrasts.map((item) => (

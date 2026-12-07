@@ -190,6 +190,26 @@ describe('StudyDesign', () => {
     expect(window.electronAPI.createStudyCondition).not.toHaveBeenCalled();
   });
 
+  it('says a condition name is taken before sending it, and explains a server name clash', async () => {
+    window.electronAPI.listStudyConditions = vi.fn(async () => [{ id: 'cond_1', name: 'Treated' }]);
+    window.electronAPI.createStudyCondition = vi.fn(async () => {
+      throw new Error(JSON.stringify({ error: 'A condition with this name already exists.' }));
+    });
+    render(<StudyDesign currentWs={workspace} datasetInfo={{ id: 'ao_private_1', projectId: 'proj_private_1' }} />);
+
+    const nameInput = await screen.findByLabelText('Condition name');
+    await screen.findByText('Treated', { selector: 'span' });
+    fireEvent.change(nameInput, { target: { value: ' treated ' } });
+    expect(screen.getByText('Treated is already a condition. Use a different name.')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Add condition' })).toBeDisabled();
+
+    // A clash the page could not see yet (someone else added it) gets the same plain advice.
+    fireEvent.change(nameInput, { target: { value: 'Control' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Add condition' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent('A condition with this name already exists. Use a different name.');
+    expect(window.electronAPI.createStudyCondition).toHaveBeenCalledTimes(1);
+  });
+
   it('replaces a hostile study-design error with researcher-safe recovery text', async () => {
     window.electronAPI.listStudyConditions.mockRejectedValueOnce(new Error(JSON.stringify({
       error: 'Rscript failed at C:\\private\\study-design.R https://worker.internal/api/job_unsafe_study',
@@ -198,7 +218,7 @@ describe('StudyDesign', () => {
       <StudyDesign currentWs={workspace} datasetInfo={{ id: 'ao_private_1', projectId: 'proj_private_1' }} />
     );
 
-    expect(await screen.findByRole('alert')).toHaveTextContent('Study-design operation failed. Review the settings and try again.');
+    expect(await screen.findByRole('alert')).toHaveTextContent('The study design could not be loaded. Refresh to try again.');
     expect(container.textContent || '').not.toMatch(/C:\\private\\study-design\.R|worker\.internal|job_unsafe_study/i);
   });
 
@@ -365,8 +385,8 @@ describe('StudyDesign', () => {
     fireEvent.click(screen.getByText('Add a biological sample'));
     fireEvent.change(screen.getByLabelText('Sample name'), { target: { value: 'New donor' } });
     fireEvent.change(screen.getByLabelText('Condition', { selector: 'select' }), { target: { value: 'treated' } });
-    fireEvent.change(screen.getByLabelText('Donor code'), { target: { value: 'D2' } });
-    fireEvent.change(screen.getByLabelText('Batch'), { target: { value: 'Run B' } });
+    fireEvent.change(screen.getByLabelText('Donor code (optional)'), { target: { value: 'D2' } });
+    fireEvent.change(screen.getByLabelText('Batch (optional)'), { target: { value: 'Run B' } });
     fireEvent.click(screen.getByRole('button', { name: 'Add sample' }));
     await waitFor(() => expect(window.electronAPI.createBiologicalSample).toHaveBeenCalledWith('proj_private_1', {
       name: 'New donor', conditionId: 'treated', donorCode: 'D2', batch: 'Run B', modality: 'scrna',

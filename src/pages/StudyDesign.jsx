@@ -19,7 +19,23 @@ import { categoricalColumns, useObjectInfo } from '../hooks/useObjectInfo';
 import { findRecordedSampleDesign, planIsEmpty, planRecordedSampleImport } from '../studyDesignImport';
 import { latestVersions } from './latestVersions';
 
-function errorMessage(error) {
+// Name clashes are the common study-design mistake; say which name to change.
+const DESIGN_CONFLICT_MESSAGES = {
+  'A condition with this name already exists.': 'A condition with this name already exists. Use a different name.',
+  'A sample with this name already exists.': 'A sample with this name already exists. Use a different name.',
+  'A contrast with this name already exists.': 'A comparison with this name already exists. Use a different name.',
+};
+
+function publicErrorDetail(error) {
+  const raw = String(error?.message || '').trim();
+  try {
+    return String(JSON.parse(raw)?.error || raw).trim();
+  } catch {
+    return raw;
+  }
+}
+
+function errorMessage(error, fallback = 'This change was not saved. Check the names and choices, then try again.') {
   if (error?.code === 'UNSUPPORTED_CONDITION_MODEL') {
     return 'Adjusted condition models are not available yet. This release supports only ~ condition, or ~ donor + condition for paired donors.';
   }
@@ -29,10 +45,9 @@ function errorMessage(error) {
   if (error?.code === 'SAMPLE_ALREADY_BOUND') {
     return 'This biological sample is already mapped to this analysis. Choose a different sample or review the existing mapping.';
   }
-  return publicErrorMessage(
-    error,
-    'Study-design operation failed. Review the settings and try again.'
-  );
+  const plain = DESIGN_CONFLICT_MESSAGES[publicErrorDetail(error)];
+  if (plain) return plain;
+  return publicErrorMessage(error, fallback);
 }
 
 const CONTROL_NAME = /^(control|ctrl|ctl|untreated|healthy|normal|wt|wild[ _-]?type|vehicle|baseline|mock|naive|unstim(ulated)?)$/i;
@@ -67,6 +82,9 @@ export default function StudyDesign({ currentWs, datasetInfo, userId, callApi, u
   const mappingsReady =
     bindingsContext?.projectId === projectId && bindingsContext?.objectId === objectId;
   const [conditionName, setConditionName] = useState('');
+  // Opens once conditions exist but samples are still missing, and then stays
+  // as the person left it (adding the first sample must not fold it away).
+  const [setupOpen, setSetupOpen] = useState(false);
   const [sample, setSample] = useState({
     name: '',
     conditionId: '',
@@ -171,7 +189,7 @@ export default function StudyDesign({ currentWs, datasetInfo, userId, callApi, u
       setBindings(nextBindings || []);
       setBindingsContext({ projectId, objectId });
     } catch (loadError) {
-      if (request === designRequestRef.current) setError(errorMessage(loadError));
+      if (request === designRequestRef.current) setError(errorMessage(loadError, 'The study design could not be loaded. Refresh to try again.'));
     } finally {
       if (request === designRequestRef.current) setBusy('');
     }
@@ -336,6 +354,10 @@ export default function StudyDesign({ currentWs, datasetInfo, userId, callApi, u
   // applySampleDesign is recreated each render; the plan and counts cover what it reads.
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [recordedDesign, recordedPlan, canWriteStudyDesign, busy, objectId, conditions.length, samples.length]);
+  const needsSamples = conditions.length > 0 && samples.length === 0;
+  useEffect(() => {
+    if (needsSamples) setSetupOpen(true);
+  }, [needsSamples]);
   const mappedColumn = [...new Set(bindings.map((item) => item.cellMetadataColumn).filter(Boolean))];
 
   const createCondition = (event) => {
@@ -559,7 +581,7 @@ export default function StudyDesign({ currentWs, datasetInfo, userId, callApi, u
             savedNotice={savedContrastName ? `Saved "${savedContrastName}". Run it under Saved comparisons below.` : ''}
           />}
 
-          <details className="card min-w-0 p-4" open={conditions.length > 0 && samples.length === 0 ? true : undefined}>
+          <details className="card min-w-0 p-4" open={setupOpen} onToggle={(event) => setSetupOpen(event.currentTarget.open)}>
             <summary className="cursor-pointer text-sm font-medium">
               Set up conditions and samples by hand
               <span className="ml-2 font-normal text-textMuted">
