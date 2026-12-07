@@ -56,7 +56,7 @@ describe('readinessVerdict', () => {
     const { readinessVerdict } = await import('./runtimeReadiness');
     const base = { service: { state: 'ready' }, guided: { state: 'ready' }, workers: { state: 'ready' }, privateR: { state: 'not-configured' } };
     expect(readinessVerdict(base)).toEqual({ ok: true, text: 'Ready to run pipelines.' });
-    expect(readinessVerdict({ ...base, guided: { state: 'missing-packages' } }).text).toBe('The pipeline R service is missing R packages. Pipeline runs may fail until it is fixed.');
+    expect(readinessVerdict({ ...base, guided: { state: 'missing-packages' } }).text).toBe('The R on the analysis server is missing R packages. Pipeline runs may fail until it is fixed.');
     expect(readinessVerdict({ ...base, workers: { state: 'unknown' } }).ok).toBeNull();
     expect(readinessVerdict(null)).toBeNull();
   });

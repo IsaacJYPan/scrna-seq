@@ -4,9 +4,9 @@ const ACCESS = new Set(['allowed', 'access-required', 'access-revoked', 'demo-di
 const SCOPES = new Set(['guided', 'workers', 'private-r', 'private-r-work', 'private-r-storage', 'durable-storage', 'private-storage']);
 const PACKAGES = new Set(['Seurat', 'dplyr', 'harmony', 'CellChat', 'clusterProfiler', 'fgsea', 'AnnotationDbi', 'org.Hs.eg.db', 'org.Mm.eg.db', 'GO.db', 'plumber', 'jsonlite', 'ggplot2']);
 export const READINESS_REMEDIATIONS = Object.freeze({
-  GUIDED_R_UNREACHABLE: 'Ask the server administrator to start or reconnect the guided R service, then check again.',
-  GUIDED_R_AUTHENTICATION_FAILED: 'Ask the server administrator to repair the guided R service credentials.',
-  GUIDED_R_INCOMPATIBLE: 'Ask the server administrator to update the guided R service to the supported version.',
+  GUIDED_R_UNREACHABLE: 'Ask the server administrator to start or reconnect the pipeline R on the server, then check again.',
+  GUIDED_R_AUTHENTICATION_FAILED: 'Ask the server administrator to repair the login details for the pipeline R on the server.',
+  GUIDED_R_INCOMPATIBLE: 'Ask the server administrator to update the pipeline R on the server to the supported version.',
   GUIDED_R_UNKNOWN: 'Guided R availability could not be verified. Check again or ask the server administrator to inspect it.',
   GUIDED_R_UNAVAILABLE: 'Guided R is unavailable. Ask the server administrator to restore the analysis service, then check again.',
   MISSING_PACKAGE: 'Ask the server administrator to provide the required package in the supported R environment.',
@@ -100,11 +100,11 @@ export function readinessFailureMessage(error) {
 const VERDICT_LABELS = { incompatible: 'needs an R update', 'missing-packages': 'is missing R packages', 'not-configured': 'is not set up', unreachable: 'cannot be reached', 'authentication-failed': 'could not authenticate', unavailable: 'is unavailable', 'insufficient-resources': 'is short of resources' };
 export function readinessVerdict(report) {
   if (!report) return null;
-  const parts = [['The pipeline R service', report.guided?.state], ['The background run worker', report.workers?.state], ['The server', report.service?.state]];
+  const parts = [['The R on the analysis server', report.guided?.state], ['The background run worker', report.workers?.state], ['The server', report.service?.state]];
   const problem = parts.find(([, value]) => value && value !== 'ready' && value !== 'unknown');
   if (problem) {
     const installed = report.guided?.rVersion, needed = report.service?.supportedTarget;
-    const versions = problem[1] === 'incompatible' && problem[0] === 'The pipeline R service' && installed && needed ? ` (installed R ${installed}, needs ${needed})` : '';
+    const versions = problem[1] === 'incompatible' && problem[0] === 'The R on the analysis server' && installed && needed ? ` (installed R ${installed}, needs ${needed})` : '';
     return { ok: false, text: `${problem[0]} ${VERDICT_LABELS[problem[1]] || 'needs attention'}${versions}. Pipeline runs may fail until it is fixed.` };
   }
   if (parts.some(([, value]) => value !== 'ready')) return { ok: null, text: 'Pipeline readiness could not be fully verified on this server.' };

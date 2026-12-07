@@ -108,7 +108,7 @@ async function main() {
     const credentials = await recheck({ renew: true });
     assert(credentials.report.guided.state === 'authentication-failed', 'Guided-service authentication failure was reported as a package issue.');
     await dialog.getByText('Service authentication failed', { exact: true }).waitFor();
-    await dialog.getByText(/repair the guided R service credentials/).waitFor();
+    await dialog.getByText(/repair the login details for the pipeline R on the server/).waitFor();
     assert(!(await dialog.innerText()).includes('private runtime credential details'), 'A raw service error reached the panel.');
     check('A controlled service credential failure is distinct and offers safe remediation without raw diagnostics.');
     const storageRoot = path.resolve(service.storageRoot), backupRoot = storageRoot + '-readiness-check';
