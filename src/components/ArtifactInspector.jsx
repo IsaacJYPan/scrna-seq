@@ -158,17 +158,17 @@ function ArtifactInspectorScope({ projectId, canWrite = false, userId }) {
   if (!projectId) return null;
   const canReplace = writer && selected?.canReplace && (!userId || selected.ownerId === String(userId));
   const frozen = !!pending;
-  return <section aria-label="Artifact versions" className="rounded-xl border border-border bg-surface/50 p-5 space-y-4">
-    <div className="flex flex-wrap items-center justify-between gap-3"><div><h3 className="text-lg font-semibold">Artifact versions</h3><p className="text-sm text-textMuted">Inspect exact saved files, analysis versions, and private workflow outputs. Full analysis objects stay in storage.</p></div>
-      <RefreshButton label="Refresh artifacts" disabled={loading} loading={loading} onClick={() => refresh()} />
+  return <section aria-label="Saved files" className="rounded-xl border border-border bg-surface/50 p-5 space-y-4">
+    <div className="flex flex-wrap items-center justify-between gap-3"><div><h3 className="text-lg font-semibold">Saved files</h3><p className="text-sm text-textMuted">Inspect exact saved files, analysis versions, and private workflow outputs. Full analysis objects stay in storage.</p></div>
+      <RefreshButton label="Refresh saved files" disabled={loading} loading={loading} onClick={() => refresh()} />
     </div>
-    {(writer || frozen) && <form onSubmit={submit} className="rounded-lg border border-border p-3 space-y-3" aria-label="Import artifact version">
-      <div className="grid gap-3 sm:grid-cols-2"><label className="text-sm">Artifact file<input ref={fileInput} aria-label="Artifact file" className="block w-full mt-1 text-sm" type="file" onChange={event => { if (!pendingRef.current) setFile(event.target.files?.[0] || null); }} disabled={frozen || importing || !writer} /></label>
-        <label className="text-sm">Artifact name<input className="input mt-1 w-full" value={name} maxLength={160} placeholder="Use the file name" onChange={event => { if (!pendingRef.current) setName(event.target.value); }} disabled={frozen || importing || !writer} /></label>
+    {(writer || frozen) && <form onSubmit={submit} className="rounded-lg border border-border p-3 space-y-3" aria-label="Import a file">
+      <div className="grid gap-3 sm:grid-cols-2"><label className="text-sm">File to import<input ref={fileInput} aria-label="File to import" className="block w-full mt-1 text-sm" type="file" onChange={event => { if (!pendingRef.current) setFile(event.target.files?.[0] || null); }} disabled={frozen || importing || !writer} /></label>
+        <label className="text-sm">Display name<input className="input mt-1 w-full" value={name} maxLength={160} placeholder="Use the file name" onChange={event => { if (!pendingRef.current) setName(event.target.value); }} disabled={frozen || importing || !writer} /></label>
       </div>
       <div className="flex flex-wrap items-center gap-3"><label className="text-sm">File type<select aria-label="File type" className="input ml-2" value={artifactType} onChange={event => { if (!pendingRef.current) setArtifactType(event.target.value); }} disabled={frozen || importing || !writer}><option value="auto">Detect from file</option><option value="sample-sheet">Sample sheet (CSV/TSV)</option></select></label>
-        {(canReplace || pending?.previousVersionId) && <label className="text-sm flex items-center gap-2"><input type="checkbox" checked={frozen ? !!pending.previousVersionId : replacement} onChange={event => { if (!pendingRef.current) setReplacement(event.target.checked); }} disabled={frozen || importing || !writer} />New version of selected artifact</label>}
-        {!frozen && <button className="btn btn-primary text-sm" disabled={!file || importing || !writer}>{replacement ? 'Save new artifact version' : 'Import artifact'}</button>}
+        {(canReplace || pending?.previousVersionId) && <label className="text-sm flex items-center gap-2"><input type="checkbox" checked={frozen ? !!pending.previousVersionId : replacement} onChange={event => { if (!pendingRef.current) setReplacement(event.target.checked); }} disabled={frozen || importing || !writer} />New version of the selected file</label>}
+        {!frozen && <button className="btn btn-primary text-sm" disabled={!file || importing || !writer}>{replacement ? 'Save as new version' : 'Import file'}</button>}
       </div>
       <p className="text-xs text-textMuted">Imports stay private. Replacing a managed file saves a new version and retains earlier contents. RDS files open only in an appropriate private runtime.</p>
     </form>}
@@ -208,7 +208,7 @@ function ArtifactInspectorScope({ projectId, canWrite = false, userId }) {
     </div>}
     {error && <p role="alert" className="text-danger text-sm">{error}</p>}
     <div className="grid gap-4 lg:grid-cols-[minmax(220px,1fr)_minmax(0,2fr)]">
-      <div className="space-y-2 max-h-[600px] overflow-y-auto" aria-label="Available artifact versions">{items.map(item => <button key={item.versionId} type="button" className={`w-full rounded-lg border p-3 text-left ${selected?.versionId === item.versionId ? 'border-primary bg-primary/5' : 'border-border bg-surface'}`} onClick={() => inspect(item)}>
+      <div className="space-y-2 max-h-[600px] overflow-y-auto" aria-label="Saved file list">{items.map(item => <button key={item.versionId} type="button" className={`w-full rounded-lg border p-3 text-left ${selected?.versionId === item.versionId ? 'border-primary bg-primary/5' : 'border-border bg-surface'}`} onClick={() => inspect(item)}>
         <span className="block font-medium text-sm break-words">{item.name}{item.versionNumber ? ` · v${item.versionNumber}` : ''}</span>
         <span className="block text-xs text-textMuted">{item.type} · {bytesLabel(item.sizeBytes)}</span><span className="block text-xs text-textMuted break-all">{item.versionId}</span>
       </button>)}

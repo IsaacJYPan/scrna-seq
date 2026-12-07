@@ -26,7 +26,7 @@ export default function InertSnapshotChoices({ state, disabled }) {
       <button type="button" className="btn btn-secondary text-xs" disabled={disabled || full || selected(option)} onClick={() => add(option)}>Select source prefix</button>
     </li>)}</ul>
     {loading && <p role="status" className="text-xs text-textMuted">Finding saved text and JSON sources…</p>}
-    {collection && !collection.items.length && <p className="text-xs text-textMuted">No eligible owned text or JSON files are linked to this saved version. Import a file in Artifact versions and link its exact version to this analysis.</p>}
+    {collection && !collection.items.length && <p className="text-xs text-textMuted">No eligible owned text or JSON files are linked to this saved version. Import a file under Saved files on Runs & results and link its exact version to this analysis.</p>}
     <div className="flex flex-wrap gap-3 text-xs"><button type="button" className="text-primary underline" disabled={disabled || !!loading} onClick={() => void loadOptions(kind)}>Refresh text and JSON sources</button>
       {collection?.cursor && <button type="button" className="text-primary underline" disabled={disabled || !!loading} onClick={() => void loadOptions(kind, collection.cursor)}>Load more text and JSON sources</button>}</div>
   </details>;

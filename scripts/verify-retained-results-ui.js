@@ -30,7 +30,7 @@ async function main() {
   const checks = [], screenshots = [], errors = [], requests = [], compiledAssets = {}, themes = {}, versions = [];
   const check = message => { checks.push(message); console.log('PASS: ' + message); };
   let service, database, browser, page, ownerId, otherProject;
-  const inspector = () => page.getByRole('region', { name: 'Artifact versions', exact: true });
+  const inspector = () => page.getByRole('region', { name: 'Saved files', exact: true });
   const viewer = () => inspector().getByRole('region', { name: 'Retained result', exact: true });
   async function capture(name, expectedTheme) {
     const theme = await page.evaluate(() => document.documentElement.getAttribute('data-theme') === 'dark' ? 'dark' : 'light');
@@ -46,20 +46,20 @@ async function main() {
   async function openProject(project) {
     await nav(/^Projects,/); await page.getByRole('button', { name: prefix(project.name) }).click();
     await nav('Runs & Results'); await page.getByText('Inspect or import saved files', { exact: true }).click();
-    await inspector().getByRole('heading', { name: 'Artifact versions', exact: true }).waitFor();
+    await inspector().getByRole('heading', { name: 'Saved files', exact: true }).waitFor();
   }
   async function select(name, number = 1) {
     await inspector().getByRole('button', { name: prefix(name + ' · v' + number) }).click();
     await viewer().getByRole('heading', { name: name + ' · v' + number, exact: true }).waitFor();
   }
   async function importFile(filename, name, replacement = false) {
-    const form = inspector().getByRole('form', { name: 'Import artifact version', exact: true });
-    await form.getByLabel('Artifact file', { exact: true }).setInputFiles(filename);
-    await form.getByLabel('Artifact name', { exact: true }).fill(name);
-    if (replacement) await form.getByRole('checkbox', { name: 'New version of selected artifact', exact: true }).check();
+    const form = inspector().getByRole('form', { name: 'Import a file', exact: true });
+    await form.getByLabel('File to import', { exact: true }).setInputFiles(filename);
+    await form.getByLabel('Display name', { exact: true }).fill(name);
+    if (replacement) await form.getByRole('checkbox', { name: 'New version of the selected file', exact: true }).check();
     const response = page.waitForResponse(value => new URL(value.url()).pathname.startsWith('/api/artifact-versions/' + service.project.id)
       && value.request().method() === 'POST');
-    await form.getByRole('button', { name: replacement ? 'Save new artifact version' : 'Import artifact', exact: true }).click();
+    await form.getByRole('button', { name: replacement ? 'Save as new version' : 'Import file', exact: true }).click();
     const result = await response; assert(result.status() === 201, 'A real UI artifact import failed.');
     const version = await result.json(); versions.push(version);
     assert(version.sha256 === sha256(fs.readFileSync(filename)), 'Imported metadata does not match the actual uploaded bytes.');

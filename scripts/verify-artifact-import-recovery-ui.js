@@ -42,7 +42,7 @@ async function main({ artifactDirectory, configureServerData, verifyServerImport
   const check = message => { checks.push(message); console.log('PASS: ' + message); };
   const base = () => '/api/artifact-versions/' + service.project.id;
   const receiptPath = requestId => base() + '/imports/' + requestId;
-  const region = target => target.getByRole('region', { name: 'Artifact versions', exact: true });
+  const region = target => target.getByRole('region', { name: 'Saved files', exact: true });
   const recovery = target => target.getByRole('region', { name: 'Artifact import recovery', exact: true });
   const countRows = async table => Number((await database.query(`SELECT COUNT(*) AS n FROM ${table}`)).rows[0].n);
 
@@ -134,19 +134,19 @@ async function main({ artifactDirectory, configureServerData, verifyServerImport
     await summary.waitFor();
     if (!(await summary.locator('..').evaluate(node => node.open))) await summary.click();
     await region(target).waitFor();
-    await until(() => region(target).getByRole('button', { name: 'Refresh artifacts', exact: true }).isEnabled(), 'The actual artifact catalog did not finish loading.');
+    await until(() => region(target).getByRole('button', { name: 'Refresh saved files', exact: true }).isEnabled(), 'The actual artifact catalog did not finish loading.');
   }
   async function prepare(target, bytes, name, { filename = 'samples.csv', replace = false } = {}) {
-    const area = region(target), file = area.getByLabel('Artifact file', { exact: true });
+    const area = region(target), file = area.getByLabel('File to import', { exact: true });
     await until(() => file.isEnabled(), 'The artifact import form did not become available for a fresh import.');
     await file.setInputFiles({ name: filename, mimeType: 'text/csv', buffer: bytes });
-    await area.getByLabel('Artifact name', { exact: true }).fill(name);
+    await area.getByLabel('Display name', { exact: true }).fill(name);
     await area.getByLabel('File type', { exact: true }).selectOption('sample-sheet');
-    const replacement = area.getByLabel('New version of selected artifact', { exact: true });
+    const replacement = area.getByLabel('New version of the selected file', { exact: true });
     if (replace) await replacement.check(); else if (await replacement.count()) await replacement.uncheck();
   }
   async function submit(target, replace = false) {
-    await region(target).getByRole('button', { name: replace ? 'Save new artifact version' : 'Import artifact', exact: true }).click();
+    await region(target).getByRole('button', { name: replace ? 'Save as new version' : 'Import file', exact: true }).click();
   }
   async function normalImport(target, bytes, name, options) {
     await prepare(target, bytes, name, options);
@@ -207,8 +207,8 @@ async function main({ artifactDirectory, configureServerData, verifyServerImport
   }
   async function frozenForm(target, expectedName) {
     const area = region(target);
-    for (const label of ['Artifact file', 'Artifact name', 'File type']) assert(await area.getByLabel(label, { exact: true }).isDisabled(), 'An unconfirmed import allowed its original file or settings to change.');
-    assert(await area.getByLabel('Artifact name', { exact: true }).inputValue() === expectedName, 'The pending name no longer matches the frozen original import.');
+    for (const label of ['File to import', 'Display name', 'File type']) assert(await area.getByLabel(label, { exact: true }).isDisabled(), 'An unconfirmed import allowed its original file or settings to change.');
+    assert(await area.getByLabel('Display name', { exact: true }).inputValue() === expectedName, 'The pending name no longer matches the frozen original import.');
     assert(await area.getByLabel('File type', { exact: true }).inputValue() === 'sample-sheet', 'The pending purpose no longer matches the frozen original import.');
   }
   async function checkOutcome(target, requestId, status) {
@@ -324,7 +324,7 @@ async function main({ artifactDirectory, configureServerData, verifyServerImport
     assert(confirmed.status === 'succeeded' && confirmed.canImport === false && confirmed.acceptance.versionId === accepted.versionId
       && confirmed.request.sha256 === sha(dropped) && confirmed.availability === 'recorded', 'Current reader receipt recovery changed or misclassified the original accepted import.');
     assert(uploads.length === beforeRecovery && await selectedIs(page, other), 'Receipt recovery uploaded again or replaced unrelated inspection.');
-    const fileControl = region(page).getByLabel('Artifact file', { exact: true });
+    const fileControl = region(page).getByLabel('File to import', { exact: true });
     assert(!(await fileControl.count()) || await fileControl.isDisabled(), 'An inspection-only receipt restored fresh upload authority.');
     assert(!(await recovery(page).getByRole('button', { name: 'Retry original upload', exact: true }).count()), 'A confirmed accepted import still offered re-upload.');
     await matrix(page, 'reader-accepted-receipt', () => recovery(page));

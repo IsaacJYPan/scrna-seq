@@ -170,7 +170,7 @@ async function main() {
     const base = '/api/server-data/' + project.id;
     await workspace.getByRole('button', { name: /^Runs & Results(?:,|$)/ }).click();
     await workspace.getByText('Inspect or import saved files', { exact: true }).click();
-    const artifacts = workspace.getByRole('region', { name: 'Artifact versions', exact: true });
+    const artifacts = workspace.getByRole('region', { name: 'Saved files', exact: true });
     const importer = artifacts.getByRole('region', { name: 'Import server data', exact: true });
     await importer.getByRole('button', { name: 'Browse server data', exact: true }).click();
     await importer.getByLabel('Server folder', { exact: true }).waitFor();

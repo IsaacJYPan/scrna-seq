@@ -51,12 +51,12 @@ async function acceptedUpload(options, { canImport = true, availability = 'recor
 }
 
 const chooseUpload = (file = new File(['gene,score\nA,2'], 'scores.csv'), name = 'Imported scores') => {
-  fireEvent.change(screen.getByLabelText('Artifact file'), { target: { files: [file] } });
-  fireEvent.change(screen.getByLabelText('Artifact name'), { target: { value: name } });
+  fireEvent.change(screen.getByLabelText('File to import'), { target: { files: [file] } });
+  fireEvent.change(screen.getByLabelText('Display name'), { target: { value: name } });
   return file;
 };
 const startUpload = async () => {
-  fireEvent.click(screen.getByRole('button', { name: /^(Import artifact|Save new artifact version)$/ }));
+  fireEvent.click(screen.getByRole('button', { name: /^(Import file|Save as new version)$/ }));
   await waitFor(() => expect(importArtifactVersion).toHaveBeenCalledTimes(1));
   return importArtifactVersion.mock.calls[0][1];
 };
@@ -82,10 +82,10 @@ it('creates a replacement with the prior immutable version reference and retains
   });
   render(<ArtifactInspector {...props} />); await select();
   await screen.findByRole('columnheader', { name: 'gene' });
-  fireEvent.change(screen.getByLabelText('Artifact file'), { target: { files: [new File(['gene,score\nA,2'], 'scores.csv')] } });
-  fireEvent.change(screen.getByLabelText('Artifact name'), { target: { value: 'Gene scores' } });
-  fireEvent.click(screen.getByLabelText('New version of selected artifact'));
-  fireEvent.click(screen.getByRole('button', { name: 'Save new artifact version' }));
+  fireEvent.change(screen.getByLabelText('File to import'), { target: { files: [new File(['gene,score\nA,2'], 'scores.csv')] } });
+  fireEvent.change(screen.getByLabelText('Display name'), { target: { value: 'Gene scores' } });
+  fireEvent.click(screen.getByLabelText('New version of the selected file'));
+  fireEvent.click(screen.getByRole('button', { name: 'Save as new version' }));
   await screen.findByRole('button', { name: /Gene scores · v2/ });
   await screen.findByRole('columnheader', { name: 'gene' });
   expect(screen.getByRole('button', { name: /Gene scores · v1/ })).toBeVisible();
@@ -98,7 +98,7 @@ it('does not expose a preview after checksum failure and clears private details 
   expect(await screen.findByRole('alert')).toHaveTextContent('could not be verified');
   expect(screen.queryByRole('table')).not.toBeInTheDocument();
   listArtifactVersions.mockRejectedValueOnce(Object.assign(new Error('Project not found.'), { status: 404 }));
-  fireEvent.click(screen.getByRole('button', { name: 'Refresh artifacts' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Refresh saved files' }));
   await waitFor(() => expect(screen.queryByText('Researcher')).not.toBeInTheDocument());
   expect(screen.queryByRole('button', { name: /Gene scores · v1/ })).not.toBeInTheDocument();
   expect(screen.queryByText('No saved artifact files are available for your workspace yet.')).not.toBeInTheDocument();
@@ -123,7 +123,7 @@ it('shows metadata-only object inspection and hides import controls for viewers'
   render(<ArtifactInspector {...props} canWrite={false} />); await select();
   expect(await screen.findByText(/contents have not been read or verified/)).toBeVisible();
   expect(previewArtifactVersion).not.toHaveBeenCalled();
-  expect(screen.queryByLabelText('Artifact file')).not.toBeInTheDocument(); expect(screen.queryByRole('img')).not.toBeInTheDocument();
+  expect(screen.queryByLabelText('File to import')).not.toBeInTheDocument(); expect(screen.queryByRole('img')).not.toBeInTheDocument();
 });
 
 it('renders text as inert content and delegates raster bytes to the verified image transport', async () => {
@@ -159,7 +159,7 @@ it('freezes the original File, UUID, normalized settings and replacement across 
   render(<ArtifactInspector {...props} />); await select();
   const content = 'gene,score\nα,2'; const file = chooseUpload(new File([content], 'scores.csv'), '  Frozen scores  ');
   fireEvent.change(screen.getByLabelText('File type'), { target: { value: 'sample-sheet' } });
-  fireEvent.click(screen.getByLabelText('New version of selected artifact'));
+  fireEvent.click(screen.getByLabelText('New version of the selected file'));
   const original = await startUpload();
   const recovery = await screen.findByRole('region', { name: 'Artifact import recovery' });
   await within(recovery).findByText(/Import completion is unconfirmed/);
@@ -168,12 +168,12 @@ it('freezes the original File, UUID, normalized settings and replacement across 
   expect(request.sha256).toBe(createHash('sha256').update(content).digest('hex'));
   expect(request.sizeBytes).toBe(new TextEncoder().encode(content).byteLength);
   expect(original.expectedRequestSha256).toBe(await artifactImportRequestSha256(request));
-  expect(screen.getByLabelText('Artifact file')).toBeDisabled(); expect(screen.getByLabelText('Artifact name')).toBeDisabled();
-  expect(screen.getByLabelText('File type')).toBeDisabled(); expect(screen.getByLabelText('New version of selected artifact')).toBeDisabled();
+  expect(screen.getByLabelText('File to import')).toBeDisabled(); expect(screen.getByLabelText('Display name')).toBeDisabled();
+  expect(screen.getByLabelText('File type')).toBeDisabled(); expect(screen.getByLabelText('New version of the selected file')).toBeDisabled();
   expect(within(recovery).queryByRole('button', { name: 'Retry original upload' })).not.toBeInTheDocument();
   expect(getArtifactImportReceipt).not.toHaveBeenCalled();
-  fireEvent.change(screen.getByLabelText('Artifact file'), { target: { files: [new File(['different'], 'different.csv')] } });
-  fireEvent.change(screen.getByLabelText('Artifact name'), { target: { value: 'Different' } });
+  fireEvent.change(screen.getByLabelText('File to import'), { target: { files: [new File(['different'], 'different.csv')] } });
+  fireEvent.change(screen.getByLabelText('Display name'), { target: { value: 'Different' } });
   fireEvent.change(screen.getByLabelText('File type'), { target: { value: 'auto' } });
   fireEvent.click(screen.getByRole('button', { name: /Other scores · v1/ }));
   fireEvent.click(within(recovery).getByRole('button', { name: 'Check import outcome' }));
@@ -207,7 +207,7 @@ it('preserves an unknown request when a POST acknowledgement or GET receipt belo
   expect(within(recovery).getByText(original.requestId)).toBeInTheDocument();
   expect(within(recovery).queryByText(/The original import was accepted/)).not.toBeInTheDocument();
   expect(within(recovery).queryByRole('button', { name: 'Inspect imported version' })).not.toBeInTheDocument();
-  expect(screen.getByLabelText('Artifact file')).toBeDisabled(); expect(importArtifactVersion).toHaveBeenCalledTimes(1);
+  expect(screen.getByLabelText('File to import')).toBeDisabled(); expect(importArtifactVersion).toHaveBeenCalledTimes(1);
 });
 
 it('recovers an accepted outcome for a current reader through GET without a fresh mutation', async () => {
@@ -224,11 +224,11 @@ it('recovers an accepted outcome for a current reader through GET without a fres
   await within(recovery).findByText(/The original import was accepted/);
   await screen.findByRole('columnheader', { name: 'gene' });
   expect(importArtifactVersion).toHaveBeenCalledTimes(1);
-  expect(screen.queryByLabelText('Artifact file')).not.toBeInTheDocument();
+  expect(screen.queryByLabelText('File to import')).not.toBeInTheDocument();
   expect(within(recovery).getByText(/Receipt checks require current project read access/)).toBeVisible();
   expect(within(recovery).queryByRole('button', { name: 'Retry original upload' })).not.toBeInTheDocument();
   view.rerender(<ArtifactInspector {...props} />);
-  expect(screen.queryByLabelText('Artifact file')).not.toBeInTheDocument();
+  expect(screen.queryByLabelText('File to import')).not.toBeInTheDocument();
 });
 
 it('keeps accepted missing bytes as an accepted outcome without offering a reupload', async () => {
@@ -301,7 +301,7 @@ it.each(['POST', 'GET'])('forgets pending recovery when the server identity chan
   const completion = deferred();
   if (transport === 'POST') importArtifactVersion.mockReturnValueOnce(completion.promise);
   else { importArtifactVersion.mockRejectedValueOnce(unknown()); getArtifactImportReceipt.mockReturnValueOnce(completion.promise); }
-  render(<ArtifactInspector {...props} />); await screen.findByLabelText('Artifact file');
+  render(<ArtifactInspector {...props} />); await screen.findByLabelText('File to import');
   chooseUpload(); const original = await startUpload();
   const recovery = await screen.findByRole('region', { name: 'Artifact import recovery' });
   if (transport === 'GET') {
@@ -316,8 +316,8 @@ it.each(['POST', 'GET'])('forgets pending recovery when the server identity chan
   expect(signal.aborted).toBe(true);
   await act(async () => completion.resolve(transport === 'POST' ? accepted.post : accepted.receipt));
   expect(screen.queryByRole('region', { name: 'Artifact import recovery' })).not.toBeInTheDocument();
-  expect(screen.getByLabelText('Artifact file')).toBeEnabled();
-  expect(screen.getByLabelText('Artifact name')).toHaveValue('');
+  expect(screen.getByLabelText('File to import')).toBeEnabled();
+  expect(screen.getByLabelText('Display name')).toHaveValue('');
   expect(getArtifactVersion).not.toHaveBeenCalled(); expect(importArtifactVersion).toHaveBeenCalledTimes(1);
 });
 
@@ -327,9 +327,9 @@ it.each(['INVALID_ARTIFACT_FORMAT', 'ARTIFACT_IMPORT_SOURCE_CHANGED'])('releases
   render(<ArtifactInspector {...props} />); chooseUpload(); const rejected = await startUpload();
   await screen.findByText(/rejected before acceptance/);
   expect(screen.queryByRole('region', { name: 'Artifact import recovery' })).not.toBeInTheDocument();
-  expect(screen.getByLabelText('Artifact file')).toBeEnabled();
+  expect(screen.getByLabelText('File to import')).toBeEnabled();
   const corrected = chooseUpload(new File(['gene,score\nA,3'], 'corrected.csv'), 'Corrected scores');
-  fireEvent.click(screen.getByRole('button', { name: 'Import artifact', exact: true }));
+  fireEvent.click(screen.getByRole('button', { name: 'Import file', exact: true }));
   await waitFor(() => expect(importArtifactVersion).toHaveBeenCalledTimes(2));
   const next = importArtifactVersion.mock.calls[1][1];
   expect(next.requestId).not.toBe(rejected.requestId); expect(next.file).toBe(corrected);
@@ -347,7 +347,7 @@ it('keeps an uncertain request frozen after a later explicit retry receives a ce
   await waitFor(() => expect(importArtifactVersion).toHaveBeenCalledTimes(2));
   await within(recovery).findByText(/Import completion is unconfirmed/);
   expect(within(recovery).getByText(original.requestId)).toBeInTheDocument();
-  expect(screen.getByLabelText('Artifact file')).toBeDisabled();
+  expect(screen.getByLabelText('File to import')).toBeDisabled();
   expect(screen.queryByText(/rejected before acceptance/)).not.toBeInTheDocument();
 });
 

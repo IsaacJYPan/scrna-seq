@@ -41,7 +41,7 @@ it('loads only the requested exact version, verifies response evidence, and requ
   await screen.findByText('Rows 26–26');
   fireEvent.change(screen.getByRole('combobox', { name: 'Rows per page' }), { target: { value: '10' } });
   await waitFor(() => expect(previewArtifactVersion).toHaveBeenLastCalledWith('project', versionId, expect.objectContaining({ offset: 0, limit: 10 })));
-  expect(screen.queryByLabelText('Artifact file')).not.toBeInTheDocument();
+  expect(screen.queryByLabelText('File to import')).not.toBeInTheDocument();
 });
 
 it('renders only the fixed retained table window without original-source paging or extra transport', () => {

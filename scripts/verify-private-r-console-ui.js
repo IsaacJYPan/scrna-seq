@@ -659,7 +659,7 @@ cat("Restored original cells:", ncol(restored_obj)); display_table(restored_tabl
     if (await expandSidebar.isVisible()) await expandSidebar.click();
     await page.getByRole('button', { name: /^Runs & Results(?:,|$)/ }).click();
     await page.getByText('Inspect or import saved files', { exact: true }).click();
-    const inspector = page.getByRole('region', { name: 'Artifact versions', exact: true });
+    const inspector = page.getByRole('region', { name: 'Saved files', exact: true });
     await inspector.getByRole('button', { name: /^Condition plot · v1/ }).click();
     await inspector.getByText('Saved checksum verified · preview from this exact version', { exact: true }).waitFor();
     const retainedFigure = inspector.getByRole('img', { name: 'Preview of Condition plot', exact: true });
@@ -725,7 +725,7 @@ cat("Restored original cells:", ncol(restored_obj)); display_table(restored_tabl
     assert([403,404].includes(revoked.status), 'Revoked membership retained access to a saved output.');
     const revokedRestart = await apiGet(page, '/api/private-r-kernels/' + service.project.id + '/' + savedKernel.id + '/restart');
     assert([403,404].includes(revokedRestart.status), 'Revoked project membership retained private restart-receipt access.');
-    await inspector.getByRole('button', { name: 'Refresh artifacts', exact: true }).click();
+    await inspector.getByRole('button', { name: 'Refresh saved files', exact: true }).click();
     await inspector.getByRole('alert').waitFor();
     assert(await inspector.getByRole('table').count() === 0 && await inspector.getByRole('img').count() === 0,
       'Revoked membership left a saved private preview visible.');

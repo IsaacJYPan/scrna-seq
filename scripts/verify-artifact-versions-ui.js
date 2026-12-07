@@ -10,7 +10,7 @@ const { chromium } = require('playwright');
 
 const ROOT = path.resolve(__dirname, '..');
 const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jf1sAAAAASUVORK5CYII=', 'base64');
-// Artifact versions sit inside a collapsed "Inspect or import saved files"
+// Saved files sit inside a collapsed "Inspect or import saved files"
 // panel on Runs & Results; open it after each navigation.
 async function openArtifactInspector(page) {
   const summary = page.locator('summary', { hasText: 'Inspect or import saved files' });
@@ -23,17 +23,17 @@ async function verifyArtifactVersionsUi({ page, artifactDirectory, corruptVersio
   if (!page) throw new Error('An authenticated browser page displaying the artifact inspector is required.');
   const directory = artifactDirectory || path.join(ROOT, 'playwright', 'report', 'artifact-versions-' + Date.now());
   fs.mkdirSync(directory, { recursive: true });
-  const region = page.getByRole('region', { name: 'Artifact versions', exact: true });
+  const region = page.getByRole('region', { name: 'Saved files', exact: true });
   await region.waitFor({ state: 'visible', timeout: 30000 });
   const tag = crypto.randomBytes(4).toString('hex');
   const checks = [];
   const upload = async (filename, bytes, name, purpose = 'auto') => {
-    await region.getByLabel('Artifact file', { exact: true }).setInputFiles({ name: filename, mimeType: 'application/octet-stream', buffer: Buffer.from(bytes) });
-    await region.getByLabel('Artifact name', { exact: true }).fill(name);
+    await region.getByLabel('File to import', { exact: true }).setInputFiles({ name: filename, mimeType: 'application/octet-stream', buffer: Buffer.from(bytes) });
+    await region.getByLabel('Display name', { exact: true }).fill(name);
     await region.getByLabel('File type', { exact: true }).selectOption(purpose);
   };
   const verified = async () => {
-    await region.getByRole('button', { name: /^(?:Import artifact|Save new artifact version)$/ }).waitFor();
+    await region.getByRole('button', { name: /^(?:Import file|Save as new version)$/ }).waitFor();
     await region.getByText('Saved checksum verified · preview from this exact version', { exact: true }).waitFor();
   };
   const reference = async () => {
@@ -46,7 +46,7 @@ async function verifyArtifactVersionsUi({ page, artifactDirectory, corruptVersio
   const tableName = `Acceptance samples ${tag}`;
   const firstBytes = 'sample,condition,note\nsample-1,control,"one, two"\nsample-2,treated,"line 1\nline 2"\n';
   await upload('samples.csv', firstBytes, tableName, 'sample-sheet');
-  await region.getByRole('button', { name: 'Import artifact', exact: true }).click();
+  await region.getByRole('button', { name: 'Import file', exact: true }).click();
   await verified();
   assert(await region.getByRole('cell', { name: 'one, two', exact: true }).isVisible(), 'Quoted CSV content did not render as a single cell.');
   assert(await region.getByText('org.ietf.csv · 1', { exact: true }).isVisible(), 'The exact imported format was missing.');
@@ -62,8 +62,8 @@ async function verifyArtifactVersionsUi({ page, artifactDirectory, corruptVersio
 
   const nextBytes = 'sample,condition,note\nsample-1,control,revised\n';
   await upload('samples.csv', nextBytes, tableName, 'sample-sheet');
-  await region.getByLabel('New version of selected artifact', { exact: true }).check();
-  await region.getByRole('button', { name: 'Save new artifact version', exact: true }).click();
+  await region.getByLabel('New version of the selected file', { exact: true }).check();
+  await region.getByRole('button', { name: 'Save as new version', exact: true }).click();
   await verified();
   assert(await region.getByRole('cell', { name: 'revised', exact: true }).isVisible(), 'Replacement preview did not expose the new saved bytes.');
   const replacement = await reference();
@@ -83,7 +83,7 @@ async function verifyArtifactVersionsUi({ page, artifactDirectory, corruptVersio
 
   const imageName = `Acceptance tissue ${tag}`;
   await upload('histology.png', PNG, imageName);
-  await region.getByRole('button', { name: 'Import artifact', exact: true }).click();
+  await region.getByRole('button', { name: 'Import file', exact: true }).click();
   await verified();
   const image = region.getByRole('img', { name: `Preview of ${imageName}`, exact: true });
   await image.waitFor({ state: 'visible' });
@@ -94,7 +94,7 @@ async function verifyArtifactVersionsUi({ page, artifactDirectory, corruptVersio
 
   const objectName = `Acceptance opaque object ${tag}`;
   await upload('untrusted.rds', 'arbitrary serialized object placeholder', objectName);
-  await region.getByRole('button', { name: 'Import artifact', exact: true }).click();
+  await region.getByRole('button', { name: 'Import file', exact: true }).click();
   // Opaque files are never read in the browser, so no checksum-verified preview is shown.
   await region.getByText(/Only its saved metadata is shown; its contents have not been read or verified here\./).waitFor();
   assert(await region.getByText('Saved checksum verified · preview from this exact version', { exact: true }).count() === 0, 'Untrusted RDS was presented as browser-verified.');
@@ -117,7 +117,7 @@ async function verifyArtifactVersionsUi({ page, artifactDirectory, corruptVersio
   }
   if (revokeAccess) {
     await revokeAccess(original);
-    await region.getByRole('button', { name: 'Refresh artifacts', exact: true }).click();
+    await region.getByRole('button', { name: 'Refresh saved files', exact: true }).click();
     await region.getByRole('alert').waitFor();
     assert(await region.getByRole('table').count() === 0 && await region.getByRole('img').count() === 0, 'Revoked membership left a private preview visible.');
     assert(await region.getByRole('button', { name: new RegExp(`^${tableName} · v1`) }).count() === 0, 'Revoked membership left private artifact entries visible.');
@@ -200,7 +200,7 @@ createRoot(document.getElementById('root')).render(<div className="mx-auto max-w
     const url = origin + '/scratch/' + name + '/index.html';
     await page.goto(url, { waitUntil: 'domcontentloaded' });
     await openArtifactInspector(page);
-    const region = page.getByRole('region', { name: 'Artifact versions', exact: true });
+    const region = page.getByRole('region', { name: 'Saved files', exact: true });
     await region.getByRole('button', { name: /^Saved analysis/ }).click();
     // A checkpoint has no browser preview: since 10-20 it is shown metadata-only
     // and explicitly not described as read or checksum-verified in the browser.
@@ -218,9 +218,9 @@ createRoot(document.getElementById('root')).render(<div className="mx-auto max-w
     const viewerContext = await browser.newContext({ viewport: { width: 1440, height: 1100 } });
     await viewerContext.addCookies([{ name: cookie, value: viewer.token, url: backendOrigin, httpOnly: true, sameSite: 'Lax' }]);
     const viewerPage = await viewerContext.newPage(); await viewerPage.goto(url, { waitUntil: 'domcontentloaded' }); await openArtifactInspector(viewerPage);
-    const viewerRegion = viewerPage.getByRole('region', { name: 'Artifact versions', exact: true });
+    const viewerRegion = viewerPage.getByRole('region', { name: 'Saved files', exact: true });
     await viewerRegion.getByText('No saved artifact files are available for your workspace yet.', { exact: true }).waitFor();
-    assert(await viewerRegion.getByLabel('Artifact file').count() === 0, 'Viewer received writer-only import controls.');
+    assert(await viewerRegion.getByLabel('File to import').count() === 0, 'Viewer received writer-only import controls.');
     const rejectedUpload = await viewerPage.evaluate(async ({ backendOrigin, projectId }) => {
       const body = new FormData(); body.append('file', new Blob(['a\n1']), 'viewer.csv');
       const response = await fetch(backendOrigin + '/api/artifact-versions/' + projectId, { credentials: 'include', method: 'POST', headers: { 'X-Cairn-Csrf': '1' }, body });
