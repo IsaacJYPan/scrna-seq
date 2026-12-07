@@ -89,7 +89,7 @@ it('checks readiness only after an explicit request and invalidates the report w
   render(<ExecutionTargetIndicator userId={1} projectId="project_one" />);
   await screen.findByText('SSH tunnel connected'); expect(window.electronAPI.getRuntimeReadiness).not.toHaveBeenCalled();
   fireEvent.click(screen.getByText('Connection details')); fireEvent.click(screen.getByRole('button', { name: 'Check server readiness' }));
-  expect(await screen.findByText('R 4.5.3 · Bioconductor 3.22')).toBeVisible();
+  fireEvent.click(await screen.findByText('Technical details')); expect(await screen.findByText('R 4.5.3 · Bioconductor 3.22')).toBeVisible();
   expect(screen.getByRole('dialog', { name: 'Server readiness' })).toBeVisible();
   act(() => notify({ ...target, status: 'disconnected', sshTunnel: { state: 'disconnected' } }));
   expect(await screen.findByRole('alert')).toHaveTextContent(/SSH connection is disconnected/);

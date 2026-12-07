@@ -59,6 +59,7 @@ export default function ServerReadiness({ projectId, userId, target, onClose, on
   const [checking, setChecking] = useState(false);
   const [stale, setStale] = useState(false);
   const [refresh, setRefresh] = useState(0);
+  const [technicalOpen, setTechnicalOpen] = useState(false);
   const panel = useRef(null), closeButton = useRef(null), request = useRef(0);
   const close = useRef(onClose); close.current = onClose;
   const reported = useRef(onReport); reported.current = onReport;
@@ -118,6 +119,12 @@ export default function ServerReadiness({ projectId, userId, target, onClose, on
   const privateR = report?.privateR;
   const verdict = readinessVerdict(report);
   const visibleIssues = report?.issues.filter((issue, index, all) => all.findIndex(other => other.code === issue.code && other.scope === issue.scope && other.package === issue.package) === index);
+  const groupedIssues = (visibleIssues || []).reduce((groups, issue) => {
+    const key = `${issue.code}:${issue.scope}`;
+    const group = groups.find(item => item.key === key);
+    if (group) { if (issue.package) group.packages.push(issue.package); } else groups.push({ key, code: issue.code, scope: issue.scope, packages: issue.package ? [issue.package] : [] });
+    return groups;
+  }, []);
   return <div className="fixed inset-0 z-[60] flex items-center justify-center bg-black/50 p-3 sm:p-6" onClick={event => { if (event.target === event.currentTarget) close.current?.(); }}>
     <section ref={panel} role="dialog" aria-modal="true" aria-labelledby={titleId} onKeyDown={trapFocus} className="flex max-h-[calc(100dvh-1.5rem)] w-full max-w-3xl flex-col overflow-hidden rounded-xl border border-border bg-surface text-text shadow-2xl sm:max-h-[90vh]">
       <header className="flex shrink-0 items-start justify-between gap-3 border-b border-border px-4 py-4 sm:px-6">
@@ -133,11 +140,15 @@ export default function ServerReadiness({ projectId, userId, target, onClose, on
           <p role="status" className="text-xs text-textMuted">{checking ? 'Checking server readiness…' : report ? `Checked ${date(report.checkedAt)}` : 'Readiness has not been confirmed.'}</p>
           <button type="button" className="btn btn-secondary inline-flex items-center gap-2 text-xs" disabled={checking || disconnected} onClick={checkAgain}><RefreshCw size={14} className={checking ? 'animate-spin' : ''} aria-hidden="true" />Check again</button>
         </div>
-        <p className="text-xs leading-relaxed text-textMuted">Checks describe the selected server. They do not start an analysis or reserve resources. Work continues to use this server.</p>
         {error && <p role="alert" className="rounded-lg border border-amber-500/40 bg-amber-500/10 p-3 text-sm text-amber-800 dark:text-amber-200">{error}</p>}
         {report && <>
           <p className={`rounded-lg border p-3 font-medium ${verdict.ok ? 'border-success/40 bg-success/10 text-success' : verdict.ok === false ? 'border-amber-500/40 bg-amber-500/10 text-amber-800 dark:text-amber-200' : 'border-border bg-background text-textMuted'}`}>{verdict.text}</p>
           {stale && <p role="status" className="rounded-lg border border-border bg-background p-3 text-xs text-textMuted">This observation is no longer current. Check again before planning heavy work.</p>}
+          {visibleIssues.length > 0 && <section aria-label="Readiness actions" className="space-y-3"><h3 className="font-semibold">What to do</h3><ul className="space-y-3">{groupedIssues.map(issue => <li key={issue.key} className="rounded-lg border border-amber-500/30 bg-amber-500/5 p-3"><p className="text-xs font-medium">{SCOPE[issue.scope]}{issue.packages.length > 0 && ` · ${issue.packages.join(', ')}`}</p><p className="mt-1 text-xs leading-relaxed text-textMuted">{READINESS_REMEDIATIONS[issue.code]}</p></li>)}</ul></section>}
+          {verdict.ok === false && <p className="text-sm text-textMuted">If you cannot fix this yourself, contact the person who runs this server and share the actions above.</p>}
+          <details className="rounded-lg border border-border p-3" open={technicalOpen} onToggle={event => setTechnicalOpen(event.currentTarget.open)}>
+            <summary className="cursor-pointer font-medium">Technical details</summary>
+            <div className="mt-4 space-y-5">
           <section aria-label="Analysis capabilities" className="space-y-3">
             <h3 className="font-semibold">Analysis capabilities</h3>
             <StatusRow title="Server compatibility" state={report.service.state}><p>{report.service.state === 'ready' ? 'This server supports the current application.' : 'Server compatibility has not been confirmed.'}{report.service.supportedTarget && ` Guided R target: ${report.service.supportedTarget}.`}</p></StatusRow>
@@ -168,7 +179,8 @@ export default function ServerReadiness({ projectId, userId, target, onClose, on
             <div className="grid gap-3 sm:grid-cols-2"><StorageRow title="Saved project storage" value={report.storage.durable} /><StorageRow title="Private input storage" value={report.storage.private} /><StorageRow title="Custom R temporary storage" value={privateR.storage.work} /><StorageRow title="Custom R result storage" value={privateR.storage.durable} /></div>
             <p className="text-xs text-textMuted">Free space is an observation at check time. Other work can consume it before an analysis starts.</p>
           </section>
-          {visibleIssues.length > 0 && <section aria-label="Readiness actions" className="space-y-3"><h3 className="font-semibold">Readiness actions</h3><ul className="space-y-3">{visibleIssues.map(issue => <li key={`${issue.code}:${issue.scope}:${issue.package || ''}`} className="rounded-lg border border-amber-500/30 bg-amber-500/5 p-3"><p className="text-xs font-medium">{SCOPE[issue.scope]}{issue.package && ` · ${issue.package}`}</p><p className="mt-1 text-xs leading-relaxed text-textMuted">{READINESS_REMEDIATIONS[issue.code]}</p></li>)}</ul></section>}
+            </div>
+          </details>
         </>}
       </div>
     </section>

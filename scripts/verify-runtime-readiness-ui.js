@@ -64,6 +64,7 @@ async function main() {
     await opener.click();
     await page.getByRole('button', { name: 'Check server readiness', exact: true }).click();
     const dialog = page.getByRole('dialog', { name: 'Server readiness', exact: true });
+    await dialog.getByText('Technical details', { exact: true }).click();
     await dialog.getByText('This server supports the current application. Guided R target: R 4.5.x.', { exact: true }).waitFor();
     await dialog.getByText(`R ${capability.environment.rVersion} · Bioconductor ${capability.environment.bioconductor}`, { exact: true }).waitFor();
     await dialog.getByText('Execution access allowed', { exact: true }).waitFor();
@@ -123,7 +124,7 @@ async function main() {
     await dialog.getByRole('button', { name: 'Close server readiness', exact: true }).click();
     await page.getByRole('button', { name: 'Switch to dark mode', exact: true }).click();
     await page.getByText('Connection details', { exact: true }).click(); await page.getByRole('button', { name: 'Check server readiness', exact: true }).click();
-    await recheck({ renew: true }); await dialog.getByRole('region', { name: 'Configured resource limits', exact: true }).scrollIntoViewIfNeeded();
+    await recheck({ renew: true }); await dialog.getByText('Technical details', { exact: true }).click(); await dialog.getByRole('region', { name: 'Configured resource limits', exact: true }).scrollIntoViewIfNeeded();
     await dialog.screenshot({ path: path.join(directory, 'readiness-dark.png') });
     await page.setViewportSize({ width: 390, height: 844 });
     assert(await dialog.evaluate(element => element.scrollWidth <= element.clientWidth && element.getBoundingClientRect().width <= window.innerWidth), 'The readiness panel overflows the narrow viewport.');
@@ -149,6 +150,7 @@ async function main() {
     await consoleUi.getByRole('button', { name: 'Stop session', exact: true }).click(); await consoleUi.getByRole('button', { name: 'Stop and discard unsaved memory', exact: true }).click();
     await consoleUi.getByText('Session stopped · unsaved memory lost', { exact: true }).waitFor();
     await page.getByText('Connection details', { exact: true }).click(); await page.getByRole('button', { name: 'Check server readiness', exact: true }).click();
+    await dialog.getByText('Technical details', { exact: true }).click();
     await dialog.getByText('Execution access allowed', { exact: true }).waitFor();
     const owner = (await database.query('SELECT id FROM users WHERE email=$1', [service.account.email])).rows[0];
     await database.query("INSERT INTO platform_capabilities(user_id,capability) VALUES($1,'expert_r.denied')", [owner.id]);

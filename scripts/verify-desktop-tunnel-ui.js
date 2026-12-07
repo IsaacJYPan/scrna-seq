@@ -276,6 +276,7 @@ async function runDesktopTunnelAcceptance({ artifactDirectory,
     'Real authenticated readiness fabricated packages, worker liveness or private environment access.');
     await connectionPanel.getByRole('button', { name: 'Check server readiness', exact: true }).click();
     const readinessDialog = workspace.getByRole('dialog', { name: 'Server readiness', exact: true });
+    await readinessDialog.getByText('Technical details', { exact: true }).click();
     await readinessDialog.getByText('This server supports the current application.', { exact: false }).waitFor();
     await readinessDialog.getByRole('heading', { name: 'Queued analysis worker', exact: true }).waitFor();
     assert(await readinessDialog.getByText('No current queued-worker observation is available.', { exact: false }).isVisible(),

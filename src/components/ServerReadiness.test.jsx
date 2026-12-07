@@ -12,7 +12,7 @@ it('checks the selected server without dispatching analyses and displays exact e
   render(<ServerReadiness {...props} api={api} />);
   const dialog = screen.getByRole('dialog', { name: 'Server readiness' });
   expect(dialog).toHaveAttribute('aria-modal', 'true'); expect(screen.getByRole('button', { name: 'Close server readiness' })).toHaveFocus();
-  expect(await screen.findByText('This server supports the current application. Guided R target: R 4.5.x.')).toBeVisible();
+  fireEvent.click(await screen.findByText('Technical details')); expect(await screen.findByText('This server supports the current application. Guided R target: R 4.5.x.')).toBeVisible();
   expect(screen.getByText('R 4.5.3 · Bioconductor 3.22')).toBeVisible(); expect(screen.getByText(/Sessions per researcher/)).toBeVisible();
   expect(screen.getByText(/limits are ceilings/)).toBeVisible(); expect(screen.getAllByText(/Observed free: 32 GiB/)).toHaveLength(4);
   expect(screen.queryByText('An exact custom R environment has not been verified.')).not.toBeInTheDocument();
@@ -24,7 +24,7 @@ it('checks the selected server without dispatching analyses and displays exact e
 
 it('does not turn an absent worker, environment or package probe into available compute', async () => {
   render(<ServerReadiness {...props} api={{ getRuntimeReadiness: async () => readinessFixture({ guided: { state: 'unknown' }, workers: { state: 'unknown', mode: 'standalone' }, privateR: { state: 'unknown', accessState: 'access-required' }, issues: [{ code: 'WORKER_UNKNOWN', scope: 'workers', state: 'unknown' }, { code: 'PRIVATE_R_ACCESS_REQUIRED', scope: 'private-r', state: 'unknown' }] }) }} />);
-  expect(await screen.findByText('An exact custom R environment has not been verified.')).toBeVisible();
+  fireEvent.click(await screen.findByText('Technical details')); expect(await screen.findByText('An exact custom R environment has not been verified.')).toBeVisible();
   expect(screen.getAllByText('Resource limits have not been verified.')).toHaveLength(2);
   expect(screen.getByText('Execution access required')).toBeVisible(); expect(screen.getByText(/No current queued-worker observation/)).toBeVisible();
   expect(screen.getByText('Pathway enrichment: Not verified · CellChat: Not verified')).toBeVisible();
@@ -35,7 +35,7 @@ it('retains useful pinned identity while showing unavailable runtime and insuffi
   report.storage.durable = { state: 'insufficient-resources', writable: true, freeBytes: 0, minFreeBytes: 1024 ** 3, reservedBytes: 0 };
   report.issues = [{ code: 'PRIVATE_R_UNAVAILABLE', scope: 'private-r', state: 'unavailable' }, { code: 'STORAGE_PRESSURE', scope: 'durable-storage', state: 'insufficient-resources' }];
   render(<ServerReadiness {...props} api={{ getRuntimeReadiness: async () => report }} />);
-  expect(await screen.findByText('R version and packages', { exact: true })).toBeVisible();
+  fireEvent.click(await screen.findByText('Technical details')); expect(await screen.findByText('R version and packages', { exact: true })).toBeVisible();
   expect(screen.getByText(/Runtime availability is shown above/)).toBeVisible(); expect(screen.getByText('Unavailable when checked', { exact: true })).toBeVisible();
   expect(screen.getByText(/Observed free: 0 B/)).toBeVisible(); expect(screen.getByText(/expand storage before starting heavy work/)).toBeVisible();
 });
@@ -53,7 +53,7 @@ it('discards a late response when the user or project changes and aborts the old
   const view = render(<ServerReadiness {...props} api={api} />);
   const signal = api.getRuntimeReadiness.mock.calls[0][1].signal;
   view.rerender(<ServerReadiness {...props} api={api} projectId="project_two" userId={2} />);
-  expect(await screen.findByText('Execution access required')).toBeVisible(); expect(signal.aborted).toBe(true);
+  fireEvent.click(await screen.findByText('Technical details')); expect(await screen.findByText('Execution access required')).toBeVisible(); expect(signal.aborted).toBe(true);
   await act(async () => finish(readinessFixture()));
   expect(screen.queryByText('R 4.5.3 · Bioconductor 3.22')).not.toBeInTheDocument();
   expect(api.getRuntimeReadiness).toHaveBeenCalledTimes(2);
