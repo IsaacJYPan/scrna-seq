@@ -499,7 +499,7 @@ it('keeps a selected descriptor SHA frozen when fresh metadata records new meani
   let options = original; state.onTypedOptions = () => options;
   await frame(); fireEvent.click(await screen.findByRole('button', { name: 'Add linked metrics' }));
   options = typedOptions({ family: 'metrics', descriptor: changedDescriptor });
-  fireEvent.click(screen.getByRole('button', { name: 'Refresh linked references' })); await screen.findByText('A later recorded interpretation', { exact: true });
+  fireEvent.click(screen.getByRole('button', { name: 'Refresh access and saved preparations' })); await screen.findByText('A later recorded interpretation', { exact: true });
   const selected = screen.getByText('Selected descriptor identity').closest('details'); selected.open = true;
   expect(selected).toHaveTextContent(original.items[0].descriptorSha256); expect(selected).not.toHaveTextContent(options.items[0].descriptorSha256);
   state.onPrepare = () => failure(409, 'ANALYSIS_SNAPSHOT_SOURCE_DESCRIPTOR_CHANGED');
@@ -515,7 +515,7 @@ it('starts a new table excerpt at row one when the same refreshed reference was 
   let options = original; state.onTypedOptions = () => options;
   await frame(); fireEvent.click(await screen.findByRole('button', { name: 'Add linked metrics' }));
   options = typedOptions({ descriptor: typedDescriptor({ id: metadata.id, sha256: metadata.sha256, sizeBytes: metadata.sizeBytes, type: 'table' }) });
-  fireEvent.click(screen.getByRole('button', { name: 'Refresh linked references' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Refresh access and saved preparations' }));
   fireEvent.click(await screen.findByRole('button', { name: 'Add linked table excerpt' }));
   expect(screen.getByRole('spinbutton', { name: 'First data row for linked finding 2' })).toHaveValue(1);
   expect(screen.getByRole('spinbutton', { name: 'Rows to include for linked finding 2' })).toHaveValue(25);
@@ -811,7 +811,7 @@ it('hides old retained bodies while deletion completion is unconfirmed and recov
 it('keeps a source-specific chooser failure local without revoking owned preparation access or unsent choices', async () => {
   await frame(); await choose();
   state.onOptions = request => request.query.get('kind') === 'results' ? failure(404, 'ANALYSIS_SNAPSHOT_SOURCE_UNAVAILABLE') : snapshotOptions(request.query.get('kind'));
-  fireEvent.click(within(screen.getByRole('region', { name: 'Choose retained findings' })).getByRole('button', { name: 'Refresh attached tables and figures' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Refresh access and saved preparations' }));
   await screen.findByRole('alert'); expect(screen.getByRole('spinbutton', { name: 'First data row for finding 1' })).toHaveValue(1);
   expect(screen.getByRole('button', { name: 'Prepare private preview' })).toBeEnabled();
 });

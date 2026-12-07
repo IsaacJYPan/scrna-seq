@@ -1,5 +1,4 @@
 import React from 'react';
-import { RefreshCw } from 'lucide-react';
 import { ANALYSIS_SNAPSHOT_PREPARATION_LIMITS as limits } from '../../shared/analysisSnapshotPreparation.mjs';
 import CapturedWorkflowChoices, { CapturedWorkflowContextChoices } from './CapturedWorkflowChoices';
 import InertSnapshotChoices from './InertSnapshotChoices';
@@ -45,7 +44,7 @@ export default function LinkedSnapshotChoices({ state, disabled }) {
       ...(option.typed ? { descriptorSha256: option.descriptorSha256 } : {}), caption: option.label, view }]);
   };
   return <section aria-label={`Linked in analysis version ${analysisVersion}`} className="space-y-4 border-t border-border pt-5">
-    <div><h4 className="font-medium">Linked in analysis version {analysisVersion}</h4>
+    <div><h4 className="text-sm font-medium">Results linked in analysis version {analysisVersion}</h4>
       <p className="mt-1 text-sm text-textMuted">Results you linked to this saved version of the analysis. Contents are checked when you prepare the preview; links to items without files share only their name.</p></div>
     <ul aria-label="Linked saved references" className="space-y-3">{choices.map(option => {
       const included = linkedPrerequisites.some(item => item.kind === 'analysis-reference' && same(item.reference, option.reference));
@@ -68,9 +67,7 @@ export default function LinkedSnapshotChoices({ state, disabled }) {
     })}</ul>
     {loading && <p role="status" className="text-sm text-textMuted">Loading references for dataset {analysisVersion}…</p>}
     {collection && typedCollection && !choices.length && <p className="text-sm text-textMuted">Nothing is linked to this analysis version. You can still choose attached tables and figures above.</p>}
-    <div className="flex flex-wrap gap-3 text-xs"><button type="button" className="btn btn-ghost -ml-2 inline-flex items-center gap-1.5 px-2 py-1 text-xs" disabled={!!loading} onClick={() => {
-      void loadOptions('analysis-references'); void loadOptions('analysis-typed-references');
-    }}><RefreshCw size={13} aria-hidden="true" />Refresh linked references</button>
+    <div className="flex flex-wrap gap-3 text-xs">
       {collection?.cursor && <button type="button" className="btn btn-secondary px-2.5 py-1 text-xs" disabled={!!loading} onClick={() => void loadOptions('analysis-references', collection.cursor)}>Load more linked references</button>}
       {typedCollection?.cursor && <button type="button" className="btn btn-secondary px-2.5 py-1 text-xs" disabled={!!loading} onClick={() => void loadOptions('analysis-typed-references', typedCollection.cursor)}>Load more typed references</button>}</div>
     <InertSnapshotChoices key={analysisVersion} state={state} disabled={disabled} />

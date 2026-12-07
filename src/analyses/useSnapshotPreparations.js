@@ -123,6 +123,13 @@ export default function useSnapshotPreparations({ projectId, analysisId, userId,
       if (!linked || versionRef.current === version) setError(publicErrorMessage(caught, `${OPTION_LABELS[kind] || 'Saved material'} could not be loaded. Try again in a moment; anything you already chose is kept.`));
     } finally { if (mounted.current && optionRequests.current.get(key) === controller) setOptionLoading(previous => ({ ...previous, [key]: false })); }
   }, [usable, projectId, analysisId, analysisVersion, scope, observe, revoke]);
+  // One page-level refresh: the saved list plus every list the form shows.
+  const refreshAll = useCallback(async () => {
+    setNotice('');
+    const lists = mode === 'choose' ? ['analysis-versions', 'results', 'documents', 'analysis-references', 'analysis-typed-references'] : [];
+    await Promise.all([load(), ...lists.map(kind => loadOptions(kind))]);
+    if (mounted.current) setNotice(`Updated at ${new Date().toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}.`);
+  }, [mode, load, loadOptions]);
   useEffect(() => { if (usable) void load(); }, [usable, load]);
   useEffect(() => {
     if (usable) return;
@@ -253,5 +260,5 @@ export default function useSnapshotPreparations({ projectId, analysisId, userId,
     linkedPrerequisites, setLinkedPrerequisites, capturedOffers, keepCapturedOffer, documents, setDocuments, notes, setNotes, prerequisites, setPrerequisites,
     library, cursor, loaded, loading, options, optionLoading, selected, original, lastCheck, allowed, phase, busy: !!phase, error, notice,
     serviceId: service.current, writer: usable && canWrite && savedAnalysis?.status === 'active' && allowed === true,
-    load, loadOptions, check, prepare, resume: () => mutate('resume'), remove: () => mutate('delete'), newPreparation, revoke };
+    load, refreshAll, loadOptions, check, prepare, resume: () => mutate('resume'), remove: () => mutate('delete'), newPreparation, revoke };
 }

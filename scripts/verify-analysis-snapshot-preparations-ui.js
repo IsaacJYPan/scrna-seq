@@ -64,8 +64,7 @@ async function verifyPreparations(env) {
   await page.getByRole('textbox', { name: 'Research question or notes', exact: true }).fill(dirty);
   await page.getByRole('button', { name: 'Prepare sharing', exact: true }).click();
   await form(page).getByText('Unsaved overview edits are excluded from this preview.', { exact: true }).waitFor();
-  await form(page).getByRole('region', { name: 'Choose retained findings', exact: true }).getByRole('button', { name: 'Refresh attached tables and figures', exact: true }).click();
-  await form(page).getByRole('region', { name: 'Choose supporting saved source', exact: true }).getByRole('button', { name: 'Refresh saved sources', exact: true }).click();
+  await page.getByRole('button', { name: 'Refresh access and saved preparations', exact: true }).click();
   for (const fixture of fixtures) {
     const card = form(page).getByRole('region', { name: 'Choose retained findings', exact: true }).getByRole('listitem').filter({ has: page.getByText(fixture.caption, { exact: true }) });
     await card.getByRole('button', { name: /^(?:Add table excerpt|Add figure)$/ }).click();
