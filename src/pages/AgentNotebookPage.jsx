@@ -11,7 +11,7 @@ export default function AgentNotebookPage({ currentWs, theme, setActiveTab }) {
     <div className="page-scroll custom-scrollbar">
       <div className="page-column space-y-6">
         <PageHeader title="Agent activity" icon={NotebookPen} className="border-b border-border pb-5"
-          description={<>What AI agents did in <span className="font-bold text-text">{project?.name || 'this project'}</span>, step by step.</>} />
+          description={<>What AI agents did in <span className="inline-block max-w-[18rem] truncate align-bottom font-bold text-text" title={project?.name}>{project?.name || 'this project'}</span>, step by step.</>} />
         {projectId
           ? <AgentNotebook key={projectId} projectId={projectId} role={project?.role || null} theme={theme} onOpenTab={setActiveTab} />
           : <p className="text-sm text-textMuted">Select a project first.</p>}
