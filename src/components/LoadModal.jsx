@@ -37,7 +37,7 @@ function CountInput({ value, onChange, label, onValidityChange, max = 100000 }) 
     <input type="text" inputMode="numeric" aria-label={label} aria-invalid={!valid} value={draft}
       onChange={event => { const next = event.target.value.trim(); setDraft(next); if (/^\d+$/.test(next) && Number(next) <= max) onChange(Number(next)); }}
       onBlur={() => { if (!valid) setDraft(String(value)); }}
-      className={`w-16 rounded border bg-transparent px-1 text-xs text-white text-right focus:outline-none focus:ring-2 focus:ring-cyan-500 ${valid ? 'border-transparent' : 'border-danger'}`} />
+      className={`w-16 rounded border bg-background px-1 text-xs text-text text-right focus:outline-none focus:ring-2 focus:ring-cyan-500 ${valid ? 'border-border' : 'border-danger'}`} />
   </>;
 }
 
@@ -66,6 +66,8 @@ export default function LoadModal({
   const [rdsLoadEnabled, setRdsLoadEnabled] = useState(null);
   // null = not known yet; .h5ad stays offered unless R says SeuratDisk is missing.
   const [h5adLoadEnabled, setH5adLoadEnabled] = useState(null);
+  // Until the server answers, server-dependent sources show "Checking…".
+  const [healthChecked, setHealthChecked] = useState(false);
   React.useEffect(() => {
     let cancelled = false;
     Promise.resolve(window.electronAPI?.apiRequest?.('/health'))
@@ -77,7 +79,8 @@ export default function LoadModal({
         const h5adLoad = Array.isArray(health?.h5ad_load) ? health.h5ad_load[0] : health?.h5ad_load;
         if (!cancelled && typeof h5adLoad === 'boolean') setH5adLoadEnabled(h5adLoad);
       })
-      .catch(() => {});
+      .catch(() => {})
+      .finally(() => { if (!cancelled) setHealthChecked(true); });
     return () => { cancelled = true; };
   }, []);
 
@@ -340,6 +343,7 @@ export default function LoadModal({
         ? 'The demo data is not installed on this analysis server.'
         : '2,700 blood immune cells from 10x Genomics. A quick way to try every step.',
       unavailable: demoInstalled === false,
+      pending: !healthChecked,
       action: loadDemo,
     },
     {
@@ -384,6 +388,7 @@ export default function LoadModal({
         ? 'Turned off on this server, because an .rds file can run code when it is opened. Whoever runs the server can turn it on for files they trust.'
         : 'A Seurat object saved with saveRDS. Only open files you made or trust.',
       unavailable: rdsLoadEnabled === false,
+      pending: !healthChecked,
       action: loadRds,
     },
     {
@@ -395,6 +400,7 @@ export default function LoadModal({
         ? 'Not available: this analysis server does not have the SeuratDisk R package that opens .h5ad and .h5seurat files.'
         : 'AnnData (.h5ad) or .h5seurat files. Needs the SeuratDisk R package.',
       unavailable: h5adLoadEnabled === false,
+      pending: !healthChecked,
       action: loadH5,
     },
   ];
@@ -406,19 +412,19 @@ export default function LoadModal({
   const moreOptions = shownOptions
     .filter(opt => !primaryOptions.includes(opt))
     .sort((a, b) => Number(Boolean(a.unavailable)) - Number(Boolean(b.unavailable)));
-  const showFilterControls = demoInstalled !== false || legacyLocalImportsEnabled;
+  const showFilterControls = (healthChecked && demoInstalled !== false) || legacyLocalImportsEnabled;
   const renderOption = (opt) => {
     const active = loadingId === opt.id;
     return (
       <button
         key={opt.id}
         onClick={opt.action}
-        disabled={isLoading || opt.unavailable}
+        disabled={isLoading || opt.unavailable || opt.pending}
         className={`w-full flex items-center gap-4 p-4 rounded-xl border text-left transition-colors group ${
           active
             ? 'bg-primary/10 border-primary'
             : 'bg-slate-800/60 border-slate-700/50 hover:border-slate-600 hover:bg-slate-800'
-        } ${opt.unavailable ? 'cursor-not-allowed border-dashed hover:bg-slate-800/60' : isLoading && !active ? 'opacity-50 cursor-not-allowed' : ''}`}
+        } ${opt.unavailable ? 'cursor-not-allowed border-dashed hover:bg-slate-800/60' : opt.pending ? 'cursor-wait opacity-60 hover:bg-slate-800/60' : isLoading && !active ? 'opacity-50 cursor-not-allowed' : ''}`}
       >
         <div className={`w-10 h-10 rounded-lg bg-background border border-border flex items-center justify-center flex-shrink-0 transition-colors ${opt.unavailable ? 'opacity-50' : ''}`}>
           {active
@@ -429,6 +435,7 @@ export default function LoadModal({
           <div className="flex flex-wrap items-center gap-2 mb-0.5">
             <span className={`font-bold text-sm ${opt.unavailable ? 'text-textMuted' : 'text-text'}`}>{opt.title}</span>
             {opt.unavailable && <span className="rounded border border-border px-1.5 py-0.5 text-xs text-textMuted">Unavailable</span>}
+            {opt.pending && <span className="rounded border border-border px-1.5 py-0.5 text-xs text-textMuted">Checking…</span>}
             {active && (
               <span role="status" className="text-xs font-semibold px-1.5 py-0.5 rounded border text-primary bg-primary/10 border-primary/20">
                 Loading…<span className="sr-only"> {opt.title}</span>
@@ -645,13 +652,14 @@ export default function LoadModal({
             )}
             {showMore && (
               <>
+                {moreOptions.map(renderOption)}
                 {showFilterControls && (
                   <div className="rounded-xl border border-slate-700/50 bg-slate-800/40 p-4">
                     <div className="flex items-center gap-1.5 text-xs font-medium text-slate-300">
                       <SlidersHorizontal size={12} />
-                      Starting filters
+                      Filters when opening {demoInstalled !== false && legacyLocalImportsEnabled ? 'the demo or a folder' : demoInstalled !== false ? 'the demo' : 'a folder'}
                     </div>
-                    <p className="text-xs text-slate-400 mt-1">Apply to the demo and folder imports below. Uploaded .h5 files set these in their pipeline settings.</p>
+                    <p className="text-xs text-slate-400 mt-1">Drops genes seen in almost no cells and nearly empty droplets. The defaults suit most data. Uploaded .h5 files have their own settings on the Pipelines page.</p>
                     <div className="flex flex-col sm:flex-row gap-3 mt-3">
                       <label className="flex-1 flex items-center justify-between gap-2 bg-slate-800 rounded-lg px-3 py-2 border border-slate-700">
                         <span className="text-xs text-slate-400">Keep genes found in at least</span>
@@ -671,7 +679,6 @@ export default function LoadModal({
                     {invalidFilters.length > 0 && <p role="alert" className="mt-2 text-xs text-danger">Enter a whole number from 0 to 100,000. Until then the last valid value ({minCells} cells, {minFeatures} genes) is used.</p>}
                   </div>
                 )}
-                {moreOptions.map(renderOption)}
               </>
             )}
           </div>

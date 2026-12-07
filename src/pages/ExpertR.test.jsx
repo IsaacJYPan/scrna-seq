@@ -95,8 +95,9 @@ describe('ExpertR', () => {
     render(<ExpertR currentWs={currentWs} datasetInfo={{ id: 'ao_private_1', projectId: 'proj_private_1' }} userId={7} deploymentPolicy={{ expertREnabled: false }} />);
     expect(await screen.findByText(/R console is turned off on this installation/i)).toBeInTheDocument();
     expect(window.electronAPI.getExpertRCapabilities).toHaveBeenCalledWith('proj_private_1');
-    fireEvent.click(screen.getByText('For administrators'));
-    expect(screen.getByText('node scripts/configure-private-r.js --help')).toBeInTheDocument();
+    expect(screen.queryByText('For administrators')).not.toBeInTheDocument();
+    fireEvent.click(screen.getByText('If you run the server yourself'));
+    expect(screen.getByText('npm run local:setup -- --r-console')).toBeInTheDocument();
     await waitFor(() => expect(screen.getByRole('button', { name: 'Check again' })).toBeEnabled());
     fireEvent.click(screen.getByRole('button', { name: 'Check again' }));
     expect(await screen.findByText(/Isolated R runtime ready/)).toBeInTheDocument();

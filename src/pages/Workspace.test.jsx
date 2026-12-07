@@ -343,6 +343,8 @@ describe('Workspace backend-backed project/object UI', () => {
     });
 
     fireEvent.click(screen.getAllByRole('button', { name: /Add dataset/i })[0]);
+    // Server-dependent sources wait for the server's answer before they can be chosen.
+    await waitFor(() => expect(screen.getByRole('button', { name: /PBMC 3k Demo Dataset/i })).toBeEnabled());
     fireEvent.click(screen.getByRole('button', { name: /PBMC 3k Demo Dataset/i }));
 
     await waitFor(() => {
@@ -428,6 +430,8 @@ describe('Workspace backend-backed project/object UI', () => {
     });
 
     fireEvent.click(screen.getAllByRole('button', { name: /Add dataset/i })[0]);
+    // Server-dependent sources wait for the server's answer before they can be chosen.
+    await waitFor(() => expect(screen.getByRole('button', { name: /PBMC 3k Demo Dataset/i })).toBeEnabled());
     fireEvent.click(screen.getByRole('button', { name: /PBMC 3k Demo Dataset/i }));
 
     await waitFor(() => {
@@ -504,7 +508,7 @@ describe('Workspace backend-backed project/object UI', () => {
     expect(props.onCreateAnalysisObjectForLoad).not.toHaveBeenCalled();
   });
 
-  it('routes production imports to the durable Pipeline Manager and hides blocked local loaders', () => {
+  it('routes production imports to the durable Pipeline Manager and hides blocked local loaders', async () => {
     const { props } = renderWorkspace({
       currentWs: {
         ...baseWorkspace,
@@ -518,7 +522,7 @@ describe('Workspace backend-backed project/object UI', () => {
     });
 
     fireEvent.click(screen.getAllByRole('button', { name: /Add dataset/i })[0]);
-    expect(screen.getByRole('button', { name: /PBMC 3k Demo Dataset/i })).toBeInTheDocument();
+    await waitFor(() => expect(screen.getByRole('button', { name: /PBMC 3k Demo Dataset/i })).toBeEnabled());
     expect(screen.getByRole('button', { name: /Upload 10x .h5 files/i })).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /10x folder on this computer/i })).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /Several 10x folders/i })).not.toBeInTheDocument();

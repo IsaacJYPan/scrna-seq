@@ -44,7 +44,7 @@ export default function ExecutionTargetIndicator({ deploymentPolicy = {}, projec
       {pageLabel
         ? <span className="block truncate text-sm font-semibold">{pageLabel}</span>
         : onOpenProjects
-        ? <button type="button" onClick={onOpenProjects} title={projectName ? `${projectName}. Switch project` : "Switch project"} className="flex max-w-full rounded px-1 -mx-1 text-left text-sm font-semibold hover:bg-black/5 dark:hover:bg-white/5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"><span className="min-w-0 truncate">{projectName || 'Select a project'}</span></button>
+        ? <button type="button" onClick={onOpenProjects} title={projectName ? `${projectName}. Switch project` : "Switch project"} className="flex min-w-0 max-w-full overflow-hidden rounded px-1 -mx-1 text-left text-sm font-semibold hover:bg-black/5 dark:hover:bg-white/5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"><span className="min-w-0 truncate">{projectName || 'Select a project'}</span></button>
         : <span className="block truncate text-sm font-semibold" title={projectName || undefined}>{projectName || 'No project selected'}</span>}
     </div>
     <div className="min-w-0 text-right">

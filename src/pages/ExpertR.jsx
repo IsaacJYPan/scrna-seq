@@ -38,7 +38,7 @@ function messageFor(error) {
 const SERVER_SIDE_STATES = new Set(['not-configured', 'unreachable', 'incompatible', 'demo-disabled']);
 
 const ACCESS_MESSAGES = {
-  'not-configured': <>The R console is turned off on this installation. Your analyses are not affected: pipelines and every other page still use R. To get the console, ask whoever runs the server to turn it on.<details className="mt-2 text-xs"><summary className="cursor-pointer">If you run the server yourself</summary>Run <code className="whitespace-nowrap rounded bg-background px-1 py-0.5">npm run local:setup -- --r-console</code> in the app's folder (it needs Docker, and the first build takes 30 to 60 minutes), then restart the app.</details></>,
+  'not-configured': <>The R console is turned off on this installation. Your analyses are not affected: pipelines and every other page still use R. To get the console, ask whoever runs the server to turn it on.<details className="mt-4 text-sm"><summary className="cursor-pointer text-text">If you run the server yourself</summary><p className="mt-2">Run <code className="whitespace-nowrap rounded bg-background px-1 py-0.5">npm run local:setup -- --r-console</code> in the app's folder (it needs Docker, and the first build takes 30 to 60 minutes), then restart the app.</p></details></>,
   unreachable: 'The isolated R runtime is unavailable. Ask the installation administrator to start or reconnect it, then check again.',
   incompatible: 'The R runtime does not match this installation’s supported profile. The installation administrator must update its image or connection credentials.',
   'access-required': 'Your account needs R execution access. An administrator can grant access, or an owner can give you an analyst role when project-role access is enabled.',
@@ -170,21 +170,21 @@ export default function ExpertR({ currentWs, datasetInfo, deploymentPolicy = {},
         <div className="page-column">
           <PageHeader title="R console" icon={Code2} />
           <div className="mt-6 max-w-2xl rounded-xl border border-border bg-surface p-6">
-          <p className="text-sm">
+          <div className="text-sm">
             {ACCESS_MESSAGES[status] || (publicDemo
               ? 'R console is intentionally unavailable in the public demo.'
               : 'R console is not enabled for your account. Ask a project owner or your administrator.')}
-          </p>
+          </div>
           {error && <p role="alert" className="mt-3 text-sm text-red-300">{error}</p>}
           {!publicDemo && <>
             <button type="button" className="btn btn-secondary mt-4" disabled={checkingRuntime || typeof window.electronAPI?.getExpertRCapabilities !== 'function'} onClick={refreshCapability}>{checkingRuntime ? 'Checking the R console…' : 'Check again'}</button>
             {checkResult && !checkingRuntime && <span role="status" className="ml-3 text-sm text-textMuted">{checkResult}</span>}
-            <details className="mt-4 text-sm"><summary className="cursor-pointer text-text">For administrators</summary>
+            {status !== 'not-configured' && <details className="mt-4 text-sm"><summary className="cursor-pointer text-text">For administrators</summary>
               <p className="mt-3">R console runs in a separate, isolated R runtime, and needs a project role or account grant.</p>
               <p className="mt-3">The installation administrator can configure a pinned R image and the dedicated isolated runtime using:</p>
               <code className="mt-2 block break-all rounded bg-background p-3">node scripts/configure-private-r.js --help</code>
               <p className="mt-3">The setup preflight checks the runtime before enabling it. New private installations use owner, admin, and analyst project roles. Administrators can explicitly revoke account access.</p>
-            </details>
+            </details>}
           </>}
           {projectId && !SERVER_SIDE_STATES.has(status) && (
             <button type="button" className="btn btn-secondary mt-4" onClick={() => setActiveTab?.('team')}>
