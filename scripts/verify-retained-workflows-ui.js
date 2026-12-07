@@ -258,7 +258,7 @@ async function main({ artifactDirectory } = {}) {
     await outline.getByRole('button', { name: 'Linked material (1)', exact: true }).click();
     await page.getByRole('button', { name: 'Inspect saved version', exact: true }).click();
     await retained(page).getByText('Captured source checksum verified', { exact: true }).waitFor(); await capture(page, 'analysis-linked-common-snapshot-inspector');
-    await page.getByRole('button', { name: 'Analysis overview', exact: true }).click(); await browse(page);
+    await page.getByRole('button', { name: 'Back to analysis', exact: true }).click(); await browse(page);
     await reveal(page);
     for (const viewport of [{ width: 1366, height: 768 }, { width: 1440, height: 900 }, { width: 390, height: 844 }]) {
       await page.setViewportSize(viewport);

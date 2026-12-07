@@ -245,7 +245,7 @@ async function main({ artifactDirectory } = {}) {
     await selectNotebook(page, secondDocument.title);
     await cell(page, 'Python cell 1').getByRole('button', { name: 'Edit source', exact: true }).click();
     assert((await page.getByRole('textbox', { name: 'Python cell 1 source', exact: true }).innerText()).includes('draft_annotation'), 'The second document draft was lost.');
-    await page.getByRole('button', { name: 'Analysis overview', exact: true }).click(); await openNotebooks(page, secondAnalysis);
+    await page.getByRole('button', { name: 'Back to analysis', exact: true }).click(); await openNotebooks(page, secondAnalysis);
     const thirdDocument = await newNotebook(page, 'Cluster evidence');
     await page.getByRole('button', { name: 'Remove cell 1', exact: true }).click();
     await page.getByRole('button', { name: 'Add Markdown', exact: true }).click();
@@ -255,7 +255,7 @@ async function main({ artifactDirectory } = {}) {
     await page.getByRole('heading', { name: 'Evidence question', exact: true }).waitFor();
     await cell(page, 'Markdown cell 1').getByRole('button', { name: 'Edit text', exact: true }).click();
     await narrativeOnly.press('Escape'); await page.getByRole('heading', { name: 'Evidence question', exact: true }).waitFor();
-    await page.getByRole('button', { name: 'Analysis overview', exact: true }).click(); await openNotebooks(page, currentAnalysis);
+    await page.getByRole('button', { name: 'Back to analysis', exact: true }).click(); await openNotebooks(page, currentAnalysis);
     await selectNotebook(page, retainedFirst.title);
     await cell(page, 'R cell 1').getByRole('button', { name: 'Edit source', exact: true }).click();
     const returnedEditor = page.getByRole('textbox', { name: 'R cell 1 source', exact: true });
@@ -273,11 +273,11 @@ async function main({ artifactDirectory } = {}) {
     await newForm.getByRole('button', { name: 'Retry create', exact: true }).waitFor();
     assert(await newForm.getByLabel('New notebook title', { exact: true }).isDisabled(), 'Unknown creation allowed payload editing.');
     await capture(page, 'unconfirmed-create');
-    await page.getByRole('button', { name: 'Analysis overview', exact: true }).click(); await openNotebooks(page, secondAnalysis);
+    await page.getByRole('button', { name: 'Back to analysis', exact: true }).click(); await openNotebooks(page, secondAnalysis);
     await ensureOutline(page); await outline(page).getByRole('button', { name: 'New notebook', exact: true }).click();
     await newForm.getByLabel('New notebook title', { exact: true }).fill('Different analysis form');
     await newForm.getByLabel('New notebook language', { exact: true }).selectOption('python');
-    await page.getByRole('button', { name: 'Analysis overview', exact: true }).click(); await openNotebooks(page, currentAnalysis);
+    await page.getByRole('button', { name: 'Back to analysis', exact: true }).click(); await openNotebooks(page, currentAnalysis);
     await newForm.getByRole('button', { name: 'Retry create', exact: true }).waitFor();
     assert((await newForm.getByLabel('New notebook title', { exact: true }).inputValue()) === 'Recovered notebook'
       && (await newForm.getByLabel('New notebook language', { exact: true }).inputValue()) === 'R', 'Another analysis form mislabeled the frozen pending creation.');
@@ -372,7 +372,7 @@ async function main({ artifactDirectory } = {}) {
     for (const url of [documentsPath(), documentPath(copy), documentPath(copy) + '/versions/' + copy.versionId]) assert((await api(outsider, url)).status === 404, 'Nonmember discovered notebook source or identity.');
     check('Shared source is readable by project viewers, editing stays disabled in UI/API, and nonmembers receive existence-neutral 404s.');
 
-    await page.getByRole('button', { name: 'Analysis overview', exact: true }).click();
+    await page.getByRole('button', { name: 'Back to analysis', exact: true }).click();
     const archiveReply = page.waitForResponse(value => new URL(value.url()).pathname === analysisPath() + '/' + currentAnalysis.id && value.request().method() === 'PATCH');
     await selectedAnalysis(page).getByRole('button', { name: 'Archive', exact: true }).click();
     assert((await archiveReply).status() === 200, 'Analysis archive did not persist.');

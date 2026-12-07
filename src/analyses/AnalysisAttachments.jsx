@@ -216,7 +216,7 @@ function AttachmentCollection({ projectId, projectName, analysis, userId, role, 
   const selectedCurrent = selectedRevision && items.find(item => item.id === selection.item.id);
   return <section aria-label="Outside results" className="flex h-full min-h-0 flex-col overflow-hidden bg-background px-4 py-6 text-text sm:px-8">
     <header className="mx-auto mb-5 w-full max-w-6xl shrink-0">
-      <button ref={overviewBack} type="button" className="mb-4 inline-flex items-center gap-2 text-sm text-textMuted underline" onClick={onClose}><ArrowLeft size={14} />Back to analysis</button>
+      <button ref={overviewBack} type="button" className="btn btn-secondary inline-flex items-center gap-1.5 text-xs mb-4" onClick={onClose}><ArrowLeft size={14} aria-hidden="true" />Back to analysis</button>
       <p className="text-xs text-textMuted">{projectName || 'Current project'}</p><h2 className="mt-1 break-words text-2xl font-semibold">Outside results</h2>
       <p className="mt-2 break-words text-sm text-textMuted">{analysis.name} · Keep an existing result with its caption and context.</p>
     </header>

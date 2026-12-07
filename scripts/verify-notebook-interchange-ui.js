@@ -136,7 +136,7 @@ async function main({ artifactDirectory } = {}) {
     await nav(target, /^Projects,/);
     await target.getByRole('button', { name: row(service.project.name) }).click();
     await nav(target, 'Analyses');
-    const overview = target.getByRole('button', { name: 'Analysis overview', exact: true }); if (await overview.isVisible()) await overview.click();
+    const overview = target.getByRole('button', { name: 'Back to analysis', exact: true }); if (await overview.isVisible()) await overview.click();
     const list = target.getByRole('region', { name: 'Project analyses', exact: true });
     await list.getByRole('button', { name: 'Refresh analyses', exact: true }).click();
     await list.getByRole('button', { name: row(analysis.name) }).click();

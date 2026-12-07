@@ -47,7 +47,7 @@ describe('common analysis shell', () => {
     expect(screen.getByText('Immune cohort')).toBeVisible();
     expect(screen.getByText('Treatment response')).toBeVisible();
     expect(screen.getByText('Draft edited')).toBeVisible();
-    fireEvent.click(screen.getByRole('button', { name: 'Analysis overview' })); expect(overview).toHaveBeenCalledOnce();
+    fireEvent.click(screen.getByRole('button', { name: 'Back to analysis' })); expect(overview).toHaveBeenCalledOnce();
     fireEvent.click(screen.getByRole('button', { name: 'Save document' })); expect(save).toHaveBeenCalledOnce();
     expect(screen.queryByRole('dialog')).toBeNull();
     expect(screen.queryByRole('complementary')).toBeNull();

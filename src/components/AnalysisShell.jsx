@@ -83,7 +83,7 @@ export default function AnalysisShell({
           </div>
           <h2 id={headingId} className="break-words text-lg font-semibold leading-7">{documentTitle || analysisName || 'Analysis'}</h2>
         </div>
-        {onOpenOverview && <button type="button" className="btn btn-secondary shrink-0 text-xs" onClick={onOpenOverview}><ArrowLeft size={14} aria-hidden="true" />Analysis overview</button>}
+        {onOpenOverview && <button type="button" className="btn btn-secondary inline-flex items-center gap-1.5 text-xs shrink-0" onClick={onOpenOverview}><ArrowLeft size={14} aria-hidden="true" />Back to analysis</button>}
       </div>
       {status && <div className="mt-2 text-xs text-textMuted">{status}</div>}
       {toolbar && <div aria-label="Document actions" className="mt-3 flex flex-wrap items-center gap-2">{toolbar}</div>}

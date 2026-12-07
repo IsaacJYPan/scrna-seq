@@ -242,7 +242,7 @@ async function main({ artifactDirectory } = {}) {
       baseVersion: original.version, baseVersionId: original.versionId, title: 'Forbidden copy', content: original.content } });
     assert(privateWrite.status === 403, 'Project viewer admitted a private source write.');
     await capture(viewer, 'viewer-no-private-source-light-1366', 'light');
-    await page.getByRole('button', { name: 'Analysis overview', exact: true }).click();
+    await page.getByRole('button', { name: 'Back to analysis', exact: true }).click();
     const selected = page.getByRole('region', { name: 'Selected analysis', exact: true });
     const archiving = page.waitForResponse(response => new URL(response.url()).pathname === analysesPath() + '/' + analysis.id && response.request().method() === 'PATCH');
     await selected.getByRole('button', { name: 'Archive', exact: true }).click(); assert((await archiving).status() === 200, 'Analysis archive did not persist.');

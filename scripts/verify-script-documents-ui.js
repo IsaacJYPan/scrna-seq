@@ -265,9 +265,9 @@ async function main({ artifactDirectory } = {}) {
     await panel(page).getByRole('button', { name: 'Retry import', exact: true }).waitFor();
     assert(await panel(page).getByLabel('Script document title', { exact: true }).isDisabled(), 'Unknown import allowed title mutation.');
     await capture(page, 'pending-python-import-light-1366', 'light');
-    await page.getByRole('button', { name: 'Analysis overview', exact: true }).click(); await openDocuments(page, secondAnalysis);
+    await page.getByRole('button', { name: 'Back to analysis', exact: true }).click(); await openDocuments(page, secondAnalysis);
     await prepareImport(page, { name: 'other-analysis.R', mimeType: 'text/plain', buffer: Buffer.from('other_source <- 1L\n') }, 'Other analysis local preparation');
-    await page.getByRole('button', { name: 'Analysis overview', exact: true }).click(); await openDocuments(page);
+    await page.getByRole('button', { name: 'Back to analysis', exact: true }).click(); await openDocuments(page);
     assert((await panel(page).getByLabel('Script document title', { exact: true }).inputValue()) === 'Recovered Python import', 'Another analysis relabeled the admitted import.');
     assert((await panel(page).innerText()).includes('pending-analysis.py') && (await panel(page).innerText()).includes('Python'), 'Pending source lost its true file/language presentation.');
     const recovered = await confirmImport(page, 200);
@@ -275,10 +275,10 @@ async function main({ artifactDirectory } = {}) {
     const admissions = creates().slice(pendingStart);
     assert(admissions.length === 2 && admissions[0].requestId === admissions[1].requestId && admissions[0].payloadSha256 === admissions[1].payloadSha256, 'Cross-analysis import recovery changed its UUID/payload.');
     await exportBytes(page, 'pending-analysis.py', pendingBytes, 'python-bom-recovered');
-    await page.getByRole('button', { name: 'Analysis overview', exact: true }).click(); await openDocuments(page, secondAnalysis);
+    await page.getByRole('button', { name: 'Back to analysis', exact: true }).click(); await openDocuments(page, secondAnalysis);
     assert((await panel(page).getByLabel('Script document title', { exact: true }).inputValue()) === 'Other analysis local preparation', 'Recovering the first analysis discarded the second local import preview.');
     await panel(page).getByRole('button', { name: 'Cancel', exact: true }).click();
-    await page.getByRole('button', { name: 'Analysis overview', exact: true }).click(); await openDocuments(page); await selectDocument(page, pythonDocument.title);
+    await page.getByRole('button', { name: 'Back to analysis', exact: true }).click(); await openDocuments(page); await selectDocument(page, pythonDocument.title);
     check('A genuinely dropped import reply retains file type/name and independent analysis previews; the exact UUID/payload retry resolves the original admitted Python BOM/CRLF version.');
 
     for (const viewport of [{ width: 1366, height: 768 }, { width: 1440, height: 900 }, { width: 390, height: 844 }]) {

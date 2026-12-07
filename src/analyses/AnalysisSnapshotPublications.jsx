@@ -1,3 +1,4 @@
+import { ArrowLeft } from 'lucide-react';
 import React, { useEffect, useRef } from 'react';
 import useSnapshotPublications from './useSnapshotPublications';
 import { readSnapshotPublicationView, readSnapshotPublicationDocument } from './snapshotPublicationApi';
@@ -36,7 +37,7 @@ export default function AnalysisSnapshotPublications(props) {
   const showActivity = () => { if (activityAvailable) { navigate('activity'); void state.loadActivity(); } };
   return <section aria-label="Published analysis snapshots" className="flex h-full min-h-0 min-w-0 flex-col bg-background text-text">
     <header className="flex shrink-0 flex-wrap items-center justify-between gap-3 border-b border-border px-4 py-3 sm:px-8">
-      <div className="min-w-0"><button type="button" className="text-xs text-textMuted underline" onClick={props.onBack}>{props.returnToPreparation ? 'Back to private preparation' : 'Back to analysis'}</button>
+      <div className="min-w-0"><button type="button" className="btn btn-secondary inline-flex items-center gap-1.5 text-xs" onClick={props.onBack}><ArrowLeft size={14} aria-hidden="true" />{props.returnToPreparation ? 'Back to private preparation' : 'Back to analysis'}</button>
         <h2 ref={heading} tabIndex={-1} className="mt-1 text-lg font-semibold focus-visible:outline-none">Published snapshots</h2></div>
       <div className="flex flex-wrap gap-3 text-xs"><button type="button" className="text-primary underline" onClick={() => navigate('list')}>Browse published snapshots</button>
         <button type="button" className="text-primary underline" disabled={!activityAvailable} onClick={showActivity}>Your sharing activity</button>

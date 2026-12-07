@@ -81,7 +81,7 @@ async function main() {
     await navigate(target, /^Projects,/);
     await target.getByRole('button', { name: exact(service.project.name) }).click();
     await navigate(target, 'Analyses');
-    const overview = target.getByRole('button', { name: 'Analysis overview', exact: true });
+    const overview = target.getByRole('button', { name: 'Back to analysis', exact: true });
     if (await overview.isVisible()) await overview.click();
     const list = target.getByRole('region', { name: 'Project analyses', exact: true });
     await list.getByRole('button', { name: 'Refresh analyses', exact: true }).click();
