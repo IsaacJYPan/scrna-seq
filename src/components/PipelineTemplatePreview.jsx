@@ -84,12 +84,10 @@ function ResultView({ view }) {
   const title = definition.title || VIEW_LABELS[definition.type] || 'Result preview';
   const Icon = definition.type === 'artifactTable' ? TableProperties : FileClock;
   return (
-    <div className="rounded border border-border bg-surface/40 p-3">
-      <div className="flex items-center gap-2 text-sm font-bold text-text">
-        <Icon size={15} className="text-primary" />
-        {title}
-      </div>
-    </div>
+    <p className="flex items-center gap-2 text-sm text-text">
+      <Icon size={15} className="text-textMuted" aria-hidden="true" />
+      {title}
+    </p>
   );
 }
 
@@ -104,7 +102,7 @@ export default function PipelineTemplatePreview({ manifest }) {
           Workflow preview
         </h3>
         <p className="mt-1 max-w-4xl text-sm text-textMuted">
-          The settings and results each step offers. To run a step, open the pipeline.
+          The settings and results each step offers. To run the pipeline, use Go to Run analysis.
         </p>
       </div>
 
@@ -126,11 +124,11 @@ export default function PipelineTemplatePreview({ manifest }) {
                       parameter={parameter}
                       inputId={`pipeline-preview-${manifest.id}-${tab.id}-${parameter.key}`}
                     />
-                  )) : <p className="text-sm text-textMuted">No settings are needed for this step.</p>}
+                  )) : <p className="text-sm text-textMuted">This step uses the Pipeline settings you choose under Run analysis.</p>}
                 </fieldset>
                 <div>
                   <div className="mb-2 text-xs font-medium text-textMuted">Results</div>
-                  <div className="space-y-3">
+                  <div className="space-y-1.5">
                     {(tab.resultViews || []).length > 0 ? (tab.resultViews || []).map((view, index) => (
                       <ResultView key={`${typeof view === 'string' ? view : view.type}-${index}`} view={view} />
                     )) : <p className="text-sm text-textMuted">Results will appear in Runs &amp; Results.</p>}

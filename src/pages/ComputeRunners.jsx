@@ -148,7 +148,7 @@ export default function ComputeRunners({ isActive }) {
       </button>
       {/* Always present, so the card does not grow on the first keystroke. */}
       <p id="runner-code-hint" className="min-h-4 basis-full text-xs text-textMuted">
-        {codeLength === 8 ? '' : codeLength === 0 ? 'Enter the 8-character code to connect.'
+        {codeLength === 8 ? '' : codeLength === 0 ? 'Enter the code (8 letters and digits; the hyphen is optional) to connect.'
           : codeLength > 8 ? 'The code has 8 letters and digits; this has too many.'
           : `${8 - codeLength} more character${8 - codeLength === 1 ? '' : 's'} to go.`}
       </p>

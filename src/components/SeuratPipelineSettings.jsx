@@ -39,6 +39,12 @@ const HINTS = {
   umapMinDist: 'Lower packs similar cells closer together.',
 };
 
+// Spots hold several cells, so the single-cell reasons do not apply.
+const SPATIAL_HINTS = {
+  minFeaturesFilter: 'Fewer genes usually means a spot with little or damaged tissue.',
+  maxFeaturesFilter: 'Very many genes can mean folded tissue or another artifact.',
+};
+
 export default function SeuratPipelineSettings({ params, setParams, controls, multiSample = false, spatial = false, problems = {} }) {
   const id = useId();
   const set = (key, value) => setParams(previous => ({ ...previous, [key]: value }));
@@ -70,7 +76,7 @@ export default function SeuratPipelineSettings({ params, setParams, controls, mu
           const next = Math.min(control.max, Math.max(control.min, current + (event.key === 'ArrowUp' ? step : -step)));
           set(key, String(Number(next.toFixed(places))));
         }} />
-      {HINTS[key] && <span className="block text-xs font-normal text-textMuted">{unit(HINTS[key])}</span>}
+      {HINTS[key] && <span className="block text-xs font-normal text-textMuted">{spatial && SPATIAL_HINTS[key] ? SPATIAL_HINTS[key] : unit(HINTS[key])}</span>}
       {problem && <span id={messageId} className="block text-xs font-normal text-danger">{problem}</span>}
     </div>;
   };

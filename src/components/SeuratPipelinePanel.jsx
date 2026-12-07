@@ -968,7 +968,7 @@ export function SeuratPipelinePanel({
               {datasets.length === 0 ? (
                 <p className="text-sm text-textMuted">
                   {spatialMode
-                    ? 'No files yet. Upload a Visium bundle for each tissue section.'
+                    ? 'No files yet. For each tissue section, zip the Space Ranger output folder (outs) and upload the ZIP.'
                     : 'No files yet. Upload the filtered_feature_bc_matrix.h5 file from each Cell Ranger sample.'}
                 </p>
               ) : (
@@ -1136,7 +1136,7 @@ export function SeuratPipelinePanel({
               <div className="border-t border-border p-4 sm:p-5">
               {multiSampleMode && (
                 <div className="mt-3 rounded border border-primary/20 bg-primary/5 px-3 py-3 text-xs text-textMuted" role="status">
-                  <p className="font-bold text-text">Multi-condition preparation</p>
+                  <p className="font-bold text-text">Samples and conditions</p>
                   <p className="mt-1">
                     {multiSampleRows.length} selected sample{multiSampleRows.length === 1 ? '' : 's'} across {multiSampleConditionCounts.size} condition{multiSampleConditionCounts.size === 1 ? '' : 's'}.
                   </p>
@@ -1146,7 +1146,7 @@ export function SeuratPipelinePanel({
                     </p>
                   ))}
                   {multiSampleRows.length === 0 && (
-                    <p className="mt-2">Upload two or more samples, select them above, and give each a condition.</p>
+                    <p className="mt-2">Upload one .h5 file per sample. Each file then appears above, where you tick it and choose its condition. Conditions are set up under Study design.</p>
                   )}
                   {multiSampleRows.length > 0 && !multiSampleDesignValid && duplicateMultiSampleFiles.length === 0 && (
                     <p className="mt-2 text-amber-800 dark:text-amber-200">
@@ -1207,6 +1207,7 @@ export function SeuratPipelinePanel({
                   Preview QC first
                 </button>
               )}
+              {spatialMode && <span className="text-xs text-textMuted">A QC preview is not available for spatial data yet. Check the QC plots in the finished run.</span>}
               </div>
               {settingProblemCount > 0 && (
                 <p className="mt-2 text-sm text-danger">{settingProblemCount === 1 ? 'One setting needs' : `${settingProblemCount} settings need`} fixing before this can run. {settingsOpen
