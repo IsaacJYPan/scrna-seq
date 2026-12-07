@@ -580,7 +580,7 @@ function(res, req) {
     raw_obj <<- obj
     if (!"percent.mt" %in% colnames(global_obj@meta.data)) {
       mark_live_session_changed()
-      global_obj[["percent.mt"]] <<- PercentageFeatureSet(global_obj, pattern = "^MT-")
+      global_obj[["percent.mt"]] <<- PercentageFeatureSet(global_obj, pattern = "^[Mm][Tt]-")
     }
     nnz <- tryCatch(length(GetAssayData(global_obj, layer = "counts")@x), error = function(e) NA)
     total <- as.numeric(nrow(global_obj)) * as.numeric(ncol(global_obj))
@@ -631,7 +631,7 @@ function(res, path) {
     }
     if (!"percent.mt" %in% colnames(global_obj@meta.data)) {
       mark_live_session_changed()
-      global_obj[["percent.mt"]] <<- PercentageFeatureSet(global_obj, pattern = "^MT-")
+      global_obj[["percent.mt"]] <<- PercentageFeatureSet(global_obj, pattern = "^[Mm][Tt]-")
     }
     make_provenance(
       result = list(
@@ -2894,7 +2894,7 @@ function(res, req) {
 
   # Ensure percent.mt exists in baseline
   if (!"percent.mt" %in% colnames(target_base@meta.data)) {
-    target_base[["percent.mt"]] <- PercentageFeatureSet(target_base, pattern = "^MT-")
+    target_base[["percent.mt"]] <- PercentageFeatureSet(target_base, pattern = "^[Mm][Tt]-")
   }
   
   # Calculate removal reasons for the summary cards
@@ -2948,7 +2948,7 @@ function(res, req) {
     # The filter reads percent.mt, so the recorded code must compute it the
     # same way this handler does when the loaded object lacks it.
     script_text = paste0(
-      "if (!\"percent.mt\" %in% colnames(obj[[]])) obj[[\"percent.mt\"]] <- PercentageFeatureSet(obj, pattern = \"^MT-\")\n",
+      "if (!\"percent.mt\" %in% colnames(obj[[]])) obj[[\"percent.mt\"]] <- PercentageFeatureSet(obj, pattern = \"^[Mm][Tt]-\")\n",
       "obj <- subset(obj, subset = nFeature_RNA > ", feat_min, " & nFeature_RNA < ", feat_max, " & percent.mt < ", mt_limit, " & nCount_RNA > ", count_min, ")"
     ),
     operation = "quality-control",
@@ -4869,7 +4869,7 @@ function(res) {
     # Compute percent.mt if not already present
     if (!"percent.mt" %in% colnames(global_obj@meta.data)) {
       mark_live_session_changed()
-      global_obj[["percent.mt"]] <<- PercentageFeatureSet(global_obj, pattern = "^MT-")
+      global_obj[["percent.mt"]] <<- PercentageFeatureSet(global_obj, pattern = "^[Mm][Tt]-")
     }
     
     cell_count <- ncol(global_obj)

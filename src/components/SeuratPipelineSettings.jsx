@@ -22,6 +22,18 @@ export const SEURAT_PARAMETER_LABELS = {
   variableFeatures: 'Variable features', umapComponents: 'UMAP components', binSizeUm: 'Visium HD bin size (µm)',
 };
 const LABELS = SEURAT_PARAMETER_LABELS;
+// One line on what each setting does, shown under its box.
+const HINTS = {
+  minFeaturesFilter: 'Fewer genes usually means an empty droplet.',
+  maxFeaturesFilter: 'More genes often means two cells captured together.',
+  maxPercentMt: 'Genes named MT- (human) or mt- (mouse). High values suggest dying cells.',
+  variableFeatures: 'The most variable genes, used for PCA.',
+  pcaDims: 'How many principal components to calculate.',
+  clusterDims: 'Components used to group similar cells.',
+  clusterResolution: 'Higher gives more, smaller clusters.',
+  umapNeighbors: 'Higher keeps more of the overall layout.',
+  umapMinDist: 'Lower packs similar cells closer together.',
+};
 
 export default function SeuratPipelineSettings({ params, setParams, controls, multiSample = false, spatial = false, problems = {} }) {
   const id = useId();
@@ -40,7 +52,9 @@ export default function SeuratPipelineSettings({ params, setParams, controls, mu
         data-parameter={key} className={`input tabular-nums${problem ? ' !border-danger' : ''}`}
         aria-invalid={problem ? true : undefined} aria-describedby={problem ? messageId : undefined}
         value={params[key]} onChange={event => set(key, event.target.value)} />
-      {problem && <span id={messageId} className="block text-xs font-normal text-danger">{problem}</span>}
+      {problem
+        ? <span id={messageId} className="block text-xs font-normal text-danger">{problem}</span>
+        : HINTS[key] && <span className="block text-xs font-normal text-textMuted">{unit(HINTS[key])}</span>}
     </div>;
   };
   return <div className="pipeline-settings">
