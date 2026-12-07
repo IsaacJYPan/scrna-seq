@@ -144,6 +144,11 @@ export function displayProvenanceLabel(operation) {
   return PROVENANCE_LABELS[operation] || 'Recorded analysis step';
 }
 
+/** A recorded operation in words, or the operation itself when it has no friendly name. */
+export function displayOperationLabel(operation) {
+  return JOB_LABELS[operation] || PROVENANCE_LABELS[operation] || operation;
+}
+
 export function displayStatus(status) {
   const labels = {
     queued: 'Waiting for compute',

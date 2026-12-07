@@ -5,9 +5,11 @@ import ExecutionTargetEvidence from './ExecutionTargetEvidence';
 import useExecutionTarget from '../runtime/useExecutionTarget';
 import { TARGET_DISCONNECTED_MESSAGE } from '../runtime/executionTarget';
 import ExactDetails from './ExactDetails';
+import { displayOperationLabel, displayStatus } from '../pages/projectHistory/historyDisplay';
 
-const kinds = { all: 'All executions', guided: 'Guided jobs', workflow: 'Recipe steps', 'expert-r': 'Expert R jobs', 'live-r': 'Live R changes', 'r-console':'Private R console', provenance: 'Imported provenance' };
+const kinds = { all: 'All executions', guided: 'Pipeline and analysis runs', workflow: 'Recipe steps', 'expert-r': 'R scripts', 'live-r': 'Live R changes', 'r-console':'Private R console', provenance: 'Imported records' };
 const date = value => value ? new Date(value).toLocaleString() : 'Not recorded';
+const statusText = item => item.outcome || (displayStatus(item.status) === 'Unknown' ? item.status : displayStatus(item.status));
 const precision = value => String(value || 'unavailable').replace(/-/g, ' ');
 function ArtifactRows({ items, onInspect }) {
   return <ul className="space-y-2">{items.map((item, index) => <li key={`${item.versionId || item.analysisObjectId || item.datasetId || 'input'}-${index}`} className="rounded border border-border p-2 text-xs space-y-1">
@@ -82,13 +84,13 @@ export default function ExecutionHistory({ projectId, userId }) {
     {error && <p role="alert" className="text-danger text-sm">{error}</p>}
     <div className="grid gap-4 lg:grid-cols-[minmax(220px,1fr)_minmax(0,2fr)]">
       <div className="space-y-2 max-h-[650px] overflow-auto" aria-label="Recorded executions">{items.map(item => <button key={item.id} type="button" className={`w-full rounded border p-3 text-left ${selected?.id === item.id ? 'border-primary bg-primary/5' : 'border-border'}`} onClick={() => open(item)}>
-        <span className="block text-sm font-medium break-words">{item.operation}</span><span className="block text-xs text-textMuted">{kinds[item.kind]} · {item.outcome||item.status} · {date(item.createdAt)}</span><span className="block text-xs text-textMuted">{String(item.owner.id) === String(userId) ? 'You' : item.owner.displayName}{!item.detailAvailable ? ' · private details' : ''}</span><span className="block break-all text-xs">{item.id}</span>
+        <span className="block text-sm font-medium break-words">{displayOperationLabel(item.operation)}</span><span className="block text-xs text-textMuted">{kinds[item.kind]} · {statusText(item)} · {date(item.createdAt)}</span><span className="block text-xs text-textMuted">{String(item.owner.id) === String(userId) ? 'You' : item.owner.displayName}{!item.detailAvailable ? ' · private details' : ''}</span><span className="sr-only"> Record {item.id}</span>
       </button>)}{!loading && !items.length && <p className="text-sm text-textMuted">No execution records are available for this category.</p>}{cursor && <button className="btn btn-secondary text-xs" disabled={loading} onClick={() => refresh(cursor)}>More executions</button>}</div>
       <div className="min-w-0 space-y-3">
         {opening && <p role="status" className="text-sm">Loading execution evidence…</p>}
         {selected && !selected.detailAvailable && <p className="text-sm text-textMuted">This collaborator’s run is visible as project activity. Its source, parameters, private inputs, and outputs require separate sharing authorization.</p>}
         {detail && <>
-          <h4 className="font-semibold break-words">{detail.operation} · {detail.outcome||detail.status}</h4>
+          <h4 className="font-semibold break-words">{displayOperationLabel(detail.operation)} · {statusText(detail)}</h4>
           <dl className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-4 gap-y-1 text-xs"><dt>Record</dt><dd className="break-all">{detail.id}</dd><dt>Evidence</dt><dd>{precision(detail.origin)}</dd><dt>Queued/recorded</dt><dd>{date(detail.timestamps.createdAt)}</dd><dt>R event time</dt><dd>{date(detail.timestamps.recordedAt)}</dd><dt>Started</dt><dd>{date(detail.timestamps.startedAt)}</dd><dt>Finished</dt><dd>{date(detail.timestamps.completedAt)}</dd><dt>Target</dt><dd>{detail.target.id || 'Not recorded'} · {precision(detail.target.precision)}</dd></dl>
           {detail.target.note && <p className="text-xs text-textMuted">{detail.target.note}</p>}
           <ExecutionTargetEvidence target={detail.target}/>

@@ -52,7 +52,7 @@ it('distinguishes confirmed interrupted commands and identifies a new session wi
   listExecutionHistory.mockResolvedValue({items:[{...item,kind:'r-console',status:'failed',outcome:'interrupted'}],nextCursor:null});
   getExecutionHistory.mockResolvedValue({...detail,kind:'r-console',status:'failed',outcome:'interrupted',kernel:{available:true,generation:'c'.repeat(64),order:1,restartedFromKernelId:'pk_original',scope:'Private R generation.'}});
   render(<ExecutionHistory {...props}/>);await select();
-  expect(screen.getByRole('heading',{name:'expert.r.v1 · interrupted'})).toBeVisible();
+  expect(screen.getByRole('heading',{name:'R console · interrupted'})).toBeVisible();
   expect(screen.getByText('Restarted from pk_original · earlier unsaved memory was discarded')).toBeInTheDocument();
   expect(screen.getByText('<script>inert content</script>')).toBeInTheDocument();
 });
