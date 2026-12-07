@@ -203,8 +203,8 @@ export default function ServerDataImporter({ projectId, userId, canWrite = false
 
   return <section aria-label="Import server data" className="rounded-lg border border-border p-3 space-y-3">
     <div className="flex flex-wrap items-center justify-between gap-3"><div className="min-w-0"><h4 className="font-medium">Import data already on this server</h4><p className="text-xs text-textMuted">Choose a file from a folder the server administrator has shared with this project. Cairn keeps its own copy, so later changes to the server file don't affect your results.</p></div>
-      <div className="flex flex-wrap gap-2">{writer && <button type="button" className="btn btn-secondary text-sm" disabled={blocked || loading || pending} onClick={openBrowser}>Browse server data</button>}
-        <button type="button" className="btn btn-secondary text-sm" disabled={blocked || savedLoading} onClick={() => savedOpen ? setSavedOpen(false) : loadSaved()} aria-expanded={savedOpen}>Previous server imports</button></div>
+      <div className="flex flex-wrap gap-2">{writer && <button type="button" className="btn btn-secondary btn-toggle text-sm" disabled={blocked || loading || pending} onClick={() => open ? setOpen(false) : openBrowser()} aria-expanded={open}>Browse server data</button>}
+        <button type="button" className="btn btn-secondary btn-toggle text-sm" disabled={blocked || savedLoading} onClick={() => savedOpen ? setSavedOpen(false) : loadSaved()} aria-expanded={savedOpen}>Previous server imports</button></div>
     </div>
     {blocked && <p role="status" className="text-sm text-textMuted">{TARGET_DISCONNECTED_MESSAGE}</p>}
     {error && <p role="alert" className="text-sm text-danger">{error}</p>}

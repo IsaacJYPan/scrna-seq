@@ -102,7 +102,7 @@ export default function PipelineTemplatePreview({ manifest }) {
           Workflow preview
         </h3>
         <p className="mt-1 max-w-4xl text-sm text-textMuted">
-          The settings and results each step offers. To run the pipeline, use Go to Run analysis.
+          The settings and results each step offers. To run it, use the Go to Run analysis button.
         </p>
       </div>
 

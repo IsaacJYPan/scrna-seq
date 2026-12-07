@@ -53,6 +53,9 @@ export default function AccountSecurity({ user, isActive = true, onPasswordChang
     && currentPassword !== newPassword
     && status.phase !== 'saving';
 
+  // Only flag a mismatch once the confirmation has diverged or is complete.
+  const showMismatch = Boolean(confirmation && !confirmationMatches && (confirmation.length >= newPassword.length || !newPassword.startsWith(confirmation)));
+
   const submitBlocker = !currentPassword ? 'Enter your current password.'
     : !newPassword ? 'Enter a new password.'
       : !meetsLength ? `The new password needs at least ${passwordPolicy.minLength} characters.`
@@ -118,7 +121,7 @@ export default function AccountSecurity({ user, isActive = true, onPasswordChang
               onChange={setNewPassword}
               autoComplete="new-password"
             />
-            <p className="-mt-2 min-h-5 text-sm text-textMuted" aria-live="polite">{!newPassword ? `At least ${passwordPolicy.minLength} characters.` : !meetsLength ? `${passwordPolicy.minLength - newPasswordLength} more characters to go.` : ''}</p>
+            <p className="-mt-2 min-h-5 text-sm text-textMuted" aria-live="polite">{!newPassword ? `At least ${passwordPolicy.minLength} characters.` : !meetsLength ? `${passwordPolicy.minLength - newPasswordLength} more characters to go.` : 'Long enough.'}</p>
             <PasswordField
               key={`confirm-password-${visit}`}
               id="confirm-password"
@@ -130,7 +133,7 @@ export default function AccountSecurity({ user, isActive = true, onPasswordChang
 
             {/* Only flag a mismatch once the confirmation has diverged or is complete. */}
             <p className="-mt-2 min-h-5 text-sm text-danger" aria-live="polite">
-              {confirmation && !confirmationMatches && (confirmation.length >= newPassword.length || !newPassword.startsWith(confirmation)) ? 'The new passwords do not match.' : ''}
+              {showMismatch ? 'The new passwords do not match.' : ''}
             </p>
             {status.message && (
               <div
@@ -145,7 +148,7 @@ export default function AccountSecurity({ user, isActive = true, onPasswordChang
             <button type="submit" className="btn btn-primary" disabled={!canSubmit}>
               {status.phase === 'saving' ? 'Updating…' : 'Update password'}
             </button>
-            {!canSubmit && status.phase !== 'saving' && submitBlocker && (
+            {!canSubmit && status.phase !== 'saving' && submitBlocker && !showMismatch && (
               <p className="text-xs text-textMuted">{submitBlocker}</p>
             )}
           </form>

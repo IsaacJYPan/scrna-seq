@@ -722,7 +722,9 @@ export function SeuratPipelinePanel({
   // would only queue a duplicate behind it.
   const runInFlight = job?.status === 'queued' || job?.status === 'running';
   const settingProblems = pipelineSettingProblems(params);
-  const settingProblemCount = Object.keys(settingProblems).length;
+  // Min and max detected genes are flagged together when they conflict; that is one mistake, not two.
+  const settingProblemCount = Object.keys(settingProblems).length
+    - (settingProblems.minFeaturesFilter && settingProblems.maxFeaturesFilter ? 1 : 0);
   const canLaunch = canWriteProject && !!activeProjectId && !!selectedDatasetId && !jobStatus.launching && !runInFlight
     && settingProblemCount === 0
     && activeDatasetReady
@@ -969,7 +971,9 @@ export function SeuratPipelinePanel({
                 <p className="text-sm text-textMuted">
                   {spatialMode
                     ? 'No files yet. For each tissue section, zip the Space Ranger output folder (outs) and upload the ZIP.'
-                    : 'No files yet. Upload the filtered_feature_bc_matrix.h5 file from each Cell Ranger sample.'}
+                    : multiSampleMode
+                      ? 'No files yet. Upload the filtered_feature_bc_matrix.h5 file from each Cell Ranger sample.'
+                      : 'No files yet. Upload the filtered_feature_bc_matrix.h5 file from your Cell Ranger output.'}
                 </p>
               ) : (
                 <div className="space-y-2">
@@ -1146,7 +1150,7 @@ export function SeuratPipelinePanel({
                     </p>
                   ))}
                   {multiSampleRows.length === 0 && (
-                    <p className="mt-2">Upload one .h5 file per sample. Each file then appears above, where you tick it and choose its condition. Conditions are set up under Study design.</p>
+                    <p className="mt-2">Upload one .h5 file per sample. Each file then appears in the Input files list, where you tick it and choose its condition. Conditions are set up under Study design.</p>
                   )}
                   {multiSampleRows.length > 0 && !multiSampleDesignValid && duplicateMultiSampleFiles.length === 0 && (
                     <p className="mt-2 text-amber-800 dark:text-amber-200">
@@ -1277,7 +1281,7 @@ export function SeuratPipelinePanel({
                   </div>
                   {guidedReady && <button type="button" onClick={() => openGuidedStep(route)}
                     className="btn btn-secondary text-sm" aria-label={`Open ${title}`}>Open</button>}
-                  {!guidedReady && <span className="inline-flex items-center gap-1 text-xs text-textMuted"><Lock size={13} aria-hidden="true" />Locked</span>}
+                  {!guidedReady && <span className="inline-flex items-center gap-1 text-xs text-textMuted"><Lock size={13} aria-hidden="true" />Needs a dataset</span>}
                 </li>
               ))}
             </ol>

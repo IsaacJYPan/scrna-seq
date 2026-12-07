@@ -205,6 +205,8 @@
     @apply bg-surface border border-border text-text focus-visible:ring-primary;
   }
   .btn-secondary:hover { background-color: var(--accent-soft); border-color: color-mix(in srgb, var(--color-primary) 55%, var(--color-border)); }
+  /* A button that shows or hides a panel looks pressed while its panel is open. */
+  .btn-toggle[aria-expanded="true"] { color: var(--color-primary); background-color: var(--accent-soft); border-color: color-mix(in srgb, var(--color-primary) 55%, var(--color-border)); }
   /* Native file pickers match the secondary button instead of the browser default. */
   input[type="file"] { color: var(--color-textMuted); font-size: 0.8125rem; }
   input[type="file"]::file-selector-button {
