@@ -1,5 +1,5 @@
 import React, { useMemo, useState } from 'react';
-import { CheckCircle2, Download, Layers, Loader2, Search } from 'lucide-react';
+import { ArrowRight, CheckCircle2, Download, Layers, Loader2, Search } from 'lucide-react';
 import PipelineTemplatePreview from './PipelineTemplatePreview';
 import { DEFAULT_PIPELINE_ID, resolvePipelineManifest } from '../pipelines/pipelineRegistry';
 import { downloadPipeline } from '../pipelines/pipelineFiles';
@@ -137,10 +137,9 @@ export default function PipelineCatalog({
                 >
                   {selectingId === preview.id ? (
                     <Loader2 size={15} className="animate-spin" />
-                  ) : isActive ? (
-                    <CheckCircle2 size={15} />
                   ) : null}
                   {isActive ? 'Go to Run analysis' : 'Use pipeline'}
+                  {isActive && <ArrowRight size={15} aria-hidden="true" />}
                 </button>
                 <button
                   type="button"
