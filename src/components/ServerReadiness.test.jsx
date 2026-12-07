@@ -14,7 +14,7 @@ it('checks the selected server without dispatching analyses and displays exact e
   expect(dialog).toHaveAttribute('aria-modal', 'true'); expect(screen.getByRole('button', { name: 'Close server readiness' })).toHaveFocus();
   fireEvent.click(await screen.findByText('Technical details')); expect(await screen.findByText('This server supports the current application. Guided R target: R 4.5.x.')).toBeVisible();
   expect(screen.getByText('R 4.5.3 · Bioconductor 3.22')).toBeVisible(); expect(screen.getByText(/Sessions per researcher/)).toBeVisible();
-  expect(screen.getByText(/limits are ceilings/)).toBeVisible(); expect(screen.getAllByText(/Observed free: 32 GB/)).toHaveLength(4);
+  expect(screen.getByText(/upper limits, not a promise/)).toBeVisible(); expect(screen.getAllByText(/Observed free: 32 GB/)).toHaveLength(4);
   expect(screen.queryByText('An exact custom R environment has not been verified.')).not.toBeInTheDocument();
   expect(api.createProjectJob).not.toHaveBeenCalled(); expect(api.startPrivateRKernel).not.toHaveBeenCalled();
   expect(api.getRuntimeReadiness).toHaveBeenCalledWith('project_one', { signal: expect.any(AbortSignal) });
@@ -26,8 +26,8 @@ it('does not turn an absent worker, environment or package probe into available 
   render(<ServerReadiness {...props} api={{ getRuntimeReadiness: async () => readinessFixture({ guided: { state: 'unknown' }, workers: { state: 'unknown', mode: 'standalone' }, privateR: { state: 'unknown', accessState: 'access-required' }, issues: [{ code: 'WORKER_UNKNOWN', scope: 'workers', state: 'unknown' }, { code: 'PRIVATE_R_ACCESS_REQUIRED', scope: 'private-r', state: 'unknown' }] }) }} />);
   fireEvent.click(await screen.findByText('Technical details')); expect(await screen.findByText('An exact custom R environment has not been verified.')).toBeVisible();
   expect(screen.getAllByText('Resource limits have not been verified.')).toHaveLength(2);
-  expect(screen.getByText('Execution access required')).toBeVisible(); expect(screen.getByText(/No current queued-worker observation/)).toBeVisible();
-  expect(screen.getByText('Pathway enrichment: Not verified · CellChat: Not verified')).toBeVisible();
+  expect(screen.getByText('Execution access required')).toBeVisible(); expect(screen.getByText(/could not confirm that its background analysis worker/)).toBeVisible();
+  expect(screen.getByText('Pathway enrichment: Not checked · CellChat: Not checked')).toBeVisible();
 });
 
 it('retains useful pinned identity while showing unavailable runtime and insufficient storage with remediation', async () => {

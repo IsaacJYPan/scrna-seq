@@ -279,7 +279,7 @@ async function runDesktopTunnelAcceptance({ artifactDirectory,
     await readinessDialog.getByText('Technical details', { exact: true }).click();
     await readinessDialog.getByText('This server supports the current application.', { exact: false }).waitFor();
     await readinessDialog.getByRole('heading', { name: 'Queued analysis worker', exact: true }).waitFor();
-    assert(await readinessDialog.getByText('No current queued-worker observation is available.', { exact: false }).isVisible(),
+    assert(await readinessDialog.getByText('could not confirm that its background analysis worker is running.', { exact: false }).isVisible(),
       'The native readiness dialog hides the missing durable-worker observation.');
     assert(!String(await readinessDialog.textContent()).includes(service.storageRoot), 'Readiness leaked a raw server storage path.');
     await workspace.screenshot({ path: path.join(output, 'authenticated-native-server-readiness.png') });

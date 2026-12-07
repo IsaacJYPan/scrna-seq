@@ -68,7 +68,7 @@ async function main() {
     await dialog.getByText('This server supports the current application. Guided R target: R 4.5.x.', { exact: true }).waitFor();
     await dialog.getByText(`R ${capability.environment.rVersion} · Bioconductor ${capability.environment.bioconductor}`, { exact: true }).waitFor();
     await dialog.getByText('Execution access allowed', { exact: true }).waitFor();
-    await dialog.getByText(/No current queued-worker observation/).waitFor();
+    await dialog.getByText(/could not confirm that its background analysis worker/).waitFor();
     assert(observations[0].privateR.environment.manifestSha256 === capability.environment.manifestSha256, 'The panel did not receive the actual reviewed image environment.');
     assert(observations[0].privateR.resources.kernel.memoryBytes > 0 && observations[0].privateR.resources.kernel.cpuLimit > 0, 'The broker did not report its actual private R resource policy.');
     assert(observations[0].storage.durable.writable === true && observations[0].privateR.storage.work.writable === true, 'Actual owned storage write/read/remove probes did not succeed.');
@@ -102,7 +102,7 @@ async function main() {
     await database.query("UPDATE worker_pool_runtime_status SET updated_at=NOW()-INTERVAL '90 seconds' WHERE slot=1");
     const staleWorker = await recheck({ renew: true });
     assert(staleWorker.report.workers.state === 'unknown' && staleWorker.report.workers.capabilities.cellChat === null, 'A stale worker heartbeat retained current availability.');
-    await dialog.getByText(/No current queued-worker observation/).waitFor();
+    await dialog.getByText(/could not confirm that its background analysis worker/).waitFor();
     check('A stale worker observation becomes unknown, including its package capabilities.');
     service.setRuntimeHealth({ error: 'private runtime credential details' }, 401);
     const credentials = await recheck({ renew: true });
