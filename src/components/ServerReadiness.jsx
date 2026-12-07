@@ -4,9 +4,9 @@ import { READINESS_REMEDIATIONS, readRuntimeReadiness, readinessFailureMessage, 
 import { formatDateTime } from '../dates';
 
 const LABELS = {
-  ready: 'Available when checked', unknown: 'Not verified', unreachable: 'Cannot reach service',
+  ready: 'Working', unknown: 'Not checked', unreachable: 'Cannot reach service',
   'authentication-failed': 'Service authentication failed', incompatible: 'Update required',
-  'missing-packages': 'Required packages missing', 'not-configured': 'Setup required', unavailable: 'Unavailable when checked',
+  'missing-packages': 'Required packages missing', 'not-configured': 'Setup required', unavailable: 'Not working',
   missing: 'Storage unavailable', 'not-writable': 'Storage not writable', 'insufficient-resources': 'Insufficient resources', unsupported: 'Not supported',
 };
 const ACCESS = { allowed: 'Execution access allowed', 'access-required': 'Execution access required', 'access-revoked': 'Execution access revoked', 'demo-disabled': 'Unavailable in the demonstration', unknown: 'Execution access not verified' };
@@ -125,7 +125,8 @@ export default function ServerReadiness({ projectId, userId, target, onClose, on
 
   const trapFocus = event => {
     if (event.key !== 'Tab') return;
-    const controls = [...panel.current.querySelectorAll('button:not([disabled]), summary, a[href], [tabindex="0"]')];
+    const controls = [...panel.current.querySelectorAll('button:not([disabled]), summary, a[href], [tabindex="0"]')]
+      .filter(element => !element.closest('details:not([open]) > :not(summary)'));
     if (!controls.length) { event.preventDefault(); return; }
     if (event.shiftKey && document.activeElement === controls[0]) { event.preventDefault(); controls.at(-1).focus(); }
     else if (!event.shiftKey && document.activeElement === controls.at(-1)) { event.preventDefault(); controls[0].focus(); }
@@ -151,13 +152,12 @@ export default function ServerReadiness({ projectId, userId, target, onClose, on
       </header>
       <div className="min-h-0 flex-1 space-y-5 overflow-y-auto px-4 py-4 text-sm sm:px-6">
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <p role="status" className="text-xs text-textMuted">{checking ? 'Checking server readiness…' : report ? `Checked ${date(report.checkedAt)}` : 'Readiness has not been confirmed.'}</p>
+          <p role="status" className="text-xs text-textMuted">{checking ? 'Checking server readiness…' : report ? `Checked ${date(report.checkedAt)}` : 'Readiness has not been confirmed.'}{!checking && report && stale && <span className="ml-1 text-amber-800 dark:text-amber-200">· This observation is no longer current. Check again before planning heavy work.</span>}</p>
           <button type="button" className="btn btn-secondary inline-flex items-center gap-2 text-xs" disabled={checking || disconnected} onClick={checkAgain}><RefreshCw size={14} className={checking ? 'animate-spin' : ''} aria-hidden="true" />Check again</button>
         </div>
         {error && <p role="alert" className="rounded-lg border border-amber-500/40 bg-amber-500/10 p-3 text-sm text-amber-800 dark:text-amber-200">{error}</p>}
         {report && <>
           <p className={`rounded-lg border p-3 font-medium ${verdict.ok ? 'border-success/40 bg-success/10 text-success' : verdict.ok === false ? 'border-amber-500/40 bg-amber-500/10 text-amber-800 dark:text-amber-200' : 'border-border bg-background text-textMuted'}`}>{verdict.text}</p>
-          {stale && <p role="status" className="rounded-lg border border-border bg-background p-3 text-xs text-textMuted">This observation is no longer current. Check again before planning heavy work.</p>}
           {visibleIssues.length > 0 && <>
             <p className="text-sm"><span className="font-medium">May not work right now:</span> {impactSummary(groupedIssues).join(', ')}.</p>
             <section aria-label="Readiness actions" className="space-y-2">

@@ -36,7 +36,7 @@ it('retains useful pinned identity while showing unavailable runtime and insuffi
   report.issues = [{ code: 'PRIVATE_R_UNAVAILABLE', scope: 'private-r', state: 'unavailable' }, { code: 'STORAGE_PRESSURE', scope: 'durable-storage', state: 'insufficient-resources' }];
   render(<ServerReadiness {...props} api={{ getRuntimeReadiness: async () => report }} />);
   fireEvent.click(await screen.findByText('Technical details')); expect(await screen.findByText('R version and packages', { exact: true })).toBeVisible();
-  expect(screen.getByText(/Runtime availability is shown above/)).toBeVisible(); expect(screen.getByText('Unavailable when checked', { exact: true })).toBeVisible();
+  expect(screen.getByText(/Runtime availability is shown above/)).toBeVisible(); expect(screen.getByText('Not working', { exact: true })).toBeVisible();
   expect(screen.getByText(/Observed free: 0 B/)).toBeVisible(); expect(screen.getByText(/expand storage before starting heavy work/)).toBeVisible();
 });
 
@@ -78,7 +78,7 @@ it('supports keyboard dismissal, confines tab focus and restores the opener', as
   const view = render(<ServerReadiness {...props} api={{ getRuntimeReadiness: async () => readinessFixture() }} />);
   await screen.findByText('R 4.5.3 · Bioconductor 3.22');
   const close = screen.getByRole('button', { name: 'Close server readiness' });
-  fireEvent.keyDown(close, { key: 'Tab', shiftKey: true }); expect(screen.getByText('Exact environment identity')).toHaveFocus();
+  fireEvent.keyDown(close, { key: 'Tab', shiftKey: true }); expect(screen.getByText('Technical details')).toHaveFocus();
   fireEvent.keyDown(document.activeElement, { key: 'Tab' }); expect(close).toHaveFocus();
   fireEvent.keyDown(close, { key: 'Escape' }); expect(props.onClose).toHaveBeenCalledOnce(); view.unmount(); expect(opener).toHaveFocus(); opener.remove();
 });
