@@ -1734,7 +1734,7 @@ export default function App() {
   return (
     <div className="flex flex-col sm:flex-row bg-background text-text overflow-hidden relative h-dvh w-screen">
       <a href="#main-content" onClick={(event) => { event.preventDefault(); document.getElementById('main-content')?.focus(); }}
-        className="sr-only focus:not-sr-only focus:absolute focus:left-3 focus:top-3 focus:z-[100] focus:rounded-md focus:bg-surface focus:px-3 focus:py-2 focus:text-sm focus:text-text focus:shadow-lg focus:outline focus:outline-2 focus:outline-primary">Skip to page content</a>
+        className="sr-only focus:not-sr-only focus:absolute focus:left-1/2 focus:top-2 focus:-translate-x-1/2 focus:z-[100] focus:rounded-md focus:bg-surface focus:px-3 focus:py-2 focus:text-sm focus:text-text focus:shadow-lg focus:outline focus:outline-2 focus:outline-primary">Skip to page content</a>
       <Sidebar
         activeTab={activeTab}
         setActiveTab={selectFromSidebar}

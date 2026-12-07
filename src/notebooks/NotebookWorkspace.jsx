@@ -323,7 +323,7 @@ export default function NotebookWorkspace({ projectId, projectName, analysis, ro
 
   if (!analysis) return null;
   return <AnalysisShell projectName={projectName} analysisName={analysis.name} documentTitle={draft?.title || 'Documents'} onOpenOverview={onOpenOverview}
-    outline={outline} status={<span className={draft?.dirty ? 'text-primary' : 'text-textMuted'}>{draft?.dirty ? 'Unsaved changes' : selected ? `Saved version ${selected.version}` : 'Project documents'}</span>}
+    outline={outline} status={<span className={draft?.dirty ? 'text-primary' : 'text-textMuted'}>{draft?.dirty ? 'Unsaved changes' : selected ? `Saved version ${selected.version}` : 'No document open'}</span>}
     inspector={inspectorContent} inspectorTitle={inspector?.kind === 'source' ? 'Saved version' : inspector?.kind === 'submission-source' ? inspector.unsubmitted ? 'Unsubmitted source' : 'Submitted source' : inspector?.kind === 'private-source' ? 'Private draft' : 'Linked material'} onCloseInspector={() => setInspector(null)}
     toolbar={<>{selected && <button type="button" className="btn btn-secondary text-xs" onClick={() => void inspectSaved(selected.versionId)}>View saved version</button>}
       {script && <button type="button" className="btn btn-secondary text-xs" title="Export the current edited script source" onClick={exportScript}>Export script</button>}
