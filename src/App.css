@@ -185,8 +185,10 @@
      they read as "not yet available" rather than broken. */
   .btn-primary:disabled,
   .btn-primary[aria-disabled="true"] {
-    background-color: color-mix(in srgb, var(--color-border) 55%, var(--color-surface)) !important;
+    background-color: color-mix(in srgb, var(--color-border) 75%, var(--color-surface)) !important;
     color: var(--color-textMuted) !important;
+    /* A faint outline keeps the button's shape visible on dark surfaces. */
+    box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--color-textMuted) 30%, transparent) !important;
     opacity: 1 !important;
   }
   .btn-secondary {
