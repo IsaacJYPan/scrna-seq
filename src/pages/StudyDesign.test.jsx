@@ -232,7 +232,7 @@ describe('StudyDesign', () => {
     const nameInput = await screen.findByLabelText('Condition name');
     await screen.findByText('Treated', { selector: 'span' });
     fireEvent.change(nameInput, { target: { value: ' treated ' } });
-    expect(screen.getByText('Treated is already a condition. Use a different name.')).toBeInTheDocument();
+    expect(screen.getByText('treated matches the existing condition Treated (names are not case-sensitive). Use a different name.')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Add condition' })).toBeDisabled();
 
     // A clash the page could not see yet (someone else added it) gets the same plain advice.
@@ -445,4 +445,14 @@ describe('StudyDesign', () => {
     await waitFor(() => expect(screen.getByLabelText('Current sample mappings')).toHaveTextContent('No samples mapped yet'));
   });
 
+  it('names the samples that use a condition instead of trying to remove it', async () => {
+    window.electronAPI.listStudyConditions = vi.fn(async () => [{ id: 'cond_1', name: 'control' }, { id: 'cond_2', name: 'knockout' }]);
+    window.electronAPI.listBiologicalSamples = vi.fn(async () => [{ id: 's1', name: 'S1', conditionId: 'cond_1', modality: 'scrna' }]);
+    window.electronAPI.deleteStudyCondition = vi.fn(async () => ({}));
+    render(<StudyDesign currentWs={workspace} datasetInfo={{ id: 'ao_private_1', projectId: 'proj_private_1' }} />);
+    fireEvent.click(await screen.findByRole('button', { name: 'Remove condition control' }));
+    expect(screen.getByText(/The condition control is used by sample S1\./)).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Remove' })).toBeNull();
+    expect(window.electronAPI.deleteStudyCondition).not.toHaveBeenCalled();
+  });
 });

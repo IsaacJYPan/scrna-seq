@@ -381,20 +381,24 @@ export default function StudyDesign({ currentWs, datasetInfo, userId, callApi, u
   const createCondition = (event) => {
     event.preventDefault();
     if (!conditionName.trim()) return;
+    const name = conditionName.trim();
     void mutate('condition', async () => {
-      await window.electronAPI.createStudyCondition(projectId, { name: conditionName.trim() });
+      await window.electronAPI.createStudyCondition(projectId, { name });
       setConditionName('');
+      setNotice({ kind: 'condition', text: `Added the condition ${name}.` });
     });
   };
 
   const createSample = (event) => {
     event.preventDefault();
     if (!sample.name.trim() || !sample.conditionId) return;
+    const conditionLabel = conditions.find((item) => item.id === sample.conditionId)?.name;
     void mutate('sample', async () => {
       await window.electronAPI.createBiologicalSample(projectId, {
         ...sample,
         name: sample.name.trim(),
       });
+      setNotice({ kind: 'sample', text: `Added the sample ${sample.name.trim()}${conditionLabel ? ` (${conditionLabel})` : ''}.` });
       setSample({ name: '', conditionId: '', donorCode: '', batch: '', modality: 'scrna' });
     });
   };
@@ -403,31 +407,50 @@ export default function StudyDesign({ currentWs, datasetInfo, userId, callApi, u
   const [removal, setRemoval] = useState(null);
   const deleteCondition = (item) => { setError(''); setRemoval({ kind: 'condition', item }); };
   const deleteSample = (item) => { setError(''); setRemoval({ kind: 'sample', item }); };
-  const [removed, setRemoved] = useState(null);
+  // The latest add or remove, confirmed beside the list it changed.
+  const [notice, setNotice] = useState(null);
   useEffect(() => {
-    if (!removed) return undefined;
-    const timer = setTimeout(() => setRemoved(null), 6000);
+    if (!notice) return undefined;
+    const timer = setTimeout(() => setNotice(null), 6000);
     return () => clearTimeout(timer);
-  }, [removed]);
+  }, [notice]);
+  // A condition that samples still use cannot be removed; say which ones.
+  const samplesUsing = (condition) => samples.filter((item) => item.conditionId === condition.id).map((item) => item.name);
   const confirmRemoval = async () => {
     const { kind, item } = removal;
-    setRemoval(null); setRemoved(null);
+    setRemoval(null); setNotice(null);
     const ok = await mutate(kind, () => (kind === 'condition'
       ? window.electronAPI.deleteStudyCondition(projectId, item.id)
       : window.electronAPI.deleteBiologicalSample(projectId, item.id)));
-    if (ok) setRemoved({ kind, name: item.name });
+    if (ok) setNotice({ kind, text: `Removed the ${kind} ${item.name}.` });
   };
-  const removalPrompt = (kind) => removed?.kind === kind && removal?.kind !== kind
-    ? <p role="status" className="text-sm text-success">Removed the {kind} {removed.name}.</p>
-    : removal?.kind === kind && (
-    <div role="group" aria-label={`Remove ${kind}`} className="flex flex-wrap items-center gap-3 rounded border border-border bg-surface p-3 text-sm">
-      <span>{kind === 'condition'
-        ? `Remove the condition ${removal.item.name}?`
-        : `Remove the sample ${removal.item.name} and its links to datasets?`}</span>
-      <button type="button" className="btn btn-secondary text-sm text-danger" disabled={!!busy} onClick={confirmRemoval}>Remove</button>
-      <button type="button" className="text-sm text-textMuted underline" onClick={() => setRemoval(null)}>Keep</button>
-    </div>
-  );
+  const removalPrompt = (kind) => {
+    if (removal?.kind !== kind) {
+      return notice?.kind === kind ? <p role="status" className="text-sm text-success">{notice.text}</p> : null;
+    }
+    const users = kind === 'condition' ? samplesUsing(removal.item) : [];
+    return (
+      <div role="group" aria-label={`Remove ${kind}`} className="flex flex-wrap items-center gap-3 rounded border border-border bg-surface p-3 text-sm">
+        {users.length > 0 ? (
+          <>
+            <span>
+              The condition {removal.item.name} is used by {users.length === 1 ? 'sample' : 'samples'} {users.join(', ')}.
+              Remove {users.length === 1 ? 'that sample' : 'those samples'} first, then remove the condition.
+            </span>
+            <button type="button" className="btn btn-secondary text-sm" onClick={() => setRemoval(null)}>OK</button>
+          </>
+        ) : (
+          <>
+            <span>{kind === 'condition'
+              ? `Remove the condition ${removal.item.name}?`
+              : `Remove the sample ${removal.item.name} and its links to datasets?`}</span>
+            <button type="button" className="btn btn-secondary text-sm text-danger" disabled={!!busy} onClick={confirmRemoval}>Remove</button>
+            <button type="button" className="btn btn-secondary text-sm" onClick={() => setRemoval(null)}>Cancel</button>
+          </>
+        )}
+      </div>
+    );
+  };
 
   const createBinding = (event) => {
     event.preventDefault();

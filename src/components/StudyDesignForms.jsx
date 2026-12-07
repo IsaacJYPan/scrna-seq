@@ -73,7 +73,9 @@ export function ConditionsForm({ conditions, conditionName, setConditionName, bu
       </div>
       {duplicate && (
         <p className="text-sm text-amber-700 dark:text-amber-300" role="status">
-          {duplicate.name} is already a condition. Use a different name.
+          {duplicate.name === conditionName.trim()
+            ? `${duplicate.name} is already a condition. Use a different name.`
+            : `${conditionName.trim()} matches the existing condition ${duplicate.name} (names are not case-sensitive). Use a different name.`}
         </p>
       )}
     </form>
