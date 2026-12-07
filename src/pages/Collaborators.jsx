@@ -35,6 +35,15 @@ function parseError(error, fallback) {
   }
 }
 
+function ErrorNotice({ message, className = '' }) {
+  return (
+    <div role="alert" className={`rounded-lg border border-danger/30 bg-danger/10 p-4 text-danger ${className}`}>
+      <div className="flex items-center gap-2 font-bold"><AlertTriangle size={18} /> Not changed</div>
+      <p className="mt-1 text-sm">{message}</p>
+    </div>
+  );
+}
+
 function roleBadge(role) {
   const tones = {
     owner: 'border-primary/30 bg-primary/10 text-primary',
@@ -78,6 +87,8 @@ function CollaboratorsProject({ currentWs, userId, refreshProjects, activeProjec
   const members = memberResult.projectId === activeProjectId ? memberResult.rows : [];
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState(null);
+  // Where to show the error: 'add', a member's userId, or null for the page banner.
+  const [errorTarget, setErrorTarget] = useState(null);
   const [mutation, setMutation] = useState(null);
   const [email, setEmail] = useState('');
   const [newRole, setNewRole] = useState('viewer');
@@ -95,6 +106,7 @@ function CollaboratorsProject({ currentWs, userId, refreshProjects, activeProjec
     setEmail('');
     setNewRole('viewer');
     setError(null);
+    setErrorTarget(null);
   }, [activeProjectId, cachedActorRole]);
 
   const loadMembers = useCallback(async () => {
@@ -104,6 +116,7 @@ function CollaboratorsProject({ currentWs, userId, refreshProjects, activeProjec
       setMemberResult({ projectId: null, rows: [] });
       setLoading(false);
       setError(null);
+      setErrorTarget(null);
       return;
     }
     const api = window.electronAPI || {};
@@ -117,6 +130,7 @@ function CollaboratorsProject({ currentWs, userId, refreshProjects, activeProjec
     setLoading(true);
     setMemberResult({ projectId, rows: [] });
     setError(null);
+    setErrorTarget(null);
     try {
       const rows = await api.listProjectMembers(activeProjectId);
       if (activeProjectRef.current !== projectId || loadRequestRef.current !== requestId) return;
@@ -162,6 +176,7 @@ function CollaboratorsProject({ currentWs, userId, refreshProjects, activeProjec
     if (!projectId || !email.trim() || !api.addProjectMember || interactionBlocked) return;
     setMutation('add');
     setError(null);
+    setErrorTarget(null);
     try {
       await api.addProjectMember(projectId, email.trim(), newRole);
       if (activeProjectRef.current !== projectId) return;
@@ -170,6 +185,7 @@ function CollaboratorsProject({ currentWs, userId, refreshProjects, activeProjec
       await loadMembers();
     } catch (err) {
       if (activeProjectRef.current !== projectId) return;
+      setErrorTarget('add');
       setError(parseError(err, 'Failed to add project member.'));
       if (typeof refreshProjects === 'function') await refreshProjects();
     } finally {
@@ -183,6 +199,7 @@ function CollaboratorsProject({ currentWs, userId, refreshProjects, activeProjec
     if (!projectId || !api.updateProjectMemberRole || member.role === role || interactionBlocked) return;
     setMutation(`role:${member.userId}`);
     setError(null);
+    setErrorTarget(null);
     try {
       await api.updateProjectMemberRole(projectId, member.userId, role);
       if (activeProjectRef.current !== projectId) return;
@@ -196,6 +213,7 @@ function CollaboratorsProject({ currentWs, userId, refreshProjects, activeProjec
       await loadMembers();
       if (typeof refreshProjects === 'function') await refreshProjects();
       if (!mountedRef.current || activeProjectRef.current !== projectId) return;
+      setErrorTarget(member.userId);
       setError(message);
     } finally {
       if (activeProjectRef.current === projectId) setMutation(null);
@@ -208,6 +226,7 @@ function CollaboratorsProject({ currentWs, userId, refreshProjects, activeProjec
     if (!projectId || !api.removeProjectMember || interactionBlocked) return;
     setMutation(`remove:${member.userId}`);
     setError(null);
+    setErrorTarget(null);
     try {
       await api.removeProjectMember(projectId, member.userId);
       if (activeProjectRef.current !== projectId) return;
@@ -223,11 +242,18 @@ function CollaboratorsProject({ currentWs, userId, refreshProjects, activeProjec
       await loadMembers();
       if (typeof refreshProjects === 'function') await refreshProjects();
       if (!mountedRef.current || activeProjectRef.current !== projectId) return;
+      setErrorTarget(member.userId);
       setError(message);
     } finally {
       if (activeProjectRef.current === projectId) setMutation(null);
     }
   };
+
+  // Show a failed change next to what was changed, so the page does not shift
+  // under the control that was just used. Fall back to the page banner.
+  const errorShownInPlace = errorTarget === 'add'
+    ? canManage
+    : errorTarget !== null && members.some(member => member.userId === errorTarget);
 
   if (!activeProjectId) {
     return (
@@ -251,12 +277,7 @@ function CollaboratorsProject({ currentWs, userId, refreshProjects, activeProjec
             </div>
         </PageHeader>
 
-        {error && (
-          <div role="alert" className="rounded-lg border border-danger/30 bg-danger/10 p-4 text-danger">
-            <div className="flex items-center gap-2 font-bold"><AlertTriangle size={18} /> Not changed</div>
-            <p className="mt-1 text-sm">{error}</p>
-          </div>
-        )}
+        {error && !errorShownInPlace && <ErrorNotice message={error} />}
 
         {canManage && (
           <form onSubmit={addMember} className="panel">
@@ -288,6 +309,7 @@ function CollaboratorsProject({ currentWs, userId, refreshProjects, activeProjec
               </button>
             </div>
             <p className="mt-3 text-xs text-textMuted">{ROLE_HELP[newRole]}</p>
+            {error && errorTarget === 'add' && <ErrorNotice message={error} className="mt-4" />}
           </form>
         )}
 
@@ -355,6 +377,7 @@ function CollaboratorsProject({ currentWs, userId, refreshProjects, activeProjec
                         )}
                       </div>
                     </div>
+                    {error && errorTarget === member.userId && <ErrorNotice message={error} className="mt-4" />}
                   </div>
                 );
               })}

@@ -1,5 +1,5 @@
 import React from 'react';
-import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import Collaborators from './Collaborators';
 
@@ -65,6 +65,9 @@ describe('Collaborators', () => {
     fireEvent.change(screen.getByLabelText('Account email'), { target: { value: 'nobody@example.org' } });
     fireEvent.click(screen.getByRole('button', { name: /add member/i }));
     expect(await screen.findByText(/No Cairn account uses that email/)).toBeInTheDocument();
+    // Shown inside the add form, so the form does not shift down under the pointer.
+    const form = screen.getByRole('button', { name: /add member/i }).closest('form');
+    expect(within(form).getByRole('alert')).toHaveTextContent(/No Cairn account/);
   });
 
   it('renders analysts and viewers as read-only member lists', async () => {
