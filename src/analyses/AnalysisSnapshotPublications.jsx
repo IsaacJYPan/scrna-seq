@@ -48,7 +48,7 @@ export default function AnalysisSnapshotPublications(props) {
       {!props.available && <p role="status" className="text-sm text-textMuted">Reconnect to the same workspace. The original sharing request is kept in this panel.</p>}
       {props.available && props.isActive && !state.loaded && <p role="status" className="text-sm text-textMuted">{state.loading
         ? 'Checking workspace access before opening your sharing activity…'
-        : 'Check workspace access to open your sharing history. Use Refresh sharing access to try again.'}</p>}
+        : 'Check workspace access to open your sharing history. Choose Refresh to try again.'}</p>}
       {error && <p role="alert" className="whitespace-pre-wrap break-words text-sm text-danger">{error}</p>}
       {notice && <p role="status" className="text-sm text-textMuted">{notice}</p>}{busy && <p role="status" className="text-sm text-textMuted">{phase}</p>}
       <OriginalAction state={state} available={props.available} />
@@ -84,7 +84,7 @@ export default function AnalysisSnapshotPublications(props) {
 
       {mode === 'detail' && <section aria-label="Published snapshot review" className="space-y-5">
         {!selected ? <p role="status" className="text-sm text-textMuted">{error || !props.available
-          ? 'This published snapshot is currently unavailable. Refresh sharing access or choose another snapshot.'
+          ? 'This published snapshot is currently unavailable. Choose Refresh or pick another snapshot.'
           : 'Opening the exact published snapshot…'}</p>
           : <><div className="space-y-3 rounded border border-border bg-surface p-4"><h3 className="text-lg font-semibold">{selected.policy.state === 'withdrawn' ? 'Snapshot withdrawn' : 'Published to this project'}</h3>
             <p className="break-words text-xs text-textMuted">Published by {selected.publisherLabel} · {time(selected.publishedAt)}</p>

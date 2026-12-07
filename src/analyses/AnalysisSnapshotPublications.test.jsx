@@ -150,7 +150,7 @@ it('offers an explicit workspace-access retry after initial discovery fails inst
   state.publications.set(value.publicationId, value); state.journal.set(receipt.requestId, receipt); state.onList = () => failure(503, 'SHARING_TEMPORARILY_UNAVAILABLE');
   render(<AnalysisSnapshotPublications {...propsFor()} />); await screen.findByRole('alert');
   expect(screen.getByRole('button', { name: 'Your sharing history' })).toBeDisabled();
-  expect(screen.getByText('Check workspace access to open your sharing activity. Use Refresh sharing access to try again.')).toBeVisible();
+  expect(screen.getByText('Check workspace access to open your sharing history. Choose Refresh to try again.')).toBeVisible();
   fireEvent.click(screen.getByRole('button', { name: 'Your sharing history' })); expect(reads(base + '/requests')).toHaveLength(0);
   state.onList = undefined; fireEvent.click(screen.getByRole('button', { name: 'Refresh sharing access' }));
   await waitFor(() => expect(screen.getByRole('button', { name: 'Your sharing history' })).toBeEnabled());
