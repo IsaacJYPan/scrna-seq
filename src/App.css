@@ -103,7 +103,7 @@
     --color-background: #131518;
     --color-surface: #1b1e22;
     --color-surfaceRaised: #22262b;
-    --color-border: #30353c;
+    --color-border: #3d434b;
     --color-text: #e7e9ec;
     --color-textMuted: #9aa1ab;
     --color-success: #5cc97e;
@@ -230,7 +230,7 @@
     border-radius: 3px;
     font: inherit;
   }
-  .input::placeholder { color: var(--color-textMuted); opacity: 1; }
+  .input::placeholder, input::placeholder, textarea::placeholder { color: var(--color-textMuted); opacity: 1; }
   textarea.input { min-height: 5rem; padding-block: 0.625rem; }
   .badge {
     display: inline-flex;

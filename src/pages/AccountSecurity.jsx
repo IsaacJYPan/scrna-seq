@@ -129,6 +129,9 @@ export default function AccountSecurity({ user, onPasswordChanged, onSessionInva
             <button type="submit" className="btn btn-primary" disabled={!canSubmit}>
               {status.phase === 'saving' ? 'Updating…' : 'Update password'}
             </button>
+            {!canSubmit && status.phase !== 'saving' && !(currentPassword && newPassword && confirmation) && (
+              <p className="text-xs text-textMuted">Fill in all three fields to update your password.</p>
+            )}
           </form>
         </section>
       </div>
