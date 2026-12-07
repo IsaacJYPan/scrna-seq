@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { ArrowLeft, Archive, FileText, Globe, Link2, Loader2, Plus, Share2 } from 'lucide-react';
+import { ArrowLeft, Archive, FileText, Globe, Link2, Loader2, Paperclip, Plus, Share2 } from 'lucide-react';
 import RefreshButton from '../components/RefreshButton';
 import useExecutionTarget from '../runtime/useExecutionTarget';
 import { publicErrorMessage } from '../publicError';
@@ -350,9 +350,10 @@ function ProjectAnalyses({ projectId, projectName, role, userId, theme, isActive
             <button ref={detailBack} type="button" className="inline-flex items-center gap-2 rounded text-sm text-textMuted underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary lg:hidden" onClick={() => setDetailOpen(false)}><ArrowLeft size={15} />All analyses</button>
             <div className="flex flex-wrap items-center justify-between gap-2">{selected.status === 'archived' ? <span className="text-xs text-textMuted">Archived</span> : <span />}
               {!canWrite && <span className="text-xs text-textMuted">View access</span>}{dirty && <span role="status" className="text-xs text-primary">Unsaved changes</span>}</div>
-            <div className="grid gap-2 sm:grid-cols-2 xl:max-w-2xl">
+            <p className="text-xs font-semibold text-textMuted">Notebooks, results and sharing</p>
+            <div className="!mt-2 grid gap-2 sm:grid-cols-2 xl:max-w-2xl">
               <button ref={documentsButton} type="button" className="btn btn-secondary inline-flex items-center gap-2 text-sm" onClick={() => { setNotebookVisited(true); setNotebookOpen(true); }}><FileText size={15} />Open documents</button>
-              <button ref={attachmentsButton} type="button" className="btn btn-secondary inline-flex items-center gap-2 text-sm" onClick={() => { setAttachmentsVisited(true); setAttachmentsOpen(true); }}><Link2 size={15} />Attach tables or figures</button>
+              <button ref={attachmentsButton} type="button" className="btn btn-secondary inline-flex items-center gap-2 text-sm" onClick={() => { setAttachmentsVisited(true); setAttachmentsOpen(true); }}><Paperclip size={15} />Attach tables or figures</button>
               <button ref={preparationButton} type="button" className="btn btn-secondary inline-flex items-center gap-2 text-sm" onClick={() => { setPreparationAnalyses(previous => ({ ...previous, [selected.id]: selected })); setPreparationOpen(true); }}><Share2 size={15} />{canWrite && selected.status === 'active' ? 'Prepare sharing' : 'Saved preparations'}</button>
               <button ref={publicationsButton} type="button" className="btn btn-secondary inline-flex items-center gap-2 text-sm" onClick={() => {
                 setPublicationAnalyses(previous => ({ ...previous, [selected.id]: { analysis: selected, seed: null, returnToPreparation: false } })); setPublicationsOpen(true);
