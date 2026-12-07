@@ -45,8 +45,7 @@ export default function LinkedSnapshotChoices({ state, disabled }) {
   };
   return <section aria-label={`Linked in analysis version ${analysisVersion}`} className="space-y-4 border-t border-border pt-5">
     <div><h4 className="font-medium">Linked in analysis version {analysisVersion}</h4>
-      <p className="mt-1 text-sm text-textMuted">Choose findings already linked to this exact saved version. Linked selections are kept separately for each dataset version.</p>
-      <p className="mt-2 text-xs text-textMuted">Items are offered from their saved details; contents are checked when you prepare a finding. Link-only items share no contents or data access.</p></div>
+      <p className="mt-1 text-sm text-textMuted">Results you linked to this saved version of the analysis. Contents are checked when you prepare the preview; links to items without files share only their name.</p></div>
     <ul aria-label="Linked saved references" className="space-y-3">{choices.map(option => {
       const included = linkedPrerequisites.some(item => item.kind === 'analysis-reference' && same(item.reference, option.reference));
       return <li key={identity(option.reference)} className="min-w-0 rounded border border-border bg-surface p-3">
@@ -67,12 +66,12 @@ export default function LinkedSnapshotChoices({ state, disabled }) {
       </li>;
     })}</ul>
     {loading && <p role="status" className="text-sm text-textMuted">Loading references for dataset {analysisVersion}…</p>}
-    {collection && typedCollection && !choices.length && <p className="text-sm text-textMuted">No references are linked to this dataset version. Attached findings can still be selected above.</p>}
-    <div className="flex flex-wrap gap-3 text-xs"><button type="button" className="text-primary underline" disabled={!!loading} onClick={() => {
+    {collection && typedCollection && !choices.length && <p className="text-sm text-textMuted">Nothing is linked to this analysis version. You can still choose attached tables and figures above.</p>}
+    <div className="flex flex-wrap gap-3 text-xs"><button type="button" className="btn btn-secondary px-2.5 py-1 text-xs" disabled={!!loading} onClick={() => {
       void loadOptions('analysis-references'); void loadOptions('analysis-typed-references');
     }}>Refresh linked references</button>
-      {collection?.cursor && <button type="button" className="text-primary underline" disabled={!!loading} onClick={() => void loadOptions('analysis-references', collection.cursor)}>Load more linked references</button>}
-      {typedCollection?.cursor && <button type="button" className="text-primary underline" disabled={!!loading} onClick={() => void loadOptions('analysis-typed-references', typedCollection.cursor)}>Load more typed references</button>}</div>
+      {collection?.cursor && <button type="button" className="btn btn-secondary px-2.5 py-1 text-xs" disabled={!!loading} onClick={() => void loadOptions('analysis-references', collection.cursor)}>Load more linked references</button>}
+      {typedCollection?.cursor && <button type="button" className="btn btn-secondary px-2.5 py-1 text-xs" disabled={!!loading} onClick={() => void loadOptions('analysis-typed-references', typedCollection.cursor)}>Load more typed references</button>}</div>
     <InertSnapshotChoices key={analysisVersion} state={state} disabled={disabled} />
     <ol aria-label="Selected linked findings" className="space-y-3">{linkedResults.map((item, index) => <li key={index} className="space-y-3 rounded border border-border p-3">
       <p className="text-sm font-medium">Linked finding {index + 1} · {item.view.family === 'table' ? 'Table excerpt' : item.view.family === 'metrics' ? 'Metrics' : item.view.family === 'embedding' ? 'Embedding sample' : item.view.family === 'text' ? 'Source text prefix' : 'Figure'} · Analysis version {analysisVersion}</p>

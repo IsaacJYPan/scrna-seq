@@ -52,15 +52,15 @@ export default function CapturedWorkflowChoices({ snapshotReference, state, disa
           <div className="flex flex-wrap gap-3 text-xs">{option.viewFamily && <button type="button" className="btn btn-secondary text-xs"
             disabled={disabled || resultCount >= limits.results || duplicate(option)} onClick={() => add(option)}>
             {option.viewFamily === 'table' ? 'Add captured table excerpt' : option.viewFamily === 'metrics' ? 'Add captured metrics' : option.viewFamily === 'embedding' ? 'Add captured embedding' : 'Add captured figure'}</button>}
-            <button type="button" className="text-primary underline" disabled={disabled || included || prerequisiteCount >= limits.prerequisites}
+            <button type="button" className="btn btn-secondary px-2.5 py-1 text-xs" disabled={disabled || included || prerequisiteCount >= limits.prerequisites}
               onClick={() => setLinkedPrerequisites(previous => [...previous, { kind: 'captured-workflow-reference', snapshotReference, stepId: option.stepId,
                 port: option.port, reference: option.reference, label: option.outputLabel.slice(0, 160).toWellFormed(), detail: null }])}>
               {included ? 'Captured reference included' : 'Include captured reference only'}</button></div>
         </li>;
       })}</ul>
-      <div className="flex flex-wrap gap-3 text-xs"><button type="button" className="text-primary underline" disabled={disabled || loading}
+      <div className="flex flex-wrap gap-3 text-xs"><button type="button" className="btn btn-secondary px-2.5 py-1 text-xs" disabled={disabled || loading}
         onClick={() => void loadOptions('captured-workflow-outputs', null, snapshotReference)}>Refresh captured outputs</button>
-        {collection?.cursor && <button type="button" className="text-primary underline" disabled={disabled || loading}
+        {collection?.cursor && <button type="button" className="btn btn-secondary px-2.5 py-1 text-xs" disabled={disabled || loading}
           onClick={() => void loadOptions('captured-workflow-outputs', collection.cursor, snapshotReference)}>Load more captured outputs</button>}</div>
     </section>}
   </div>;
