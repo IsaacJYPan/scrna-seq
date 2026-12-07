@@ -193,6 +193,15 @@
     @apply bg-surface border border-border text-text focus-visible:ring-primary;
   }
   .btn-secondary:hover { background-color: var(--accent-soft); border-color: color-mix(in srgb, var(--color-primary) 55%, var(--color-border)); }
+  /* Native file pickers match the secondary button instead of the browser default. */
+  input[type="file"] { color: var(--color-textMuted); font-size: 0.8125rem; }
+  input[type="file"]::file-selector-button {
+    margin-right: 0.75rem; padding: 0.45rem 0.85rem; border-radius: 0.375rem; cursor: pointer;
+    border: 1px solid var(--color-border); background-color: var(--color-surface); color: var(--color-text);
+    font: inherit; font-weight: 500;
+  }
+  input[type="file"]:not(:disabled)::file-selector-button:hover { background-color: var(--accent-soft); }
+  input[type="file"]:disabled::file-selector-button { cursor: not-allowed; opacity: 0.6; }
   .btn-ghost {
     @apply bg-transparent text-textMuted focus-visible:ring-primary;
   }
