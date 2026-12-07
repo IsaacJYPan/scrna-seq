@@ -262,7 +262,7 @@ export default function ClusterAnnotationPanel({
               </div>
               <p className="text-textMuted">
                 {applied.levels.length} cell type{applied.levels.length === 1 ? '' : 's'}: {applied.levels.join(', ')}.
-                {' '}Save the analysis so queued runs (markers, pseudobulk, CellChat) use the labels.
+                {' '}Save the analysis so queued runs (markers, condition comparisons, CellChat) use the labels.
               </p>
               {unsavedLiveChanges && typeof onSaveCurrentAnalysis === 'function' && (
                 <button type="button" className="btn btn-secondary mt-3 text-sm" onClick={() => onSaveCurrentAnalysis()} disabled={checkpointSaveBusy}>

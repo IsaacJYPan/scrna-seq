@@ -306,13 +306,14 @@ export default function AnalysisBranches({ currentWs, datasetInfo, userId, setAc
               <label className="block space-y-1 text-sm"><span>Branch name</span><input className="input w-full" value={name} onChange={(event) => setName(event.target.value)} placeholder="e.g. alternate QC strategy" maxLength={80} /></label>
               <label className="block space-y-1 text-sm"><span>Description</span><textarea className="input w-full min-h-20" value={description} onChange={(event) => setDescription(event.target.value)} placeholder="What are you testing?" maxLength={1000} /></label>
               <label className="block space-y-1 text-sm"><span>Start from</span><select aria-label="Branch source dataset" className="input w-full" value={baseObjectId} onChange={(event) => setBaseObjectId(event.target.value)}>
-                <option value="">Select an owned dataset</option>
+                <option value="">Choose one of your saved versions</option>
                 {latestVersions(ownedObjects, [baseObjectId, datasetInfo?.id]).map((object) => <option key={object.id} value={object.id} title={savedAnalysisLabel(object)}>{savedAnalysisLabel(object)}</option>)}
               </select></label>
+              {ownedObjects.length === 0 && <p className="text-xs text-textMuted">You have no saved versions yet. Run a pipeline or save an analysis first.</p>}
               <button className="btn btn-primary w-full" disabled={!name.trim() || !baseObjectId || !!busy}>{busy === 'create' ? 'Creating…' : 'Create private branch'}</button>
               {objects.some((object) => Number(object.ownerUserId) !== Number(userId)) && (
                 <div className="rounded-lg border border-primary/25 bg-primary/5 p-3 text-xs text-textMuted">
-                  To continue from a collaborator&apos;s dataset, first create your private checkpoint copy in Runs &amp; Results.
+                  To continue from a collaborator&apos;s dataset, first save your own copy of it in Runs &amp; results.
                   {setActiveTab && (
                     <button type="button" className="mt-2 block font-semibold text-primary hover:underline" onClick={() => setActiveTab('history')}>
                       Open Runs &amp; Results

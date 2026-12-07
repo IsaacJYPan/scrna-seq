@@ -49,7 +49,7 @@ describe('ComparisonForm', () => {
     expect(screen.queryByLabelText('Compare')).toBeNull();
     expect(screen.getByLabelText('low')).toBeChecked();
     expect(screen.getByLabelText('high')).toBeChecked();
-    expect(screen.getByText(/joint F-test/)).toBeTruthy();
+    expect(screen.getByText(/All conditions are tested together/)).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Save comparison' })).not.toBeDisabled();
     expect(comparisonName(overall, conditions)).toBe('low, high vs control (overall)');
     fireEvent.click(screen.getByLabelText('high'));

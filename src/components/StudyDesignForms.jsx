@@ -500,8 +500,8 @@ export function ComparisonForm({
             </p>
           </div>
           <p className="sm:col-span-2 rounded border border-border bg-background p-2 text-xs text-textMuted">
-            Model: <code>{formula}</code>, fitted per cell type with edgeR on pseudobulk counts
-            {overall ? '; a joint F-test on every condition term. The fold change shown is the largest change from the reference.' : '.'}
+            How it is tested: counts are summed per sample within each cell type, then compared with edgeR using the model <code>{formula}</code>
+            {overall ? '. All conditions are tested together; the fold change shown is the largest change from the reference.' : '.'}
           </p>
         </div>
       </details>
