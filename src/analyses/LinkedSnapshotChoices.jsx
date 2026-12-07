@@ -1,4 +1,5 @@
 import React from 'react';
+import { RefreshCw } from 'lucide-react';
 import { ANALYSIS_SNAPSHOT_PREPARATION_LIMITS as limits } from '../../shared/analysisSnapshotPreparation.mjs';
 import CapturedWorkflowChoices, { CapturedWorkflowContextChoices } from './CapturedWorkflowChoices';
 import InertSnapshotChoices from './InertSnapshotChoices';
@@ -67,9 +68,9 @@ export default function LinkedSnapshotChoices({ state, disabled }) {
     })}</ul>
     {loading && <p role="status" className="text-sm text-textMuted">Loading references for dataset {analysisVersion}…</p>}
     {collection && typedCollection && !choices.length && <p className="text-sm text-textMuted">Nothing is linked to this analysis version. You can still choose attached tables and figures above.</p>}
-    <div className="flex flex-wrap gap-3 text-xs"><button type="button" className="btn btn-secondary px-2.5 py-1 text-xs" disabled={!!loading} onClick={() => {
+    <div className="flex flex-wrap gap-3 text-xs"><button type="button" className="btn btn-ghost -ml-2 inline-flex items-center gap-1.5 px-2 py-1 text-xs" disabled={!!loading} onClick={() => {
       void loadOptions('analysis-references'); void loadOptions('analysis-typed-references');
-    }}>Refresh linked references</button>
+    }}><RefreshCw size={13} aria-hidden="true" />Refresh linked references</button>
       {collection?.cursor && <button type="button" className="btn btn-secondary px-2.5 py-1 text-xs" disabled={!!loading} onClick={() => void loadOptions('analysis-references', collection.cursor)}>Load more linked references</button>}
       {typedCollection?.cursor && <button type="button" className="btn btn-secondary px-2.5 py-1 text-xs" disabled={!!loading} onClick={() => void loadOptions('analysis-typed-references', typedCollection.cursor)}>Load more typed references</button>}</div>
     <InertSnapshotChoices key={analysisVersion} state={state} disabled={disabled} />

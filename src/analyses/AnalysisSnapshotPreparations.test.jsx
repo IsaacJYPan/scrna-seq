@@ -144,7 +144,7 @@ function offerInert(options = {}) {
   state.onInertOptions = request => inertOptions({ ...options, analysisVersion: Number(request.query.get('analysisVersion')), canPrepare: state.allowed });
 }
 async function inspectInert() {
-  const summary = await screen.findByText('Text and JSON source excerpts (optional)'), details = summary.closest('details');
+  const summary = await screen.findByText('Excerpts from linked text or JSON files (optional)'), details = summary.closest('details');
   if (!details.open) fireEvent.click(summary);
   return screen.findByRole('list', { name: 'Linked text and JSON sources' });
 }
@@ -171,7 +171,7 @@ it('keeps deliberate inclusion when its private prefix bound changes and preserv
   fireEvent.change(screen.getByRole('spinbutton', { name: 'Maximum source bytes for linked finding 1' }), { target: { value: '8' } }); expect(checkbox).toBeChecked();
   fireEvent.change(screen.getByRole('textbox', { name: 'Caption for linked finding 1' }), { target: { value: 'Old eight-byte prefix' } });
   fireEvent.click(screen.getByRole('radio', { name: /Saved version 1/ }));
-  expect(screen.getByText('Text and JSON source excerpts (optional)').closest('details').open).toBe(false);
+  expect(screen.getByText('Excerpts from linked text or JSON files (optional)').closest('details').open).toBe(false);
   const otherConsent = await addInert(); expect(otherConsent).not.toBeChecked();
   fireEvent.change(screen.getByRole('spinbutton', { name: 'Maximum source bytes for linked finding 1' }), { target: { value: '16' } });
   fireEvent.click(screen.getByRole('radio', { name: /Saved version 2/ }));
@@ -186,7 +186,7 @@ it('fences a held old-version source list and requires explicit expansion for th
   await waitFor(() => expect(state.requests.some(request => request.query.get('kind') === 'analysis-inert-references')).toBe(true));
   const request = state.requests.find(value => value.query.get('kind') === 'analysis-inert-references');
   fireEvent.click(screen.getByRole('radio', { name: /Saved version 1/ })); expect(request.signal.aborted).toBe(true);
-  expect(screen.getByText('Text and JSON source excerpts (optional)').closest('details').open).toBe(false);
+  expect(screen.getByText('Excerpts from linked text or JSON files (optional)').closest('details').open).toBe(false);
   await act(async () => held.resolve(inertOptions({ items: [{ ...inertOptions().items[0], label: 'Obsolete old source' }] })));
   expect(screen.queryByText('Obsolete old source')).not.toBeInTheDocument();
   expect(state.requests.filter(value => value.query.get('kind') === 'analysis-inert-references')).toHaveLength(1);
@@ -659,7 +659,7 @@ it('retries only the original normalized v2 selection after a genuine missing ch
 
 it('creates only an exact owner/service-bound private recipe and keeps selected source and supplied notes distinct', async () => {
   const storage = vi.spyOn(Storage.prototype, 'setItem'); await frame(); await choose();
-  fireEvent.click(screen.getByText('Notes and reproduction prerequisites (optional)'));
+  fireEvent.click(screen.getByText('Notes and what someone needs to reproduce this (optional)'));
   fireEvent.change(screen.getByRole('textbox', { name: 'Summary' }), { target: { value: '  Measured observations\r\nfor review  ' } });
   fireEvent.click(screen.getByRole('checkbox', { name: /Supporting saved notebook/ }));
   const recipe = await submit(); await screen.findByTestId('prepared-result');
@@ -848,7 +848,7 @@ it('does not let an older held read steal later navigation or mutate unsent note
   const held = deferred(); state.onRead = () => held.promise;
   fireEvent.click(screen.getByRole('button', { name: 'Check original preparation' })); await screen.findByText('Checking the original preparation…');
   fireEvent.click(screen.getByRole('button', { name: 'Saved preparations' })); fireEvent.click(screen.getByRole('button', { name: 'New preparation' }));
-  fireEvent.click(screen.getByText('Notes and reproduction prerequisites (optional)'));
+  fireEvent.click(screen.getByText('Notes and what someone needs to reproduce this (optional)'));
   fireEvent.change(screen.getByRole('textbox', { name: 'Summary' }), { target: { value: 'Later unsent notes' } });
   await act(async () => held.resolve(value)); expect(screen.getByRole('form', { name: 'Prepare private snapshot' })).toBeVisible();
   expect(screen.getByRole('textbox', { name: 'Summary' })).toHaveValue('Later unsent notes'); expect(screen.queryByTestId('prepared-result')).not.toBeInTheDocument();

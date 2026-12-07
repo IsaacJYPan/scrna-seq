@@ -15,10 +15,10 @@ export default function InertSnapshotChoices({ state, disabled }) {
     setLinkedResults(previous => [...previous, { kind: 'inert-analysis-reference', reference: option.reference,
       caption: option.label, view: { family: 'text', maxBytes: inertLimits.prefixBytes }, includeSourceText: false }]);
   };
-  return <details className="space-y-3 rounded border border-border p-3" onToggle={event => {
+  return <details className="space-y-3" onToggle={event => {
     if (event.currentTarget.open && !disabled && !collection && !loading) void loadOptions(kind);
   }}>
-    <summary className="cursor-pointer text-sm font-medium">Text and JSON source excerpts (optional)</summary>
+    <summary className="cursor-pointer text-sm font-medium">Excerpts from linked text or JSON files (optional)</summary>
     <p className="mt-3 text-xs text-textMuted">Select a prefix from an owned text or JSON file linked to dataset {analysisVersion}. You will choose whether to include its source text, then review the exact private preview before publishing.</p>
     <ul aria-label="Linked text and JSON sources" className="space-y-3">{collection?.items.map(option => <li key={JSON.stringify(option.reference)} className="min-w-0 space-y-2 border-t border-border pt-3">
       <p className="break-words text-sm font-medium">{option.label}</p>

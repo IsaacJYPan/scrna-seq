@@ -37,7 +37,7 @@ async function verifyInertSharing(context) {
   const linked = () => choices.getByRole('region', { name: `Linked in analysis version ${study.version}`, exact: true });
   const sourceOptionReads = () => requests.filter(item => item.method === 'GET' && item.pathname === `${preparations}/options` && item.optionKind === 'analysis-inert-references');
   assert(sourceOptionReads().length === 0, 'Source text metadata was loaded before explicit expansion.');
-  await linked().getByText('Text and JSON source excerpts (optional)', { exact: true }).click();
+  await linked().getByText('Excerpts from linked text or JSON files (optional)', { exact: true }).click();
   const sourceChoices = linked().getByRole('list', { name: 'Linked text and JSON sources', exact: true });
   await sourceChoices.getByRole('button', { name: 'Select source prefix', exact: true }).first().waitFor();
   assert(sourceOptionReads().length === 1 && sourceOptionReads()[0].optionAnalysisVersion === String(study.version), 'The explicit source-text metadata query did not bind exactly the chosen saved version.');

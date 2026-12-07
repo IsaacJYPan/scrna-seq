@@ -73,7 +73,7 @@ async function verifyPreparations(env) {
   await form(page).getByRole('spinbutton', { name: 'First data row for finding 1', exact: true }).fill('3');
   await form(page).getByRole('spinbutton', { name: 'Rows to include for finding 1', exact: true }).fill('2');
   await form(page).getByRole('checkbox', { name: /Supplied R method/ }).check();
-  await form(page).locator('summary').filter({ hasText: /^Notes and reproduction prerequisites/ }).click();
+  await form(page).locator('summary').filter({ hasText: /^Notes and what someone needs to reproduce this/ }).click();
   await form(page).getByRole('textbox', { name: 'Summary', exact: true }).fill('Private exact preview with four supplied result formats.');
   await form(page).getByRole('button', { name: 'Return to save changes', exact: true }).click();
   await until(() => page.getByRole('button', { name: 'Save now', exact: true }).evaluate(node => node === document.activeElement), 'Returning to save did not restore the overview save focus.');
