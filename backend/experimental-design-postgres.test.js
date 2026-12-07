@@ -57,6 +57,41 @@ describe.skipIf(!CONFIGURED)('Postgres experimental design', () => {
     })).rejects.toMatchObject({ code: 'FORBIDDEN' });
   });
 
+  it('removes unused conditions and samples but keeps what a saved comparison uses', async () => {
+    const { owner, viewer, project, object } = await seed();
+    const treated = await design.createCondition(owner.id, project.id, { name: 'treated' });
+    const control = await design.createCondition(owner.id, project.id, { name: 'control' });
+    const spare = await design.createCondition(owner.id, project.id, { name: 'spare' });
+    const samples = [];
+    for (const [condition, prefix] of [[treated, 't'], [control, 'c']]) {
+      for (let index = 1; index <= 2; index += 1) {
+        const sample = await design.createSample(owner.id, project.id, { name: `${prefix}${index}`, conditionId: condition.id });
+        await design.bindSample(owner.id, project.id, object.id, {
+          sampleId: sample.id, cellMetadataColumn: 'orig.ident', cellMetadataValue: `${prefix}${index}`,
+        });
+        samples.push(sample);
+      }
+    }
+    const extra = await design.createSample(owner.id, project.id, { name: 'spare1', conditionId: spare.id });
+    await design.bindSample(owner.id, project.id, object.id, {
+      sampleId: extra.id, cellMetadataColumn: 'orig.ident', cellMetadataValue: 'spare1',
+    });
+    await design.createContrast(owner.id, project.id, {
+      name: 'treated-v-control', analysisObjectId: object.id,
+      numeratorConditionId: treated.id, denominatorConditionId: control.id, unitOfReplication: 'sample',
+    });
+
+    await expect(design.deleteSample(viewer.id, project.id, extra.id)).rejects.toMatchObject({ code: 'FORBIDDEN' });
+    await expect(design.deleteCondition(owner.id, project.id, spare.id)).rejects.toMatchObject({ code: 'EXPERIMENTAL_DESIGN_CONFLICT' });
+    await expect(design.deleteSample(owner.id, project.id, samples[0].id)).rejects.toMatchObject({ code: 'EXPERIMENTAL_DESIGN_CONFLICT' });
+    await design.deleteSample(owner.id, project.id, extra.id);
+    expect((await design.listBindings(owner.id, project.id, object.id)).map((item) => item.sampleId)).not.toContain(extra.id);
+    await design.deleteCondition(owner.id, project.id, spare.id);
+    expect((await design.listConditions(owner.id, project.id)).map((item) => item.name)).toEqual(['control', 'treated']);
+    await expect(design.deleteCondition(owner.id, project.id, treated.id)).rejects.toMatchObject({ code: 'EXPERIMENTAL_DESIGN_CONFLICT' });
+    await expect(design.deleteSample(owner.id, project.id, 'sample_missing')).rejects.toMatchObject({ code: 'EXPERIMENTAL_DESIGN_NOT_FOUND' });
+  });
+
   it('moves a comparison to a newer dataset only when its samples are linked there', async () => {
     const { owner, viewer, project, object } = await seed();
     const newer = await db.createProjectAnalysisObject(owner.id, project.id, { objectType: 'seurat', displayName: 'Reclustered' });

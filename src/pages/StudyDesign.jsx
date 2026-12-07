@@ -396,6 +396,16 @@ export default function StudyDesign({ currentWs, datasetInfo, userId, callApi, u
     });
   };
 
+  const deleteCondition = (item) => {
+    if (!window.confirm(`Remove the condition ${item.name}?`)) return;
+    void mutate('condition', () => window.electronAPI.deleteStudyCondition(projectId, item.id));
+  };
+
+  const deleteSample = (item) => {
+    if (!window.confirm(`Remove the sample ${item.name} and its links to datasets?`)) return;
+    void mutate('sample', () => window.electronAPI.deleteBiologicalSample(projectId, item.id));
+  };
+
   const createBinding = (event) => {
     event.preventDefault();
     if (
@@ -614,6 +624,7 @@ export default function StudyDesign({ currentWs, datasetInfo, userId, callApi, u
                 setConditionName={setConditionName}
                 busy={busy}
                 onSubmit={createCondition}
+                onDelete={canWriteStudyDesign && window.electronAPI?.deleteStudyCondition ? deleteCondition : null}
               />
               {error && errorSource === 'condition' && <p role="alert" className="text-sm text-danger">{error}</p>}
               {conditions.length > 0 && <BiologicalSamples
@@ -625,6 +636,7 @@ export default function StudyDesign({ currentWs, datasetInfo, userId, callApi, u
                 selectIds={selectIds}
                 busy={busy}
                 onSubmit={createSample}
+                onDelete={canWriteStudyDesign && window.electronAPI?.deleteBiologicalSample ? deleteSample : null}
               />}
               {error && errorSource === 'sample' && <p role="alert" className="text-sm text-danger">{error}</p>}
               {samples.length > 0 && objectId && <SampleMappings

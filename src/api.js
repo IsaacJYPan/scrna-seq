@@ -797,6 +797,10 @@ export const electronAPI = {
   createBiologicalSample: async (projectId, payload) =>
     req(`/api/projects/${projectId}/samples`, { method: 'POST', body: JSON.stringify(payload || {}) }),
   listBiologicalSamples: async (projectId) => req(`/api/projects/${projectId}/samples`),
+  deleteStudyCondition: async (projectId, conditionId) =>
+    req(`/api/projects/${projectId}/conditions/${encodeURIComponent(conditionId)}`, { method: 'DELETE' }),
+  deleteBiologicalSample: async (projectId, sampleId) =>
+    req(`/api/projects/${projectId}/samples/${encodeURIComponent(sampleId)}`, { method: 'DELETE' }),
   bindSampleToAnalysisObject: async (projectId, objectId, payload) =>
     req(`/api/projects/${projectId}/analysis-objects/${objectId}/sample-bindings`, {
       method: 'POST', body: JSON.stringify(payload || {}),

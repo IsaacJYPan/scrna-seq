@@ -501,8 +501,74 @@ async function listContrasts(userId, projectId) {
   return rows.map(contrastFromRow);
 }
 
+// Removes a condition that no sample or saved comparison uses. Saved
+// comparisons are immutable snapshots, so anything they name stays.
+async function deleteCondition(userId, projectId, conditionId) {
+  await db.requireProjectRole(userId, projectId, WRITE_ROLES);
+  const id = safeText(conditionId, 'Condition ID', 128, { required: true });
+  const pool = await db.connect();
+  const client = await pool.connect();
+  try {
+    await client.query('BEGIN');
+    const found = await client.query(
+      'SELECT id FROM study_conditions WHERE id = $1 AND project_id = $2 FOR UPDATE', [id, String(projectId)]
+    );
+    if (!found.rows[0]) throw codedError('EXPERIMENTAL_DESIGN_NOT_FOUND', 'Condition not found.');
+    const samples = await client.query('SELECT count(*)::int AS n FROM biological_samples WHERE condition_id = $1', [id]);
+    if (samples.rows[0].n > 0) {
+      throw codedError('EXPERIMENTAL_DESIGN_CONFLICT', 'Remove or move the samples in this condition first.');
+    }
+    const contrasts = await client.query(
+      `SELECT 1 FROM condition_contrasts WHERE project_id = $2
+         AND (numerator_condition_id = $1 OR denominator_condition_id = $1 OR condition_ids_json LIKE $3)
+       UNION ALL SELECT 1 FROM condition_contrast_samples WHERE condition_id = $1 LIMIT 1`,
+      [id, String(projectId), `%${JSON.stringify(id)}%`]
+    );
+    if (contrasts.rows[0]) {
+      throw codedError('EXPERIMENTAL_DESIGN_CONFLICT', 'A saved comparison uses this condition, so it is kept.');
+    }
+    await client.query('DELETE FROM study_conditions WHERE id = $1', [id]);
+    await client.query('COMMIT');
+  } catch (error) {
+    await client.query('ROLLBACK');
+    throw error;
+  } finally {
+    client.release();
+  }
+  return { id, deleted: true };
+}
+
+// Removes a sample and its links to datasets, unless a saved comparison
+// includes it.
+async function deleteSample(userId, projectId, sampleId) {
+  await db.requireProjectRole(userId, projectId, WRITE_ROLES);
+  const id = safeText(sampleId, 'Sample ID', 128, { required: true });
+  const pool = await db.connect();
+  const client = await pool.connect();
+  try {
+    await client.query('BEGIN');
+    const found = await client.query(
+      'SELECT id FROM biological_samples WHERE id = $1 AND project_id = $2 FOR UPDATE', [id, String(projectId)]
+    );
+    if (!found.rows[0]) throw codedError('EXPERIMENTAL_DESIGN_NOT_FOUND', 'Sample not found.');
+    const used = await client.query('SELECT 1 FROM condition_contrast_samples WHERE sample_id = $1 LIMIT 1', [id]);
+    if (used.rows[0]) {
+      throw codedError('EXPERIMENTAL_DESIGN_CONFLICT', 'A saved comparison includes this sample, so it is kept.');
+    }
+    await client.query('DELETE FROM analysis_object_sample_bindings WHERE sample_id = $1', [id]);
+    await client.query('DELETE FROM biological_samples WHERE id = $1', [id]);
+    await client.query('COMMIT');
+  } catch (error) {
+    await client.query('ROLLBACK');
+    throw error;
+  } finally {
+    client.release();
+  }
+  return { id, deleted: true };
+}
+
 module.exports = {
-  createCondition, listConditions, createSample, listSamples, bindSample,
+  createCondition, listConditions, deleteCondition, createSample, listSamples, deleteSample, bindSample,
   listBindings, createContrast, listContrasts, moveContrast, validateReplicates,
   conditionFromRow, sampleFromRow, bindingFromRow, contrastFromRow,
   CONDITION_MODEL_UNSUPPORTED_MESSAGE, conditionModelFormula,

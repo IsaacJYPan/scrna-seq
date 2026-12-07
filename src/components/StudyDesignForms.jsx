@@ -1,5 +1,5 @@
 import React from 'react';
-import { Loader2 } from 'lucide-react';
+import { Loader2, X } from 'lucide-react';
 import { formatDate, parseServerTime } from './analysisRunDisplay';
 import { friendlyColumnName } from '../columnLabels';
 
@@ -24,7 +24,7 @@ export function contrastDescription(item) {
 
 const CONTRAST_STATUS_LABELS = { valid: 'Ready', ready: 'Ready', warning: 'Ready', invalid: 'Cannot run' };
 
-export function ConditionsForm({ conditions, conditionName, setConditionName, busy, onSubmit }) {
+export function ConditionsForm({ conditions, conditionName, setConditionName, busy, onSubmit, onDelete = null }) {
   const typed = conditionName.trim().toLocaleLowerCase('en-US');
   const duplicate = typed
     ? conditions.find((item) => String(item.name || '').trim().toLocaleLowerCase('en-US') === typed)
@@ -35,10 +35,22 @@ export function ConditionsForm({ conditions, conditionName, setConditionName, bu
       <div className="flex flex-wrap gap-2">
         {conditions.map((item) => (
           <span
-            className="max-w-full break-words rounded border border-border bg-surface px-2.5 py-1 text-sm font-medium"
+            className="inline-flex max-w-full items-center gap-1 break-words rounded border border-border bg-surface px-2.5 py-1 text-sm font-medium"
             key={item.id}
           >
             {item.name}
+            {onDelete && (
+              <button
+                type="button"
+                className="-mr-1 rounded p-0.5 text-textMuted hover:bg-black/5 hover:text-danger dark:hover:bg-white/5"
+                aria-label={`Remove condition ${item.name}`}
+                title="Remove condition"
+                disabled={!!busy}
+                onClick={() => onDelete(item)}
+              >
+                <X size={13} aria-hidden="true" />
+              </button>
+            )}
           </span>
         ))}
       </div>
@@ -77,6 +89,7 @@ export function BiologicalSamples({
   selectIds,
   busy,
   onSubmit,
+  onDelete = null,
 }) {
   // Keep the form open after adding a sample, so several can be added in a row.
   const [formOpen, setFormOpen] = React.useState(samples.length === 0);
@@ -110,6 +123,7 @@ export function BiologicalSamples({
                 <th className="p-3 font-medium">Donor</th>
                 <th className="p-3 font-medium">Batch</th>
                 <th className="p-3 font-medium">Modality</th>
+                {onDelete && <th className="p-3"><span className="sr-only">Actions</span></th>}
               </tr>
             </thead>
             <tbody className="divide-y divide-border">
@@ -132,6 +146,19 @@ export function BiologicalSamples({
                         ? 'Single-cell RNA'
                         : 'Not specified'}
                   </td>
+                  {onDelete && (
+                    <td className="p-3 text-right">
+                      <button
+                        type="button"
+                        className="text-xs text-textMuted underline hover:text-danger"
+                        aria-label={`Remove sample ${item.name}`}
+                        disabled={!!busy}
+                        onClick={() => onDelete(item)}
+                      >
+                        Remove
+                      </button>
+                    </td>
+                  )}
                 </tr>
               ))}
             </tbody>

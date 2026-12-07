@@ -124,6 +124,23 @@ describe('StudyDesign', () => {
     expect(alert.tagName).toBe('P');
   });
 
+  it('removes a sample after confirmation', async () => {
+    let samples = [{ id: 'sample_a', name: 'A1', conditionId: 'cond_a', conditionName: 'control', modality: 'scrna' }];
+    Object.assign(window.electronAPI, {
+      listStudyConditions: vi.fn(async () => [{ id: 'cond_a', name: 'control' }]),
+      listBiologicalSamples: vi.fn(async () => samples.slice()),
+      listAnalysisObjectSampleBindings: vi.fn(async () => []),
+      listConditionContrasts: vi.fn(async () => []),
+      deleteBiologicalSample: vi.fn(async (_p, id) => { samples = samples.filter((item) => item.id !== id); }),
+    });
+    const confirm = vi.spyOn(window, 'confirm').mockReturnValue(true);
+    render(<StudyDesign currentWs={workspace} datasetInfo={{ id: 'ao_private_1', projectId: 'proj_private_1' }} />);
+    fireEvent.click(await screen.findByRole('button', { name: 'Remove sample A1' }));
+    await waitFor(() => expect(window.electronAPI.deleteBiologicalSample).toHaveBeenCalledWith('proj_private_1', 'sample_a'));
+    await waitFor(() => expect(screen.queryByRole('button', { name: 'Remove sample A1' })).not.toBeInTheDocument());
+    confirm.mockRestore();
+  });
+
   it('registers and maps the samples recorded when a multi-condition analysis was prepared', async () => {
     const conditions = [];
     const samples = [];

@@ -31,6 +31,28 @@ function experimentalDesignRoutes() {
     }
   });
 
+  router.delete('/conditions/:conditionId', async (req, res) => {
+    if (!isValidConditionIdFormat(req.params.conditionId)) {
+      return res.status(400).json({ error: 'Malformed condition ID.' });
+    }
+    try {
+      res.json(await experimentalDesign.deleteCondition(req.user.id, req.params.projectId, req.params.conditionId));
+    } catch (error) {
+      sendProjectResourceError(res, error, 'ProjectConditions');
+    }
+  });
+
+  router.delete('/samples/:sampleId', async (req, res) => {
+    if (!isValidSampleIdFormat(req.params.sampleId)) {
+      return res.status(400).json({ error: 'Malformed sample ID.' });
+    }
+    try {
+      res.json(await experimentalDesign.deleteSample(req.user.id, req.params.projectId, req.params.sampleId));
+    } catch (error) {
+      sendProjectResourceError(res, error, 'ProjectSamples');
+    }
+  });
+
   router.post('/samples', async (req, res) => {
     if (rejectProjectResourceFields(req, res, {
       extra: ['conditionName', 'condition_name', 'createdAt', 'created_at'],
