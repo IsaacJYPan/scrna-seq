@@ -37,7 +37,7 @@ function errorMessage(error) {
 
 const CONTROL_NAME = /^(control|ctrl|ctl|untreated|healthy|normal|wt|wild[ _-]?type|vehicle|baseline|mock|naive|unstim(ulated)?)$/i;
 
-export default function StudyDesign({ currentWs, datasetInfo, userId, callApi }) {
+export default function StudyDesign({ currentWs, datasetInfo, userId, callApi, uploadedOnly = false }) {
   const formId = useId();
   const selectIds = {
     savedVersion: `${formId}-saved-version`,
@@ -539,7 +539,9 @@ export default function StudyDesign({ currentWs, datasetInfo, userId, callApi })
           />
         ) : (
           <p className="panel text-sm text-textMuted">
-            Open this saved version in Explore to pick its condition and sample columns here.
+            {uploadedOnly
+              ? 'These files have not been analyzed yet. Run them through a pipeline, then pick condition and sample columns here.'
+              : 'Open this saved version from Runs & results to pick its condition and sample columns here.'}
           </p>
         ))}
 

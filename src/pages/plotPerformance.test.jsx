@@ -212,7 +212,7 @@ it.each([
   expect(screen.getByText('No dataset open')).toBeInTheDocument();
   const datasetInfo = { id: 'ao_transition' };
   rerender(<Page datasetInfo={datasetInfo} pipelineState={{}} callApi={callApi} />);
-  expect(screen.getByText(name === 'feature' ? 'UMAP Required' : 'Run clustering first')).toBeInTheDocument();
+  expect(screen.getByText(name === 'feature' ? 'UMAP needed first' : 'Run clustering first')).toBeInTheDocument();
   rerender(<Page datasetInfo={datasetInfo} pipelineState={{ [prerequisite]: true }} sessionReady callApi={callApi} />);
   if (name !== 'heatmap') {
     await waitFor(() => expect(callApi).toHaveBeenCalledWith('/genes', {}, { useCache: false }));

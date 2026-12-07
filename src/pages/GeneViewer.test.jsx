@@ -17,7 +17,7 @@ it('uses the shared UMAP prerequisite instead of rendering blank FeaturePlot axe
   fireEvent.click(screen.getByRole('button', { name: 'CD3E' }));
   fireEvent.click(await screen.findByRole('button', { name: /On the map/i }));
 
-  expect(screen.getByText('UMAP Required')).toBeInTheDocument();
+  expect(screen.getByText('UMAP needed first')).toBeInTheDocument();
   expect(screen.getByText(/Run UMAP in the Standard scRNA-seq workflow/i)).toBeInTheDocument();
   expect(screen.queryByTestId('plot-stub')).not.toBeInTheDocument();
 });
