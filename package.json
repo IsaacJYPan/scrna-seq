@@ -145,7 +145,7 @@
     "desktop:prepare": "npm run build && node scripts/stage-desktop-server.js && node scripts/fetch-embedded-postgres.js"
   },
   "dependencies": {
-    "@codemirror/commands": "6.11.1",
+    "@codemirror/commands": "6.11.2",
     "@codemirror/lang-python": "6.2.1",
     "@codemirror/language": "6.13.1",
     "@codemirror/legacy-modes": "6.5.5",
