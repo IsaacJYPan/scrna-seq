@@ -43,6 +43,8 @@ const describeTime = value => {
   return Number.isNaN(date.getTime()) ? 'Saved in this project' : `Updated ${date.toLocaleDateString()}`;
 };
 
+const NOTICE_MS = 6000;
+
 function ProjectAnalyses({ projectId, projectName, role, userId, theme, isActive, returnSignal = 0, onOpenWorkspace, onOpenAdvanced, onOpenOriginal, onOpenWorkflow, connection }) {
   const [items, setItems] = useState([]);
   const [status, setStatus] = useState('active');
@@ -243,6 +245,12 @@ function ProjectAnalyses({ projectId, projectName, role, userId, theme, isActive
   };
 
   // Save edits on their own shortly after typing stops, so nobody has to remember a Save button.
+  // Confirmations fade after a few seconds so they do not describe old events.
+  useEffect(() => {
+    if (!notice) return undefined;
+    const timer = setTimeout(() => setNotice(''), NOTICE_MS);
+    return () => clearTimeout(timer);
+  }, [notice]);
   const autosaveReady = Boolean(selected && dirty && canWrite && selected.status === 'active' && !mutation && !conflict
     && !overReferenceLimit && !connection.blocked && draft.name.trim() && autosaveFailedFor.current !== draft);
   const saveRef = useRef(save);
