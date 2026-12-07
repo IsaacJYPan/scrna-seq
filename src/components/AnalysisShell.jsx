@@ -74,6 +74,7 @@ export default function AnalysisShell({
 
   return <section ref={shell} aria-labelledby={headingId} className="flex h-full min-h-0 min-w-0 flex-col overflow-hidden bg-background text-text">
     <header className="shrink-0 border-b border-border bg-surface px-4 py-3 sm:px-5">
+      {onOpenOverview && <button type="button" className="btn btn-secondary mb-3 inline-flex items-center gap-1.5 text-xs" onClick={onOpenOverview}><ArrowLeft size={14} aria-hidden="true" />Back to analysis</button>}
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="min-w-0 flex-1">
           <div aria-label="Analysis context" className="mb-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-textMuted">
@@ -83,7 +84,6 @@ export default function AnalysisShell({
           </div>
           <h2 id={headingId} className="break-words text-lg font-semibold leading-7">{documentTitle || analysisName || 'Analysis'}</h2>
         </div>
-        {onOpenOverview && <button type="button" className="btn btn-secondary inline-flex items-center gap-1.5 text-xs shrink-0" onClick={onOpenOverview}><ArrowLeft size={14} aria-hidden="true" />Back to analysis</button>}
       </div>
       {status && <div className="mt-2 text-xs text-textMuted">{status}</div>}
       {toolbar && <div aria-label="Document actions" className="mt-3 flex flex-wrap items-center gap-2">{toolbar}</div>}

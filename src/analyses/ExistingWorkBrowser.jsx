@@ -118,7 +118,7 @@ export default function ExistingWorkBrowser({ projectId, userId, projectName, ca
   };
   return <section aria-label="Existing saved work" className="flex h-full min-h-0 flex-col bg-background px-4 py-6 text-text sm:px-8">
     <header className="mx-auto mb-5 w-full max-w-6xl shrink-0">
-      <button type="button" className="mb-4 inline-flex items-center gap-2 text-sm text-textMuted underline" onClick={onClose}><ArrowLeft size={14} />Back to analyses</button>
+      <button type="button" className="btn btn-secondary mb-4 inline-flex items-center gap-1.5 text-xs" onClick={onClose}><ArrowLeft size={14} aria-hidden="true" />Back to analyses</button>
       <p className="mb-1 text-xs text-textMuted">{projectName || 'Current project'}</p><h2 className="text-2xl font-semibold">Browse saved work and link it into an analysis</h2>
       <p className="mt-2 max-w-2xl text-sm text-textMuted">Start from a saved version. Its data stays in place, and its original access rules still apply.</p>
     </header>

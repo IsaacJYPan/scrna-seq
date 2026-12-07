@@ -168,7 +168,7 @@ function ProjectAnalyses({ projectId, projectName, role, userId, theme, isActive
   useEffect(() => {
     if (returnSignal === lastReturn.current) return;
     lastReturn.current = returnSignal;
-    setNotebookOpen(false); setAttachmentsOpen(false); setPreparationOpen(false); setPublicationsOpen(false);
+    setNotebookOpen(false); setAttachmentsOpen(false); setPreparationOpen(false); setPublicationsOpen(false); setAdoptionOpen(false);
   }, [returnSignal]);
 
   const open = async item => {
