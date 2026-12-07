@@ -385,7 +385,7 @@ export default function LoadModal({
       title: 'Seurat object (.rds)',
       common: true,
       desc: rdsLoadEnabled === false
-        ? 'Turned off on this server, because an .rds file can run code when it is opened. Whoever runs the server can turn it on for files they trust.'
+        ? 'Turned off on this server, because an .rds file can run code when it is opened. The person who runs this server can allow it for files they trust.'
         : 'A Seurat object saved with saveRDS. Only open files you made or trust.',
       unavailable: rdsLoadEnabled === false,
       pending: !healthChecked,
@@ -659,7 +659,7 @@ export default function LoadModal({
                       <SlidersHorizontal size={12} />
                       Filters when opening {demoInstalled !== false && legacyLocalImportsEnabled ? 'the demo or a folder' : demoInstalled !== false ? 'the demo' : 'a folder'}
                     </div>
-                    <p className="text-xs text-slate-400 mt-1">Drops genes seen in almost no cells and nearly empty droplets. The defaults suit most data. Uploaded .h5 files have their own settings on the Pipelines page.</p>
+                    <p className="text-xs text-slate-400 mt-1">Leaves out genes found in almost no cells, and cells with almost no genes (usually empty droplets). The defaults suit most data. Uploaded .h5 files have their own settings on the Pipelines page.</p>
                     <div className="flex flex-col sm:flex-row gap-3 mt-3">
                       <label className="flex-1 flex items-center justify-between gap-2 bg-slate-800 rounded-lg px-3 py-2 border border-slate-700">
                         <span className="text-xs text-slate-400">Keep genes found in at least</span>
