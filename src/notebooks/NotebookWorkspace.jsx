@@ -30,7 +30,9 @@ function NotebookExportFeedback({ feedback }) {
 }
 
 function SharedSourceRecovery({ record, payload, busy, blocked, onCheck, onRetry, onReviewSaved, onReviewSource, onCopy, onReviewUnsubmitted, onCopyUnsubmitted, pending }) {
-  const [dismissed, setDismissed] = useState(null);
+  // A dismissed "saved" notice stays dismissed when the page is opened again.
+  const [dismissed, setDismissedState] = useState(() => { try { return localStorage.getItem('cairn.notebookSavedNoticeDismissed'); } catch { return null; } });
+  const setDismissed = key => { setDismissedState(key); try { localStorage.setItem('cairn.notebookSavedNoticeDismissed', key); } catch { /* per-viewer convenience only */ } };
   if (!record || record.phase === 'resolved' && !record.unsubmittedPayload) return null;
   const saved = record.journal?.state === 'succeeded' && !payload;
   const savedKey = saved ? `${record.journal.requestId || ''}:${record.journal.outcome?.version || ''}` : null;
@@ -39,9 +41,9 @@ function SharedSourceRecovery({ record, payload, busy, blocked, onCheck, onRetry
   if (!record.journal && !record.error && !record.phase) return record.checking
     ? <p role="status" className="text-xs text-textMuted">Checking previous shared submissions…</p> : null;
   return <section aria-label="Shared source recovery" className="space-y-2 rounded border border-border bg-surface p-3 text-sm">
-    <p className="font-medium">{saved ? `Your last submission was saved as version ${record.journal.outcome?.version || 'available'}.`
+    <p className="font-medium">{saved ? `Your last save is version ${record.journal.outcome?.version || 'available'}.`
       : rejected ? 'Your submitted source is available privately.' : 'A shared submission needs confirmation.'}</p>
-    <p className="text-xs leading-relaxed text-textMuted">{saved ? 'Open the saved version to review it. Your later private edits are kept separately.'
+    <p className="text-xs leading-relaxed text-textMuted">{saved ? 'Edits since then are kept as your private copy until you save again.'
       : rejected ? 'A newer shared version prevented this save. Review the submitted source or keep it as a separate document.'
         : record.phase === 'unconfirmed' ? 'Recovery storage has not been confirmed. Keep this window open and retry the original request.'
           : record.loaded ? 'The original request is kept privately. Retry checks that submission; it does not create a replacement.'
@@ -405,7 +407,7 @@ export default function NotebookWorkspace({ projectId, projectName, analysis, ro
         </div>
       </section>}
       {selected && draft ? <>
-        <div className="space-y-3"><label className="block text-xs font-medium text-textMuted">{titleLabel}<input aria-label={titleLabel} maxLength={160} readOnly={sourceFrozen} className="mt-1 w-full rounded border border-transparent bg-transparent px-0 py-1 text-xl font-semibold text-text focus:border-border focus:bg-surface focus:px-2 focus:outline-none" value={draft.title} onChange={event => docs.edit(selectedId, { title: event.target.value })} /></label>
+        <div className="space-y-3"><label className="block text-xs font-medium text-textMuted">{titleLabel}<input aria-label={titleLabel} maxLength={160} readOnly={sourceFrozen} className="-mx-2 mt-1 w-[calc(100%+1rem)] rounded border border-transparent bg-transparent px-2 py-1 text-xl font-semibold text-text hover:border-border focus:border-primary focus:bg-surface focus:outline-none" value={draft.title} onChange={event => docs.edit(selectedId, { title: event.target.value })} /></label>
           <div className="flex flex-wrap items-center justify-between gap-3 text-xs text-textMuted"><p>{draft.dirty ? 'Unsaved changes are kept privately until you save' : 'Shared with this project'} · {canWrite ? 'Editable source' : 'View access'}</p>{!script && <label>New cells use<select aria-label="Notebook default language" disabled={sourceFrozen} className="ml-2 rounded border border-border bg-surface px-2 py-1" value={draft.content.defaultLanguage} onChange={event => docs.edit(selectedId, current => ({ ...current, content: { ...current.content, defaultLanguage: event.target.value } }))}><option value="R">R</option><option value="python">Python</option></select></label>}</div>
           {newerHead && !docs.problem?.currentHead && <p role="status" className="text-xs text-textMuted">A newer saved version exists. Your draft stays separate.</p>}
           <p className="text-xs leading-relaxed text-textMuted">{script ? 'Scripts are saved as text and do not run here. ' : 'Notebook cells are saved as text and do not run here. '}{onOpenAdvanced && <>To run R code, use the <button type="button" className="text-primary underline" onClick={onOpenAdvanced}>R console</button> when it is turned on for this server.</>}</p>
