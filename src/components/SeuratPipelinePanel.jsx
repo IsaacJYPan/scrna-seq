@@ -1209,7 +1209,15 @@ export function SeuratPipelinePanel({
               )}
               </div>
               {settingProblemCount > 0 && (
-                <p className="mt-2 text-sm text-danger">{settingProblemCount === 1 ? 'One setting needs' : `${settingProblemCount} settings need`} fixing before this can run. {settingsOpen ? 'See the messages under Pipeline settings.' : 'Open Change settings to see which.'}</p>
+                <p className="mt-2 text-sm text-danger">{settingProblemCount === 1 ? 'One setting needs' : `${settingProblemCount} settings need`} fixing before this can run. {settingsOpen
+                  ? <button type="button" className="font-medium underline" onClick={() => {
+                    const field = document.querySelector('.pipeline-settings [aria-invalid="true"]');
+                    const folded = field?.closest('details');
+                    if (folded) folded.open = true;
+                    field?.focus();
+                    field?.scrollIntoView({ block: 'center', behavior: 'smooth' });
+                  }}>Go to the first one</button>
+                  : 'Open Change settings to see which.'}</p>
               )}
               {runInFlight && (
                 <p className="mt-2 text-xs text-textMuted">A run is already {job.status === 'queued' ? 'waiting' : 'running'}. Start another once it finishes.</p>
