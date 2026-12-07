@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { ArrowLeft, Archive, FileText, Link2, Loader2, Plus } from 'lucide-react';
+import { ArrowLeft, Archive, FileText, Globe, Link2, Loader2, Plus, Share2 } from 'lucide-react';
 import RefreshButton from '../components/RefreshButton';
 import useExecutionTarget from '../runtime/useExecutionTarget';
 import { publicErrorMessage } from '../publicError';
@@ -343,15 +343,15 @@ function ProjectAnalyses({ projectId, projectName, role, userId, theme, isActive
         <section ref={detailScroller} aria-label="Selected analysis" className={`min-w-0 lg:min-h-0 lg:overflow-auto lg:pr-1 ${!detailOpen || creating ? 'hidden lg:block' : ''}`}>
           {!selected ? (items.length ? <div className="px-2 pt-2 text-sm text-textMuted"><p>Select an analysis to open its question and linked material.</p></div> : null) : <div className="space-y-5">
             <button ref={detailBack} type="button" className="inline-flex items-center gap-2 rounded text-sm text-textMuted underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary lg:hidden" onClick={() => setDetailOpen(false)}><ArrowLeft size={15} />All analyses</button>
-            <div className="flex flex-wrap items-center justify-between gap-2"><span className="text-xs text-textMuted">{selected.status === 'archived' ? 'Archived' : 'Project analysis'}</span>
+            <div className="flex flex-wrap items-center justify-between gap-2">{selected.status === 'archived' ? <span className="text-xs text-textMuted">Archived</span> : <span />}
               {!canWrite && <span className="text-xs text-textMuted">View access</span>}{dirty && <span role="status" className="text-xs text-primary">Unsaved changes</span>}</div>
             <div className="flex flex-wrap gap-2">
               <button type="button" className="btn btn-secondary inline-flex items-center gap-2 text-sm" onClick={() => { setNotebookVisited(true); setNotebookOpen(true); }}><FileText size={15} />Open documents</button>
               <button ref={attachmentsButton} type="button" className="btn btn-secondary inline-flex items-center gap-2 text-sm" onClick={() => { setAttachmentsVisited(true); setAttachmentsOpen(true); }}><Link2 size={15} />Attach tables or figures</button>
-              <button ref={preparationButton} type="button" className="btn btn-secondary inline-flex items-center gap-2 text-sm" onClick={() => { setPreparationAnalyses(previous => ({ ...previous, [selected.id]: selected })); setPreparationOpen(true); }}><FileText size={15} />{canWrite && selected.status === 'active' ? 'Prepare sharing' : 'Saved preparations'}</button>
+              <button ref={preparationButton} type="button" className="btn btn-secondary inline-flex items-center gap-2 text-sm" onClick={() => { setPreparationAnalyses(previous => ({ ...previous, [selected.id]: selected })); setPreparationOpen(true); }}><Share2 size={15} />{canWrite && selected.status === 'active' ? 'Prepare sharing' : 'Saved preparations'}</button>
               <button ref={publicationsButton} type="button" className="btn btn-secondary inline-flex items-center gap-2 text-sm" onClick={() => {
                 setPublicationAnalyses(previous => ({ ...previous, [selected.id]: { analysis: selected, seed: null, returnToPreparation: false } })); setPublicationsOpen(true);
-              }}><FileText size={15} />Published snapshots</button>
+              }}><Globe size={15} />Published snapshots</button>
             </div>
             {conflict && <section aria-label="Newer saved version" className="space-y-3 rounded border border-border bg-surface p-4">
               <h3 className="text-sm font-semibold">Latest saved version {conflict.version}</h3><p className="break-words text-sm">{conflict.name}</p><p className="whitespace-pre-wrap break-words text-sm text-textMuted">{conflict.description}</p>
@@ -370,7 +370,7 @@ function ProjectAnalyses({ projectId, projectName, role, userId, theme, isActive
               <div className="mb-3 flex flex-wrap items-center justify-between gap-2"><h3 className="text-sm font-semibold">Linked material</h3>{canWrite && selected.status !== 'archived' && <button type="button" className="btn btn-secondary inline-flex items-center gap-2 text-xs" disabled={!!mutation || optionsLoading || connection.blocked} onClick={() => options === null ? void showOptions() : setOptions(null)}><Link2 size={14} />{options === null ? 'Link saved material' : 'Close picker'}</button>}</div>
               {draft.references.length >= RESEARCH_ANALYSIS_LIMITS.references - 5 && <p className="mb-3 text-xs text-textMuted">{draft.references.length} of {RESEARCH_ANALYSIS_LIMITS.references} saved links</p>}
               {overReferenceLimit && <p role="alert" className="mb-3 text-sm text-danger">This merged draft has more than {RESEARCH_ANALYSIS_LIMITS.references} links. Unlink material until it is within the limit before saving.</p>}
-              {!draft.references.length && <p className="text-sm text-textMuted">No linked material yet. Large data stays in its existing storage.</p>}
+              {!draft.references.length && <p className="text-sm text-textMuted">Nothing linked yet. Link the saved datasets, versions or results this analysis uses. Links point to them; nothing is copied.</p>}
               <ul className="space-y-2">{draft.references.map(reference => {
                 const saved = selected.references.find(item => referenceKey(item.reference) === referenceKey(reference));
                 const label = labelForReference(reference, saved?.access);
@@ -392,7 +392,7 @@ function ProjectAnalyses({ projectId, projectName, role, userId, theme, isActive
               <button type="button" className="btn btn-secondary inline-flex items-center gap-2 text-sm" disabled={!!mutation || !!conflict || overReferenceLimit || connection.blocked || !draft.name.trim()} onClick={() => void save(selected.status === 'archived' ? 'active' : 'archived')}><Archive size={14} />{selected.status === 'archived' ? 'Restore analysis' : dirty ? 'Save and archive' : 'Archive'}</button>
               {selected.status === 'active' && <span className="text-xs text-textMuted" aria-live="polite">{mutation === 'save' ? '' : !draft.name.trim() ? 'Enter a name to save. Changes are kept here until the analysis has one.' : dirty ? (autosaveReady ? 'Unsaved changes. Saving in a moment.' : 'Unsaved changes.') : 'Edits save on their own a moment after you stop typing.'}</span>}
             </div>}
-            <p className="text-xs leading-relaxed text-textMuted">The analysis has its own identity. Linked objects and results keep their original versions and access rules.</p>
+            <p className="text-xs leading-relaxed text-textMuted">Linked items keep their own versions and who-can-see-them settings.</p>
           </div>}
         </section>
       </div>
