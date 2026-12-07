@@ -43,7 +43,7 @@ it('retains useful pinned identity while showing unavailable runtime and insuffi
 it('makes cached observations stale and requires an explicit new check without polling', async () => {
   const api = { getRuntimeReadiness: vi.fn(async () => readinessFixture({ checkedAt: new Date(Date.now() - 6000).toISOString() })) };
   render(<ServerReadiness {...props} api={api} />);
-  expect(await screen.findByText(/observation is no longer current/)).toBeVisible();
+  expect(await screen.findByText(/Out of date\. Check again/)).toBeVisible();
   expect(api.getRuntimeReadiness).toHaveBeenCalledTimes(1);
 });
 

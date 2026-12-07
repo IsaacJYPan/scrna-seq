@@ -88,7 +88,7 @@ async function main() {
       const result = await response; await dialog.locator('button:not(:disabled)').filter({ hasText: /^Check again$/ }).waitFor();
       return { status: result.status(), report: result.ok() ? await result.json() : null };
     }
-    await sleep(5200); await dialog.getByText(/observation is no longer current/).waitFor();
+    await sleep(5200); await dialog.getByText(/Out of date\. Check again/).waitFor();
     check('A five-second observation becomes visibly stale without background polling.');
     service.setRuntimeHealth({ status: 'ok', r_version: '4.5.3', packages: { Seurat: false, dplyr: true, plumber: true, jsonlite: true, ggplot2: true } });
     await database.query("INSERT INTO worker_pool_runtime_status(slot,state,capabilities_json,updated_at) VALUES(1,'ready',$1,NOW()) ON CONFLICT(slot) DO UPDATE SET state='ready',capabilities_json=EXCLUDED.capabilities_json,updated_at=NOW()", [JSON.stringify({ pathwayEnrichment: true, cellChat: false })]);

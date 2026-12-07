@@ -151,9 +151,9 @@ export default function ServerReadiness({ projectId, userId, target, onClose, on
         <button ref={closeButton} type="button" aria-label="Close server readiness" onClick={() => close.current?.()} className="btn btn-secondary shrink-0 p-2"><X size={18} aria-hidden="true" /></button>
       </header>
       <div className="min-h-0 flex-1 space-y-5 overflow-y-auto px-4 py-4 text-sm sm:px-6">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <p role="status" className="text-xs text-textMuted">{checking ? 'Checking server readiness…' : report ? `Checked ${date(report.checkedAt)}` : 'Readiness has not been confirmed.'}{!checking && report && stale && <span className="ml-1 text-amber-800 dark:text-amber-200">· This observation is no longer current. Check again before planning heavy work.</span>}</p>
-          <button type="button" className="btn btn-secondary inline-flex items-center gap-2 text-xs" disabled={checking || disconnected} onClick={checkAgain}><RefreshCw size={14} className={checking ? 'animate-spin' : ''} aria-hidden="true" />Check again</button>
+        <div className="flex items-center justify-between gap-3">
+          <p role="status" className="min-w-0 flex-1 text-xs text-textMuted">{checking ? 'Checking server readiness…' : report ? `Checked ${date(report.checkedAt)}` : 'Readiness has not been confirmed.'}{!checking && report && stale && <span className="ml-1 text-amber-800 dark:text-amber-200">· Out of date. Check again before planning heavy work.</span>}</p>
+          <button type="button" className="btn btn-secondary inline-flex shrink-0 items-center gap-2 text-xs" disabled={checking || disconnected} onClick={checkAgain}><RefreshCw size={14} className={checking ? 'animate-spin' : ''} aria-hidden="true" />Check again</button>
         </div>
         {error && <p role="alert" className="rounded-lg border border-amber-500/40 bg-amber-500/10 p-3 text-sm text-amber-800 dark:text-amber-200">{error}</p>}
         {report && <>
@@ -176,14 +176,14 @@ export default function ServerReadiness({ projectId, userId, target, onClose, on
             <div className="mt-4 space-y-5">
           <section aria-label="Analysis capabilities" className="space-y-3">
             <h3 className="font-semibold">Analysis capabilities</h3>
-            <StatusRow title="Server compatibility" state={report.service.state}><p>{report.service.state === 'ready' ? 'This server supports the current application.' : 'Server compatibility has not been confirmed.'}{report.service.supportedTarget && ` Guided R target: ${report.service.supportedTarget}.`}</p></StatusRow>
+            <StatusRow title="App and server versions" state={report.service.state}><p>{report.service.state === 'ready' ? 'This server supports the current application.' : 'Server compatibility has not been confirmed.'}{report.service.supportedTarget && ` Guided R target: ${report.service.supportedTarget}.`}</p></StatusRow>
             <div className="grid gap-3 sm:grid-cols-2">
               <StatusRow title="Guided R analysis" state={report.guided.state}><p>R version: {report.guided.rVersion || 'Not verified'}</p>
                 <details className="mt-2"><summary className="cursor-pointer">Required and optional packages</summary><ul className="mt-2 space-y-1">{report.guided.packages.length ? report.guided.packages.map(pkg => <li key={pkg.name}>{pkg.name}: {pkg.state === 'available' ? 'Available when checked' : pkg.state === 'missing' ? 'Missing' : 'Not verified'}</li>) : <li>Package availability has not been verified.</li>}</ul></details>
               </StatusRow>
               <StatusRow title="Queued analysis worker" state={report.workers.state}><p>{report.workers.mode === 'standalone' ? 'Separate worker process' : report.workers.mode === 'embedded' ? 'Local development worker' : 'Worker mode not verified'} · Updated: {date(report.workers.updatedAt)}</p><p>Pathway enrichment: {support(report.workers.capabilities.pathwayEnrichment)} · CellChat: {support(report.workers.capabilities.cellChat)}</p></StatusRow>
-              <StatusRow title="Custom R runtime" state={privateR.state}><p>{ACCESS[privateR.accessState]}</p><p>Interactive console: {support(privateR.capabilities.persistentKernel)} · Interrupt: {support(privateR.capabilities.persistentKernelInterrupt)} · Save R outputs: {support(privateR.capabilities.persistentKernelPublications)}</p></StatusRow>
-              <StatusRow title="Shared cluster scheduler" state={report.scheduler.state}><p>Direct isolated workers are supported. Submission to a shared cluster scheduler has not been implemented.</p></StatusRow>
+              <StatusRow title="Your own R code" state={privateR.state}><p>{ACCESS[privateR.accessState]}</p><p>Interactive console: {support(privateR.capabilities.persistentKernel)} · Interrupt: {support(privateR.capabilities.persistentKernelInterrupt)} · Save R outputs: {support(privateR.capabilities.persistentKernelPublications)}</p></StatusRow>
+              <StatusRow title="Cluster scheduler (Slurm)" state={report.scheduler.state}><p>Direct isolated workers are supported. Submission to a shared cluster scheduler has not been implemented.</p></StatusRow>
             </div>
           </section>
           <section aria-label="R version and packages" className="space-y-3">
