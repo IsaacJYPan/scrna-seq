@@ -417,7 +417,7 @@ describe('StudyDesign', () => {
     fireEvent.click(screen.getByText('Add a biological sample'));
     fireEvent.change(screen.getByLabelText('Sample name'), { target: { value: 'New donor' } });
     fireEvent.change(screen.getByLabelText('Condition', { selector: 'select' }), { target: { value: 'treated' } });
-    fireEvent.change(screen.getByLabelText('Donor code (optional)'), { target: { value: 'D2' } });
+    fireEvent.change(screen.getByLabelText('Donor or animal ID (optional)'), { target: { value: 'D2' } });
     fireEvent.change(screen.getByLabelText('Batch (optional)'), { target: { value: 'Run B' } });
     fireEvent.click(screen.getByRole('button', { name: 'Add sample' }));
     await waitFor(() => expect(window.electronAPI.createBiologicalSample).toHaveBeenCalledWith('proj_private_1', {

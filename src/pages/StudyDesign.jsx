@@ -346,7 +346,10 @@ export default function StudyDesign({ currentWs, datasetInfo, userId, callApi, u
   useEffect(() => {
     if (conditions.length < 2) return;
     setContrast((current) => {
-      if (current.numeratorConditionId || current.denominatorConditionId) return current;
+      // A removed condition leaves a stale choice that the list would show as its first entry.
+      const known = (id) => conditions.some((item) => item.id === id);
+      if (known(current.numeratorConditionId) && known(current.denominatorConditionId)
+        && current.numeratorConditionId !== current.denominatorConditionId) return current;
       const reference = conditions.find((item) => CONTROL_NAME.test(item.name)) || conditions[0];
       const other = conditions.find((item) => item.id !== reference.id);
       return { ...current, numeratorConditionId: other.id, denominatorConditionId: reference.id };
@@ -399,7 +402,8 @@ export default function StudyDesign({ currentWs, datasetInfo, userId, callApi, u
         name: sample.name.trim(),
       });
       setNotice({ kind: 'sample', text: `Added the sample ${sample.name.trim()}${conditionLabel ? ` (${conditionLabel})` : ''}.` });
-      setSample({ name: '', conditionId: '', donorCode: '', batch: '', modality: 'scrna' });
+      // Keep the condition and modality: samples are usually added a condition at a time.
+      setSample((current) => ({ ...current, name: '', donorCode: '', batch: '' }));
     });
   };
 
@@ -409,11 +413,6 @@ export default function StudyDesign({ currentWs, datasetInfo, userId, callApi, u
   const deleteSample = (item) => { setError(''); setRemoval({ kind: 'sample', item }); };
   // The latest add or remove, confirmed beside the list it changed.
   const [notice, setNotice] = useState(null);
-  useEffect(() => {
-    if (!notice) return undefined;
-    const timer = setTimeout(() => setNotice(null), 6000);
-    return () => clearTimeout(timer);
-  }, [notice]);
   // A condition that samples still use cannot be removed; say which ones.
   const samplesUsing = (condition) => samples.filter((item) => item.conditionId === condition.id).map((item) => item.name);
   const confirmRemoval = async () => {
@@ -424,13 +423,19 @@ export default function StudyDesign({ currentWs, datasetInfo, userId, callApi, u
       : window.electronAPI.deleteBiologicalSample(projectId, item.id)));
     if (ok) setNotice({ kind, text: `Removed the ${kind} ${item.name}.` });
   };
+  // The question can sit below a long list; bring it into view and onto its first button.
+  const revealPrompt = useCallback((node) => {
+    if (!node) return;
+    node.scrollIntoView?.({ block: 'nearest' });
+    node.querySelector('button')?.focus({ preventScroll: true });
+  }, []);
   const removalPrompt = (kind) => {
     if (removal?.kind !== kind) {
       return notice?.kind === kind ? <p role="status" className="text-sm text-success">{notice.text}</p> : null;
     }
     const users = kind === 'condition' ? samplesUsing(removal.item) : [];
     return (
-      <div role="group" aria-label={`Remove ${kind}`} className="flex flex-wrap items-center gap-3 rounded border border-border bg-surface p-3 text-sm">
+      <div role="group" aria-label={`Remove ${kind}`} ref={revealPrompt} className="flex flex-wrap items-center gap-3 rounded border border-border bg-surface p-3 text-sm">
         {users.length > 0 ? (
           <>
             <span>

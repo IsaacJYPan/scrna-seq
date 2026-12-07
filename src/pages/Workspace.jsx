@@ -451,7 +451,7 @@ export default function Workspace({
               ) : currentWs.projects?.length > 0 && (
                 // With no projects, the empty state below holds the one create button.
                 <div className="flex flex-wrap items-center justify-end gap-2">
-                  {canRenameActiveProject && <button type="button" onClick={() => { setRenameDraft(activeProject.name); setRenameError(''); }} className="btn btn-ghost">
+                  {canRenameActiveProject && <button type="button" onClick={() => { setRenameDraft(activeProject.name); setRenameError(''); }} className="btn btn-secondary">
                     Rename project
                   </button>}
                   <button
@@ -470,7 +470,7 @@ export default function Workspace({
               </div>
             )}
 
-            <div className="flex gap-2 overflow-x-auto pb-4 border-b border-border custom-scrollbar">
+            <div className="flex flex-wrap gap-2 pb-4 border-b border-border">
               {backendModelStatus?.projectsLoading ? (
                 <div className="text-sm text-textMuted px-1 py-3">Loading projects...</div>
               ) : currentWs.projects?.length === 0 ? (
@@ -487,12 +487,13 @@ export default function Workspace({
                     type="button"
                     key={proj.id}
                     onClick={() => handleProjectSelect(proj.id)}
-                    className={`flex items-center gap-3 px-4 py-2.5 rounded-lg border transition-colors min-w-0 max-w-[18rem] group text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary ${
+                    title={proj.name}
+                    className={`flex items-center gap-3 px-4 py-2.5 rounded-lg border transition-colors min-w-0 max-w-full sm:max-w-[18rem] group text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary ${
                       isActive ? 'bg-primary/10 border-primary text-primary shadow-sm' : 'bg-slate-800/50 border-slate-700/50 text-slate-400 hover:bg-slate-800 hover:text-slate-200'
                     }`}
                   >
                     <div className="flex min-w-0 flex-col">
-                      <span className="truncate font-bold text-sm" title={proj.name}>{proj.name}</span>
+                      <span className="truncate font-bold text-sm">{proj.name}</span>
                       {proj.role && proj.role !== 'owner' && <span className="mt-0.5 self-start text-xs capitalize px-1.5 rounded-sm border border-primary/40 text-primary">{proj.role}</span>}
                     </div>
 

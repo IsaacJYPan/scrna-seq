@@ -25,7 +25,7 @@ describe('ComparisonForm', () => {
     renderForm('sample');
     const paired = screen.getByRole('checkbox', { name: 'Paired by donor' });
     expect(paired).toBeDisabled();
-    expect(paired).toHaveAccessibleDescription(/needs Independent donors/);
+    expect(paired).toHaveAccessibleDescription(/Set Replicates are to Independent donors/);
   });
 
   it('says what pairing means for donors', () => {

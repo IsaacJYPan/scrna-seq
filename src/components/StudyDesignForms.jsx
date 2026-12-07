@@ -95,6 +95,16 @@ export function BiologicalSamples({
 }) {
   // Keep the form open after adding a sample, so several can be added in a row.
   const [formOpen, setFormOpen] = React.useState(samples.length === 0);
+  // After a sample is added, put the cursor back in Sample name for the next one.
+  const nameInput = React.useRef(null);
+  const previousCount = React.useRef(samples.length);
+  React.useEffect(() => {
+    if (samples.length > previousCount.current && formOpen) nameInput.current?.focus();
+    previousCount.current = samples.length;
+  }, [samples.length, formOpen]);
+  const perCondition = conditions
+    .map((condition) => ({ name: condition.name, count: samples.filter((item) => item.conditionId === condition.id).length }))
+    .filter((item) => item.count > 0);
   const missing = !sample.name.trim() && !sample.conditionId
     ? 'Enter a sample name and choose its condition.'
     : !sample.name.trim()
@@ -108,7 +118,8 @@ export function BiologicalSamples({
         Biological samples
       </h3>
       <p className="text-sm text-textMuted">
-        {samples.length} registered sample{samples.length === 1 ? '' : 's'}. Add one row per
+        {samples.length} registered sample{samples.length === 1 ? '' : 's'}
+        {perCondition.length > 0 && <>: {perCondition.map((item) => `${item.count} ${item.name}`).join(', ')}</>}. Add one row per
         sample that was prepared separately; comparisons count samples (or donors), not cells.
       </p>
       {samples.length > 0 && (
@@ -122,7 +133,7 @@ export function BiologicalSamples({
               <tr>
                 <th className="p-3 font-medium">Sample</th>
                 <th className="p-3 font-medium">Condition</th>
-                <th className="p-3 font-medium">Donor</th>
+                <th className="p-3 font-medium">Donor or animal</th>
                 <th className="p-3 font-medium">Batch</th>
                 <th className="p-3 font-medium">Modality</th>
                 {onDelete && <th className="p-3"><span className="sr-only">Actions</span></th>}
@@ -175,6 +186,7 @@ export function BiologicalSamples({
             <label className="block space-y-1 text-sm">
               <span>Sample name</span>
               <input
+                ref={nameInput}
                 className="input w-full"
                 value={sample.name}
                 onChange={(event) => setSample({ ...sample, name: event.target.value })}
@@ -198,7 +210,7 @@ export function BiologicalSamples({
             </div>
             <div className="grid min-w-0 grid-cols-1 sm:grid-cols-2 gap-2">
               <label className="block min-w-0 space-y-1 text-sm">
-                <span>Donor code <span className="text-textMuted">(optional)</span></span>
+                <span>Donor or animal ID <span className="text-textMuted">(optional)</span></span>
                 <input
                   className="input w-full"
                   value={sample.donorCode}
@@ -436,7 +448,7 @@ export function ComparisonForm({
       ) : conditionSelect(selectIds.numeratorCondition, 'Compare', 'numeratorConditionId', 'Genes higher in this condition get a positive fold change (the ratio between the two).')}
       {conditionSelect(selectIds.denominatorCondition, 'Against (reference)', 'denominatorConditionId', 'Usually the control.')}
       <label className="block space-y-1 text-sm">
-        <span className="font-medium">Compare within each</span>
+        <span className="font-medium">Compare within each cell group</span>
         {cellTypeColumns.length ? (
           <select
             className="input w-full"
@@ -517,7 +529,7 @@ export function ComparisonForm({
             <p id="study-paired-help" className="mt-1 text-xs text-textMuted">
               {contrast.unitOfReplication === 'donor'
                 ? 'Tick when each donor gave a sample in every condition; the model then compares conditions within each donor.'
-                : 'Pairing compares conditions within each donor, so it needs Independent donors.'}
+                : 'For when each donor or animal gave a sample in every condition. Set Replicates are to Independent donors to use it.'}
             </p>
           </div>
           <div>
@@ -553,9 +565,9 @@ export function ComparisonForm({
         <p className="sm:col-span-2 text-sm text-amber-700 dark:text-amber-300">Tick at least two conditions besides the reference.</p>
       )}
       {!busy && (!objectId
-        ? <p className="sm:col-span-2 text-sm text-textMuted">Choose a dataset on {onOpenProjects
+        ? <p className="sm:col-span-2 text-sm text-textMuted">To save a comparison, add a dataset or select one on {onOpenProjects
           ? <button type="button" className="text-primary underline" onClick={onOpenProjects}>Projects</button>
-          : 'Projects'} to map cells to samples and save a comparison for it.</p>
+          : 'Projects'}, so its cells can be matched to these samples.</p>
         : !contrast.denominatorConditionId || (!overall && !contrast.numeratorConditionId)
           ? <p className="sm:col-span-2 text-sm text-textMuted">Choose the conditions to compare.</p>
           : null)}
