@@ -145,7 +145,7 @@ describe('PipelineManager', () => {
     fireEvent.click(ui.getByLabelText('Apply QC filter'));
     expect(ui.queryByLabelText('Max mitochondrial RNA (%)')).not.toBeInTheDocument();
     fireEvent.click(ui.getByLabelText('Apply QC filter'));
-    expect(ui.getByLabelText('Max mitochondrial RNA (%)')).toHaveValue(7.5);
+    expect(ui.getByLabelText('Max mitochondrial RNA (%)')).toHaveValue('7.5');
     fireEvent.change(ui.getByLabelText('Scale factor'), { target: { value: '12000' } });
     fireEvent.change(ui.getByRole('combobox', { name: 'Normalization', exact: true }), { target: { value: 'SCTransform' } });
     expect(ui.queryByLabelText('Scale factor')).not.toBeInTheDocument();
@@ -155,7 +155,7 @@ describe('PipelineManager', () => {
     expect(ui.getByRole('tabpanel', { name: 'Inspect step by step' })).toBeVisible();
     expect(ui.queryByRole('button', { name: 'Run pipeline' })).not.toBeInTheDocument();
     fireEvent.click(ui.getByRole('tab', { name: 'Run whole pipeline' }));
-    expect(ui.getByLabelText('Resolution')).toHaveValue(0.65);
+    expect(ui.getByLabelText('Resolution')).toHaveValue('0.65');
     expect(window.electronAPI.createSeuratPipelineJob).not.toHaveBeenCalled();
   });
 

@@ -53,13 +53,24 @@ export default function SeuratPipelineSettings({ params, setParams, controls, mu
     const decimal = Number(control.step) > 0 && Number(control.step) < 1;
     return <div key={key} className="pipeline-parameter">
       <label htmlFor={inputId}>{unit(LABELS[key] || control.label)}</label>
-      <input id={inputId} type="number" min={control.min} max={control.max} step={control.step}
+      <input id={inputId} {...(decimal ? { type: 'text', inputMode: 'decimal' } : { type: 'number', min: control.min, max: control.max, step: control.step })}
         data-parameter={key} className={`input tabular-nums${problem ? ' !border-danger' : ''}`}
         aria-invalid={problem ? true : undefined} aria-describedby={problem ? messageId : undefined}
-        value={params[key]} onChange={event => set(key, event.target.value)}
-        // A comma typed as a decimal mark would otherwise be dropped silently (1,5 becomes 15).
-        onKeyDown={event => { if (event.key === ',' && decimal) event.preventDefault(); }} />
-      {HINTS[key] && <span className="block text-xs font-normal text-textMuted">{unit(HINTS[key])}{decimal ? ' Use a point for decimals, like 0.5.' : ''}</span>}
+        // Decimal fields are text boxes so a comma typed as the decimal mark
+        // can become a point (0,5 means 0.5) instead of being dropped.
+        value={params[key]} onChange={event => set(key, decimal ? event.target.value.replace(',', '.') : event.target.value)}
+        onKeyDown={event => {
+          // Keep the arrow-key stepping a number box would give.
+          if (!decimal || (event.key !== 'ArrowUp' && event.key !== 'ArrowDown')) return;
+          const current = Number(params[key]);
+          if (!Number.isFinite(current)) return;
+          event.preventDefault();
+          const step = Number(control.step);
+          const places = String(control.step).split('.')[1]?.length || 0;
+          const next = Math.min(control.max, Math.max(control.min, current + (event.key === 'ArrowUp' ? step : -step)));
+          set(key, String(Number(next.toFixed(places))));
+        }} />
+      {HINTS[key] && <span className="block text-xs font-normal text-textMuted">{unit(HINTS[key])}</span>}
       {problem && <span id={messageId} className="block text-xs font-normal text-danger">{problem}</span>}
     </div>;
   };
@@ -139,8 +150,10 @@ export default function SeuratPipelineSettings({ params, setParams, controls, mu
       <summary className="w-fit cursor-pointer rounded text-sm font-medium text-textMuted hover:text-text focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary">Reproducibility</summary>
       <label className="pipeline-parameter mt-4 max-w-56">
         <span>Seed (default 42)</span>
-        <input type="number" min={0} max={2147483647} step={1} className="input tabular-nums" placeholder="42"
+        <input type="text" inputMode="numeric" className={`input tabular-nums${problems.seed ? ' !border-danger' : ''}`} placeholder="42"
+          aria-invalid={problems.seed ? true : undefined} aria-describedby={problems.seed ? `${id}-seed-problem` : undefined}
           value={params.seed ?? ''} onChange={event => set('seed', event.target.value === '' ? null : event.target.value)} />
+        {problems.seed && <span id={`${id}-seed-problem`} className="block text-xs font-normal text-danger">{problems.seed}</span>}
       </label>
       <p className="mt-1 text-xs text-textMuted">Runs with the same seed give the same clusters and UMAP.</p>
     </details>

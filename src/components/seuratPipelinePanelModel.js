@@ -216,6 +216,10 @@ export function pipelineSettingProblems(params, controls = SEURAT_NUMERIC_CONTRO
   if (!problems.pcaDims) for (const key of ['clusterDims', 'umapDims']) {
     if (!problems[key] && Number(params?.[key]) > Number(params.pcaDims)) problems[key] = `Use at most ${Number(params.pcaDims)}, the number of principal components.`;
   }
+  const seed = params?.seed;
+  if (seed !== null && seed !== undefined && seed !== '' && !(/^\d+$/.test(String(seed).trim()) && Number(seed) <= 2147483647)) {
+    problems.seed = 'Use a whole number from 0 to 2,147,483,647, or leave it empty for 42.';
+  }
   return problems;
 }
 
