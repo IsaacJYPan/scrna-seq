@@ -1,6 +1,6 @@
 import React, { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import ReactMarkdown from 'react-markdown';
-import { ArrowDown, ArrowUp, ChevronDown, ChevronRight, Copy, FileText, Plus, Trash2, Upload } from 'lucide-react';
+import { ArrowDown, ArrowUp, ChevronDown, ChevronRight, Copy, FileText, Link2, Plus, RefreshCw, Trash2, Upload } from 'lucide-react';
 import AnalysisShell from '../components/AnalysisShell';
 import CodeEditor from './CodeEditor';
 import ScriptEditor from './ScriptEditor';
@@ -280,8 +280,10 @@ export default function NotebookWorkspace({ projectId, projectName, analysis, ro
   const outline = <div className="space-y-3">
     <div className="flex flex-wrap items-center justify-between gap-2"><p className="text-xs font-semibold text-textMuted">Documents</p>
       {canWrite && <button type="button" aria-label="New notebook" disabled={docs.creating || docs.pendingCreate} title="New notebook" className="inline-flex items-center gap-1 rounded px-1 py-0.5 text-xs font-medium text-primary hover:underline focus-visible:ring-2 focus-visible:ring-primary" onClick={() => { setImportOpen(analysis.id, false); setCreation({ analysisId: analysis.id, title: '', language: 'R' }); }}><Plus size={14} aria-hidden="true" />New</button>}</div>
-    {canWrite && <button type="button" className="inline-flex items-center gap-2 text-xs text-primary underline" disabled={docs.creating || docs.pendingCreate || connection.blocked} onClick={() => { setCreation(null); setImportOpen(analysis.id, 'script'); }}><Upload size={13} />Import script</button>}
-    {canWrite && <button type="button" className="inline-flex items-center gap-2 text-xs text-primary underline" disabled={docs.creating || docs.pendingCreate || connection.blocked} onClick={() => { setCreation(null); setImportOpen(analysis.id, 'notebook'); }}><Upload size={13} />Import notebook</button>}
+    {canWrite && <div className="flex flex-wrap gap-1">
+      <button type="button" className="btn btn-ghost inline-flex items-center gap-1.5 px-2 py-1 text-xs" disabled={docs.creating || docs.pendingCreate || connection.blocked} onClick={() => { setCreation(null); setImportOpen(analysis.id, 'script'); }}><Upload size={13} />Import script</button>
+      <button type="button" className="btn btn-ghost inline-flex items-center gap-1.5 px-2 py-1 text-xs" disabled={docs.creating || docs.pendingCreate || connection.blocked} onClick={() => { setCreation(null); setImportOpen(analysis.id, 'notebook'); }}><Upload size={13} />Import notebook</button>
+    </div>}
     {docs.index.loading && <p role="status" className="text-xs text-textMuted">Loading documents…</p>}
     {docs.index.error && <p role="alert" className="text-xs text-danger">{docs.index.error}</p>}
     <ul className="space-y-1">{docs.index.items.map(item => <li key={item.id}><button type="button" aria-current={selectedId === item.id ? 'page' : undefined}
@@ -290,8 +292,8 @@ export default function NotebookWorkspace({ projectId, projectName, analysis, ro
     </button></li>)}</ul>
     {!docs.index.loading && !docs.index.items.length && <p className="text-xs leading-relaxed text-textMuted">No documents yet.</p>}
     {docs.index.nextCursor && <button type="button" className="text-xs text-primary underline" disabled={docs.index.loading} onClick={() => void docs.loadMore()}>More documents</button>}
-    <button type="button" className="text-xs text-textMuted underline" disabled={connection.blocked} onClick={() => void docs.refresh()}>Refresh documents</button>
-    <div className="border-t border-border pt-3"><button type="button" className="text-left text-sm text-textMuted hover:text-text" onClick={() => setInspector({ kind: 'links' })}>Linked material ({analysis?.references.length || 0})</button></div>
+    <button type="button" className="btn btn-ghost inline-flex items-center gap-1.5 px-2 py-1 text-xs" disabled={connection.blocked} onClick={() => void docs.refresh()}><RefreshCw size={13} />Refresh documents</button>
+    <div className="border-t border-border pt-3"><button type="button" className="btn btn-secondary inline-flex w-full items-center gap-1.5 whitespace-nowrap px-2 py-1.5 text-left text-xs" onClick={() => setInspector({ kind: 'links' })}><Link2 size={14} />Linked material ({analysis?.references.length || 0})</button></div>
   </div>;
   const inspectorContent = inspector?.kind === 'submission-source' ? <div className="space-y-4 text-sm">
     <p className="font-semibold">{inspector.payload.title}</p>
@@ -424,7 +426,7 @@ export default function NotebookWorkspace({ projectId, projectName, analysis, ro
             setRemoved(previous => ({ ...previous, [selectedId]: null }));
           }}>Undo removal</button></p>}
         {canWrite && <div className="flex flex-wrap gap-3 border-t border-border pt-4">{script ? <button type="button" className="btn btn-secondary text-sm" disabled={sourceFrozen || docs.creating || docs.pendingCreate} onClick={() => void docs.create(`${[...draft.title].slice(0, 149).join('')} (notebook)`, script.language, copyScriptToNotebook(draft.content))}>Copy to a notebook</button> : <><button type="button" className="btn btn-secondary inline-flex items-center gap-2 text-sm" disabled={sourceFrozen} onClick={() => add('code')}><Plus size={15} />Add code cell</button><button type="button" className="btn btn-secondary text-sm" disabled={sourceFrozen} onClick={() => add('markdown')}>Add Markdown</button></>}</div>}
-      </> : selectedId ? !docs.problem && <p role="status" className="py-10 text-sm text-textMuted">Loading document…</p> : !creatingHere && <div className="py-12 text-center"><FileText size={30} className="mx-auto mb-4 text-textMuted" /><h3 className="text-xl font-semibold">{docs.index.items.length ? 'Choose a document to open' : 'Write alongside your research question'}</h3><p className="mx-auto mt-3 max-w-md text-sm leading-relaxed text-textMuted">{docs.index.items.length ? 'Pick one from the Documents list, or start a new notebook.' : 'Import a Jupyter notebook or ordinary R or Python script, or keep code and Markdown in a notebook. Saved versions remain part of this analysis.'}</p>
+      </> : selectedId ? !docs.problem && <p role="status" className="py-10 text-sm text-textMuted">Loading document…</p> : !creatingHere && <div className="py-12 text-center"><FileText size={30} className="mx-auto mb-4 text-textMuted" /><h3 className="text-xl font-semibold">{docs.index.items.length ? 'Choose a document to open' : 'No notebooks or scripts yet'}</h3><p className="mx-auto mt-3 max-w-md text-sm leading-relaxed text-textMuted">{docs.index.items.length ? 'Pick one from the Documents list, or start a new notebook.' : 'Import a Jupyter notebook or ordinary R or Python script, or keep code and Markdown in a notebook. Saved versions remain part of this analysis.'}</p>
         {canWrite && <button type="button" className="btn btn-primary mt-6" onClick={() => setCreation({ analysisId: analysis.id, title: '', language: 'R' })}>{docs.index.items.length ? 'Create another notebook' : 'Create a notebook'}</button>}</div>}
     </div>
   </AnalysisShell>;
