@@ -516,7 +516,7 @@ export default function Workspace({
                     }`}
                   >
                     <div className="flex min-w-0 flex-col">
-                      <span className="truncate font-bold text-sm">{proj.name}</span>
+                      <span className="truncate font-bold text-sm" title={proj.name}>{proj.name}</span>
                       {proj.role && proj.role !== 'owner' && <span className="mt-0.5 self-start text-xs capitalize px-1.5 rounded-sm border border-primary/40 text-primary">{proj.role}</span>}
                     </div>
 
