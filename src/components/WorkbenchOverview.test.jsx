@@ -7,6 +7,15 @@ const project = { id: 'proj_1', role: 'owner' };
 const empty = { id: 'ao_1', source: 'pbmc3k_demo', liveState: 'detached', hasSavedVersion: false };
 
 describe('Workbench next step', () => {
+  it('sends uploaded files that no pipeline has run on to Pipelines', () => {
+    const setActiveTab = vi.fn();
+    const raw = { id: 'ao_raw', objectType: 'matrix', liveState: 'detached', hasSavedVersion: false };
+    render(<WorkbenchOverview activeProject={project} selectedObject={raw} activeProjectObjects={[raw]}
+      setActiveTab={setActiveTab} setShowLoadModal={vi.fn()} />);
+    expect(screen.queryByText(/did not finish/)).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Open Pipelines' }));
+    expect(setActiveTab).toHaveBeenCalledWith('pipeline-manager');
+  });
   it('offers loading again for a dataset whose first load never finished', () => {
     const setShowLoadModal = vi.fn();
     render(<WorkbenchOverview activeProject={project} selectedObject={empty} activeProjectObjects={[empty]}

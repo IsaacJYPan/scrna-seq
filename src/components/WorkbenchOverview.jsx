@@ -45,6 +45,12 @@ export default function WorkbenchOverview({
         'Reload the PBMC dataset to continue your analysis.';
       actionLabel = 'Reload PBMC demo';
       action = onReloadPbmcDemo;
+    } else if (selectedObject?.objectType === 'matrix') {
+      // Uploaded files that no pipeline has processed yet: they are not a
+      // failed load, they are waiting for a run.
+      nextAction = 'These files have not been analyzed yet. Run a pipeline on them from Pipelines.';
+      actionLabel = 'Open Pipelines';
+      action = () => setActiveTab('pipeline-manager');
     } else if (selectedObject?.hasSavedVersion === false) {
       // Its first load never finished, so there is no saved version to open.
       nextAction = canWriteProject
