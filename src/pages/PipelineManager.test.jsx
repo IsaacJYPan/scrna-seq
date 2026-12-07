@@ -570,6 +570,8 @@ describe('PipelineManager', () => {
     expect(await screen.findByText('Run status')).toBeInTheDocument();
     expect(window.electronAPI.listProjectJobs).toHaveBeenCalledWith('proj_1', expect.objectContaining({ datasetId: 'ds_waiting1' }));
     expect(window.electronAPI.getProjectJob).toHaveBeenCalledWith('proj_1', 'job_wait');
+    expect(await screen.findByText(/A run is already waiting/)).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /Run Seurat preprocessing/i })).toBeDisabled();
   });
 
   it('checks a file kept on a computer again and shows the new result', async () => {

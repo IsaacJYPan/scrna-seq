@@ -711,7 +711,10 @@ export function SeuratPipelinePanel({
     setActiveTab('deg');
   };
 
-  const canLaunch = canWriteProject && !!activeProjectId && !!selectedDatasetId && !jobStatus.launching
+  // One run at a time from this panel: a second click while the first waits
+  // would only queue a duplicate behind it.
+  const runInFlight = job?.status === 'queued' || job?.status === 'running';
+  const canLaunch = canWriteProject && !!activeProjectId && !!selectedDatasetId && !jobStatus.launching && !runInFlight
     && activeDatasetReady
     && (!severalSections || spatialSectionsValid(spatialSections))
     && (!multiSampleMode || (activeDatasetReady && multiSampleDesignValid));
@@ -1198,6 +1201,9 @@ export function SeuratPipelinePanel({
                 </button>
               )}
               </div>
+              {runInFlight && (
+                <p className="mt-2 text-xs text-textMuted">A run is already {job.status === 'queued' ? 'waiting' : 'running'}. Start another once it finishes.</p>
+              )}
               {!multiSampleMode && !severalSections && activeDataset && !activeDatasetReady && (
                 <p className="mt-2 text-sm text-danger">The selected file did not pass its check, so it cannot be analysed. Choose another file, or upload a new copy.</p>
               )}
