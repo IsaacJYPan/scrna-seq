@@ -396,15 +396,26 @@ export default function StudyDesign({ currentWs, datasetInfo, userId, callApi, u
     });
   };
 
-  const deleteCondition = (item) => {
-    if (!window.confirm(`Remove the condition ${item.name}?`)) return;
-    void mutate('condition', () => window.electronAPI.deleteStudyCondition(projectId, item.id));
+  // Removal asks once, inline, beside the list it changes.
+  const [removal, setRemoval] = useState(null);
+  const deleteCondition = (item) => { setError(''); setRemoval({ kind: 'condition', item }); };
+  const deleteSample = (item) => { setError(''); setRemoval({ kind: 'sample', item }); };
+  const confirmRemoval = () => {
+    const { kind, item } = removal;
+    setRemoval(null);
+    void mutate(kind, () => (kind === 'condition'
+      ? window.electronAPI.deleteStudyCondition(projectId, item.id)
+      : window.electronAPI.deleteBiologicalSample(projectId, item.id)));
   };
-
-  const deleteSample = (item) => {
-    if (!window.confirm(`Remove the sample ${item.name} and its links to datasets?`)) return;
-    void mutate('sample', () => window.electronAPI.deleteBiologicalSample(projectId, item.id));
-  };
+  const removalPrompt = (kind) => removal?.kind === kind && (
+    <div role="group" aria-label={`Remove ${kind}`} className="flex flex-wrap items-center gap-3 rounded border border-border bg-surface p-3 text-sm">
+      <span>{kind === 'condition'
+        ? `Remove the condition ${removal.item.name}?`
+        : `Remove the sample ${removal.item.name} and its links to datasets?`}</span>
+      <button type="button" className="btn btn-secondary text-sm text-danger" disabled={!!busy} onClick={confirmRemoval}>Remove</button>
+      <button type="button" className="text-sm text-textMuted underline" onClick={() => setRemoval(null)}>Keep</button>
+    </div>
+  );
 
   const createBinding = (event) => {
     event.preventDefault();
@@ -626,6 +637,7 @@ export default function StudyDesign({ currentWs, datasetInfo, userId, callApi, u
                 onSubmit={createCondition}
                 onDelete={canWriteStudyDesign && window.electronAPI?.deleteStudyCondition ? deleteCondition : null}
               />
+              {removalPrompt('condition')}
               {error && errorSource === 'condition' && <p role="alert" className="text-sm text-danger">{error}</p>}
               {conditions.length > 0 && <BiologicalSamples
                 formId={formId}
@@ -638,6 +650,7 @@ export default function StudyDesign({ currentWs, datasetInfo, userId, callApi, u
                 onSubmit={createSample}
                 onDelete={canWriteStudyDesign && window.electronAPI?.deleteBiologicalSample ? deleteSample : null}
               />}
+              {removalPrompt('sample')}
               {error && errorSource === 'sample' && <p role="alert" className="text-sm text-danger">{error}</p>}
               {samples.length > 0 && objectId && <SampleMappings
                 binding={binding}

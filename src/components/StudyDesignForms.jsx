@@ -72,7 +72,7 @@ export function ConditionsForm({ conditions, conditionName, setConditionName, bu
         </button>
       </div>
       {duplicate && (
-        <p className="text-sm text-textMuted" role="status">
+        <p className="text-sm text-amber-700 dark:text-amber-300" role="status">
           {duplicate.name} is already a condition. Use a different name.
         </p>
       )}
@@ -400,7 +400,8 @@ export function ComparisonForm({
   // Samples are the replicates, so each compared condition needs two or more.
   const comparedIds = overall ? included : [contrast.numeratorConditionId, contrast.denominatorConditionId].filter(Boolean);
   const shortConditions = Array.isArray(samples) && !sameCondition ? comparedIds
-    .map((id) => ({ name: conditions.find((item) => item.id === id)?.name || 'A condition', count: samples.filter((item) => item.conditionId === id).length }))
+    .filter((id) => id && conditions.some((item) => item.id === id))
+    .map((id) => ({ name: conditions.find((item) => item.id === id).name, count: samples.filter((item) => item.conditionId === id).length }))
     .filter((item) => item.count < 2) : [];
   return (
     <form className="card min-w-0 p-4 grid grid-cols-1 sm:grid-cols-2 gap-3" onSubmit={onSubmit}>
