@@ -257,10 +257,10 @@ export default function Sidebar({
             aria-controls="workspace-navigation"
             aria-expanded={!isCollapsed}
             hidden={!isCollapsed}
-            className={`nav-rail-button h-11 w-11 shrink-0 rounded-md transition-colors items-center justify-center ${isCollapsed ? 'flex' : 'hidden'}`}
+            className={`nav-rail-button h-11 w-11 shrink-0 rounded-md transition-colors flex-col items-center justify-center gap-0.5 sm:w-14 ${isCollapsed ? 'flex' : 'hidden'}`}
             title="Expand sidebar"
           >
-            <Menu size={16} />
+            <Menu size={16} aria-hidden="true" /><span className="hidden text-[10px] leading-3 sm:block">Menu</span>
           </button>
 
         <span className="nav-rail-title min-w-0 flex-1 truncate text-sm font-semibold sm:hidden">{currentWorkspace?.name || APP_NAME}</span>
