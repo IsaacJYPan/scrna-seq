@@ -141,7 +141,7 @@ async function verifyIntakes(env) {
   await restart(); await region(page).getByRole('button', { name: 'Attach outside result', exact: true }).waitFor();
   await panel(page).getByRole('button', { name: 'Close import panel', exact: true }).click();
   const currentCard = region(page).getByRole('list', { name: 'Attached outside results', exact: true }).getByRole('listitem').filter({ has: page.getByText(newer.acceptedRevision.caption, { exact: true }) });
-  await currentCard.getByRole('button', { name: 'Correct caption or source', exact: true }).click();
+  await currentCard.getByRole('button', { name: 'Edit caption or source', exact: true }).click();
   const correction = region(page).getByRole('form', { name: 'Correct outside result', exact: true });
   const imageCaption = 'Deliberate local PNG source correction retains the original CSV and discussion.';
   await correction.getByRole('textbox', { name: 'Result caption', exact: true }).fill(imageCaption);

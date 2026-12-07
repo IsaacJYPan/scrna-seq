@@ -166,7 +166,7 @@ async function verifyServerIntakes(env, sources) {
   check('A draft with genuinely removed server-folder grants explains the missing access and offers direct refresh; restored grants appear after an explicit GET-only refresh without copying or re-admitting.');
   await panel(page).getByRole('button', { name: 'Close import panel', exact: true }).click();
   const currentCard = region(page).getByRole('list', { name: 'Attached outside results', exact: true }).getByRole('listitem').filter({ has: page.getByText(newer.acceptedRevision.caption, { exact: true }) });
-  await currentCard.getByRole('button', { name: 'Correct caption or source', exact: true }).click();
+  await currentCard.getByRole('button', { name: 'Edit caption or source', exact: true }).click();
   const correction = region(page).getByRole('form', { name: 'Correct outside result', exact: true });
   const imageCaption = 'Server PNG source correction preserves the original CSV evidence and discussion.';
   await correction.getByRole('textbox', { name: 'Result caption', exact: true }).fill(imageCaption);

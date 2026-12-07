@@ -290,7 +290,7 @@ export default function Sidebar({
               aria-label={theme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'}
               className="nav-rail-button w-11 h-11 rounded-md transition-colors duration-150 flex items-center justify-center"
               onClick={() => setTheme?.(theme === 'dark' ? 'light' : 'dark')}
-              title={theme === 'dark' ? 'Switch to Light Mode' : 'Switch to Dark Mode'}
+              title={theme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'}
             >
               {theme === 'dark' ? <Moon size={20} /> : <Sun size={20} />}
             </button>
@@ -298,7 +298,7 @@ export default function Sidebar({
               aria-label="Log out"
               className="nav-rail-button nav-rail-button-danger w-11 h-11 rounded-md transition-colors duration-150 flex items-center justify-center"
               onClick={onLogout}
-              title="Log Out"
+              title="Log out"
             >
               <LogOut size={20} className="ml-0.5" />
             </button>

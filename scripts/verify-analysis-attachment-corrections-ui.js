@@ -12,9 +12,9 @@ async function verifyCorrections(env) {
   const card = (target, caption) => cards(target).getByRole('listitem').filter({ has: target.getByText(caption, { exact: true }) });
   const revisionsPath = attachmentId => `${attachmentPath()}/${attachmentId}/revisions`;
   const record = value => { acceptedIds.add(value.acceptedRevision.id); return value; };
-  async function start(target, caption) { await closeDetails(target); await card(target, caption).getByRole('button', { name: 'Correct caption or source', exact: true }).click(); await correctionForm(target).waitFor(); }
+  async function start(target, caption) { await closeDetails(target); await card(target, caption).getByRole('button', { name: 'Edit caption or source', exact: true }).click(); await correctionForm(target).waitFor(); }
   async function note(target, label, text) {
-    const summary = correctionForm(target).locator('summary').filter({ hasText: 'Add supplied origin and references (optional)' });
+    const summary = correctionForm(target).locator('summary').filter({ hasText: 'Add where it came from (optional)' });
     if (!(await summary.locator('..').evaluate(node => node.open))) await summary.click();
     await correctionForm(target).getByLabel(label, { exact: true }).fill(text);
   }
@@ -142,7 +142,7 @@ async function verifyCorrections(env) {
   await page.setViewportSize({ width: 1366, height: 768 }); await history(page);
   const delayed = service.interceptNextResponse({ method: 'GET', pathname: `${revisionsPath(attachmentId)}/${first.acceptedRevision.id}`, mode: 'hold' }); faults.push(delayed);
   await details(page).getByRole('button', { name: 'Open revision 1', exact: true }).click(); await until(() => delayed.observation(), 'The exact historical read was not genuinely held.');
-  await card(page, baselineAttachment.acceptedRevision.caption).getByRole('button', { name: 'Inspect result and context', exact: true }).click(); await details(page).getByRole('cell', { name: 'one, two', exact: true }).waitFor(); delayed.release();
+  await card(page, baselineAttachment.acceptedRevision.caption).getByRole('button', { name: 'View result', exact: true }).click(); await details(page).getByRole('cell', { name: 'one, two', exact: true }).waitFor(); delayed.release();
   await page.waitForTimeout(350); assert(await details(page).getByRole('heading', { name: baselineAttachment.acceptedRevision.caption, exact: true }).isVisible(), 'A late history read redirected the newer selected result.');
   await capture(page, 'late-historical-read-keeps-newer-selection');
   await database.query("UPDATE project_members SET role='owner' WHERE project_id=$1 AND user_id=$2", [service.project.id, accounts.owner.id]);

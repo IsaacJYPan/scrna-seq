@@ -22,7 +22,7 @@ async function verifyDiscussion(env) {
   const record = value => { acceptedIds.add(value.comment.id); return value; };
   const latestInput = (actor, revision) => requests.filter(item => item.actor === actor && item.method === 'POST' && item.pathname === commentPath(revision)).at(-1)?.input;
   async function inspect(target, caption, number) {
-    await closeDetails(target); await card(target, caption).getByRole('button', { name: 'Inspect result and context', exact: true }).click();
+    await closeDetails(target); await card(target, caption).getByRole('button', { name: 'View result', exact: true }).click();
     await until(() => discussion(target, number).getByRole('button', { name: 'Refresh discussion', exact: true }).isEnabled(), 'Discussion did not finish its real read.');
   }
   async function history(target) {
@@ -84,7 +84,7 @@ async function verifyDiscussion(env) {
   const draftOne = 'Unsubmitted observation specific to original revision one.';
   const draftTwo = 'Independent unsent observation specific to corrected revision two.';
   await editor(page, 1).fill(draftOne); await closeDetails(page);
-  await card(page, caption).getByRole('button', { name: 'Correct caption or source', exact: true }).click();
+  await card(page, caption).getByRole('button', { name: 'Edit caption or source', exact: true }).click();
   const correction = region(page).getByRole('form', { name: 'Correct outside result', exact: true });
   const newCaption = 'Discussion fixture: corrected interpretation, same exact sample source.';
   await correction.getByLabel('Result caption', { exact: true }).fill(newCaption);

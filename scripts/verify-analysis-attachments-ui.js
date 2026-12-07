@@ -197,9 +197,9 @@ async function main({ artifactDirectory, verifyCorrections, verifyIntakes, verif
     const first = await submit(page); assert(first.acceptedRevision.reference.versionId === table.versionId && first.acceptedRevision.reference.sha256 === sha(csv), 'The attachment lost exact original table identity.');
     await region(page).getByRole('button', { name: 'Inspect attached result', exact: true }).click();
     await details(page).getByRole('cell', { name: 'one, two', exact: true }).waitFor();
-    await details(page).locator('summary').filter({ hasText: 'Supplied context and exact version' }).click();
+    await details(page).locator('summary').filter({ hasText: 'Where it came from and saved version' }).click();
     await matrix(page, 'attached-table-and-context');
-    await details(page).locator('summary').filter({ hasText: 'Supplied context and exact version' }).click();
+    await details(page).locator('summary').filter({ hasText: 'Where it came from and saved version' }).click();
     await matrix(page, 'verified-attached-table', () => details(page).getByRole('table').scrollIntoViewIfNeeded());
     await closeDetails(page); await region(page).getByRole('button', { name: 'Back to analysis', exact: true }).click();
     assert(await notes.inputValue() === dirtyNotes, 'Attaching or inspecting overwrote unrelated analysis notes.');
@@ -224,7 +224,7 @@ async function main({ artifactDirectory, verifyCorrections, verifyIntakes, verif
     await prepare(page, figure, 'Actual held acknowledgement must preserve the selected table.');
     const held = service.interceptNextResponse({ method: 'POST', pathname: attachmentPath(), mode: 'hold' }); faults.push(held);
     await form(page).getByRole('button', { name: 'Attach result', exact: true }).click(); await until(() => held.observation(), 'Actual accepted attachment acknowledgement was not held.');
-    await region(page).getByRole('list', { name: 'Attached outside results', exact: true }).getByRole('listitem').filter({ hasText: first.acceptedRevision.caption }).getByRole('button', { name: 'Inspect result and context', exact: true }).click();
+    await region(page).getByRole('list', { name: 'Attached outside results', exact: true }).getByRole('listitem').filter({ hasText: first.acceptedRevision.caption }).getByRole('button', { name: 'View result', exact: true }).click();
     await details(page).getByRole('cell', { name: 'one, two', exact: true }).waitFor(); held.release();
     await region(page).getByRole('region', { name: 'Attachment confirmed', exact: true }).waitFor();
     assert(await details(page).getByRole('cell', { name: 'one, two', exact: true }).isVisible(), 'A late accepted reply redirected the later selected table.');
@@ -262,7 +262,7 @@ async function main({ artifactDirectory, verifyCorrections, verifyIntakes, verif
 
     const colleague = await login('colleague'); await openAnalysis(colleague); await openOutside(colleague);
     const privatePosts = requests.filter(item => item.actor === 'colleague' && /\/artifact-versions\//.test(item.pathname)).length;
-    await region(colleague).getByRole('list', { name: 'Attached outside results', exact: true }).getByRole('button', { name: 'Inspect result and context', exact: true }).first().click();
+    await region(colleague).getByRole('list', { name: 'Attached outside results', exact: true }).getByRole('button', { name: 'View result', exact: true }).first().click();
     await details(colleague).getByText('This source remains private to its owner. The attachment has not granted access to the file.', { exact: true }).waitFor();
     assert(requests.filter(item => item.actor === 'colleague' && /\/artifact-versions\//.test(item.pathname)).length === privatePosts, 'A restricted attachment attempted a private source read.');
     await matrix(colleague, 'restricted-colleague-context');

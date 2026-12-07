@@ -59,7 +59,7 @@ function acceptedCorrection(body, { item = originalItem, sourceAccess = 'availab
 const savedItems = items => listAnalysisAttachments.mockResolvedValue({ ...common, attachments: items, nextCursor: null });
 async function beginCorrection(item = originalItem) {
   const row = (await inside().findAllByRole('listitem')).find(element => element.textContent.includes(item.revision.caption));
-  fireEvent.click(within(row).getByRole('button', { name: 'Correct caption or source' }));
+  fireEvent.click(within(row).getByRole('button', { name: 'Edit caption or source' }));
   return inside().getByRole('form', { name: 'Correct outside result' });
 }
 async function saveCorrection(count = 1) {
@@ -75,7 +75,7 @@ async function fillForm(caption = '  Imported score comparison  ') {
   fireEvent.click(inside().getByRole('button', { name: 'Choose saved file' }));
   fireEvent.click(await inside().findByRole('radio', { name: /scores.csv/ }));
   fireEvent.change(inside().getByLabelText('Result caption'), { target: { value: caption } });
-  fireEvent.click(inside().getByText('Add supplied origin and references (optional)'));
+  fireEvent.click(inside().getByText('Add where it came from (optional)'));
   fireEvent.change(inside().getByLabelText('Where this result came from'), { target: { value: '  External lab  ' } });
   return inside().getByRole('form', { name: 'Attach outside result' });
 }
@@ -97,9 +97,9 @@ afterEach(() => { vi.unstubAllGlobals(); vi.restoreAllMocks(); });
 it.each(['restricted', 'unavailable'])('retains imported caption and unknown supplied context for a %s source without requesting a preview', async sourceAccess => {
   listAnalysisAttachments.mockResolvedValue({ ...common, canWrite: false, attachments: [{ ...originalItem, sourceAccess }], nextCursor: null });
   render(<AnalysisAttachments {...props} role="viewer" />);
-  fireEvent.click(await inside().findByRole('button', { name: 'Inspect result and context' }));
+  fireEvent.click(await inside().findByRole('button', { name: 'View result' }));
   expect(await inside().findByRole('heading', { name: 'Earlier attachment' })).toBeVisible();
-  fireEvent.click(inside().getByText('Supplied context and exact version'));
+  fireEvent.click(inside().getByText('Where it came from and saved version'));
   expect(inside().getByText(/Execution evidence for this attachment is unknown/)).toBeVisible();
   expect(inside().getAllByText('Unknown / not supplied')).toHaveLength(4);
   expect(preview.render).not.toHaveBeenCalled();
@@ -115,7 +115,7 @@ it('lets a current project reader discuss a private source revision while keepin
       authorDisplayName: 'Current reader', createdAt: '2026-10-20T12:00:00.000Z' },
   }));
   render(<AnalysisAttachments {...props} role="viewer" />);
-  fireEvent.click(await inside().findByRole('button', { name: 'Inspect result and context' }));
+  fireEvent.click(await inside().findByRole('button', { name: 'View result' }));
   const text = await inside().findByRole('textbox', { name: 'Comment on this revision' }); await waitFor(() => expect(text).toBeEnabled());
   fireEvent.change(text, { target: { value: 'Question about the supplied caption, without source access.' } });
   fireEvent.click(inside().getByRole('button', { name: 'Post comment' }));
@@ -123,7 +123,7 @@ it('lets a current project reader discuss a private source revision while keepin
   expect(createAnalysisAttachmentComment).toHaveBeenCalledWith(projectId, analysis.id, originalItem.id, originalItem.headRevisionId,
     expect.objectContaining({ body: 'Question about the supplied caption, without source access.' }), expect.any(Object));
   expect(preview.render).not.toHaveBeenCalled(); expect(correctAnalysisAttachment).not.toHaveBeenCalled();
-  expect(inside().queryByRole('button', { name: 'Correct caption or source' })).not.toBeInTheDocument();
+  expect(inside().queryByRole('button', { name: 'Edit caption or source' })).not.toBeInTheDocument();
 });
 
 it('keeps revision discussion drafts independent when selecting another attached result and returning', async () => {
@@ -131,7 +131,7 @@ it('keeps revision discussion drafts independent when selecting another attached
   savedItems([originalItem, secondItem]); render(<AnalysisAttachments {...props} />);
   const choose = async caption => {
     const row = within(await inside().findByRole('list', { name: 'Attached outside results' })).getAllByRole('listitem').find(item => item.textContent.includes(caption));
-    fireEvent.click(within(row).getByRole('button', { name: 'Inspect result and context' }));
+    fireEvent.click(within(row).getByRole('button', { name: 'View result' }));
     const text = await inside().findByRole('textbox', { name: 'Comment on this revision' }); await waitFor(() => expect(text).toBeEnabled()); return text;
   };
   fireEvent.change(await choose(originalItem.revision.caption), { target: { value: 'Original revision question' } });
@@ -178,7 +178,7 @@ it('recovers acceptance for a current reader through GET without another create'
   fireEvent.click(within(recovery).getByRole('button', { name: 'Check attachment outcome' }));
   await inside().findByRole('region', { name: 'Attachment confirmed' });
   expect(createAnalysisAttachment).toHaveBeenCalledTimes(1);
-  expect(inside().getByText(/New attachments require current write access/)).toBeVisible();
+  expect(inside().getByText(/Attaching new ones needs edit access/)).toBeVisible();
   expect(inside().queryByRole('button', { name: 'Attach outside result', exact: true })).not.toBeInTheDocument();
 });
 
@@ -224,7 +224,7 @@ it('keeps a newer inspected attachment when an earlier create finishes late', as
   render(<AnalysisAttachments {...props} />); await fillForm(); const body = await submit();
   listAnalysisAttachments.mockResolvedValue({ ...common, attachments: [originalItem], nextCursor: null });
   fireEvent.click(inside().getByRole('button', { name: 'Refresh results' }));
-  fireEvent.click(await inside().findByRole('button', { name: 'Inspect result and context' }));
+  fireEvent.click(await inside().findByRole('button', { name: 'View result' }));
   await inside().findByLabelText('Authorized artifact preview');
   const receipt = accepted(body);
   listAnalysisAttachments.mockResolvedValue({ ...common, attachments: [receipt.attachment, originalItem], nextCursor: null });
@@ -335,7 +335,7 @@ it('saves normalized caption and context against the exact frozen head while pre
   render(<AnalysisAttachments {...props} />); const form = await beginCorrection(privateItem);
   expect(within(form).getByText(/Current attached source/)).toBeVisible();
   fireEvent.change(within(form).getByLabelText('Result caption'), { target: { value: '  Corrected private caption  ' } });
-  fireEvent.click(within(form).getByText('Add supplied origin and references (optional)'));
+  fireEvent.click(within(form).getByText('Add where it came from (optional)'));
   fireEvent.change(within(form).getByLabelText('Where this result came from'), { target: { value: '  Supplied by colleague  ' } });
   const body = await saveCorrection();
   expect(correctAnalysisAttachment).toHaveBeenCalledWith(projectId, analysis.id, privateItem.id, expect.objectContaining({
@@ -525,13 +525,13 @@ it('fences a late accepted correction after a fresh scope denial while retaining
   const recovery = inside().getByRole('region', { name: 'Attachment recovery' });
   expect(within(recovery).getByText(body.requestId)).toBeInTheDocument();
   expect(inside().queryByRole('region', { name: 'Attachment confirmed' })).not.toBeInTheDocument();
-  expect(inside().queryByRole('button', { name: 'Correct caption or source' })).not.toBeInTheDocument();
+  expect(inside().queryByRole('button', { name: 'Edit caption or source' })).not.toBeInTheDocument();
   expect(inside().getByLabelText('Result caption')).toHaveValue('Keep this correction request');
 });
 
 async function inspectOriginalHistory(canWrite = true) {
   const row = (await inside().findAllByRole('listitem')).find(element => element.textContent.includes(originalItem.revision.caption));
-  fireEvent.click(within(row).getByRole('button', { name: 'Inspect result and context' }));
+  fireEvent.click(within(row).getByRole('button', { name: 'View result' }));
   await inside().findByLabelText('Authorized artifact preview');
   listAnalysisAttachmentRevisions.mockResolvedValueOnce({ ...common, canWrite, attachmentId: originalItem.id, headRevisionId: originalItem.headRevisionId,
     revisions: [{ revision: originalItem.revision, sourceAccess: originalItem.sourceAccess }], nextCursor: null });
@@ -544,14 +544,14 @@ const originalExact = () => ({ ...common, attachmentId: originalItem.id, headRev
 it.each(['history', 'exact revision'])('honors current reader authority from a fresh %s read after an earlier writer catalog', async read => {
   vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockReturnValue({ width: 1100 });
   savedItems([originalItem]); render(<AnalysisAttachments {...props} />);
-  expect(await inside().findByRole('button', { name: 'Correct caption or source' })).toBeEnabled();
+  expect(await inside().findByRole('button', { name: 'Edit caption or source' })).toBeEnabled();
   await inspectOriginalHistory(read === 'history' ? false : true);
   if (read === 'exact revision') {
     getAnalysisAttachmentRevision.mockResolvedValueOnce({ ...originalExact(), canWrite: false });
     fireEvent.click(inside().getByRole('button', { name: 'Open revision 1' }));
     await waitFor(() => expect(getAnalysisAttachmentRevision).toHaveBeenCalledTimes(1));
   }
-  await waitFor(() => expect(inside().queryByRole('button', { name: 'Correct caption or source' })).not.toBeInTheDocument());
+  await waitFor(() => expect(inside().queryByRole('button', { name: 'Edit caption or source' })).not.toBeInTheDocument());
   expect(inside().queryByRole('button', { name: 'Attach outside result', exact: true })).not.toBeInTheDocument();
   expect(inside().getByLabelText('Authorized artifact preview')).toHaveTextContent(originalItem.revision.reference.versionId);
   expect(correctAnalysisAttachment).not.toHaveBeenCalled();
@@ -584,7 +584,7 @@ it.each(['catalog', 'options', 'correction'])('a fresh read-only historical obse
   const oldReply = transport === 'catalog' ? { ...common, attachments: [originalItem], nextCursor: null }
     : transport === 'options' ? { ...common, items: [option], nextCursor: null } : acceptedCorrection(body);
   await act(async () => completion.resolve(oldReply));
-  expect(inside().queryByRole('button', { name: 'Correct caption or source' })).not.toBeInTheDocument();
+  expect(inside().queryByRole('button', { name: 'Edit caption or source' })).not.toBeInTheDocument();
   expect(inside().queryByRole('button', { name: 'Attach outside result', exact: true })).not.toBeInTheDocument();
   expect(inside().getByRole('button', { name: 'Save correction' })).toBeDisabled();
   expect(inside().getByLabelText('Result caption')).toHaveValue('My retained correction draft');
@@ -601,14 +601,14 @@ it('keeps a read-only observation latched through a later writable history respo
   savedItems([originalItem]); render(<AnalysisAttachments {...props} />); const form = await beginCorrection();
   fireEvent.change(within(form).getByLabelText('Result caption'), { target: { value: 'Draft kept across access refresh' } });
   await inspectOriginalHistory(false);
-  await waitFor(() => expect(inside().queryByRole('button', { name: 'Correct caption or source' })).not.toBeInTheDocument());
+  await waitFor(() => expect(inside().queryByRole('button', { name: 'Edit caption or source' })).not.toBeInTheDocument());
   listAnalysisAttachmentRevisions.mockResolvedValueOnce({ ...common, attachmentId: originalItem.id, headRevisionId: originalItem.headRevisionId,
     revisions: [{ revision: originalItem.revision, sourceAccess: originalItem.sourceAccess }], nextCursor: null });
   fireEvent.click(inside().getByRole('button', { name: 'Refresh revisions' }));
   await waitFor(() => expect(listAnalysisAttachmentRevisions).toHaveBeenCalledTimes(2));
-  expect(inside().queryByRole('button', { name: 'Correct caption or source' })).not.toBeInTheDocument();
+  expect(inside().queryByRole('button', { name: 'Edit caption or source' })).not.toBeInTheDocument();
   fireEvent.click(inside().getByRole('button', { name: 'Refresh results' }));
-  expect(await inside().findByRole('button', { name: 'Correct caption or source' })).toBeEnabled();
+  expect(await inside().findByRole('button', { name: 'Edit caption or source' })).toBeEnabled();
   expect(inside().getByLabelText('Result caption')).toHaveValue('Draft kept across access refresh');
 });
 
@@ -627,7 +627,7 @@ it.each(['catalog', 'options'])('a fresh read-only %s response fences an older a
     listAnalysisAttachments.mockResolvedValueOnce({ ...common, canWrite: false, attachments: [originalItem], nextCursor: null });
     fireEvent.click(inside().getByRole('button', { name: 'Refresh results' }));
   } else await act(async () => options.resolve({ ...common, canWrite: false, items: [option], nextCursor: null }));
-  await waitFor(() => expect(inside().queryByRole('button', { name: 'Correct caption or source' })).not.toBeInTheDocument());
+  await waitFor(() => expect(inside().queryByRole('button', { name: 'Edit caption or source' })).not.toBeInTheDocument());
   expect(signal.aborted).toBe(true);
   await act(async () => completion.resolve(acceptedCorrection(body)));
   expect(inside().queryByRole('region', { name: 'Attachment confirmed' })).not.toBeInTheDocument();
@@ -662,7 +662,7 @@ it.each(['new selection', 'blocked', 'denied', 'unmounted'])('ignores a held exa
   const signal = getAnalysisAttachmentRevision.mock.calls[0][4].signal;
   if (interruption === 'new selection') {
     const row = inside().getAllByRole('listitem').find(element => element.textContent.includes(later.revision.caption));
-    fireEvent.click(within(row).getByRole('button', { name: 'Inspect result and context' }));
+    fireEvent.click(within(row).getByRole('button', { name: 'View result' }));
     await inside().findByRole('heading', { name: later.revision.caption });
   } else if (interruption === 'blocked') view.rerender(<AnalysisAttachments {...props} connection={{ ...props.connection, blocked: true, epoch: 2 }} />);
   else if (interruption === 'unmounted') view.unmount();
