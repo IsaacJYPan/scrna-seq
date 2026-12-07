@@ -91,6 +91,16 @@ describe('Workspace backend-backed project/object UI', () => {
     expect(screen.queryByRole('button', { name: 'Rename project' })).not.toBeInTheDocument();
   });
 
+  it('starts the new project form empty after it is cancelled and returns focus to its button', () => {
+    renderWorkspace({ currentWs: workspaceWithAnalysis });
+    fireEvent.click(screen.getByRole('button', { name: 'New project' }));
+    fireEvent.change(screen.getByLabelText('Project name'), { target: { value: 'Draft' } });
+    fireEvent.keyDown(screen.getByLabelText('Project name'), { key: 'Escape' });
+    expect(screen.getByRole('button', { name: 'New project' })).toHaveFocus();
+    fireEvent.click(screen.getByRole('button', { name: 'New project' }));
+    expect(screen.getByLabelText('Project name')).toHaveValue('');
+  });
+
   it('refuses a project name another project already uses', () => {
     const onRenameProject = vi.fn(async () => {});
     renderWorkspace({ currentWs: { ...workspaceWithAnalysis, projects: [...workspaceWithAnalysis.projects, { id: 'proj_2', name: 'Lung atlas', role: 'owner' }] }, onRenameProject });

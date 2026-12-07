@@ -84,6 +84,10 @@ export default function Workspace({
   const [renameError, setRenameError] = useState('');
   const [isRenamingProject, setIsRenamingProject] = useState(false);
   const [newProjectName, setNewProjectName] = useState('');
+  // Focus returns to the button that opened the name form when it closes.
+  const restoreHeaderFocus = useRef('');
+  const newProjectButton = useRef(null);
+  const renameProjectButton = useRef(null);
   const createProjectInFlightRef = useRef(false);
   const [isSubmittingProject, setIsSubmittingProject] = useState(false);
   const [createProjectError, setCreateProjectError] = useState('');
@@ -299,6 +303,7 @@ export default function Workspace({
       const project = await onCreateProject?.({ name: newProjectName.trim(), description: '' });
       if (project?.id) setActiveProjectId(project.id);
       setNewProjectName('');
+      restoreHeaderFocus.current = 'new';
       setIsCreatingProject(false);
     } catch (err) {
       setCreateProjectError(publicErrorMessage(err, 'The project could not be created. Please try again.'));
@@ -311,12 +316,12 @@ export default function Workspace({
   const handleRenameProject = async () => {
     const name = String(renameDraft || '').trim();
     if (isRenamingProject || !activeProject || !name || name.length > 100 || renameTaken) return;
-    if (name === activeProject.name) { setRenameDraft(null); return; }
+    if (name === activeProject.name) { restoreHeaderFocus.current = 'rename'; setRenameDraft(null); return; }
     setIsRenamingProject(true);
     setRenameError('');
     try {
       await onRenameProject(activeProject.id, name);
-      setRenameDraft(null);
+      restoreHeaderFocus.current = 'rename'; setRenameDraft(null);
     } catch (err) {
       setRenameError(publicErrorMessage(err, 'The project could not be renamed. Please try again.'));
     } finally {
@@ -395,6 +400,23 @@ export default function Workspace({
     }
   };
 
+  const nameFormOpen = isCreatingProject || renameDraft !== null;
+  useEffect(() => {
+    if (nameFormOpen || !restoreHeaderFocus.current) return;
+    const target = restoreHeaderFocus.current === 'rename' ? renameProjectButton.current : newProjectButton.current;
+    restoreHeaderFocus.current = '';
+    target?.focus();
+  }, [nameFormOpen]);
+  // A closed name form starts empty next time, so old text is never saved by accident.
+  const closeCreateProject = () => {
+    setIsCreatingProject(false); setNewProjectName(''); setCreateProjectError('');
+    restoreHeaderFocus.current = 'new';
+  };
+  const closeRename = () => {
+    setRenameDraft(null); setRenameError('');
+    restoreHeaderFocus.current = 'rename';
+  };
+
   return (
     <div className="h-full w-full flex flex-col bg-background overflow-hidden">
       <div className="page-scroll flex-1 custom-scrollbar">
@@ -415,20 +437,20 @@ export default function Workspace({
                     maxLength={100}
                     onKeyDown={e => {
                       if (e.key === 'Enter' && newProjectName.trim() && !newNameTaken) handleCreateProject();
-                      if (e.key === 'Escape') setIsCreatingProject(false);
+                      if (e.key === 'Escape') closeCreateProject();
                     }}
                     className="bg-surface border border-border text-sm text-text px-3 py-1.5 rounded focus:outline-none focus:border-primary w-56"
                     autoFocus
                   />
                   <button onClick={handleCreateProject} disabled={!newProjectName.trim() || newNameTaken || isSubmittingProject} className="btn btn-primary text-xs px-3 py-1.5">{isSubmittingProject ? 'Saving…' : 'Save'}</button>
-                  <button onClick={() => { setIsCreatingProject(false); setCreateProjectError(''); }} disabled={isSubmittingProject} aria-label="Cancel project creation" title="Cancel" className="text-textMuted hover:text-text px-2"><X size={14} /></button>
+                  <button onClick={closeCreateProject} disabled={isSubmittingProject} aria-label="Cancel project creation" title="Cancel" className="text-textMuted hover:text-text px-2"><X size={14} /></button>
                   {createProjectError
                     ? <p role="alert" className="absolute right-0 top-full mt-1 text-right text-xs text-danger">{createProjectError}</p>
                     : <p className={`absolute right-0 top-full mt-1 whitespace-nowrap text-right text-xs ${newNameTaken ? 'text-danger' : 'text-textMuted'}`}>{newNameTaken ? 'Another project already has this name.' : newProjectName && !newProjectName.trim() ? 'A name cannot be only spaces.' : newProjectName.length >= 80 ? `${newProjectName.length} of 100 characters` : ''}</p>}
                 </div>
               ) : renameDraft !== null ? (
                 <div className="relative flex flex-wrap items-center justify-end gap-2">
-                  <span className="text-sm font-medium text-text" aria-hidden="true">Rename “{activeProject?.name}” to</span>
+                  <span className="max-w-[16rem] truncate text-sm font-medium text-text" aria-hidden="true" title={activeProject?.name}>Rename “{activeProject?.name}” to</span>
                   <input
                     type="text"
                     value={renameDraft}
@@ -437,13 +459,13 @@ export default function Workspace({
                     maxLength={100}
                     onKeyDown={e => {
                       if (e.key === 'Enter') handleRenameProject();
-                      if (e.key === 'Escape') { setRenameDraft(null); setRenameError(''); }
+                      if (e.key === 'Escape') closeRename();
                     }}
                     className="bg-surface border border-border text-sm text-text px-3 py-1.5 rounded focus:outline-none focus:border-primary w-64"
                     autoFocus
                   />
                   <button onClick={handleRenameProject} disabled={!renameDraft.trim() || renameTaken || isRenamingProject} className="btn btn-primary text-xs px-3 py-1.5">{isRenamingProject ? 'Saving…' : 'Save name'}</button>
-                  <button onClick={() => { setRenameDraft(null); setRenameError(''); }} disabled={isRenamingProject} aria-label="Cancel rename" title="Cancel" className="text-textMuted hover:text-text px-2"><X size={14} /></button>
+                  <button onClick={closeRename} disabled={isRenamingProject} aria-label="Cancel rename" title="Cancel" className="text-textMuted hover:text-text px-2"><X size={14} /></button>
                   {renameError
                     ? <p role="alert" className="absolute right-0 top-full mt-1 text-right text-xs text-danger">{renameError}</p>
                     : <p className={`absolute right-0 top-full mt-1 whitespace-nowrap text-right text-xs ${renameTaken ? 'text-danger' : 'text-textMuted'}`}>{renameTaken ? 'Another project already has this name.' : renameDraft && !renameDraft.trim() ? 'A name cannot be only spaces.' : renameDraft.length >= 80 ? `${renameDraft.length} of 100 characters` : ''}</p>}
@@ -451,11 +473,12 @@ export default function Workspace({
               ) : currentWs.projects?.length > 0 && (
                 // With no projects, the empty state below holds the one create button.
                 <div className="flex flex-wrap items-center justify-end gap-2">
-                  {canRenameActiveProject && <button type="button" onClick={() => { setRenameDraft(activeProject.name); setRenameError(''); }} className="btn btn-secondary">
+                  {canRenameActiveProject && <button ref={renameProjectButton} type="button" onClick={() => { setRenameDraft(activeProject.name); setRenameError(''); }} className="btn btn-secondary">
                     Rename project
                   </button>}
                   <button
-                    onClick={() => setIsCreatingProject(true)}
+                    ref={newProjectButton}
+                    onClick={() => { setNewProjectName(''); setCreateProjectError(''); setIsCreatingProject(true); }}
                     className="btn btn-secondary"
                   >
                     New project
