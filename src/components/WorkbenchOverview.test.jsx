@@ -16,6 +16,18 @@ describe('Workbench next step', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Open Pipelines' }));
     expect(setActiveTab).toHaveBeenCalledWith('pipeline-manager');
   });
+  it('says a run on uploaded files is already waiting instead of asking for one', async () => {
+    window.electronAPI = { listProjectJobs: vi.fn(async () => [{ id: 'job_1', status: 'queued', analysisObjectId: 'ao_raw' }]) };
+    const setActiveTab = vi.fn();
+    const raw = { id: 'ao_raw', objectType: 'matrix', liveState: 'detached', hasSavedVersion: false };
+    render(<WorkbenchOverview activeProject={project} selectedObject={raw} activeProjectObjects={[raw]}
+      setActiveTab={setActiveTab} setShowLoadModal={vi.fn()} />);
+    expect(await screen.findByText(/waiting to start/)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Open Runs & results' }));
+    expect(setActiveTab).toHaveBeenCalledWith('history');
+    delete window.electronAPI;
+  });
+
   it('offers loading again for a dataset whose first load never finished', () => {
     const setShowLoadModal = vi.fn();
     render(<WorkbenchOverview activeProject={project} selectedObject={empty} activeProjectObjects={[empty]}

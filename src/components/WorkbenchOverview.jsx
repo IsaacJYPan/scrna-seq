@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useEffect, useState } from 'react';
 
 const PROJECT_WRITE_ROLES = new Set(['owner', 'admin', 'analyst']);
 
@@ -17,6 +17,8 @@ export default function WorkbenchOverview({
   const hasObjectsInProject = activeProjectObjects.length > 0;
 
   const liveAttached = selectedObject?.liveState === 'attached';
+  const rawInput = selectedObject?.objectType === 'matrix';
+  const pendingRun = usePendingRun(rawInput ? activeProject?.id : null, rawInput ? selectedObject?.id : null);
   let nextAction = 'Select or create a project.';
   let actionLabel = 'Create project';
   let action = null;
@@ -45,6 +47,12 @@ export default function WorkbenchOverview({
         'Reload the PBMC dataset to continue your analysis.';
       actionLabel = 'Reload PBMC demo';
       action = onReloadPbmcDemo;
+    } else if (rawInput && pendingRun) {
+      nextAction = pendingRun.status === 'running'
+        ? 'A pipeline is running on these files. Its result appears in Runs & results when it finishes.'
+        : 'A pipeline run on these files is waiting to start. Its result appears in Runs & results when it finishes.';
+      actionLabel = 'Open Runs & results';
+      action = () => setActiveTab('history');
     } else if (selectedObject?.objectType === 'matrix') {
       // Uploaded files that no pipeline has processed yet: they are not a
       // failed load, they are waiting for a run.
@@ -102,4 +110,22 @@ export default function WorkbenchOverview({
       </div>
     </section>
   );
+}
+
+// The newest run on these uploaded files that has not finished, if any, so
+// the next step does not ask for a run that is already on its way.
+function usePendingRun(projectId, objectId) {
+  const [pending, setPending] = useState(null);
+  useEffect(() => {
+    setPending(null);
+    const list = window.electronAPI?.listProjectJobs;
+    if (!projectId || !objectId || typeof list !== 'function') return undefined;
+    let active = true;
+    Promise.resolve(list(projectId)).then((jobs) => {
+      if (!active || !Array.isArray(jobs)) return;
+      setPending(jobs.find(job => job.analysisObjectId === objectId && ['queued', 'running'].includes(job.status)) || null);
+    }).catch(() => {});
+    return () => { active = false; };
+  }, [projectId, objectId]);
+  return pending;
 }
