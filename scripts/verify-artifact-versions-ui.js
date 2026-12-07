@@ -10,10 +10,10 @@ const { chromium } = require('playwright');
 
 const ROOT = path.resolve(__dirname, '..');
 const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jf1sAAAAASUVORK5CYII=', 'base64');
-// Saved files sit inside a collapsed "Inspect or import saved files"
+// Saved files sit inside a collapsed "Saved files and imports"
 // panel on Runs & Results; open it after each navigation.
 async function openArtifactInspector(page) {
-  const summary = page.locator('summary', { hasText: 'Inspect or import saved files' });
+  const summary = page.locator('summary', { hasText: 'Saved files and imports' });
   await summary.waitFor();
   if (!(await summary.evaluate(node => node.parentElement.open))) await summary.click();
 }

@@ -204,12 +204,12 @@ export default function ServerDataImporter({ projectId, userId, canWrite = false
   return <section aria-label="Import server data" className="rounded-lg border border-border p-3 space-y-3">
     <div className="flex flex-wrap items-center justify-between gap-3"><div className="min-w-0"><h4 className="font-medium">Import data already on this server</h4><p className="text-xs text-textMuted">Choose a file from a folder the server administrator has shared with this project. Cairn keeps its own copy, so later changes to the server file don't affect your results.</p></div>
       <div className="flex flex-wrap gap-2">{writer && <button type="button" className="btn btn-secondary text-sm" disabled={blocked || loading || pending} onClick={openBrowser}>{open ? 'Reload server folders' : 'Browse server data'}</button>}
-        <button type="button" className="btn btn-secondary text-sm" disabled={blocked || savedLoading} onClick={() => savedOpen ? setSavedOpen(false) : loadSaved()} aria-expanded={savedOpen}>Saved server imports</button></div>
+        <button type="button" className="btn btn-secondary text-sm" disabled={blocked || savedLoading} onClick={() => savedOpen ? setSavedOpen(false) : loadSaved()} aria-expanded={savedOpen}>Previous server imports</button></div>
     </div>
     {blocked && <p role="status" className="text-sm text-textMuted">{TARGET_DISCONNECTED_MESSAGE}</p>}
     {error && <p role="alert" className="text-sm text-danger">{error}</p>}
     {!writer && <p className="text-xs text-textMuted">You can check your saved imports with current project read access. Starting a new copy requires write access and an authorized data folder.</p>}
-    {savedOpen && <section aria-label="Saved server imports" className="rounded border border-border p-3 space-y-3 min-w-0">
+    {savedOpen && <section aria-label="Previous server imports" className="rounded border border-border p-3 space-y-3 min-w-0">
       <div className="flex flex-wrap justify-between gap-2"><p className="text-sm font-medium">Your import requests on this server</p><button type="button" className="btn btn-secondary text-xs" disabled={blocked || savedLoading} onClick={() => loadSaved()}>Refresh saved imports</button></div>
       <p className="text-xs text-textMuted">Open a request to check its original outcome. This list never starts a copy or attaches a result.</p>
       <ul aria-label="Saved server import requests" className="space-y-2 max-h-72 overflow-y-auto">{savedItems.map(item => <li key={item.requestId}><button type="button" disabled={blocked || checking || importing} onClick={() => checkStatus(item.requestId)} className="w-full rounded border border-border p-2 text-left text-sm space-y-1">

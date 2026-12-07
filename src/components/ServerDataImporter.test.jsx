@@ -180,7 +180,7 @@ it('rediscovers an accepted original after remount as a reader and checks it wit
   const onImported = vi.fn(); render(<ServerDataImporter {...props} canWrite={false} onImported={onImported} />);
   expect(screen.queryByRole('button', { name: 'Browse server data' })).not.toBeInTheDocument();
   expect(screen.queryByText(`Import request: ${originalId}`)).not.toBeInTheDocument();
-  fireEvent.click(screen.getByRole('button', { name: 'Saved server imports' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Previous server imports' }));
   const row = await savedRow();
   expect(getServerDataImport).not.toHaveBeenCalled(); expect(onImported).not.toHaveBeenCalled();
   fireEvent.click(row); await screen.findByRole('region', { name: 'Server import outcome' });
@@ -196,7 +196,7 @@ it.each(['unavailable', 'legacy-unrecorded'])('shows %s completion without inven
     ...(state === 'legacy-unrecorded' ? { acceptanceState: state, acceptance: null } : {}) };
   listServerDataImports.mockResolvedValue(discovery([savedItem(retained)], false)); getServerDataImport.mockResolvedValue(retained);
   const onImported = vi.fn(); render(<ServerDataImporter {...props} canWrite={false} onImported={onImported} />);
-  fireEvent.click(screen.getByRole('button', { name: 'Saved server imports' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Previous server imports' }));
   fireEvent.click(await savedRow());
   const outcome = await screen.findByRole('region', { name: 'Server import outcome' });
   expect(outcome).toHaveTextContent(state === 'unavailable' ? 'Its saved file is currently unavailable' : 'its exact acceptance was not retained');
@@ -211,7 +211,7 @@ it('pages saved request metadata without automatically opening it or duplicating
   listServerDataImports.mockResolvedValueOnce(discovery([savedItem()], false, 'older_page'))
     .mockResolvedValueOnce(discovery([savedItem(), older], false));
   render(<ServerDataImporter {...props} canWrite={false} />);
-  fireEvent.click(screen.getByRole('button', { name: 'Saved server imports' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Previous server imports' }));
   fireEvent.click(await screen.findByRole('button', { name: 'More saved imports' }));
   await savedRow('Older result');
   expect(within(screen.getByRole('list', { name: 'Saved server import requests' })).getAllByRole('button')).toHaveLength(2);
@@ -283,7 +283,7 @@ it('a fresh read-only list fences a held POST and keeps its original request rec
   fireEvent.click(screen.getByRole('button', { name: 'Import selected server file' })); await waitFor(() => expect(importServerData).toHaveBeenCalledOnce());
   const frozen = importServerData.mock.calls[0][1], signal = importServerData.mock.calls[0][2];
   listServerDataImports.mockResolvedValueOnce(discovery([savedItem({ ...complete, requestId: frozen.requestId })], false));
-  fireEvent.click(screen.getByRole('button', { name: 'Saved server imports' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Previous server imports' }));
   await savedRow(); expect(signal.aborted).toBe(true);
   await act(async () => held.resolve({ ...complete, requestId: frozen.requestId }));
   expect(onImported).not.toHaveBeenCalled(); expect(screen.queryByRole('region', { name: 'Server import outcome' })).not.toBeInTheDocument();
@@ -297,7 +297,7 @@ it('a fresh read-only exact receipt cancels an older writer list without restori
   fireEvent.click(screen.getByRole('button', { name: 'Import selected server file' })); await screen.findByRole('alert');
   const frozen = importServerData.mock.calls[0][1];
   listServerDataImports.mockResolvedValueOnce(discovery([savedItem()]));
-  fireEvent.click(screen.getByRole('button', { name: 'Saved server imports' })); await savedRow();
+  fireEvent.click(screen.getByRole('button', { name: 'Previous server imports' })); await savedRow();
   const held = deferred(); listServerDataImports.mockReturnValueOnce(held.promise);
   fireEvent.click(screen.getByRole('button', { name: 'Refresh saved imports' }));
   const signal = listServerDataImports.mock.calls.at(-1)[1].signal;
@@ -313,7 +313,7 @@ it('a fresh read-only list keeps its own metadata while discarding an older exac
   listServerDataImports.mockResolvedValueOnce(discovery([savedItem()]));
   const held = deferred(); getServerDataImport.mockReturnValueOnce(held.promise);
   const onImported = vi.fn(); render(<ServerDataImporter {...props} onImported={onImported} />);
-  fireEvent.click(screen.getByRole('button', { name: 'Saved server imports' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Previous server imports' }));
   fireEvent.click(await savedRow()); await waitFor(() => expect(getServerDataImport).toHaveBeenCalledOnce());
   const signal = getServerDataImport.mock.calls[0][2];
   listServerDataImports.mockResolvedValueOnce(discovery([{ ...savedItem(), name: 'Current reader result' }], false));
@@ -330,7 +330,7 @@ it('fresh membership denial clears private receipts and fences a genuinely held 
   fireEvent.click(screen.getByRole('button', { name: 'Import selected server file' })); await waitFor(() => expect(importServerData).toHaveBeenCalledOnce());
   const signal = importServerData.mock.calls[0][2];
   listServerDataImports.mockRejectedValueOnce(Object.assign(new Error('Project access is unavailable.'), { status: 403 }));
-  fireEvent.click(screen.getByRole('button', { name: 'Saved server imports' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Previous server imports' }));
   expect(await screen.findByRole('alert')).toHaveTextContent('Project access is unavailable'); expect(signal.aborted).toBe(true);
   await act(async () => held.resolve(complete));
   expect(screen.queryByText(/Import request:/)).not.toBeInTheDocument(); expect(screen.queryByText(/study\/cells.rds/)).not.toBeInTheDocument();
@@ -340,7 +340,7 @@ it('fresh membership denial clears private receipts and fences a genuinely held 
 it.each(['project', 'user', 'unmount'])('discards a held exact private response after %s changes', async change => {
   listServerDataImports.mockResolvedValueOnce(discovery([savedItem()], false)); const held = deferred(); getServerDataImport.mockReturnValueOnce(held.promise);
   const onImported = vi.fn(), view = render(<ServerDataImporter {...props} canWrite={false} onImported={onImported} />);
-  fireEvent.click(screen.getByRole('button', { name: 'Saved server imports' })); fireEvent.click(await savedRow());
+  fireEvent.click(screen.getByRole('button', { name: 'Previous server imports' })); fireEvent.click(await savedRow());
   await waitFor(() => expect(getServerDataImport).toHaveBeenCalledOnce()); const signal = getServerDataImport.mock.calls[0][2];
   if (change === 'unmount') view.unmount();
   else view.rerender(<ServerDataImporter {...props} canWrite={false} {...(change === 'project' ? { projectId: 'other' } : { userId: 2 })} onImported={onImported} />);
@@ -381,7 +381,7 @@ it('reports null after a real scope denial and never reports a held old receipt 
   listServerDataImports.mockResolvedValueOnce(discovery([savedItem()], false));
   const held = deferred(); getServerDataImport.mockReturnValueOnce(held.promise);
   const onOutcome = vi.fn(); render(<ServerDataImporter {...props} canWrite={false} onOutcome={onOutcome} />);
-  fireEvent.click(screen.getByRole('button', { name: 'Saved server imports' })); fireEvent.click(await savedRow());
+  fireEvent.click(screen.getByRole('button', { name: 'Previous server imports' })); fireEvent.click(await savedRow());
   await waitFor(() => expect(getServerDataImport).toHaveBeenCalledOnce());
   listServerDataImports.mockRejectedValueOnce(Object.assign(new Error('No current project access.'), { status: 404, code: 'SERVER_IMPORT_NOT_FOUND' }));
   fireEvent.click(screen.getByRole('button', { name: 'Refresh saved imports' }));

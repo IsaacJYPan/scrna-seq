@@ -42,7 +42,7 @@ async function verifyRecovery(context, dataRoot) {
   const base = '/api/server-data/' + projectId, importsPath = base + '/imports';
   faultPaths.add(importsPath);
   const importer = target => region(target).getByRole('region', { name: 'Import server data', exact: true });
-  const history = target => importer(target).getByRole('region', { name: 'Saved server imports', exact: true });
+  const history = target => importer(target).getByRole('region', { name: 'Previous server imports', exact: true });
   const outcome = target => importer(target).getByRole('region', { name: 'Server import outcome', exact: true });
   const copies = () => requests.filter(value => value.method === 'POST' && value.pathname === importsPath);
   const rowFor = async requestId => (await database.query('SELECT * FROM server_data_imports WHERE project_id=$1 AND owner_user_id=$2 AND request_id=$3', [projectId, ownerId, requestId])).rows[0];
@@ -61,7 +61,7 @@ async function verifyRecovery(context, dataRoot) {
     return copies().at(-1).input;
   }
   async function saved(target) {
-    if (!(await history(target).isVisible())) await importer(target).getByRole('button', { name: 'Saved server imports', exact: true }).click();
+    if (!(await history(target).isVisible())) await importer(target).getByRole('button', { name: 'Previous server imports', exact: true }).click();
     else await history(target).getByRole('button', { name: 'Refresh saved imports', exact: true }).click();
     await until(() => history(target).getByRole('button', { name: 'Refresh saved imports', exact: true }).isEnabled(), 'Saved server import discovery did not settle.');
   }

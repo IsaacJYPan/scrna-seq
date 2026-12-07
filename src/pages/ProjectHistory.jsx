@@ -527,7 +527,7 @@ export default function ProjectHistory({
                 }}
                 className="block min-h-10 w-full text-left"
               >
-                <span className="disclosure-title text-base font-semibold text-text">Run records <span className="font-normal text-sm text-textMuted">inputs, methods and settings for each run</span><span className="sr-only"> {executionHistoryOpen ? 'Hide details' : 'Show details'}</span></span>
+                <span className="disclosure-title text-base font-semibold text-text">Run records <span className="mt-0.5 block pl-4 font-normal text-sm text-textMuted">Inputs, methods and settings for each run.</span><span className="sr-only"> {executionHistoryOpen ? 'Hide details' : 'Show details'}</span></span>
               </button>
               <div id="execution-history-panel" hidden={!executionHistoryOpen} className="mt-3">
                 {executionHistoryMounted && (
@@ -537,7 +537,7 @@ export default function ProjectHistory({
             </div>
 
             <details className="space-y-2">
-              <summary className="cursor-pointer text-base font-semibold text-text">Inspect or import saved files <span className="font-normal text-sm text-textMuted">look at saved files or add your own</span></summary>
+              <summary className="cursor-pointer text-base font-semibold text-text">Saved files and imports <span className="mt-0.5 block pl-4 font-normal text-sm text-textMuted">Look at saved files or add your own.</span></summary>
               <p className="mt-2 mb-4 text-sm text-textMuted">Adding a file never changes earlier versions.</p>
               <ArtifactInspector key={activeProjectId} projectId={activeProjectId} canWrite={canFork && deploymentPolicy?.demoMode !== true} userId={userId} />
             </details>
@@ -566,7 +566,7 @@ export default function ProjectHistory({
             </Section>}
 
             <details className="space-y-2">
-              <summary className="cursor-pointer text-base font-semibold text-text">Result sources and figures <span className="font-normal text-sm text-textMuted">where each result came from, and figures you saved</span></summary>
+              <summary className="cursor-pointer text-base font-semibold text-text">Figures and their sources <span className="mt-0.5 block pl-4 font-normal text-sm text-textMuted">Where each result came from, and figures you saved.</span></summary>
               <div className="mt-4 space-y-6">
                 <Section nested title="Where results came from">
                   <ProvenanceList provenance={historyState.provenance} />
