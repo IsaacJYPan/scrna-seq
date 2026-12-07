@@ -34,7 +34,7 @@ async function request(path, options = {}) {
   try { value = await response.json(); } catch {
     throw Object.assign(new Error('The artifact service returned an invalid response. Please try again.'), { status: response.status, code: 'INVALID_ARTIFACT_SERVICE_RESPONSE' });
   }
-  const message = publicMessages[value?.code] || (response.status === 401 ? 'Sign in again to access this project.' : 'The artifact request could not be confirmed. Please review it and try again.');
+  const message = publicMessages[value?.code] || (response.status === 401 ? 'Sign in again to access this project.' : 'The file request could not be confirmed. Please review it and try again.');
   if (!response.ok) throw Object.assign(new Error(message), { status: response.status, code: value?.code });
   return value;
   }, { mutation: Boolean(options.method && options.method !== 'GET') });

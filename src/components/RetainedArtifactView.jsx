@@ -13,7 +13,7 @@ import RetainedEmbedding from './RetainedEmbedding';
 import { formatDateTime } from '../dates';
 
 const opaqueMessage =
-  'This saved artifact has no supported browser preview. Only its saved metadata is shown; its contents have not been read or verified here.';
+  'This saved file has no browser preview. Only its saved metadata is shown; its contents have not been read or verified here.';
 const safeFailure = (error) => {
   if ([401, 403].includes(error.status))
     return 'Source access is restricted. Reconnect or ask for the required source access.';
@@ -339,10 +339,10 @@ function ArtifactEvidence({ version, reference, compact, copied, copy }) {
         </details>
       )}
       <button type="button" className="btn btn-secondary text-xs" onClick={copy}>
-        {copied ? 'Artifact reference copied' : 'Copy artifact reference'}
+        {copied ? 'File reference copied' : 'Copy file reference'}
       </button>
       <details className="text-xs">
-        <summary>Exact artifact reference</summary>
+        <summary>Exact file reference</summary>
         <pre className="mt-2 whitespace-pre-wrap break-all">
           {JSON.stringify(reference, null, 2)}
         </pre>

@@ -101,7 +101,7 @@ it('does not expose a preview after checksum failure and clears private details 
   fireEvent.click(screen.getByRole('button', { name: 'Refresh saved files' }));
   await waitFor(() => expect(screen.queryByText('Researcher')).not.toBeInTheDocument());
   expect(screen.queryByRole('button', { name: /Gene scores · v1/ })).not.toBeInTheDocument();
-  expect(screen.queryByText('No saved artifact files are available for your workspace yet.')).not.toBeInTheDocument();
+  expect(screen.queryByText('No saved files are available for your workspace yet.')).not.toBeInTheDocument();
 });
 
 it('ignores stale inspection responses after the active project changes', async () => {
@@ -188,7 +188,7 @@ it('freezes the original File, UUID, normalized settings and replacement across 
   const retried = importArtifactVersion.mock.calls[1][1];
   expect(retried).toEqual({ ...original, signal: expect.any(AbortSignal) });
   expect(retried.file).toBe(file); expect(retried.requestId).toBe(original.requestId);
-  expect(within(recovery).getByText(/Your current artifact selection was kept/)).toBeVisible();
+  expect(within(recovery).getByText(/Your current file selection was kept/)).toBeVisible();
   expect(getArtifactVersion.mock.calls.at(-1)[1]).toBe(other.versionId);
   expect(within(recovery).queryByRole('button', { name: 'Retry original upload' })).not.toBeInTheDocument();
 });
@@ -265,7 +265,7 @@ it.each(['POST', 'GET'])('keeps a later artifact selection when the original %s 
   const accepted = await acceptedUpload(original);
   listArtifactVersions.mockResolvedValue({ items: [accepted.saved, version, other], nextCursor: null });
   await act(async () => completion.resolve(transport === 'POST' ? accepted.post : accepted.receipt));
-  await within(recovery).findByText(/Your current artifact selection was kept/);
+  await within(recovery).findByText(/Your current file selection was kept/);
   expect(getArtifactVersion.mock.calls.some(call => call[1] === accepted.saved.versionId)).toBe(false);
   getArtifactVersion.mockResolvedValue(accepted.saved); previewArtifactVersion.mockResolvedValue({ ...table, version: accepted.saved });
   fireEvent.click(within(recovery).getByRole('button', { name: 'Inspect imported version' }));

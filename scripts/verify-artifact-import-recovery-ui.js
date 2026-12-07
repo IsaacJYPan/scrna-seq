@@ -160,7 +160,7 @@ async function main({ artifactDirectory, configureServerData, verifyServerImport
     return version;
   }
   async function reference(target) {
-    const summary = region(target).locator('summary').filter({ hasText: /^Exact artifact reference$/ });
+    const summary = region(target).locator('summary').filter({ hasText: /^Exact file reference$/ });
     await summary.waitFor();
     const details = summary.locator('..'), open = await details.evaluate(node => node.open);
     if (!open) await summary.click();
@@ -169,7 +169,7 @@ async function main({ artifactDirectory, configureServerData, verifyServerImport
     return value;
   }
   async function selectedIs(target, version) {
-    const referenceSummary = region(target).locator('summary').filter({ hasText: /^Exact artifact reference$/ });
+    const referenceSummary = region(target).locator('summary').filter({ hasText: /^Exact file reference$/ });
     if (!(await referenceSummary.isVisible())) return false;
     return (await reference(target)).versionId === version.versionId;
   }

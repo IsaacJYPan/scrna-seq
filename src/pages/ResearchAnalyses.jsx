@@ -347,7 +347,7 @@ function ProjectAnalyses({ projectId, projectName, role, userId, theme, isActive
               {!canWrite && <span className="text-xs text-textMuted">View access</span>}{dirty && <span role="status" className="text-xs text-primary">Unsaved changes</span>}</div>
             <div className="flex flex-wrap gap-2">
               <button type="button" className="btn btn-secondary inline-flex items-center gap-2 text-sm" onClick={() => { setNotebookVisited(true); setNotebookOpen(true); }}><FileText size={15} />Open documents</button>
-              <button ref={attachmentsButton} type="button" className="btn btn-secondary inline-flex items-center gap-2 text-sm" onClick={() => { setAttachmentsVisited(true); setAttachmentsOpen(true); }}><Link2 size={15} />Attach outside results</button>
+              <button ref={attachmentsButton} type="button" className="btn btn-secondary inline-flex items-center gap-2 text-sm" onClick={() => { setAttachmentsVisited(true); setAttachmentsOpen(true); }}><Link2 size={15} />Attach tables or figures</button>
               <button ref={preparationButton} type="button" className="btn btn-secondary inline-flex items-center gap-2 text-sm" onClick={() => { setPreparationAnalyses(previous => ({ ...previous, [selected.id]: selected })); setPreparationOpen(true); }}><FileText size={15} />{canWrite && selected.status === 'active' ? 'Prepare sharing' : 'Saved preparations'}</button>
               <button ref={publicationsButton} type="button" className="btn btn-secondary inline-flex items-center gap-2 text-sm" onClick={() => {
                 setPublicationAnalyses(previous => ({ ...previous, [selected.id]: { analysis: selected, seed: null, returnToPreparation: false } })); setPublicationsOpen(true);

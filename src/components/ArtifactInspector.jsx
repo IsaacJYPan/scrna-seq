@@ -16,7 +16,7 @@ const failureMessage = failure => failure?.code === 'INVALID_ARTIFACT_IMPORT_RES
   : failure?.code === 'ARTIFACT_IMPORT_REQUEST_CONFLICT' ? 'This request identifies different accepted import settings. Keep the original request and check its receipt.'
     : failure?.status === 401 ? 'Sign in again before checking this import outcome.'
       : failure?.status === 403 ? 'Your current access does not permit this action. The original import remains available for an authorized receipt check.'
-        : 'The artifact request could not be confirmed. Keep the original import details and try checking again.';
+        : 'The file request could not be confirmed. Keep the original import details and try checking again.';
 
 function ArtifactInspectorScope({ projectId, canWrite = false, userId }) {
   const [items, setItems] = useState([]), [nextCursor, setNextCursor] = useState(null), [selected, setSelected] = useState(null);
@@ -51,7 +51,7 @@ function ArtifactInspectorScope({ projectId, canWrite = false, userId }) {
       return true;
     } catch (failure) {
       if (mounted.current && !controller.signal.aborted && projectRef.current === projectId) {
-        setError('Saved artifact versions could not be refreshed. Check your current project access and try again.');
+        setError('Saved files could not be refreshed. Check your current project access and try again.');
         if ([401, 403, 404].includes(failure.status)) revokeView();
       }
       return false;
@@ -174,14 +174,14 @@ function ArtifactInspectorScope({ projectId, canWrite = false, userId }) {
     </form>}
     {(pending || confirmation) && <section aria-label="Artifact import recovery" className="space-y-3 rounded-lg border border-border p-3 text-sm">
       {pending ? <>
-        <p role="status">{pending.phase === 'preparing' ? 'Preparing exact file…' : pending.phase === 'uploading' ? 'Importing artifact…' : pending.phase === 'checking' ? 'Checking import outcome…' : unknownMessage}</p>
+        <p role="status">{pending.phase === 'preparing' ? 'Preparing exact file…' : pending.phase === 'uploading' ? 'Importing file…' : pending.phase === 'checking' ? 'Checking import outcome…' : unknownMessage}</p>
         <p className="break-words text-xs text-textMuted">{pending.file.name} · {pending.request?.name || pending.originalName || pending.file.name} · {pending.artifactType === 'sample-sheet' ? 'Sample sheet' : 'Detect from file'}</p>
-        {pending.previousVersionId && <p className="break-words text-xs text-textMuted">Original replacement target: {pending.previousName} · {pending.previousVersionId}. Selecting another artifact does not change this request.</p>}
+        {pending.previousVersionId && <p className="break-words text-xs text-textMuted">Original replacement target: {pending.previousName} · {pending.previousVersionId}. Selecting another file does not change this request.</p>}
         <p className="text-xs leading-relaxed text-textMuted">File and settings stay fixed while this request is unconfirmed. Recovery is kept only while this inspector remains open in this window; it is not restored after closing it or changing account, project or server. Your original laptop file is unchanged.</p>
       </> : <>
         <p role="status">The original import was accepted{confirmation.availability === 'unavailable' ? ', but its saved file is currently unavailable.' : '.'} No additional version was created by checking its outcome.</p>
         <p className="break-words text-xs text-textMuted">{confirmation.request.name} · version {confirmation.acceptance.versionNumber} · {bytesLabel(confirmation.acceptance.sizeBytes)}</p>
-        {confirmation.version && selected?.versionId !== confirmation.version.versionId && <p className="text-xs text-textMuted">Your current artifact selection was kept. Inspect the confirmed imported version when ready.</p>}
+        {confirmation.version && selected?.versionId !== confirmation.version.versionId && <p className="text-xs text-textMuted">Your current file selection was kept. Inspect the confirmed imported version when ready.</p>}
       </>}
       {importError && <p role="alert" className="text-sm text-danger">{importError}</p>}
       <div className="flex flex-wrap gap-3">
@@ -202,7 +202,7 @@ function ArtifactInspectorScope({ projectId, canWrite = false, userId }) {
       if (refreshed && mounted.current && projectRef.current === projectId) setServerImported(version);
     }} />
     {serverImported && <div role="status" className="space-y-2 rounded border border-border p-3 text-sm">
-      <p>Server file imported. Your current artifact selection was kept.</p>
+      <p>Server file imported. Your current file selection was kept.</p>
       <p className="break-words [overflow-wrap:anywhere]">{serverImported.name} · v{serverImported.versionNumber}</p>
       <button type="button" className="text-primary underline" onClick={() => inspect(serverImported)}>Inspect imported server version</button>
     </div>}
@@ -212,17 +212,17 @@ function ArtifactInspectorScope({ projectId, canWrite = false, userId }) {
         <span className="block font-medium text-sm break-words">{item.name}{item.versionNumber ? ` · v${item.versionNumber}` : ''}</span>
         <span className="block text-xs text-textMuted">{item.type} · {bytesLabel(item.sizeBytes)}</span><span className="block text-xs text-textMuted break-all">{item.versionId}</span>
       </button>)}
-        {!loading && !error && items.length === 0 && <p className="text-sm text-textMuted">No saved artifact files are available for your workspace yet.</p>}
-        {nextCursor && <button className="btn btn-secondary text-sm" disabled={loading} onClick={() => refresh(nextCursor)}>More artifact versions</button>}
+        {!loading && !error && items.length === 0 && <p className="text-sm text-textMuted">No saved files are available for your workspace yet.</p>}
+        {nextCursor && <button className="btn btn-secondary text-sm" disabled={loading} onClick={() => refresh(nextCursor)}>More saved files</button>}
       </div>
       <div className="min-w-0 space-y-3">{selected ? <RetainedArtifactView key={`${selected.versionId}:${inspection}`} projectId={projectId} userId={userId}
-        reference={{ kind: 'artifact-version', versionId: selected.versionId, sha256: selected.sha256 }} /> : <p className="text-sm text-textMuted">Select an exact artifact version to inspect its metadata and preview.</p>}</div>
+        reference={{ kind: 'artifact-version', versionId: selected.versionId, sha256: selected.sha256 }} /> : <p className="text-sm text-textMuted">Select a saved file to see its details and preview.</p>}</div>
     </div>
   </section>;
 }
 
 export default function ArtifactInspector(props) {
   const connection = useExecutionTarget();
-  if (connection.blocked) return <p role="status" className="text-sm text-textMuted">Reconnect to this workspace to inspect saved artifact versions.</p>;
+  if (connection.blocked) return <p role="status" className="text-sm text-textMuted">Reconnect to this workspace to see saved files.</p>;
   return <ArtifactInspectorScope key={JSON.stringify([props.userId ?? null, connection.identity, connection.epoch, props.projectId])} {...props} />;
 }

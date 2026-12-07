@@ -56,7 +56,7 @@ it.each([
   [409, 'ARTIFACT_IMPORT_REQUEST_CONFLICT', 'This request identifies a different accepted import.'],
   [403, 'FORBIDDEN', 'Your current project role cannot perform this action.'],
   [403, 'PROJECT_ROLE_REQUIRED', 'Your current project role cannot perform this action.'],
-  [500, 'UNRECOGNIZED_PRIVATE_FAILURE', 'The artifact request could not be confirmed.'],
+  [500, 'UNRECOGNIZED_PRIVATE_FAILURE', 'The file request could not be confirmed.'],
 ])('keeps receipt errors public for status %i and %s', async (status, code, publicMessage) => {
   fetch.mockResolvedValue({ ok: false, status, json: async () => ({ code, error: '/private/lab/receipt.sqlite contains a database detail' }) });
   const failure = await getArtifactImportReceipt('project', 'original-request').catch(error => error);

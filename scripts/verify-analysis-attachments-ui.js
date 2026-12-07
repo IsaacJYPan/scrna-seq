@@ -98,7 +98,7 @@ async function main({ artifactDirectory, verifyCorrections, verifyIntakes, verif
     await target.getByRole('list', { name: 'Analysis list', exact: true }).getByRole('button', { name: new RegExp('^' + escape(analysis.name)) }).click();
     await target.getByRole('region', { name: 'Selected analysis', exact: true }).waitFor();
   }
-  async function openOutside(target) { await target.getByRole('button', { name: 'Attach outside results', exact: true }).click(); await region(target).waitFor(); await until(() => region(target).getByRole('button', { name: 'Refresh results', exact: true }).isEnabled(), 'Outside results did not finish loading.'); }
+  async function openOutside(target) { await target.getByRole('button', { name: 'Attach tables or figures', exact: true }).click(); await region(target).waitFor(); await until(() => region(target).getByRole('button', { name: 'Refresh results', exact: true }).isEnabled(), 'Outside results did not finish loading.'); }
   async function importFile(target, bytes, name, filename, mime) {
     const value = await target.evaluate(async ({ pathname, bytes, name, filename, mime, requestId }) => {
       const body = new FormData(); body.append('file', new Blob([new Uint8Array(bytes)], { type: mime }), filename); body.append('name', name); body.append('requestId', requestId);

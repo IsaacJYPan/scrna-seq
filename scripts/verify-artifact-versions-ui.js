@@ -37,7 +37,7 @@ async function verifyArtifactVersionsUi({ page, artifactDirectory, corruptVersio
     await region.getByText('Saved checksum verified · preview from this exact version', { exact: true }).waitFor();
   };
   const reference = async () => {
-    const details = region.locator('details').filter({ hasText: 'Exact artifact reference' });
+    const details = region.locator('details').filter({ hasText: 'Exact file reference' });
     await details.locator('summary').click();
     const value = JSON.parse(await details.locator('pre').innerText());
     await details.locator('summary').click();
@@ -219,7 +219,7 @@ createRoot(document.getElementById('root')).render(<div className="mx-auto max-w
     await viewerContext.addCookies([{ name: cookie, value: viewer.token, url: backendOrigin, httpOnly: true, sameSite: 'Lax' }]);
     const viewerPage = await viewerContext.newPage(); await viewerPage.goto(url, { waitUntil: 'domcontentloaded' }); await openArtifactInspector(viewerPage);
     const viewerRegion = viewerPage.getByRole('region', { name: 'Saved files', exact: true });
-    await viewerRegion.getByText('No saved artifact files are available for your workspace yet.', { exact: true }).waitFor();
+    await viewerRegion.getByText('No saved files are available for your workspace yet.', { exact: true }).waitFor();
     assert(await viewerRegion.getByLabel('File to import').count() === 0, 'Viewer received writer-only import controls.');
     const rejectedUpload = await viewerPage.evaluate(async ({ backendOrigin, projectId }) => {
       const body = new FormData(); body.append('file', new Blob(['a\n1']), 'viewer.csv');

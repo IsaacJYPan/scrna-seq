@@ -131,7 +131,7 @@ async function main({ artifactDirectory } = {}) {
     const open = work(target).getByRole('button', { name: 'Inspect saved version', exact: true });
     if (await open.isVisible()) await open.click();
     if (metadataOnly) {
-      await preview(target).getByText('This saved artifact has no supported browser preview. Only its saved metadata is shown; its contents have not been read or verified here.', { exact: true }).waitFor();
+      await preview(target).getByText('This saved file has no browser preview. Only its saved metadata is shown; its contents have not been read or verified here.', { exact: true }).waitFor();
       assert(!(await preview(target).getByText('Saved checksum verified · preview from this exact version', { exact: true }).count()), 'An opaque checkpoint claimed browser byte verification.');
     } else await preview(target).getByText('Saved checksum verified · preview from this exact version', { exact: true }).waitFor();
   }
