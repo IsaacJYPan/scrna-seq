@@ -141,7 +141,7 @@ export default function useNotebookDraftAutosave({ projectId, analysisId, userId
           recovery: acceptedCurrent ? null : result.draft, updatedAt: result.draft?.updatedAt || null,
           needsConfirmation: !acceptedCurrent && !result.draft,
           state: acceptedCurrent ? currentMatches ? 'saved' : 'pending' : result.draft ? 'conflict' : 'failed',
-          message: acceptedCurrent ? currentMatches ? 'Your edits are kept privately. The shared saved version is unchanged until you save.' : 'Newer local edits are waiting for private autosave.'
+          message: acceptedCurrent ? currentMatches ? 'Your edits are kept privately. The shared saved version is unchanged until you save.' : 'Keeping a private copy of your latest edits…'
             : result.draft ? 'Your earlier checkpoint was confirmed. Another window has a newer private draft; review both copies.'
               : 'Your earlier checkpoint was confirmed, then removed in another window. Current edits are kept only here; retry private autosave or explicitly save shared source.' });
         return acceptedCurrent ? result : null;
@@ -171,7 +171,7 @@ export default function useNotebookDraftAutosave({ projectId, analysisId, userId
       const firstQueued = previous?.firstQueued || Date.now(); clearTimeout(previous?.timer);
       const timer = setTimeout(() => { timers.current.delete(id); void checkpoint(id, selectedAnalysis, undefined, true); }, Math.min(1000, Math.max(0, 5000 - (Date.now() - firstQueued))));
       timers.current.set(id, { timer, firstQueued, snapshot: current });
-      if (copy.state !== 'pending') patch(id, { state: 'pending', message: 'Current edits are waiting for private autosave.' });
+      if (copy.state !== 'pending') patch(id, { state: 'pending', message: 'Keeping a private copy of your edits…' });
     }
   }, [drafts, records, copies, blocked, canWrite, checkpoint, patch, cancelTimer, sharedPending, sharedInFlight]);
 
@@ -183,7 +183,7 @@ export default function useNotebookDraftAutosave({ projectId, analysisId, userId
       baseVersionId: remote.baseVersionId, uiState: remote.uiState,
       dirty: !saved || saved.title !== remote.title || canonicalNotebookContent(saved.content) !== canonicalNotebookContent(remote.content), privateDirty: false };
     confirmedObjects.current.set(id, restored); setDrafts(previous => ({ ...previous, [id]: restored }));
-    patch(id, { recovery: null, needsConfirmation: false, state: 'saved', message: 'Restored your confirmed private draft. Shared saved source is unchanged.' });
+    patch(id, { recovery: null, needsConfirmation: false, state: 'saved', message: 'Restored your private copy. The saved version is unchanged.' });
     return true;
   }, [patch, setDrafts, sharedPending, sharedInFlight]);
 
@@ -240,7 +240,7 @@ export default function useNotebookDraftAutosave({ projectId, analysisId, userId
     ? discard(id, selectedAnalysis) : checkpoint(id, selectedAnalysis), [checkpoint, discard]);
   const edited = useCallback(id => {
     if (known.current[id]?.state === 'failed' && !known.current[id]?.needsConfirmation && !pending.current.has(id) && !pendingClears.current.has(id)) {
-      patch(id, { state: 'pending', message: 'Current edits are waiting for private autosave.' });
+      patch(id, { state: 'pending', message: 'Keeping a private copy of your edits…' });
     }
   }, [patch]);
   return { copies, read, ensure, discard, recover,

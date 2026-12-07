@@ -206,7 +206,7 @@ describe('private working-copy recovery presentation', () => {
     fireEvent.click(within(recovery).getByRole('button', { name: 'Restore private draft' }));
     await waitFor(() => expect(screen.getByRole('textbox', { name: 'Notebook title' })).toHaveValue(privateDraft.title));
     expect(screen.getByRole('textbox', { name: 'R cell 2 source' })).toHaveTextContent('private_value <- 42L');
-    expect(screen.getByText(/Your private working copy · Shared saved source is unchanged/)).toBeVisible();
+    expect(screen.getByText(/Unsaved changes are kept privately until you save/)).toBeVisible();
     expect(screen.queryByRole('region', { name: 'Private draft recovery' })).toBeNull();
     expect(records.get(original.id).title).toBe(original.title);
     expect(saveNotebook).not.toHaveBeenCalled();
@@ -315,8 +315,8 @@ describe('notebook workspace editing and review flows', () => {
     await openDocument('Donor responses');
     const view = await activateCode('R cell 2');
     append(view, '# deliberate edit');
-    fireEvent.click(screen.getByRole('button', { name: 'Saved source', exact: true }));
-    const inspection = await screen.findByRole('complementary', { name: 'Saved source' });
+    fireEvent.click(screen.getByRole('button', { name: 'View saved version', exact: true }));
+    const inspection = await screen.findByRole('complementary', { name: 'Saved version' });
     expect(within(inspection).getByText(/This shows the saved code; it has not been run/)).toBeVisible();
     expect(inspection.querySelector('pre').textContent).toBe(sourceR);
     expect(view.state.sliceDoc()).toBe(`${sourceR}# deliberate edit`);
@@ -329,8 +329,8 @@ describe('notebook workspace editing and review flows', () => {
     await openDocument('Cell annotation'); await openDocument('Donor responses');
     expect(EditorView.findFromDOM(screen.getByRole('textbox', { name: 'R cell 2 source' })).state.sliceDoc()).toBe(`${sourceR}# deliberate edit`);
     expect(versions.get(original.versionId).content.cells[1].source).toBe(sourceR);
-    fireEvent.click(screen.getByRole('button', { name: 'Saved source', exact: true }));
-    const saved = await screen.findByRole('complementary', { name: 'Saved source' });
+    fireEvent.click(screen.getByRole('button', { name: 'View saved version', exact: true }));
+    const saved = await screen.findByRole('complementary', { name: 'Saved version' });
     expect(saved.querySelector('pre').textContent).toBe(`${sourceR}# deliberate edit`);
   });
 
@@ -366,7 +366,7 @@ describe('notebook workspace editing and review flows', () => {
     expect(await screen.findByText(/Your edits remain in this draft/)).toBeVisible();
     expect(screen.getByRole('button', { name: 'Save notebook' })).toBeDisabled();
     fireEvent.click(screen.getByRole('button', { name: 'Review saved version 2' }));
-    const inspected = await screen.findByRole('complementary', { name: 'Saved source' });
+    const inspected = await screen.findByRole('complementary', { name: 'Saved version' });
     expect(inspected.textContent).toContain('Colleague saved interpretation');
     fireEvent.click(within(inspected).getByRole('button', { name: 'Close inspector' }));
     fireEvent.click(screen.getByRole('button', { name: 'Save my draft as a new notebook' }));
@@ -387,10 +387,10 @@ describe('notebook workspace editing and review flows', () => {
     getNotebookVersion.mockImplementationOnce(() => new Promise(resolve => { resolveSource = resolve; }));
     render(<NotebookWorkspace {...defaults} />);
     await openDocument('Donor responses');
-    fireEvent.click(screen.getByRole('button', { name: 'Saved source', exact: true }));
+    fireEvent.click(screen.getByRole('button', { name: 'View saved version', exact: true }));
     await openDocument('Cell annotation');
     await act(async () => resolveSource({ document: clone(original) }));
-    expect(screen.queryByRole('complementary', { name: 'Saved source' })).toBeNull();
+    expect(screen.queryByRole('complementary', { name: 'Saved version' })).toBeNull();
   });
 
   it('keeps an unconfirmed save frozen and exposes identical-request recovery after a role downgrade', async () => {

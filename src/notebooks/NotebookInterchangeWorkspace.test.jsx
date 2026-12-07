@@ -201,7 +201,7 @@ describe('conventional notebook documents in the analysis workspace', () => {
     expect(draftExport.cells[0].outputs).toEqual(outsideNotebook().cells[0].outputs);
     expect(draftExport.metadata).toEqual(outsideNotebook().metadata);
     expect(screen.getByRole('status', { name: 'Notebook export notes' })).toHaveTextContent(/not a captured in-app execution/);
-    fireEvent.click(screen.getByRole('button', { name: 'Saved source', exact: true }));
+    fireEvent.click(screen.getByRole('button', { name: 'View saved version', exact: true }));
     fireEvent.click(await screen.findByRole('button', { name: 'Export saved notebook' }));
     const savedExport = JSON.parse(await blobText(blobs[1]));
     expect(savedExport).toEqual(JSON.parse(exportNotebookFile(original.content).text));
@@ -213,7 +213,7 @@ describe('conventional notebook documents in the analysis workspace', () => {
 
   it('shows retained historical output within the exact saved source inspector', async () => {
     const original = seed(); render(<NotebookWorkspace {...defaults} />); await open(original);
-    fireEvent.click(screen.getByRole('button', { name: 'Saved source', exact: true }));
+    fireEvent.click(screen.getByRole('button', { name: 'View saved version', exact: true }));
     const exportButton = await screen.findByRole('button', { name: 'Export saved notebook' });
     const inspector = exportButton.closest('dialog');
     const historical = within(inspector).getAllByRole('region', { name: 'Imported historical results' })[0];
@@ -278,7 +278,7 @@ describe('conventional notebook documents in the analysis workspace', () => {
 
   it('shows saved-export warnings and download failure inside the inspector that initiated them', async () => {
     const original = seed(); render(<NotebookWorkspace {...defaults} />); await open(original);
-    fireEvent.click(screen.getByRole('button', { name: 'Saved source', exact: true }));
+    fireEvent.click(screen.getByRole('button', { name: 'View saved version', exact: true }));
     const button = await screen.findByRole('button', { name: 'Export saved notebook' }), inspector = button.closest('dialog');
     fireEvent.click(button);
     expect(within(inspector).getByRole('status', { name: 'Notebook export notes' })).toHaveTextContent(/historical imported data/);

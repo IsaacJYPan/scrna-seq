@@ -315,8 +315,8 @@ async function main({ artifactDirectory } = {}) {
     assert(conflict.code === 'NOTEBOOK_VERSION_CONFLICT' && conflict.currentHead.version === colleague.version, 'Genuine concurrent editors did not receive CAS conflict metadata.');
     assert((await page.getByRole('textbox', { name: 'R cell 1 source', exact: true }).innerText()) === ownerAlternative, 'A colleague save replaced the local scientific alternative.');
     await page.getByRole('button', { name: 'Review latest saved source', exact: true }).click();
-    await page.getByRole('heading', { name: 'Saved source', exact: true }).waitFor();
-    assert((await page.locator('dialog').filter({ has: page.getByRole('heading', { name: 'Saved source', exact: true }) }).innerText()).includes(colleagueSource), 'Latest source inspection showed dirty code or lost the changed-cell snapshot.');
+    await page.getByRole('heading', { name: 'Saved version', exact: true }).waitFor();
+    assert((await page.locator('dialog').filter({ has: page.getByRole('heading', { name: 'Saved version', exact: true }) }).innerText()).includes(colleagueSource), 'Latest source inspection showed dirty code or lost the changed-cell snapshot.');
     await page.getByRole('button', { name: 'Close inspector', exact: true }).click();
     const droppedCopy = service.interceptNextResponse({ method: 'POST', pathname: documentsPath(), mode: 'drop' });
     await page.getByRole('button', { name: 'Save my draft as a new notebook', exact: true }).click();
@@ -343,12 +343,12 @@ async function main({ artifactDirectory } = {}) {
         await ensureOutline(page); await outline(page).getByRole('button', { name: notebookTitle(copy.title) }).click();
         if (viewport.width === 390) {
           assert(!(await outline(page).isVisible()), 'Mobile document selection left the outline open over the source.');
-          await page.getByRole('button', { name: 'Saved source', exact: true }).click();
-          const dialog = page.getByRole('dialog', { name: 'Saved source', exact: true }); await dialog.waitFor();
+          await page.getByRole('button', { name: 'View saved version', exact: true }).click();
+          const dialog = page.getByRole('dialog', { name: 'Saved version', exact: true }); await dialog.waitFor();
           assert(await page.getByRole('button', { name: 'Close inspector', exact: true }).evaluate(el => el === document.activeElement), 'Native source inspector did not take keyboard focus.');
           await capture(page, `source-inspector-${theme}-${viewport.width}`, theme);
           await page.keyboard.press('Escape'); await dialog.waitFor({ state: 'hidden' });
-          assert(await page.getByRole('button', { name: 'Saved source', exact: true }).evaluate(el => el === document.activeElement), 'Inspector Escape did not restore its opener focus.');
+          assert(await page.getByRole('button', { name: 'View saved version', exact: true }).evaluate(el => el === document.activeElement), 'Inspector Escape did not restore its opener focus.');
         }
         const width = await page.evaluate(() => ({ scroll: document.documentElement.scrollWidth, viewport: innerWidth }));
         assert(width.scroll <= width.viewport + 1, 'Notebook layout caused whole-page horizontal overflow.');

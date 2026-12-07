@@ -161,8 +161,8 @@ async function main({ artifactDirectory } = {}) {
     assert((await privateDialog.innerText()).includes(privateA), 'Private inspector did not show exact checkpointed source.');
     await capture(page, 'reopened-private-inspector-light-1366', 'light'); await page.getByRole('button', { name: 'Close inspector', exact: true }).click();
     await page.getByRole('button', { name: 'Restore private draft', exact: true }).click();
-    await page.getByRole('button', { name: 'Saved source', exact: true }).click();
-    const savedDialog = inspector(page, 'Saved source'); await savedDialog.waitFor();
+    await page.getByRole('button', { name: 'View saved version', exact: true }).click();
+    const savedDialog = inspector(page, 'Saved version'); await savedDialog.waitFor();
     assert((await savedDialog.innerText()).includes(savedSource) && !(await savedDialog.innerText()).includes(privateA), 'Saved-source inspector showed private working code.');
     await page.getByRole('button', { name: 'Close inspector', exact: true }).click();
     check('Exact private source survives a fresh authenticated application context; explicit review/restore stays separate from immutable shared saved source.');
