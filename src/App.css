@@ -342,8 +342,8 @@
   }
 
   /* Fields the app has marked invalid keep a red border, focused or not. */
-  :root .input[aria-invalid="true"], :root .input[aria-invalid="true"]:focus,
-  :root:not([data-theme="dark"]) .input[aria-invalid="true"] {
+  :root :is(input, select, textarea)[aria-invalid="true"],
+  :root:not([data-theme="dark"]) :is(input, select, textarea)[aria-invalid="true"] {
     border-color: var(--color-danger) !important;
   }
 
