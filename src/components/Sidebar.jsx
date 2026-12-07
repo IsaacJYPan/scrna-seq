@@ -272,35 +272,37 @@ export default function Sidebar({
           <div className="relative mb-2 mt-auto hidden w-full flex-col items-center gap-2 sm:flex">
             <button
               aria-label="Compute"
-              className={`nav-rail-button w-11 h-11 rounded-md transition-colors duration-150 flex items-center justify-center ${activeTab === 'compute' ? 'nav-rail-button-active' : ''}`}
+              aria-current={activeTab === 'compute' ? 'page' : undefined}
+              className={`nav-rail-button w-14 rounded-md py-1.5 transition-colors duration-150 flex flex-col items-center justify-center gap-0.5 ${activeTab === 'compute' ? 'nav-rail-button-active' : ''}`}
               onClick={() => { setActiveTab('compute'); collapseAfterMobileNavigation(); }}
               title="Compute"
             >
-              <Cpu size={20} />
+              <Cpu size={18} aria-hidden="true" /><span className="text-[10px] leading-3">Compute</span>
             </button>
             <button
               aria-label="Account security"
-              className={`nav-rail-button w-11 h-11 rounded-md transition-colors duration-150 flex items-center justify-center ${activeTab === 'account' ? 'nav-rail-button-active' : ''}`}
+              aria-current={activeTab === 'account' ? 'page' : undefined}
+              className={`nav-rail-button w-14 rounded-md py-1.5 transition-colors duration-150 flex flex-col items-center justify-center gap-0.5 ${activeTab === 'account' ? 'nav-rail-button-active' : ''}`}
               onClick={() => { setActiveTab('account'); collapseAfterMobileNavigation(); }}
               title="Account security"
             >
-              <UserRound size={20} />
+              <UserRound size={18} aria-hidden="true" /><span className="text-[10px] leading-3">Account</span>
             </button>
             <button
               aria-label={theme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'}
-              className="nav-rail-button w-11 h-11 rounded-md transition-colors duration-150 flex items-center justify-center"
+              className="nav-rail-button w-14 rounded-md py-1.5 transition-colors duration-150 flex flex-col items-center justify-center gap-0.5"
               onClick={() => setTheme?.(theme === 'dark' ? 'light' : 'dark')}
               title={theme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'}
             >
-              {theme === 'dark' ? <Sun size={20} /> : <Moon size={20} />}
+              {theme === 'dark' ? <Sun size={18} aria-hidden="true" /> : <Moon size={18} aria-hidden="true" />}<span className="text-[10px] leading-3">{theme === 'dark' ? 'Light' : 'Dark'}</span>
             </button>
             <button
               aria-label="Log out"
-              className="nav-rail-button nav-rail-button-danger w-11 h-11 rounded-md transition-colors duration-150 flex items-center justify-center"
+              className="nav-rail-button nav-rail-button-danger w-14 rounded-md py-1.5 transition-colors duration-150 flex flex-col items-center justify-center gap-0.5"
               onClick={onLogout}
               title="Log out"
             >
-              <LogOut size={20} className="ml-0.5" />
+              <LogOut size={18} className="ml-0.5" aria-hidden="true" /><span className="text-[10px] leading-3">Log out</span>
             </button>
           </div>
         )}
