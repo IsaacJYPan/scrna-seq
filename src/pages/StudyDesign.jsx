@@ -88,6 +88,7 @@ export default function StudyDesign({ currentWs, datasetInfo, userId, callApi, u
   // Opens once conditions exist but samples are still missing, and then stays
   // as the person left it (adding the first sample must not fold it away).
   const [setupOpen, setSetupOpen] = useState(false);
+  const setupRef = useRef(null);
   // Where the comparison form sits is fixed when the project's design first
   // loads: above the setup when the design is already complete, below it
   // otherwise, so finishing the setup does not push the panel being edited.
@@ -489,6 +490,10 @@ export default function StudyDesign({ currentWs, datasetInfo, userId, callApi, u
       busy={busy}
       objectId={objectId}
       onOpenProjects={onOpenProjects}
+      onOpenSetup={() => {
+        setSetupOpen(true);
+        requestAnimationFrame(() => setupRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' }));
+      }}
       cellTypeColumns={columns}
       batchesKnown={samples.some((item) => item.batch)}
       samples={samples}
@@ -621,7 +626,7 @@ export default function StudyDesign({ currentWs, datasetInfo, userId, callApi, u
         <fieldset disabled={!canWriteStudyDesign} className="space-y-4 min-w-0">
           {compareFirst.value && comparisonForm}
 
-          <details className="card min-w-0 p-4" open={setupOpen} onToggle={(event) => setSetupOpen(event.currentTarget.open)}>
+          <details ref={setupRef} className="card min-w-0 p-4" open={setupOpen} onToggle={(event) => setSetupOpen(event.currentTarget.open)}>
             <summary className="cursor-pointer text-sm font-medium">
               Set up conditions and samples by hand
               <span className="ml-2 font-normal text-textMuted">

@@ -367,6 +367,7 @@ export function ComparisonForm({
   savedNotice = '',
   samples = null,
   onOpenProjects = null,
+  onOpenSetup = null,
 }) {
   const adjustBatch = Array.isArray(contrast.covariates) && contrast.covariates.includes('batch');
   const overall = contrast.testKind === 'overall';
@@ -542,7 +543,9 @@ export function ComparisonForm({
       </details>
       {!overall && sameCondition && <p className="sm:col-span-2 text-sm text-amber-700 dark:text-amber-300">Choose two different conditions.</p>}
       {shortConditions.length > 0 && <p className="sm:col-span-2 text-sm text-amber-700 dark:text-amber-300">
-        Each compared condition needs at least two samples, because samples are the replicates. {shortConditions.map((item) => `${item.name} has ${item.count}`).join(' and ')}. Add samples under Set up conditions and samples.
+        Each compared condition needs at least two samples, because samples are the replicates. {shortConditions.map((item) => `${item.name} has ${item.count}`).join(' and ')}.{onOpenSetup
+          ? <>{' '}<button type="button" className="font-medium underline" onClick={onOpenSetup}>Add samples</button></>
+          : ' Add samples under Set up conditions and samples.'}
       </p>}
       {overall && contrast.denominatorConditionId && included.length < 2 && (
         <p className="sm:col-span-2 text-sm text-amber-700 dark:text-amber-300">Tick at least two conditions besides the reference.</p>
