@@ -272,10 +272,10 @@ it('shows all recorded reference-only reasons and exact checkpoint/workflow iden
   ];
   const value = linkedFixture({ prerequisites, referenceReasons: [null, 'not-included', 'opaque', 'restricted-or-unavailable', 'unsupported-view'] });
   render(<RetainedSnapshotFindings {...value.props} />); await screen.findByRole('table');
-  const section = within(screen.getByLabelText('Reference-only prerequisites'));
+  const section = within(screen.getByLabelText('Link-only prerequisites'));
   expect(section.getByText('Contents not included. Integrity not checked. Data access not granted.')).toBeVisible();
   for (const text of ['Only this saved reference was selected.', 'Object contents are not included.', 'Source access or availability has not been established.', 'This format is not included as a fixed finding.']) expect(section.getByText(text)).toBeVisible();
-  expect(section.getByText('<img src=x onerror=run()> Supplied restricted reference')).toBeVisible(); expect(screen.getByLabelText('Reference-only prerequisites').querySelector('img')).toBeNull();
+  expect(section.getByText('<img src=x onerror=run()> Supplied restricted reference')).toBeVisible(); expect(screen.getByLabelText('Link-only prerequisites').querySelector('img')).toBeNull();
   expect(screen.getByText('Supplied computation requirement · compute')).toBeVisible(); expect(section.queryByText(/checksum verified/)).not.toBeInTheDocument();
   expect(section.queryByRole('button', { name: /Run|Restore|Preview|Download|View/ })).not.toBeInTheDocument();
   const checkpoint = section.getByText('Saved checkpoint requirement').parentElement, exact = within(checkpoint).getByText('Exact saved reference').closest('details'); exact.open = true;
@@ -291,7 +291,7 @@ it('keeps an unavailable v2 fixed finding distinct from included metadata rather
   fireEvent.click(screen.getByRole('button', { name: /2\. Caption supplied for a linked result/ }));
   expect(screen.getByText('This retained view is unavailable. Its exact saved identity is kept and has not been regenerated.')).toBeVisible();
   expect(screen.queryByRole('table')).not.toBeInTheDocument(); expect(readSnapshotPreparationView).toHaveBeenCalledOnce();
-  expect(within(screen.getByLabelText('Reference-only prerequisites')).getByText('Recorded prerequisite only')).toBeVisible();
+  expect(within(screen.getByLabelText('Link-only prerequisites')).getByText('Recorded prerequisite only')).toBeVisible();
 });
 
 it('removes v2 reference-only metadata and fixed bodies together when publication policy withdraws the package', async () => {
@@ -300,7 +300,7 @@ it('removes v2 reference-only metadata and fixed bodies together when publicatio
   const props = { ...value.props, audience: 'project-publication', resourceId: publicId, userId: 17, readView };
   const view = render(<RetainedSnapshotFindings {...props} />); await screen.findByRole('table');
   expect(screen.getByText('Recorded restricted prerequisite')).toBeVisible(); view.rerender(<RetainedSnapshotFindings {...props} snapshot={null} availability={null} />);
-  expect(screen.queryByText('Recorded restricted prerequisite')).not.toBeInTheDocument(); expect(screen.queryByRole('table')).not.toBeInTheDocument(); expect(screen.queryByLabelText('Reference-only prerequisites')).not.toBeInTheDocument();
+  expect(screen.queryByText('Recorded restricted prerequisite')).not.toBeInTheDocument(); expect(screen.queryByRole('table')).not.toBeInTheDocument(); expect(screen.queryByLabelText('Link-only prerequisites')).not.toBeInTheDocument();
   expect(readView).toHaveBeenCalledOnce(); expect(readSnapshotPreparationDocument).not.toHaveBeenCalled();
 });
 
@@ -350,7 +350,7 @@ it('keeps a typed metrics selection and its exact units through equal recovery, 
   expect(readSnapshotPreparationView).toHaveBeenCalledTimes(3); expect(readSnapshotPreparationDocument).not.toHaveBeenCalled();
 });
 
-it('keeps unavailable typed findings distinct from ordinary reference-only prerequisites and clears both on withdrawal', async () => {
+it('keeps unavailable typed findings distinct from ordinary link-only prerequisites and clears both on withdrawal', async () => {
   const value = typedFindingFixture(); value.props.availability.views[1].status = 'unavailable';
   value.props.snapshot.prerequisites.items.push({ kind: 'analysis-reference', reference: linkedReference(), label: 'Declared reference only', detail: null,
     role: 'reference-only', reason: 'not-included', integrity: 'not-checked', dataAccess: 'not-granted' });
@@ -447,7 +447,7 @@ it.each([
   const prerequisite = workflowReferencePrerequisite({ label: 'An opaque saved output', port: 'object' });
   const value = await capturedFindingFixture({ prerequisites: [prerequisite], options: { referenceReasons: [reason] } });
   render(<RetainedSnapshotFindings {...value.props} />); await screen.findByRole('table');
-  const references = within(screen.getByLabelText('Reference-only prerequisites'));
+  const references = within(screen.getByLabelText('Link-only prerequisites'));
   expect(references.getByText('An opaque saved output')).toBeVisible(); expect(references.getByText(message)).toBeVisible();
   expect(references.getByText('Contents not included. Integrity not checked. Data access not granted.')).toBeVisible();
   expect(references.queryByText('Supplied reproduction prerequisites')).not.toBeInTheDocument(); expect(references.queryByLabelText('Recorded workflow context')).not.toBeInTheDocument();

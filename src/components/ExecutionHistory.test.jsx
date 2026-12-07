@@ -13,7 +13,7 @@ const detail = { ...item, origin: 'durable-job', source: { versionId: 'src_job_o
 const props = { projectId: 'project', userId: 1 };
 afterEach(() => { delete window.desktopShell; });
 beforeEach(() => { vi.resetAllMocks(); listExecutionHistory.mockResolvedValue({ items: [item], nextCursor: null }); getExecutionHistory.mockResolvedValue(detail); getArtifactVersion.mockResolvedValue({ projectId: 'project', sha256: output.sha256 }); previewArtifactVersion.mockResolvedValue({ version: { versionId: output.versionId, sha256: output.sha256 }, preview: { family: 'table', columns: ['gene'], rows: [['GENE_A']] } }); });
-const select = async () => { fireEvent.click(await screen.findByRole('button', { name: /job_one/ })); await screen.findByText('Replay evidence incomplete'); };
+const select = async () => { fireEvent.click(await screen.findByRole('button', { name: /job_one/ })); await screen.findByText('Not everything needed to rerun this was recorded'); };
 
 it('displays service-retained target and dispatch evidence independently of the current connection label', async () => {
   let notify;

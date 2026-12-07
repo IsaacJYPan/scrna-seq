@@ -46,7 +46,7 @@ export default function LinkedSnapshotChoices({ state, disabled }) {
   return <section aria-label={`Linked in analysis version ${analysisVersion}`} className="space-y-4 border-t border-border pt-5">
     <div><h4 className="font-medium">Linked in analysis version {analysisVersion}</h4>
       <p className="mt-1 text-sm text-textMuted">Choose findings already linked to this exact saved version. Linked selections are kept separately for each dataset version.</p>
-      <p className="mt-2 text-xs text-textMuted">Eligibility is based on recorded metadata. Contents are checked when preparing a finding. Reference-only items include no contents or data access.</p></div>
+      <p className="mt-2 text-xs text-textMuted">Items are offered from their saved details; contents are checked when you prepare a finding. Link-only items share no contents or data access.</p></div>
     <ul aria-label="Linked saved references" className="space-y-3">{choices.map(option => {
       const included = linkedPrerequisites.some(item => item.kind === 'analysis-reference' && same(item.reference, option.reference));
       return <li key={identity(option.reference)} className="min-w-0 rounded border border-border bg-surface p-3">
@@ -107,8 +107,8 @@ export default function LinkedSnapshotChoices({ state, disabled }) {
       </div>}
       <ExactReference reference={item.reference} /><button type="button" className="text-xs text-textMuted underline" disabled={disabled} onClick={() => setLinkedResults(previous => previous.filter((_, position) => position !== index))}>Remove linked finding {index + 1}</button>
     </li>)}</ol>
-    {linkedPrerequisites.length > 0 && <section aria-label="Selected reference-only prerequisites" className="space-y-3">
-      <h4 className="text-sm font-medium">Reference-only prerequisites</h4><p className="text-xs text-textMuted">Contents not included. Integrity not checked. Data access not granted. These references do not count as retained findings.</p>
+    {linkedPrerequisites.length > 0 && <section aria-label="Selected link-only prerequisites" className="space-y-3">
+      <h4 className="text-sm font-medium">Link-only prerequisites</h4><p className="text-xs text-textMuted">Contents not included. Integrity not checked. Data access not granted. These references do not count as retained findings.</p>
       {linkedPrerequisites.map((item, index) => <fieldset key={JSON.stringify([item.kind, item.snapshotReference, item.stepId, item.port, item.reference])} className="space-y-3 rounded border border-border p-3">
         <legend className="px-1 text-sm">Linked prerequisite {index + 1}</legend>
         <label className="block text-sm">Label for linked prerequisite {index + 1}<input value={item.label} required maxLength={160} disabled={disabled} onChange={event => editPrerequisite(index, { label: event.target.value })} className="input mt-1 block w-full" /></label>

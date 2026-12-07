@@ -94,7 +94,7 @@ function Findings({ projectId, analysisId, serviceId, userId, resourceId, audien
     {!!declared.length && <section className="space-y-3"><h4 className="text-sm font-semibold">Supplied reproduction prerequisites</h4>
       {declared.map((item, index) => <div key={index}><p className="break-words text-sm font-medium">{item.label} · {item.kind}</p><p className="whitespace-pre-wrap break-words text-sm text-textMuted">{item.detail}</p></div>)}
     </section>}
-    {!!references.length && <section aria-label="Reference-only prerequisites" className="space-y-3"><h4 className="text-sm font-semibold">Reference-only prerequisites</h4>
+    {!!references.length && <section aria-label="Link-only prerequisites" className="space-y-3"><h4 className="text-sm font-semibold">Link-only prerequisites</h4>
       <p className="text-xs text-textMuted">Contents not included. Integrity not checked. Data access not granted.</p>
       {references.map((item, index) => <div key={index} className="space-y-2 rounded border border-border p-3"><p className="break-words text-sm font-medium">{item.label}</p>
         {item.detail && <p className="whitespace-pre-wrap break-words text-sm text-textMuted">{item.detail}</p>}

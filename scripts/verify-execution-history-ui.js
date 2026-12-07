@@ -22,7 +22,7 @@ async function verifyExecutionHistoryUi({ page, fixtures, newSource, directory, 
   async function open(id, kind = 'all') {
     await region.getByLabel('Run type').selectOption(kind);
     await region.getByRole('button', { name: new RegExp(id) }).click();
-    await region.getByText('Replay evidence incomplete', { exact: true }).waitFor();
+    await region.getByText('Not everything needed to rerun this was recorded', { exact: true }).waitFor();
     assert(await region.getByText(id, { exact: true }).count() >= 1, 'Selected execution lost its exact identity.');
   }
   async function expand(name) {
@@ -174,7 +174,7 @@ createRoot(document.getElementById('root')).render(<div className="mx-auto max-w
     await viewerRegion.getByText(/require separate sharing authorization/).waitFor();
     assert(!(await viewerRegion.innerText()).includes(newSource.code), 'Collaborator activity disclosed creator-private code.');
     await viewerRegion.getByLabel('Run type').selectOption('live-r');
-    await viewerRegion.getByText('No execution records are available for this category.', { exact: true }).waitFor();
+    await viewerRegion.getByText('No runs of this type yet.', { exact: true }).waitFor();
     const rejected = await viewerPage.evaluate(async ({ backendOrigin, projectId, recordId }) => {
       const response = await fetch(backendOrigin + '/api/execution-history/' + projectId + '/' + recordId, { credentials: 'include' }); return response.status;
     }, { backendOrigin, projectId: project.id, recordId: newSource.id });

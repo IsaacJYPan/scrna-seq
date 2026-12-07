@@ -527,7 +527,7 @@ export default function ProjectHistory({
                 }}
                 className="block min-h-10 w-full text-left"
               >
-                <span className="disclosure-title text-base font-semibold text-text">Run records<span className="sr-only"> {executionHistoryOpen ? 'Hide details' : 'Show details'}</span></span>
+                <span className="disclosure-title text-base font-semibold text-text">Run records <span className="font-normal text-sm text-textMuted">inputs, methods and settings for each run</span><span className="sr-only"> {executionHistoryOpen ? 'Hide details' : 'Show details'}</span></span>
               </button>
               <div id="execution-history-panel" hidden={!executionHistoryOpen} className="mt-3">
                 {executionHistoryMounted && (
@@ -537,8 +537,8 @@ export default function ProjectHistory({
             </div>
 
             <details className="space-y-2">
-              <summary className="cursor-pointer text-base font-semibold text-text">Inspect or import saved files</summary>
-              <p className="mt-2 mb-4 text-sm text-textMuted">Imports stay private. Inspect exact saved versions or add a file without changing earlier contents.</p>
+              <summary className="cursor-pointer text-base font-semibold text-text">Inspect or import saved files <span className="font-normal text-sm text-textMuted">look at saved files or add your own</span></summary>
+              <p className="mt-2 mb-4 text-sm text-textMuted">Adding a file never changes earlier versions.</p>
               <ArtifactInspector key={activeProjectId} projectId={activeProjectId} canWrite={canFork && deploymentPolicy?.demoMode !== true} userId={userId} />
             </details>
 
@@ -566,9 +566,9 @@ export default function ProjectHistory({
             </Section>}
 
             <details className="space-y-2">
-              <summary className="cursor-pointer text-base font-semibold text-text">Project records</summary>
+              <summary className="cursor-pointer text-base font-semibold text-text">Project records <span className="font-normal text-sm text-textMuted">where each result came from, and saved figures</span></summary>
               <div className="mt-4 space-y-6">
-                <Section title="Provenance">
+                <Section title="Where results came from">
                   <ProvenanceList provenance={historyState.provenance} />
                 </Section>
                 <Section title="Figures">

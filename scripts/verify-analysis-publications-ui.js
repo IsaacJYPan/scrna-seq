@@ -296,7 +296,7 @@ async function main({ linkedResults = false, typedResults = false, capturedResul
       }
       assert(!(await choices.getByText('PRIVATE_UNSELECTED_SOURCE_LABEL', { exact: true }).count()), 'The linked chooser disclosed a restricted source label.');
       await matrix(page, 'linked-older-version-caption-and-window', () => linked.getByRole('list', { name: 'Selected linked findings' }).scrollIntoViewIfNeeded());
-      await matrix(page, 'linked-reference-only-prerequisites', () => linked.getByRole('region', { name: 'Selected reference-only prerequisites' }).scrollIntoViewIfNeeded());
+      await matrix(page, 'linked-reference-only-prerequisites', () => linked.getByRole('region', { name: 'Selected link-only prerequisites' }).scrollIntoViewIfNeeded());
     }
     await choices.getByRole('checkbox', { name: /Supplied condition method/ }).check();
     const retainedA = linkedResults ? intercept({ method: 'POST', pathname: prepPath(), mode: 'hold' }) : null;
@@ -331,7 +331,7 @@ async function main({ linkedResults = false, typedResults = false, capturedResul
       await prep(page).getByRole('button', { name: 'Back to analysis', exact: true }).click();
       await page.getByRole('textbox', { name: 'Research question or notes', exact: true }).fill('An unsaved interpretation stays outside the published snapshot.');
       await page.getByRole('button', { name: 'Prepare sharing', exact: true }).click();
-      check('An older exact dataset keeps separate linked captions/windows and safe opaque/restricted reference-only prerequisites; the genuine mixed v2 preparation survives a lost accepted reply and real browser restart without retaining prerequisite bytes.');
+      check('An older exact dataset keeps separate linked captions/windows and safe opaque/restricted link-only prerequisites; the genuine mixed v2 preparation survives a lost accepted reply and real browser restart without retaining prerequisite bytes.');
     }
     await prep(page).getByRole('button', { name: 'Publish to project', exact: true }).click();
     const confirmation = panel(page).getByRole('region', { name: 'Confirm exact snapshot publication', exact: true });
@@ -401,7 +401,7 @@ async function main({ linkedResults = false, typedResults = false, capturedResul
       await detail(colleague).getByRole('list', { name: 'Retained finding selection', exact: true }).getByRole('button').filter({ hasText: 'A deliberate treated-cell excerpt from the older dataset' }).click();
       await detail(colleague).getByRole('cell', { name: 'treated', exact: true }).waitFor();
       assert(!(await detail(colleague).getByRole('cell', { name: 'control', exact: true }).count()), 'The direct linked table expanded its fixed one-row excerpt.');
-      const referenceOnly = detail(colleague).getByRole('region', { name: 'Reference-only prerequisites', exact: true });
+      const referenceOnly = detail(colleague).getByRole('region', { name: 'Link-only prerequisites', exact: true });
       await referenceOnly.getByText('Contents not included. Integrity not checked. Data access not granted.', { exact: true }).waitFor();
       assert(await referenceOnly.locator('details').count() === (capturedResults ? 3 : 2) && !(await referenceOnly.locator('img,table,pre').count())
         && !JSON.stringify(await api(colleague, `${publicationPath()}/${publicationId}`)).includes('PRIVATE_UNSELECTED_SOURCE_LABEL'), 'A reference-only prerequisite disclosed original contents or restricted source metadata.');

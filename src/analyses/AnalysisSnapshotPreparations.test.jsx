@@ -624,7 +624,7 @@ it('loads another saved version after a source-choice service failure while pres
   expect(writes()).toHaveLength(0);
 });
 
-it('submits one explicit mixed v2 intent with supplied captions and reference-only prerequisites, keeping attached context exact', async () => {
+it('submits one explicit mixed v2 intent with supplied captions and link-only prerequisites, keeping attached context exact', async () => {
   const restricted = linkedOption(4, { label: 'Saved restricted reference', viewFamily: null, referenceOnlyReason: 'restricted-or-unavailable' });
   state.onLinkedOptions = request => snapshotOptions('analysis-references', true, [linkedOption(2), restricted], Number(request.query.get('analysisVersion')));
   await frame(); await choose(); const linked = screen.getByRole('region', { name: 'Linked in analysis version 2', exact: true });
@@ -636,7 +636,7 @@ it('submits one explicit mixed v2 intent with supplied captions and reference-on
     results: [{ kind: 'attachment-revision', attachmentId: snapshotResultOption().attachmentId },
       { kind: 'analysis-reference', reference: linkedOption(2).reference, caption: 'Supplied snapshot finding\nwith context', view: { family: 'table', offset: 0, limit: 25 } }],
     prerequisites: [{ kind: 'analysis-reference', reference: restricted.reference, label: restricted.label, detail: null }] });
-  expect(screen.getByRole('region', { name: 'Reference-only prerequisites', exact: true })).toHaveTextContent('Contents not included. Integrity not checked. Data access not granted.');
+  expect(screen.getByRole('region', { name: 'Link-only prerequisites', exact: true })).toHaveTextContent('Contents not included. Integrity not checked. Data access not granted.');
   expect(writes()).toHaveLength(1);
 });
 

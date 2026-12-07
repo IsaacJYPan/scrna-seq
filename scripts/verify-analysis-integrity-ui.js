@@ -136,7 +136,7 @@ async function runAnalysisIntegrityAcceptance({ origin, restartInteractiveRuntim
     await executionRegion.getByRole('button').filter({ hasText: umapExecution.execution_history.id }).click();
     await executionRegion.locator('summary').filter({ hasText: 'Kernel generation and order' }).click();
     await executionRegion.getByText(`Execution order ${executionDetail.kernel.order}`, { exact: true }).waitFor();
-    await executionRegion.getByText('Replay evidence incomplete', { exact: true }).waitFor();
+    await executionRegion.getByText('Not everything needed to rerun this was recorded', { exact: true }).waitFor();
     await page.screenshot({ path: path.join(output, 'authoritative-live-execution.png'), fullPage: true });
     checks.push('actual live R mutation retains server-owned history with honest replay evidence');
     await navigate(page, 'UMAP');
