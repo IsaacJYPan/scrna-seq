@@ -153,7 +153,7 @@
     "@codemirror/view": "6.43.15",
     "@fontsource/public-sans": "^5.3.0",
     "@lezer/highlight": "1.2.5",
-    "@xyflow/react": "^12.10.2",
+    "@xyflow/react": "^13.0.3",
     "buffer": "^6.0.3",
     "cors": "^2.8.6",
     "dagre": "^0.8.5",
