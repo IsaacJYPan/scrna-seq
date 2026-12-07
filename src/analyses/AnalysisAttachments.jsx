@@ -214,12 +214,13 @@ function AttachmentCollection({ projectId, projectName, analysis, userId, role, 
   const selectedReference = selectedRevision?.reference || selection?.item.reference;
   const sourceAllowed = selection?.kind === 'candidate' || selection?.item.sourceAccess === 'available';
   const selectedCurrent = selectedRevision && items.find(item => item.id === selection.item.id);
-  return <section aria-label="Tables and figures" className="flex h-full min-h-0 flex-col overflow-hidden bg-background px-4 py-6 text-text sm:px-8">
-    <header className="mx-auto mb-5 w-full max-w-6xl shrink-0">
-      <button ref={overviewBack} type="button" className="btn btn-secondary inline-flex items-center gap-1.5 text-xs mb-4" onClick={onClose}><ArrowLeft size={14} aria-hidden="true" />Back to analysis</button>
-      <p className="text-xs text-textMuted">{projectName || 'Current project'}</p><h2 className="mt-1 break-words text-2xl font-semibold">Tables and figures</h2>
-      <p className="mt-2 break-words text-sm text-textMuted">{analysis.name} · Keep an existing result with its caption and context.</p>
+  return <section aria-label="Tables and figures" className="flex h-full min-h-0 flex-col overflow-hidden bg-background text-text">
+    <header className="mb-5 shrink-0 border-b border-border px-4 py-3 sm:px-8">
+      <button ref={overviewBack} type="button" className="btn btn-secondary inline-flex items-center gap-1.5 text-xs" onClick={onClose}><ArrowLeft size={14} aria-hidden="true" />Back to analysis</button>
+      <p className="mt-3 truncate text-xs text-textMuted" title={projectName || undefined}>{analysis.name}</p><h2 className="mt-0.5 break-words text-lg font-semibold">Tables and figures</h2>
+      <p className="mt-1 break-words text-xs text-textMuted">Keep an existing result with its caption and context.</p>
     </header>
+    <div className="flex min-h-0 flex-1 flex-col px-4 pb-6 sm:px-8">
     {error && <p role="alert" className="mx-auto mb-4 w-full max-w-6xl shrink-0 rounded border border-danger/30 p-3 text-sm text-danger">{error}</p>}
     {connection.blocked && <p role="status" className="mx-auto mb-4 w-full max-w-6xl text-sm text-textMuted">Reconnect to this workspace to read or attach results. Your caption and supplied context are kept here.</p>}
     <div ref={layout} className="mx-auto grid min-h-0 w-full max-w-6xl flex-1 gap-6" style={{ gridTemplateColumns: wide && selection ? 'minmax(260px,0.9fr) minmax(0,1.3fr)' : 'minmax(0,1fr)' }}>
@@ -296,6 +297,7 @@ function AttachmentCollection({ projectId, projectName, analysis, userId, role, 
           active={analysis.status === 'active'} available={available && !readDenied} cache={commentDrafts.current}
           cacheId={JSON.stringify([connection.identity, projectId, analysis.id, userId, selection.item.id, selectedRevision.id])} onDenied={clearAccess} />}
       </section>}
+    </div>
     </div>
   </section>;
 }
