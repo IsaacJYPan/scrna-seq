@@ -43,7 +43,7 @@ export default function ExecutionTargetIndicator({ deploymentPolicy = {}, projec
     <div className="min-w-0 flex-1">
       {onOpenProjects
         ? <button type="button" onClick={onOpenProjects} title={projectName ? `${projectName}. Switch project` : "Switch project"} className="block max-w-full truncate rounded px-1 -mx-1 text-sm font-semibold hover:bg-black/5 dark:hover:bg-white/5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary">{projectName || 'Select a project'}</button>
-        : <span className="block truncate text-sm font-semibold">{projectName || 'No project selected'}</span>}
+        : <span className="block truncate text-sm font-semibold" title={projectName || undefined}>{projectName || 'No project selected'}</span>}
     </div>
     <div className="min-w-0 text-right">
       {/* A status, not a control: the dot keeps it from reading as a link

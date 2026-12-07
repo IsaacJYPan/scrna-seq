@@ -409,14 +409,14 @@ export default function Workspace({
                       if (e.key === 'Enter' && newProjectName.trim() && !newNameTaken) handleCreateProject();
                       if (e.key === 'Escape') setIsCreatingProject(false);
                     }}
-                    className="bg-surface border border-border text-sm text-text px-3 py-1.5 rounded focus:outline-none focus:border-primary w-40"
+                    className="bg-surface border border-border text-sm text-text px-3 py-1.5 rounded focus:outline-none focus:border-primary w-56"
                     autoFocus
                   />
                   <button onClick={handleCreateProject} disabled={!newProjectName.trim() || newNameTaken || isSubmittingProject} className="btn btn-primary text-xs px-3 py-1.5">{isSubmittingProject ? 'Saving…' : 'Save'}</button>
                   <button onClick={() => { setIsCreatingProject(false); setCreateProjectError(''); }} disabled={isSubmittingProject} aria-label="Cancel project creation" className="text-textMuted hover:text-text px-2"><X size={14} /></button>
                   {createProjectError
                     ? <p role="alert" className="absolute right-0 top-full mt-1 text-right text-xs text-danger">{createProjectError}</p>
-                    : <p className={`absolute right-0 top-full mt-1 whitespace-nowrap text-right text-xs ${newNameTaken ? 'text-danger' : 'text-textMuted'}`}>{newNameTaken ? 'Another project already has this name.' : !newProjectName.trim() ? 'Enter a name to save the project.' : ''}</p>}
+                    : <p className={`absolute right-0 top-full mt-1 whitespace-nowrap text-right text-xs ${newNameTaken ? 'text-danger' : 'text-textMuted'}`}>{newNameTaken ? 'Another project already has this name.' : !newProjectName.trim() ? 'Enter a name to save the project.' : newProjectName.length >= 80 ? `${newProjectName.length} of 100 characters` : ''}</p>}
                 </div>
               ) : renameDraft !== null ? (
                 <div className="relative flex flex-wrap items-center justify-end gap-2">
@@ -438,7 +438,7 @@ export default function Workspace({
                   <button onClick={() => { setRenameDraft(null); setRenameError(''); }} disabled={isRenamingProject} aria-label="Cancel rename" className="text-textMuted hover:text-text px-2"><X size={14} /></button>
                   {renameError
                     ? <p role="alert" className="absolute right-0 top-full mt-1 text-right text-xs text-danger">{renameError}</p>
-                    : <p className={`absolute right-0 top-full mt-1 whitespace-nowrap text-right text-xs ${renameTaken ? 'text-danger' : 'text-textMuted'}`}>{renameTaken ? 'Another project already has this name.' : !renameDraft.trim() ? 'Enter a name to save it.' : ''}</p>}
+                    : <p className={`absolute right-0 top-full mt-1 whitespace-nowrap text-right text-xs ${renameTaken ? 'text-danger' : 'text-textMuted'}`}>{renameTaken ? 'Another project already has this name.' : !renameDraft.trim() ? 'Enter a name to save it.' : renameDraft.length >= 80 ? `${renameDraft.length} of 100 characters` : ''}</p>}
                 </div>
               ) : currentWs.projects?.length > 0 && (
                 // With no projects, the empty state below holds the one create button.

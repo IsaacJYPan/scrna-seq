@@ -202,7 +202,7 @@ export function pipelineSettingProblems(params, controls = SEURAT_NUMERIC_CONTRO
     if (control.key === 'scaleFactor' && params?.normalizationMethod && params.normalizationMethod !== 'LogNormalize') continue;
     const raw = params?.[control.key];
     const range = `Use a number from ${control.min.toLocaleString('en-US')} to ${control.max.toLocaleString('en-US')}.`;
-    if (raw === '' || raw === null || raw === undefined) { problems[control.key] = `Enter a value. ${range}`; continue; }
+    if (raw === '' || raw === null || raw === undefined) { problems[control.key] = `Enter a number (digits only). ${range}`; continue; }
     const value = Number(raw);
     if (!Number.isFinite(value) || value < control.min || value > control.max) { problems[control.key] = range; continue; }
     if (control.step === 1 && !Number.isInteger(value)) problems[control.key] = 'Use a whole number.';

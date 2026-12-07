@@ -323,6 +323,7 @@ function ProjectAnalyses({ projectId, projectName, role, userId, theme, isActive
         {pendingCreate.current && !mutation && <p className="text-xs text-textMuted">Retry checks the same creation request. It will not create a second copy.</p>}
         <div className="flex flex-wrap gap-3"><button type="submit" className="btn btn-primary" disabled={!!mutation || connection.blocked || !newName.trim()}>{mutation === 'create' ? 'Creating…' : pendingCreate.current ? 'Retry create' : 'Create analysis'}</button>
           <button type="button" className="btn btn-secondary" disabled={!!mutation || !!pendingCreate.current} onClick={() => setCreating(false)}>Cancel</button></div>
+        {!newName.trim() && <p className="text-xs text-textMuted">Enter a name to create the analysis.</p>}
       </form>}
       <div className="grid gap-7 lg:min-h-0 lg:flex-1 lg:grid-cols-[minmax(230px,0.8fr)_minmax(0,1.6fr)]">
         <section aria-label="Project analyses" className={`min-w-0 lg:flex lg:min-h-0 lg:flex-col ${detailOpen || creating ? 'hidden' : ''}`}>

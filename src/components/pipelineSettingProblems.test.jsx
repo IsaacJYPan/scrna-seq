@@ -12,7 +12,7 @@ describe('pipelineSettingProblems', () => {
   it('flags blank, out-of-range and fractional values', () => {
     const problems = pipelineSettingProblems({ ...DEFAULT_SEURAT_PIPELINE_PARAMS, minCells: -5, pcaDims: '', clusterDims: 2.5 });
     expect(problems.minCells).toBe('Use a number from 0 to 10,000.');
-    expect(problems.pcaDims).toMatch(/^Enter a value\./);
+    expect(problems.pcaDims).toMatch(/^Enter a number/);
     expect(problems.clusterDims).toBe('Use a whole number.');
   });
 

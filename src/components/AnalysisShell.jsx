@@ -78,9 +78,9 @@ export default function AnalysisShell({
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="min-w-0 flex-1">
           <div aria-label="Analysis context" className="mb-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-textMuted">
-            {projectName && <span className="break-words">{projectName}</span>}
+            {projectName && <span className="min-w-0 max-w-[40ch] truncate" title={projectName}>{projectName}</span>}
             {projectName && analysisName && <span aria-hidden="true">/</span>}
-            {analysisName && <span className="break-words">{analysisName}</span>}
+            {analysisName && <span className="min-w-0 max-w-[40ch] truncate" title={analysisName}>{analysisName}</span>}
           </div>
           <h2 id={headingId} className="break-words text-lg font-semibold leading-7">{documentTitle || analysisName || 'Analysis'}</h2>
         </div>

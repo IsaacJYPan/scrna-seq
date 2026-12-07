@@ -160,7 +160,7 @@ export default function ComputeRunners({ isActive }) {
         <header>
           <h2 className="page-title">Compute</h2>
           <p className="mt-2 text-sm leading-6 text-textMuted">
-            Choose where your analyses run. Data and R work stay on that computer.
+            Analyses run on this app's server unless you connect one of your own computers below. Data and R work stay on whichever computer runs them.
           </p>
         </header>
 
