@@ -381,7 +381,9 @@ export default function ProjectHistory({
         {selectedObject ? <p className="text-sm text-textMuted">
           Selected dataset: <span className="font-medium text-text">{selectedObject.displayName || selectedObject.name}</span>
         </p> : <p className="text-sm text-textMuted">
-          Choose a dataset to see its runs and saved results. Every run in this project is listed under Run monitoring.
+          {(currentWs?.objects || []).length
+            ? 'Choose a dataset to see its runs and saved results. Every run in this project is listed under Run monitoring.'
+            : 'This project has no datasets yet. Load one to start running analyses; every run will be listed here.'}
           {setActiveTab && <>{' '}<button type="button" onClick={() => setActiveTab('workspace')} className="font-medium text-primary hover:underline">Open Projects</button></>}
         </p>}
 
