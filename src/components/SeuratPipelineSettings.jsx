@@ -23,7 +23,7 @@ export const SEURAT_PARAMETER_LABELS = {
 };
 const LABELS = SEURAT_PARAMETER_LABELS;
 
-export default function SeuratPipelineSettings({ params, setParams, controls, multiSample = false, spatial = false }) {
+export default function SeuratPipelineSettings({ params, setParams, controls, multiSample = false, spatial = false, problems = {} }) {
   const id = useId();
   const set = (key, value) => setParams(previous => ({ ...previous, [key]: value }));
   // Spatial data is measured in spots, not single cells.
@@ -31,12 +31,17 @@ export default function SeuratPipelineSettings({ params, setParams, controls, mu
   const field = key => {
     const control = controls.find(control => control.key === key);
     if (!control) return null;
-    return <label key={key} className="pipeline-parameter">
-      <span>{unit(LABELS[key] || control.label)}</span>
-      <input type="number" min={control.min} max={control.max} step={control.step}
-        data-parameter={key} className="input tabular-nums"
+    const problem = problems[key];
+    const messageId = `${id}-${key}-problem`;
+    const inputId = `${id}-${key}`;
+    return <div key={key} className="pipeline-parameter">
+      <label htmlFor={inputId}>{unit(LABELS[key] || control.label)}</label>
+      <input id={inputId} type="number" min={control.min} max={control.max} step={control.step}
+        data-parameter={key} className={`input tabular-nums${problem ? ' !border-danger' : ''}`}
+        aria-invalid={problem ? true : undefined} aria-describedby={problem ? messageId : undefined}
         value={params[key]} onChange={event => set(key, event.target.value)} />
-    </label>;
+      {problem && <span id={messageId} className="block text-xs font-normal text-danger">{problem}</span>}
+    </div>;
   };
   return <div className="pipeline-settings">
     <ol className="divide-y divide-border">

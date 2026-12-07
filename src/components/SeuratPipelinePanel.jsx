@@ -18,7 +18,7 @@ import {
   MAX_MULTI_SAMPLE_INPUTS, isValidMultiSampleLabel, datasetValidationMessages, defaultSampleName,
   MAX_SPATIAL_SECTIONS, defaultSectionName, spatialSectionsValid,
   safeMessage, isSupportedTenxH5File, isSupportedClassicVisiumZipFile, DEFAULT_SEURAT_PIPELINE_PARAMS, pipelineDefaults, pipelineDefaultsSummary,
-  SEURAT_NUMERIC_CONTROLS, rawDatasetObjectName, scrubEmptyParams, runInputLabel,
+  SEURAT_NUMERIC_CONTROLS, rawDatasetObjectName, scrubEmptyParams, runInputLabel, pipelineSettingProblems,
 } from './seuratPipelinePanelModel';
 
 export { runInputLabel, summaryDisplayEntries } from './seuratPipelinePanelModel';
@@ -714,7 +714,10 @@ export function SeuratPipelinePanel({
   // One run at a time from this panel: a second click while the first waits
   // would only queue a duplicate behind it.
   const runInFlight = job?.status === 'queued' || job?.status === 'running';
+  const settingProblems = pipelineSettingProblems(params);
+  const settingProblemCount = Object.keys(settingProblems).length;
   const canLaunch = canWriteProject && !!activeProjectId && !!selectedDatasetId && !jobStatus.launching && !runInFlight
+    && settingProblemCount === 0
     && activeDatasetReady
     && (!severalSections || spatialSectionsValid(spatialSections))
     && (!multiSampleMode || (activeDatasetReady && multiSampleDesignValid));
@@ -1108,22 +1111,21 @@ export function SeuratPipelinePanel({
               <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border px-4 py-3 sm:px-5">
                 <div>
                   <h4 className="font-semibold text-text">Pipeline settings</h4>
-                  <p className="mt-0.5 text-xs text-textMuted">
-                    {changedSettingCount === 0
-                      ? pipelineDefaultsSummary(spatialMode)
-                      : `${changedSettingCount} setting${changedSettingCount === 1 ? '' : 's'} changed from the defaults.`}
-                  </p>
+                  {/* Same text whatever is changed, so editing a field never moves the form under the pointer. */}
+                  <p className="mt-0.5 text-xs text-textMuted">{pipelineDefaultsSummary(spatialMode)}</p>
                 </div>
                 <div className="flex items-center gap-2">
-                  {changedSettingCount > 0 && (
-                    <button type="button" className="btn btn-ghost text-xs" onClick={() => setParams({ ...modeDefaults })}>Reset to defaults</button>
-                  )}
+                  {/* Always present so the header keeps its size when the first setting changes. */}
+                  <button type="button" className="btn btn-ghost text-xs disabled:opacity-50" disabled={changedSettingCount === 0}
+                    onClick={() => setParams({ ...modeDefaults })}>
+                    {changedSettingCount === 0 ? 'Reset to defaults' : `Reset ${changedSettingCount} change${changedSettingCount === 1 ? '' : 's'}`}
+                  </button>
                   <button type="button" className="btn btn-secondary text-xs" aria-expanded={settingsOpen} onClick={() => setSettingsOpen(open => !open)}>
                     {settingsOpen ? 'Hide settings' : 'Change settings'}
                   </button>
                 </div>
               </div>
-              {settingsOpen && <SeuratPipelineSettings params={params} setParams={setParams} controls={SEURAT_NUMERIC_CONTROLS} multiSample={multiSampleMode || severalSections} spatial={spatialMode} />}
+              {settingsOpen && <SeuratPipelineSettings params={params} setParams={setParams} controls={SEURAT_NUMERIC_CONTROLS} problems={settingProblems} multiSample={multiSampleMode || severalSections} spatial={spatialMode} />}
               <div className="border-t border-border p-4 sm:p-5">
               {multiSampleMode && (
                 <div className="mt-3 rounded border border-primary/20 bg-primary/5 px-3 py-3 text-xs text-textMuted" role="status">
@@ -1201,6 +1203,9 @@ export function SeuratPipelinePanel({
                 </button>
               )}
               </div>
+              {settingProblemCount > 0 && (
+                <p className="mt-2 text-sm text-danger">{settingProblemCount === 1 ? 'One setting needs' : `${settingProblemCount} settings need`} fixing before this can run. {settingsOpen ? 'See the messages under Pipeline settings.' : 'Open Change settings to see which.'}</p>
+              )}
               {runInFlight && (
                 <p className="mt-2 text-xs text-textMuted">A run is already {job.status === 'queued' ? 'waiting' : 'running'}. Start another once it finishes.</p>
               )}

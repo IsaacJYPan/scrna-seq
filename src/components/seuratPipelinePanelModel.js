@@ -192,6 +192,28 @@ export const SEURAT_NUMERIC_CONTROLS = Object.freeze([
   { key: 'umapMinDist', label: 'UMAP min dist', min: 0, max: 1, step: 0.01 },
 ]);
 
+// Settings the run would reject, as { key: message }. QC thresholds count
+// only while the QC filter is on, and the scale factor only with LogNormalize,
+// matching which fields the settings form shows.
+export function pipelineSettingProblems(params, controls = SEURAT_NUMERIC_CONTROLS) {
+  const problems = {};
+  for (const control of controls) {
+    if (!params?.applyQcFilter && ['minFeaturesFilter', 'maxFeaturesFilter', 'maxPercentMt'].includes(control.key)) continue;
+    if (control.key === 'scaleFactor' && params?.normalizationMethod && params.normalizationMethod !== 'LogNormalize') continue;
+    const raw = params?.[control.key];
+    const range = `Use a number from ${control.min.toLocaleString('en-US')} to ${control.max.toLocaleString('en-US')}.`;
+    if (raw === '' || raw === null || raw === undefined) { problems[control.key] = `Enter a value. ${range}`; continue; }
+    const value = Number(raw);
+    if (!Number.isFinite(value) || value < control.min || value > control.max) { problems[control.key] = range; continue; }
+    if (control.step === 1 && !Number.isInteger(value)) problems[control.key] = 'Use a whole number.';
+  }
+  if (params?.applyQcFilter && !problems.minFeaturesFilter && !problems.maxFeaturesFilter
+    && Number(params.maxFeaturesFilter) <= Number(params.minFeaturesFilter)) {
+    problems.maxFeaturesFilter = 'Must be larger than the minimum.';
+  }
+  return problems;
+}
+
 function datasetDisplayName(dataset) {
   return dataset?.originalFilename || dataset?.name || dataset?.id || 'Dataset';
 }

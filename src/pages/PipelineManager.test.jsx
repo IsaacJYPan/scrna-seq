@@ -192,6 +192,21 @@ describe('PipelineManager', () => {
     expect(window.electronAPI.createProjectJob).not.toHaveBeenCalled();
   });
 
+  it('blocks the run and says why while a setting is out of range', async () => {
+    window.electronAPI.listDatasets.mockResolvedValue([{ id: 'ds_numeric', fileType: 'tenx_h5', originalFilename: 'PBMC.h5', uploadStatus: 'uploaded', validationStatus: 'valid' }]);
+    const object = { ...currentWs.objects[0], datasetId: 'ds_numeric' };
+    renderPipelineManager({ currentWs: { ...currentWs, objects: [object] } });
+    const ui = within(await screen.findByTestId('seurat-pipeline-panel'));
+    await ui.findByText('PBMC.h5');
+    fireEvent.click(ui.getByRole('button', { name: 'Change settings' }));
+    fireEvent.change(ui.getByLabelText('PCA components'), { target: { value: '0' } });
+    expect(ui.getByText('Use a number from 2 to 100.')).toBeInTheDocument();
+    expect(ui.getByText(/One setting needs fixing before this can run/)).toBeInTheDocument();
+    expect(ui.getByRole('button', { name: /Run Seurat preprocessing/i })).toBeDisabled();
+    fireEvent.change(ui.getByLabelText('PCA components'), { target: { value: '30' } });
+    expect(ui.getByRole('button', { name: /Run Seurat preprocessing/i })).toBeEnabled();
+  });
+
   it('submits edited numeric parameters as numbers in one complete pipeline job', async () => {
     window.electronAPI.listDatasets.mockResolvedValue([{ id: 'ds_numeric', fileType: 'tenx_h5', originalFilename: 'PBMC.h5', uploadStatus: 'uploaded', validationStatus: 'valid' }]);
     window.electronAPI.createSeuratPipelineJob.mockResolvedValue({ id: 'job_numeric', status: 'queued' });
@@ -203,7 +218,7 @@ describe('PipelineManager', () => {
     fireEvent.click(ui.getByRole('button', { name: 'Change settings' }));
     fireEvent.change(ui.getByLabelText('Resolution'), { target: { value: '0.65' } });
     fireEvent.change(ui.getByLabelText('PCA components'), { target: { value: '35' } });
-    expect(ui.getByText('2 settings changed from the defaults.')).toBeInTheDocument();
+    expect(ui.getByRole('button', { name: 'Reset 2 changes' })).toBeEnabled();
     fireEvent.change(ui.getByLabelText('Minimum distance'), { target: { value: '0.25' } });
     fireEvent.click(ui.getByLabelText('Apply QC filter'));
     fireEvent.click(ui.getByText('Reproducibility'));
