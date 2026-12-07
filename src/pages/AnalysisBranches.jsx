@@ -179,7 +179,7 @@ export default function AnalysisBranches({ currentWs, datasetInfo, userId, setAc
         <div className="grid lg:grid-cols-[minmax(0,1fr)_320px] gap-5">
           <section className="space-y-3">
             <div className="rounded-xl border border-border bg-surface p-4">
-              <div className="text-xs font-medium text-textMuted">Final project analysis</div>
+              <h3 className="text-sm font-semibold text-text">Final project analysis</h3>
               {finalProjectAnalysis ? (
                 <div className="mt-2 flex flex-wrap items-center gap-2 text-sm text-text">
                   <ShieldCheck size={18} className="text-success" />
@@ -193,7 +193,7 @@ export default function AnalysisBranches({ currentWs, datasetInfo, userId, setAc
             {loading ? (
               <div className="rounded-xl border border-border bg-surface p-10 grid place-items-center"><Loader2 className="animate-spin text-primary" /></div>
             ) : branches.length === 0 ? (
-              <div className="rounded-xl border border-dashed border-border bg-surface p-8 text-center text-sm text-textMuted">Create a private branch from one of your saved versions.</div>
+              <div className="rounded-xl border border-dashed border-border bg-surface p-6 text-sm text-textMuted"><p className="font-medium text-text">No branches yet</p><p className="mt-1">A branch is your own copy of a saved version where you can try something different, such as another QC cutoff or clustering resolution. The original version is not changed, and only you see the branch until you choose Share for review.</p></div>
             ) : branches.map((branch) => {
               const owned = branch.ownerUserId === Number(userId);
               const branchReviews = reviews.filter((review) => review.branchId === branch.id);
