@@ -170,7 +170,8 @@ export default function GeneViewer({ datasetInfo, pipelineState, userEmail, obje
   const [error, setError] = useState(null);
 
   // All gene symbols from categories
-  const allGenes = [...new Set(Object.values(GENE_CATEGORIES).flat())];
+  const listedGenes = Object.values(GENE_CATEGORIES).flat();
+  const allGenes = [...new Set(listedGenes)];
 
   if (!datasetInfo) {
     return (
@@ -294,7 +295,7 @@ export default function GeneViewer({ datasetInfo, pipelineState, userEmail, obje
         </div>
 
         <div className="p-3 border-t border-border text-xs text-slate-400 text-center">
-          {allGenes.length} common blood-cell markers above. Any gene in the dataset can be searched.
+          {allGenes.length} common blood-cell markers above{listedGenes.length > allGenes.length ? ' (some appear in more than one group)' : ''}. Any gene in the dataset can be searched.
         </div>
       </div>
 
