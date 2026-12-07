@@ -156,7 +156,7 @@ export default function ExecutablePipelines({
           </h3>
           <p className="mt-1 text-sm text-textMuted">
             Reusable R scripts with their own settings. Import one, then run it on a dataset.
-            Installed pipelines stay in this browser for your account.
+            Installed pipelines are saved in this web browser only. Signing in on another computer won't show them.
           </p>
         </div>
         <button

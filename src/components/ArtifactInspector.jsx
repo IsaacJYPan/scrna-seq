@@ -169,6 +169,7 @@ function ArtifactInspectorScope({ projectId, canWrite = false, userId }) {
       <div className="flex flex-wrap items-end gap-3"><label className="text-sm">File type<select aria-label="File type" className="input mt-1 block" value={artifactType} onChange={event => { if (!pendingRef.current) setArtifactType(event.target.value); }} disabled={frozen || importing || !writer}><option value="auto">Detect from file</option><option value="sample-sheet">Sample sheet (CSV/TSV)</option></select></label>
         {(canReplace || pending?.previousVersionId) && <label className="text-sm flex items-center gap-2"><input type="checkbox" checked={frozen ? !!pending.previousVersionId : replacement} onChange={event => { if (!pendingRef.current) setReplacement(event.target.checked); }} disabled={frozen || importing || !writer} />New version of the selected file</label>}
         {!frozen && <button className="btn btn-primary text-sm" disabled={!file || importing || !writer}>{replacement ? 'Save as new version' : 'Import file'}</button>}
+        {!frozen && !file && writer && <span className="pb-2 text-xs text-textMuted">Choose a file first.</span>}
       </div>
       <p className="text-xs text-textMuted">Only you can see a file you import. Replacing a file saves a new version and keeps the earlier one. RDS files can't be previewed here; open them in the R console.</p>
     </form>}
