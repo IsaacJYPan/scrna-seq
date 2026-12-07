@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { CheckCircle2, Eye, EyeOff, KeyRound, ShieldCheck } from 'lucide-react';
 import passwordPolicy from '../../shared/passwordPolicyContract.json';
 
@@ -30,11 +30,17 @@ function PasswordField({ id, label, value, onChange, autoComplete }) {
   );
 }
 
-export default function AccountSecurity({ user, onPasswordChanged, onSessionInvalid }) {
+export default function AccountSecurity({ user, isActive = true, onPasswordChanged, onSessionInvalid }) {
   const [currentPassword, setCurrentPassword] = useState('');
   const [newPassword, setNewPassword] = useState('');
   const [confirmation, setConfirmation] = useState('');
   const [status, setStatus] = useState({ phase: 'idle', message: '' });
+  // Passwords are not kept once someone leaves this page (shared lab computers).
+  useEffect(() => {
+    if (isActive) return;
+    setCurrentPassword(''); setNewPassword(''); setConfirmation('');
+    setStatus(previous => previous.phase === 'saving' ? previous : { phase: 'idle', message: '' });
+  }, [isActive]);
 
   const newPasswordLength = Array.from(newPassword).length;
   const meetsLength = newPasswordLength >= passwordPolicy.minLength;

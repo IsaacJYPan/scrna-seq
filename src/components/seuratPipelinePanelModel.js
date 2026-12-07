@@ -183,7 +183,7 @@ export const SEURAT_NUMERIC_CONTROLS = Object.freeze([
   { key: 'maxFeaturesFilter', label: 'QC max features', min: 1, max: 1000000, step: 1 },
   { key: 'maxPercentMt', label: 'Max percent MT', min: 0, max: 100, step: 0.1 },
   { key: 'scaleFactor', label: 'Scale factor', min: 1, max: 10000000, step: 1 },
-  { key: 'variableFeatures', label: 'Variable features', min: 50, max: 10000, step: 1 },
+  { key: 'variableFeatures', label: 'Variable genes', min: 50, max: 10000, step: 1 },
   { key: 'pcaDims', label: 'PCA dims', min: 2, max: 100, step: 1 },
   { key: 'clusterDims', label: 'Cluster dims', min: 2, max: 100, step: 1 },
   { key: 'clusterResolution', label: 'Cluster resolution', min: 0.01, max: 10, step: 0.01 },
@@ -214,7 +214,7 @@ export function pipelineSettingProblems(params, controls = SEURAT_NUMERIC_CONTRO
   // Clustering and UMAP read the first N principal components, so N cannot
   // exceed the number PCA calculates.
   if (!problems.pcaDims) for (const key of ['clusterDims', 'umapDims']) {
-    if (!problems[key] && Number(params?.[key]) > Number(params.pcaDims)) problems[key] = `Use at most ${Number(params.pcaDims)}, the number of PCA components.`;
+    if (!problems[key] && Number(params?.[key]) > Number(params.pcaDims)) problems[key] = `Use at most ${Number(params.pcaDims)}, the number of principal components.`;
   }
   return problems;
 }

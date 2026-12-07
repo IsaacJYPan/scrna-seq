@@ -14,12 +14,12 @@ const STEPS = [
 export const SEURAT_PARAMETER_LABELS = {
   minCells: 'Min cells per gene', minFeatures: 'Min genes per cell on load',
   minFeaturesFilter: 'Min detected genes', maxFeaturesFilter: 'Max detected genes',
-  maxPercentMt: 'Max mitochondrial RNA (%)', pcaDims: 'PCA components',
+  maxPercentMt: 'Max mitochondrial RNA (%)', pcaDims: 'Principal components (PCs)',
   clusterDims: 'PCs for clustering', clusterResolution: 'Resolution',
   umapDims: 'PCs for UMAP', umapNeighbors: 'Neighbors', umapMinDist: 'Minimum distance',
   stopAfter: 'Stop after step', applyQcFilter: 'Apply QC filter', minCountsFilter: 'Min UMI counts',
   integrationMethod: 'Integration method', integrationBatch: 'Integrate by', normalizationMethod: 'Normalization', scaleFactor: 'Scale factor',
-  variableFeatures: 'Variable features', umapComponents: 'UMAP components', binSizeUm: 'Visium HD bin size (µm)',
+  variableFeatures: 'Variable genes', umapComponents: 'UMAP components', binSizeUm: 'Visium HD bin size (µm)',
 };
 const LABELS = SEURAT_PARAMETER_LABELS;
 // One line on what each setting does, shown under its box.
@@ -142,6 +142,7 @@ export default function SeuratPipelineSettings({ params, setParams, controls, mu
         <input type="number" min={0} max={2147483647} step={1} className="input tabular-nums" placeholder="42"
           value={params.seed ?? ''} onChange={event => set('seed', event.target.value === '' ? null : event.target.value)} />
       </label>
+      <p className="mt-1 text-xs text-textMuted">Runs with the same seed give the same clusters and UMAP.</p>
     </details>
   </div>;
 }

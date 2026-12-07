@@ -24,7 +24,7 @@ describe('pipelineSettingProblems', () => {
 
   it('keeps clustering and UMAP within the PCA components', () => {
     const problems = pipelineSettingProblems({ ...DEFAULT_SEURAT_PIPELINE_PARAMS, pcaDims: 20, clusterDims: 30, umapDims: 20 });
-    expect(problems.clusterDims).toBe('Use at most 20, the number of PCA components.');
+    expect(problems.clusterDims).toBe('Use at most 20, the number of principal components.');
     expect(problems.umapDims).toBeUndefined();
   });
 

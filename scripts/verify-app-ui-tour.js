@@ -648,7 +648,7 @@ async function pipelineLayoutTour(browser, theme, width) {
     await resolution.press('ArrowUp');
     check(`${label}: arrow keys increment the numeric step`, await resolution.inputValue() === '0.66');
     await resolution.press('ArrowDown');
-    const components = ui.getByLabel('PCA components', { exact: true });
+    const components = ui.getByLabel('Principal components (PCs)', { exact: true });
     await components.fill('35'); await components.press('ArrowUp'); await components.press('ArrowDown');
     check(`${label}: integer arrow round trip preserves value`, await components.inputValue() === '35');
     const mitochondrial = ui.getByLabel('Max mitochondrial RNA (%)', { exact: true });
@@ -670,7 +670,7 @@ async function pipelineLayoutTour(browser, theme, width) {
     await click(guided); await click(automatic);
     await navigate(page, 'qc'); await navigate(page, 'umap'); await navigate(page, 'pipeline-manager');
     check(`${label}: draft survives approach and page round trips`, await ui.getByLabel('Resolution', { exact: true }).inputValue() === '0.65'
-      && await ui.getByLabel('PCA components', { exact: true }).inputValue() === '35' && await ui.getByLabel('Seed (default 42)', { exact: true }).inputValue() === '42');
+      && await ui.getByLabel('Principal components (PCs)', { exact: true }).inputValue() === '35' && await ui.getByLabel('Seed (default 42)', { exact: true }).inputValue() === '42');
     for (const target of [automatic, guided]) {
       await target.scrollIntoViewIfNeeded(); await page.mouse.move(1, 1); await pause(200);
       const before = await target.boundingBox(); await target.hover();

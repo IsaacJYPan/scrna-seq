@@ -62,6 +62,7 @@ function ProjectAnalyses({ projectId, projectName, role, userId, theme, isActive
   const [error, setError] = useState('');
   const [selected, setSelected] = useState(null);
   const [detailOpen, setDetailOpen] = useState(false);
+  const newButton = useRef(null);
   const [notebookVisited, setNotebookVisited] = useState(false);
   const [notebookOpen, setNotebookOpen] = useState(false);
   const [attachmentsVisited, setAttachmentsVisited] = useState(false), [attachmentsOpen, setAttachmentsOpen] = useState(false);
@@ -314,12 +315,12 @@ function ProjectAnalyses({ projectId, projectName, role, userId, theme, isActive
         <div><h2 className="page-title">Analyses</h2></div>
         <div className="flex flex-wrap items-center gap-3">{notice && <p role="status" className="text-sm text-success">{notice}</p>}<button ref={adoptionButton} type="button" className="btn btn-secondary inline-flex items-center gap-2 text-sm" disabled={!!mutation || connection.blocked || !!pendingCreate.current}
           onClick={() => { setAdoptionVisited(true); setAdoptionOpen(true); }}><FileText size={16} />Browse saved work</button>
-          {canWrite && <button type="button" className="btn btn-primary inline-flex items-center gap-2" disabled={!!mutation || connection.blocked}
+          {canWrite && <button ref={newButton} type="button" className="btn btn-primary inline-flex items-center gap-2" disabled={!!mutation || connection.blocked}
           onClick={() => { setCreating(true); setError(''); setNotice(''); }}><Plus size={16} />New analysis</button>}</div>
       </header>
       {connection.blocked && <p role="status" className="mb-4 text-sm text-textMuted">Reconnect to this workspace to save changes. Your current draft is kept here.</p>}
       {error && <p role="alert" className="mb-4 rounded border border-danger/30 bg-danger/5 p-3 text-sm text-danger">{error}</p>}
-      {creating && <form onSubmit={create} onKeyDown={event => { if (event.key === 'Escape' && !mutation && !pendingCreate.current) { event.preventDefault(); setCreating(false); } }} aria-label="New analysis" className="mb-7 max-w-2xl space-y-4 rounded-lg border border-border bg-surface p-5 lg:max-h-[55%] lg:shrink-0 lg:overflow-auto">
+      {creating && <form onSubmit={create} onKeyDown={event => { if (event.key === 'Escape' && !mutation && !pendingCreate.current) { event.preventDefault(); setCreating(false); requestAnimationFrame(() => newButton.current?.focus()); } }} aria-label="New analysis" className="mb-7 max-w-2xl space-y-4 rounded-lg border border-border bg-surface p-5 lg:max-h-[55%] lg:shrink-0 lg:overflow-auto">
         <h3 className="font-semibold">Start an analysis</h3>
         <label className="block text-sm">Analysis name<input aria-label="Analysis name" autoFocus required maxLength={160} value={newName} disabled={!!mutation || !!pendingCreate.current}
           onChange={event => setNewName(event.target.value)} className="mt-1.5 w-full rounded border border-border bg-background px-3 py-2" placeholder="For example, treatment response across donors" /><NameCount value={newName} /></label>
@@ -327,8 +328,8 @@ function ProjectAnalyses({ projectId, projectName, role, userId, theme, isActive
           onChange={event => setNewDescription(event.target.value)} rows={3} className="mt-1.5 w-full rounded border border-border bg-background px-3 py-2" /></label>
         {pendingCreate.current && !mutation && <p className="text-xs text-textMuted">Retry checks the same creation request. It will not create a second copy.</p>}
         <div className="flex flex-wrap gap-3"><button type="submit" className="btn btn-primary" disabled={!!mutation || connection.blocked || !newName.trim()}>{mutation === 'create' ? 'Creating…' : pendingCreate.current ? 'Retry create' : 'Create analysis'}</button>
-          <button type="button" className="btn btn-secondary" disabled={!!mutation || !!pendingCreate.current} onClick={() => setCreating(false)}>Cancel</button></div>
-        {!newName.trim() && <p className="text-xs text-textMuted">Enter a name to create the analysis.</p>}
+          <button type="button" className="btn btn-secondary" disabled={!!mutation || !!pendingCreate.current} onClick={() => { setCreating(false); requestAnimationFrame(() => newButton.current?.focus()); }}>Cancel</button></div>
+        <p aria-hidden={!!newName.trim()} className={`text-xs text-textMuted ${newName.trim() ? 'invisible' : ''}`}>Enter a name to create the analysis.</p>
       </form>}
       <div className="grid gap-7 lg:min-h-0 lg:flex-1 lg:grid-cols-[minmax(230px,0.8fr)_minmax(0,1.6fr)]">
         <section aria-label="Project analyses" className={`min-w-0 lg:flex lg:min-h-0 lg:flex-col ${detailOpen || creating ? 'hidden' : ''}`}>
@@ -344,7 +345,7 @@ function ProjectAnalyses({ projectId, projectName, role, userId, theme, isActive
           </button></li>)}</ul>
           {nextCursor && <button type="button" className="btn btn-secondary mt-4 shrink-0" disabled={loading} onClick={() => void load(nextCursor)}>Load more analyses</button>}
         </section>
-        <section ref={detailScroller} aria-label="Selected analysis" className={`min-w-0 lg:min-h-0 lg:overflow-auto lg:pr-1 ${!detailOpen || creating ? 'hidden lg:block' : ''}`}>
+        <section ref={detailScroller} aria-label="Selected analysis" className={`min-w-0 lg:min-h-0 lg:overflow-auto lg:pr-1 ${creating ? 'hidden' : !detailOpen ? 'hidden lg:block' : ''}`}>
           {!selected ? (items.length ? <div className="px-2 pt-2 text-sm text-textMuted"><p>Select an analysis to open its question and linked material.</p></div> : null) : <div className="space-y-5">
             <button ref={detailBack} type="button" className="inline-flex items-center gap-2 rounded text-sm text-textMuted underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary lg:hidden" onClick={() => setDetailOpen(false)}><ArrowLeft size={15} />All analyses</button>
             <div className="flex flex-wrap items-center justify-between gap-2">{selected.status === 'archived' ? <span className="text-xs text-textMuted">Archived</span> : <span />}

@@ -1679,6 +1679,7 @@ export default function App() {
         <ErrorBoundary key="account" onReturn={returnToWorkspace}><TabContent id="account" activeTab={activeTab}>
           <AccountSecurity
             user={user}
+            isActive={activeTab === 'account'}
             onPasswordChanged={(updatedUser) => setUser(updatedUser)}
             onSessionInvalid={(message) => clearAuthenticatedWorkspace(message || 'Sign in again to continue.')}
           />

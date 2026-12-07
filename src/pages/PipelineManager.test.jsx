@@ -139,7 +139,7 @@ describe('PipelineManager', () => {
     fireEvent.click(ui.getByRole('button', { name: 'Change settings' }));
     expect(ui.getAllByRole('group').map(group => group.getAttribute('aria-labelledby')).filter(Boolean)).toHaveLength(6);
     expect(within(ui.getByRole('group', { name: 'Quality control' })).getByLabelText('Max mitochondrial RNA (%)')).toBeInTheDocument();
-    expect(within(ui.getByRole('group', { name: 'PCA' })).getByLabelText('PCA components')).toBeInTheDocument();
+    expect(within(ui.getByRole('group', { name: 'PCA' })).getByLabelText('Principal components (PCs)')).toBeInTheDocument();
     fireEvent.change(ui.getByLabelText('Resolution'), { target: { value: '0.65' } });
     fireEvent.change(ui.getByLabelText('Max mitochondrial RNA (%)'), { target: { value: '7.5' } });
     fireEvent.click(ui.getByLabelText('Apply QC filter'));
@@ -209,11 +209,11 @@ describe('PipelineManager', () => {
     const ui = within(await screen.findByTestId('seurat-pipeline-panel'));
     await ui.findByText('PBMC.h5');
     fireEvent.click(ui.getByRole('button', { name: 'Change settings' }));
-    fireEvent.change(ui.getByLabelText('PCA components'), { target: { value: '0' } });
+    fireEvent.change(ui.getByLabelText('Principal components (PCs)'), { target: { value: '0' } });
     expect(ui.getByText('Use a number from 2 to 100.')).toBeInTheDocument();
     expect(ui.getByText(/One setting needs fixing before this can run/)).toBeInTheDocument();
     expect(ui.getByRole('button', { name: 'Run pipeline' })).toBeDisabled();
-    fireEvent.change(ui.getByLabelText('PCA components'), { target: { value: '30' } });
+    fireEvent.change(ui.getByLabelText('Principal components (PCs)'), { target: { value: '30' } });
     expect(ui.getByRole('button', { name: 'Run pipeline' })).toBeEnabled();
   });
 
@@ -227,7 +227,7 @@ describe('PipelineManager', () => {
     await ui.findByText('PBMC.h5');
     fireEvent.click(ui.getByRole('button', { name: 'Change settings' }));
     fireEvent.change(ui.getByLabelText('Resolution'), { target: { value: '0.65' } });
-    fireEvent.change(ui.getByLabelText('PCA components'), { target: { value: '35' } });
+    fireEvent.change(ui.getByLabelText('Principal components (PCs)'), { target: { value: '35' } });
     expect(ui.getByRole('button', { name: 'Reset 2 changes' })).toBeEnabled();
     fireEvent.change(ui.getByLabelText('Minimum distance'), { target: { value: '0.25' } });
     fireEvent.click(ui.getByLabelText('Apply QC filter'));

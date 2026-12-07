@@ -1250,18 +1250,18 @@ export function SeuratPipelinePanel({
                   </button>}
               </div>
             </div>
-            {!guidedReady && <p className="text-xs text-textMuted">Each step opens once a dataset is ready.</p>}
+            {!guidedReady && <p className="text-sm text-textMuted">These steps open once a dataset is ready. Add one under Projects.</p>}
             <ol className="divide-y divide-border rounded border border-border bg-background/40">
               {[
                 ['inspect', 'Inspect', 'Check the input data and metadata.'],
                 ['qc', 'Quality control', 'Review distributions and choose cell filters.'],
-                ['normalize', 'Normalize', 'Choose a method and variable features.'],
+                ['normalize', 'Normalize', 'Choose a method and variable genes.'],
                 ['integrate', 'Integration (optional)', 'Combine samples when integration is needed.'],
                 ['pca', 'PCA', 'Review principal components before choosing dimensions.'],
                 ['cluster', 'Cluster', 'Compare groups and adjust resolution.'],
                 ['umap', 'UMAP', 'Review the cell embedding.'],
               ].map(([route, title, description], index) => (
-                <li key={route} className="flex flex-wrap items-center justify-between gap-3 p-4">
+                <li key={route} className={`flex flex-wrap items-center justify-between gap-3 p-4 ${guidedReady ? '' : 'opacity-60'}`}>
                   <div className="flex min-w-0 flex-1 items-baseline gap-3">
                     <span className="pipeline-step-number" aria-hidden="true">{index + 1}.</span>
                     <div><h4 className="font-semibold text-text">{title}</h4><p className="mt-1 text-xs leading-relaxed text-textMuted">{description}</p></div>
