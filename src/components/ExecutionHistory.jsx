@@ -77,10 +77,10 @@ export default function ExecutionHistory({ projectId, userId }) {
   };
   if (!projectId) return null;
   const preview = inspection?.preview;
-  return <section aria-label="Execution history" className="space-y-4">
+  return <section aria-label="Run records" className="space-y-4">
     {connection.blocked && <p role="status" className="rounded border border-amber-300 p-3 text-sm">{TARGET_DISCONNECTED_MESSAGE} Previously loaded evidence remains visible. Reconnect and refresh to inspect current status.</p>}
-    <div className="flex flex-wrap items-center justify-between gap-3"><div><h3 className="text-lg font-semibold">Execution history</h3><p className="text-sm text-textMuted">Review recorded inputs, methods, environments, and results. Missing replay evidence is shown explicitly.</p></div><button className="btn btn-secondary text-sm" disabled={loading} onClick={() => refresh()}>{loading ? 'Refreshing executions…' : 'Refresh executions'}</button></div>
-    <label className="text-sm">Execution category<select aria-label="Execution category" className="input ml-2" value={kind} onChange={event => setKind(event.target.value)}>{Object.entries(kinds).map(([id, label]) => <option key={id} value={id}>{label}</option>)}</select></label>
+    <div className="flex flex-wrap items-center justify-between gap-3"><div><p className="text-sm text-textMuted">Review recorded inputs, methods, environments, and results. Missing replay evidence is shown explicitly.</p></div><button className="btn btn-secondary text-sm" disabled={loading} onClick={() => refresh()}>{loading ? 'Refreshing executions…' : 'Refresh executions'}</button></div>
+    <label className="text-sm">Run type<select aria-label="Run type" className="input ml-2" value={kind} onChange={event => setKind(event.target.value)}>{Object.entries(kinds).map(([id, label]) => <option key={id} value={id}>{label}</option>)}</select></label>
     {error && <p role="alert" className="text-danger text-sm">{error}</p>}
     <div className="grid gap-4 lg:grid-cols-[minmax(220px,1fr)_minmax(0,2fr)]">
       <div className="space-y-2 max-h-[650px] overflow-auto" aria-label="Recorded executions">{items.map(item => <button key={item.id} type="button" className={`w-full rounded border p-3 text-left ${selected?.id === item.id ? 'border-primary bg-primary/5' : 'border-border'}`} onClick={() => open(item)}>

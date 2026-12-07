@@ -158,7 +158,7 @@ it('freezes the original File, UUID, normalized settings and replacement across 
   getArtifactImportReceipt.mockRejectedValueOnce(notFound());
   render(<ArtifactInspector {...props} />); await select();
   const content = 'gene,score\nα,2'; const file = chooseUpload(new File([content], 'scores.csv'), '  Frozen scores  ');
-  fireEvent.change(screen.getByLabelText('Artifact purpose'), { target: { value: 'sample-sheet' } });
+  fireEvent.change(screen.getByLabelText('File type'), { target: { value: 'sample-sheet' } });
   fireEvent.click(screen.getByLabelText('New version of selected artifact'));
   const original = await startUpload();
   const recovery = await screen.findByRole('region', { name: 'Artifact import recovery' });
@@ -169,12 +169,12 @@ it('freezes the original File, UUID, normalized settings and replacement across 
   expect(request.sizeBytes).toBe(new TextEncoder().encode(content).byteLength);
   expect(original.expectedRequestSha256).toBe(await artifactImportRequestSha256(request));
   expect(screen.getByLabelText('Artifact file')).toBeDisabled(); expect(screen.getByLabelText('Artifact name')).toBeDisabled();
-  expect(screen.getByLabelText('Artifact purpose')).toBeDisabled(); expect(screen.getByLabelText('New version of selected artifact')).toBeDisabled();
+  expect(screen.getByLabelText('File type')).toBeDisabled(); expect(screen.getByLabelText('New version of selected artifact')).toBeDisabled();
   expect(within(recovery).queryByRole('button', { name: 'Retry original upload' })).not.toBeInTheDocument();
   expect(getArtifactImportReceipt).not.toHaveBeenCalled();
   fireEvent.change(screen.getByLabelText('Artifact file'), { target: { files: [new File(['different'], 'different.csv')] } });
   fireEvent.change(screen.getByLabelText('Artifact name'), { target: { value: 'Different' } });
-  fireEvent.change(screen.getByLabelText('Artifact purpose'), { target: { value: 'auto' } });
+  fireEvent.change(screen.getByLabelText('File type'), { target: { value: 'auto' } });
   fireEvent.click(screen.getByRole('button', { name: /Other scores · v1/ }));
   fireEvent.click(within(recovery).getByRole('button', { name: 'Check import outcome' }));
   await within(recovery).findByText(/does not prove the upload was rejected/);

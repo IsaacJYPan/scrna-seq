@@ -433,7 +433,7 @@ async function main() {
     assertPrivateMonitor(guidedMonitor.value, guidedDone);
     check('Owner-scoped monitoring bounds its list and detail, and independent authenticated project colleagues cannot read each other\'s job or private R command observations.');
     await workspace.locator('[data-destination="history"]').click();
-    const guidedHistory = workspace.getByRole('region', { name: 'Execution history', exact: true });
+    const guidedHistory = workspace.getByRole('region', { name: 'Run records', exact: true });
     await guidedHistory.getByRole('button', { name: 'Refresh executions', exact: true }).click();
     await guidedHistory.getByRole('button').filter({ hasText: guided.id }).click();
     const guidedDetailResponse = await workspace.evaluate(async url => {
@@ -593,12 +593,12 @@ async function main() {
     const runs = reconnected.locator('[data-destination="history"]');
     if (!await runs.isVisible()) await reconnected.getByRole('button', { name: 'Results', exact: true }).click();
     await runs.click();
-    const history = reconnected.getByRole('region', { name: 'Execution history', exact: true });
+    const history = reconnected.getByRole('region', { name: 'Run records', exact: true });
     await history.getByRole('button', { name: 'Refresh executions', exact: true }).click();
     await history.getByRole('button').filter({ hasText: workflowJob.id }).click();
     const evidence = history.getByLabel('Recorded execution target').first();
     await evidence.getByText('Scientific fixture server · ' + kernel.target_json.serviceId, { exact: true }).waitFor();
-    assert(!(await evidence.innerText()).includes('Tunneled lab'), 'Execution history substituted the current client profile label for recorded server identity.');
+    assert(!(await evidence.innerText()).includes('Tunneled lab'), 'Run records substituted the current client profile label for recorded server identity.');
     await history.locator('summary').filter({ hasText: 'Executed source' }).click();
     await history.getByText(recipe.files['subset.R'], { exact: false }).waitFor();
     await history.locator('summary').filter({ hasText: 'Environment ·' }).click();

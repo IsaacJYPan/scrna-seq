@@ -163,16 +163,16 @@ describe('ProjectHistory', () => {
     expect(selectedRuns.compareDocumentPosition(selectedResults) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(selectedResults.compareDocumentPosition(runMonitor) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
 
-    const executionHistory = screen.getByRole('button', { name: /Execution history/i });
+    const executionHistory = screen.getByRole('button', { name: /Run records/i });
     expect(executionHistory).toHaveAttribute('aria-expanded', 'false');
-    expect(screen.queryByRole('region', { name: 'Execution history' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('region', { name: 'Run records' })).not.toBeInTheDocument();
     fireEvent.click(executionHistory);
     expect(executionHistory).toHaveAttribute('aria-expanded', 'true');
-    const executionRegion = await screen.findByRole('region', { name: 'Execution history' });
+    const executionRegion = await screen.findByRole('region', { name: 'Run records' });
     fireEvent.click(executionHistory);
     expect(executionHistory).toHaveAttribute('aria-expanded', 'false');
     expect(container.querySelector('#execution-history-panel')).toHaveAttribute('hidden');
-    expect(container.querySelector('#execution-history-panel [aria-label="Execution history"]')).toBe(executionRegion);
+    expect(container.querySelector('#execution-history-panel [aria-label="Run records"]')).toBe(executionRegion);
 
     expect(screen.getByText('Saved version')).toBeInTheDocument();
     expect(screen.getByText('Cluster marker analysis')).toBeInTheDocument();

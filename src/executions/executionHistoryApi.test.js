@@ -15,9 +15,9 @@ it('authenticates bounded category pages and encodes exact record references', a
 });
 it('hides network locations and invalid response bodies from errors', async () => {
   fetch.mockRejectedValueOnce(new Error('https://private-host/secret'));
-  await expect(listExecutionHistory('project')).rejects.toThrow('Execution history could not be reached. Please try again.');
+  await expect(listExecutionHistory('project')).rejects.toThrow('Run records could not be reached. Please try again.');
   fetch.mockResolvedValueOnce({ ok: true, json: async () => { throw new SyntaxError('<html>private'); } });
-  await expect(listExecutionHistory('project')).rejects.toThrow('Execution history returned an invalid response. Please try again.');
+  await expect(listExecutionHistory('project')).rejects.toThrow('Run records returned an invalid response. Please try again.');
 });
 it('retains bounded access/integrity failures and cancellation semantics', async () => {
   fetch.mockResolvedValueOnce({ ok: false, status: 409, json: async () => ({ error: 'Recorded bytes changed.', code: 'ENVIRONMENT_MANIFEST_INVALID' }) });

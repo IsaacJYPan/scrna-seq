@@ -8,7 +8,7 @@ const crypto = require('node:crypto');
 const { spawn } = require('node:child_process');
 const { chromium } = require('playwright');
 const ROOT = path.resolve(__dirname, '..');
-// Execution history mounts only after its Runs & Results toggle is expanded.
+// Run records mounts only after its Runs & Results toggle is expanded.
 async function openExecutionHistory(page) {
   const toggle = page.locator('button[aria-controls="execution-history-panel"]');
   await toggle.waitFor();
@@ -18,9 +18,9 @@ function assert(condition, message) { if (!condition) throw new Error(message); 
 
 async function verifyExecutionHistoryUi({ page, fixtures, newSource, directory, corruptOutput, revokeAccess }) {
   const checks = [];
-  const region = page.getByRole('region', { name: 'Execution history', exact: true });
+  const region = page.getByRole('region', { name: 'Run records', exact: true });
   async function open(id, kind = 'all') {
-    await region.getByLabel('Execution category').selectOption(kind);
+    await region.getByLabel('Run type').selectOption(kind);
     await region.getByRole('button', { name: new RegExp(id) }).click();
     await region.getByText('Replay evidence incomplete', { exact: true }).waitFor();
     assert(await region.getByText(id, { exact: true }).count() >= 1, 'Selected execution lost its exact identity.');
@@ -125,13 +125,13 @@ async function standalone() {
     const owner = await createUserWithToken({ email: 'history-owner@example.test', displayName: 'History researcher' });
     const viewer = await createUserWithToken({ email: 'history-viewer@example.test', displayName: 'History viewer' });
     const organization = await db.createOrganizationForUser(owner.user.id, { name: 'Recorded methods lab' });
-    const project = await db.createProjectForUser(owner.user.id, { organizationId: organization.id, name: 'Execution history acceptance' });
+    const project = await db.createProjectForUser(owner.user.id, { organizationId: organization.id, name: 'Run records acceptance' });
     const other = await db.createProjectForUser(owner.user.id, { organizationId: organization.id, name: 'Separate study' });
     await db.addProjectMemberByEmail(project.id, viewer.user.email, 'viewer', { userId: owner.user.id });
     const fixtures = await seedExecutionHistory(db, provider, owner.user.id, project.id);
     const newSource = await seedRetainedExpertSource(db, owner.user.id, project.id, fixtures.object.id, fixtures.environment.reference);
     const backendOrigin = 'http://127.0.0.1:' + server.address().port;
-    fs.writeFileSync(path.join(fixtureDirectory, 'index.html'), '<!doctype html><html><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Execution history acceptance</title><link rel="icon" href="data:,"></head><body><main id="root"></main><script type="module" src="./harness.jsx"></script></body></html>');
+    fs.writeFileSync(path.join(fixtureDirectory, 'index.html'), '<!doctype html><html><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Run records acceptance</title><link rel="icon" href="data:,"></head><body><main id="root"></main><script type="module" src="./harness.jsx"></script></body></html>');
     fs.writeFileSync(path.join(fixtureDirectory, 'harness.jsx'), `import React from 'react';
 import { createRoot } from 'react-dom/client';
 import ProjectHistory from '/src/pages/ProjectHistory.jsx';
@@ -169,11 +169,11 @@ createRoot(document.getElementById('root')).render(<div className="mx-auto max-w
     const viewerContext = await browser.newContext({ viewport: { width: 1440, height: 1100 } });
     await viewerContext.addCookies([{ name: cookie, value: viewer.token, url: backendOrigin, httpOnly: true, sameSite: 'Lax' }]);
     const viewerPage = await viewerContext.newPage(); await viewerPage.goto(url, { waitUntil: 'domcontentloaded' }); await openExecutionHistory(viewerPage);
-    const viewerRegion = viewerPage.getByRole('region', { name: 'Execution history', exact: true });
+    const viewerRegion = viewerPage.getByRole('region', { name: 'Run records', exact: true });
     await viewerRegion.getByRole('button', { name: new RegExp(newSource.id) }).click();
     await viewerRegion.getByText(/require separate sharing authorization/).waitFor();
     assert(!(await viewerRegion.innerText()).includes(newSource.code), 'Collaborator activity disclosed creator-private code.');
-    await viewerRegion.getByLabel('Execution category').selectOption('live-r');
+    await viewerRegion.getByLabel('Run type').selectOption('live-r');
     await viewerRegion.getByText('No execution records are available for this category.', { exact: true }).waitFor();
     const rejected = await viewerPage.evaluate(async ({ backendOrigin, projectId, recordId }) => {
       const response = await fetch(backendOrigin + '/api/execution-history/' + projectId + '/' + recordId, { credentials: 'include' }); return response.status;

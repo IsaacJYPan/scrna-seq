@@ -141,7 +141,7 @@ async function main({ artifactDirectory, configureServerData, verifyServerImport
     await until(() => file.isEnabled(), 'The artifact import form did not become available for a fresh import.');
     await file.setInputFiles({ name: filename, mimeType: 'text/csv', buffer: bytes });
     await area.getByLabel('Artifact name', { exact: true }).fill(name);
-    await area.getByLabel('Artifact purpose', { exact: true }).selectOption('sample-sheet');
+    await area.getByLabel('File type', { exact: true }).selectOption('sample-sheet');
     const replacement = area.getByLabel('New version of selected artifact', { exact: true });
     if (replace) await replacement.check(); else if (await replacement.count()) await replacement.uncheck();
   }
@@ -207,9 +207,9 @@ async function main({ artifactDirectory, configureServerData, verifyServerImport
   }
   async function frozenForm(target, expectedName) {
     const area = region(target);
-    for (const label of ['Artifact file', 'Artifact name', 'Artifact purpose']) assert(await area.getByLabel(label, { exact: true }).isDisabled(), 'An unconfirmed import allowed its original file or settings to change.');
+    for (const label of ['Artifact file', 'Artifact name', 'File type']) assert(await area.getByLabel(label, { exact: true }).isDisabled(), 'An unconfirmed import allowed its original file or settings to change.');
     assert(await area.getByLabel('Artifact name', { exact: true }).inputValue() === expectedName, 'The pending name no longer matches the frozen original import.');
-    assert(await area.getByLabel('Artifact purpose', { exact: true }).inputValue() === 'sample-sheet', 'The pending purpose no longer matches the frozen original import.');
+    assert(await area.getByLabel('File type', { exact: true }).inputValue() === 'sample-sheet', 'The pending purpose no longer matches the frozen original import.');
   }
   async function checkOutcome(target, requestId, status) {
     if (status >= 400) expectedHttpDiagnostics.add(`${status} ${receiptPath(requestId)}`);

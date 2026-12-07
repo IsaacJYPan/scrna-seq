@@ -525,7 +525,7 @@ export default function ProjectHistory({
                 }}
                 className="block min-h-10 w-full text-left"
               >
-                <span className="disclosure-title text-base font-semibold text-text">Execution history<span className="sr-only"> {executionHistoryOpen ? 'Hide details' : 'Show details'}</span></span>
+                <span className="disclosure-title text-base font-semibold text-text">Run records<span className="sr-only"> {executionHistoryOpen ? 'Hide details' : 'Show details'}</span></span>
               </button>
               <div id="execution-history-panel" hidden={!executionHistoryOpen} className="mt-3">
                 {executionHistoryMounted && (

@@ -30,7 +30,7 @@ async function verifyArtifactVersionsUi({ page, artifactDirectory, corruptVersio
   const upload = async (filename, bytes, name, purpose = 'auto') => {
     await region.getByLabel('Artifact file', { exact: true }).setInputFiles({ name: filename, mimeType: 'application/octet-stream', buffer: Buffer.from(bytes) });
     await region.getByLabel('Artifact name', { exact: true }).fill(name);
-    await region.getByLabel('Artifact purpose', { exact: true }).selectOption(purpose);
+    await region.getByLabel('File type', { exact: true }).selectOption(purpose);
   };
   const verified = async () => {
     await region.getByRole('button', { name: /^(?:Import artifact|Save new artifact version)$/ }).waitFor();

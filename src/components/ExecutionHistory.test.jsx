@@ -102,5 +102,5 @@ it('supports bounded category pagination and shows real guided process order wit
   getExecutionHistory.mockResolvedValueOnce({ ...detail, kernel: { available: true, generation: 'c'.repeat(64), order: 7, resultLiveRevision: 3, scope: 'Guided interactive R process.' } });
   render(<ExecutionHistory {...props} />); await select(); expect(screen.getByText('Execution order 7')).toBeInTheDocument(); expect(screen.getByText('Result live revision 3')).toBeInTheDocument();
   fireEvent.click(screen.getByRole('button', { name: 'More executions' })); await waitFor(() => expect(listExecutionHistory).toHaveBeenCalledWith('project', expect.objectContaining({ before: 'next' })));
-  fireEvent.change(screen.getByLabelText('Execution category'), { target: { value: 'live-r' } }); await waitFor(() => expect(listExecutionHistory).toHaveBeenCalledWith('project', expect.objectContaining({ kind: 'live-r', before: undefined })));
+  fireEvent.change(screen.getByLabelText('Run type'), { target: { value: 'live-r' } }); await waitFor(() => expect(listExecutionHistory).toHaveBeenCalledWith('project', expect.objectContaining({ kind: 'live-r', before: undefined })));
 });

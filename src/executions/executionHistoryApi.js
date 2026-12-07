@@ -5,10 +5,10 @@ async function request(path, signal) {
   return withExecutionTarget(async () => {
   let response;
   try { response = await fetch(apiUrl(path), { credentials: 'include', signal }); }
-  catch (error) { if (error.name === 'AbortError') throw error; throw new Error('Execution history could not be reached. Please try again.'); }
+  catch (error) { if (error.name === 'AbortError') throw error; throw new Error('Run records could not be reached. Please try again.'); }
   let value;
-  try { value = await response.json(); } catch { throw new Error('Execution history returned an invalid response. Please try again.'); }
-  if (!response.ok) throw Object.assign(new Error(typeof value?.error === 'string' && value.error.length <= 500 ? value.error : 'Execution history is unavailable.'), { status: response.status, code: value?.code });
+  try { value = await response.json(); } catch { throw new Error('Run records returned an invalid response. Please try again.'); }
+  if (!response.ok) throw Object.assign(new Error(typeof value?.error === 'string' && value.error.length <= 500 ? value.error : 'Run records is unavailable.'), { status: response.status, code: value?.code });
   return value;
   });
 }

@@ -386,13 +386,13 @@ async function interactionTour(browser,theme,width) {
       }
     }
     await navigate(page,'history');
-    const history=page.getByRole('button',{name:/Execution history.*Show details/i});
+    const history=page.getByRole('button',{name:/Run records.*Show details/i});
     await history.click(); await capture(page,label+'-execution-details');
     await navigate(page,'expert-r'); await page.getByRole('button',{name:'Interactive console',exact:true}).click();
     check(label+': interactive console opens on request',await page.getByText('Interactive R console · reuse a private live session',{exact:true}).evaluate(el=>el.parentElement.open));
     await capture(page,label+'-interactive-console');
     await navigate(page,'history');
-    check(label+': execution disclosure survives return',await page.getByRole('button',{name:/Execution history.*Hide details/i}).isVisible());
+    check(label+': execution disclosure survives return',await page.getByRole('button',{name:/Run records.*Hide details/i}).isVisible());
     await page.emulateMedia({reducedMotion:'reduce'});
     check(label+': reduced motion disables long button transitions',await page.getByRole('button',{name:'Connection details',exact:true}).evaluate(el=>getComputedStyle(el).transitionDuration.split(',').every(t=>parseFloat(t)<=.01)));
     check(label+': no browser errors',consoleErrors.length===0,consoleErrors);
@@ -527,7 +527,7 @@ async function walkthrough(browser) {
       if(destination==='workspace'){
         await humanClick(page.getByRole('button',{name:'Dataset details',exact:true}));await chapter(label+' · Dataset details');await read(2800);await page.keyboard.press('Escape');
       }else if(destination==='history'){
-        await humanClick(page.getByRole('button',{name:/Execution history.*Show details/i}));await chapter(label+' · Execution history');await read();await scrollThrough();
+        await humanClick(page.getByRole('button',{name:/Run records.*Show details/i}));await chapter(label+' · Run records');await read();await scrollThrough();
       }else if(destination==='expert-r'){
         await humanClick(page.getByRole('button',{name:'Interactive console',exact:true}));await chapter(label+' · Interactive console');await read(3000);await scrollThrough();
       }else if(destination==='inspect'){
