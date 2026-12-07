@@ -9,7 +9,6 @@ import useComputeRunner from '../runtime/useComputeRunner';
 import InfoTip from './InfoTip';
 import { mapBackendAnalysisObject } from '../backendWorkspaceModel';
 import { publicErrorMessage } from '../publicError';
-import RefreshButton from './RefreshButton';
 import { displayRunStatus, formatDate, parseErrorMessage, researcherRunNote } from './analysisRunDisplay';
 import QueuedComputeNote from './QueuedComputeNote';
 import { useSlurmTarget } from '../hooks/useSlurmTarget';
@@ -116,6 +115,7 @@ export function SeuratPipelinePanel({
   onSelectAnalysisObject,
   setActiveTab,
   onAddDataset,
+  refreshToken = 0,
   datasetUploadsEnabled = true,
   canWriteProject = false,
   userId,
@@ -354,7 +354,7 @@ export function SeuratPipelinePanel({
 
   React.useEffect(() => {
     loadDatasets();
-  }, [loadDatasets]);
+  }, [loadDatasets, refreshToken]);
 
   const upsertWorkspaceObject = React.useCallback((backendObject, { select = false, liveResult = {} } = {}) => {
     if (!backendObject?.id || typeof updateActiveWorkspace !== 'function') return null;
@@ -891,7 +891,6 @@ export function SeuratPipelinePanel({
                       {multiSampleMode && <span className="block">Use one file per biological sample and assign its condition below.</span>}
                       {spatialMode && <span className="block">For Visium HD, zip the outs folder (or binned_outputs) so it includes square_008um or square_016um. Xenium is not accepted.</span>}
                     </InfoTip>
-                    <RefreshButton onClick={loadDatasets} disabled={datasetStatus.loading} loading={datasetStatus.loading} label="Refresh input files" />
                   </div>
                   {!(datasetUploadsEnabled && canWriteProject) && <p className="mt-1 text-xs text-textMuted">
                     {canWriteProject ? 'Uploads are turned off on this server.' : 'Read-only project; uploads are disabled for your role.'}

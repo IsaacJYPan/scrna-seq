@@ -671,7 +671,7 @@ async function pipelineLayoutTour(browser, theme, width) {
     await navigate(page, 'qc'); await navigate(page, 'umap'); await navigate(page, 'pipeline-manager');
     check(`${label}: draft survives approach and page round trips`, await ui.getByLabel('Resolution', { exact: true }).inputValue() === '0.65'
       && await ui.getByLabel('PCA components', { exact: true }).inputValue() === '35' && await ui.getByLabel('Seed (default 42)', { exact: true }).inputValue() === '42');
-    for (const target of [automatic, guided, ui.getByRole('button', { name: 'Refresh input files', exact: true })]) {
+    for (const target of [automatic, guided]) {
       await target.scrollIntoViewIfNeeded(); await page.mouse.move(1, 1); await pause(200);
       const before = await target.boundingBox(); await target.hover();
       for (const delay of [20, 80, 160]) {

@@ -201,8 +201,10 @@ export default function PipelineManager({
     loadPipelines(activeProjectId);
   }, [activeProjectId, loadPipelines]);
 
+  const [refreshToken, setRefreshToken] = useState(0);
   const refreshAll = () => {
     loadPipelines(projectRef.current);
+    setRefreshToken(token => token + 1);
   };
 
   const selectPipeline = async (pipelineId) => {
@@ -284,6 +286,7 @@ export default function PipelineManager({
             {hasSeuratPanel && <TabPanel idPrefix="pipelines" id="run" selected={activeSection}>
               <SeuratPipelinePanel
                 key={`seurat:${activeProjectId}`}
+                refreshToken={refreshToken}
                 activeProjectId={activeProjectId}
                 selectedObject={selectedObject}
                 currentWs={currentWs}
