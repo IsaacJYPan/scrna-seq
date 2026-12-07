@@ -192,6 +192,7 @@ export default function PipelineManager({
   useEffect(() => {
     setDefinitions([]);
     setSelection(null);
+    setSection('run');
     setSelectingId(null);
     setError(null);
     setRegistryWarning(null);

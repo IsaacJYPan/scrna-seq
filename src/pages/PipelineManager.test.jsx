@@ -320,6 +320,26 @@ describe('PipelineManager', () => {
     }));
   });
 
+  it('returns to the first tab when another project is opened', async () => {
+    const initial = renderPipelineManager();
+    fireEvent.click(await screen.findByRole('tab', { name: 'Imported pipelines' }));
+    expect(screen.getByRole('tab', { name: 'Imported pipelines' })).toHaveAttribute('aria-selected', 'true');
+
+    initial.rerender(<PipelineManager
+      {...initial.props}
+      currentWs={{
+        ...currentWs,
+        projects: [
+          { id: 'proj_1', name: 'PBMC Project', role: 'owner' },
+          { id: 'proj_2', name: 'Spatial Project', role: 'owner' },
+        ],
+        selectedProjectId: 'proj_2',
+      }}
+    />);
+
+    await waitFor(() => expect(screen.getByRole('tab', { name: 'Run analysis' })).toHaveAttribute('aria-selected', 'true'));
+  });
+
   it('does not let a late response from the previous project replace the current project registry', async () => {
     const projectOneList = deferred();
     const projectOneSelection = deferred();
