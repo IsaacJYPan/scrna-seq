@@ -246,7 +246,7 @@ async function main() {
     await page.getByText(/^No projects yet\./).waitFor({ state: 'visible' });
     await page.getByRole('button', { name: 'Create project', exact: true }).click();
     await page.getByPlaceholder('Project Name').fill(projectName);
-    await page.getByRole('button', { name: 'Save', exact: true }).click();
+    await page.getByRole('button', { name: 'Create', exact: true }).click();
     await page.getByText(projectName, { exact: true }).first().waitFor({ state: 'visible', timeout: 15000 });
 
     await page.getByRole('button', { name: /^Collaborators/ }).click();
