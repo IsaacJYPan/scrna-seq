@@ -71,7 +71,7 @@ export default function AccountSecurity({ user, onPasswordChanged, onSessionInva
         <header>
           <h2 className="page-title">Account security</h2>
           <p className="mt-2 text-sm leading-6 text-textMuted">
-            Change the password and sign-in settings for <span className="font-medium text-text">{user?.email}</span>.
+            Change the password for <span className="font-medium text-text">{user?.email}</span>.
           </p>
         </header>
 

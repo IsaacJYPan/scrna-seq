@@ -109,7 +109,7 @@ describe('PipelineManager', () => {
 
     expect(await screen.findByText('Pipelines')).toBeInTheDocument();
     expect(screen.getAllByText('Standard scRNA-seq workflow').length).toBeGreaterThan(0);
-    expect(screen.getAllByText('Quality Control').length).toBeGreaterThan(0);
+    expect(screen.getAllByText('Quality control').length).toBeGreaterThan(0);
     expect(window.electronAPI.getProjectPipelineSelection).toHaveBeenCalledWith('proj_1');
   });
 

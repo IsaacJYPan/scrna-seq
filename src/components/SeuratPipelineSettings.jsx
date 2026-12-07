@@ -24,6 +24,10 @@ export const SEURAT_PARAMETER_LABELS = {
 const LABELS = SEURAT_PARAMETER_LABELS;
 // One line on what each setting does, shown under its box.
 const HINTS = {
+  minCells: 'Genes seen in fewer cells are dropped when the file is read.',
+  minFeatures: 'A rough first cut when the file is read. The QC step below sets the final limit.',
+  scaleFactor: 'Counts per cell are scaled to this total before the log step. Rarely changed.',
+  umapDims: 'Usually the same as PCs for clustering.',
   minFeaturesFilter: 'Fewer genes usually means an empty droplet.',
   maxFeaturesFilter: 'More genes often means two cells captured together.',
   maxPercentMt: 'Genes named MT- (human) or mt- (mouse). High values suggest dying cells.',
@@ -46,15 +50,17 @@ export default function SeuratPipelineSettings({ params, setParams, controls, mu
     const problem = problems[key];
     const messageId = `${id}-${key}-problem`;
     const inputId = `${id}-${key}`;
+    const decimal = Number(control.step) > 0 && Number(control.step) < 1;
     return <div key={key} className="pipeline-parameter">
       <label htmlFor={inputId}>{unit(LABELS[key] || control.label)}</label>
       <input id={inputId} type="number" min={control.min} max={control.max} step={control.step}
         data-parameter={key} className={`input tabular-nums${problem ? ' !border-danger' : ''}`}
         aria-invalid={problem ? true : undefined} aria-describedby={problem ? messageId : undefined}
-        value={params[key]} onChange={event => set(key, event.target.value)} />
-      {problem
-        ? <span id={messageId} className="block text-xs font-normal text-danger">{problem}</span>
-        : HINTS[key] && <span className="block text-xs font-normal text-textMuted">{unit(HINTS[key])}</span>}
+        value={params[key]} onChange={event => set(key, event.target.value)}
+        // A comma typed as a decimal mark would otherwise be dropped silently (1,5 becomes 15).
+        onKeyDown={event => { if (event.key === ',' && decimal) event.preventDefault(); }} />
+      {HINTS[key] && <span className="block text-xs font-normal text-textMuted">{unit(HINTS[key])}{decimal ? ' Use a point for decimals, like 0.5.' : ''}</span>}
+      {problem && <span id={messageId} className="block text-xs font-normal text-danger">{problem}</span>}
     </div>;
   };
   return <div className="pipeline-settings">

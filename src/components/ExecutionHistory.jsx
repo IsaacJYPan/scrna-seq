@@ -9,7 +9,7 @@ import ExactDetails from './ExactDetails';
 import { displayOperationLabel, displayStatus } from '../pages/projectHistory/historyDisplay';
 import { formatDateTime } from '../dates';
 
-const kinds = { all: 'All runs', guided: 'Pipeline and analysis runs', workflow: 'Recipe steps', 'expert-r': 'R scripts', 'live-r': 'Interactive R edits', 'r-console':'Private R console', provenance: 'Imported records' };
+const kinds = { all: 'All runs', guided: 'Pipeline and analysis runs', workflow: 'Saved workflow steps', 'expert-r': 'R scripts', 'live-r': 'R edits to a dataset', 'r-console':'R console', provenance: 'Records imported from elsewhere' };
 const date = value => value ? formatDateTime(value) : 'Not recorded';
 const statusText = item => item.outcome || (item.status === 'failed' ? 'Failed' : displayStatus(item.status) === 'Unknown' ? item.status : displayStatus(item.status));
 const precision = value => String(value || 'unavailable').replace(/-/g, ' ');
