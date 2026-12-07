@@ -40,21 +40,21 @@ export default function AnalysisSnapshotPublications(props) {
     <header className="flex shrink-0 flex-wrap items-center justify-between gap-3 border-b border-border px-4 py-3 sm:px-8">
       <div className="min-w-0"><button type="button" className="btn btn-secondary inline-flex items-center gap-1.5 text-xs" onClick={props.onBack}><ArrowLeft size={14} aria-hidden="true" />{props.returnToPreparation ? 'Back to private preparation' : 'Back to analysis'}</button>
         <h2 ref={heading} tabIndex={-1} className="mt-1 text-lg font-semibold focus-visible:outline-none">Published snapshots</h2></div>
-      <div className="flex flex-wrap gap-3 text-xs"><button type="button" className="text-primary underline" onClick={() => navigate('list')}>Browse published snapshots</button>
-        <button type="button" className="text-primary underline" disabled={!activityAvailable} onClick={showActivity}>Your sharing activity</button>
-        <button type="button" className="text-primary underline" disabled={!props.available || state.loading || state.activityLoading} onClick={refresh}>Refresh sharing access</button></div>
+      <div className="flex flex-wrap gap-3 text-xs"><button type="button" aria-current={mode === 'list' ? 'page' : undefined} className={mode === 'list' ? 'font-semibold text-text' : 'text-primary underline'} onClick={() => navigate('list')}>Browse published snapshots</button>
+        <button type="button" aria-current={mode === 'activity' ? 'page' : undefined} className={mode === 'activity' ? 'font-semibold text-text' : 'text-primary underline'} disabled={!activityAvailable} onClick={showActivity}>Your sharing history</button>
+        <button type="button" className="text-primary underline" disabled={!props.available || state.loading || state.activityLoading} aria-label="Refresh sharing access" onClick={refresh}>Refresh</button></div>
     </header>
     <div className="min-h-0 flex-1 overflow-auto px-4 py-5 sm:px-8"><div className="mx-auto max-w-5xl space-y-5 pb-8">
       {!props.available && <p role="status" className="text-sm text-textMuted">Reconnect to the same workspace. The original sharing request is kept in this panel.</p>}
       {props.available && props.isActive && !state.loaded && <p role="status" className="text-sm text-textMuted">{state.loading
         ? 'Checking workspace access before opening your sharing activity…'
-        : 'Check workspace access to open your sharing activity. Use Refresh sharing access to try again.'}</p>}
+        : 'Check workspace access to open your sharing history. Use Refresh sharing access to try again.'}</p>}
       {error && <p role="alert" className="whitespace-pre-wrap break-words text-sm text-danger">{error}</p>}
       {notice && <p role="status" className="text-sm text-textMuted">{notice}</p>}{busy && <p role="status" className="text-sm text-textMuted">{phase}</p>}
       <OriginalAction state={state} available={props.available} />
 
       {mode === 'list' && <section aria-label="Project published snapshots" className="space-y-4">
-        <h3 className="font-semibold">Findings shared with this project</h3><p className="text-sm text-textMuted">Open selected saved findings without starting the producer's analysis session. The workspace service must be reachable.</p>
+        <h3 className="font-semibold">Findings shared with this project</h3><p className="text-sm text-textMuted">Read the results colleagues chose to share. Nothing needs to be rerun; you only need to be connected to this workspace.</p>
         {state.loading && <p role="status" className="text-sm text-textMuted">Finding published snapshots…</p>}
         {state.loaded && !state.items.length && <p className="text-sm text-textMuted">No snapshots have been published in this analysis. A researcher can prepare selected findings, review them, then publish them here.</p>}
         <ul className="space-y-3">{state.items.map(item => <li key={item.publicationId} className="min-w-0 rounded border border-border bg-surface p-4">
@@ -77,7 +77,7 @@ export default function AnalysisSnapshotPublications(props) {
             <p className="text-sm text-textMuted">Original datasets, private scratch, editing and execution access remain governed by their own permissions. Supporting source does not establish producing code or reproducibility.</p>
             <ExactSnapshot value={acknowledgement} />
             <button type="button" className="btn btn-primary" disabled={busy || pending || !state.canPublish} onClick={() => void state.publish()}>Publish to project</button>
-            {!state.canPublish && <p className="text-sm text-textMuted">New publication requires write access to an active analysis. Your accepted sharing actions can still be recovered.</p>}
+            {!state.canPublish && <p className="text-sm text-textMuted">Only people who can edit this analysis can publish, and only while it is active. You can still see your own sharing history.</p>}
           </>}
         {existing && <div className="space-y-2 border-t border-border pt-4"><p className="text-sm">This exact preparation already has an active publication. No new publication was accepted for this request.</p><button type="button" className="btn btn-secondary text-sm" onClick={() => void state.open(existing)}>Open existing publication</button></div>}
       </section>}
@@ -120,8 +120,8 @@ export default function AnalysisSnapshotPublications(props) {
       </section>}
 
       {mode === 'activity' && <section aria-label="Your accepted sharing activity" className="space-y-4">
-        <h3 className="font-semibold">Your accepted sharing actions</h3><p className="text-sm text-textMuted">This private history helps recover a publication or withdrawal after a lost reply. It lists accepted actions; unsent requests are not saved here.</p>
-        {state.activityLoading && <p role="status" className="text-sm text-textMuted">Finding your accepted sharing actions…</p>}
+        <h3 className="font-semibold">Your sharing history</h3><p className="text-sm text-textMuted">Only you see this list. It shows what you published or withdrew, which helps if the connection dropped before you saw a confirmation.</p>
+        {state.activityLoading && <p role="status" className="text-sm text-textMuted">Loading your sharing history…</p>}
         {state.activityLoaded && !state.activity.length && <p className="text-sm text-textMuted">No accepted sharing actions are recorded for your account in this analysis.</p>}
         <ul className="space-y-3">{state.activity.map(item => <li key={item.requestId} className="space-y-2 rounded border border-border bg-surface p-4">
           <p className="text-sm font-semibold">{item.request.action === 'publish' ? 'Published a snapshot' : 'Withdrew a snapshot'}</p><p className="text-xs text-textMuted">Accepted {time(item.acceptance.acceptedAt)} · {item.currentPolicy.state === 'withdrawn' ? 'Snapshot now withdrawn' : 'Snapshot currently published'}</p>

@@ -356,7 +356,7 @@ async function main({ linkedResults = false, typedResults = false, capturedResul
     await recovery.getByRole('button', { name: 'Retry original publication', exact: true }).click(); await until(() => held.observation(), 'The genuine committed publication response was not held.');
     const accepted = held.observation().value, publicationId = accepted.acceptance.publicationId;
     assert(accepted.current.snapshotSha256 === packageSha && JSON.stringify(writes()[1].input) === JSON.stringify(intent), 'The explicit retry changed its recipe or was not really accepted.');
-    await restart(); held.release(); await openPublications(page); await panel(page).getByRole('button', { name: 'Your sharing activity', exact: true }).click();
+    await restart(); held.release(); await openPublications(page); await panel(page).getByRole('button', { name: 'Your sharing history', exact: true }).click();
     await panel(page).getByRole('button', { name: 'Check accepted sharing action', exact: true }).click();
     await panel(page).getByRole('heading', { name: 'Publication accepted', exact: true }).waitFor();
     assert(writes().length === 2, 'Accepted private activity recovery published again after restart.');

@@ -105,7 +105,7 @@ async function verifyInertSharing(context) {
   const publicationId = heldPublish.observation().value.acceptance.publicationId;
   const originalIntent = requests.filter(item => item.actor === 'owner' && item.method === 'POST' && item.pathname === publications).at(-1).input;
   owner = await restart(); heldPublish.release(); await openPublications(owner, study);
-  await panel(owner).getByRole('button', { name: 'Your sharing activity', exact: true }).click();
+  await panel(owner).getByRole('button', { name: 'Your sharing history', exact: true }).click();
   await panel(owner).getByRole('button', { name: 'Check accepted sharing action', exact: true }).click(); await panel(owner).getByRole('heading', { name: 'Publication accepted', exact: true }).waitFor();
   assert(requests.filter(item => item.actor === 'owner' && item.method === 'POST' && item.pathname === publications).length === 1, 'Recovering the accepted inert publication submitted another action.');
   for (const imported of [importedText, importedJson, importedEmpty]) {

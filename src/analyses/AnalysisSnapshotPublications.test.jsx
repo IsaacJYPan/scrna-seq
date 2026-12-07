@@ -99,7 +99,7 @@ async function openPublished(index = 0) {
   await screen.findByTestId('published-findings');
 }
 async function activity() {
-  fireEvent.click(screen.getByRole('button', { name: 'Your sharing activity' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Your sharing history' }));
   await waitFor(() => expect(reads(base + '/requests').length).toBeGreaterThan(0));
 }
 beforeEach(() => {
@@ -133,13 +133,13 @@ it('keeps activity navigation closed until a held initial list confirms the work
   const held = deferred(), value = publicationFull({ viewerUserId: 7, canPublish: true }), receipt = publicationReceipt({ current: value });
   state.publications.set(value.publicationId, value); state.journal.set(receipt.requestId, receipt); state.onList = () => held.promise;
   render(<AnalysisSnapshotPublications {...propsFor()} />); await waitFor(() => expect(reads(base)).toHaveLength(1));
-  expect(screen.getByRole('button', { name: 'Your sharing activity' })).toBeDisabled();
+  expect(screen.getByRole('button', { name: 'Your sharing history' })).toBeDisabled();
   expect(screen.getByText('Checking workspace access before opening your sharing activity…')).toBeVisible();
-  fireEvent.click(screen.getByRole('button', { name: 'Your sharing activity' })); expect(reads(base + '/requests')).toHaveLength(0);
+  fireEvent.click(screen.getByRole('button', { name: 'Your sharing history' })); expect(reads(base + '/requests')).toHaveLength(0);
   expect(screen.queryByLabelText('Your accepted sharing activity')).not.toBeInTheDocument();
   await act(async () => held.resolve(publicationList([value], { scope, canPublish: true })));
-  await waitFor(() => expect(screen.getByRole('button', { name: 'Your sharing activity' })).toBeEnabled());
-  expect(reads(base + '/requests')).toHaveLength(0); fireEvent.click(screen.getByRole('button', { name: 'Your sharing activity' }));
+  await waitFor(() => expect(screen.getByRole('button', { name: 'Your sharing history' })).toBeEnabled());
+  expect(reads(base + '/requests')).toHaveLength(0); fireEvent.click(screen.getByRole('button', { name: 'Your sharing history' }));
   expect(await screen.findByRole('button', { name: 'Check accepted sharing action' })).toBeVisible();
   expect(reads(base + '/requests')).toHaveLength(1); expect(reads(base + '/requests')[0].credentials).toBe('include');
   expect(writes()).toHaveLength(0); expect(writes('withdraw')).toHaveLength(0);
@@ -149,11 +149,11 @@ it('offers an explicit workspace-access retry after initial discovery fails inst
   const value = publicationFull({ viewerUserId: 7, canPublish: true }), receipt = publicationReceipt({ current: value });
   state.publications.set(value.publicationId, value); state.journal.set(receipt.requestId, receipt); state.onList = () => failure(503, 'SHARING_TEMPORARILY_UNAVAILABLE');
   render(<AnalysisSnapshotPublications {...propsFor()} />); await screen.findByRole('alert');
-  expect(screen.getByRole('button', { name: 'Your sharing activity' })).toBeDisabled();
+  expect(screen.getByRole('button', { name: 'Your sharing history' })).toBeDisabled();
   expect(screen.getByText('Check workspace access to open your sharing activity. Use Refresh sharing access to try again.')).toBeVisible();
-  fireEvent.click(screen.getByRole('button', { name: 'Your sharing activity' })); expect(reads(base + '/requests')).toHaveLength(0);
+  fireEvent.click(screen.getByRole('button', { name: 'Your sharing history' })); expect(reads(base + '/requests')).toHaveLength(0);
   state.onList = undefined; fireEvent.click(screen.getByRole('button', { name: 'Refresh sharing access' }));
-  await waitFor(() => expect(screen.getByRole('button', { name: 'Your sharing activity' })).toBeEnabled());
+  await waitFor(() => expect(screen.getByRole('button', { name: 'Your sharing history' })).toBeEnabled());
   expect(reads(base)).toHaveLength(2); await activity(); expect(await screen.findByRole('button', { name: 'Check accepted sharing action' })).toBeVisible();
   expect(reads(base + '/requests')).toHaveLength(1); expect(writes()).toHaveLength(0);
 });
