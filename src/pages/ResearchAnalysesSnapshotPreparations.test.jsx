@@ -63,7 +63,7 @@ it('keeps a dirty overview and private preparation draft across ordinary back/re
   fireEvent.change(question(), { target: { value: 'Unsent scientific interpretation.' } }); await enterPreparation();
   expect(within(preparation()).getByLabelText('Preparation saved context')).toHaveTextContent('Treatment response · saved 1 · overview edited');
   fireEvent.change(preparationDraft(), { target: { value: 'Private selected evidence notes.' } }); await back();
-  expect(question()).toHaveValue('Unsent scientific interpretation.'); expect(screen.getByRole('button', { name: 'Save changes' })).toBeEnabled();
+  expect(question()).toHaveValue('Unsent scientific interpretation.'); expect(screen.getByRole('button', { name: 'Save now' })).toBeEnabled();
   await enterPreparation(); expect(preparationDraft()).toHaveValue('Private selected evidence notes.');
   expect(updateAnalysis).not.toHaveBeenCalled(); expect(createAnalysis).not.toHaveBeenCalled();
 });
@@ -76,7 +76,7 @@ it('keeps each analysis preparation and overview draft separate while switching 
   expect(preparation()).toHaveAttribute('data-analysis', second.id); expect(preparationDraft()).toHaveValue('');
   fireEvent.change(preparationDraft(), { target: { value: 'Second preparation selection.' } });
   fireEvent.click(within(preparation()).getByRole('button', { name: 'Return to save changes' }));
-  await waitFor(() => expect(screen.getByRole('button', { name: 'Save changes' })).toHaveFocus());
+  await waitFor(() => expect(screen.getByRole('button', { name: 'Save now' })).toHaveFocus());
   expect(question()).toHaveValue('Second unsent question.'); expect(within(overview()).getByRole('textbox', { name: 'Analysis name' })).toHaveValue(second.name);
   await openAnalysis(); expect(question()).toHaveValue('First unsent question.'); await enterPreparation();
   expect(preparationDraft()).toHaveValue('First preparation selection.'); await back(); await openAnalysis(second); await enterPreparation();
@@ -123,7 +123,7 @@ it('offers current readers saved preparations without making the analysis or pre
   render(<ResearchAnalyses {...defaults} role="viewer" />); await openAnalysis();
   expect(screen.queryByRole('button', { name: 'Prepare sharing', exact: true })).not.toBeInTheDocument(); await enterPreparation('Saved preparations');
   expect(preparation()).toHaveAttribute('data-writable', 'false'); expect(preparationDraft()).toBeDisabled(); await back();
-  expect(question()).toHaveAttribute('readonly'); expect(screen.queryByRole('button', { name: 'Save changes' })).not.toBeInTheDocument();
+  expect(question()).toHaveAttribute('readonly'); expect(screen.queryByRole('button', { name: 'Save now' })).not.toBeInTheDocument();
 });
 
 it('returns natural phone navigation focus to preparation entry and save without silently committing the overview draft', async () => {
@@ -131,6 +131,6 @@ it('returns natural phone navigation focus to preparation entry and save without
   fireEvent.change(question(), { target: { value: 'Phone overview draft.' } }); await enterPreparation(); await back();
   expect(question()).toHaveValue('Phone overview draft.'); await enterPreparation();
   fireEvent.click(within(preparation()).getByRole('button', { name: 'Return to save changes' }));
-  await waitFor(() => expect(screen.getByRole('button', { name: 'Save changes' })).toHaveFocus());
+  await waitFor(() => expect(screen.getByRole('button', { name: 'Save now' })).toHaveFocus());
   expect(question()).toHaveValue('Phone overview draft.'); expect(updateAnalysis).not.toHaveBeenCalled();
 });

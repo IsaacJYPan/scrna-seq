@@ -76,7 +76,7 @@ async function verifyPreparations(env) {
   await form(page).locator('summary').filter({ hasText: /^Notes and reproduction prerequisites/ }).click();
   await form(page).getByRole('textbox', { name: 'Summary (optional)', exact: true }).fill('Private exact preview with four supplied result formats.');
   await form(page).getByRole('button', { name: 'Return to save changes', exact: true }).click();
-  await until(() => page.getByRole('button', { name: 'Save changes', exact: true }).evaluate(node => node === document.activeElement), 'Returning to save did not restore the overview save focus.');
+  await until(() => page.getByRole('button', { name: 'Save now', exact: true }).evaluate(node => node === document.activeElement), 'Returning to save did not restore the overview save focus.');
   assert(await page.getByRole('textbox', { name: 'Research question or notes', exact: true }).inputValue() === dirty, 'Preparing discarded the unsaved overview.');
   await openAnalysis(page, otherStudy); await page.getByRole('button', { name: 'Prepare sharing', exact: true }).click();
   await form(page).waitFor();

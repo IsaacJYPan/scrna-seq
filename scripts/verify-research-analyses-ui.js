@@ -172,7 +172,7 @@ async function main({ artifactDirectory } = {}) {
     await target.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
   }
   async function save(target, expected = 200) {
-    const button = selected(target).getByRole('button', { name: /^(Save changes|Saving…)$/ });
+    const button = selected(target).getByRole('button', { name: /^(Save now|Saving…)$/ });
     await waitFor(async () => (await button.textContent()) !== 'Saving…', 'An automatic save did not finish.');
     if (expected === 200 && !(await button.isEnabled())) {
       // Edits save on their own after a short pause; read back what was stored.
@@ -335,7 +335,7 @@ async function main({ artifactDirectory } = {}) {
     const desktopSelection = {
       name: await boundsInViewport(selected(page).getByLabel('Analysis name', { exact: true })),
       notes: await boundsInViewport(selected(page).getByRole('textbox', { name: /^Research question or notes/ })),
-      save: await boundsInViewport(selected(page).getByRole('button', { name: 'Save changes', exact: true })),
+      save: await boundsInViewport(selected(page).getByRole('button', { name: 'Save now', exact: true })),
       archive: await boundsInViewport(selected(page).getByRole('button', { name: 'Archive', exact: true })),
     };
     uiMeasurements.desktopNaturalSelection = desktopSelection;
@@ -449,7 +449,7 @@ async function main({ artifactDirectory } = {}) {
     const viewer = await login(users.viewer);
     await openAnalyses(viewer); await openAnalysis(viewer, colleagueName);
     assert(await selected(viewer).getByLabel('Analysis name', { exact: true }).getAttribute('readonly') !== null, 'Viewer name editing is enabled.');
-    assert(await selected(viewer).getByRole('button', { name: 'Save changes', exact: true }).count() === 0
+    assert(await selected(viewer).getByRole('button', { name: 'Save now', exact: true }).count() === 0
       && await viewer.getByRole('button', { name: 'New analysis', exact: true }).count() === 0, 'Viewer mutation controls are visible.');
     const viewerRead = await browserApi(viewer, exactPath());
     assert(viewerRead.status === 200 && viewerRead.value.analysis.references.every(item => item.access === 'restricted'), 'Project readability incorrectly broadened private source access.');
