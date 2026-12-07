@@ -191,6 +191,16 @@
     box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--color-textMuted) 30%, transparent) !important;
     opacity: 1 !important;
   }
+  /* On dark surfaces a filled gray reads as raised, so disabled buttons
+     become a faint outline instead. */
+  :root[data-theme="dark"] .btn:disabled,
+  :root[data-theme="dark"] .btn[aria-disabled="true"] {
+    background-color: transparent !important;
+    color: color-mix(in srgb, var(--color-textMuted) 75%, transparent) !important;
+    border-color: color-mix(in srgb, var(--color-textMuted) 25%, transparent) !important;
+    box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--color-textMuted) 25%, transparent) !important;
+    opacity: 1 !important;
+  }
   .btn-secondary {
     @apply bg-surface border border-border text-text focus-visible:ring-primary;
   }
@@ -231,6 +241,7 @@
     font: inherit;
   }
   .input::placeholder, input::placeholder, textarea::placeholder { color: var(--color-textMuted); opacity: 0.7; }
+  :root[data-theme="dark"] :is(.input, input, textarea)::placeholder { opacity: 0.85; }
   textarea.input { min-height: 5rem; padding-block: 0.625rem; }
   .badge {
     display: inline-flex;

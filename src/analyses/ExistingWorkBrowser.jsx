@@ -137,7 +137,7 @@ export default function ExistingWorkBrowser({ projectId, userId, projectName, ca
           </button></li>)}
         </ul>
         {loading && <p role="status" className="py-4 text-sm text-textMuted">Finding saved work…</p>}
-        {loaded && !error && !items.length && <div className="py-6 text-sm"><p className="font-medium">No {kind === 'objects' ? 'analysis versions' : kind === 'workflows' ? 'saved workflows' : 'saved results or files'} yet</p><p className="mt-2 text-textMuted">{kind === 'workflows' ? 'Save a workflow in Pipelines to retain its method source, settings and results here.' : 'Run a pipeline on a dataset. Each run saves a version and its results here.'}</p></div>}
+        {loaded && !error && !items.length && <div className="py-6 text-sm"><p className="font-medium">No {kind === 'objects' ? 'analysis versions' : kind === 'workflows' ? 'saved workflows' : 'saved results or files'} yet</p><p className="mt-2 text-textMuted">{kind === 'workflows' ? 'Save a workflow in Pipelines to keep its code, settings and results here.' : kind === 'objects' ? 'Run a pipeline on a dataset. Each run saves a version and its results here.' : 'Import a table, figure or other file under Runs & results, or save one from a run, and it appears here.'}</p></div>}
         {cursor && <button type="button" className="btn btn-secondary mt-3 shrink-0 text-sm" disabled={loading || blocked || !!pending} onClick={() => void load(cursor)}>More saved work</button>}
       </div>
       <div ref={detail} className="min-h-0 overflow-auto pb-6 pr-1" style={{ display: !wide && !detailOpen ? 'none' : 'block' }}>

@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useState } from 'react';
+import { APP_NAME } from '../brand';
 import { CheckCircle2, Cpu, Laptop, Loader2, Server, Trash2 } from 'lucide-react';
 import { apiUrl } from '../api';
 import { formatDay } from '../dates';
@@ -123,7 +124,7 @@ export default function ComputeRunners({ isActive }) {
             // An edited code has not been tried yet; drop the last attempt's error.
             setPairing((current) => (current.phase === 'error' ? { phase: 'idle', message: '' } : current));
           }}
-          aria-describedby={codeLength > 0 && codeLength !== 8 ? 'runner-code-hint' : undefined}
+          aria-describedby={codeLength !== 8 ? 'runner-code-hint' : undefined}
           placeholder="ABCD-1234"
           autoComplete="off"
           spellCheck={false}
@@ -145,10 +146,12 @@ export default function ComputeRunners({ isActive }) {
       <button type="submit" className="btn btn-primary" disabled={codeLength !== 8 || pairing.phase === 'saving'}>
         {pairing.phase === 'saving' ? 'Connecting…' : 'Connect'}
       </button>
-      {codeLength > 0 && codeLength !== 8 && <p id="runner-code-hint" className="basis-full text-xs text-textMuted">
-        {codeLength > 8 ? 'The code has 8 letters and digits; this has too many.'
+      {/* Always present, so the card does not grow on the first keystroke. */}
+      <p id="runner-code-hint" className="min-h-4 basis-full text-xs text-textMuted">
+        {codeLength === 8 ? '' : codeLength === 0 ? 'Enter the 8-character code to connect.'
+          : codeLength > 8 ? 'The code has 8 letters and digits; this has too many.'
           : `${8 - codeLength} more character${8 - codeLength === 1 ? '' : 's'} to go.`}
-      </p>}
+      </p>
     </form>
   );
 
@@ -233,7 +236,7 @@ export default function ComputeRunners({ isActive }) {
             <p className="mt-1 text-sm leading-6 text-textMuted">
               {inDesktopApp
                 ? <>Choose <strong className="font-semibold text-text">This computer…</strong> from the app menu to run analyses here.</>
-                : <>Open the desktop app on that computer and choose <strong className="font-semibold text-text">This computer…</strong> from its menu.</>}
+                : <>Open the desktop app on that computer and choose <strong className="font-semibold text-text">This computer…</strong> from the {APP_NAME} menu at the top.</>}
             </p>
           )}
           {!pendingCode && (
@@ -245,7 +248,7 @@ export default function ComputeRunners({ isActive }) {
                   unpack it. It needs Node.js 20 or later and R with the Seurat packages.
                 </li>
                 <li>In the unpacked <code className="rounded bg-background px-1">cairn-runner</code> folder, run <code className="rounded bg-background px-1 break-all">node cairn-runner.cjs pair --server {window.location.origin}</code>.</li>
-                <li>Enter the code shown below (like ABCD-1234), then start it with <code className="rounded bg-background px-1">node cairn-runner.cjs start</code>.</li>
+                <li>That command prints a code (like ABCD-1234). Type it into the Code box below, press Connect, then start the runner with <code className="rounded bg-background px-1">node cairn-runner.cjs start</code>.</li>
               </ol>
               {codeForm}
             </details>
