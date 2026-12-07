@@ -102,9 +102,9 @@ it('keeps the last readiness verdict in the connection details after the check c
   render(<ExecutionTargetIndicator userId={1} projectId="project_one" />);
   fireEvent.click(screen.getByText('Connection details')); fireEvent.click(screen.getByRole('button', { name: 'Check server readiness' }));
   const dialog = await screen.findByRole('dialog', { name: 'Server readiness' });
-  expect(await screen.findAllByText('Guided R needs an R update. Guided analyses may fail until it is fixed.')).not.toHaveLength(0);
+  expect(await screen.findAllByText('The pipeline R service needs an R update. Pipeline runs may fail until it is fixed.')).not.toHaveLength(0);
   fireEvent.click(screen.getByRole('button', { name: 'Close server readiness' }));
   expect(dialog).not.toBeInTheDocument();
-  expect(screen.getByText('Guided R needs an R update. Guided analyses may fail until it is fixed.')).toBeInTheDocument();
-  expect(screen.getByText('Analysis server · needs attention')).toHaveAttribute('title', 'Guided R needs an R update. Guided analyses may fail until it is fixed.');
+  expect(screen.getByText('The pipeline R service needs an R update. Pipeline runs may fail until it is fixed.')).toBeInTheDocument();
+  expect(screen.getByText('Analysis server · needs attention')).toHaveAttribute('title', 'The pipeline R service needs an R update. Pipeline runs may fail until it is fixed.');
 });

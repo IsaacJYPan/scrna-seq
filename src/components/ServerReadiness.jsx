@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useId, useRef, useState } from 'react';
-import { RefreshCw, X } from 'lucide-react';
+import { Copy, RefreshCw, X } from 'lucide-react';
 import { READINESS_REMEDIATIONS, readRuntimeReadiness, readinessFailureMessage, readinessVerdict } from '../runtime/runtimeReadiness';
 import { formatDateTime } from '../dates';
 
@@ -10,7 +10,19 @@ const LABELS = {
   missing: 'Storage unavailable', 'not-writable': 'Storage not writable', 'insufficient-resources': 'Insufficient resources', unsupported: 'Not supported',
 };
 const ACCESS = { allowed: 'Execution access allowed', 'access-required': 'Execution access required', 'access-revoked': 'Execution access revoked', 'demo-disabled': 'Unavailable in the demonstration', unknown: 'Execution access not verified' };
-const SCOPE = { guided: 'Guided analysis', workers: 'Queued analysis', 'private-r': 'Custom R', 'private-r-work': 'Custom R temporary storage', 'private-r-storage': 'Custom R result storage', 'durable-storage': 'Saved project storage', 'private-storage': 'Private input storage' };
+const SCOPE = { guided: 'Standard pipelines', workers: 'Background runs', 'private-r': 'R console', 'private-r-work': 'R console temporary files', 'private-r-storage': 'R console saved outputs', 'durable-storage': 'Saved project files', 'private-storage': 'Uploaded input files' };
+// What a researcher loses when a scope has a problem, in their terms.
+const IMPACT = { guided: 'running pipelines', workers: 'background runs', 'private-r': 'the R console', 'private-r-work': 'the R console', 'private-r-storage': 'the R console', 'durable-storage': 'saving results', 'private-storage': 'uploading data' };
+const OPTIONAL_PACKAGES = { CellChat: 'cell-cell communication', clusterProfiler: 'pathway analysis', fgsea: 'pathway analysis', 'org.Mm.eg.db': 'mouse gene annotation', 'org.Hs.eg.db': 'human gene annotation' };
+function impactSummary(groups) {
+  const items = [];
+  const add = value => { if (value && !items.includes(value)) items.push(value); };
+  for (const group of groups) {
+    if (group.code === 'MISSING_PACKAGE' && group.packages.length && group.packages.every(name => OPTIONAL_PACKAGES[name])) group.packages.forEach(name => add(OPTIONAL_PACKAGES[name]));
+    else add(IMPACT[group.scope]);
+  }
+  return items;
+}
 const date = value => value ? formatDateTime(value) : 'Not recorded';
 function bytes(value) {
   if (value == null) return 'Not verified';
@@ -61,6 +73,7 @@ export default function ServerReadiness({ projectId, userId, target, onClose, on
   const [stale, setStale] = useState(false);
   const [refresh, setRefresh] = useState(0);
   const [technicalOpen, setTechnicalOpen] = useState(false);
+  const [copied, setCopied] = useState(false);
   const panel = useRef(null), closeButton = useRef(null), request = useRef(0);
   const close = useRef(onClose); close.current = onClose;
   const reported = useRef(onReport); reported.current = onReport;
@@ -82,7 +95,7 @@ export default function ServerReadiness({ projectId, userId, target, onClose, on
   useEffect(() => {
     const current = ++request.current;
     const controller = new AbortController();
-    setReport(null); setError(''); setStale(false);
+    setReport(null); setError(''); setStale(false); setCopied(false);
     if (!userId) {
       setChecking(false); setError('Sign in to the selected server to check readiness.');
     } else if (disconnected) {
@@ -145,8 +158,19 @@ export default function ServerReadiness({ projectId, userId, target, onClose, on
         {report && <>
           <p className={`rounded-lg border p-3 font-medium ${verdict.ok ? 'border-success/40 bg-success/10 text-success' : verdict.ok === false ? 'border-amber-500/40 bg-amber-500/10 text-amber-800 dark:text-amber-200' : 'border-border bg-background text-textMuted'}`}>{verdict.text}</p>
           {stale && <p role="status" className="rounded-lg border border-border bg-background p-3 text-xs text-textMuted">This observation is no longer current. Check again before planning heavy work.</p>}
-          {visibleIssues.length > 0 && <section aria-label="Readiness actions" className="space-y-3"><h3 className="font-semibold">What to do</h3><ul className="space-y-3">{groupedIssues.map(issue => <li key={issue.key} className="rounded-lg border border-amber-500/30 bg-amber-500/5 p-3"><p className="text-xs font-medium">{SCOPE[issue.scope]}{issue.packages.length > 0 && ` · ${issue.packages.join(', ')}`}</p><p className="mt-1 text-xs leading-relaxed text-textMuted">{READINESS_REMEDIATIONS[issue.code]}</p></li>)}</ul></section>}
-          {verdict.ok === false && <p className="text-sm text-textMuted">If you cannot fix this yourself, contact the person who runs this server and share the actions above.</p>}
+          {visibleIssues.length > 0 && <>
+            <p className="text-sm"><span className="font-medium">May not work right now:</span> {impactSummary(groupedIssues).join(', ')}.</p>
+            <section aria-label="Readiness actions" className="space-y-2">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <h3 className="font-semibold">For the person who runs this server</h3>
+                <button type="button" className="btn btn-secondary inline-flex items-center gap-2 text-xs" onClick={() => {
+                  const text = [`Server readiness for ${target?.name || endpoint} (${date(report.checkedAt)})`, verdict.text, ...groupedIssues.map(issue => `- ${SCOPE[issue.scope]}${issue.packages.length ? ` · ${issue.packages.join(', ')}` : ''}: ${READINESS_REMEDIATIONS[issue.code]}`)].join('\n');
+                  navigator.clipboard?.writeText(text).then(() => setCopied(true), () => setCopied(false));
+                }}><Copy size={14} aria-hidden="true" />{copied ? 'Copied' : 'Copy for them'}</button>
+              </div>
+              <ul className="divide-y divide-border rounded-lg border border-border bg-background">{groupedIssues.map(issue => <li key={issue.key} className="px-3 py-2"><p className="text-xs font-medium">{SCOPE[issue.scope]}{issue.packages.length > 0 && ` · ${issue.packages.join(', ')}`}</p><p className="mt-0.5 text-xs leading-relaxed text-textMuted">{READINESS_REMEDIATIONS[issue.code]}</p></li>)}</ul>
+            </section>
+          </>}
           <details className="rounded-lg border border-border p-3" open={technicalOpen} onToggle={event => setTechnicalOpen(event.currentTarget.open)}>
             <summary className="cursor-pointer font-medium">Technical details</summary>
             <div className="mt-4 space-y-5">

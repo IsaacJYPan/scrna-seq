@@ -18,7 +18,7 @@ it('checks the selected server without dispatching analyses and displays exact e
   expect(screen.queryByText('An exact custom R environment has not been verified.')).not.toBeInTheDocument();
   expect(api.createProjectJob).not.toHaveBeenCalled(); expect(api.startPrivateRKernel).not.toHaveBeenCalled();
   expect(api.getRuntimeReadiness).toHaveBeenCalledWith('project_one', { signal: expect.any(AbortSignal) });
-  expect(within(screen.getByRole('region', { name: 'Readiness actions' })).getByText('Guided analysis · CellChat')).toBeVisible();
+  expect(within(screen.getByRole('region', { name: 'Readiness actions' })).getByText('Standard pipelines · CellChat')).toBeVisible();
   fireEvent.click(screen.getByRole('button', { name: 'Check again' })); await waitFor(() => expect(api.getRuntimeReadiness).toHaveBeenCalledTimes(2));
 });
 

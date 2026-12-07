@@ -55,8 +55,8 @@ describe('readinessVerdict', () => {
   it('names the first blocking problem for guided analysis and ignores custom R', async () => {
     const { readinessVerdict } = await import('./runtimeReadiness');
     const base = { service: { state: 'ready' }, guided: { state: 'ready' }, workers: { state: 'ready' }, privateR: { state: 'not-configured' } };
-    expect(readinessVerdict(base)).toEqual({ ok: true, text: 'Ready for guided analysis.' });
-    expect(readinessVerdict({ ...base, guided: { state: 'missing-packages' } }).text).toBe('Guided R is missing R packages. Guided analyses may fail until it is fixed.');
+    expect(readinessVerdict(base)).toEqual({ ok: true, text: 'Ready to run pipelines.' });
+    expect(readinessVerdict({ ...base, guided: { state: 'missing-packages' } }).text).toBe('The pipeline R service is missing R packages. Pipeline runs may fail until it is fixed.');
     expect(readinessVerdict({ ...base, workers: { state: 'unknown' } }).ok).toBeNull();
     expect(readinessVerdict(null)).toBeNull();
   });
