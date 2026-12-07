@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
+import RefreshButton from './RefreshButton';
 import { getExecutionEnvironment, getExecutionHistory, listExecutionHistory } from '../executions/executionHistoryApi';
 import { artifactImageUrl, getArtifactVersion, previewArtifactVersion } from '../artifacts/artifactApi';
 import ExecutionTargetEvidence from './ExecutionTargetEvidence';
@@ -79,7 +80,7 @@ export default function ExecutionHistory({ projectId, userId }) {
   const preview = inspection?.preview;
   return <section aria-label="Run records" className="space-y-4">
     {connection.blocked && <p role="status" className="rounded border border-amber-300 p-3 text-sm">{TARGET_DISCONNECTED_MESSAGE} Previously loaded evidence remains visible. Reconnect and refresh to inspect current status.</p>}
-    <div className="flex flex-wrap items-center justify-between gap-3"><div><p className="text-sm text-textMuted">Review recorded inputs, methods, environments, and results. Missing replay evidence is shown explicitly.</p></div><button className="btn btn-secondary text-sm" disabled={loading} onClick={() => refresh()}>{loading ? 'Refreshing executions…' : 'Refresh executions'}</button></div>
+    <div className="flex flex-wrap items-center justify-between gap-3"><div><p className="text-sm text-textMuted">Review recorded inputs, methods, environments, and results. Missing replay evidence is shown explicitly.</p></div><RefreshButton label="Refresh executions" disabled={loading} loading={loading} onClick={() => refresh()} /></div>
     <label className="text-sm">Run type<select aria-label="Run type" className="input ml-2" value={kind} onChange={event => setKind(event.target.value)}>{Object.entries(kinds).map(([id, label]) => <option key={id} value={id}>{label}</option>)}</select></label>
     {error && <p role="alert" className="text-danger text-sm">{error}</p>}
     <div className="grid gap-4 lg:grid-cols-[minmax(220px,1fr)_minmax(0,2fr)]">

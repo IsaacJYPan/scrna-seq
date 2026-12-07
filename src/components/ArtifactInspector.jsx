@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
+import RefreshButton from './RefreshButton';
 import { getArtifactImportReceipt, importArtifactVersion, listArtifactVersions } from '../artifacts/artifactApi';
 import { artifactImportRequestSha256, prepareArtifactImportRequest, validateArtifactImportReceipt } from '../artifacts/artifactImportReceipt';
 import { artifactBytesLabel as bytesLabel } from '../artifacts/privateRArtifactPolicy';
@@ -159,7 +160,7 @@ function ArtifactInspectorScope({ projectId, canWrite = false, userId }) {
   const frozen = !!pending;
   return <section aria-label="Artifact versions" className="rounded-xl border border-border bg-surface/50 p-5 space-y-4">
     <div className="flex flex-wrap items-center justify-between gap-3"><div><h3 className="text-lg font-semibold">Artifact versions</h3><p className="text-sm text-textMuted">Inspect exact saved files, analysis versions, and private workflow outputs. Full analysis objects stay in storage.</p></div>
-      <button type="button" className="btn btn-secondary text-sm" disabled={loading} onClick={() => refresh()}>{loading ? 'Refreshing artifacts…' : 'Refresh artifacts'}</button>
+      <RefreshButton label="Refresh artifacts" disabled={loading} loading={loading} onClick={() => refresh()} />
     </div>
     {(writer || frozen) && <form onSubmit={submit} className="rounded-lg border border-border p-3 space-y-3" aria-label="Import artifact version">
       <div className="grid gap-3 sm:grid-cols-2"><label className="text-sm">Artifact file<input ref={fileInput} aria-label="Artifact file" className="block w-full mt-1 text-sm" type="file" onChange={event => { if (!pendingRef.current) setFile(event.target.files?.[0] || null); }} disabled={frozen || importing || !writer} /></label>
