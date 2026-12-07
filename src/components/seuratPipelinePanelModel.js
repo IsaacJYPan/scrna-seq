@@ -209,7 +209,10 @@ export function pipelineSettingProblems(params, controls = SEURAT_NUMERIC_CONTRO
   }
   if (params?.applyQcFilter && !problems.minFeaturesFilter && !problems.maxFeaturesFilter
     && Number(params.maxFeaturesFilter) <= Number(params.minFeaturesFilter)) {
-    problems.maxFeaturesFilter = 'Must be larger than the minimum.';
+    const min = Number(params.minFeaturesFilter).toLocaleString('en-US');
+    const max = Number(params.maxFeaturesFilter).toLocaleString('en-US');
+    problems.maxFeaturesFilter = `Must be larger than Min detected genes (${min}).`;
+    problems.minFeaturesFilter = `Must be smaller than Max detected genes (${max}).`;
   }
   // Clustering and UMAP read the first N principal components, so N cannot
   // exceed the number PCA calculates.

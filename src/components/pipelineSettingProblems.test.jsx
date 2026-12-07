@@ -18,7 +18,8 @@ describe('pipelineSettingProblems', () => {
 
   it('requires the QC maximum above the minimum, and skips QC fields when the filter is off', () => {
     const swapped = { ...DEFAULT_SEURAT_PIPELINE_PARAMS, minFeaturesFilter: 500, maxFeaturesFilter: 400 };
-    expect(pipelineSettingProblems(swapped).maxFeaturesFilter).toBe('Must be larger than the minimum.');
+    expect(pipelineSettingProblems(swapped).maxFeaturesFilter).toBe('Must be larger than Min detected genes (500).');
+    expect(pipelineSettingProblems(swapped).minFeaturesFilter).toBe('Must be smaller than Max detected genes (400).');
     expect(pipelineSettingProblems({ ...swapped, maxPercentMt: -1, applyQcFilter: false })).toEqual({});
   });
 
