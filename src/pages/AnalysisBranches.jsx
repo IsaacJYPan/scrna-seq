@@ -309,7 +309,7 @@ export default function AnalysisBranches({ currentWs, datasetInfo, userId, setAc
                 <option value="">Choose one of your saved versions</option>
                 {latestVersions(ownedObjects, [baseObjectId, datasetInfo?.id]).map((object) => <option key={object.id} value={object.id} title={savedAnalysisLabel(object)}>{savedAnalysisLabel(object)}</option>)}
               </select></label>
-              {ownedObjects.length === 0 && <p className="text-xs text-textMuted">Branches start from a saved dataset version, and you have none yet. Load a dataset on Projects or run a pipeline first.</p>}
+              {ownedObjects.length === 0 && <p className="text-xs text-textMuted">Branches start from a saved dataset version, and you have none yet. Add one under Projects or run a pipeline first.</p>}
               <button className="btn btn-primary w-full" disabled={!name.trim() || !baseObjectId || !!busy}>{busy === 'create' ? 'Creating…' : 'Create private branch'}</button>
               {objects.some((object) => Number(object.ownerUserId) !== Number(userId)) && (
                 <div className="rounded-lg border border-primary/25 bg-primary/5 p-3 text-xs text-textMuted">

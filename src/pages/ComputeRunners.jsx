@@ -245,7 +245,7 @@ export default function ComputeRunners({ isActive }) {
                   unpack it. It needs Node.js 20 or later and R with the Seurat packages.
                 </li>
                 <li>In the unpacked <code className="rounded bg-background px-1">cairn-runner</code> folder, run <code className="rounded bg-background px-1 break-all">node cairn-runner.cjs pair --server {window.location.origin}</code>.</li>
-                <li>Enter the 8-character code it shows below, then start it with <code className="rounded bg-background px-1">node cairn-runner.cjs start</code>.</li>
+                <li>Enter the code shown below (like ABCD-1234), then start it with <code className="rounded bg-background px-1">node cairn-runner.cjs start</code>.</li>
               </ol>
               {codeForm}
             </details>
