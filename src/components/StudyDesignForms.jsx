@@ -71,6 +71,7 @@ export function ConditionsForm({ conditions, conditionName, setConditionName, bu
           {busy === 'condition' && <Loader2 size={14} className="animate-spin" />}Add condition
         </button>
       </div>
+      {!conditionName.trim() && !busy && <p className="text-xs text-textMuted">Type a condition name to add it.</p>}
       {duplicate && (
         <p className="text-sm text-danger" role="status">
           {duplicate.name === conditionName.trim()

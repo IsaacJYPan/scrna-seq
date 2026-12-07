@@ -107,9 +107,7 @@ export default function AccountSecurity({ user, isActive = true, onPasswordChang
               onChange={setNewPassword}
               autoComplete="new-password"
             />
-            {newPassword && !meetsLength && (
-              <p className="-mt-2 text-sm text-textMuted">{passwordPolicy.minLength - newPasswordLength} more characters to go.</p>
-            )}
+            <p className="-mt-2 min-h-5 text-sm text-textMuted" aria-live="polite">{newPassword && !meetsLength ? `${passwordPolicy.minLength - newPasswordLength} more characters to go.` : ''}</p>
             <PasswordField
               id="confirm-password"
               label="Confirm new password"
