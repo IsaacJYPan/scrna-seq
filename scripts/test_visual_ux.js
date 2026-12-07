@@ -1598,7 +1598,7 @@ async function main() {
           assert('Study Design: multi-condition contrast is visible',
             await page.getByText('Treated vs control', { exact: true }).count() === 1);
           assert('Study Design: biological replication is represented',
-            await page.getByText(/4 registered samples\./).count() === 1);
+            await page.getByText(/4 registered samples[.:]/).count() === 1);
         }
 
         if (tab.id === 'expert-r') {
