@@ -350,7 +350,7 @@ export default function Sidebar({
           ref={collapseRef}
           type="button"
           aria-label="Collapse sidebar"
-          className="h-12 w-full shrink-0 flex items-center px-4 border-b border-border hover:bg-black/5 transition-colors cursor-pointer group text-left"
+          className="h-12 w-full shrink-0 flex items-center px-4 border-b border-border hover:bg-black/5 transition-colors cursor-pointer group text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary"
           onClick={() => setIsCollapsed(true)}
         >
           <span className="nav-workspace-name text-text truncate flex-1 leading-none">{currentWorkspace?.name || APP_NAME}</span>
