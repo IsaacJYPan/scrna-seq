@@ -1222,10 +1222,12 @@ export function SeuratPipelinePanel({
               <div className="min-w-0">
                 <p className="text-xs text-textMuted">Analysis to inspect</p>
                 <p className="mt-1 break-words font-semibold text-text">{selectedObject?.displayName || selectedObject?.name || 'No dataset selected'}</p>
-                {!guidedReady && <p className="mt-1 text-sm text-textMuted">Open an analysis in the workspace to start inspecting its steps.</p>}
+                {!guidedReady && <p className="mt-1 text-sm text-textMuted">{selectedObject?.objectType === 'matrix'
+                  ? 'These files have not been analyzed yet. Run the whole pipeline on them first, then inspect the result here one step at a time.'
+                  : 'Open an analysis in the workspace to start inspecting its steps.'}</p>}
               </div>
               <button type="button" onClick={() => setActiveTab?.('workspace')} className="btn btn-secondary text-sm">
-                {guidedReady ? 'Change analysis' : 'Choose / open analysis'}
+                {guidedReady ? 'Change analysis' : 'Choose a dataset'}
               </button>
             </div>
             <ol className="divide-y divide-border rounded border border-border bg-background/40">

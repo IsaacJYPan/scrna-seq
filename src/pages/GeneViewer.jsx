@@ -246,7 +246,7 @@ export default function GeneViewer({ datasetInfo, pipelineState, userEmail, obje
               aria-label="Find a gene"
               value={query}
               onChange={e => handleQueryChange(e.target.value)}
-              placeholder="Find a gene, e.g. CD3E or LYZ"
+              placeholder="Find a gene, e.g. CD3E"
               className="w-full bg-background border border-border rounded-lg py-2 pl-9 pr-3 text-sm text-text focus:outline-none focus:border-primary placeholder:text-slate-400"
             />
             {suggestions.length > 0 && (
