@@ -45,6 +45,8 @@ export default function LoadModal({
   const [demoInstalled, setDemoInstalled] = useState(null);
   // null = not known yet; .rds stays offered unless R says opening it is off.
   const [rdsLoadEnabled, setRdsLoadEnabled] = useState(null);
+  // null = not known yet; .h5ad stays offered unless R says SeuratDisk is missing.
+  const [h5adLoadEnabled, setH5adLoadEnabled] = useState(null);
   React.useEffect(() => {
     let cancelled = false;
     Promise.resolve(window.electronAPI?.apiRequest?.('/health'))
@@ -53,6 +55,8 @@ export default function LoadModal({
         if (!cancelled && typeof installed === 'boolean') setDemoInstalled(installed);
         const rdsLoad = Array.isArray(health?.rds_load) ? health.rds_load[0] : health?.rds_load;
         if (!cancelled && typeof rdsLoad === 'boolean') setRdsLoadEnabled(rdsLoad);
+        const h5adLoad = Array.isArray(health?.h5ad_load) ? health.h5ad_load[0] : health?.h5ad_load;
+        if (!cancelled && typeof h5adLoad === 'boolean') setH5adLoadEnabled(h5adLoad);
       })
       .catch(() => {});
     return () => { cancelled = true; };
@@ -368,7 +372,10 @@ export default function LoadModal({
       legacy: true,
       icon: <Database size={22} className="text-amber-400" />,
       title: 'H5AD / H5Seurat',
-      desc: 'AnnData (.h5ad) or .h5seurat files. Needs the SeuratDisk R package.',
+      desc: h5adLoadEnabled === false
+        ? 'Not available: this analysis server does not have the SeuratDisk R package that opens .h5ad and .h5seurat files.'
+        : 'AnnData (.h5ad) or .h5seurat files. Needs the SeuratDisk R package.',
+      unavailable: h5adLoadEnabled === false,
       action: loadH5,
     },
   ];
@@ -401,7 +408,8 @@ export default function LoadModal({
         </div>
         <div className="flex-1 min-w-0">
           <div className="flex flex-wrap items-center gap-2 mb-0.5">
-            <span className="font-bold text-text text-sm">{opt.title}</span>
+            <span className={`font-bold text-sm ${opt.unavailable ? 'text-textMuted' : 'text-text'}`}>{opt.title}</span>
+            {opt.unavailable && <span className="rounded border border-border px-1.5 py-0.5 text-xs text-textMuted">Unavailable</span>}
             {active && (
               <span role="status" className="text-xs font-semibold px-1.5 py-0.5 rounded border text-primary bg-primary/10 border-primary/20">
                 Loading…<span className="sr-only"> {opt.title}</span>

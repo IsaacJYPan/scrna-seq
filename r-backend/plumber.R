@@ -184,6 +184,8 @@ function(res) {
     datasets = list(pbmc3k = dir.exists(pbmc3k_demo_path())),
     # Whether the load dialog can offer opening .rds files (off unless trusted).
     rds_load = identical(Sys.getenv("ALLOW_TRUSTED_RDS_LOAD"), "true"),
+    # Whether .h5ad/.h5seurat files can be opened (needs the optional SeuratDisk package).
+    h5ad_load = package_available("SeuratDisk"),
     packages = list(
       Seurat = package_available("Seurat"),
       dplyr = package_available("dplyr"),
