@@ -124,7 +124,7 @@ async function main({ artifactDirectory } = {}) {
   }
   async function browse(target, name = snapshot.name) {
     await nav(target, 'Analyses');
-    if (!(await existing(target).isVisible())) await target.getByRole('button', { name: 'Link saved work', exact: true }).click();
+    if (!(await existing(target).isVisible())) await target.getByRole('button', { name: 'Browse saved work', exact: true }).click();
     const back = existing(target).getByRole('button', { name: 'All saved work', exact: true });
     const category = existing(target).getByRole('combobox', { name: 'Saved work category', exact: true });
     await until(async () => await category.isVisible() || await back.isVisible(), 'The saved-work list or detail navigation did not become visible.');

@@ -96,8 +96,8 @@ async function main({ artifactDirectory } = {}) {
     await selected(target).getByLabel('Analysis name', { exact: true }).waitFor();
   }
   async function bring(target) {
-    await target.getByRole('button', { name: 'Link saved work', exact: true }).click();
-    await work(target).getByRole('heading', { name: 'Link saved work into an analysis', exact: true }).waitFor();
+    await target.getByRole('button', { name: 'Browse saved work', exact: true }).click();
+    await work(target).getByRole('heading', { name: 'Browse saved work and link it into an analysis', exact: true }).waitFor();
     await until(async () => !(await work(target).getByText('Finding saved work…', { exact: true }).isVisible()), 'The saved-work catalog did not load.');
   }
   async function showList(target) {

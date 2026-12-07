@@ -292,7 +292,7 @@ function ProjectAnalyses({ projectId, projectName, role, userId, theme, isActive
       <header className="mb-7 flex shrink-0 flex-wrap items-start justify-between gap-4">
         <div><h2 className="page-title">Analyses</h2></div>
         <div className="flex flex-wrap items-center gap-3">{notice && <p role="status" className="text-sm text-success">{notice}</p>}<button ref={adoptionButton} type="button" className="btn btn-secondary inline-flex items-center gap-2 text-sm" disabled={!!mutation || connection.blocked || !!pendingCreate.current}
-          onClick={() => { setAdoptionVisited(true); setAdoptionOpen(true); }}><FileText size={16} />Link saved work</button>
+          onClick={() => { setAdoptionVisited(true); setAdoptionOpen(true); }}><FileText size={16} />Browse saved work</button>
           {canWrite && <button type="button" className="btn btn-primary inline-flex items-center gap-2" disabled={!!mutation || connection.blocked}
           onClick={() => { setCreating(true); setError(''); setNotice(''); }}><Plus size={16} />New analysis</button>}</div>
       </header>
@@ -329,7 +329,7 @@ function ProjectAnalyses({ projectId, projectName, role, userId, theme, isActive
               {!canWrite && <span className="text-xs text-textMuted">View access</span>}{dirty && <span role="status" className="text-xs text-primary">Draft edited</span>}</div>
             <div className="flex flex-wrap gap-2">
               <button type="button" className="btn btn-secondary inline-flex items-center gap-2 text-sm" onClick={() => { setNotebookVisited(true); setNotebookOpen(true); }}><FileText size={15} />Open documents</button>
-              <button ref={attachmentsButton} type="button" className="btn btn-secondary inline-flex items-center gap-2 text-sm" onClick={() => { setAttachmentsVisited(true); setAttachmentsOpen(true); }}><Link2 size={15} />Outside results</button>
+              <button ref={attachmentsButton} type="button" className="btn btn-secondary inline-flex items-center gap-2 text-sm" onClick={() => { setAttachmentsVisited(true); setAttachmentsOpen(true); }}><Link2 size={15} />Attach outside results</button>
               <button ref={preparationButton} type="button" className="btn btn-secondary inline-flex items-center gap-2 text-sm" onClick={() => { setPreparationAnalyses(previous => ({ ...previous, [selected.id]: selected })); setPreparationOpen(true); }}><FileText size={15} />{canWrite && selected.status === 'active' ? 'Prepare sharing' : 'Saved preparations'}</button>
               <button ref={publicationsButton} type="button" className="btn btn-secondary inline-flex items-center gap-2 text-sm" onClick={() => {
                 setPublicationAnalyses(previous => ({ ...previous, [selected.id]: { analysis: selected, seed: null, returnToPreparation: false } })); setPublicationsOpen(true);

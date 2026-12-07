@@ -88,12 +88,12 @@ it('preserves existing notebook source and outside-result inspection context whi
   fireEvent.click(screen.getByRole('button', { name: 'Open documents' }));
   fireEvent.change(await screen.findByRole('textbox', { name: 'Unsent notebook source' }), { target: { value: 'ncol(unsaved_object)' } });
   fireEvent.click(screen.getByRole('button', { name: 'Back from documents' }));
-  fireEvent.click(screen.getByRole('button', { name: 'Outside results' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Attach outside results' }));
   fireEvent.change(await screen.findByRole('textbox', { name: 'Chosen outside source' }), { target: { value: 'Earlier exact CSV revision and discussion.' } });
   fireEvent.click(screen.getByRole('button', { name: 'Back from outside results' }));
   await enterPreparation(); fireEvent.change(preparationDraft(), { target: { value: 'Only a private sharing selection.' } }); await back();
   fireEvent.click(screen.getByRole('button', { name: 'Open documents' })); expect(screen.getByRole('textbox', { name: 'Unsent notebook source' })).toHaveValue('ncol(unsaved_object)');
-  fireEvent.click(screen.getByRole('button', { name: 'Back from documents' })); fireEvent.click(screen.getByRole('button', { name: 'Outside results' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Back from documents' })); fireEvent.click(screen.getByRole('button', { name: 'Attach outside results' }));
   expect(screen.getByRole('textbox', { name: 'Chosen outside source' })).toHaveValue('Earlier exact CSV revision and discussion.');
   expect(updateAnalysis).not.toHaveBeenCalled(); expect(createAnalysis).not.toHaveBeenCalled();
 });
