@@ -73,6 +73,32 @@ describe('Workspace backend-backed project/object UI', () => {
     selectedObjectIds: ['local_1'],
   };
 
+  it('renames the active project for owners and hides the control for viewers', async () => {
+    const onRenameProject = vi.fn(async () => {});
+    const { unmount } = renderWorkspace({ currentWs: workspaceWithAnalysis, onRenameProject });
+    fireEvent.click(screen.getByRole('button', { name: 'Rename project' }));
+    const input = screen.getByRole('textbox', { name: 'New project name' });
+    expect(input).toHaveValue('PBMC Project');
+    fireEvent.change(input, { target: { value: '  PBMC atlas  ' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Save name' }));
+    await waitFor(() => expect(onRenameProject).toHaveBeenCalledWith('proj_1', 'PBMC atlas'));
+    await waitFor(() => expect(screen.queryByRole('textbox', { name: 'New project name' })).not.toBeInTheDocument());
+    unmount();
+    renderWorkspace({
+      currentWs: { ...workspaceWithAnalysis, projects: [{ id: 'proj_1', name: 'PBMC Project', role: 'viewer' }] },
+      onRenameProject,
+    });
+    expect(screen.queryByRole('button', { name: 'Rename project' })).not.toBeInTheDocument();
+  });
+
+  it('shows why a rename failed', async () => {
+    renderWorkspace({ currentWs: workspaceWithAnalysis, onRenameProject: vi.fn(async () => { throw new Error('boom'); }) });
+    fireEvent.click(screen.getByRole('button', { name: 'Rename project' }));
+    fireEvent.change(screen.getByRole('textbox', { name: 'New project name' }), { target: { value: 'New name' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Save name' }));
+    expect(await screen.findByRole('alert')).toBeInTheDocument();
+  });
+
   it('keeps analysis actions open when the pointer leaves the row and closes with Escape', () => {
     renderWorkspace({ currentWs: workspaceWithAnalysis });
     const trigger = screen.getByRole('button', { name: 'Object options' });

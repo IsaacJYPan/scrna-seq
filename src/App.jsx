@@ -572,6 +572,13 @@ export default function App() {
     return project;
   }, [patchActiveWorkspace, user]);
 
+  const handleRenameProject = useCallback(async (projectId, name) => {
+    const updated = await window.electronAPI.updateProject(projectId, { name });
+    patchActiveWorkspace(ws => ({
+      projects: ws.projects.map(p => (p.id === projectId ? { ...p, name: updated?.name || name } : p)),
+    }));
+  }, [patchActiveWorkspace]);
+
   const handleCreateAnalysisObjectForLoad = useCallback(async ({ projectId, displayName, sourceType, metadata }) => {
     if (!projectId) throw new Error('Select or create a backend project before loading data.');
     return createAnalysisObjectForLiveLoad(window.electronAPI, projectId, {
@@ -1619,6 +1626,7 @@ export default function App() {
             backendModelStatus={backendModelStatus}
             onSelectProject={handleSelectProject}
             onCreateProject={handleCreateProject}
+            onRenameProject={handleRenameProject}
             onCreateAnalysisObjectForLoad={handleCreateAnalysisObjectForLoad}
             onAnalysisObjectLoaded={handleAnalysisObjectLoaded}
             onAnalysisObjectLoadFailed={handleAnalysisObjectLoadFailed}

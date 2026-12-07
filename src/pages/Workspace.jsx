@@ -48,6 +48,7 @@ export default function Workspace({
   backendModelStatus,
   onSelectProject,
   onCreateProject,
+  onRenameProject,
   onCreateAnalysisObjectForLoad,
   onAnalysisObjectLoaded,
   onAnalysisObjectLoadFailed,
@@ -71,6 +72,9 @@ export default function Workspace({
   const defaultProjectId = currentWs.selectedProjectId || currentWs.projects?.[0]?.id || null;
   const [activeProjectId, setActiveProjectId] = useState(defaultProjectId);
   const [isCreatingProject, setIsCreatingProject] = useState(false);
+  const [renameDraft, setRenameDraft] = useState(null);
+  const [renameError, setRenameError] = useState('');
+  const [isRenamingProject, setIsRenamingProject] = useState(false);
   const [newProjectName, setNewProjectName] = useState('');
   const createProjectInFlightRef = useRef(false);
   const [isSubmittingProject, setIsSubmittingProject] = useState(false);
@@ -291,6 +295,22 @@ export default function Workspace({
     }
   };
 
+  const handleRenameProject = async () => {
+    const name = String(renameDraft || '').trim();
+    if (isRenamingProject || !activeProject || !name || name.length > 100) return;
+    if (name === activeProject.name) { setRenameDraft(null); return; }
+    setIsRenamingProject(true);
+    setRenameError('');
+    try {
+      await onRenameProject(activeProject.id, name);
+      setRenameDraft(null);
+    } catch (err) {
+      setRenameError(publicErrorMessage(err, 'The project could not be renamed. Please try again.'));
+    } finally {
+      setIsRenamingProject(false);
+    }
+  };
+
   const handleChangeObjectProject = (objId, newProjectId) => {
     
     let newSelected = currentWs.selectedObjectIds || [];
@@ -313,6 +333,7 @@ export default function Workspace({
   const selectedObject = displayObject;
   const activeProject = currentWs.projects?.find(project => project.id === activeProjectId) || null;
   const canWriteProject = PROJECT_WRITE_ROLES.has(activeProject?.role);
+  const canRenameActiveProject = !!onRenameProject && !!activeProject && (!activeProject.role || ['owner', 'admin'].includes(activeProject.role));
   const isPbmcDemoObject = selectedObject?.source === 'pbmc3k_demo' && selectedObject?.metadata?.curatedDemo !== true;
   // null = not known yet. R reports whether the demo's data is installed;
   // reloading is offered only when it can work.
@@ -387,14 +408,38 @@ export default function Workspace({
                   <button onClick={() => { setIsCreatingProject(false); setCreateProjectError(''); }} disabled={isSubmittingProject} aria-label="Cancel project creation" className="text-textMuted hover:text-text px-2"><X size={14} /></button>
                   {createProjectError && <p role="alert" className="basis-full text-right text-xs text-danger">{createProjectError}</p>}
                 </div>
+              ) : renameDraft !== null ? (
+                <div className="flex flex-wrap items-center justify-end gap-2">
+                  <input
+                    type="text"
+                    value={renameDraft}
+                    onChange={e => setRenameDraft(e.target.value)}
+                    aria-label="New project name"
+                    maxLength={100}
+                    onKeyDown={e => {
+                      if (e.key === 'Enter') handleRenameProject();
+                      if (e.key === 'Escape') { setRenameDraft(null); setRenameError(''); }
+                    }}
+                    className="bg-surface border border-border text-sm text-text px-3 py-1.5 rounded focus:outline-none focus:border-primary w-64"
+                    autoFocus
+                  />
+                  <button onClick={handleRenameProject} disabled={!renameDraft.trim() || isRenamingProject} className="btn btn-primary text-xs px-3 py-1.5">{isRenamingProject ? 'Saving…' : 'Save name'}</button>
+                  <button onClick={() => { setRenameDraft(null); setRenameError(''); }} disabled={isRenamingProject} aria-label="Cancel rename" className="text-textMuted hover:text-text px-2"><X size={14} /></button>
+                  {renameError && <p role="alert" className="basis-full text-right text-xs text-danger">{renameError}</p>}
+                </div>
               ) : currentWs.projects?.length > 0 && (
                 // With no projects, the empty state below holds the one create button.
-                <button
-                  onClick={() => setIsCreatingProject(true)}
-                  className="btn btn-secondary"
-                >
-                  New project
-                </button>
+                <div className="flex flex-wrap items-center justify-end gap-2">
+                  {canRenameActiveProject && <button type="button" onClick={() => { setRenameDraft(activeProject.name); setRenameError(''); }} className="btn btn-ghost">
+                    Rename project
+                  </button>}
+                  <button
+                    onClick={() => setIsCreatingProject(true)}
+                    className="btn btn-secondary"
+                  >
+                    New project
+                  </button>
+                </div>
               )}
             </div>
 
@@ -421,12 +466,12 @@ export default function Workspace({
                     type="button"
                     key={proj.id}
                     onClick={() => handleProjectSelect(proj.id)}
-                    className={`flex items-center gap-3 px-4 py-2.5 rounded-lg border transition-colors min-w-max group text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary ${
+                    className={`flex items-center gap-3 px-4 py-2.5 rounded-lg border transition-colors min-w-0 max-w-[18rem] group text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary ${
                       isActive ? 'bg-primary/10 border-primary text-primary shadow-sm' : 'bg-slate-800/50 border-slate-700/50 text-slate-400 hover:bg-slate-800 hover:text-slate-200'
                     }`}
                   >
-                    <div className="flex flex-col">
-                      <span className="font-bold text-sm">{proj.name}</span>
+                    <div className="flex min-w-0 flex-col">
+                      <span className="truncate font-bold text-sm" title={proj.name}>{proj.name}</span>
                       {proj.role && proj.role !== 'owner' && <span className="mt-0.5 self-start text-xs capitalize px-1.5 rounded-sm border border-primary/40 text-primary">{proj.role}</span>}
                     </div>
 
