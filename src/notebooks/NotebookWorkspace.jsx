@@ -343,14 +343,15 @@ export default function NotebookWorkspace({ projectId, projectName, analysis, ro
       {pendingImportKind && !imports[analysis.id] && importPanel(analysis.id, pendingImportKind)}
       {creatingHere && <form aria-label="New notebook" className="space-y-4 rounded-lg border border-border bg-surface p-5" onSubmit={async event => {
         event.preventDefault();
+        if (!docs.pendingCreate && !creation?.title?.trim()) return;
         const created = await docs.create(creation?.title || '', creation?.language || 'R');
         if (created) setCreation(null);
       }}>
         <h3 className="text-lg font-semibold">New notebook</h3><p className="text-sm text-textMuted">Source in this notebook is shared with project members. Saving does not execute code.</p>
-        <label className="block text-sm">Notebook title<input autoFocus aria-label="New notebook title" required maxLength={160} className="input mt-2 w-full" value={creation?.title || ''} disabled={docs.creating || docs.pendingCreate} onChange={event => setCreation(current => ({ ...current, title: event.target.value }))} placeholder="For example, cell composition across donors" /></label>
+        <label className="block text-sm">Notebook title<input autoFocus aria-label="New notebook title" maxLength={160} className="input mt-2 w-full" value={creation?.title || ''} disabled={docs.creating || docs.pendingCreate} onChange={event => setCreation(current => ({ ...current, title: event.target.value }))} placeholder="For example, cell composition across donors" /></label>
         <label className="block text-sm">Default language<select aria-label="New notebook language" className="input ml-3" value={creation?.language || 'R'} disabled={docs.creating || docs.pendingCreate} onChange={event => setCreation(current => ({ ...current, language: event.target.value }))}><option value="R">R</option><option value="python">Python</option></select></label>
         {docs.creationProblem && <p role="alert" className="text-sm text-danger">{docs.creationProblem.message}</p>}
-        <div className="flex flex-wrap gap-3"><button type="submit" className="btn btn-primary" disabled={docs.creating || connection.blocked}>{docs.creating ? 'Creating…' : docs.pendingCreate ? 'Retry create' : 'Create notebook'}</button>
+        <div className="flex flex-wrap gap-3"><button type="submit" className="btn btn-primary" disabled={docs.creating || connection.blocked || (!docs.pendingCreate && !creation?.title?.trim())}>{docs.creating ? 'Creating…' : docs.pendingCreate ? 'Retry create' : 'Create notebook'}</button>
           <button type="button" className="btn btn-secondary" disabled={docs.creating || docs.pendingCreate} onClick={() => setCreation(null)}>Cancel</button></div>
       </form>}
       {docs.problem && (!docs.problem.submissionRejected || draft?.dirty) && <div role="alert" className="space-y-3 rounded border border-danger/30 bg-danger/5 p-4 text-sm"><p>{docs.problem.message}</p>
