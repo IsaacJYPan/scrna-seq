@@ -102,7 +102,11 @@ export function readinessVerdict(report) {
   if (!report) return null;
   const parts = [['The pipeline R service', report.guided?.state], ['The background run worker', report.workers?.state], ['The server', report.service?.state]];
   const problem = parts.find(([, value]) => value && value !== 'ready' && value !== 'unknown');
-  if (problem) return { ok: false, text: `${problem[0]} ${VERDICT_LABELS[problem[1]] || 'needs attention'}. Pipeline runs may fail until it is fixed.` };
+  if (problem) {
+    const installed = report.guided?.rVersion, needed = report.service?.supportedTarget;
+    const versions = problem[1] === 'incompatible' && problem[0] === 'The pipeline R service' && installed && needed ? ` (installed R ${installed}, needs ${needed})` : '';
+    return { ok: false, text: `${problem[0]} ${VERDICT_LABELS[problem[1]] || 'needs attention'}${versions}. Pipeline runs may fail until it is fixed.` };
+  }
   if (parts.some(([, value]) => value !== 'ready')) return { ok: null, text: 'Pipeline readiness could not be fully verified on this server.' };
   return { ok: true, text: 'Ready to run pipelines.' };
 }
