@@ -87,7 +87,7 @@ describe('existing work adoption and inspection', () => {
     expect(screen.getByText(/Ask its owner to publish/)).toBeVisible();
     expect(screen.queryByRole('button', { name: 'Inspect saved version' })).toBeNull();
     expect(screen.queryByRole('button', { name: 'Start analysis with this saved version' })).toBeNull();
-    fireEvent.click(screen.getByRole('button', { name: 'Open original object history' }));
+    fireEvent.click(screen.getByRole('button', { name: 'See its runs in Runs & results' }));
     await waitFor(() => expect(defaults.onOpenOriginal).toHaveBeenCalledWith(otherId));
   });
   it('allows read-only owned-source inspection but never fresh analysis creation', async () => {

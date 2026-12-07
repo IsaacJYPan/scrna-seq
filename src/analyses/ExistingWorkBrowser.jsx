@@ -112,8 +112,8 @@ export default function ExistingWorkBrowser({ projectId, userId, projectName, ca
     setOpening(true); setError('');
     try { await onOpenOriginal(objectId); }
     catch (failure) { if (mounted.current) setError(failure.code === 'UNSAVED_LIVE_WORK'
-      ? 'Save your current live analysis on the Projects page before switching objects.'
-      : publicErrorMessage(failure, 'The original object history could not be opened. Your saved reference is unchanged.')); }
+      ? 'Your current analysis has changes that are still being saved. Wait a moment, then try again.'
+      : publicErrorMessage(failure, 'Its runs could not be opened. Your saved reference is unchanged.')); }
     finally { if (mounted.current) setOpening(false); }
   };
   return <section aria-label="Existing saved work" className="flex h-full min-h-0 flex-col bg-background px-4 py-6 text-text sm:px-8">
@@ -136,7 +136,7 @@ export default function ExistingWorkBrowser({ projectId, userId, projectName, ca
           </button></li>)}
         </ul>
         {loading && <p role="status" className="py-4 text-sm text-textMuted">Finding saved work…</p>}
-        {loaded && !error && !items.length && <div className="py-6 text-sm"><p className="font-medium">No {kind === 'objects' ? 'datasets' : kind === 'workflows' ? 'saved workflows' : 'saved results or files'} yet</p><p className="mt-2 text-textMuted">{kind === 'workflows' ? 'Save a workflow in Pipelines to retain its method source, settings and results here.' : 'Save work on the Projects page, or start an analysis and import an ordinary script.'}</p></div>}
+        {loaded && !error && !items.length && <div className="py-6 text-sm"><p className="font-medium">No {kind === 'objects' ? 'datasets' : kind === 'workflows' ? 'saved workflows' : 'saved results or files'} yet</p><p className="mt-2 text-textMuted">{kind === 'workflows' ? 'Save a workflow in Pipelines to retain its method source, settings and results here.' : 'Run a pipeline on a dataset to create saved versions and results, or import an ordinary script.'}</p></div>}
         {cursor && <button type="button" className="btn btn-secondary mt-3 shrink-0 text-sm" disabled={loading || blocked || !!pending} onClick={() => void load(cursor)}>More saved work</button>}
       </div>
       <div ref={detail} className="min-h-0 overflow-auto pb-6 pr-1" style={{ display: !wide && !detailOpen ? 'none' : 'block' }}>
@@ -149,13 +149,13 @@ export default function ExistingWorkBrowser({ projectId, userId, projectName, ca
             <p className="text-xs text-textMuted">{selected.kind === 'workflow-snapshot' ? 'Inspect the captured method source and saved settings below. No notebook source is reconstructed, and opening does not run an analysis step.' : 'No notebook source is linked here. Starting an analysis does not recreate code or run this result.'}</p>
             {selected.origin?.jobId && <details className="text-xs text-textMuted"><summary className="cursor-pointer">Recorded origin</summary><dl className="mt-2 space-y-1 break-all"><dt>Run</dt><dd className="font-mono">{selected.origin.jobId}</dd>{selected.origin.package && <><dt>Method</dt><dd>{selected.origin.package.id} · {selected.origin.package.version}</dd><dt>Package checksum</dt><dd className="font-mono">{selected.origin.package.digest}</dd></>}</dl>{!selected.origin.package && <p className="mt-2">A pinned method package is not available in this source record.</p>}</details>}
             <div className="flex flex-wrap gap-3"><button type="button" className="btn btn-secondary text-sm" disabled={blocked} onClick={() => setInspecting(value => !value)}>{inspecting ? 'Close saved version' : 'Inspect saved version'}</button>
-              {onOpenOriginal && (selected.kind === 'analysis-object' || selected.reference.analysisObjectId || selected.origin?.analysisObjectId) && <button type="button" className="text-sm text-primary underline" disabled={blocked || opening} onClick={() => void original()}>{opening ? 'Opening…' : 'Open original object history'}</button>}</div>
+              {onOpenOriginal && (selected.kind === 'analysis-object' || selected.reference.analysisObjectId || selected.origin?.analysisObjectId) && <button type="button" className="text-sm text-primary underline" disabled={blocked || opening} onClick={() => void original()}>{opening ? 'Opening…' : 'See its runs in Runs & results'}</button>}</div>
             {(canWrite || pending) && <form aria-label="Start from saved work" className="space-y-3 border-t border-border pt-4" onSubmit={adopt}><label className="block text-sm">Analysis name<input aria-label="Adopted analysis name" required maxLength={160} className="input mt-2 w-full" disabled={busy || !!pending} value={pending?.name ?? names[selected.id] ?? selected.label} onChange={event => setNames(previous => ({ ...previous, [selected.id]: event.target.value }))} /></label>
               <button type="submit" className="btn btn-primary" disabled={blocked || busy}>{busy ? 'Creating…' : pending ? 'Retry analysis creation' : 'Start analysis with this saved version'}</button>
               {pending && !busy && <p role="status" className="text-xs text-textMuted">Retry checks the same request. Keep this window open until creation is confirmed.</p>}</form>}
             {inspecting && isActive && !blocked && <React.Suspense fallback={<p role="status" className="text-sm text-textMuted">Opening saved version…</p>}><RetainedWorkView key={version(selected)} projectId={projectId} userId={userId} reference={selected.reference} canWrite={canWrite} onOpenWorkflow={onOpenWorkflow} /></React.Suspense>}
-          </> : <div className="space-y-4 border-t border-border pt-4"><p className="text-sm text-textMuted">{selected.savedState === 'restricted' ? 'Your project role does not grant access to this colleague’s private saved source. Ask its owner to publish the evidence they want to share.' : 'No usable saved version is recorded. Open the original object history to review it, or save a version on the Projects page first.'}</p>
-            {onOpenOriginal && selected.kind === 'analysis-object' && <button type="button" className="btn btn-secondary text-sm" disabled={blocked || opening} onClick={() => void original()}>Open original object history</button>}</div>}
+          </> : <div className="space-y-4 border-t border-border pt-4"><p className="text-sm text-textMuted">{selected.savedState === 'restricted' ? 'Your project role does not grant access to this colleague’s private saved source. Ask its owner to publish the evidence they want to share.' : 'No saved version of this dataset exists yet. One is saved when a pipeline run on it finishes; its runs are listed in Runs & results.'}</p>
+            {onOpenOriginal && selected.kind === 'analysis-object' && <button type="button" className="btn btn-secondary text-sm" disabled={blocked || opening} onClick={() => void original()}>See its runs in Runs & results</button>}</div>}
         </div>}
       </div>
     </div>

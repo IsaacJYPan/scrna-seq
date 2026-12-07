@@ -72,7 +72,7 @@ describe('durable project analyses', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Link saved work' }));
     const browser = await screen.findByRole('region', { name: 'Existing saved work' });
     fireEvent.click(await within(browser).findByRole('button', { name: /^Established donor work/ }));
-    fireEvent.click(within(browser).getByRole('button', { name: 'Open original object history' }));
+    fireEvent.click(within(browser).getByRole('button', { name: 'See its runs in Runs & results' }));
     await waitFor(() => expect(original).toHaveBeenCalledWith('ao_' + 'f'.repeat(24)));
     await waitFor(() => expect(screen.queryByRole('region', { name: 'Existing saved work' })).toBeNull());
     expect(createAnalysis).not.toHaveBeenCalled(); expect(updateAnalysis).not.toHaveBeenCalled();

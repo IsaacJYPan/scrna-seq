@@ -272,7 +272,7 @@ async function main({ artifactDirectory } = {}) {
     check('Real paged saved objects distinguish owner checkpoints, colleague-private metadata and no-saved objects; opaque checkpoint inspection shows exact recorded metadata without claiming byte verification or creating code/compute.');
 
     const beforeHistory = requests.length;
-    await work(page).getByRole('button', { name: 'Open original object history', exact: true }).click();
+    await work(page).getByRole('button', { name: 'See its runs in Runs & results', exact: true }).click();
     await page.getByRole('heading', { name: 'Runs & Results', exact: true }).waitFor();
     await until(async () => {
       for (const label of await page.getByText('Small saved Seurat object', { exact: true }).all()) if (await label.isVisible()) return true;
