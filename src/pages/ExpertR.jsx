@@ -38,7 +38,7 @@ function messageFor(error) {
 const SERVER_SIDE_STATES = new Set(['not-configured', 'unreachable', 'incompatible', 'demo-disabled']);
 
 const ACCESS_MESSAGES = {
-  'not-configured': <>The R console is turned off on this installation. Your analyses are not affected: pipelines and every other page still use R. To get the console, ask whoever runs the server to turn it on.<details className="mt-4 text-sm"><summary className="cursor-pointer text-text">If you run the server yourself</summary><p className="mt-2">Run <code className="whitespace-nowrap rounded bg-background px-1 py-0.5">npm run local:setup -- --r-console</code> in the app's folder (it needs Docker, and the first build takes 30 to 60 minutes), then restart the app.</p></details></>,
+  'not-configured': <>The R console is turned off on this installation. Pipelines and the other pages don't need the console; they use the server's own R, which you can check under Connection details. To get the console, ask whoever runs the server to turn it on.<details className="mt-4 text-sm"><summary className="cursor-pointer text-text">If you run the server yourself</summary><p className="mt-2">Run <code className="whitespace-nowrap rounded bg-background px-1 py-0.5">npm run local:setup -- --r-console</code> in the app's folder (it needs Docker, and the first build takes 30 to 60 minutes), then restart the app.</p></details></>,
   unreachable: 'The isolated R runtime is unavailable. Ask the installation administrator to start or reconnect it, then check again.',
   incompatible: 'The R runtime does not match this installation’s supported profile. The installation administrator must update its image or connection credentials.',
   'access-required': 'Your account needs R execution access. An administrator can grant access, or an owner can give you an analyst role when project-role access is enabled.',
@@ -103,7 +103,7 @@ export default function ExpertR({ currentWs, datasetInfo, deploymentPolicy = {},
       if (capabilityRequest.current === requestId) {
         setCapability(value);
         const time = new Date().toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
-        setCheckResult(value?.expertRStatus?.state === 'ready' ? `Checked at ${time}: the R console is ready.` : `Checked at ${time}: the R console is still not available. Your other analyses are not affected.`);
+        setCheckResult(value?.expertRStatus?.state === 'ready' ? `Checked at ${time}: the R console is ready.` : `Checked at ${time}: the R console is still not available. Pipelines don't need it.`);
       }
     } catch {
       if (capabilityRequest.current === requestId) {
@@ -178,7 +178,7 @@ export default function ExpertR({ currentWs, datasetInfo, deploymentPolicy = {},
           {error && <p role="alert" className="mt-3 text-sm text-red-300">{error}</p>}
           {!publicDemo && <>
             <button type="button" className="btn btn-secondary mt-4" disabled={checkingRuntime || typeof window.electronAPI?.getExpertRCapabilities !== 'function'} onClick={refreshCapability}>{checkingRuntime ? 'Checking the R console…' : 'Check again'}</button>
-            {checkResult && !checkingRuntime && <span role="status" className="ml-3 text-sm text-textMuted">{checkResult}</span>}
+            {checkResult && !checkingRuntime && <p role="status" className="mt-2 text-sm text-textMuted">{checkResult}</p>}
             {status !== 'not-configured' && <details className="mt-4 text-sm"><summary className="cursor-pointer text-text">For administrators</summary>
               <p className="mt-3">R console runs in a separate, isolated R runtime, and needs a project role or account grant.</p>
               <p className="mt-3">The installation administrator can configure a pinned R image and the dedicated isolated runtime using:</p>
@@ -209,7 +209,7 @@ export default function ExpertR({ currentWs, datasetInfo, deploymentPolicy = {},
         <p className="flex items-center gap-2"><ShieldCheck size={18} className="shrink-0 text-success" />Private, isolated runs · results stay private until shared.</p>
         {policy.expertRStatus?.state === 'ready' && <p role="status" className="text-textMuted">{policy.expertRStatus.runtime?.location === 'runner' ? `Runs on "${policy.expertRStatus.runtime.computer}"` : 'Isolated R runtime ready'} · {policy.expertRStatus.accessPolicy === 'project-roles' ? 'Project-role access' : 'Approved-account access'}</p>}
         <button type="button" className="btn btn-secondary text-sm" disabled={checkingRuntime || typeof window.electronAPI?.getExpertRCapabilities !== 'function'} onClick={refreshCapability}>{checkingRuntime ? 'Checking the R console…' : 'Check again'}</button>
-            {checkResult && !checkingRuntime && <span role="status" className="ml-3 text-sm text-textMuted">{checkResult}</span>}
+            {checkResult && !checkingRuntime && <p role="status" className="basis-full text-sm text-textMuted">{checkResult}</p>}
       </div>
       {error && <div role="alert" className="text-sm text-red-300">{error}</div>}
       {job && <div className="flex flex-wrap items-center gap-3 text-sm"><span role="status" aria-live="polite" className="text-success">Run submitted. Results will remain private until you choose to share them.</span><button type="button" className="btn btn-secondary text-xs" onClick={() => setActiveTab?.('history')}>View in Runs &amp; Results</button></div>}
