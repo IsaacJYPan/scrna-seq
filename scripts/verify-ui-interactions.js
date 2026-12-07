@@ -53,7 +53,7 @@ async function workbench(browser) {
   try {
     await page.goto(origin, { waitUntil: 'networkidle' });
     await page.getByRole('button', { name: 'Add dataset', exact: true }).first().click();
-    const dialog = page.getByRole('dialog', { name: 'Load dataset' });
+    const dialog = page.getByRole('dialog', { name: 'Add dataset' });
     await dialog.waitFor();
     await page.keyboard.press('Shift+Tab');
     check('Loader retains keyboard focus', await dialog.evaluate(el => el.contains(document.activeElement)));

@@ -200,7 +200,7 @@ describe('Workspace backend-backed project/object UI', () => {
     }
     expect(screen.getAllByText(/project role is read-only/i).length).toBeGreaterThan(0);
     expect(screen.queryByRole('button', { name: /Load analysis/i })).not.toBeInTheDocument();
-    expect(screen.queryByRole('dialog', { name: /Load dataset/i })).not.toBeInTheDocument();
+    expect(screen.queryByRole('dialog', { name: /Add dataset/i })).not.toBeInTheDocument();
   });
 
   it('shows datasets returned for the selected project after refresh', () => {

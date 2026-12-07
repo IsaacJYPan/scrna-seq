@@ -1237,9 +1237,12 @@ export function SeuratPipelinePanel({
                   ? 'These files have not been analyzed yet. Run the whole pipeline on them first, then inspect the result here one step at a time.'
                   : 'Choose a dataset on the Projects page to inspect it one step at a time.'}</p>}
               </div>
-              <button type="button" onClick={() => setActiveTab?.('workspace')} className="btn btn-secondary text-sm">
-                {guidedReady ? 'Change dataset' : 'Choose a dataset'}
-              </button>
+              <div className="flex flex-wrap gap-2">
+                {!guidedReady && selectedObject?.objectType === 'matrix' && <button type="button" onClick={() => setAnalysisApproach('automatic')} className="btn btn-primary text-sm">Run whole pipeline</button>}
+                <button type="button" onClick={() => setActiveTab?.('workspace')} className="btn btn-secondary text-sm">
+                  {guidedReady ? 'Change dataset' : 'Choose a dataset'}
+                </button>
+              </div>
             </div>
             <ol className="divide-y divide-border rounded border border-border bg-background/40">
               {[

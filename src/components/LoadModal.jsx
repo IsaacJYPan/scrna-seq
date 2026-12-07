@@ -594,7 +594,7 @@ export default function LoadModal({
           {/* Header */}
           <div className="flex items-center justify-between px-7 pt-7 pb-5 border-b border-slate-800">
             <div>
-              <h3 id="dataset-loader-title" className="text-lg font-semibold text-white tracking-tight">Load dataset</h3>
+              <h3 id="dataset-loader-title" className="text-lg font-semibold text-white tracking-tight">Add dataset</h3>
               <p className="text-xs text-slate-400 mt-0.5">Where is your data? Most people start with Cell Ranger .h5 files.</p>
             </div>
             <button onClick={requestClose} disabled={isLoading} aria-label="Close dataset loader" className="p-2 rounded-lg hover:bg-slate-800 text-slate-400 hover:text-white transition">
