@@ -43,7 +43,7 @@ const describeTime = value => {
   return Number.isNaN(date.getTime()) ? 'Saved in this project' : `Updated ${date.toLocaleDateString()}`;
 };
 
-function ProjectAnalyses({ projectId, projectName, role, userId, theme, isActive, onOpenWorkspace, onOpenAdvanced, onOpenOriginal, onOpenWorkflow, connection }) {
+function ProjectAnalyses({ projectId, projectName, role, userId, theme, isActive, returnSignal = 0, onOpenWorkspace, onOpenAdvanced, onOpenOriginal, onOpenWorkflow, connection }) {
   const [items, setItems] = useState([]);
   const [status, setStatus] = useState('active');
   const [nextCursor, setNextCursor] = useState(null);
@@ -153,6 +153,13 @@ function ProjectAnalyses({ projectId, projectName, role, userId, theme, isActive
     }
     wasActive.current = isActive;
   }, [isActive]);
+  // Choosing Analyses in the sidebar while already here does the same.
+  const lastReturn = useRef(returnSignal);
+  useEffect(() => {
+    if (returnSignal === lastReturn.current) return;
+    lastReturn.current = returnSignal;
+    setNotebookOpen(false); setAttachmentsOpen(false); setPreparationOpen(false); setPublicationsOpen(false);
+  }, [returnSignal]);
 
   const open = async item => {
     setNotebookOpen(false);

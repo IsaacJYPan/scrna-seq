@@ -254,6 +254,12 @@ export default function App() {
   const [activeTab, setActiveTab] = useState(() => (
     typeof window !== 'undefined' && /[?&]pair=/.test(window.location.search) ? 'compute' : 'workspace'
   ));
+  // Choosing the page you are already on returns it to its main view.
+  const [sidebarReselect, setSidebarReselect] = useState({});
+  const selectFromSidebar = useCallback(id => {
+    if (id === activeTab) setSidebarReselect(previous => ({ ...previous, [id]: (previous[id] || 0) + 1 }));
+    setActiveTab(id);
+  }, [activeTab]);
   const returnToWorkspace = useCallback(() => setActiveTab('workspace'), []);
   const [activeWorkflow, setActiveWorkflow] = useState(null);
   const workflowNavigation = React.useRef(null);
@@ -1641,6 +1647,7 @@ export default function App() {
             role={currentWs?.projects?.find(project => project.id === activeProjectIdForPipeline)?.role}
             theme={theme}
             isActive={activeTab === 'analyses'}
+            returnSignal={sidebarReselect.analyses || 0}
             onOpenWorkspace={() => setActiveTab('workspace')}
             onOpenAdvanced={() => setActiveTab('expert-r')}
             onOpenOriginal={openOriginalObjectHistory}
@@ -1713,7 +1720,7 @@ export default function App() {
     <div className="flex flex-col sm:flex-row bg-background text-text overflow-hidden relative h-dvh w-screen">
       <Sidebar
         activeTab={activeTab}
-        setActiveTab={setActiveTab}
+        setActiveTab={selectFromSidebar}
         apiStatus={apiStatus}
         computeStatus={computeStatus}
         records={provenanceRecords.length}

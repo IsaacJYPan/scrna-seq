@@ -126,6 +126,14 @@ describe('durable project analyses', () => {
     expect(editor('Analysis name')).toHaveValue(first.name);
   });
 
+  it('returns to the analysis overview when Analyses is chosen again while open', async () => {
+    const view = render(<ResearchAnalyses {...defaults} returnSignal={0} />); await open(first.name);
+    fireEvent.click(screen.getByRole('button', { name: 'Open documents' }));
+    expect(await screen.findByText('Notebook workspace')).toBeVisible();
+    view.rerender(<ResearchAnalyses {...defaults} returnSignal={1} />);
+    expect(panel()).toBeVisible();
+  });
+
   it('requires an explicit project and gives viewers a read-only analysis', async () => {
     const choose = vi.fn();
     const view = render(<ResearchAnalyses {...defaults} projectId={null} onOpenWorkspace={choose} />);
