@@ -52,7 +52,7 @@ export default function ExecutionTargetIndicator({ deploymentPolicy = {}, projec
         <span aria-hidden="true" className={`h-1.5 w-1.5 shrink-0 rounded-full ${disconnected || error || connectionError || blocked || computeAttention || setupAttention ? 'bg-amber-500' : 'bg-success'}`} />
         {computeLabel && onOpenCompute
           ? <button type="button" onClick={onOpenCompute} title="Compute settings" className="truncate rounded px-1 -mx-1 hover:bg-black/5 hover:text-text dark:hover:bg-white/5">{computeLabel}{runner && !runner.online ? ' · offline' : ''}</button>
-          : <span className="truncate" title={verdict?.text}>{computeLabel ? `${computeLabel}${runner && !runner.online ? ' · offline' : ''}` : (target?.name || 'Analysis server')}</span>}
+          : <span className="truncate" title={verdict?.text}>{computeLabel ? `${computeLabel}${runner && !runner.online ? ' · offline' : ''}` : (target?.name || 'Analysis server')}{setupAttention ? ' · needs attention' : ''}</span>}
       </span>
       {target?.sshTunnel && <span role="status" className={`block truncate ${disconnected ? 'text-amber-800 dark:text-amber-200' : 'text-textMuted'}`}>
         {disconnected ? 'SSH tunnel disconnected' : 'SSH tunnel connected'}

@@ -106,5 +106,5 @@ it('keeps the last readiness verdict in the connection details after the check c
   fireEvent.click(screen.getByRole('button', { name: 'Close server readiness' }));
   expect(dialog).not.toBeInTheDocument();
   expect(screen.getByText('Guided R needs an R update. Guided analyses may fail until it is fixed.')).toBeInTheDocument();
-  expect(screen.getByText('Analysis server')).toHaveAttribute('title', 'Guided R needs an R update. Guided analyses may fail until it is fixed.');
+  expect(screen.getByText('Analysis server · needs attention')).toHaveAttribute('title', 'Guided R needs an R update. Guided analyses may fail until it is fixed.');
 });
