@@ -339,6 +339,7 @@ export function ComparisonForm({
   batchesKnown = false,
   savedNotice = '',
   samples = null,
+  onOpenProjects = null,
 }) {
   const adjustBatch = Array.isArray(contrast.covariates) && contrast.covariates.includes('batch');
   const overall = contrast.testKind === 'overall';
@@ -519,7 +520,9 @@ export function ComparisonForm({
         <p className="sm:col-span-2 text-sm text-amber-700 dark:text-amber-300">Tick at least two conditions besides the reference.</p>
       )}
       {!busy && (!objectId
-        ? <p className="sm:col-span-2 text-sm text-textMuted">Choose a dataset on the Projects page to save a comparison for it.</p>
+        ? <p className="sm:col-span-2 text-sm text-textMuted">Choose a dataset on {onOpenProjects
+          ? <button type="button" className="text-primary underline" onClick={onOpenProjects}>Projects</button>
+          : 'Projects'} to map cells to samples and save a comparison for it.</p>
         : !contrast.denominatorConditionId || (!overall && !contrast.numeratorConditionId)
           ? <p className="sm:col-span-2 text-sm text-textMuted">Choose the conditions to compare.</p>
           : null)}

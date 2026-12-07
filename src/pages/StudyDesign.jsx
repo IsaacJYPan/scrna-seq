@@ -52,7 +52,7 @@ function errorMessage(error, fallback = 'This change was not saved. Check the na
 
 const CONTROL_NAME = /^(control|ctrl|ctl|untreated|healthy|normal|wt|wild[ _-]?type|vehicle|baseline|mock|naive|unstim(ulated)?)$/i;
 
-export default function StudyDesign({ currentWs, datasetInfo, userId, callApi, uploadedOnly = false }) {
+export default function StudyDesign({ currentWs, datasetInfo, userId, callApi, uploadedOnly = false, onOpenProjects }) {
   const formId = useId();
   const selectIds = {
     savedVersion: `${formId}-saved-version`,
@@ -458,6 +458,7 @@ export default function StudyDesign({ currentWs, datasetInfo, userId, callApi, u
       selectIds={selectIds}
       busy={busy}
       objectId={objectId}
+      onOpenProjects={onOpenProjects}
       cellTypeColumns={columns}
       batchesKnown={samples.some((item) => item.batch)}
       samples={samples}
@@ -615,7 +616,7 @@ export default function StudyDesign({ currentWs, datasetInfo, userId, callApi, u
                 busy={busy}
                 onSubmit={createSample}
               />}
-              {samples.length > 0 && <SampleMappings
+              {samples.length > 0 && objectId && <SampleMappings
                 binding={binding}
                 setBinding={setBinding}
                 samples={samples}

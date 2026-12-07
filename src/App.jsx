@@ -1597,6 +1597,7 @@ export default function App() {
       userEmail: user?.email ?? null,
       userId: user?.id ?? null,
       objectId: datasetInfo?.id ?? null,
+      onOpenProjects: returnToWorkspace,
       deploymentPolicy,
       activeProjectId,
       setActiveTab,
