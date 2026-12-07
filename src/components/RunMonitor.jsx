@@ -34,9 +34,9 @@ function duration(value) {
 }
 function bytes(value) {
   if (!number(value)) return 'Not reported';
-  if (value < 1024 ** 2) return `${Math.round(value / 1024)} KiB`;
-  if (value < 1024 ** 3) return `${(value / 1024 ** 2).toFixed(1)} MiB`;
-  return `${(value / 1024 ** 3).toFixed(2)} GiB`;
+  if (value < 1024 ** 2) return `${Math.round(value / 1024)} KB`;
+  if (value < 1024 ** 3) return `${Number((value / 1024 ** 2).toFixed(1))} MB`;
+  return `${Number((value / 1024 ** 3).toFixed(2))} GB`;
 }
 
 function ResourceObservation({ resources, lastConfirmed }) {

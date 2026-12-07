@@ -34,8 +34,8 @@ describe('private R artifact policy display', () => {
 
   it('labels full saved sizes without claiming an invalid size is zero', () => {
     expect(artifactBytesLabel(0)).toBe('0 bytes');
-    expect(artifactBytesLabel(224 * 1024 ** 2)).toBe('224.0 MiB');
-    expect(artifactBytesLabel(5 * 1024 ** 3)).toBe('5.0 GiB');
+    expect(artifactBytesLabel(224 * 1024 ** 2)).toBe('224 MB');
+    expect(artifactBytesLabel(5 * 1024 ** 3)).toBe('5 GB');
     for (const value of [undefined, -1, NaN, '2048']) expect(artifactBytesLabel(value)).toBe('Size unavailable');
   });
 });

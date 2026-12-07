@@ -14,7 +14,7 @@ it('checks the selected server without dispatching analyses and displays exact e
   expect(dialog).toHaveAttribute('aria-modal', 'true'); expect(screen.getByRole('button', { name: 'Close server readiness' })).toHaveFocus();
   fireEvent.click(await screen.findByText('Technical details')); expect(await screen.findByText('This server supports the current application. Guided R target: R 4.5.x.')).toBeVisible();
   expect(screen.getByText('R 4.5.3 · Bioconductor 3.22')).toBeVisible(); expect(screen.getByText(/Sessions per researcher/)).toBeVisible();
-  expect(screen.getByText(/limits are ceilings/)).toBeVisible(); expect(screen.getAllByText(/Observed free: 32 GiB/)).toHaveLength(4);
+  expect(screen.getByText(/limits are ceilings/)).toBeVisible(); expect(screen.getAllByText(/Observed free: 32 GB/)).toHaveLength(4);
   expect(screen.queryByText('An exact custom R environment has not been verified.')).not.toBeInTheDocument();
   expect(api.createProjectJob).not.toHaveBeenCalled(); expect(api.startPrivateRKernel).not.toHaveBeenCalled();
   expect(api.getRuntimeReadiness).toHaveBeenCalledWith('project_one', { signal: expect.any(AbortSignal) });

@@ -113,8 +113,8 @@ async function main() {
     await page.getByRole('button', { name: 'Interactive console', exact: true }).click();
     const consoleUi = page.getByRole('region', { name: 'Private R console', exact: true });
     const limits = consoleUi.getByLabel('Private R artifact limits');
-    await limits.getByText(/256.0 MiB per saved file/).waitFor();
-    assert((await limits.innerText()).includes('Managed artifact quota: 320.0 MiB'), 'The console shows a fabricated default quota.');
+    await limits.getByText(/256 MB per saved file/).waitFor();
+    assert((await limits.innerText()).includes('Managed artifact quota: 320 MB'), 'The console shows a fabricated default quota.');
     check('Authenticated production UI shows the actual configured large-artifact ceilings and quota.');
     const started = Date.now();
     await consoleUi.getByRole('button', { name: 'Start private session', exact: true }).click();

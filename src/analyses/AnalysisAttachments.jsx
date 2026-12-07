@@ -227,7 +227,7 @@ function AttachmentCollection({ projectId, projectName, analysis, userId, role, 
         <div className="mb-4 flex shrink-0 flex-wrap items-center justify-between gap-3">
           <h3 className="text-sm font-semibold">Attached results</h3><div className="flex flex-wrap gap-2">
             <button type="button" className="btn btn-secondary text-xs" disabled={loading || connection.blocked} onClick={() => void load()}><RefreshCw size={14} className="mr-1 inline" />Refresh results</button>
-            <button type="button" className="btn btn-secondary text-xs" disabled={connection.blocked} onClick={() => intakeOpen ? setIntakeOpen(false) : openIntake(false)}>{intakeOpen ? 'Close imports' : canWrite ? 'Import files' : 'Saved imports'}</button>
+            <button type="button" className={`btn btn-secondary text-xs ${intakeOpen ? 'border-primary text-primary' : ''}`} aria-pressed={intakeOpen} disabled={connection.blocked} onClick={() => intakeOpen ? setIntakeOpen(false) : openIntake(false)}>{canWrite ? 'Import files' : 'Saved imports'}</button>
             {canWrite && <button ref={formButton} type="button" className="btn btn-primary text-xs" disabled={busy || !!pending || connection.blocked} onClick={() => { if (formOpen && !editing) { rememberDraft(); setFormOpen(false); } else beginForm(null); setError(''); }}>{formOpen && !editing ? <><X size={14} className="mr-1 inline" aria-hidden="true" />Close attachment form</> : <><Plus size={14} className="mr-1 inline" />Attach a table or figure</>}</button>}
           </div>
         </div>

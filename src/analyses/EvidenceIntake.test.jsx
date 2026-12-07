@@ -37,7 +37,7 @@ async function ready(props = propsFor()) {
   return { ...view, props };
 }
 async function prepareServer() {
-  fireEvent.click(screen.getByRole('button', { name: 'On server', exact: true }));
+  fireEvent.click(screen.getByRole('button', { name: 'On the server', exact: true }));
   fireEvent.click(await screen.findByRole('button', { name: 'Select server file scores.csv' }));
   fireEvent.change(screen.getByRole('textbox', { name: 'Saved file name' }), { target: { value: '  Outside scores  ' } });
   fireEvent.change(screen.getByRole('textbox', { name: 'Result caption' }), { target: { value: '  Outside treatment scores  ' } });
@@ -405,7 +405,7 @@ it('keeps metadata drafts per create/correction seed while dropping every chosen
   view.rerender(<EvidenceIntake {...view.props} seed={view.props.seed} />);
   expect(screen.getByRole('textbox', { name: 'Saved file name' })).toHaveValue('  Outside scores  ');
   expect(screen.getByRole('textbox', { name: 'Result caption' })).toHaveValue('Unsent create caption');
-  expect(screen.getByRole('button', { name: 'On server', exact: true })).toHaveAttribute('aria-pressed', 'true');
+  expect(screen.getByRole('button', { name: 'On the server', exact: true })).toHaveAttribute('aria-pressed', 'true');
   await screen.findByRole('button', { name: 'Select server file scores.csv' });
   expect(screen.getByRole('button', { name: 'Import server file', exact: true })).toBeDisabled();
   view.rerender(<EvidenceIntake {...view.props} seed={first} />);

@@ -131,9 +131,9 @@ it('retains a failed save receipt without publishing partial output and permits 
 it('displays verified current service limits without making an absent or invalid policy look available',async()=>{
   const expertRArtifactPolicy={schemaVersion:1,maxOutputBytes:512*1024**2,maxInputFileBytes:512*1024**2,maxInputTotalBytes:1024**3,managedQuotaBytes:5*1024**3,diskReserveBytes:1024**3,transferTimeoutSeconds:900};
   const view=render(<RConsole {...publishingProps} deploymentPolicy={{...publishingProps.deploymentPolicy,expertRArtifactPolicy}}/>);
-  expect(screen.getByLabelText('Private R artifact limits')).toHaveTextContent('512.0 MiB per saved file');expect(screen.getByLabelText('Private R artifact limits')).toHaveTextContent('1.0 GiB selected inputs total');expect(screen.getByLabelText('Private R artifact limits')).toHaveTextContent('Managed artifact quota: 5.0 GiB');
+  expect(screen.getByLabelText('Private R artifact limits')).toHaveTextContent('512 MB per saved file');expect(screen.getByLabelText('Private R artifact limits')).toHaveTextContent('1 GB selected inputs total');expect(screen.getByLabelText('Private R artifact limits')).toHaveTextContent('Managed artifact quota: 5 GB');
   view.rerender(<RConsole {...publishingProps} deploymentPolicy={{...publishingProps.deploymentPolicy,expertRArtifactPolicy:{...expertRArtifactPolicy,maxOutputBytes:'unknown'}}}/>);
-  expect(screen.getByLabelText('Private R artifact limits')).toHaveTextContent('Saved-file limits are unavailable');expect(screen.queryByText(/512.0 MiB per saved file/)).not.toBeInTheDocument();
+  expect(screen.getByLabelText('Private R artifact limits')).toHaveTextContent('Saved-file limits are unavailable');expect(screen.queryByText(/512 MB per saved file/)).not.toBeInTheDocument();
   await waitFor(()=>expect(api.listPrivateRKernels).toHaveBeenCalled());
 });
 it('inspects large saved RDS metadata and exact bytes without downloading the object through the browser',async()=>{
@@ -141,7 +141,7 @@ it('inspects large saved RDS metadata and exact bytes without downloading the ob
   api.listPrivateRKernels.mockResolvedValue({items:[kernel]});api.listPrivateRPublications.mockResolvedValue({items:[{...publication,version:largeVersion}]});getArtifactVersion.mockResolvedValue(largeVersion);
   render(<RConsole {...publishingProps}/>);fireEvent.click(await screen.findByRole('button',{name:'Inspect Saved cells · v1'}));
   const preview=await screen.findByRole('region',{name:'Saved R artifact preview'});
-  expect(preview).toHaveTextContent('Saved size: 224.0 MiB · 234,881,024 bytes');expect(preview).toHaveTextContent('The full RDS object stays in server storage');expect(preview).toHaveTextContent('read_input("av_saved")');expect(previewArtifactVersion).toHaveBeenCalledWith('project_one','av_saved',{limit:25});expect(preview.querySelector('img')).toBeNull();
+  expect(preview).toHaveTextContent('Saved size: 224 MB · 234,881,024 bytes');expect(preview).toHaveTextContent('The full RDS object stays in server storage');expect(preview).toHaveTextContent('read_input("av_saved")');expect(previewArtifactVersion).toHaveBeenCalledWith('project_one','av_saved',{limit:25});expect(preview.querySelector('img')).toBeNull();
 });
 it('shows pending server saves and clears their progress after changing private workspace scope',async()=>{
   let finish;api.publishPrivateROutput.mockImplementationOnce(()=>new Promise(resolve=>{finish=resolve;}));

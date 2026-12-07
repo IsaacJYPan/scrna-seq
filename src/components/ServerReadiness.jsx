@@ -27,7 +27,7 @@ const date = value => value ? formatDateTime(value) : 'Not recorded';
 function bytes(value) {
   if (value == null) return 'Not verified';
   if (value === 0) return '0 B';
-  const units = ['B', 'KiB', 'MiB', 'GiB', 'TiB'];
+  const units = ['B', 'KB', 'MB', 'GB', 'TB'];
   const power = Math.min(4, Math.floor(Math.log(value) / Math.log(1024)));
   return `${Number((value / 1024 ** power).toFixed(1))} ${units[power]}`;
 }

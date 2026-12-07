@@ -45,7 +45,7 @@ it('browses authorized folders, edits the name and sends only immutable source s
   expect(listServerDataRoots).not.toHaveBeenCalled();
   await browseAndSelect();
   expect(screen.getByText(/3,400 bytes/)).toBeVisible();
-  expect(screen.getByText(/512.0 MiB per file/)).toBeVisible();
+  expect(screen.getByText(/512 MB per file/)).toBeVisible();
   fireEvent.change(screen.getByLabelText('Server artifact name'), { target: { value: 'Saved cells' } });
   fireEvent.click(screen.getByRole('button', { name: 'Import selected server file' }));
   expect(await screen.findByText('Server file saved as an immutable artifact version.')).toBeVisible();

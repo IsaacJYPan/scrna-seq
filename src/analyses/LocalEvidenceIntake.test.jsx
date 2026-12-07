@@ -72,7 +72,7 @@ async function prepare(value = new File([bytes], 'scores.csv')) {
   fireEvent.change(screen.getByLabelText('Local result file', { exact: true }), { target: { files: [value] } });
   fireEvent.change(screen.getByRole('textbox', { name: 'Saved file name' }), { target: { value: '  Outside scores  ' } });
   fireEvent.change(screen.getByRole('textbox', { name: 'Result caption' }), { target: { value: '  Outside table  ' } });
-  fireEvent.click(screen.getByText('Supplied origin and references (optional)'));
+  fireEvent.click(screen.getByText('Where it came from (optional)'));
   return value;
 }
 async function admit() {
@@ -264,7 +264,7 @@ it('a fresh explicit parent intent supersedes an older child correction draft wh
   const fresh = { ...props.seed, key: 2, caption: 'Fresh deliberate parent caption', suppliedOrigin: { ...blankOrigin, origin: 'Fresh parent origin' } };
   await act(async () => view.rerender(<LocalEvidenceIntake {...props} seed={fresh} />));
   expect(screen.getByRole('textbox', { name: 'Result caption' })).toHaveValue('Fresh deliberate parent caption');
-  fireEvent.click(screen.getByText('Supplied origin and references (optional)'));
+  fireEvent.click(screen.getByText('Where it came from (optional)'));
   expect(screen.getByRole('textbox', { name: 'Where this result came from' })).toHaveValue('Fresh parent origin');
   fireEvent.change(screen.getByRole('textbox', { name: 'Result caption' }), { target: { value: 'Later child edit for this intent' } });
   await act(async () => view.rerender(<LocalEvidenceIntake {...props} seed={{ key: 3 }} />));

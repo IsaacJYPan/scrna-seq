@@ -24,12 +24,12 @@ it('shows honest progress, service elapsed, retained target and container observ
   expect(screen.getByText('Remaining time is unknown.')).toBeVisible();
   expect(screen.getByLabelText('Run elapsed time')).toHaveTextContent('1m 5s');
   expect(screen.getByLabelText('CPU usage')).toHaveTextContent('150.2%');
-  expect(screen.getByLabelText('Memory usage')).toHaveTextContent('123.0 MiB');
+  expect(screen.getByLabelText('Memory usage')).toHaveTextContent('123 MB');
   expect(screen.getByText('Selected R container')).toBeVisible();
   expect(screen.getByText(`Research compute · svc_${'a'.repeat(32)}`)).toBeVisible();
   fireEvent.click(screen.getByText('Configured resource limits'));
   expect(screen.getByText('2 CPUs')).toBeVisible();
-  expect(screen.getByText('1.00 GiB')).toBeVisible();
+  expect(screen.getByText('1 GB')).toBeVisible();
   fireEvent.click(screen.getByText('Run notes · 1'));
   expect(screen.getByText('<script>scientific note</script>')).toBeVisible();
   expect(document.querySelector('script')).toBeNull();
@@ -173,8 +173,8 @@ it('shows container allowances separately when a measured sample has no configur
   render(<RunMonitor {...props} />); await open();
   fireEvent.click(screen.getByText('Configured resource limits'));
   expect(screen.getByText('2 CPUs')).toBeVisible();
-  expect(screen.getByText('1.00 GiB')).toBeVisible();
-  expect(screen.getByLabelText('Memory usage')).toHaveTextContent('123.0 MiB');
+  expect(screen.getByText('1 GB')).toBeVisible();
+  expect(screen.getByLabelText('Memory usage')).toHaveTextContent('123 MB');
 });
 
 it('does not overlap a slow selected-run read with more polling requests', async () => {

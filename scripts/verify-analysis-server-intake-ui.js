@@ -79,7 +79,7 @@ async function verifyServerIntakes(env, sources) {
   async function original(recipe) { return api(page, `${intakePath}/${recipe.requestId}`); }
   async function prepare(filename, name, caption) {
     if (await saved(page).count()) await saved(page).getByRole('button', { name: 'Prepare another import', exact: true }).click();
-    await form(page).getByRole('button', { name: 'On server', exact: true }).click();
+    await form(page).getByRole('button', { name: 'On the server', exact: true }).click();
     await form(page).getByRole('button', { name: 'Select server file ' + filename, exact: true }).click();
     await form(page).getByRole('textbox', { name: 'Saved file name', exact: true }).fill(name);
     await form(page).getByRole('textbox', { name: 'Result caption', exact: true }).fill(caption);
@@ -156,7 +156,7 @@ async function verifyServerIntakes(env, sources) {
 
   await closeDetails(page);
   await saved(page).getByRole('button', { name: 'Prepare another import', exact: true }).click();
-  await form(page).getByRole('button', { name: 'On server', exact: true }).click();
+  await form(page).getByRole('button', { name: 'On the server', exact: true }).click();
   await form(page).getByText('No allowed server folders are configured for this project. Ask the server administrator to grant access to a data folder.', { exact: true }).waitFor();
   await matrix(page, 'analysis-server-empty-grants-recoverable', () => form(page).getByRole('button', { name: 'Refresh server folders', exact: true }).scrollIntoViewIfNeeded());
   await service.restartServerDataRoots(sources.grants);
