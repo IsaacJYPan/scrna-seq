@@ -883,3 +883,15 @@ it('discards a held read on disconnect and never reopens or rebuilds it on recon
   await waitFor(() => expect(screen.getByRole('button', { name: 'Refresh access and saved preparations' })).toBeEnabled());
   expect(screen.queryByTestId('prepared-result')).not.toBeInTheDocument(); expect(writes()).toHaveLength(0); expect(writes('resume')).toHaveLength(0);
 });
+
+it('retries a briefly failing saved-choice list once instead of blocking the other lists', async () => {
+  let failures = 0;
+  state.onTypedOptions = request => {
+    if (failures++ === 0) return failure(500, 'TEMPORARY');
+    return snapshotOptions('analysis-typed-references', state.allowed, [], Number(request.query.get('analysisVersion')));
+  };
+  await frame();
+  await choose();
+  await waitFor(() => expect(failures).toBe(2));
+  expect(screen.queryByText(/could not be listed/)).toBeNull();
+});
