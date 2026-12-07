@@ -316,7 +316,7 @@ export default function NotebookWorkspace({ projectId, projectName, analysis, ro
     <p className="text-xs text-textMuted">These saved versions keep their original access rules. Opening them does not run the analysis.</p>
     {analysis.references.map(item => <div key={JSON.stringify(item.reference)} className="rounded border border-border p-3"><p className="break-words">{referenceLabel?.(item.reference, item.access) || 'Saved material'}</p>
       {item.access === 'restricted' ? <p className="mt-2 text-xs text-textMuted">Source access is restricted.</p> : <button type="button" className="mt-2 text-xs text-primary underline" onClick={() => setInspector({ kind: 'artifact', reference: item.reference })}>Inspect saved version</button>}
-    </div>)}{!analysis.references.length && <p>No material is linked yet. Add saved results from the analysis overview.</p>}
+    </div>)}{!analysis.references.length && <p>No material is linked yet. Go Back to analysis and use Link saved material.</p>}
   </div> : null;
 
   if (!analysis) return null;
@@ -349,7 +349,7 @@ export default function NotebookWorkspace({ projectId, projectName, analysis, ro
         const created = await docs.create(creation?.title || '', creation?.language || 'R');
         if (created) setCreation(null);
       }}>
-        <h3 className="text-lg font-semibold">New notebook</h3><p className="text-sm text-textMuted">Source in this notebook is shared with project members. Saving does not execute code.</p>
+        <h3 className="text-lg font-semibold">New notebook</h3><p className="text-sm text-textMuted">Project members can read everything you write in this notebook. Saving does not run any code.</p>
         <label className="block text-sm">Notebook title<input autoFocus aria-label="New notebook title" maxLength={160} className="input mt-2 w-full" value={creation?.title || ''} disabled={docs.creating || docs.pendingCreate} onChange={event => setCreation(current => ({ ...current, title: event.target.value }))} placeholder="For example, cell composition across donors" /></label>
         <label className="block text-sm">Default language<select aria-label="New notebook language" className="input mt-2 block w-full sm:w-48" value={creation?.language || 'R'} disabled={docs.creating || docs.pendingCreate} onChange={event => setCreation(current => ({ ...current, language: event.target.value }))}><option value="R">R</option><option value="python">Python</option></select></label>
         {docs.creationProblem && <p role="alert" className="text-sm text-danger">{docs.creationProblem.message}</p>}

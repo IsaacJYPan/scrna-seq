@@ -108,7 +108,7 @@ async function main({ artifactDirectory } = {}) {
   async function newNotebook(target, title, language = 'R') {
     await ensureOutline(target); await outline(target).getByRole('button', { name: 'New notebook', exact: true }).click();
     const form = target.getByRole('form', { name: 'New notebook', exact: true });
-    await form.getByText('Source in this notebook is shared with project members. Saving does not execute code.', { exact: true }).waitFor();
+    await form.getByText('Project members can read everything you write in this notebook. Saving does not run any code.', { exact: true }).waitFor();
     await form.getByLabel('New notebook title', { exact: true }).fill(title);
     await form.getByLabel('New notebook language', { exact: true }).selectOption(language);
     const response = target.waitForResponse(value => new URL(value.url()).pathname.endsWith('/documents') && value.request().method() === 'POST');

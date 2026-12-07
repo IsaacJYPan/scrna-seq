@@ -171,7 +171,7 @@ it('uses the current colleague viewer and publication audience while keeping the
   expect(screen.getByLabelText('Finding audience and viewer')).toHaveTextContent(`project-publication:${value.publicationId}:17`);
   expect(screen.queryByRole('button', { name: 'Withdraw from project' })).not.toBeInTheDocument();
   expect(screen.queryByRole('button', { name: 'Publish to project' })).not.toBeInTheDocument();
-  await activity(); expect(await screen.findByText('No accepted sharing actions are recorded for your account in this analysis.')).toBeVisible();
+  await activity(); expect(await screen.findByText('You have not shared anything from this analysis yet. Use Prepare sharing to choose what to publish.')).toBeVisible();
   expect(state.requests.every(request => !request.pathname.startsWith(preparations))).toBe(true); expect(writes()).toHaveLength(0);
 });
 

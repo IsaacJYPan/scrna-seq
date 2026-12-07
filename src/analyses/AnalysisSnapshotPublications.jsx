@@ -122,7 +122,7 @@ export default function AnalysisSnapshotPublications(props) {
       {mode === 'activity' && <section aria-label="Your accepted sharing activity" className="space-y-4">
         <h3 className="font-semibold">Your sharing history</h3><p className="text-sm text-textMuted">Only you see this list. It shows what you published or withdrew, which helps if the connection dropped before you saw a confirmation.</p>
         {state.activityLoading && <p role="status" className="text-sm text-textMuted">Loading your sharing history…</p>}
-        {state.activityLoaded && !state.activity.length && <p className="text-sm text-textMuted">No accepted sharing actions are recorded for your account in this analysis.</p>}
+        {state.activityLoaded && !state.activity.length && <p className="text-sm text-textMuted">You have not shared anything from this analysis yet. Use Prepare sharing to choose what to publish.</p>}
         <ul className="space-y-3">{state.activity.map(item => <li key={item.requestId} className="space-y-2 rounded border border-border bg-surface p-4">
           <p className="text-sm font-semibold">{item.request.action === 'publish' ? 'Published a snapshot' : 'Withdrew a snapshot'}</p><p className="text-xs text-textMuted">Accepted {time(item.acceptance.acceptedAt)} · {item.currentPolicy.state === 'withdrawn' ? 'Snapshot now withdrawn' : 'Snapshot currently published'}</p>
           <button type="button" className="text-sm text-primary underline" disabled={busy || !props.available} onClick={() => void state.checkRequest(item)}>Check accepted sharing action</button>

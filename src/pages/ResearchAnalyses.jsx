@@ -389,7 +389,7 @@ function ProjectAnalyses({ projectId, projectName, role, userId, theme, isActive
                   const linked = draft.references.some(reference => referenceKey(reference) === referenceKey(option.reference));
                   return <li key={referenceKey(option.reference)} className="border-b border-border last:border-0"><label className="flex cursor-pointer items-start gap-3 py-3 text-sm"><input type="checkbox" className="mt-1" checked={linked} disabled={!!mutation || !linked && draft.references.length >= RESEARCH_ANALYSIS_LIMITS.references} onChange={event => edit({ references: event.target.checked ? [...draft.references, option.reference] : draft.references.filter(item => referenceKey(item) !== referenceKey(option.reference)) })} /><span className="min-w-0 break-words">{option.label}<span className="mt-1 block text-xs text-textMuted">{option.type} · exact saved version</span></span></label></li>;
                 })}</ul>{optionCursor && <button type="button" className="btn btn-secondary mt-2 text-xs" disabled={optionsLoading} onClick={() => void showOptions(optionCursor)}>Load more saved material</button>}
-                <p className="mt-3 text-xs text-textMuted">Links are saved with your changes below. Linking does not copy data or grant source access to colleagues.</p>
+                <p className="mt-3 text-xs text-textMuted">Links save automatically with this analysis. Linking does not copy data or give colleagues access to the source.</p>
               </div>}
             </section>
             {canWrite && <div className="flex flex-wrap items-center gap-3 border-t border-border pt-4">

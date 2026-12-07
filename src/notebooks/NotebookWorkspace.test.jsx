@@ -231,7 +231,7 @@ describe('notebook workspace editing and review flows', () => {
     render(<NotebookWorkspace {...defaults} />);
     fireEvent.click(await screen.findByRole('button', { name: 'Create a notebook' }));
     const form = screen.getByRole('form', { name: 'New notebook' });
-    expect(within(form).getByText('Source in this notebook is shared with project members. Saving does not execute code.')).toBeVisible();
+    expect(within(form).getByText('Project members can read everything you write in this notebook. Saving does not run any code.')).toBeVisible();
     fireEvent.change(within(form).getByRole('textbox', { name: 'New notebook title' }), { target: { value: 'Donor summaries' } });
     fireEvent.change(within(form).getByRole('combobox', { name: 'New notebook language' }), { target: { value: 'python' } });
     fireEvent.click(within(form).getByRole('button', { name: 'Create notebook' }));
