@@ -559,7 +559,7 @@ export function ComparisonForm({
       {shortConditions.length > 0 && <p className="sm:col-span-2 text-sm text-amber-700 dark:text-amber-300">
         Each compared condition needs at least two samples, because samples are the replicates. Right now: {shortConditions.map((item) => `${item.name}, ${item.count} sample${item.count === 1 ? '' : 's'}`).join('; ')}.{onOpenSetup
           ? <>{' '}<button type="button" className="font-medium underline" onClick={onOpenSetup}>Add samples</button></>
-          : ' Add samples under Set up conditions and samples.'}
+          : ' Add samples under Set up conditions and samples by hand.'}
       </p>}
       {overall && contrast.denominatorConditionId && included.length < 2 && (
         <p className="sm:col-span-2 text-sm text-amber-700 dark:text-amber-300">Tick at least two conditions besides the reference.</p>
@@ -769,7 +769,7 @@ export function SavedContrasts({ formShown = false, contrasts, canWriteStudyDesi
       <h3 className="font-semibold mb-3">Saved comparisons</h3>
       {contrasts.length > 0 && runTargetControl && <div className="mb-3 max-w-xs">{runTargetControl}</div>}
       {contrasts.length === 0 ? (
-        <p className="text-sm text-textMuted">{formShown ? 'No saved comparisons yet. Save one with Compare conditions, then run it here.' : 'No saved comparisons yet. Add at least two conditions and their samples under Set up conditions and samples, and a form to compare conditions appears. Each compared condition needs at least two samples, because samples are the replicates.'}</p>
+        <p className="text-sm text-textMuted">{formShown ? 'No saved comparisons yet. Save one with Compare conditions, then run it here.' : 'No saved comparisons yet. Add at least two conditions and their samples under Set up conditions and samples by hand, and a form to compare conditions appears. Each compared condition needs at least two samples, because samples are the replicates.'}</p>
       ) : (
         <div className="space-y-2">
           {contrasts.map((item) => (
