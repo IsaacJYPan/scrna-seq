@@ -189,6 +189,7 @@ export function BiologicalSamples({
               <input
                 ref={nameInput}
                 className="input w-full"
+                placeholder="e.g. mouse1_control"
                 value={sample.name}
                 onChange={(event) => setSample({ ...sample, name: event.target.value })}
               />

@@ -572,6 +572,8 @@ details > summary:not(.btn):not(.list-none)::before {
   transition: transform 120ms ease;
 }
 details[open] > summary:not(.btn):not(.list-none)::before { transform: rotate(45deg); }
+/* Disclosure rows get the same padded focus ring as buttons, clear of the chevron. */
+details > summary:not(.btn):focus-visible { outline: 2px solid var(--color-primary); outline-offset: 3px; border-radius: 4px; }
 /* Button-driven disclosures use the same chevron as <details>. */
 .disclosure-title::before {
   content: ""; display: inline-block; width: 0.4rem; height: 0.4rem; margin-right: 0.5rem; vertical-align: 0.15em;

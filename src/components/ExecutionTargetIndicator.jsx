@@ -58,7 +58,7 @@ export default function ExecutionTargetIndicator({ deploymentPolicy = {}, projec
       {/* A status, not a control: the dot keeps it from reading as a link
           beside the Connection details button. */}
       <span className="flex items-center justify-end gap-1.5 truncate text-textMuted">
-        <span aria-hidden="true" className={`h-1.5 w-1.5 shrink-0 rounded-full ${disconnected || error || connectionError || blocked || computeAttention || setupAttention ? 'bg-amber-500' : 'bg-success'}`} />
+        <span aria-hidden="true" className={`h-1.5 w-1.5 shrink-0 rounded-full ${disconnected || error || connectionError || blocked || computeAttention || setupAttention ? 'bg-amber-500' : !runner && !runnerRequired && !computeLabel && !verdict ? 'bg-textMuted/50' : 'bg-success'}`} />
         {computeLabel && onOpenCompute
           ? <button type="button" onClick={onOpenCompute} title="Compute settings" className="truncate rounded px-1 -mx-1 hover:bg-black/5 hover:text-text dark:hover:bg-white/5">{computeLabel}{runner && !runner.online ? ' · offline' : ''}</button>
           : <span className="truncate" title={verdict?.text}>{computeLabel ? `${computeLabel}${runner && !runner.online ? ' · offline' : ''}` : (target?.name || 'Analysis server')}{setupAttention ? ' · needs attention' : ''}</span>}

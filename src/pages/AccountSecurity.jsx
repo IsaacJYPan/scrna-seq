@@ -35,10 +35,12 @@ export default function AccountSecurity({ user, isActive = true, onPasswordChang
   const [newPassword, setNewPassword] = useState('');
   const [confirmation, setConfirmation] = useState('');
   const [status, setStatus] = useState({ phase: 'idle', message: '' });
+  // Bumped on leaving the page so each visit starts with every field masked.
+  const [visit, setVisit] = useState(0);
   // Passwords are not kept once someone leaves this page (shared lab computers).
   useEffect(() => {
     if (isActive) return;
-    setCurrentPassword(''); setNewPassword(''); setConfirmation('');
+    setCurrentPassword(''); setNewPassword(''); setConfirmation(''); setVisit(value => value + 1);
     setStatus(previous => previous.phase === 'saving' ? previous : { phase: 'idle', message: '' });
   }, [isActive]);
 
@@ -50,6 +52,13 @@ export default function AccountSecurity({ user, isActive = true, onPasswordChang
     && confirmationMatches
     && currentPassword !== newPassword
     && status.phase !== 'saving';
+
+  const submitBlocker = !currentPassword ? 'Enter your current password.'
+    : !newPassword ? 'Enter a new password.'
+      : !meetsLength ? `The new password needs at least ${passwordPolicy.minLength} characters.`
+        : !confirmation ? 'Type the new password again to confirm it.'
+          : !confirmationMatches ? 'The new passwords do not match.'
+            : currentPassword === newPassword ? 'The new password must be different from the current one.' : '';
 
   const submit = async (event) => {
     event.preventDefault();
@@ -94,6 +103,7 @@ export default function AccountSecurity({ user, isActive = true, onPasswordChang
 
           <form className="max-w-xl space-y-4" onSubmit={submit}>
             <PasswordField
+              key={`current-password-${visit}`}
               id="current-password"
               label="Current password"
               value={currentPassword}
@@ -101,14 +111,16 @@ export default function AccountSecurity({ user, isActive = true, onPasswordChang
               autoComplete="current-password"
             />
             <PasswordField
+              key={`new-password-${visit}`}
               id="new-password"
               label="New password"
               value={newPassword}
               onChange={setNewPassword}
               autoComplete="new-password"
             />
-            <p className="-mt-2 min-h-5 text-sm text-textMuted" aria-live="polite">{newPassword && !meetsLength ? `${passwordPolicy.minLength - newPasswordLength} more characters to go.` : ''}</p>
+            <p className="-mt-2 min-h-5 text-sm text-textMuted" aria-live="polite">{!newPassword ? `At least ${passwordPolicy.minLength} characters.` : !meetsLength ? `${passwordPolicy.minLength - newPasswordLength} more characters to go.` : ''}</p>
             <PasswordField
+              key={`confirm-password-${visit}`}
               id="confirm-password"
               label="Confirm new password"
               value={confirmation}
@@ -117,9 +129,9 @@ export default function AccountSecurity({ user, isActive = true, onPasswordChang
             />
 
             {/* Only flag a mismatch once the confirmation has diverged or is complete. */}
-            {confirmation && !confirmationMatches && (confirmation.length >= newPassword.length || !newPassword.startsWith(confirmation)) && (
-              <p className="text-sm text-danger">The new passwords do not match.</p>
-            )}
+            <p className="-mt-2 min-h-5 text-sm text-danger" aria-live="polite">
+              {confirmation && !confirmationMatches && (confirmation.length >= newPassword.length || !newPassword.startsWith(confirmation)) ? 'The new passwords do not match.' : ''}
+            </p>
             {status.message && (
               <div
                 role="status"
@@ -133,8 +145,8 @@ export default function AccountSecurity({ user, isActive = true, onPasswordChang
             <button type="submit" className="btn btn-primary" disabled={!canSubmit}>
               {status.phase === 'saving' ? 'Updating…' : 'Update password'}
             </button>
-            {!canSubmit && status.phase !== 'saving' && !(currentPassword && newPassword && confirmation) && (
-              <p className="text-xs text-textMuted">Fill in all three fields to update your password.</p>
+            {!canSubmit && status.phase !== 'saving' && submitBlocker && (
+              <p className="text-xs text-textMuted">{submitBlocker}</p>
             )}
           </form>
         </section>

@@ -1121,15 +1121,15 @@ export function SeuratPipelinePanel({
                   <p className="mt-0.5 text-xs text-textMuted">{pipelineDefaultsSummary(spatialMode)}</p>
                 </div>
                 <div className="flex items-center gap-2">
-                  {/* Always present so the header keeps its size when the first setting changes. */}
-                  {changedSettingCount === 0
-                    ? <span className="inline-block min-w-[9.5rem] text-right text-xs text-textMuted">Using default settings</span>
-                    : <button type="button" className="btn btn-secondary min-w-[9.5rem] text-xs" onClick={() => setParams({ ...modeDefaults })}>
-                      {`Reset ${changedSettingCount} change${changedSettingCount === 1 ? '' : 's'}`}
-                    </button>}
                   <button type="button" className="btn btn-secondary text-xs" aria-expanded={settingsOpen} onClick={() => setSettingsOpen(open => !open)}>
                     {settingsOpen ? 'Hide settings' : 'Change settings'}
                   </button>
+                  {/* After the toggle, so Hide settings never moves when the first setting changes. */}
+                  {changedSettingCount === 0
+                    ? <span className="text-xs text-textMuted">Using default settings</span>
+                    : <button type="button" className="btn btn-secondary text-xs" onClick={() => setParams({ ...modeDefaults })}>
+                      {`Reset ${changedSettingCount} change${changedSettingCount === 1 ? '' : 's'}`}
+                    </button>}
                 </div>
               </div>
               {settingsOpen && <SeuratPipelineSettings params={params} setParams={setParams} controls={SEURAT_NUMERIC_CONTROLS} problems={settingProblems} multiSample={multiSampleMode || severalSections} spatial={spatialMode} />}
