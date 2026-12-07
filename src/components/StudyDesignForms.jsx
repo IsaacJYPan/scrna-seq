@@ -769,7 +769,7 @@ export function SavedContrasts({ formShown = false, contrasts, canWriteStudyDesi
       <h3 className="font-semibold mb-3">Saved comparisons</h3>
       {contrasts.length > 0 && runTargetControl && <div className="mb-3 max-w-xs">{runTargetControl}</div>}
       {contrasts.length === 0 ? (
-        <p className="text-sm text-textMuted">{formShown ? 'No saved comparisons yet. Save one with Compare conditions, then run it here.' : 'No saved comparisons yet. Add at least two conditions and their samples under Set up conditions and samples by hand, and a form to compare conditions appears. Each compared condition needs at least two samples, because samples are the replicates.'}</p>
+        <p className="text-sm text-textMuted">{formShown ? 'No saved comparisons yet. Save one with Compare conditions, then run it here.' : 'No saved comparisons yet. First add at least two conditions and their samples in “Set up conditions and samples by hand”. A form to compare conditions then appears here. Each compared condition needs at least two samples, because samples are the replicates.'}</p>
       ) : (
         <div className="space-y-2">
           {contrasts.map((item) => (
