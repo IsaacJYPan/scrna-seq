@@ -285,7 +285,7 @@ function CollaboratorsProject({ currentWs, userId, refreshProjects, activeProjec
         {canManage && (
           <form noValidate onSubmit={addMember} className="panel">
             <div className="mb-4">
-              <h3 className="flex items-center gap-2 text-lg font-bold text-text">Add existing user</h3>
+              <h3 className="flex items-center gap-2 text-lg font-bold text-text">Add a member</h3>
               <p className="mt-1 text-sm text-textMuted">The user must already have an account. This is immediate membership, not an emailed invitation.</p>
             </div>
             <div className="grid grid-cols-1 items-start gap-3 md:grid-cols-[minmax(0,1fr)_240px_auto]">

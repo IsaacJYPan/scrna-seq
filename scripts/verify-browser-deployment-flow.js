@@ -252,7 +252,7 @@ async function main() {
     await page.getByRole('button', { name: /^Collaborators/ }).click();
     await page.getByRole('heading', { name: 'Collaborators', exact: true }).waitFor({ state: 'visible' });
     await page.getByLabel('Account email').fill(second.email);
-    await page.locator('form').filter({ hasText: 'Add existing user' }).locator('select').selectOption('viewer');
+    await page.locator('form').filter({ hasText: 'Add a member' }).locator('select').selectOption('viewer');
     await page.getByRole('button', { name: /Add member/ }).click();
     await page.getByText(second.email, { exact: true }).waitFor({ state: 'visible' });
     const roleSelect = page.getByLabel(`Role for ${second.email}`);

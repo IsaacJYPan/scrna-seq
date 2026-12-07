@@ -315,10 +315,10 @@ export default function NotebookWorkspace({ projectId, projectName, analysis, ro
   </div> : inspector?.kind === 'artifact' ? <React.Suspense fallback={<p role="status" className="text-sm text-textMuted">Loading saved material…</p>}>
     <RetainedWorkView projectId={projectId} userId={userId} reference={inspector.reference} compact canWrite={canWrite} onOpenWorkflow={onOpenWorkflow} />
   </React.Suspense> : inspector?.kind === 'links' ? <div className="space-y-3 text-sm">
-    <p className="text-xs text-textMuted">These saved versions keep their original access rules. Opening them does not run the analysis.</p>
+    {analysis.references.length > 0 && <p className="text-xs text-textMuted">These saved versions keep their original access rules. Opening them does not run the analysis.</p>}
     {analysis.references.map(item => <div key={JSON.stringify(item.reference)} className="rounded border border-border p-3"><p className="break-words">{referenceLabel?.(item.reference, item.access) || 'Saved material'}</p>
       {item.access === 'restricted' ? <p className="mt-2 text-xs text-textMuted">Source access is restricted.</p> : <button type="button" className="mt-2 text-xs text-primary underline" onClick={() => setInspector({ kind: 'artifact', reference: item.reference })}>Inspect saved version</button>}
-    </div>)}{!analysis.references.length && <p>No material is linked yet. Go Back to analysis and use Link saved material.</p>}
+    </div>)}{!analysis.references.length && <p className="text-xs text-textMuted">Nothing is linked yet. To link saved material, go back to the analysis and choose Link saved material.</p>}
   </div> : null;
 
   if (!analysis) return null;

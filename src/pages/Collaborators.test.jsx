@@ -87,7 +87,7 @@ describe('Collaborators', () => {
     render(<Collaborators currentWs={viewerWorkspace} userId={4} />);
 
     expect(await screen.findByText('analyst@example.org')).toBeInTheDocument();
-    expect(screen.queryByText('Add existing user')).not.toBeInTheDocument();
+    expect(screen.queryByText('Add a member')).not.toBeInTheDocument();
     expect(screen.getByLabelText('Role for analyst@example.org')).toBeDisabled();
     expect(screen.getByRole('button', { name: 'Remove analyst@example.org' })).toBeDisabled();
   });
@@ -117,7 +117,7 @@ describe('Collaborators', () => {
     render(<Collaborators currentWs={ownerWorkspace} userId={1} refreshProjects={refreshProjects} />);
 
     expect(await screen.findByText(/Your role: viewer/i)).toBeInTheDocument();
-    expect(screen.queryByText('Add existing user')).not.toBeInTheDocument();
+    expect(screen.queryByText('Add a member')).not.toBeInTheDocument();
     expect(screen.getByLabelText('Role for analyst@example.org')).toBeDisabled();
     expect(refreshProjects).toHaveBeenCalled();
   });

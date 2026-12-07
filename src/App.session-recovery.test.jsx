@@ -157,7 +157,7 @@ describe('App session resolution and refresh recovery', () => {
     window.electronAPI.listProjects.mockResolvedValue([{ id: 'proj_1', name: 'Atlas', role: 'viewer' }]);
     fireEvent.click(screen.getByRole('button', { name: 'Collaborators' }));
     expect(await screen.findByText('Your role: viewer')).toBeInTheDocument();
-    expect(screen.queryByText('Add existing user')).not.toBeInTheDocument();
+    expect(screen.queryByText('Add a member')).not.toBeInTheDocument();
     await waitFor(() => expect(screen.getByLabelText('Project role')).toHaveTextContent('viewer'));
     expect(screen.getByLabelText('Selected analysis')).toHaveTextContent(object.id);
     expect(screen.getByLabelText('Live readiness')).toHaveTextContent('ready');
