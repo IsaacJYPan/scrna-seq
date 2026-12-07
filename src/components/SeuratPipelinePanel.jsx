@@ -1122,9 +1122,9 @@ export function SeuratPipelinePanel({
                 </div>
                 <div className="flex items-center gap-2">
                   {/* Always present so the header keeps its size when the first setting changes. */}
-                  <button type="button" className="btn btn-ghost text-xs disabled:opacity-50" disabled={changedSettingCount === 0}
+                  <button type="button" className="btn btn-ghost text-xs disabled:cursor-default disabled:bg-transparent disabled:opacity-100" disabled={changedSettingCount === 0}
                     onClick={() => setParams({ ...modeDefaults })}>
-                    {changedSettingCount === 0 ? 'Reset to defaults' : `Reset ${changedSettingCount} change${changedSettingCount === 1 ? '' : 's'}`}
+                    {changedSettingCount === 0 ? 'Using defaults' : `Reset ${changedSettingCount} change${changedSettingCount === 1 ? '' : 's'}`}
                   </button>
                   <button type="button" className="btn btn-secondary text-xs" aria-expanded={settingsOpen} onClick={() => setSettingsOpen(open => !open)}>
                     {settingsOpen ? 'Hide settings' : 'Change settings'}
