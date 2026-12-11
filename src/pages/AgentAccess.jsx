@@ -11,6 +11,7 @@ import AgentReports from './AgentReports';
 import ExactDetails from '../components/ExactDetails';
 import { PageTabs, TabPanel } from '../components/PageTabs';
 import { formatDateTime } from '../dates';
+import { auditActionText, auditReasonText, groupAuditEvents } from './agentAuditText';
 
 // Human governance for delegated agents (docs/spec.md phases 0-1). This page
 // only displays and changes delegations; every rule is enforced server-side.
@@ -504,13 +505,16 @@ function AgentAccessProject({ currentWs, userId, projectId, refreshAnalysisObjec
               <div className="rounded-lg border border-dashed border-border p-6 text-center text-sm text-textMuted">No agent activity recorded.</div>
             ) : (
               <ul className="divide-y divide-border rounded-lg border border-border bg-surface text-xs">
-                {audit.map(e => (
-                  <li key={e.id} className="flex flex-wrap items-center gap-2 px-4 py-2 text-textMuted">
-                    <span className={`rounded border px-1.5 py-0.5 font-medium ${e.actor.kind === 'agent' ? 'border-violet-500/30 text-violet-700 dark:text-violet-300' : 'border-border'}`}>{e.actor.kind}</span>
-                    <span className="text-text">{e.actor.displayName || e.actor.principalId || e.actor.userId}</span>
-                    <code>{e.action}</code>
-                    <span className={e.decision === 'denied' ? 'text-danger' : ''}>{e.decision}{e.reasonCode ? ` (${e.reasonCode})` : ''}</span>
-                    <span className="ml-auto">{formatDate(e.createdAt)}</span>
+                {groupAuditEvents(audit).map(({ event: e, count }) => (
+                  <li key={e.id} className="flex flex-wrap items-center gap-x-2 gap-y-1 px-4 py-2 text-textMuted">
+                    <span className={`rounded border px-1.5 py-0.5 font-medium ${e.actor.kind === 'agent' ? 'border-violet-500/30 text-violet-700 dark:text-violet-300' : 'border-border'}`}>{e.actor.kind === 'agent' ? 'Agent' : 'Person'}</span>
+                    <span className="min-w-0 flex-1">
+                      <b className="text-text">{e.actor.displayName || e.actor.principalId || e.actor.userId}</b>{' '}
+                      <span className={e.decision === 'denied' ? 'text-danger' : 'text-text'}>{auditActionText(e.action)}</span>
+                      {count > 1 && ` (${count} times)`}
+                      {e.reasonCode && `: ${auditReasonText(e.reasonCode)}`}
+                    </span>
+                    <span>{formatDate(e.createdAt)}</span>
                   </li>
                 ))}
               </ul>

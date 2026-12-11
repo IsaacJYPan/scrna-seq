@@ -124,7 +124,7 @@ function createApprovalService({ db, withTransaction }) {
     return releases.filter((r) => approvals.has(r.id)).map((r) => publicRelease(r, approvals.get(r.id)));
   }
 
-  async function approve(actor, projectId, releaseId, body = {}) {
+  async function approve(actor, projectId, releaseId, body = {}, { automatic = false } = {}) {
     requireHuman(actor);
     for (const key of Object.keys(body || {})) {
       if (key !== 'note' && key !== 'digest') throw codedError('UNKNOWN_FIELD', `Unknown field: ${key.slice(0, 64)}.`, 400);
@@ -169,6 +169,8 @@ function createApprovalService({ db, withTransaction }) {
       );
       await recordAutomationEvent(client, {
         projectId, actor, action: 'workflow.approved', decision: 'allowed', targetType: 'workflow_release', targetId: release.id,
+        // The audit must not read as if the owner approved each one by hand.
+        reasonCode: automatic ? 'OPEN_DEVELOPMENT_MODE' : null,
       });
       return publicRelease(release, rows[0]);
     });
@@ -217,7 +219,7 @@ function createApprovalService({ db, withTransaction }) {
         if (!rows[0]) return;
         const owner = { kind: 'human', userId: Number(rows[0].user_id) };
         for (const release of missing) {
-          await approve(owner, key, release.id, { note: 'Approved automatically in open development mode.' });
+          await approve(owner, key, release.id, { note: 'Approved automatically in open development mode.' }, { automatic: true });
         }
       })().finally(() => opening.delete(key)));
     }
