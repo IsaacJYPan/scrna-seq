@@ -82,10 +82,17 @@ function checkNode() {
 }
 
 function checkDependencies(check) {
-  const present = fs.existsSync(path.join(ROOT, 'node_modules', 'vite')) && fs.existsSync(path.join(ROOT, 'node_modules', 'pg'));
-  if (present) return step('JavaScript packages', true, 'installed');
-  if (check) return step('JavaScript packages', false, 'not installed', 'Run: npm ci');
-  console.log('[..]   Installing JavaScript packages (npm ci)…');
+  // Every package package.json lists must be there: after a pull adds one,
+  // the old node_modules is out of date and the app would not start.
+  const pkg = JSON.parse(fs.readFileSync(path.join(ROOT, 'package.json'), 'utf8'));
+  const names = Object.keys({ ...pkg.dependencies, ...pkg.devDependencies });
+  const absent = names.filter((name) => !fs.existsSync(path.join(ROOT, 'node_modules', name, 'package.json')));
+  const none = absent.length === names.length;
+  if (!absent.length) return step('JavaScript packages', true, 'installed');
+  if (check) {
+    return step('JavaScript packages', false, none ? 'not installed' : `out of date (missing ${absent.slice(0, 3).join(', ')}${absent.length > 3 ? ', …' : ''})`, 'Run: npm ci');
+  }
+  console.log(`[..]   ${none ? 'Installing' : 'Updating'} JavaScript packages (npm ci)…`);
   const result = run('npm', ['ci'], { stdio: 'inherit' });
   return step('JavaScript packages', result.status === 0, result.status === 0 ? 'installed' : 'npm ci failed', 'Run npm ci and read its error.');
 }
