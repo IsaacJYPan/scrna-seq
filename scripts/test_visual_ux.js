@@ -1697,7 +1697,7 @@ async function main() {
               await saveFigBtn.click({ timeout: 10000 });
               assert(
                 'UMAP retains server-verified PCA readiness when provenance history is empty',
-                await page.getByRole('heading', { name: 'PCA Required', exact: true }).count() === 0
+                await page.getByRole('heading', { name: 'Run PCA first', exact: true }).count() === 0
               );
               saveFigureReady = true;
               savePanelOpened = true;

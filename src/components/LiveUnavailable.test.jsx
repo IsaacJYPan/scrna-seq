@@ -7,7 +7,7 @@ it('says the saved version is not open, not that a step is missing, and links to
   const onOpenTab = vi.fn();
   render(<LiveUnavailable onOpenTab={onOpenTab} />);
   expect(screen.getByRole('heading', { name: 'Saved version not open' })).toBeInTheDocument();
-  expect(screen.queryByText(/PCA Required/)).not.toBeInTheDocument();
+  expect(screen.queryByText(/Run PCA first/)).not.toBeInTheDocument();
   fireEvent.click(screen.getByRole('button', { name: 'Open Runs & Results' }));
   expect(onOpenTab).toHaveBeenCalledWith('history');
 });

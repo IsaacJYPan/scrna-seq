@@ -92,8 +92,9 @@ export default function Clustering({ callApi, datasetInfo, currentProvId: _curre
       <div className="h-full flex items-center justify-center p-8 bg-background">
         <div className="text-center max-w-sm">
           <AlertTriangle size={48} className="mx-auto text-amber-500 mb-4" />
-          <h2 className="text-xl font-bold text-text mb-2">PCA Required</h2>
-          <p className="text-textMuted">Complete PCA before clustering. The KNN graph is built on principal components.</p>
+          <h2 className="text-xl font-bold text-text mb-2">Run PCA first</h2>
+          <p className="text-textMuted">Clustering groups cells by their PCA components.</p>
+          {setActiveTab && <button type="button" className="btn btn-secondary mt-4" onClick={() => setActiveTab('pca')}>Go to PCA</button>}
         </div>
       </div>
     );

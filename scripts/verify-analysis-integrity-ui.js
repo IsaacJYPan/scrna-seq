@@ -186,7 +186,7 @@ async function runAnalysisIntegrityAcceptance({ origin, restartInteractiveRuntim
     assert(await page.getByText('Unsaved live changes.', { exact: true }).count() === 0,
       'A lost R session retained a misleading dirty flag.');
     await navigate(page, 'UMAP');
-    await page.getByRole('heading', { name: 'PCA Required', exact: true }).waitFor();
+    await page.getByRole('heading', { name: 'Run PCA first', exact: true }).waitFor();
     assert(await page.getByRole('button', { name: /Run 2D UMAP|Run again/ }).count() === 0,
       'The UMAP compute action remained available after its live object was lost.');
     await page.screenshot({ path: path.join(output, 'runtime-recovery.png') });

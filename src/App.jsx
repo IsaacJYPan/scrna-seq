@@ -1514,7 +1514,7 @@ export default function App() {
   // the browser's provenance cache. Provenance can be incomplete for sessions
   // created by older releases or after a local cache reset; treating a partial
   // history as authoritative used to turn a completed PCA/cluster into a false
-  // "PCA Required" gate immediately after a downstream action. The pipeline
+  // "Run PCA first" gate immediately after a downstream action. The pipeline
   // probe above and successful current-session actions are the only sources
   // allowed to change these live-state controls. Provenance remains available
   // for history, script viewing, and parent links without changing R state.
