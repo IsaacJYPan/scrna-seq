@@ -44,6 +44,12 @@ export default function AccountSecurity({ user, isActive = true, onPasswordChang
     setStatus(previous => previous.phase === 'saving' ? previous : { phase: 'idle', message: '' });
   }, [isActive]);
 
+  // A server error is about the values that were sent; editing a field clears it.
+  const edit = (setter) => (value) => {
+    setter(value);
+    setStatus(previous => previous.phase === 'error' ? { phase: 'idle', message: '' } : previous);
+  };
+
   const newPasswordLength = Array.from(newPassword).length;
   const meetsLength = newPasswordLength >= passwordPolicy.minLength;
   const confirmationMatches = confirmation.length > 0 && confirmation === newPassword;
@@ -110,7 +116,7 @@ export default function AccountSecurity({ user, isActive = true, onPasswordChang
               id="current-password"
               label="Current password"
               value={currentPassword}
-              onChange={setCurrentPassword}
+              onChange={edit(setCurrentPassword)}
               autoComplete="current-password"
             />
             <PasswordField
@@ -118,7 +124,7 @@ export default function AccountSecurity({ user, isActive = true, onPasswordChang
               id="new-password"
               label="New password"
               value={newPassword}
-              onChange={setNewPassword}
+              onChange={edit(setNewPassword)}
               autoComplete="new-password"
             />
             <p className="-mt-2 min-h-5 text-sm text-textMuted" aria-live="polite">{!newPassword ? `At least ${passwordPolicy.minLength} characters.` : !meetsLength ? `${passwordPolicy.minLength - newPasswordLength} more characters to go.` : 'Long enough.'}</p>
@@ -127,7 +133,7 @@ export default function AccountSecurity({ user, isActive = true, onPasswordChang
               id="confirm-password"
               label="Confirm new password"
               value={confirmation}
-              onChange={setConfirmation}
+              onChange={edit(setConfirmation)}
               autoComplete="new-password"
             />
 

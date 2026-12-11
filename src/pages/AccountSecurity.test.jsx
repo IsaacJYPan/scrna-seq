@@ -49,4 +49,17 @@ describe('AccountSecurity', () => {
 
     await waitFor(() => expect(onSessionInvalid).toHaveBeenCalledWith('Sign in again.'));
   });
+
+  it('clears the server error once a field is edited', async () => {
+    window.electronAPI.changePassword.mockResolvedValue({ status: 400, error: 'Current password is incorrect.' });
+    render(<AccountSecurity user={{ email: 'owner@example.org' }} />);
+    fireEvent.change(screen.getByLabelText('Current password'), { target: { value: 'wrong private password' } });
+    fireEvent.change(screen.getByLabelText('New password'), { target: { value: 'violet harbor orbits calmly' } });
+    fireEvent.change(screen.getByLabelText('Confirm new password'), { target: { value: 'violet harbor orbits calmly' } });
+    fireEvent.click(screen.getByRole('button', { name: /update password/i }));
+
+    expect(await screen.findByText('Current password is incorrect.')).toBeInTheDocument();
+    fireEvent.change(screen.getByLabelText('Current password'), { target: { value: 'old private password' } });
+    expect(screen.queryByText('Current password is incorrect.')).not.toBeInTheDocument();
+  });
 });

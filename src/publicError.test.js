@@ -22,6 +22,7 @@ describe('publicErrorMessage', () => {
       'Display name must be between 1 and 200 characters.',
       'A valid email is required.',
       'An account with this email already exists.',
+      'Current password is incorrect.',
     ]) expect(publicErrorMessage(JSON.stringify({ error: message }))).toBe(message);
   });
   it('preserves only the fixed safe submission-recovery instructions', () => {
