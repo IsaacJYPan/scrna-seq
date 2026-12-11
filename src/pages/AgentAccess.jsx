@@ -67,7 +67,7 @@ export default function AgentAccess(props) {
   return <AgentAccessProject key={projectId || 'no-project'} {...props} projectId={projectId} />;
 }
 
-function AgentAccessProject({ currentWs, userId, projectId, refreshAnalysisObjects, onSelectAnalysisObject, setActiveTab, theme }) {
+function AgentAccessProject({ currentWs, userId, projectId, refreshAnalysisObjects, onSelectAnalysisObject, setActiveTab, theme, isActive = true }) {
   const project = currentWs?.projects?.find(p => p.id === projectId) || null;
   const api = window.electronAPI || NO_API;
   const mounted = useRef(true);
@@ -127,7 +127,8 @@ function AgentAccessProject({ currentWs, userId, projectId, refreshAnalysisObjec
     }
   }, [api, projectId]);
 
-  useEffect(() => { load(); }, [load]);
+  // The page stays mounted while hidden, so read again each time it is opened.
+  useEffect(() => { if (isActive) load(); }, [load, isActive]);
 
   const run = async (key, action) => {
     setBusy(key);

@@ -55,7 +55,7 @@ function activityLabel(action) {
   return labels[action] || 'Recorded project update';
 }
 
-export default function AnalysisBranches({ currentWs, datasetInfo, userId, setActiveTab }) {
+export default function AnalysisBranches({ currentWs, datasetInfo, userId, setActiveTab, isActive = true }) {
   const projectId = datasetInfo?.projectId || currentWs?.selectedProjectId || currentWs?.projects?.[0]?.id || null;
   const project = currentWs?.projects?.find((item) => item.id === projectId) || null;
   const canReview = project?.role === 'owner' || project?.role === 'admin';
@@ -118,7 +118,8 @@ export default function AnalysisBranches({ currentWs, datasetInfo, userId, setAc
     }
   }, [projectId]);
 
-  useEffect(() => { void refresh(); }, [refresh]);
+  // The page stays mounted while hidden, so read again each time it is opened.
+  useEffect(() => { if (isActive) void refresh(); }, [refresh, isActive]);
   useEffect(() => {
     const selectedIsOwned = ownedObjects.some((object) => object.id === datasetInfo?.id);
     setBaseObjectId(selectedIsOwned ? datasetInfo.id : (ownedObjects[0]?.id || ''));
@@ -190,7 +191,7 @@ export default function AnalysisBranches({ currentWs, datasetInfo, userId, setAc
               ) : <p className="mt-2 text-sm text-textMuted">None chosen yet. After a branch is approved, choose Set as final project analysis so collaborators know which result to report.</p>}
             </div>
 
-            {loading ? (
+            {loading && branches.length === 0 ? (
               <div className="rounded-xl border border-border bg-surface p-10 grid place-items-center"><Loader2 className="animate-spin text-primary" /></div>
             ) : branches.length === 0 ? (
               <div className="rounded-xl border border-dashed border-border bg-surface p-6 text-sm text-textMuted"><p className="font-medium text-text">No branches yet</p><p className="mt-1">A branch is your own copy of a saved dataset version where you can try something different, such as another QC cutoff or clustering resolution. The original version is not changed, and only you see the branch until you choose Share for review.</p></div>

@@ -37,6 +37,15 @@ describe('AnalysisBranches', () => {
     vi.restoreAllMocks();
   });
 
+  it('reads the branches again when the page is opened again', async () => {
+    const view = render(<AnalysisBranches currentWs={workspace} datasetInfo={workspace.objects[0]} userId={1} isActive />);
+    await screen.findByText('No branches yet');
+    view.rerender(<AnalysisBranches currentWs={workspace} datasetInfo={workspace.objects[0]} userId={1} isActive={false} />);
+    window.electronAPI.listAnalysisBranches.mockResolvedValue([{ id: 'br_new', name: 'Agent run 2', status: 'active', visibility: 'project', ownerUserId: 1 }]);
+    view.rerender(<AnalysisBranches currentWs={workspace} datasetInfo={workspace.objects[0]} userId={1} isActive />);
+    expect(await screen.findByText('Agent run 2')).toBeInTheDocument();
+  });
+
   it('creates private branches from the selected project object', async () => {
     render(<AnalysisBranches currentWs={workspace} datasetInfo={workspace.objects[0]} userId={1} />);
     await screen.findByText(/none chosen yet/i);

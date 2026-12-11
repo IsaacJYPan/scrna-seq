@@ -1693,7 +1693,7 @@ export default function App() {
             onSelectAnalysisObject={handleSelectAnalysisObject}
           />
         </TabContent></ErrorBoundary>
-        <ErrorBoundary key="branches" onReturn={returnToWorkspace}><TabContent id="branches" activeTab={activeTab}><AnalysisBranches {...props} /></TabContent></ErrorBoundary>
+        <ErrorBoundary key="branches" onReturn={returnToWorkspace}><TabContent id="branches" activeTab={activeTab}><AnalysisBranches {...props} isActive={activeTab === 'branches'} /></TabContent></ErrorBoundary>
         <ErrorBoundary key="study-design" onReturn={returnToWorkspace}><TabContent id="study-design" activeTab={activeTab}><StudyDesign {...props} /></TabContent></ErrorBoundary>
         <ErrorBoundary key="expert-r" onReturn={returnToWorkspace}><TabContent id="expert-r" activeTab={activeTab}><ExpertR {...props} /></TabContent></ErrorBoundary>
         <ErrorBoundary key="compute" onReturn={returnToWorkspace}><TabContent id="compute" activeTab={activeTab}>
@@ -1731,7 +1731,7 @@ export default function App() {
           onOpenAnalysisObject={(projectId, objectId) => handleSelectAnalysisObject(projectId, objectId)} /></TabContent></ErrorBoundary>
         <ErrorBoundary key="validation" onReturn={returnToWorkspace}><TabContent id="validation" activeTab={activeTab}>{needsAnalyzedData(<Validation {...props} />)}</TabContent></ErrorBoundary>
         <ErrorBoundary key="team" onReturn={returnToWorkspace}><TabContent id="team" activeTab={activeTab}><Collaborators {...props} workspaces={workspaces} setWorkspaces={setWorkspaces} activeWsIndex={activeWsIndex} /></TabContent></ErrorBoundary>
-        <ErrorBoundary key="agents" onReturn={returnToWorkspace}><TabContent id="agents" activeTab={activeTab}><AgentAccess {...props} refreshAnalysisObjects={refreshAnalysisObjects} onSelectAnalysisObject={handleSelectAnalysisObject} setActiveTab={setActiveTab} /></TabContent></ErrorBoundary>
+        <ErrorBoundary key="agents" onReturn={returnToWorkspace}><TabContent id="agents" activeTab={activeTab}><AgentAccess {...props} isActive={activeTab === 'agents'} refreshAnalysisObjects={refreshAnalysisObjects} onSelectAnalysisObject={handleSelectAnalysisObject} setActiveTab={setActiveTab} /></TabContent></ErrorBoundary>
         <ErrorBoundary key="diagnostics" onReturn={returnToWorkspace}><TabContent id="diagnostics" activeTab={activeTab}><Diagnostics apiStatus={apiStatus} /></TabContent></ErrorBoundary>
         <ErrorBoundary key="agent-notebook" onReturn={returnToWorkspace}><TabContent id="agent-notebook" activeTab={activeTab}><AgentNotebookPage {...props} setActiveTab={setActiveTab} /></TabContent></ErrorBoundary>
         {/* Agent work filed under the open analysis tab, in a side panel. */}
