@@ -31,6 +31,14 @@ describe('operator-scoped server data configuration', () => {
       path.join(base, 'vault'), path.join(options.home, '.ssh'), path.join(base, '.secrets'), path.join(base, 'node_modules')];
     for (const directory of forbidden) expect(() => serverDataImportRoots(env([{ ...valid, path: directory }]), options)).toThrow();
   });
+  it('says which entry broke which rule without repeating its path or ids', () => {
+    const message = values => { try { serverDataImportRoots(env(values), options); } catch (error) { return error.message; } return ''; };
+    const inside = message([valid, { ...valid, id: 'inside', path: path.join(options.cwd, 'datasets') }]);
+    expect(inside).toMatch(/Folder 2 is a protected location: use a separate data folder outside the Cairn folder/);
+    expect(inside).not.toContain(options.cwd);
+    expect(message([{ ...valid, grants: [{ projectId: 'proj_study', ownerUserId: '42' }] }])).toMatch(/Folder 1 has a grant that is not exactly/);
+    expect(message([{ ...valid, grants: [{ projectId: 'proj_study', ownerUserId: '42' }] }])).not.toContain('proj_study');
+  });
   it.each(['../secret', 'a/../secret', '/etc/passwd', 'C:/secret', 'a\\file', 'a//file', '.env', 'a/.ssh/key', 'a/%2e%2e/file', 'a\0file', 'a/vault/file', 'a/NUL.txt', 'a/file.'])('rejects unsafe relative selection %s', value => {
     expect(() => relativeSelection(value)).toThrow();
   });

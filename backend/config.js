@@ -542,7 +542,7 @@ function validateProductionConfig(options = {}) {
   try {
     const roots = require('./serverDataImportConfig').serverDataImportRoots();
     if (roots.length && ['demo', 'public'].includes(deploymentMode())) errors.push('SERVER_DATA_IMPORT_ROOTS must be empty in public or demo deployments.');
-  } catch { errors.push('SERVER_DATA_IMPORT_ROOTS must contain distinct, dedicated absolute data directories with exact project and account grants.'); }
+  } catch (error) { errors.push(error.message); }
   if (!ALLOWED_NODE_ENVS.has(nodeEnv())) {
     errors.push('NODE_ENV must be development, test, or production.');
   }
