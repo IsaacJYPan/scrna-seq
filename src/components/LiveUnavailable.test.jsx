@@ -2,6 +2,7 @@ import React from 'react';
 import { fireEvent, render, screen } from '@testing-library/react';
 import { expect, it, vi } from 'vitest';
 import LiveUnavailable from './LiveUnavailable';
+import { FigureProjectProvider } from '../figures/FigureProjectContext';
 
 it('says the saved version is not open, not that a step is missing, and links to Runs & Results', () => {
   const onOpenTab = vi.fn();
@@ -24,4 +25,12 @@ it('points uploaded files that were never analyzed to Pipelines', () => {
   expect(screen.getByRole('heading', { name: 'Not analyzed yet' })).toBeInTheDocument();
   fireEvent.click(screen.getByRole('button', { name: 'Open Pipelines' }));
   expect(onOpenTab).toHaveBeenCalledWith('pipeline-manager');
+});
+
+it('tells a Viewer what the role can see instead of asking to open the version', () => {
+  const onOpenTab = vi.fn();
+  render(<FigureProjectProvider value={{ role: 'viewer', canWrite: false }}><LiveUnavailable onOpenTab={onOpenTab} /></FigureProjectProvider>);
+  expect(screen.getByRole('heading', { name: 'Viewers see saved results' })).toBeInTheDocument();
+  fireEvent.click(screen.getByRole('button', { name: 'Open Analyses' }));
+  expect(onOpenTab).toHaveBeenCalledWith('analyses');
 });

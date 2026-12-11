@@ -1,5 +1,6 @@
 import React from 'react';
-import { FileUp, History, Loader2 } from 'lucide-react';
+import { Eye, FileUp, History, Loader2 } from 'lucide-react';
+import { useFigureProject } from '../figures/FigureProjectContext';
 
 // Shown on analysis steps when there is nothing loaded to work on: the
 // selected saved version is not open in the person's live R session (for
@@ -7,6 +8,24 @@ import { FileUp, History, Loader2 } from 'lucide-react';
 // files that have not been analyzed yet. The step's own prerequisites cannot
 // be judged until a saved version is open.
 export default function LiveUnavailable({ reopening = false, uploadedOnly = false, onOpenTab }) {
+  const { role } = useFigureProject();
+  if (role === 'viewer' && !reopening && !uploadedOnly) {
+    return (
+      <div className="h-full flex items-center justify-center p-8 bg-background">
+        <div className="text-center max-w-sm">
+          <Eye size={40} className="mx-auto mb-4 text-textMuted" aria-hidden="true" />
+          <h2 className="text-xl font-bold text-text mb-2">Viewers see saved results</h2>
+          <p className="text-textMuted">As a Viewer you can read saved results, tables and shared analyses, but this page needs the dataset opened for analysis. Ask a project owner to make you an Analyst to explore it here.</p>
+          {onOpenTab && (
+            <div className="mt-4 flex justify-center gap-2">
+              <button type="button" className="btn btn-primary text-sm" onClick={() => onOpenTab('history')}>Open Runs &amp; Results</button>
+              <button type="button" className="btn btn-secondary text-sm" onClick={() => onOpenTab('analyses')}>Open Analyses</button>
+            </div>
+          )}
+        </div>
+      </div>
+    );
+  }
   if (uploadedOnly && !reopening) {
     return (
       <div className="h-full flex items-center justify-center p-8 bg-background">

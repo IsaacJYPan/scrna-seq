@@ -1526,6 +1526,7 @@ export default function App() {
     projectId: activeFigureProjectId,
     projectName: activeFigureProject?.name || '',
     canWrite: FIGURE_WRITE_ROLES.includes(activeFigureProject?.role),
+    role: activeFigureProject?.role || null,
     collections: figureCollections,
     notifySaved: () => setFigureRefreshToken((token) => token + 1),
   }), [activeFigureProjectId, activeFigureProject?.name, activeFigureProject?.role, figureCollections]);
@@ -1599,7 +1600,10 @@ export default function App() {
       theme,
       rSessionId,          // let components watch session changes directly
       sessionReady,        // gate: true only after R session restore completes
-      liveUnavailable: datasetInfo?.liveState === 'not_attached',
+      // A Viewer cannot load a saved version into R, so analysis pages explain
+      // that instead of asking for steps the role cannot run.
+      liveUnavailable: datasetInfo?.liveState === 'not_attached'
+        || (activeFigureProject?.role === 'viewer' && datasetInfo?.liveState !== 'attached'),
       uploadedOnly: datasetUploadedOnly,
       liveReopening,
       resetPipelineAfterSubset,
