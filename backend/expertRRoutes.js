@@ -51,7 +51,7 @@ function expertRRoutes({ db, config, durableStorage, uploadDir }) {
       });
     } catch (error) {
       console.error('[ExpertRCapabilities]', error);
-      res.status(500).json({ error: 'Expert R access is temporarily unavailable.' });
+      res.status(500).json({ error: 'The R console is temporarily unavailable. Try again in a minute.' });
     }
   });
 
@@ -92,7 +92,7 @@ function expertRRoutes({ db, config, durableStorage, uploadDir }) {
       if (!placement.available) return res.status(403).json({ error: placement.reason });
       await db.requireProjectRole(req.user.id, req.params.projectId, ['owner', 'admin', 'analyst']);
       if (!(await db.hasExpertRExecuteCapability(req.user.id, req.params.projectId))) {
-        return res.status(403).json({ error: 'Expert R access is not approved for this account.' });
+        return res.status(403).json({ error: 'The R console is not turned on for your account. Ask a project owner.' });
       }
       return next();
     } catch (error) {

@@ -732,7 +732,7 @@ function createJobResultStore({
       const displayName = sandboxRun
         // eslint-disable-next-line no-control-regex -- deliberately strips control characters
         ? `Agent run ${sandboxRun.run_number}: ${sandboxRun.title}`.replace(/[\u0000-\u001f\u007f]/g, ' ').trim()
-        : result.displayName != null ? String(result.displayName) : 'Expert R result';
+        : result.displayName != null ? String(result.displayName) : 'R console result';
       await client.query(
         `INSERT INTO analysis_objects
            (id, owner_user_id, project_id, dataset_id, parent_object_id, lineage_root_id,

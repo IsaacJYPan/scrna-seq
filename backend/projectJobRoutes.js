@@ -165,7 +165,7 @@ function projectJobRoutes({ db, guidedDemoMode, checkObjectPlacement = null, che
         return res.status(403).json({ error: 'This capability is disabled for the demo. Try the standard Seurat workflow.' });
       }
       if (body.jobType === 'expert.r.v1') {
-        return res.status(403).json({ error: 'Expert R is disabled in the public demo.' });
+        return res.status(403).json({ error: 'The R console is turned off in the public demo.' });
       }
       const heavyTypes = [
         'pbmc.pipeline.v1', 'seurat.pipeline.v1', 'seurat.multisample.v1', 'deg.find_markers.v1',
@@ -199,12 +199,12 @@ function projectJobRoutes({ db, guidedDemoMode, checkObjectPlacement = null, che
       if (body.jobType === 'expert.r.v1') {
         await db.requireProjectRole(req.user.id, req.params.projectId, ['owner', 'admin', 'analyst']);
         const access = await db.getExpertRCapabilities(req.user.id, req.params.projectId);
-        if (!access.canExecuteExpertR) return res.status(403).json({ error: 'Expert R access is not enabled for this account and project.' });
+        if (!access.canExecuteExpertR) return res.status(403).json({ error: 'The R console is not turned on for your account in this project. Ask a project owner.' });
         const placement = await require('./expertRPlacement').expertRPlacement(db.query, req.user.id);
         if (!placement.available) return res.status(403).json({ error: placement.reason });
         let validated;
         try { validated = require('./expertR').validateExpertRParams(body.parameters).params; }
-        catch { return res.status(400).json({ error: 'Expert R parameters are invalid. Check the script, input references and environment.' }); }
+        catch { return res.status(400).json({ error: 'The R console could not start this run. Check the script and the input files you selected.' }); }
         // On a runner the script runs with that computer's R; no container is pinned.
         if (placement.onRunner) jobParameters = validated;
         else try {

@@ -189,7 +189,7 @@ async function expertRHandler(ctx) {
         : {}),
       result: {
         objectType: 'generic',
-        displayName: 'Expert R result',
+        displayName: 'R console result',
         metadata: {
           analysisKind: 'expert_r',
           ...provenance,
@@ -199,7 +199,7 @@ async function expertRHandler(ctx) {
       },
       bundleArtifact: {
         artifactType: 'expert_r_bundle',
-        name: 'Expert R output bundle',
+        name: 'R console output files',
         description: 'Private outputs from an ephemeral no-network Expert R sandbox.',
         storageKind: 'local_internal',
         mimeType: 'application/gzip',
@@ -215,7 +215,7 @@ async function expertRHandler(ctx) {
       },
       summaryArtifact: {
         artifactType: 'expert_r_summary',
-        name: 'Expert R execution summary',
+        name: 'R console run summary',
         description: 'Bounded manifest for isolated Expert R outputs.',
         storageKind: 'metadata_only',
         metadata: {

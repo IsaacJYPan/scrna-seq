@@ -2056,7 +2056,7 @@ async function createProjectJobInternal(userId, projectId, input = {}, retryOfJo
       throw codedError('INVALID_PARAMETERS', 'Pinned container environments do not apply to compute runners.');
     }
     if (!(await hasExpertRExecuteCapability(owner, pid))) {
-      throw codedError('FORBIDDEN', 'Expert R access is not approved for this account.');
+      throw codedError('FORBIDDEN', 'The R console is not turned on for your account. Ask a project owner.');
     }
     await resolveExpertRPrivateInputs(owner, pid, storedParameters.inputIds);
     for (const id of storedParameters.artifactInputs || []) await resolveExpertRArtifactInput(id, pid);
@@ -2120,7 +2120,7 @@ async function createProjectJobInternal(userId, projectId, input = {}, retryOfJo
     if (jobType === 'expert.r.v1') {
       await client.query('SELECT id FROM users WHERE id=$1 FOR UPDATE', [Number(owner)]);
       const access = await client.query(`SELECT 1 WHERE ${expertRAccessSql('$1', '$2')}`, [Number(owner),pid]);
-      if (!access.rows[0] || !expertRPolicyEnabled() || config.demoMode()) throw codedError('FORBIDDEN', 'Expert R access is not approved for this account.');
+      if (!access.rows[0] || !expertRPolicyEnabled() || config.demoMode()) throw codedError('FORBIDDEN', 'The R console is not turned on for your account. Ask a project owner.');
     }
     return null;
   } } : {});

@@ -193,7 +193,7 @@ function createCapabilityStore({
       const capability = await client.query(
         `SELECT 1 WHERE ${expertRAccessSql('$1', '$2')}`, [owner, pid]
       );
-      if (!capability.rows[0]) throw codedError('FORBIDDEN', 'Expert R access is not approved for this account.');
+      if (!capability.rows[0]) throw codedError('FORBIDDEN', 'The R console is not turned on for your account. Ask a project owner.');
       const usage = await client.query(
         `SELECT COUNT(*)::int AS count, COALESCE(SUM(file_size_bytes), 0)::bigint AS bytes
            FROM expert_r_private_inputs WHERE project_id = $1 AND owner_user_id = $2`,
