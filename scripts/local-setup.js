@@ -387,7 +387,7 @@ async function main() {
   const rConsole = rConsoleSettings(args, existing, check);
   // Settings the user added by hand are kept; cluster and R console settings
   // come only from their own steps, so --no-slurm and --no-r-console remove them.
-  const kept = Object.fromEntries(Object.entries(existing).filter(([key]) => !Object.values(SLURM_FLAGS).includes(key) && key !== 'EXPERT_R_SANDBOX_IMAGE'));
+  const kept = Object.fromEntries(Object.entries(existing).filter(([key]) => !Object.values(SLURM_FLAGS).includes(key) && !['EXPERT_R_SANDBOX_IMAGE', 'PRIVATE_R_KERNEL_ENABLED'].includes(key)));
   const values = {
     ...kept,
     NODE_ENV: 'development',
@@ -401,6 +401,8 @@ async function main() {
     PLUMBER_PORT: existing.PLUMBER_PORT,
     ...slurm,
     ...rConsole,
+    // The same image also runs the interactive console (one container per session).
+    ...(rConsole.EXPERT_R_SANDBOX_IMAGE ? { PRIVATE_R_KERNEL_ENABLED: existing.PRIVATE_R_KERNEL_ENABLED || 'true' } : {}),
   };
   if (!check) {
     writeLocalEnv(values, {
@@ -408,6 +410,7 @@ async function main() {
       SLURM_SSH_TARGET: 'Cluster: runs chosen for "Slurm cluster" go here over SSH.',
       SLURM_PERSONAL_LOGIN: 'Your own cluster login is fine while the app runs only on this computer; a shared server should use a dedicated account and remove this.',
       EXPERT_R_SANDBOX_IMAGE: 'R console and agent R: each script runs in a fresh no-network container of this image.',
+      PRIVATE_R_KERNEL_ENABLED: 'Interactive R console: variables persist between commands in a private container. Set to false to offer scripts only.',
     });
     step('Settings', true, path.relative(ROOT, ENV_FILE));
   }

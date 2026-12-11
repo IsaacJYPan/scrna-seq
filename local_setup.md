@@ -127,8 +127,10 @@ npm run local:setup -- --r-console
 
 The first build takes 30-60 minutes and ~10 GB of disk. Setup records the
 image by its sha256 id in `local/cairn.env`; `npm run local` then starts the
-sandbox broker beside the app, and the R console page shows the editor. Docker
-must be running whenever the app is. Rerun with `--r-console` after pulling
+sandbox broker beside the app, and the R console page shows the editor. The
+same image runs the interactive console, where variables persist between
+commands (`PRIVATE_R_KERNEL_ENABLED=true`; set it to `false` to offer scripts
+only). Docker must be running whenever the app is. Rerun with `--r-console` after pulling
 changes to `r-backend/`, or with `--no-r-console` to turn it off.
 
 ### What does not work locally
