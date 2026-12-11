@@ -568,6 +568,14 @@ export default function DifferentialExpression({
             <EmptyNotice title="Finding marker genes…">
               This usually takes a minute or two. The results appear here when it finishes; the page updates on its own.
             </EmptyNotice>
+          ) : datasetInfo?.parentObjId ? (
+            // Each save makes a new version, and a run belongs to the version it
+            // ran on: say where earlier results are instead of "none yet".
+            <EmptyNotice title="No marker genes for this version yet">
+              Each save makes a new version of the analysis. Marker genes found on an earlier version are in{' '}
+              <button type="button" className="underline" onClick={() => setActiveTab?.('history')}>Runs &amp; Results</button>.
+              {' '}Press Run marker analysis to find them for this version, with its current labels.
+            </EmptyNotice>
           ) : (
             <EmptyNotice title="No marker genes yet">
               Choose what to compare above, then press Run marker analysis.
