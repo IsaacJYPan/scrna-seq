@@ -408,7 +408,17 @@ export default function ProjectHistory({
                   {activeAttachState?.job?.status === 'completed' ? 'Saved version restored' : 'Restore saved version'}
                 </button>
               )}
-              {selectedCheckpoint && !selectedObjectIsOwnedByUser && canFork && (
+              {selectedCheckpoint && !selectedObjectIsOwnedByUser && canFork
+                && activeForkState?.artifactId === selectedCheckpoint.id
+                && activeForkState?.job?.status === 'completed' && activeForkState.job.resultAnalysisObjectId ? (
+                <button
+                  onClick={() => openFork(activeForkState.job.resultAnalysisObjectId)}
+                  className="btn btn-primary inline-flex items-center gap-2 text-sm"
+                >
+                  <GitBranch size={16} />
+                  Open branch
+                </button>
+              ) : selectedCheckpoint && !selectedObjectIsOwnedByUser && canFork && (
                 <button
                   onClick={() => launchCheckpointFork(selectedCheckpoint)}
                   disabled={forkBusy}
@@ -427,6 +437,12 @@ export default function ProjectHistory({
             )}
             {activeAttachState?.job && ['queued', 'running'].includes(activeAttachState.job.status) && (
               <p role="status" className="mt-3 inline-flex items-center gap-2 text-sm text-textMuted"><Loader2 size={15} className="animate-spin" /> Restoring saved version: {displayStatus(activeAttachState.job.status)}.</p>
+            )}
+            {activeForkState?.artifactId === selectedCheckpoint?.id && ['queued', 'running'].includes(activeForkState?.job?.status) && (
+              <p role="status" className="mt-3 inline-flex items-center gap-2 text-sm text-textMuted"><Loader2 size={15} className="animate-spin" /> Creating your branch: {displayStatus(activeForkState.job.status)}. An Open branch button appears here when it is ready.</p>
+            )}
+            {activeForkState?.artifactId === selectedCheckpoint?.id && activeForkState?.job?.status === 'completed' && (
+              <p className="mt-3 text-sm text-textMuted">Your branch is ready. It is a copy in your name; the original version is unchanged.</p>
             )}
             {activeAttachState?.error && <p role="alert" className="mt-3 text-sm text-danger">{activeAttachState.error}</p>}
             {activeForkState?.artifactId === selectedCheckpoint?.id && activeForkState?.error && (

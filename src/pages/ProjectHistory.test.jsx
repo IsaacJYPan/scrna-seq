@@ -370,6 +370,24 @@ describe('ProjectHistory', () => {
     expect(screen.getByText(/the original is unchanged/i)).toBeInTheDocument();
   });
 
+  it('offers Open branch in the restore panel once a branch of another member\'s version is ready', async () => {
+    const onSelectAnalysisObject = vi.fn(async () => {});
+    const analystWs = {
+      ...currentWs,
+      projects: [{ ...currentWs.projects[0], role: 'analyst' }],
+      objects: [{ id: 'ao_result123', projectId: 'proj_1', displayName: 'Clustered', ownerUserId: 9 }],
+      selectedObjectIds: ['ao_result123'],
+    };
+    render(<ProjectHistory currentWs={analystWs} datasetInfo={{ id: 'ao_result123', projectId: 'proj_1' }} userId={7}
+      onSelectAnalysisObject={onSelectAnalysisObject} setActiveTab={vi.fn()} />);
+
+    const panelButtons = await screen.findAllByRole('button', { name: /create branch from this version/i });
+    fireEvent.click(panelButtons[0]);
+    expect(await screen.findByText(/Your branch is ready/i)).toBeInTheDocument();
+    fireEvent.click(screen.getAllByRole('button', { name: /open branch/i })[0]);
+    await waitFor(() => expect(onSelectAnalysisObject).toHaveBeenCalledWith('proj_1', 'ao_fork123'));
+  });
+
   it('shows a project-scoped empty state when no project is selected', () => {
     render(<ProjectHistory currentWs={{ ...currentWs, projects: [], selectedProjectId: null }} datasetInfo={null} />);
 
