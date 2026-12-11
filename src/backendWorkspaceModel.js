@@ -145,6 +145,15 @@ export function mapBackendAnalysisObject(object, liveResult = {}) {
   };
 }
 
+// The R session holds one analysis at a time, so opening one leaves any other
+// that was marked open no longer known to be open.
+export function markObjectAttached(objects, objectId, projectId = null) {
+  return objects.map(object => {
+    if (object.id === objectId && (!projectId || object.projectId === projectId)) return { ...object, liveState: 'attached' };
+    return object.liveState === 'attached' ? { ...object, liveState: 'unknown' } : object;
+  });
+}
+
 // A metadata refresh must not replace a live-session projection with a durable
 // row's unknown attachment state. Preserve only runtime values established in
 // this workspace, and only while the object, project, and owner still match.

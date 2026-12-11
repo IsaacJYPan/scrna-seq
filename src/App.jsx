@@ -54,6 +54,7 @@ import {
   loadBackendProjectState,
   loadProjectAnalysisObjectState,
   mapBackendAnalysisObject,
+  markObjectAttached,
   persistAnalysisObjectSummary,
   reconcileAnalysisObjectMetadata,
 } from './backendWorkspaceModel';
@@ -679,11 +680,7 @@ export default function App() {
     setUnsavedLiveChanges(false);
     setLiveRecoveryNotice('');
     patchActiveWorkspace(ws => ({
-      objects: ws.objects.map(object => (
-        object.projectId === projectId && object.id === objectId
-          ? { ...object, liveState: 'attached' }
-          : object
-      )),
+      objects: markObjectAttached(ws.objects, objectId, projectId),
     }));
   }, [patchActiveWorkspace, workflowContext]);
 
@@ -1440,7 +1437,7 @@ export default function App() {
               setLiveRecoveryNotice('');
               pipelineProbeKeyRef.current = null;
               patchActiveWorkspace(ws => ({
-                objects: ws.objects.map(object => object.id === objectId ? { ...object, liveState: 'attached' } : object),
+                objects: markObjectAttached(ws.objects, objectId),
               }));
               setPipelineProbeRetry(value => value + 1);
             } else {
@@ -1467,7 +1464,7 @@ export default function App() {
       const serverUnsaved = serverUnsavedLiveChanges(state);
       if (serverUnsaved !== null) setUnsavedLiveChanges(serverUnsaved);
       patchActiveWorkspace(ws => ({
-        objects: ws.objects.map(object => object.id === objectId ? { ...object, liveState: 'attached' } : object),
+        objects: markObjectAttached(ws.objects, objectId),
       }));
       setPipelineState(prev => ({
         ...prev,

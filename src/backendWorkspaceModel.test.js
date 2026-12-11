@@ -10,6 +10,7 @@ import {
   loadBackendProjectState,
   loadProjectAnalysisObjectState,
   mapBackendAnalysisObject,
+  markObjectAttached,
   persistAnalysisObjectSummary,
   reconcileAnalysisObjectMetadata,
   selectedObjectStorageKey,
@@ -303,5 +304,15 @@ describe('backend workspace model', () => {
       reductions: ['pca', 'umap'],
     });
     expect(mapped.density).toBeUndefined();
+  });
+
+  it('keeps only one object marked open, since R holds one at a time', () => {
+    const objects = [
+      { id: 'ao_a', projectId: 'p1', liveState: 'attached' },
+      { id: 'ao_b', projectId: 'p1', liveState: 'unknown' },
+      { id: 'ao_c', projectId: 'p1', liveState: 'not_attached' },
+    ];
+    expect(markObjectAttached(objects, 'ao_b', 'p1').map(object => object.liveState)).toEqual(['unknown', 'attached', 'not_attached']);
+    expect(markObjectAttached(objects, 'ao_b', 'p2').map(object => object.liveState)).toEqual(['unknown', 'unknown', 'not_attached']);
   });
 });
