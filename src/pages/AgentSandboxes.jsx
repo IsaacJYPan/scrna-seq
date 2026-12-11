@@ -32,7 +32,7 @@ function ReviewFlags({ flags }) {
   if (flags.length === 0) return <p className="text-xs text-textMuted">No review flags: the code only reads the input and writes outputs through the helpers.</p>;
   return (
     <div className="space-y-1" aria-label="Review flags">
-      <p className="text-xs font-bold text-text">Check before promoting ({flags.length})</p>
+      <p className="text-xs font-bold text-text">Check before keeping it ({flags.length})</p>
       <ul className="space-y-1">
         {flags.map((flag, index) => (
           <li key={`${flag.id}-${flag.line}-${index}`} className={`rounded border px-2 py-1 text-xs ${FLAG_TONE[flag.severity] || FLAG_TONE.low}`}>
@@ -275,7 +275,7 @@ export default function AgentSandboxes({ projectId, role, userId, theme, onChang
                     <p className="text-xs text-textMuted">Cluster folders: {detail.remoteRoots.map((root) => `${root.name} (${root.path})`).join(', ')}</p>
                   )}
                   {s.status === 'open' && canWrite && (
-                    <button type="button" disabled={Boolean(busy)} onClick={() => act(`close:${s.id}`, () => api.closeAgentSandbox(projectId, s.id))} className="btn btn-secondary text-xs">Close sandbox</button>
+                    <button type="button" disabled={Boolean(busy)} onClick={() => act(`close:${s.id}`, () => api.closeAgentSandbox(projectId, s.id))} className="btn btn-secondary text-xs">Close test space</button>
                   )}
                   {detail.runs.length === 0 ? <p className="text-xs text-textMuted">The agent has not run anything here yet.</p> : detail.runs.map((run) => (
                     <article key={run.id} aria-label={`Run ${run.runNumber}`} className="space-y-3 rounded border border-border p-3">
@@ -283,7 +283,7 @@ export default function AgentSandboxes({ projectId, role, userId, theme, onChang
                         <p className="font-bold text-text">Run {run.runNumber}: {run.title} <span className="font-normal text-textMuted">by {run.agent.displayName}</span></p>
                         <span className={`rounded border px-2 py-0.5 text-[10px] font-bold uppercase ${STATE_TONE[run.state] || 'border-border text-textMuted'}`}>{STATE_LABEL[run.state] || run.state}</span>
                       </div>
-                      <AiAuthorshipBadge authorship={{ agentName: run.agent.displayName, reviewState: run.review.state, reason: run.reason }} />
+                      <AiAuthorshipBadge authorship={{ agentName: run.agent.displayName, reviewState: run.state === 'failed' ? 'failed' : run.review.state, reason: run.reason }} />
                       <p className="text-xs text-textMuted">
                         <span className="font-semibold text-text">Why not verified code: </span>
                         {run.reason || 'No reason was recorded (run submitted before reasons were required).'}
@@ -305,13 +305,13 @@ export default function AgentSandboxes({ projectId, role, userId, theme, onChang
                       {run.review.state !== 'draft' ? (
                         <p className={`inline-flex items-center gap-1 text-xs font-bold ${run.review.state === 'promoted' ? 'text-success' : 'text-textMuted'}`}>
                           {run.review.state === 'promoted' ? <CheckCircle2 size={14} /> : <XCircle size={14} />}
-                          {run.review.state === 'promoted' ? 'Promoted to the project' : 'Discarded'}{run.review.note ? `: ${run.review.note}` : ''}
+                          {run.review.state === 'promoted' ? 'Kept: it is now a branch of this project' : 'Discarded'}{run.review.note ? `: ${run.review.note}` : ''}
                         </p>
                       ) : run.state === 'draft_ready' && canWrite ? (
                         <div className="flex flex-wrap items-center gap-2">
                           <input aria-label={`Review note for run ${run.runNumber}`} placeholder="Note (optional)" maxLength={2000} value={notes[run.id] || ''}
                             onChange={(e) => setNotes((n) => ({ ...n, [run.id]: e.target.value }))} className="min-w-0 flex-1 rounded border border-border bg-background px-2 py-1 text-xs text-text" />
-                          <button type="button" disabled={Boolean(busy)} onClick={() => act(`promote:${run.id}`, () => api.reviewAgentSandboxRun(projectId, run.id, 'promoted', notes[run.id]))} className="btn btn-primary text-xs">Promote</button>
+                          <button type="button" disabled={Boolean(busy)} onClick={() => act(`promote:${run.id}`, () => api.reviewAgentSandboxRun(projectId, run.id, 'promoted', notes[run.id]))} className="btn btn-primary text-xs">Keep as a branch</button>
                           <button type="button" disabled={Boolean(busy)} onClick={() => act(`discard:${run.id}`, () => api.reviewAgentSandboxRun(projectId, run.id, 'discarded', notes[run.id]))} className="btn btn-secondary text-xs">Discard</button>
                           {run.resultAnalysisObjectId && onOpenResult && <button type="button" onClick={() => onOpenResult(run.resultAnalysisObjectId)} className="btn btn-secondary text-xs">Open in workspace</button>}
                         </div>

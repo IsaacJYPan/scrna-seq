@@ -138,12 +138,12 @@ function AgentCodeCell({ cell, index, projectId, api, theme, canWrite, onOpenRev
   return (
     <CellFrame index={index} kind="agent_code" label={`Cell ${index}: agent script ${cell.title}`}>
       <div className="flex flex-wrap items-center gap-2 text-xs">
-        <AiAuthorshipBadge authorship={{ agentName: cell.agent?.displayName, reviewState: cell.review?.state, reason: cell.reason }} />
+        <AiAuthorshipBadge authorship={{ agentName: cell.agent?.displayName, reviewState: cell.state === 'failed' ? 'failed' : cell.review?.state, reason: cell.reason }} />
         <span className="font-semibold text-text">{cell.title}</span>
         <span className="text-textMuted">· {STATE_LABEL[cell.state] || cell.state}</span>
       </div>
       <p className="mt-1 text-xs text-textMuted">
-        Written by {cell.agent?.displayName || 'an agent'} · run {cell.runNumber} in the sandbox “{cell.sandboxName}” · {formatDate(cell.createdAt)}
+        Written by {cell.agent?.displayName || 'an agent'} · run {cell.runNumber} in the test space “{cell.sandboxName}” · {formatDate(cell.createdAt)}
         <ExactDetails className="ml-1" label="Exact versions of this run" items={lineage(cell, [{ label: 'Script SHA-256', value: cell.scriptSha256 }])} />
       </p>
       <p className="mt-2 text-xs text-textMuted">

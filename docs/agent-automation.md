@@ -611,7 +611,7 @@ Agents are steered to reviewed code before they write their own:
   run's current review state) on every project object read, and the app shows
   an "AI-written code · Needs review" badge on the run, in the saved-version
   list, and in the status bar of every analysis page while that result is
-  open. The badge stays after promotion, reading "Reviewed and promoted".
+  open. The badge stays after promotion, reading "Reviewed and kept".
 
 ## Isolated development (phase 4)
 

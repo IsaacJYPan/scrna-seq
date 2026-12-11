@@ -63,7 +63,7 @@ describe('AgentSandboxes', () => {
     fireEvent.click(within(notebook).getByRole('button', { name: 'Exact code' }));
     expect(within(notebook).getByLabelText('R code of Step 1: Cluster')).toHaveTextContent('stopifnot(TRUE)');
     fireEvent.change(within(article).getByLabelText(/review note/i), { target: { value: 'Looks right' } });
-    fireEvent.click(within(article).getByRole('button', { name: 'Promote' }));
+    fireEvent.click(within(article).getByRole('button', { name: 'Keep as a branch' }));
     await waitFor(() => expect(window.electronAPI.reviewAgentSandboxRun).toHaveBeenCalledWith('proj_1', 'sbr_1', 'promoted', 'Looks right'));
   });
 
@@ -135,6 +135,6 @@ describe('AgentSandboxes', () => {
     expect(screen.queryByRole('form', { name: /create a test space/i })).not.toBeInTheDocument();
     fireEvent.click(await screen.findByRole('button', { name: /markers/i }));
     await screen.findByRole('article', { name: 'Run 1' });
-    expect(screen.queryByRole('button', { name: 'Promote' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Keep as a branch' })).not.toBeInTheDocument();
   });
 });

@@ -10,7 +10,7 @@ const authorship = { kind: 'ai_written_code', agentName: 'Analyst agent', review
 describe('AiAuthorshipBadge', () => {
   it('labels AI-written results by review state and explains them', () => {
     expect(aiAuthorshipLabel(authorship)).toBe('AI-written code · Needs review');
-    expect(aiAuthorshipLabel({ ...authorship, reviewState: 'promoted' })).toBe('AI-written code · Reviewed and promoted');
+    expect(aiAuthorshipLabel({ ...authorship, reviewState: 'promoted' })).toBe('AI-written code · Reviewed and kept');
     expect(aiAuthorshipLabel({ ...authorship, reviewState: 'discarded' })).toBe('AI-written code · Discarded by reviewer');
     expect(aiAuthorshipDetail(authorship)).toContain('"Analyst agent"');
     expect(aiAuthorshipDetail(authorship)).toContain('No verified method covers this.');

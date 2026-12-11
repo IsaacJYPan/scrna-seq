@@ -5,7 +5,9 @@ import { Bot } from 'lucide-react';
 // on the result wherever it appears, with whether a person has reviewed it.
 const REVIEW_TEXT = {
   draft: 'Needs review',
-  promoted: 'Reviewed and promoted',
+  promoted: 'Reviewed and kept',
+  // Nothing was produced, so there is nothing to review.
+  failed: 'Did not finish',
   discarded: 'Discarded by reviewer',
 };
 
@@ -18,7 +20,7 @@ export function aiAuthorshipDetail(authorship) {
   if (!authorship) return null;
   const who = authorship.agentName ? `Written by the agent "${authorship.agentName}"` : 'Written by an agent';
   const why = authorship.reason ? ` Reason given for not using verified code: ${authorship.reason}` : '';
-  return `${who} in a sandbox, not from a verified workflow or method.${why}`;
+  return `${who} in a test space, not from a verified workflow or method.${why}`;
 }
 
 export default function AiAuthorshipBadge({ authorship, className = '' }) {
