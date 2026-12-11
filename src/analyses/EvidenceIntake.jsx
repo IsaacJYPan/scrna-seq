@@ -35,7 +35,7 @@ export default function EvidenceIntake(props) {
     {notice && <p role="status" className="text-sm leading-relaxed">{notice}</p>}
     {busy && <p role="status" className="text-sm text-textMuted">{phase}</p>}
     {frozen ? <section aria-label={legacyLocal ? 'Saved local import request' : 'Saved import request'} className="space-y-3 border-t border-border pt-4 min-w-0">
-      <p className="text-xs text-textMuted">{recipe.attachment.action === 'correct' ? 'Replaces the file of an attached result' : 'New result'} · only you can see this until it is attached</p>
+      <p className="text-xs text-textMuted">{attached?.status === 'accepted' ? 'Attached. Everyone in this project can read its caption.' : `${recipe.attachment.action === 'correct' ? 'Replaces the file of an attached result' : 'New result'} · only you can see this until it is attached`}</p>
       <h4 className="break-words text-sm font-semibold">{recipe.importRequest.name}</h4><p className="whitespace-pre-wrap break-words text-sm">{recipe.attachment.caption}</p>
       <dl className="space-y-2 text-xs"><div><dt className="text-textMuted">File import</dt><dd>{importStatus(imported)}</dd></div><div><dt className="text-textMuted">Attachment</dt><dd>{attached?.status === 'accepted' ? 'Attached' : attached?.status === 'conflict' ? 'Not attached: these details do not match the first attempt' : 'Not attached yet'}</dd></div></dl>
       <div className="flex flex-wrap gap-2"><button type="button" className="btn btn-secondary text-xs" disabled={!available || busy} onClick={() => void check()}>Check again</button>
