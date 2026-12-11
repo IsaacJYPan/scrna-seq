@@ -1123,7 +1123,9 @@ export default function App() {
 
       if (data.provenance) {
         data.provenance.parentIds = parentIds;
-        try { await saveProvenance(data); }
+        // Only the provenance record is stored; the result itself can be far
+        // larger than the server accepts for a history entry.
+        try { await saveProvenance({ provenance: data.provenance }); }
         catch { setHistoryPersistenceNotice(HISTORY_PERSISTENCE_NOTICE); }
         const projectId = datasetInfo?.projectId;
         const projectRole = (currentWs?.projects || []).find((project) => project.id === projectId)?.role;
@@ -1191,8 +1193,8 @@ export default function App() {
         if (useCache && effectiveCacheParams && canProjectLiveResult()) {
           try {
             if (cacheKey !== null) {
-              await setCachedResult(cacheKey, data.provenance.id, data.result);
-              if (stepIndex >= 0 && workflowContext.resultCache === resultCache
+              const cached = await setCachedResult(cacheKey, data.provenance.id, data.result);
+              if (cached && stepIndex >= 0 && workflowContext.resultCache === resultCache
                   && (!hasResponseRevision || resultCache.liveRevision === responseRevision)) {
                 resultCache.stepKeys.set(step, { cacheKey, provenanceId: data.provenance.id });
               }

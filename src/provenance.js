@@ -50,8 +50,16 @@ export async function getCachedResult(cacheKey) {
   return null;
 }
 
+// The server takes cache entries up to 100 KB. Bigger results (3D UMAP
+// coordinates, long tables) are not cached: they are read again from the
+// saved analysis instead, so nothing is lost.
+export const MAX_CACHED_RESULT_BYTES = 96 * 1024;
+
+// Returns true when the result was cached.
 export async function setCachedResult(cacheKey, provenanceId, resultData) {
-  if (api?.setCachedResult) {
-    await api.setCachedResult(cacheKey, provenanceId, resultData);
-  }
+  if (!api?.setCachedResult) return false;
+  const size = new TextEncoder().encode(JSON.stringify(resultData ?? null)).length;
+  if (size > MAX_CACHED_RESULT_BYTES) return false;
+  await api.setCachedResult(cacheKey, provenanceId, resultData);
+  return true;
 }

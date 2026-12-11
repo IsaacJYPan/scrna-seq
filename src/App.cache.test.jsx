@@ -68,6 +68,7 @@ describe('App analysis result caching', () => {
     getCachedResult.mockReset().mockImplementation(async key => results.get(key) || null);
     setCachedResult.mockReset().mockImplementation(async (key, provenanceId, result) => {
       results.set(key, { provenanceId, result });
+      return true;
     });
     saveProvenance.mockReset().mockImplementation(async envelope => {
       provenance.set(envelope.provenance.id, envelope.provenance);
@@ -264,7 +265,7 @@ describe('App analysis result caching', () => {
     expect(harness.workspace.currentWs.objects).toEqual(objects);
     expect(harness.workspace.currentProvId).toBe('prov_newer_umap');
     expect(harness.workspace.unsavedLiveChanges).toBe(false);
-    expect(saveProvenance).toHaveBeenCalledWith(old);
+    expect(saveProvenance).toHaveBeenCalledWith({ provenance: old.provenance });
     expect(await window.electronAPI.getProvenance('prov_delayed_qc')).toEqual(old.provenance);
   });
 
