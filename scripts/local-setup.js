@@ -333,10 +333,33 @@ function demoData(check) {
   return undefined;
 }
 
+// True when this app's own server answers on the port (npm run local is running).
+// Plain http without keep-alive: an open fetch socket makes Node on Windows
+// abort when setup exits.
+function cairnRunning(port) {
+  return new Promise((resolve) => {
+    const request = require('http').get({ host: '127.0.0.1', port, path: '/livez', agent: false, timeout: 1500 }, (response) => {
+      let body = '';
+      response.setEncoding('utf8');
+      response.on('data', (chunk) => { body += chunk; });
+      response.on('end', () => {
+        try { resolve(JSON.parse(body)?.role === 'web'); } catch { resolve(false); }
+      });
+    });
+    request.on('timeout', () => request.destroy());
+    request.on('error', () => resolve(false));
+  });
+}
+
 async function checkPorts(values) {
   const web = Number(values.PORT || 3000);
   const busy = [];
   for (const port of [5173, web, Number(values.PLUMBER_PORT || 8000)]) if (!(await portFree(port))) busy.push(port);
+  // Rerunning setup beside a running copy (for example after --r-console) is
+  // fine: the ports are the app's own. It needs a restart to use new settings.
+  if (busy.includes(web) && await cairnRunning(web)) {
+    return step('Ports', true, 'the app is running; stop it (Ctrl+C) and start it again with npm run local to use these settings');
+  }
   return step('Ports free', busy.length === 0, busy.length ? `in use: ${busy.join(', ')}` : `5173, ${web}`,
     busy.includes(5173) && busy.includes(web) ? 'The app looks already running (npm run local); stop it with Ctrl+C before rerunning setup.'
       : busy.includes(web) ? `Stop what uses port ${web}, or add PORT=<free port> to ${path.relative(ROOT, ENV_FILE)}.`
