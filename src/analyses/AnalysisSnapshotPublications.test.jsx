@@ -264,7 +264,7 @@ it('keeps a withdrawn publication monotone across older active full, list and ow
   await waitFor(() => expect(screen.getByRole('button', { name: 'Refresh sharing access' })).toBeEnabled()); expect(screen.getByRole('heading', { name: 'Snapshot withdrawn' })).toBeVisible();
   state.onActivity = () => publicationRequests([oldReceipt], { scope }); state.onRequest = () => oldReceipt;
   await activity(); fireEvent.click(await screen.findByRole('button', { name: 'Check accepted sharing action' })); await screen.findByRole('heading', { name: 'Published' });
-  expect(screen.getByText('This snapshot is now withdrawn. Recovering its original acceptance does not reactivate it.')).toBeVisible();
+  expect(screen.getByText('Nobody in this project can open this snapshot now.')).toBeVisible();
   fireEvent.click(screen.getByRole('button', { name: 'Open the snapshot' })); expect(await screen.findByRole('heading', { name: 'Snapshot withdrawn' })).toBeVisible();
   expect(screen.queryByTestId('published-findings')).not.toBeInTheDocument(); expect(writes()).toHaveLength(0);
 });
@@ -411,7 +411,7 @@ it('updates an already displayed accepted receipt when newer list discovery conf
     policy: { state: 'withdrawn', version: 2, withdrawnAt: withdrawalTime, withdrawnByUserId: 7 } });
   fireEvent.click(screen.getByRole('button', { name: 'Refresh sharing access' }));
   await waitFor(() => expect(screen.getByRole('button', { name: 'Refresh sharing access' })).toBeEnabled());
-  expect(screen.getByText('This snapshot is now withdrawn. Recovering its original acceptance does not reactivate it.')).toBeVisible();
+  expect(screen.getByText('Nobody in this project can open this snapshot now.')).toBeVisible();
   expect(screen.queryByText('Everyone in this project can now read this snapshot.')).not.toBeInTheDocument();
 });
 
@@ -493,6 +493,6 @@ it('blocks copying while a withdrawal is unconfirmed but preserves exact accepte
   fireEvent.click(screen.getByRole('button', { name: 'Check original sharing request' })); await screen.findByRole('heading', { name: 'Withdrawn' });
   fireEvent.click(screen.getByRole('button', { name: 'Copy link' })); await screen.findByText(/^Link copied/);
   expect(clipboard.mock.calls[0][0]).toContain(`/${value.publicationId}/${value.snapshotSha256}`);
-  expect(screen.getByText('This exact link opens the withdrawn publication record. Its findings are no longer available.')).toBeVisible();
+  expect(screen.getByText('This link now only shows that the snapshot was withdrawn.')).toBeVisible();
   expect(writes('withdraw')).toHaveLength(1); expect(writes()).toHaveLength(0);
 });

@@ -27,7 +27,7 @@ function CopyLink({ target, withdrawn }) {
     <button type="button" className="btn btn-secondary text-sm" disabled={status === 'copying'} onClick={() => void copy()}>
       {status === 'copying' ? 'Copying link…' : 'Copy link'}
     </button>
-    {withdrawn && <p className="text-xs text-textMuted">This exact link opens the withdrawn publication record. Its findings are no longer available.</p>}
+    {withdrawn && <p className="text-xs text-textMuted">This link now only shows that the snapshot was withdrawn.</p>}
     {status === 'copied' && <p role="status" className="text-xs text-textMuted">Link copied. The recipient must sign in and already have project access.</p>}
     {status === 'unavailable' && <p role="status" className="text-xs text-textMuted">Clipboard access is unavailable. Select and copy the exact link below.</p>}
     {status === 'failed' && <p role="status" className="text-xs text-textMuted">Automatic copy failed. Select and copy the exact link below.</p>}

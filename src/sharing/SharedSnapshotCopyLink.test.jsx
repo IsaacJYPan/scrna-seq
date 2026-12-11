@@ -104,7 +104,7 @@ it.each(['list summary', 'private preparation', 'unconfirmed receipt', 'unknown 
 
 it('keeps an accepted withdrawn publication link exact and explains its source-free tombstone', async () => {
   const props = await fixture({ withdrawn: true }); render(<SharedSnapshotLink {...props} />);
-  expect(screen.getByText('This exact link opens the withdrawn publication record. Its findings are no longer available.')).toBeVisible();
+  expect(screen.getByText('This link now only shows that the snapshot was withdrawn.')).toBeVisible();
   fireEvent.click(screen.getByRole('button', { name: 'Copy link' })); await screen.findByText(/^Link copied/);
   expect(navigator.clipboard.writeText).toHaveBeenCalledWith(exactUrl(props.publication)); expect(fetch).not.toHaveBeenCalled();
 });

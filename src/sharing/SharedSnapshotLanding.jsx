@@ -88,7 +88,7 @@ export default function SharedSnapshotLanding({ state, onRefresh, onReadFailure,
     </header>
     <div className="min-h-0 flex-1 overflow-y-auto px-4 py-5 sm:px-8"><div className="mx-auto max-w-5xl space-y-5 pb-8">
       <section aria-label="Current snapshot access" className="space-y-3 rounded border border-border bg-surface p-4">
-        {ready ? <p className="text-sm text-textMuted">{withdrawn ? 'Viewing through this publication has ended.' : 'Viewing these results does not start the producer’s compute session. Current project access is still required.'}</p>
+        {ready ? <p className="text-sm text-textMuted">{withdrawn ? 'It is no longer shared.' : 'Viewing these results does not start the producer’s compute session. Current project access is still required.'}</p>
           : <><h1 className="text-xl font-semibold">{message[0]}</h1><p role="status" className="text-sm text-textMuted">{message[1]}</p></>}
         {typeof error === 'string' && error && <p role="alert" className="whitespace-pre-wrap break-words text-sm text-danger">{error}</p>}
         <button type="button" className="btn btn-secondary text-sm" disabled={status === 'loading'} onClick={onRefresh}>

@@ -60,7 +60,7 @@ export default function AnalysisSnapshotPublications(props) {
         <ul className="space-y-3">{state.items.map(item => <li key={item.publicationId} className="min-w-0 rounded border border-border bg-surface p-4">
           <p className="break-words text-sm font-semibold">{item.selection ? `${item.selection.analysisName} · Analysis version ${item.selection.analysisVersion}` : 'Withdrawn snapshot'}</p>
           <p className="mt-1 break-words text-xs text-textMuted">Published by {item.publisherLabel} · {time(item.publishedAt)}</p>
-          <p className="mt-2 text-xs">{item.selection ? `${item.selection.resultCount} findings · ${item.selection.documentCount} supporting documents` : 'Viewing through this publication has ended.'}</p>
+          <p className="mt-2 text-xs">{item.selection ? `${item.selection.resultCount} findings · ${item.selection.documentCount} supporting documents` : 'It is no longer shared.'}</p>
           <button type="button" className="mt-3 text-sm text-primary underline" disabled={!props.available} onClick={() => void state.open(item)}>Open published snapshot</button>
         </li>)}</ul>
         {state.cursor && <button type="button" className="btn btn-secondary text-sm" disabled={state.loading || !props.available} onClick={() => void state.load(state.cursor)}>Load older published snapshots</button>}
@@ -88,7 +88,7 @@ export default function AnalysisSnapshotPublications(props) {
           : 'Opening the exact published snapshot…'}</p>
           : <><div className="space-y-3 rounded border border-border bg-surface p-4"><h3 className="text-lg font-semibold">{selected.policy.state === 'withdrawn' ? 'Snapshot withdrawn' : 'Published to this project'}</h3>
             <p className="break-words text-xs text-textMuted">Published by {selected.publisherLabel} · {time(selected.publishedAt)}</p>
-            {selected.policy.state === 'withdrawn' && <p className="text-sm">Viewing through this publication ended {time(selected.policy.withdrawnAt)}. Its original publication identity remains recorded. Copies already delivered cannot be recalled.</p>}
+            {selected.policy.state === 'withdrawn' && <p className="text-sm">It stopped being shared {time(selected.policy.withdrawnAt)}. Copies people already saved are not affected.</p>}
             <ExactSnapshot value={selected} />
             <SharedSnapshotCopyLink publication={selected} projectId={props.projectId} analysisId={props.analysisId} serviceId={state.serviceId}
               userId={props.userId} available={props.available} isActive={props.isActive}
@@ -113,10 +113,10 @@ export default function AnalysisSnapshotPublications(props) {
       {mode === 'confirm-withdraw' && <section aria-label="Confirm snapshot withdrawal" className="space-y-4 rounded border border-border bg-surface p-4 sm:p-6">
         <h3 className="text-lg font-semibold">Withdraw this snapshot from the project</h3>
         {selected && <><p className="break-words text-sm font-medium">{selected.package?.analysis.name || 'Exact published snapshot'}</p><ExactSnapshot value={selected} /></>}
-        <p className="text-sm">Project members will no longer be able to view findings through this publication. Its original acceptance and scientific identities remain recorded. This cannot recall copies already delivered.</p>
-        <p className="text-sm text-textMuted">Unneeded shared copies may be removed. Original results and private preparations keep their own retention and permissions.</p>
+        <p className="text-sm">Nobody in this project will be able to open this snapshot any more. The record that it was shared stays. Copies people already saved cannot be taken back.</p>
+        <p className="text-sm text-textMuted">Your original results and your private preparation are not changed.</p>
         <div className="flex flex-wrap gap-3"><button type="button" className="btn btn-primary" disabled={busy || pending || !props.available || !selected?.canWithdraw} onClick={() => void state.withdraw()}>Confirm withdrawal</button>
-          <button type="button" className="btn btn-secondary" disabled={busy} onClick={() => navigate('detail')}>Keep publication</button></div>
+          <button type="button" className="btn btn-secondary" disabled={busy} onClick={() => navigate('detail')}>Keep it shared</button></div>
       </section>}
 
       {mode === 'activity' && <section aria-label="Your accepted sharing activity" className="space-y-4">
@@ -133,7 +133,7 @@ export default function AnalysisSnapshotPublications(props) {
       {mode === 'receipt' && receipt && <section aria-label="Accepted sharing action" className="space-y-4 rounded border border-border bg-surface p-4 sm:p-6">
         <h3 className="text-lg font-semibold">{receipt.acceptance.action === 'publish' ? 'Published' : 'Withdrawn'}</h3>
         <p className="text-sm text-textMuted">{receipt.acceptance.action === 'publish' ? 'Published' : 'Withdrawn'} {time(receipt.acceptance.acceptedAt)}.</p>
-        <p className="text-sm">{receipt.current.policy.state === 'withdrawn' ? 'This snapshot is now withdrawn. Recovering its original acceptance does not reactivate it.' : 'Everyone in this project can now read this snapshot.'}</p>
+        <p className="text-sm">{receipt.current.policy.state === 'withdrawn' ? 'Nobody in this project can open this snapshot now.' : 'Everyone in this project can now read this snapshot.'}</p>
         <ExactSnapshot value={receipt.current} />
         <SharedSnapshotCopyLink publication={receipt.current} projectId={props.projectId} analysisId={props.analysisId} serviceId={state.serviceId}
           userId={props.userId} available={props.available} isActive={props.isActive}
