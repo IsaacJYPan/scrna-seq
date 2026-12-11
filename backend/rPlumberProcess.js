@@ -3,6 +3,7 @@
 const path = require('path');
 const fs = require('fs');
 const { spawn } = require('child_process');
+const { killProcessTree } = require('./processTree');
 const config = require('./config');
 const rRuntime = require('./rRuntime');
 
@@ -168,7 +169,7 @@ function createRPlumberRuntime({ rRuntimeConfig, apiToken, plumberPort, supporte
       rejectReadyOnce('R backend process could not be launched.');
     });
 
-    const killOnExit = () => rProcess.kill();
+    const killOnExit = () => killProcessTree(rProcess);
     process.on('exit', killOnExit);
     if (typeof rProcess.once === 'function') {
       rProcess.once('exit', () => process.removeListener('exit', killOnExit));

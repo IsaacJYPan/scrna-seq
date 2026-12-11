@@ -5,6 +5,7 @@
 // probe still proves that no earlier request is running there, and a crashed
 // or out-of-memory R is restarted without restarting the web app.
 
+const { killProcessTree } = require('./processTree');
 const path = require('path');
 const { spawn } = require('child_process');
 const rRuntime = require('./rRuntime');
@@ -73,14 +74,14 @@ function startOwnedComputeR(options = {}) {
     child = null;
     if (!current || current.exitCode !== null) return Promise.resolve();
     return new Promise((resolve) => {
-      const force = setTimeout(() => { try { current.kill('SIGKILL'); } catch { /* gone */ } resolve(); }, 5000);
+      const force = setTimeout(() => { killProcessTree(current, 'SIGKILL'); resolve(); }, 5000);
       if (typeof force.unref === 'function') force.unref();
       current.once('exit', () => { clearTimeout(force); resolve(); });
-      try { current.kill('SIGTERM'); } catch { clearTimeout(force); resolve(); }
+      killProcessTree(current, 'SIGTERM');
     });
   }
 
-  const onExit = () => { if (child) { try { child.kill('SIGKILL'); } catch { /* gone */ } } };
+  const onExit = () => { if (child) killProcessTree(child, 'SIGKILL'); };
   process.once('exit', onExit);
   launch();
   return Object.freeze({

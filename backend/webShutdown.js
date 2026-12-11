@@ -1,5 +1,7 @@
 'use strict';
 
+const { killProcessTree } = require('./processTree');
+
 function wait(ms) {
   return ms > 0 ? new Promise((resolve) => setTimeout(resolve, ms)) : Promise.resolve();
 }
@@ -47,7 +49,7 @@ function stopOwnedRProcess(child) {
     const onError = () => { cleanup(); reject(Object.assign(new Error('R_PROCESS_STOP_FAILED'), { code: 'R_PROCESS_STOP_FAILED' })); };
     child.once('exit', onExit);
     child.once('error', onError);
-    try { child.kill('SIGTERM'); } catch { onError(); }
+    try { killProcessTree(child, 'SIGTERM'); } catch { onError(); }
   });
 }
 
