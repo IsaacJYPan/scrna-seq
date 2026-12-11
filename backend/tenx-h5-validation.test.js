@@ -70,6 +70,10 @@ describe('10x .h5 upload validation', () => {
     expect(result.errors[0]).toMatch(/not a 10x HDF5/);
   });
 
+  it('says when the file is empty', async () => {
+    expect(await check(Buffer.alloc(0))).toEqual({ valid: false, errors: [expect.stringMatching(/empty \(0 bytes\)/)] });
+  });
+
   it('rejects a tiny file', async () => {
     expect((await check(SIGNATURE)).valid).toBe(false);
   });

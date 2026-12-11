@@ -231,6 +231,7 @@ async function validateClassicVisiumZip(handle, sizeBytes) {
 
 const HDF5_SIGNATURE = Buffer.from([0x89, 0x48, 0x44, 0x46, 0x0d, 0x0a, 0x1a, 0x0a]);
 const H5_NOT_HDF5 = 'This file is not a 10x HDF5 (.h5) file. Use the filtered_feature_bc_matrix.h5 file from Cell Ranger.';
+const H5_EMPTY = 'This file is empty (0 bytes). Copy or download the .h5 file again.';
 const H5_TRUNCATED = 'This .h5 file is incomplete: it is shorter than the file says it should be. Copy or download it again.';
 
 function readUnsigned(buffer, offset, size) {
@@ -245,6 +246,7 @@ function readUnsigned(buffer, offset, size) {
 // A copy cut short, or any other kind of file, fails here instead of at the
 // first analysis step.
 async function validateTenxH5(handle, sizeBytes) {
+  if (sizeBytes === 0) return { valid: false, errors: [H5_EMPTY] };
   for (let base = 0; base + 64 <= sizeBytes; base = base === 0 ? 512 : base * 2) {
     const head = await readExact(handle, 64, base);
     if (!head.subarray(0, 8).equals(HDF5_SIGNATURE)) continue;
