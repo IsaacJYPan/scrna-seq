@@ -52,6 +52,7 @@ describe('ExpertR', () => {
     });
     expect(onExpertRSubmitted).toHaveBeenCalledWith('job_internal_123');
     expect(await screen.findByText(/run submitted/i)).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Stop run' })).toBeInTheDocument();
 
     const rendered = container.textContent || '';
     expect(rendered).not.toMatch(/job_internal_123|ao_private_1|expert\.r\.v1/i);
@@ -75,7 +76,7 @@ describe('ExpertR', () => {
     );
 
     fireEvent.click(screen.getByRole('button', { name: /run r analysis/i }));
-    expect(await screen.findByRole('alert')).toHaveTextContent('Could not queue Expert R. Review the dataset and script, then try again.');
+    expect(await screen.findByRole('alert')).toHaveTextContent('The R run could not be started. Check the dataset and script, then try again.');
     expect(container.textContent || '').not.toMatch(/C:\\private\\expert\.R|worker\.internal|job_unsafe_expert/i);
   });
 
@@ -210,4 +211,24 @@ describe('ExpertR', () => {
     expect(screen.getByText('Private input files · 1/5 selected').closest('details')).not.toHaveAttribute('open');
   });
 
+  it('follows a submitted run until it finishes', async () => {
+    window.electronAPI.getProjectJob = vi.fn(async () => ({ id: 'job_internal_123', status: 'completed' }));
+    const setInterval = vi.spyOn(window, 'setInterval');
+    render(
+      <ExpertR
+        currentWs={currentWs}
+        datasetInfo={{ id: 'ao_private_1', projectId: 'proj_private_1' }}
+        userId={7}
+        deploymentPolicy={{ expertREnabled: true, expertRProfile: { id: 'expert.r.v1', packages: ['Seurat'] } }}
+      />
+    );
+    fireEvent.click(screen.getByRole('button', { name: /run r analysis/i }));
+    expect(await screen.findByText(/run submitted/i)).toBeInTheDocument();
+    const poll = setInterval.mock.calls.find(([, ms]) => ms === 3000)?.[0];
+    expect(poll).toBeTypeOf('function');
+    poll();
+    expect(await screen.findByText(/run finished/i)).toBeInTheDocument();
+    expect(window.electronAPI.getProjectJob).toHaveBeenCalledWith('proj_private_1', 'job_internal_123');
+    expect(screen.queryByRole('button', { name: 'Stop run' })).not.toBeInTheDocument();
+  });
 });

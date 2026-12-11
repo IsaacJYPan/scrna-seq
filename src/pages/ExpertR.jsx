@@ -31,7 +31,7 @@ if ("umap" %in% Seurat::Reductions(obj)) {
 `;
 
 function messageFor(error) {
-  return publicErrorMessage(error, 'Could not queue Expert R. Review the dataset and script, then try again.');
+  return publicErrorMessage(error, 'The R run could not be started. Check the dataset and script, then try again.');
 }
 
 // Problems a project collaborator change cannot fix.
@@ -132,6 +132,29 @@ export default function ExpertR({ currentWs, datasetInfo, deploymentPolicy = {},
     return () => { active = false; };
   }, [policy.expertREnabled, projectId]);
 
+  // Follow the submitted run so the page says when it has finished.
+  const jobId = job?.id;
+  const jobDone = ['completed', 'failed', 'canceled', 'cancelled'].includes(job?.status);
+  useEffect(() => {
+    if (!jobId || jobDone || typeof window.electronAPI?.getProjectJob !== 'function') return undefined;
+    let active = true;
+    const timer = window.setInterval(() => {
+      window.electronAPI.getProjectJob(projectId, jobId)
+        .then((next) => { if (active && next?.id === jobId) setJob(next); })
+        .catch(() => { /* keep the last known state; Runs & Results has the record */ });
+    }, 3000);
+    return () => { active = false; window.clearInterval(timer); };
+  }, [projectId, jobId, jobDone]);
+
+  const stopRun = async () => {
+    if (!jobId || typeof window.electronAPI?.cancelProjectJob !== 'function') return;
+    try {
+      await window.electronAPI.cancelProjectJob(projectId, jobId);
+      const next = await window.electronAPI.getProjectJob?.(projectId, jobId);
+      if (next?.id === jobId) setJob(next);
+    } catch (stopError) { setError(messageFor(stopError)); }
+  };
+
   const uploadInput = async () => {
     if (!inputFile) return;
     setInputBusy(true); setError('');
@@ -212,7 +235,16 @@ export default function ExpertR({ currentWs, datasetInfo, deploymentPolicy = {},
             {checkResult && !checkingRuntime && <p role="status" className="basis-full text-sm text-textMuted">{checkResult}</p>}
       </div>
       {error && <div role="alert" className="text-sm text-red-300">{error}</div>}
-      {job && <div className="flex flex-wrap items-center gap-3 text-sm"><span role="status" aria-live="polite" className="text-success">Run submitted. Results will remain private until you choose to share them.</span><button type="button" className="btn btn-secondary text-xs" onClick={() => setActiveTab?.('history')}>View in Runs &amp; Results</button></div>}
+      {job && <div className="flex flex-wrap items-center gap-3 text-sm">
+        <span role="status" aria-live="polite" className={job.status === 'failed' ? 'text-danger' : job.status === 'completed' ? 'text-success' : 'text-text'}>
+          {job.status === 'completed' ? 'Run finished. Its tables, figures and output are private until you share them.'
+            : job.status === 'failed' ? `Run failed. ${job.error?.message ? messageFor(job.error.message) : 'Its notes in Runs & Results say why.'}`
+              : ['canceled', 'cancelled'].includes(job.status) ? 'Run stopped.'
+                : 'Run submitted. Results will remain private until you choose to share them.'}
+        </span>
+        {!jobDone && <button type="button" className="btn btn-secondary text-xs" onClick={stopRun}>Stop run</button>}
+        <button type="button" className="btn btn-secondary text-xs" onClick={() => setActiveTab?.('history')}>{job.status === 'completed' ? 'See output in Runs & Results' : 'View in Runs & Results'}</button>
+      </div>}
       <label className="block text-sm">Dataset<select className="mt-1 w-full rounded-lg border border-border bg-surface px-3 py-2 text-text shadow-sm focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/20" value={objectId} onChange={(event) => setObjectId(event.target.value)} disabled={objects.length === 0}><option value="">Select a dataset</option>{latestVersions(objects, [objectId, datasetInfo?.id]).map((item) => <option value={item.id} key={item.id}>{item.displayName || item.name || 'Dataset'}</option>)}</select></label>
       {objects.length === 0 && <p className="text-sm text-slate-400">No dataset you own is available for R work. Open a saved version or create a branch first.</p>}
       <details className="card p-3">
