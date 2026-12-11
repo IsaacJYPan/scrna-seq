@@ -9,6 +9,7 @@ import { usePipelineStep } from '../hooks/usePipelineStep';
 import FigureSavePanel from '../components/FigureSavePanel';
 import { isTransientComputeBusy } from '../publicError';
 import { useRestoredReduction } from '../hooks/useRestoredReduction';
+import { friendlyColumnName } from '../columnLabels';
 
 const hiddenSceneAxis = { showgrid: false, zeroline: false, showticklabels: false, showspikes: false, showbackground: false, title: { text: '' } };
 
@@ -661,7 +662,7 @@ export default function UMAPView({ callApi, datasetInfo, pcaProvId, clusterProvI
                 <label className="mb-3 block text-xs font-medium text-textMuted">Colour by
                   <select className="input mt-1 w-full text-sm" value={colorBy} onChange={event => setColorBy(event.target.value)}>
                     <option value="">Current labels</option>
-                    {colorOptions.map(column => <option key={column} value={column}>{column}</option>)}
+                    {colorOptions.map(column => <option key={column} value={column}>{friendlyColumnName(column) || column}</option>)}
                   </select>
                 </label>
               )}

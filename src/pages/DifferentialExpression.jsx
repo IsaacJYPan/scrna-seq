@@ -15,6 +15,7 @@ import PageHeader from '../components/PageHeader';
 import useProjectAnalysisJob from '../hooks/useProjectAnalysisJob';
 import ClusterAnnotationPanel from '../components/ClusterAnnotationPanel';
 import { EmptyNotice, JobLogs, StatusBadge, displayRunStatus } from '../components/analysisRunDisplay';
+import { friendlyColumnName } from '../columnLabels';
 
 const DEG_JOB_TYPE = 'deg.find_markers.v1';
 const JOB_WRITE_ROLES = new Set(['owner', 'admin', 'analyst']);
@@ -172,7 +173,7 @@ const DEG_ASSAYS = ['RNA', 'SCT', 'Spatial'];
 function groupByLabel(value) {
   if (!value || value === 'seurat_clusters') return 'Clusters';
   if (value === 'ident') return 'Current labels';
-  return value;
+  return friendlyColumnName(value) || value;
 }
 
 export default function DifferentialExpression({
@@ -384,7 +385,7 @@ export default function DifferentialExpression({
                 <option value="ident">Current labels</option>
                 {[...new Set([...groupColumns, ...(params.groupBy && !['seurat_clusters', 'ident'].includes(params.groupBy) ? [params.groupBy] : [])])]
                   .filter(name => name !== 'seurat_clusters')
-                  .map(name => <option key={name} value={name}>{name}</option>)}
+                  .map(name => <option key={name} value={name}>{friendlyColumnName(name) || name}</option>)}
               </select>
             </label>
 
