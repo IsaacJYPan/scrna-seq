@@ -470,7 +470,7 @@ export default function QualityControl({ callApi, datasetInfo, currentProvId, op
                 <span className="text-xs text-textMuted">Cells kept</span>
                 <strong className="text-lg font-semibold text-success">{count?.toLocaleString() || '—'}</strong>
               </div>
-              {(pipelineState?.isSubset || datasetInfo?.parentObjId) && !result && (
+              {(pipelineState?.isSubset || datasetInfo?.isSubset) && !result && (
                 <span className="inline-flex items-center gap-1.5 px-2 py-0.5 bg-primary/10 text-primary text-xs font-medium rounded border border-primary/20">
                   <Scissors size={10} /> Subset of a larger dataset
                 </span>
