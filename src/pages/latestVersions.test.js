@@ -19,4 +19,14 @@ describe('latestVersions', () => {
     const subset = { id: 'x', parentObjId: 's', isSubset: true };
     expect(latestVersions([upload, run, saved, subset], ['u']).map(o => o.id)).toEqual(['u', 's', 'x']);
   });
+
+  it('leaves out R console output and keeps the analysis the script was run on', () => {
+    const output = { id: 'o', parentObjId: 's', hasSavedVersion: false, metadata: { analysisKind: 'expert_r' } };
+    expect(latestVersions([upload, run, saved, output]).map(o => o.id)).toEqual(['s']);
+  });
+
+  it('lists a version an R script saved as an analysis', () => {
+    const kept = { id: 'k', parentObjId: 's', hasSavedVersion: true, metadata: { analysisKind: 'expert_r' } };
+    expect(latestVersions([upload, run, saved, kept]).map(o => o.id)).toEqual(['k']);
+  });
 });

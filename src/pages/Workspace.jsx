@@ -15,7 +15,7 @@ import {
 import { publicErrorMessage, responseError } from '../publicError';
 import LoadModal, { isLiveLoadResult } from '../components/LoadModal';
 import AiAuthorshipBadge from '../components/AiAuthorshipBadge';
-import { latestVersions } from './latestVersions';
+import { holdsOnlyFiles, latestVersions } from './latestVersions';
 import HiddenDatasets from '../components/HiddenDatasets';
 import { mapBackendAnalysisObject } from '../backendWorkspaceModel';
 import { formatDay } from '../dates';
@@ -118,7 +118,7 @@ export default function Workspace({
   // Each line of work is listed once, at its latest version; earlier
   // versions are in Runs & Results.
   const listedObjects = latestVersions(activeProjectObjects, currentWs.selectedObjectIds || []);
-  const earlierVersionCount = activeProjectObjects.length - listedObjects.length;
+  const earlierVersionCount = activeProjectObjects.filter(object => !listedObjects.includes(object) && !holdsOnlyFiles(object)).length;
 
   // Uploaded 10x files are not datasets until a workflow runs on them. Name
   // them in the empty state so an upload does not look lost.
