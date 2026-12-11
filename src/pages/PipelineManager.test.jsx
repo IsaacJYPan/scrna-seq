@@ -952,6 +952,11 @@ describe('summaryDisplayEntries', () => {
       ['completedStage', 'Completed stage', 'Quality control'],
       ['percentMtAvailable', 'Mitochondrial genes found', 'Yes'],
     ]);
+    expect(summaryDisplayEntries({ nCells: 2620, preFilterCells: 2695, nVariableFeatures: 2000 }, true)).toEqual([
+      ['nCells', 'Spots', '2,620'],
+      ['preFilterCells', 'Spots before QC', '2,695'],
+      ['nVariableFeatures', 'Variable genes', '2,000'],
+    ]);
     expect(summaryDisplayEntries(null)).toEqual([]);
   });
 });

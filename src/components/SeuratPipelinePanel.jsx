@@ -1330,7 +1330,7 @@ export function SeuratPipelinePanel({
               <h4 className="mb-3 flex items-center gap-2 font-bold text-text">Continue this analysis</h4>
               {safeSummary ? (
                 <div className="grid grid-cols-2 gap-2 text-xs">
-                  {summaryDisplayEntries(safeSummary).slice(0, 6).map(([key, label, value]) => (
+                  {summaryDisplayEntries(safeSummary, spatialMode).slice(0, 6).map(([key, label, value]) => (
                     <div key={key} className="rounded border border-border bg-surface p-2">
                       <div className="font-medium text-textMuted">{label}</div>
                       <div className="mt-1 truncate text-text">{value}</div>

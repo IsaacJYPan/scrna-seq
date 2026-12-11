@@ -32,10 +32,12 @@ const SUMMARY_LABELS = {
   cells: 'Cells',
   features: 'Genes',
   reductions: 'Reductions',
+  nVariableFeatures: 'Variable genes',
 };
+const SPATIAL_LABELS = { nCells: 'Spots', cells: 'Spots', preFilterCells: 'Spots before QC', postFilterCells: 'Spots after QC' };
 // Run summaries can contain nested diagnostics objects; show only readable
 // scalar values (or short lists of scalars) with researcher-facing labels.
-export function summaryDisplayEntries(summary) {
+export function summaryDisplayEntries(summary, spatial = false) {
   if (!summary || typeof summary !== 'object') return [];
   const scalar = value => ['string', 'number', 'boolean'].includes(typeof value);
   return Object.entries(summary).flatMap(([key, value]) => {
@@ -45,7 +47,7 @@ export function summaryDisplayEntries(summary) {
     else if (scalar(value)) text = typeof value === 'number' ? value.toLocaleString() : String(value);
     else if (Array.isArray(value) && value.length && value.every(scalar)) text = value.join(', ');
     if (text === null) return [];
-    const label = SUMMARY_LABELS[key] || key.replace(/([a-z])([A-Z])/g, '$1 $2').replace(/^./, c => c.toUpperCase());
+    const label = (spatial && SPATIAL_LABELS[key]) || SUMMARY_LABELS[key] || key.replace(/([a-z])([A-Z])/g, '$1 $2').replace(/^./, c => c.toUpperCase());
     return [[key, label, text]];
   });
 }
