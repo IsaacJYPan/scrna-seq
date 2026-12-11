@@ -3,6 +3,7 @@
 const crypto = require('node:crypto');
 const db = require('./pgDatabase');
 const storage = require('./storage');
+const { describeSources } = require('./existingWorkCatalog');
 const contract = Promise.resolve(require('../shared/researchAnalysis.mjs'));
 const READ_ROLES = ['owner', 'admin', 'analyst', 'viewer'];
 const WRITE_ROLES = ['owner', 'admin', 'analyst'];
@@ -67,15 +68,26 @@ function createResearchAnalysisService(database = db) {
         || source.checkpoint && source.object_id === ref.analysisObjectId && ownedObjects.has(ref.analysisObjectId));
     })].map(referenceKey));
   }
-  function fromRow(row, allowed) {
+  // Names are returned only for references this account may open.
+  async function sourceDescriptions(client, userId, projectId, references) {
+    const ids = [...new Set(references.map(ref => ref.versionId || ref.checkpointVersionId).filter(Boolean))];
+    if (!ids.length) return new Map();
+    return describeSources(client, projectId, (await client.query(`SELECT * FROM (${SOURCE_SQL}) source WHERE id=ANY($3::text[])`, [projectId, userId, ids])).rows);
+  }
+  function fromRow(row, allowed, described) {
     return { id: row.id, projectId: row.project_id, createdByUserId: Number(row.created_by_user_id),
       name: row.name, description: row.description, status: row.status, version: Number(row.version),
-      references: row.references_json.map(ref => ({ reference: cleanReference(ref), access: allowed.has(referenceKey(ref)) ? 'available' : 'restricted' })),
+      references: row.references_json.map(ref => {
+        if (!allowed.has(referenceKey(ref))) return { reference: cleanReference(ref), access: 'restricted' };
+        const source = described.get(ref.versionId || ref.checkpointVersionId);
+        return { reference: cleanReference(ref), access: 'available', ...(source ? { source } : {}) };
+      }),
       studyDesignRef: row.study_design_ref_json || null, createdAt: time(row.created_at), updatedAt: time(row.updated_at) };
   }
   async function display(client, userId, projectId, rows) {
     const allowed = await accessibleReferences(client, userId, projectId, rows.flatMap(row => row.references_json));
-    return rows.map(row => fromRow(row, allowed));
+    const described = await sourceDescriptions(client, userId, projectId, rows.flatMap(row => row.references_json).filter(ref => allowed.has(referenceKey(ref))));
+    return rows.map(row => fromRow(row, allowed, described));
   }
   async function snapshot(client, row, userId) {
     const value = { id: row.id, projectId: row.project_id, createdByUserId: Number(row.created_by_user_id), name: row.name,
@@ -159,12 +171,12 @@ function createResearchAnalysisService(database = db) {
       const owned = objectIds.length ? new Set((await client.query('SELECT id FROM analysis_objects WHERE project_id=$1 AND owner_user_id=$2 AND id=ANY($3::text[])', [projectId, userId, objectIds])).rows.map(row => row.id)) : new Set();
       const candidates = selected.filter(row => /^[a-f0-9]{64}$/.test(row.sha || '') && Number.isSafeInteger(Number(row.bytes))
         && Number(row.bytes) >= 0 && storage.isProjectStorageKey(row.key, { projectId }));
+      const described = await describeSources(client, projectId, candidates);
       const last = selected.at(-1);
       return { options: candidates.map(row => ({ reference: row.checkpoint && owned.has(row.object_id)
         ? { kind: 'analysis-object', analysisObjectId: row.object_id, checkpointVersionId: row.id, sha256: row.sha }
         : { kind: 'artifact-version', versionId: row.id, sha256: row.sha },
-      label: [...String(row.name || 'Saved result')].map(char => char.charCodeAt(0) < 32 || char.charCodeAt(0) === 127 ? ' ' : char).join('').slice(0, 160),
-      type: String(row.type || 'file').slice(0, 80), createdAt: time(row.created_at) })),
+      ...described.get(row.id) })),
       nextCursor: rows.length > limit ? Buffer.from(JSON.stringify([time(last.created_at), last.id])).toString('base64url') : null };
     });
   }

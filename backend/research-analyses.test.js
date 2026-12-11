@@ -192,7 +192,8 @@ describe.skipIf(!configured)('durable project research analyses on PostgreSQL', 
     const ref = await managed();
     const response = await post(createBody({ references: [ref] }));
     expect(response.status).toBe(201);
-    expect(response.data.analysis.references).toEqual([{ reference: ref, access: 'available' }]);
+    expect(response.data.analysis.references).toEqual([{ reference: ref, access: 'available',
+      source: { label: expect.any(String), type: 'table', datasetName: null, createdAt: expect.any(String) } }]);
     const read = await api(server, endpoint() + '/' + response.data.analysis.id, { token: viewer.token });
     expect(read.data.analysis.references).toEqual([{ reference: ref, access: 'restricted' }]);
     expect(JSON.stringify(read.data)).not.toMatch(/Private filename|storage_key|private-input\.csv|projects\//);
@@ -219,7 +220,8 @@ describe.skipIf(!configured)('durable project research analyses on PostgreSQL', 
     const other = await db.createProjectAnalysisObject(owner.user.id, project.id, { objectType: 'seurat' });
     expect((await post(createBody({ references: [{ ...ref, analysisObjectId: other.id }] }))).status).toBe(404);
     const options = (await api(server, endpoint() + '/reference-options', { token: owner.token })).data.options;
-    expect(options.some(item => JSON.stringify(item.reference) === JSON.stringify(ref))).toBe(true);
+    const named = (await db.query('SELECT display_name FROM analysis_objects WHERE id=$1', [object.id])).rows[0].display_name;
+    expect(options.find(item => JSON.stringify(item.reference) === JSON.stringify(ref))).toMatchObject({ type: 'checkpoint', datasetName: named || null });
     await db.query("UPDATE jobs SET status='running' WHERE id=$1", [job.id]);
     expect((await post(createBody({ references: [ref] }))).status).toBe(404);
   });

@@ -248,7 +248,7 @@ async function main({ artifactDirectory } = {}) {
     const ownerCatalog = await api(page, catalog() + '?kind=objects');
     assert(ownerCatalog.status === 200 && ownerCatalog.value.items.length === 30 && ownerCatalog.value.nextCursor, 'The real saved-object catalog did not page its long project list.');
     await choose(page, colleagueObject.label);
-    assert((await work(page).innerText()).includes('Private source access required') || (await work(page).innerText()).includes('source belongs to a colleague'), 'Colleague source was not clearly restricted.');
+    assert((await work(page).innerText()).includes('Only its owner can open it') || (await work(page).innerText()).includes('source belongs to a colleague'), 'Colleague source was not clearly restricted.');
     assert(!(await work(page).getByRole('button', { name: 'Inspect saved version', exact: true }).count()) && !(await form(page).count()), 'Colleague source exposed inspection/adoption controls.');
     const nextCatalog = await api(page, catalog() + '?kind=objects&cursor=' + encodeURIComponent(ownerCatalog.value.nextCursor));
     assert(nextCatalog.status === 200, 'The saved-object catalog continuation could not be read.');

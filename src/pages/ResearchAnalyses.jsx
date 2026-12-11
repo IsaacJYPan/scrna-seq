@@ -5,7 +5,7 @@ import useExecutionTarget from '../runtime/useExecutionTarget';
 import { publicErrorMessage } from '../publicError';
 import { createAnalysis, getAnalysis, listAnalyses, listReferenceOptions, updateAnalysis } from '../analyses/researchAnalysisApi';
 import { RESEARCH_ANALYSIS_ID, RESEARCH_ANALYSIS_LIMITS } from '../../shared/researchAnalysis.mjs';
-import { savedReferenceId, savedReferenceTitle } from '../analyses/savedWorkReference';
+import { savedMaterialDetail, savedMaterialTitle, savedReferenceId, savedReferenceTitle } from '../analyses/savedWorkReference';
 import { formatDay } from '../dates';
 
 const NotebookWorkspace = React.lazy(() => import('../notebooks/NotebookWorkspace'));
@@ -282,13 +282,20 @@ function ProjectAnalyses({ projectId, projectName, role, userId, theme, isActive
       const result = await listReferenceOptions(projectId, { cursor });
       if (!mounted.current || requestId !== optionsRequest.current) return;
       setOptions(previous => cursor ? [...(previous || []), ...result.options] : result.options);
-      setKnownLabels(previous => ({ ...previous, ...Object.fromEntries(result.options.map(option => [referenceKey(option.reference), option.label])) }));
+      setKnownLabels(previous => ({ ...previous, ...Object.fromEntries(result.options.map(option => [referenceKey(option.reference), option])) }));
       setOptionCursor(result.nextCursor || null);
     } catch (failure) { if (mounted.current && requestId === optionsRequest.current) setError(publicErrorMessage(failure, 'Saved material could not be listed.')); }
     finally { if (mounted.current && requestId === optionsRequest.current) setOptionsLoading(false); }
   };
 
-  const labelForReference = (reference, access) => `${access === 'restricted' ? 'Restricted saved source' : knownLabels[referenceKey(reference)] || referenceTitle(reference)} · ${versionId(reference).slice(-8)}`;
+  // The server names the sources this account may open; a link made a moment
+  // ago is named from the list it was picked from.
+  const sourceForReference = reference => selected?.references.find(item => referenceKey(item.reference) === referenceKey(reference))?.source
+    || knownLabels[referenceKey(reference)] || null;
+  const labelForReference = (reference, access) => {
+    const source = access === 'restricted' ? null : sourceForReference(reference);
+    return source ? savedMaterialTitle(source) : `${access === 'restricted' ? 'Restricted saved source' : referenceTitle(reference)} · ${versionId(reference).slice(-8)}`;
+  };
   const closeAdoption = () => { setAdoptionOpen(false); requestAnimationFrame(() => adoptionButton.current?.focus()); };
   const adopt = async input => {
     const selection = selectionRequest.current;
@@ -298,7 +305,7 @@ function ProjectAnalyses({ projectId, projectName, role, userId, theme, isActive
         || !Number.isSafeInteger(result.analysis.version) || result.analysis.version < 1) throw new Error('The dataset could not be confirmed. Retry the original request.');
     if (selection === selectionRequest.current && adoptionVisible.current) {
       applySaved(result.analysis); setSelected(result.analysis); setDetailOpen(true); setCreating(false); closeAdoption();
-      setKnownLabels(previous => ({ ...previous, [referenceKey(input.references[0])]: input.name }));
+      setKnownLabels(previous => ({ ...previous, [referenceKey(input.references[0])]: { label: input.name } }));
       setNotice('Analysis created from the exact saved version. Original source access is unchanged.');
     } else void load();
     return result.analysis;
@@ -380,7 +387,8 @@ function ProjectAnalyses({ projectId, projectName, role, userId, theme, isActive
               <ul className="space-y-2">{draft.references.map(reference => {
                 const saved = selected.references.find(item => referenceKey(item.reference) === referenceKey(reference));
                 const label = labelForReference(reference, saved?.access);
-                return <li key={referenceKey(reference)} className="flex items-start justify-between gap-3 rounded border border-border px-3 py-2 text-sm"><div className="min-w-0"><span className="break-words">{label}</span><span className="mt-1 block text-xs text-textMuted">{saved?.access === 'restricted' ? 'Source access is restricted' : 'Exact version linked'}</span>
+                const source = saved?.access === 'restricted' ? null : sourceForReference(reference);
+                return <li key={referenceKey(reference)} className="flex items-start justify-between gap-3 rounded border border-border px-3 py-2 text-sm"><div className="min-w-0"><span className="break-words">{label}</span><span className="mt-1 block text-xs text-textMuted">{saved?.access === 'restricted' ? 'Source access is restricted' : source?.type ? savedMaterialDetail(source) : 'Exact version linked'}</span>
                   <details className="mt-2 text-xs text-textMuted"><summary className="cursor-pointer">Version details</summary><dl className="mt-2 space-y-1 break-all"><dt>Version</dt><dd className="font-mono">{versionId(reference)}</dd><dt>SHA-256</dt><dd className="font-mono">{reference.sha256}</dd></dl></details></div>
                   {canWrite && selected.status !== 'archived' && <button type="button" aria-label={`Unlink ${label}`} className="shrink-0 text-xs text-textMuted underline" disabled={!!mutation} onClick={() => edit({ references: draft.references.filter(item => referenceKey(item) !== referenceKey(reference)) })}>Unlink</button>}</li>;
               })}</ul>
@@ -388,7 +396,7 @@ function ProjectAnalyses({ projectId, projectName, role, userId, theme, isActive
               {options !== null && <div className="mt-4 rounded border border-border bg-surface p-3"><h4 className="mb-2 text-sm font-medium">Saved material you can access</h4>{!options.length && <p className="text-sm text-textMuted">No compatible saved versions are available to your account yet.</p>}
                 <ul className="max-h-72 overflow-auto rounded focus-visible:ring-2 focus-visible:ring-primary" tabIndex={0} aria-label="Available saved material">{options.map(option => {
                   const linked = draft.references.some(reference => referenceKey(reference) === referenceKey(option.reference));
-                  return <li key={referenceKey(option.reference)} className="border-b border-border last:border-0"><label className="flex cursor-pointer items-start gap-3 py-3 text-sm"><input type="checkbox" className="mt-1" checked={linked} disabled={!!mutation || !linked && draft.references.length >= RESEARCH_ANALYSIS_LIMITS.references} onChange={event => edit({ references: event.target.checked ? [...draft.references, option.reference] : draft.references.filter(item => referenceKey(item) !== referenceKey(option.reference)) })} /><span className="min-w-0 break-words">{option.label}<span className="mt-1 block text-xs text-textMuted">{option.type} · exact saved version</span></span></label></li>;
+                  return <li key={referenceKey(option.reference)} className="border-b border-border last:border-0"><label className="flex cursor-pointer items-start gap-3 py-3 text-sm"><input type="checkbox" className="mt-1" checked={linked} disabled={!!mutation || !linked && draft.references.length >= RESEARCH_ANALYSIS_LIMITS.references} onChange={event => edit({ references: event.target.checked ? [...draft.references, option.reference] : draft.references.filter(item => referenceKey(item) !== referenceKey(option.reference)) })} /><span className="min-w-0 break-words">{savedMaterialTitle(option)}<span className="mt-1 block text-xs text-textMuted">{savedMaterialDetail(option)}</span></span></label></li>;
                 })}</ul>{optionCursor && <button type="button" className="btn btn-secondary mt-2 text-xs" disabled={optionsLoading} onClick={() => void showOptions(optionCursor)}>Load more saved material</button>}
                 <p className="mt-3 text-xs text-textMuted">Links save automatically with this analysis. Linking does not copy data or give colleagues access to the source.</p>
               </div>}

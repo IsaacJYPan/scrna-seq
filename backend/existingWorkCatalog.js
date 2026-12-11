@@ -10,6 +10,16 @@ const reference = row => row.checkpoint && row.object_id
   ? { kind: 'analysis-object', analysisObjectId: row.object_id, checkpointVersionId: row.id, sha256: row.sha }
   : { kind: 'artifact-version', versionId: row.id, sha256: row.sha };
 
+// What a person needs to recognise saved material: its name, the dataset it came
+// from and when it was saved. Dataset names are already visible to the project.
+async function describeSources(client, projectId, rows) {
+  const ids = [...new Set(rows.map(row => row.object_id).filter(Boolean))];
+  const names = new Map(ids.length ? (await client.query('SELECT id,display_name FROM analysis_objects WHERE project_id=$1 AND id=ANY($2::text[])', [projectId, ids])).rows
+    .filter(row => row.display_name).map(row => [row.id, label(row.display_name, '')]) : []);
+  return new Map(rows.map(row => [row.id, { label: label(row.name, 'Saved result'), type: String(row.type || 'file').slice(0, 80),
+    datasetName: names.get(row.object_id) || null, createdAt: iso(row.created_at) }]));
+}
+
 function createExistingWorkCatalog({ transaction, sourceSql, workflows }) {
   async function origins(client, projectId, userId, ids) {
     if (!ids.length) return new Map();
@@ -66,8 +76,9 @@ function createExistingWorkCatalog({ transaction, sourceSql, workflows }) {
       // A checkpoint can reference its object only when that object is owned by
       // this account. Other permitted result records remain exact artifact refs.
       const objectIds = selected.filter(row => row.checkpoint && row.object_id).map(row => row.object_id);
+      const described = await describeSources(client, projectId, selected);
       const owned = new Set(objectIds.length ? (await client.query('SELECT id FROM analysis_objects WHERE project_id=$1 AND owner_user_id=$2 AND id=ANY($3::text[])', [projectId, userId, objectIds])).rows.map(row => row.id) : []);
-      return page(rows, selected.map(row => ({ id: row.id, kind: 'artifact-version', label: label(row.name, 'Saved result'), type: label(row.type, 'Result'),
+      return page(rows, selected.map(row => ({ id: row.id, kind: 'artifact-version', label: label(row.name, 'Saved result'), type: label(row.type, 'Result'), datasetName: described.get(row.id).datasetName,
         ownerUserId: userId, ownership: 'yours', reference: validSource(row, projectId) ? reference({ ...row, checkpoint: row.checkpoint && owned.has(row.object_id) }) : null,
         savedState: validSource(row, projectId) ? 'recorded' : 'not-recorded', liveState: 'not-checked', notebookSource: 'not-linked',
         createdAt: iso(row.created_at), savedAt: iso(row.created_at), origin: origin.get(row.id) || null })), kind, limit, projectId);
@@ -80,4 +91,4 @@ function createExistingWorkCatalog({ transaction, sourceSql, workflows }) {
   }
   return { list };
 }
-module.exports = { createExistingWorkCatalog };
+module.exports = { createExistingWorkCatalog, describeSources };

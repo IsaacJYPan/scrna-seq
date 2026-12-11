@@ -3,7 +3,7 @@ import { ArrowLeft, FileText, RefreshCw } from 'lucide-react';
 import { listExistingWork } from './researchAnalysisApi';
 import { normalizeResearchAnalysisCreate, validateResearchAnalysisReference } from '../../shared/researchAnalysis.mjs';
 import { publicErrorMessage } from '../publicError';
-import { savedReferenceId } from './savedWorkReference';
+import { savedKindLabel, savedMaterialTitle, savedReferenceId } from './savedWorkReference';
 import { formatDay } from '../dates';
 
 const RetainedWorkView = React.lazy(() => import('./RetainedWorkView'));
@@ -132,8 +132,9 @@ export default function ExistingWorkBrowser({ projectId, userId, projectName, ca
         <ul ref={list} aria-label="Saved work list" tabIndex={0} className={`min-h-0 divide-y divide-border overflow-auto rounded focus-visible:ring-2 focus-visible:ring-primary ${items.length ? 'flex-1' : 'shrink-0'}`}>
           {items.map(item => <li key={item.id}><button ref={element => { if (element) rows.current.set(item.id, element); else rows.current.delete(item.id); }} type="button" aria-pressed={selectedId === item.id} disabled={!!pending || busy} onClick={() => choose(item)}
             className={`w-full rounded px-3 py-4 text-left focus-visible:ring-2 focus-visible:ring-primary ${selectedId === item.id ? 'bg-primary/10' : 'hover:bg-primary/5'}`}>
-            <span className="block break-words text-sm font-semibold">{item.label}</span><span className="mt-1.5 block text-xs text-textMuted">{item.type} · {item.ownership === 'yours' ? 'Your source' : 'Colleague source'} · {time(item.createdAt)}</span>
-            <span className="mt-1 block text-xs text-textMuted">{item.savedState === 'recorded' ? `Saved version · ${version(item).slice(-8)}` : item.savedState === 'restricted' ? 'Private source access required' : 'No saved version available'}</span>
+            <span className="block break-words text-sm font-semibold">{savedMaterialTitle(item)}</span><span className="mt-1.5 block text-xs text-textMuted">{savedKindLabel(item.type)} · {item.ownership === 'yours' ? 'Yours' : 'A colleague’s'} · {time(item.createdAt)}</span>
+            {item.datasetName && savedMaterialTitle(item) !== item.datasetName && <span className="mt-1 block break-words text-xs text-textMuted">From {item.datasetName}</span>}
+            <span className="mt-1 block text-xs text-textMuted">{item.savedState === 'recorded' ? `Saved version · ${version(item).slice(-8)}` : item.savedState === 'restricted' ? 'Only its owner can open it' : 'No saved version available'}</span>
           </button></li>)}
         </ul>
         {loading && <p role="status" className="py-4 text-sm text-textMuted">Finding saved work…</p>}
@@ -143,7 +144,7 @@ export default function ExistingWorkBrowser({ projectId, userId, projectName, ca
       <div ref={detail} className="min-h-0 overflow-auto pb-6 pr-1" style={{ display: !wide && !detailOpen ? 'none' : 'block' }}>
         {!selected ? ((loaded || error) && !items.length ? null : <div className="py-8 text-sm text-textMuted"><FileText size={24} className="mb-4" /><p>Select saved work to review its version and start an analysis.</p></div>) : <div className="space-y-4">
           <button ref={back} type="button" style={{ display: wide ? 'none' : 'inline-flex' }} className="items-center gap-2 text-sm text-textMuted underline" onClick={() => setDetailOpen(false)}><ArrowLeft size={14} />All saved work</button>
-          <h3 className="break-words text-xl font-semibold">{selected.label}</h3>
+          <h3 className="break-words text-xl font-semibold">{savedMaterialTitle(selected)}</h3>
           <p className="text-sm text-textMuted">{selected.ownership === 'yours' ? 'Owned by your account.' : 'Project metadata is visible; the source belongs to a colleague.'} Live compute state has not been checked.</p>
           {selected.reference ? <>
             <p className="text-sm">An exact saved version is recorded. Inspect its metadata and supported previews.</p>
