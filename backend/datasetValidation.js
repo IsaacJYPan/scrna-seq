@@ -42,6 +42,12 @@ function safeZipEntryName(nameBytes, flags) {
     throw validationError('The ZIP archive contains an unsupported entry name encoding.');
   }
   const name = nameBytes.toString('utf8');
+  // Windows PowerShell's Compress-Archive writes folder names with "\". Other
+  // readers treat those as part of the file name, so the ZIP is refused, but
+  // with a way to make one that works.
+  if (name.includes('\\') && !name.includes('..') && !/^[A-Za-z]:/.test(name) && !name.startsWith('\\')) {
+    throw validationError('The ZIP uses "\\" between folder names, which Windows PowerShell\'s Compress-Archive does. Zip the outs folder again with File Explorer (right-click, Send to, Compressed (zipped) folder) or 7-Zip, and upload that.');
+  }
   if (name.includes('\uFFFD') || name.includes('\0') || name.includes('\\')
       || name.startsWith('/') || /^[A-Za-z]:/.test(name)) {
     throw validationError('The ZIP archive contains an unsafe entry path.');

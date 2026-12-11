@@ -49,6 +49,10 @@ describe('classic Visium dataset validation', () => {
   it('rejects traversal and duplicate archive entries before analysis', async () => {
     await expect(inspect([...VALID_VISIUM_FILES, '../outside.txt']))
       .rejects.toThrow(/unsafe entry path/i);
+    await expect(inspect([...VALID_VISIUM_FILES, '..\\outside.txt']))
+      .rejects.toThrow(/unsafe entry path/i);
+    await expect(inspect(VALID_VISIUM_FILES.map((name) => name.replace(/\//g, '\\'))))
+      .rejects.toThrow(/Compress-Archive.*File Explorer/);
     await expect(inspect([...VALID_VISIUM_FILES, VALID_VISIUM_FILES[0]]))
       .rejects.toThrow(/duplicate entries/i);
   });
