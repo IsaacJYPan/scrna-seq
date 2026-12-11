@@ -44,6 +44,14 @@ describe('IntegrationJobPanel', () => {
     await waitFor(() => expect(api.cancelProjectJob).toHaveBeenCalledWith('p1', 'job_rpca'));
   });
 
+  it('says when the version is already integrated', async () => {
+    const harmonyOrigin = { ...origin, parameters: { ...origin.parameters, normalizationMethod: 'LogNormalize', integrationMethod: 'harmony' } };
+    mockApi({ listProjectJobs: vi.fn(async (_projectId, filters) => (filters.resultAnalysisObjectId ? [harmonyOrigin] : [])) });
+    render(<IntegrationJobPanel activeProjectId="p1" objectId="ao_1" datasetInfo={{ id: 'ao_1' }} />);
+    expect(await screen.findByText(/already integrated with Harmony/)).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /Run with Seurat RPCA/ })).toBeInTheDocument();
+  });
+
   it('explains when the object was not made by the multi-sample pipeline', async () => {
     mockApi({ listProjectJobs: vi.fn(async () => []) });
     render(<IntegrationJobPanel activeProjectId="p1" objectId="ao_1" datasetInfo={{ id: 'ao_1' }} />);

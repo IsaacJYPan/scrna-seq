@@ -31,6 +31,14 @@ export async function findPipelineOrigin(api, projectId, objectId) {
   return null;
 }
 
+const METHOD_NAMES = { cca: 'Seurat CCA', rpca: 'Seurat RPCA', harmony: 'Harmony' };
+
+// The integration the pipeline run behind this version already used, if any.
+export function existingIntegration(parameters = {}) {
+  const method = parameters?.integrationMethod;
+  return method && method !== 'none' ? (METHOD_NAMES[method] || method) : null;
+}
+
 function statusLabel(status) {
   if (status === 'queued' || status === 'pending') return 'Waiting to start';
   if (status === 'running' || status === 'claimed') return 'Integrating';
@@ -154,6 +162,7 @@ export default function IntegrationJobPanel({ activeProjectId, objectId, dataset
   const applicable = lookup === 'found' && samples.length >= 2;
   const canStart = applicable && !running && !busy;
   const done = job?.status === 'completed';
+  const already = existingIntegration(source?.parameters);
   const description = 'Line up cells from different samples so that the same cell types group together, rather than grouping by the sample they came from.';
 
   return (
@@ -164,7 +173,7 @@ export default function IntegrationJobPanel({ activeProjectId, objectId, dataset
           : applicable
             ? <button type="button" onClick={start} disabled={!canStart} className="btn btn-primary flex items-center gap-2 disabled:opacity-40 disabled:cursor-not-allowed">
                 {busy ? <span className="animate-spin border-2 border-white border-t-transparent rounded-full w-4 h-4" /> : <GitMerge size={16} />}
-                {done ? 'Run again' : 'Run integration'}
+                {done ? 'Run again' : already ? 'Run with Seurat RPCA' : 'Run integration'}
               </button>
             : null
       } />
@@ -199,6 +208,12 @@ export default function IntegrationJobPanel({ activeProjectId, objectId, dataset
       {applicable && (
         <div className="grid grid-cols-1 lg:grid-cols-5 gap-5">
           <div className="card p-5 lg:col-span-3 space-y-3 text-sm">
+            {already && (
+              <p className="flex items-start gap-2 text-text">
+                <CheckCircle2 size={14} className="text-success mt-0.5 flex-shrink-0" />
+                <span>This version is already integrated with {already}. Run integration only to compare it with Seurat RPCA.</span>
+              </p>
+            )}
             <h3 className="font-medium text-text">What happens</h3>
             <p className="text-textMuted">
               The samples are processed again with integration turned on (Seurat RPCA), then clustered and mapped. The result is
