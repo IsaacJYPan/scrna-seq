@@ -1349,15 +1349,15 @@ export function SeuratPipelinePanel({
               {(resultObjectId || runEnded || loadJob?.id) ? (<>
               <div className="mt-3 space-y-2 text-xs text-textMuted">
                 <p>Result: <span className="text-text">{resultObject?.displayName || resultObject?.name || (resultObjectId ? 'Dataset is ready' : runEnded ? 'None' : 'Not available yet')}</span></p>
-                <p>Saved version: <span className="text-text">{checkpointArtifact ? 'Available' : runEnded ? 'None, the run did not finish' : 'Not available yet'}</span></p>
+                <p>Saved version: <span className="text-text">{checkpointArtifact ? (loadCompleted ? 'Open in your workspace' : 'Available') : runEnded ? 'None, the run did not finish' : 'Not available yet'}</span></p>
                 {resultObjectId && resultObject?.liveState !== 'attached' && (
                   <p>Open this saved version in your private analysis workspace before continuing with downstream analysis.</p>
                 )}
                 {multiSampleMode && resultObjectId && (
                   <p>The conditions you entered are saved with each cell. Compare conditions in Study design.</p>
                 )}
-                {loadJob?.id && (
-                  <p>Open saved version: <span className="text-text">{displayRunStatus(loadJob.status)}</span></p>
+                {loadJob?.id && !loadCompleted && (
+                  <p>Opening saved version: <span className="text-text">{displayRunStatus(loadJob.status)}</span></p>
                 )}
               </div>
               {(loadStatus.error || loadJobErrorMessage) && (
