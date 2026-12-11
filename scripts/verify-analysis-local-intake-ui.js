@@ -27,36 +27,36 @@ async function verifyIntakes(env) {
   async function openPanel(target) {
     await closeDetails(target);
     if (!(await panel(target).count()) || !(await panel(target).isVisible())) await region(target).getByRole('button', { name: /^(?:Import files|Saved imports)$/ }).click();
-    await until(() => library(target).getByRole('button', { name: 'Refresh import requests', exact: true }).isEnabled(), 'Saved import discovery did not settle.');
+    await until(() => library(target).getByRole('button', { name: 'Refresh imports', exact: true }).isEnabled(), 'Saved import discovery did not settle.');
   }
   async function restart() {
     page = await restartBrowser(); await openAnalysis(page, study); await openOutside(page); await openPanel(page); return page;
   }
   async function openSaved(name) {
-    await card(page, name).getByRole('button', { name: 'Open saved import request', exact: true }).click();
+    await card(page, name).getByRole('button', { name: 'Open import', exact: true }).click();
     await saved(page).getByRole('heading', { name, exact: true }).waitFor();
-    await until(() => saved(page).getByRole('button', { name: 'Check saved import request', exact: true }).isEnabled(), 'The exact saved request did not settle.');
+    await until(() => saved(page).getByRole('button', { name: 'Check again', exact: true }).isEnabled(), 'The exact saved request did not settle.');
   }
   async function refresh() {
     const waiting = page.waitForResponse(response => response.request().method() === 'GET' && new URL(response.url()).pathname === intakePath);
-    await library(page).getByRole('button', { name: 'Refresh import requests', exact: true }).click(); await waiting;
-    await until(() => library(page).getByRole('button', { name: 'Refresh import requests', exact: true }).isEnabled(), 'Refreshing import discovery left loading stuck.');
+    await library(page).getByRole('button', { name: 'Refresh imports', exact: true }).click(); await waiting;
+    await until(() => library(page).getByRole('button', { name: 'Refresh imports', exact: true }).isEnabled(), 'Refreshing import discovery left loading stuck.');
   }
   async function checkSaved(recipe) {
     const waiting = page.waitForResponse(response => response.request().method() === 'GET' && new URL(response.url()).pathname === `${intakePath}/${recipe.requestId}`);
-    await saved(page).getByRole('button', { name: 'Check saved import request', exact: true }).click(); const result = await (await waiting).json();
-    await until(() => saved(page).getByRole('button', { name: 'Check saved import request', exact: true }).isEnabled(), 'The original intake check did not settle.'); return result;
+    await saved(page).getByRole('button', { name: 'Check again', exact: true }).click(); const result = await (await waiting).json();
+    await until(() => saved(page).getByRole('button', { name: 'Check again', exact: true }).isEnabled(), 'The original intake check did not settle.'); return result;
   }
   async function prepare(name, caption, source = file) {
-    if (await saved(page).count()) await saved(page).getByRole('button', { name: 'Prepare another import', exact: true }).click();
+    if (await saved(page).count()) await saved(page).getByRole('button', { name: 'Import another file', exact: true }).click();
     await intakeForm(page).getByLabel('Local result file', { exact: true }).setInputFiles(source);
     await intakeForm(page).getByRole('textbox', { name: 'Saved file name', exact: true }).fill(name);
     await intakeForm(page).getByRole('textbox', { name: 'Result caption', exact: true }).fill(caption);
   }
   async function importFile() {
     await intakeForm(page).getByRole('button', { name: 'Import local file', exact: true }).click();
-    await saved(page).getByText('Accepted · saved file recorded', { exact: true }).waitFor();
-    await until(() => saved(page).getByRole('button', { name: 'Check saved import request', exact: true }).isEnabled(), 'The import confirmation did not settle.'); return latestRecipe();
+    await saved(page).getByText('Saved', { exact: true }).waitFor();
+    await until(() => saved(page).getByRole('button', { name: 'Check again', exact: true }).isEnabled(), 'The import confirmation did not settle.'); return latestRecipe();
   }
 
   await database.query("UPDATE project_members SET role='owner' WHERE project_id=$1 AND user_id=$2", [service.project.id, accounts.owner.id]);
@@ -87,16 +87,16 @@ async function verifyIntakes(env) {
   assert(uploads().length === beforeAdmissionUploads, 'A mismatched reselected file reached the transfer service.');
   await saved(page).getByLabel('Original file', { exact: true }).setInputFiles(file);
   await saved(page).getByRole('button', { name: 'Upload original file', exact: true }).click();
-  await saved(page).getByText('Accepted · saved file recorded', { exact: true }).waitFor();
+  await saved(page).getByText('Saved', { exact: true }).waitFor();
   const originalUpload = await api(page, `${intakePath}/${firstRecipe.requestId}`);
   assert(uploads().length === beforeAdmissionUploads + 1 && originalUpload.importOutcome.status === 'accepted'
     && originalUpload.importOutcome.receipt.requestId === firstRecipe.requestId
     && Object.entries(firstRecipe.importRequest).every(([key, value]) => originalUpload.importOutcome.receipt.request[key] === value), 'The single deliberate upload did not accept the exact original import UUID and canonical file settings.');
-  assert(!(await saved(page).getByRole('button', { name: 'Inspect original attached result', exact: true }).count()), 'Upload completion automatically attached the file.');
+  assert(!(await saved(page).getByRole('button', { name: 'View attached result', exact: true }).count()), 'Upload completion automatically attached the file.');
   check('An actual committed admission reply is lost across a genuine browser-process restart without uploading; private discovery retains the frozen recipe, wrong bytes are refused before transfer, and deliberate original-file reselection uploads with the same UUID.');
 
   const lostAttachment = service.interceptNextResponse({ method: 'POST', pathname: attachmentPath(), mode: 'drop' }); faults.push(lostAttachment);
-  await saved(page).getByRole('button', { name: 'Attach imported result', exact: true }).click(); await until(() => lostAttachment.observation(), 'The genuine accepted intake attachment reply was not dropped.');
+  await saved(page).getByRole('button', { name: 'Attach to this analysis', exact: true }).click(); await until(() => lostAttachment.observation(), 'The genuine accepted intake attachment reply was not dropped.');
   const originalAccepted = await api(page, `${intakePath}/${firstRecipe.requestId}`), firstRevision = originalAccepted.attachmentOutcome.receipt.acceptedRevision;
   acceptedRevisions.add(firstRevision.id);
   const newer = await api(page, `${attachmentPath()}/${firstRevision.attachmentId}/revisions`, { method: 'POST', body: { requestId: crypto.randomUUID(),
@@ -107,7 +107,7 @@ async function verifyIntakes(env) {
   assert(requests.slice(beforeRestartWrites).filter(item => item.method === 'POST' && (item.pathname === uploadPath || /\/attachments(?:$|\/)/.test(item.pathname))).length === 0, 'Restart automatically transferred bytes, re-admitted an intake or attached a result.');
   await saved(page).getByText('A newer attachment revision is current. This request confirms the original saved revision.', { exact: true }).waitFor();
   await matrix(page, 'reopened-original-attachment-newer-head', () => saved(page).scrollIntoViewIfNeeded());
-  await saved(page).getByRole('button', { name: 'Inspect original attached result', exact: true }).click();
+  await saved(page).getByRole('button', { name: 'View attached result', exact: true }).click();
   await details(page).getByRole('heading', { name: firstCaption, exact: true }).waitFor(); await details(page).getByRole('cell', { name: 'local, quoted', exact: true }).waitFor();
   await matrix(page, 'reopened-original-intake-verified-table', () => details(page).getByRole('table').scrollIntoViewIfNeeded());
   assert((await api(page, `${intakePath}/${firstRecipe.requestId}`)).attachmentOutcome.receipt.attachment.headRevisionId === newer.acceptedRevision.id, 'Original intake recovery rolled evidence backwards.');
@@ -120,8 +120,8 @@ async function verifyIntakes(env) {
   const orphanRecipe = latestRecipe(), beforeReopenUploads = uploads().length;
   await database.query("UPDATE project_members SET role='viewer' WHERE project_id=$1 AND user_id=$2", [service.project.id, accounts.owner.id]);
   await restart(); await openSaved(orphanName);
-  await saved(page).getByText('Accepted · saved file recorded', { exact: true }).waitFor();
-  assert(await saved(page).getByRole('button', { name: 'Attach imported result', exact: true }).isDisabled(), 'A recovered current-reader import gained attachment write access.');
+  await saved(page).getByText('Saved', { exact: true }).waitFor();
+  assert(await saved(page).getByRole('button', { name: 'Attach to this analysis', exact: true }).isDisabled(), 'A recovered current-reader import gained attachment write access.');
   assert(uploads().length === beforeReopenUploads, 'Current-reader recovery retried an accepted upload.');
   await matrix(page, 'reopened-reader-accepted-local-upload', () => saved(page).scrollIntoViewIfNeeded());
   const orphanReceipt = await api(page, `${intakePath}/${orphanRecipe.requestId}`), version = orphanReceipt.importOutcome.receipt.acceptance.versionId;
@@ -131,8 +131,8 @@ async function verifyIntakes(env) {
   await database.query('DELETE FROM managed_artifact_versions WHERE id=$1', [version]); fs.unlinkSync(absolute);
   const unavailable = await checkSaved(orphanRecipe);
   assert(unavailable.importOutcome.status === 'accepted' && unavailable.importOutcome.receipt.availability === 'unavailable' && unavailable.importOutcome.receipt.version === null, 'Source loss erased original import acceptance.');
-  await saved(page).getByText('Accepted · original file unavailable', { exact: true }).waitFor();
-  assert(!(await saved(page).getByRole('button', { name: 'Inspect imported file', exact: true }).count()), 'Unavailable source still offered file inspection.');
+  await saved(page).getByText('Saved earlier, but the file is no longer available', { exact: true }).waitFor();
+  assert(!(await saved(page).getByRole('button', { name: 'Preview file', exact: true }).count()), 'Unavailable source still offered file inspection.');
   await matrix(page, 'retained-local-import-missing-source', () => saved(page).scrollIntoViewIfNeeded());
   check('A third real browser restart recovers a genuinely accepted lost upload under current reader authority; source-row/byte loss preserves the immutable acceptance without a new upload, attachment grant or false file preview.');
 
@@ -154,9 +154,9 @@ async function verifyIntakes(env) {
   const imageRecipe = await importFile();
   assert(imageRecipe.attachment.action === 'correct' && imageRecipe.attachment.attachmentId === firstRevision.attachmentId && imageRecipe.attachment.expectedHeadRevisionId === newer.acceptedRevision.id, 'Local source correction did not freeze the exact intended predecessor.');
   await saved(page).getByRole('button', { name: 'Save original source correction', exact: true }).click();
-  await saved(page).getByRole('button', { name: 'Inspect original attached result', exact: true }).waitFor();
+  await saved(page).getByRole('button', { name: 'View attached result', exact: true }).waitFor();
   const imageAccepted = (await api(page, `${intakePath}/${imageRecipe.requestId}`)).attachmentOutcome.receipt.acceptedRevision; acceptedRevisions.add(imageAccepted.id);
-  await saved(page).getByRole('button', { name: 'Inspect original attached result', exact: true }).click();
+  await saved(page).getByRole('button', { name: 'View attached result', exact: true }).click();
   await details(page).getByRole('heading', { name: imageCaption, exact: true }).waitFor();
   const image = details(page).getByRole('img', { name: /Laptop PNG replacement/ }); await image.waitFor(); assert(await image.evaluate(node => node.complete && node.naturalWidth === 64 && node.naturalHeight === 32), 'The exact locally uploaded PNG did not decode.');
   await matrix(page, 'local-source-correction-verified-image', () => image.scrollIntoViewIfNeeded());
@@ -181,10 +181,10 @@ async function verifyIntakes(env) {
   check('A fresh real reader downgrade fences an older committed admission reply before any bytes are uploaded, while its original saved request remains discoverable and explicitly recoverable.');
 
   const colleague = await login('colleague'); await openAnalysis(colleague, study); await openOutside(colleague); await openPanel(colleague);
-  await library(colleague).getByText('No saved import requests are available here.', { exact: true }).waitFor();
+  await library(colleague).getByText('You have not imported anything for this analysis yet.', { exact: true }).waitFor();
   await api(colleague, `${intakePath}/${firstRecipe.requestId}`, { expected: 404 });
   await openAnalysis(page, otherStudy); await openOutside(page); await openPanel(page);
-  await library(page).getByText('No saved import requests are available here.', { exact: true }).waitFor();
+  await library(page).getByText('You have not imported anything for this analysis yet.', { exact: true }).waitFor();
   await api(page, `${attachmentPath(otherStudy)}/local-intakes/${firstRecipe.requestId}`, { expected: 404 });
   await openAnalysis(page, study); await openOutside(page); await openPanel(page); await openSaved(firstName);
   await matrix(page, 'private-intake-discovery-current-reader', () => library(page).scrollIntoViewIfNeeded());
@@ -196,20 +196,20 @@ async function verifyIntakes(env) {
   check('Private intake discovery is isolated from another account and analysis, all four recipes and three accepted revisions remain unique, and reopened recovery stores neither scientific bytes nor private recipe bodies in browser persistence.');
 
   const heldRead = service.interceptNextResponse({ method: 'GET', pathname: `${intakePath}/${firstRecipe.requestId}`, mode: 'hold' }); faults.push(heldRead); faultPaths.add(`${intakePath}/${firstRecipe.requestId}`);
-  await saved(page).getByRole('button', { name: 'Check saved import request', exact: true }).click();
+  await saved(page).getByRole('button', { name: 'Check again', exact: true }).click();
   await until(() => heldRead.observation(), 'The authorized original intake read was not genuinely held.');
   await database.query('DELETE FROM project_members WHERE project_id=$1 AND user_id=$2', [service.project.id, accounts.owner.id]);
   expectedDiagnostics.add(`404 ${intakePath}?limit=30`);
-  await library(page).getByRole('button', { name: 'Refresh import requests', exact: true }).click();
+  await library(page).getByRole('button', { name: 'Refresh imports', exact: true }).click();
   await until(async () => !(await saved(page).count()) && !(await library(page).getByText(firstName, { exact: true }).count()), 'A fresh membership denial retained protected intake metadata.');
   heldRead.release(); await page.waitForTimeout(350);
   assert(!(await panel(page).getByText(firstName, { exact: true }).count()), 'An older authorized intake response restored private metadata after scope denial.');
   await page.setViewportSize({ width: 390, height: 844 }); await theme(page, 'dark'); await capture(page, 'intake-membership-denied-390');
   await database.query("INSERT INTO project_members(project_id,user_id,role) VALUES($1,$2,'viewer')", [service.project.id, accounts.owner.id]);
   await region(page).getByRole('button', { name: 'Refresh results', exact: true }).click();
-  await until(() => library(page).getByRole('button', { name: 'Refresh import requests', exact: true }).isEnabled(), 'Restored current-reader scope did not permit intake discovery.');
+  await until(() => library(page).getByRole('button', { name: 'Refresh imports', exact: true }).isEnabled(), 'Restored current-reader scope did not permit intake discovery.');
   await refresh(); await openSaved(firstName);
-  await saved(page).getByRole('button', { name: 'Inspect original attached result', exact: true }).waitFor();
+  await saved(page).getByRole('button', { name: 'View attached result', exact: true }).waitFor();
   await matrix(page, 'restored-reader-original-local-intake', () => saved(page).scrollIntoViewIfNeeded());
   check('Actual membership revocation clears protected private intake metadata and fences a held authorized read; restored current-reader membership permits explicit discovery of the same accepted original without new writes.');
   await closeDetails(page); await page.setViewportSize({ width: 1366, height: 768 }); await theme(page, 'light');

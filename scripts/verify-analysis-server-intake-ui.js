@@ -62,31 +62,31 @@ async function verifyServerIntakes(env, sources) {
   async function openPanel(target) {
     await closeDetails(target);
     if (!(await panel(target).isVisible())) await region(target).getByRole('button', { name: /^(?:Import files|Saved imports)$/ }).click();
-    await until(() => library(target).getByRole('button', { name: 'Refresh import requests', exact: true }).isEnabled(), 'Unified intake discovery did not settle.');
+    await until(() => library(target).getByRole('button', { name: 'Refresh imports', exact: true }).isEnabled(), 'Unified intake discovery did not settle.');
   }
   async function restart() { page = await restartBrowser(); await openAnalysis(page, study); await openOutside(page); await openPanel(page); }
   async function openSaved(name) {
     const card = library(page).getByRole('listitem').filter({ has: page.getByText(name, { exact: true }) });
-    await card.getByRole('button', { name: 'Open saved import request', exact: true }).click();
+    await card.getByRole('button', { name: 'Open import', exact: true }).click();
     await saved(page).getByRole('heading', { name, exact: true }).waitFor();
-    await until(() => saved(page).getByRole('button', { name: 'Check saved import request', exact: true }).isEnabled(), 'The exact server intake check did not settle.');
+    await until(() => saved(page).getByRole('button', { name: 'Check again', exact: true }).isEnabled(), 'The exact server intake check did not settle.');
   }
   async function refresh() {
     const waiting = page.waitForResponse(response => response.request().method() === 'GET' && new URL(response.url()).pathname === intakePath);
-    await library(page).getByRole('button', { name: 'Refresh import requests', exact: true }).click(); await waiting;
-    await until(() => library(page).getByRole('button', { name: 'Refresh import requests', exact: true }).isEnabled(), 'The unified intake refresh remained busy.');
+    await library(page).getByRole('button', { name: 'Refresh imports', exact: true }).click(); await waiting;
+    await until(() => library(page).getByRole('button', { name: 'Refresh imports', exact: true }).isEnabled(), 'The unified intake refresh remained busy.');
   }
   async function original(recipe) { return api(page, `${intakePath}/${recipe.requestId}`); }
   async function prepare(filename, name, caption) {
-    if (await saved(page).count()) await saved(page).getByRole('button', { name: 'Prepare another import', exact: true }).click();
+    if (await saved(page).count()) await saved(page).getByRole('button', { name: 'Import another file', exact: true }).click();
     await form(page).getByRole('button', { name: 'On the server', exact: true }).click();
     await form(page).getByRole('button', { name: 'Select server file ' + filename, exact: true }).click();
     await form(page).getByRole('textbox', { name: 'Saved file name', exact: true }).fill(name);
     await form(page).getByRole('textbox', { name: 'Result caption', exact: true }).fill(caption);
   }
   async function checkSaved() {
-    await saved(page).getByRole('button', { name: 'Check saved import request', exact: true }).click();
-    await until(() => saved(page).getByRole('button', { name: 'Check saved import request', exact: true }).isEnabled(), 'The current original intake check did not settle.');
+    await saved(page).getByRole('button', { name: 'Check again', exact: true }).click();
+    await until(() => saved(page).getByRole('button', { name: 'Check again', exact: true }).isEnabled(), 'The current original intake check did not settle.');
   }
   async function copied(recipe) {
     await until(async () => (await database.query('SELECT status FROM server_data_imports WHERE request_id=$1 AND owner_user_id=$2', [recipe.requestId, accounts.owner.id])).rows[0]?.status === 'completed', 'The genuine granted server copy did not complete.', 90000);
@@ -137,7 +137,7 @@ async function verifyServerIntakes(env, sources) {
   check('A copy interrupted before reaching the service remains unconfirmed; an explicit retry keeps its original UUID and settings. Its genuinely accepted but lost reply survives reader downgrade, process restart, source removal and a real service restart with all source grants removed; a writer can still attach the accepted owned snapshot.');
 
   const lostAttachment = service.interceptNextResponse({ method: 'POST', pathname: base, mode: 'drop' }); faults.push(lostAttachment);
-  await saved(page).getByRole('button', { name: 'Attach imported result', exact: true }).click(); await until(() => lostAttachment.observation(), 'The accepted server-intake attachment reply was not genuinely dropped.');
+  await saved(page).getByRole('button', { name: 'Attach to this analysis', exact: true }).click(); await until(() => lostAttachment.observation(), 'The accepted server-intake attachment reply was not genuinely dropped.');
   const first = (await original(recipe)).attachmentOutcome.receipt.acceptedRevision; accepted.add(first.id);
   const newer = await api(page, `${base}/${first.attachmentId}/revisions`, { method: 'POST', expected: 201, body: {
     requestId: crypto.randomUUID(), expectedHeadRevisionId: first.id, reference: first.reference,
@@ -148,14 +148,14 @@ async function verifyServerIntakes(env, sources) {
   await restart(); await openSaved(name);
   const recovered = await original(recipe);
   assert(recovered.attachmentOutcome.receipt.acceptedRevision.id === first.id && recovered.attachmentOutcome.receipt.attachment.headRevisionId === newer.acceptedRevision.id, 'Original attachment recovery replaced the later current revision.');
-  await saved(page).getByRole('button', { name: 'Inspect original attached result', exact: true }).click();
+  await saved(page).getByRole('button', { name: 'View attached result', exact: true }).click();
   await details(page).getByRole('cell', { name: 'server-treated', exact: true }).waitFor();
   await details(page).getByText(note, { exact: true }).waitFor();
   await matrix(page, 'analysis-server-original-csv-and-discussion', () => details(page).getByRole('table').scrollIntoViewIfNeeded());
   check('A genuinely accepted lost attachment response recovers the exact original revision after a newer context revision; deliberate inspection verifies the saved CSV and its revision discussion without moving the current head.');
 
   await closeDetails(page);
-  await saved(page).getByRole('button', { name: 'Prepare another import', exact: true }).click();
+  await saved(page).getByRole('button', { name: 'Import another file', exact: true }).click();
   await form(page).getByRole('button', { name: 'On the server', exact: true }).click();
   await form(page).getByText('No allowed server folders are configured for this project. Ask the server administrator to grant access to a data folder.', { exact: true }).waitFor();
   await matrix(page, 'analysis-server-empty-grants-recoverable', () => form(page).getByRole('button', { name: 'Refresh server folders', exact: true }).scrollIntoViewIfNeeded());
@@ -178,9 +178,9 @@ async function verifyServerIntakes(env, sources) {
   await copied(imageIntent); await checkSaved();
   assert(imageIntent.attachment.action === 'correct' && imageIntent.attachment.attachmentId === first.attachmentId && imageIntent.attachment.expectedHeadRevisionId === newer.acceptedRevision.id, 'The server source correction lost its deliberately chosen predecessor or caption.');
   await saved(page).getByRole('button', { name: 'Save original source correction', exact: true }).click();
-  await saved(page).getByRole('button', { name: 'Inspect original attached result', exact: true }).waitFor();
+  await saved(page).getByRole('button', { name: 'View attached result', exact: true }).waitFor();
   const imageRevision = (await original(imageIntent)).attachmentOutcome.receipt.acceptedRevision; accepted.add(imageRevision.id);
-  await saved(page).getByRole('button', { name: 'Inspect original attached result', exact: true }).click();
+  await saved(page).getByRole('button', { name: 'View attached result', exact: true }).click();
   const image = details(page).getByRole('img', { name: /Granted server PNG replacement/ }); await image.waitFor();
   assert(await image.evaluate(node => node.complete && node.naturalWidth === 64 && node.naturalHeight === 32), 'The exact copied server PNG did not decode.');
   await matrix(page, 'analysis-server-source-correction-verified-png', () => image.scrollIntoViewIfNeeded());
@@ -202,8 +202,8 @@ async function verifyServerIntakes(env, sources) {
   const beforeUnavailable = copies().length; await checkSaved();
   const unavailable = await original(orphan);
   assert(unavailable.importOutcome.status === 'accepted' && unavailable.importOutcome.receipt.availability === 'unavailable' && unavailable.importOutcome.receipt.version === null && unavailable.importOutcome.receipt.acceptance.sha256 === orphanReceipt.acceptance.sha256, 'Owned server file loss erased or substituted the exact acceptance.');
-  await saved(page).getByText('Accepted · original file unavailable', { exact: true }).waitFor();
-  assert(!(await saved(page).getByRole('button', { name: 'Inspect imported file', exact: true }).count()) && !(await saved(page).getByRole('button', { name: 'Attach imported result', exact: true }).count()) && copies().length === beforeUnavailable, 'Unavailable accepted server bytes offered an attachment, inspection or automatic copy.');
+  await saved(page).getByText('Saved earlier, but the file is no longer available', { exact: true }).waitFor();
+  assert(!(await saved(page).getByRole('button', { name: 'Preview file', exact: true }).count()) && !(await saved(page).getByRole('button', { name: 'Attach to this analysis', exact: true }).count()) && copies().length === beforeUnavailable, 'Unavailable accepted server bytes offered an attachment, inspection or automatic copy.');
   await matrix(page, 'analysis-server-accepted-owned-file-unavailable', () => saved(page).scrollIntoViewIfNeeded());
   check('Real saved server-file row and byte loss retains immutable acceptance, with no inferred replacement, false inspection, attachment or automatic recopy.');
 
@@ -212,7 +212,7 @@ async function verifyServerIntakes(env, sources) {
   const beforeFence = copies().length;
   await form(page).getByRole('button', { name: 'Import server file', exact: true }).click(); await until(() => late.observation(), 'The fence-case actual server admission was not held.');
   const fenced = latest(); await setRole('viewer'); await refresh(); late.release();
-  await until(() => saved(page).getByRole('button', { name: 'Check saved import request', exact: true }).isEnabled(), 'The fenced original intent did not settle.');
+  await until(() => saved(page).getByRole('button', { name: 'Check again', exact: true }).isEnabled(), 'The fenced original intent did not settle.');
   assert(copies().length === beforeFence && !(await database.query('SELECT 1 FROM server_data_imports WHERE request_id=$1', [fenced.requestId])).rowCount, 'An older admission acknowledgement copied after a fresh reader observation.');
   await checkSaved(); await matrix(page, 'analysis-server-current-reader-admission-fence', () => saved(page).scrollIntoViewIfNeeded());
   const colleague = await login('colleague');

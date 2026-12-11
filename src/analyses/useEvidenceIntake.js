@@ -69,7 +69,7 @@ export default function useEvidenceIntake({ projectId, analysisId, userId, activ
     } catch (caught) {
       if (!mounted.current || controller.signal.aborted || generation !== listGeneration.current) return;
       if (accessDenied(caught)) deny(caught);
-      setError(publicErrorMessage(caught, 'Your saved import requests could not be listed. Reconnect to the same workspace and refresh.'));
+      setError(publicErrorMessage(caught, 'Your imports could not be listed. Reconnect to the same workspace and refresh.'));
     } finally { if (mounted.current && generation === listGeneration.current) setLoading(false); }
   }, [available, transport, scope, observe, observeSource, deny]);
   useEffect(() => { if (available && !loaded && !loading && !error) void load(); }, [available, loaded, loading, error, load]);
@@ -102,9 +102,9 @@ export default function useEvidenceIntake({ projectId, analysisId, userId, activ
     if (accessDenied(caught) || ['ANALYSIS_LOCAL_INTAKE_SERVICE_CHANGED', 'ANALYSIS_SERVER_INTAKE_SERVICE_CHANGED', 'ANALYSIS_INTAKE_SERVICE_CHANGED'].includes(caught.code)) deny(caught);
     if (sourceFailure(caught)) observeSource(false);
     setError(missingCodes.includes(caught.code)
-      ? 'The original saved request is unconfirmed. A missing record does not prove rejection. Keep the original request and check again before deliberately retrying it.'
+      ? 'The server has no record of this import yet. Choose Check again before you try saving it again.'
       : caught.code === 'ANALYSIS_ATTACHMENT_HEAD_CONFLICT'
-        ? 'This attachment has a newer saved revision. Your file and original request are kept. Check the original outcome, then use the saved file to prepare a deliberate correction.'
+        ? 'Someone saved a newer version of this attached result. Your file is kept. Choose Check again, then use the saved file to replace it.'
         : publicErrorMessage(caught, fallback));
   };
   const refreshExact = async (requestId, controller, expected) => {
@@ -118,14 +118,14 @@ export default function useEvidenceIntake({ projectId, analysisId, userId, activ
   const check = async (requestId = frozen?.recipe.requestId) => {
     if (!available || actionRequest.current || !requestId || !service.current) return;
     const controller = new AbortController(); actionRequest.current = controller; actionKind.current = { stage: 'read' };
-    setPhase('Checking the original saved request…'); setLastCheck('unconfirmed'); setError(''); setNotice('');
+    setPhase('Checking your import…'); setLastCheck('unconfirmed'); setError(''); setNotice('');
     const expected = originalRef.current?.recipe.requestId === requestId ? originalRef.current : undefined;
     try {
       const result = await refreshExact(requestId, controller, expected); if (!result) return;
       if (!expected) { originalRef.current = null; setOriginal(null); setFile(null); setServerSelection(null); }
-      setNotice(result.sourceKind === 'server' ? 'Original request checked. Checking does not copy a file or attach a result.' : 'Original request checked. Checking does not upload a file or attach a result.');
+      setNotice(result.sourceKind === 'server' ? 'Checked. Nothing was copied or attached.' : 'Checked. Nothing was uploaded or attached.');
     } catch (caught) {
-      if (current(controller)) { setLastCheck(missingCodes.includes(caught.code) ? 'missing' : 'unconfirmed'); fail(caught, 'This import outcome is unconfirmed. Keep the original request and check again.'); }
+      if (current(controller)) { setLastCheck(missingCodes.includes(caught.code) ? 'missing' : 'unconfirmed'); fail(caught, 'It is not clear yet whether the file was imported. Choose Check again.'); }
     } finally { if (actionRequest.current === controller) { actionRequest.current = null; actionKind.current = null; if (mounted.current) setPhase(''); } }
   };
   const transfer = async (record, selectedFile, controller) => {
@@ -136,27 +136,27 @@ export default function useEvidenceIntake({ projectId, analysisId, userId, activ
     await transferEvidenceSource(record, selectedFile, scope(), controller.signal, message => { if (current(controller)) setPhase(message); }, () => { if (current(controller)) setLastCheck('unconfirmed'); });
     if (!current(controller)) return;
     const result = await refreshExact(record.recipe.requestId, controller, record); if (!result) return;
-    setFile(null); setNotice(result.importOutcome.status === 'accepted' ? 'File import confirmed. Review the saved request, then explicitly attach the result.'
-      : result.importOutcome.status === 'pending' ? 'The server copy is pending. You can check this same request without starting another copy.' : 'The import outcome remains unconfirmed. Check the original saved request.');
+    setFile(null); setNotice(result.importOutcome.status === 'accepted' ? 'File imported. It is not part of the analysis until you choose Attach to this analysis.'
+      : result.importOutcome.status === 'pending' ? 'The server is still copying the file. Check again in a moment.' : 'It is not clear yet whether the file was imported. Choose Check again.');
     void load();
   };
   const admit = async event => {
     event?.preventDefault();
     if (!writer || actionRequest.current || !service.current || !originalRef.current && (sourceKind === 'local' ? !file : !serverSelection || sourceAllowedRef.current === false)) return;
     const controller = new AbortController(); actionRequest.current = controller; actionKind.current = { stage: 'admit', sourceKind };
-    setError(''); setNotice(''); setPhase('Preparing the private import request…');
+    setError(''); setNotice(''); setPhase('Preparing the import…');
     try {
       let record = originalRef.current;
       if (!record) {
         record = await prepareEvidenceIntake(sourceKind, { file, selection: serverSelection, name, caption, context, intent }, scope());
         if (!current(controller)) return; originalRef.current = record; setOriginal(record);
       }
-      setPhase('Saving the private request before importing…'); setLastCheck('unconfirmed');
+      setPhase('Saving the import details…'); setLastCheck('unconfirmed');
       const result = await transport.admit(scope(), record, controller.signal); if (!current(controller)) return;
       observeReply(result, controller);
       if (result.importOutcome.status === 'unconfirmed' && result.canStartImport && (record.sourceKind === 'server' || file)) await transfer(record, file, controller);
-      else { setNotice('The original request is saved. Review its current outcomes before continuing.'); void load(); }
-    } catch (caught) { if (current(controller)) { setLastCheck('unconfirmed'); fail(caught, originalRef.current ? 'Completion is unconfirmed. Keep this request and check its outcome before retrying.' : 'The file and attachment details could not be prepared. Review the source, name, caption and supplied context.'); } }
+      else { setNotice('Your import is saved. Check its status below before continuing.'); void load(); }
+    } catch (caught) { if (current(controller)) { setLastCheck('unconfirmed'); fail(caught, originalRef.current ? 'It is not clear yet whether the file was imported. Choose Check again before retrying.' : 'The file and attachment details could not be prepared. Review the source, name, caption and supplied context.'); } }
     finally { if (actionRequest.current === controller) { actionRequest.current = null; actionKind.current = null; if (mounted.current) setPhase(''); } }
   };
   const copy = async () => {
@@ -166,7 +166,7 @@ export default function useEvidenceIntake({ projectId, analysisId, userId, activ
     const controller = new AbortController(); actionRequest.current = controller; actionKind.current = { stage: 'copy', sourceKind: value.sourceKind };
     setError(''); setNotice('');
     try { await transfer({ sourceKind: value.sourceKind, recipe: value.recipe }, file, controller); }
-    catch (caught) { if (current(controller)) fail(caught, 'Import completion is unconfirmed. Check the original saved request before retrying.'); }
+    catch (caught) { if (current(controller)) fail(caught, 'It is not clear yet whether the file was imported. Choose Check again before retrying.'); }
     finally { if (actionRequest.current === controller) { actionRequest.current = null; actionKind.current = null; if (mounted.current) setPhase(''); } }
   };
   const attach = async () => {
@@ -174,7 +174,7 @@ export default function useEvidenceIntake({ projectId, analysisId, userId, activ
     if (!writer || !value?.canAttach || lastCheck !== 'confirmed' || actionRequest.current || value.importOutcome.status !== 'accepted'
         || value.importOutcome.receipt.availability !== 'recorded' || value.attachmentOutcome.status !== 'unconfirmed') return;
     const controller = new AbortController(); actionRequest.current = controller; actionKind.current = { stage: 'attach', sourceKind: value.sourceKind };
-    setPhase('Saving the original attachment request…'); setError(''); setNotice(''); setLastCheck('unconfirmed');
+    setPhase('Attaching the file…'); setError(''); setNotice(''); setLastCheck('unconfirmed');
     try {
       const record = { sourceKind: value.sourceKind, recipe: value.recipe }, before = await refreshExact(value.requestId, controller, record);
       if (!before || !before.canAttach || before.importOutcome.status !== 'accepted' || before.importOutcome.receipt.availability !== 'recorded' || before.attachmentOutcome.status !== 'unconfirmed') return;
@@ -186,8 +186,8 @@ export default function useEvidenceIntake({ projectId, analysisId, userId, activ
         : await validateAttachmentAcceptance(raw, { projectId, analysisId, userId }, input);
       if (!current(controller)) return;
       const confirmed = await refreshExact(value.requestId, controller, record); if (!confirmed || confirmed.attachmentOutcome.status !== 'accepted') return;
-      callbacks.current.onAttached?.(result); setNotice('Original attachment confirmed. Inspecting it opens the exact accepted revision.'); void load();
-    } catch (caught) { if (current(controller)) { setLastCheck('unconfirmed'); fail(caught, 'Attachment completion is unconfirmed. Check the original request; the imported file is kept.'); } }
+      callbacks.current.onAttached?.(result); setNotice('Attached to this analysis.'); void load();
+    } catch (caught) { if (current(controller)) { setLastCheck('unconfirmed'); fail(caught, 'It is not clear yet whether the result was attached. Choose Check again. The imported file is kept.'); } }
     finally { if (actionRequest.current === controller) { actionRequest.current = null; actionKind.current = null; if (mounted.current) setPhase(''); } }
   };
   return { legacyLocal, intent, sourceKind, setSourceKind, file, setFile, serverSelection, setServerSelection, name, setName, caption, setCaption, context, setContext,

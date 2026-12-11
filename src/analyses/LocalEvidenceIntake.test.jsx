@@ -65,7 +65,7 @@ const saved = () => screen.getByRole('region', { name: 'Saved local import reque
 async function ready(props = makeProps()) {
   const view = render(<LocalEvidenceIntake {...props} />);
   await waitFor(() => expect(listAnalysisLocalIntakes).toHaveBeenCalled());
-  await waitFor(() => expect(screen.queryByText('Finding saved import requests…')).not.toBeInTheDocument());
+  await waitFor(() => expect(screen.queryByText('Finding your imports…')).not.toBeInTheDocument());
   return { ...view, props };
 }
 async function prepare(value = new File([bytes], 'scores.csv')) {
@@ -81,8 +81,8 @@ async function admit() {
   return createAnalysisLocalIntake.mock.calls[0][2];
 }
 async function openSaved(props = makeProps()) {
-  const view = await ready(props); fireEvent.click(screen.getByRole('button', { name: 'Open saved import request' }));
-  await screen.findByText('Original request checked. Checking does not upload a file or attach a result.'); return view;
+  const view = await ready(props); fireEvent.click(screen.getByRole('button', { name: 'Open import' }));
+  await screen.findByText('Checked. Nothing was uploaded or attached.'); return view;
 }
 
 beforeEach(() => {
@@ -100,7 +100,7 @@ afterEach(() => vi.unstubAllGlobals());
 it('saves a normalized private recipe before transfer, checks it immediately before/after upload and requires an explicit separate attachment', async () => {
   await ready(); const file = await prepare();
   fireEvent.change(screen.getByRole('textbox', { name: 'Where this result came from' }), { target: { value: '  External lab  ' } });
-  const value = await admit(); await screen.findByText('Accepted · saved file recorded');
+  const value = await admit(); await screen.findByText('Saved');
   expect(events).toEqual(['admit', 'read', 'upload', 'read']);
   expect(value).toMatchObject({ serviceId, requestId: value.importRequest.requestId, importRequest: { originalFilename: 'scores.csv', name: 'Outside scores',
     sha256: fileSha, sizeBytes: 14, artifactType: 'auto', previousVersionId: null }, attachment: { action: 'create', caption: 'Outside table',
@@ -109,19 +109,19 @@ it('saves a normalized private recipe before transfer, checks it immediately bef
   expect(importArtifactVersion).toHaveBeenCalledExactlyOnceWith(projectId, expect.objectContaining({ file, name: 'Outside scores', artifactType: 'auto',
     requestId: value.requestId, expectedRequestSha256: sha256(canonicalArtifactImportRequest(value.importRequest)), signal: expect.any(AbortSignal) }));
   expect(createAnalysisAttachment).not.toHaveBeenCalled(); expect(correctAnalysisAttachment).not.toHaveBeenCalled();
-  expect(screen.getByRole('button', { name: 'Attach imported result' })).toBeEnabled();
+  expect(screen.getByRole('button', { name: 'Attach to this analysis' })).toBeEnabled();
 });
 
 it('does not upload after unknown admission and only resaves the identical original request after an explicit missing-record check', async () => {
   createAnalysisLocalIntake.mockRejectedValueOnce(unknown()); getAnalysisLocalIntake.mockRejectedValueOnce(missing());
   await ready(); const file = await prepare(), value = await admit(); await screen.findByRole('alert');
   expect(importArtifactVersion).not.toHaveBeenCalled(); expect(getAnalysisLocalIntake).not.toHaveBeenCalled();
-  expect(within(saved()).queryByRole('button', { name: 'Retry saving original request' })).not.toBeInTheDocument();
-  fireEvent.click(within(saved()).getByRole('button', { name: 'Check saved import request' }));
-  expect(await screen.findByRole('alert')).toHaveTextContent('A missing record does not prove rejection');
+  expect(within(saved()).queryByRole('button', { name: 'Try saving again' })).not.toBeInTheDocument();
+  fireEvent.click(within(saved()).getByRole('button', { name: 'Check again' }));
+  expect(await screen.findByRole('alert')).toHaveTextContent('The server has no record of this import yet');
   expect(createAnalysisLocalIntake).toHaveBeenCalledTimes(1); expect(importArtifactVersion).not.toHaveBeenCalled();
-  fireEvent.click(within(saved()).getByRole('button', { name: 'Retry saving original request' }));
-  await screen.findByText('Accepted · saved file recorded');
+  fireEvent.click(within(saved()).getByRole('button', { name: 'Try saving again' }));
+  await screen.findByText('Saved');
   expect(createAnalysisLocalIntake.mock.calls[1][2]).toBe(value);
   expect(importArtifactVersion.mock.calls[0][1].file).toBe(file);
   expect(importArtifactVersion.mock.calls[0][1].requestId).toBe(value.requestId);
@@ -143,8 +143,8 @@ it.each(['hash', 'owner', 'service'])('does not transfer after a malformed admis
 it('discovers and recovers an accepted older correction as a current archived reader without uploading or attaching again', async () => {
   state.recipe = recipe('correct'); state.imported = true; state.attached = true; state.allowed = false; state.newer = true;
   const { props } = await openSaved(makeProps({ active: false, canWrite: false }));
-  expect(screen.getByText('Confirmed · saved revision 2')).toBeVisible();
-  fireEvent.click(screen.getByRole('button', { name: 'Inspect original attached result' }));
+  expect(screen.getByText('Attached')).toBeVisible();
+  fireEvent.click(screen.getByRole('button', { name: 'View attached result' }));
   expect(props.onInspect).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ id: acceptedId, previousRevisionId: originalHead, reference: { kind: 'artifact-version', versionId, sha256: fileSha } }));
   expect(props.onInspect.mock.calls[0][0].id).not.toBe(laterHead);
   expect(importArtifactVersion).not.toHaveBeenCalled(); expect(correctAnalysisAttachment).not.toHaveBeenCalled();
@@ -153,18 +153,18 @@ it('discovers and recovers an accepted older correction as a current archived re
 
 it('keeps source-loss acceptance and context without exposing a reupload or new attachment action', async () => {
   state.recipe = recipe(); state.imported = true; state.attached = true; state.unavailable = true;
-  await openSaved(); expect(screen.getByText('Accepted · original file unavailable')).toBeVisible();
+  await openSaved(); expect(screen.getByText('Saved earlier, but the file is no longer available')).toBeVisible();
   expect(screen.queryByRole('button', { name: 'Upload original file' })).not.toBeInTheDocument();
-  expect(screen.queryByRole('button', { name: 'Inspect imported file' })).not.toBeInTheDocument();
-  expect(screen.queryByRole('button', { name: 'Attach imported result' })).not.toBeInTheDocument();
+  expect(screen.queryByRole('button', { name: 'Preview file' })).not.toBeInTheDocument();
+  expect(screen.queryByRole('button', { name: 'Attach to this analysis' })).not.toBeInTheDocument();
   expect(importArtifactVersion).not.toHaveBeenCalled();
 });
 
 it.each(['create', 'correct'])('explicitly saves the original %s against the imported exact reference and frozen context after a fresh GET', async action => {
   state.recipe = recipe(action); state.recipe.attachment.suppliedOrigin.origin = 'Frozen external lab'; state.imported = true;
   const { props } = await openSaved(); events = [];
-  fireEvent.click(screen.getByRole('button', { name: action === 'correct' ? 'Save original source correction' : 'Attach imported result' }));
-  await screen.findByText(`Confirmed · saved revision ${action === 'correct' ? 2 : 1}`);
+  fireEvent.click(screen.getByRole('button', { name: action === 'correct' ? 'Save original source correction' : 'Attach to this analysis' }));
+  await screen.findByText('Attached');
   expect(events).toEqual(['read', action === 'correct' ? 'correct' : 'attach', 'read']);
   const input = analysisLocalIntakeAttachmentRequest(state.recipe, importReceipt(state.recipe).acceptance);
   expect(input).toMatchObject({ requestId: attachRequestId, reference: { kind: 'artifact-version', versionId, sha256: fileSha },
@@ -178,20 +178,20 @@ it.each(['create', 'correct'])('explicitly saves the original %s against the imp
 
 it('requires a fresh explicit outcome check after an unknown attachment POST before permitting another attachment attempt', async () => {
   state.recipe = recipe(); state.imported = true; createAnalysisAttachment.mockRejectedValueOnce(unknown());
-  await openSaved(); fireEvent.click(screen.getByRole('button', { name: 'Attach imported result' })); await screen.findByRole('alert');
+  await openSaved(); fireEvent.click(screen.getByRole('button', { name: 'Attach to this analysis' })); await screen.findByRole('alert');
   expect(createAnalysisAttachment).toHaveBeenCalledTimes(1);
-  expect(screen.getByRole('button', { name: 'Attach imported result' })).toBeDisabled();
-  fireEvent.click(screen.getByRole('button', { name: 'Check saved import request' }));
-  await waitFor(() => expect(screen.getByRole('button', { name: 'Attach imported result' })).toBeEnabled());
+  expect(screen.getByRole('button', { name: 'Attach to this analysis' })).toBeDisabled();
+  fireEvent.click(screen.getByRole('button', { name: 'Check again' }));
+  await waitFor(() => expect(screen.getByRole('button', { name: 'Attach to this analysis' })).toBeEnabled());
   expect(createAnalysisAttachment).toHaveBeenCalledTimes(1);
 });
 
 it('requires a new full check after unknown upload and keeps the same file, UUID and import settings for explicit retry', async () => {
   importArtifactVersion.mockRejectedValueOnce(unknown()); await ready(); const file = await prepare(); const value = await admit();
   await screen.findByRole('alert'); expect(screen.getByRole('button', { name: 'Upload original file' })).toBeDisabled();
-  fireEvent.click(screen.getByRole('button', { name: 'Check saved import request' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Check again' }));
   await waitFor(() => expect(screen.getByRole('button', { name: 'Upload original file' })).toBeEnabled());
-  fireEvent.click(screen.getByRole('button', { name: 'Upload original file' })); await screen.findByText('Accepted · saved file recorded');
+  fireEvent.click(screen.getByRole('button', { name: 'Upload original file' })); await screen.findByText('Saved');
   expect(importArtifactVersion).toHaveBeenCalledTimes(2);
   expect(importArtifactVersion.mock.calls[1][1]).toMatchObject({ file, requestId: value.requestId, name: value.importRequest.name,
     expectedRequestSha256: sha256(canonicalArtifactImportRequest(value.importRequest)) });
@@ -209,7 +209,7 @@ it('fresh reader discovery fences a held admission reply and preserves the origi
   const completion = deferred(); createAnalysisLocalIntake.mockReturnValueOnce(completion.promise);
   const { props } = await ready(); await prepare(); const value = await admit();
   const signal = createAnalysisLocalIntake.mock.calls[0][3].signal;
-  state.allowed = false; fireEvent.click(screen.getByRole('button', { name: 'Refresh import requests' }));
+  state.allowed = false; fireEvent.click(screen.getByRole('button', { name: 'Refresh imports' }));
   await waitFor(() => expect(signal.aborted).toBe(true)); await act(async () => completion.resolve(full(value)));
   expect(importArtifactVersion).not.toHaveBeenCalled(); expect(props.onAuthority).toHaveBeenCalledWith(false, 'intake');
   expect(within(saved()).getByText(value.requestId)).toBeInTheDocument();
@@ -221,10 +221,10 @@ it('fresh scope denial fences a held upload, removes protected saved outcomes an
   const { props } = await ready(); await prepare(); const value = await admit();
   await waitFor(() => expect(importArtifactVersion).toHaveBeenCalledTimes(1)); const signal = importArtifactVersion.mock.calls[0][1].signal;
   const denial = Object.assign(new Error('No current project access.'), { status: 403, code: 'FORBIDDEN' });
-  listAnalysisLocalIntakes.mockRejectedValueOnce(denial); fireEvent.click(screen.getByRole('button', { name: 'Refresh import requests' }));
+  listAnalysisLocalIntakes.mockRejectedValueOnce(denial); fireEvent.click(screen.getByRole('button', { name: 'Refresh imports' }));
   await screen.findByRole('alert'); expect(signal.aborted).toBe(true); expect(props.onDenied).toHaveBeenCalledExactlyOnceWith(denial);
   await act(async () => completion.resolve({ untrustedUploadSuccess: true }));
-  expect(screen.queryByText('Accepted · saved file recorded')).not.toBeInTheDocument();
+  expect(screen.queryByText('Saved')).not.toBeInTheDocument();
   expect(within(saved()).getByText(value.requestId)).toBeInTheDocument(); expect(createAnalysisAttachment).not.toHaveBeenCalled();
 });
 
@@ -235,7 +235,7 @@ it.each(['inactive', 'disconnected', 'unmounted'])('cancels held transfer when t
   if (interruption === 'unmounted') view.unmount();
   else view.rerender(<LocalEvidenceIntake {...props} {...(interruption === 'inactive' ? { active: false } : { available: false })} />);
   expect(signal.aborted).toBe(true); state.imported = true; await act(async () => completion.resolve({ late: true }));
-  expect(screen.queryByText('Accepted · saved file recorded')).not.toBeInTheDocument(); expect(props.onAttached).not.toHaveBeenCalled();
+  expect(screen.queryByText('Saved')).not.toBeInTheDocument(); expect(props.onAttached).not.toHaveBeenCalled();
 });
 
 it('keeps create and two correction metadata drafts separate when revisiting the same intent and clears the chosen File', async () => {
@@ -275,7 +275,7 @@ it('a fresh explicit parent intent supersedes an older child correction draft wh
 
 it('a newer seed fences a held saved-recipe read and prevents an older target from replacing the later draft', async () => {
   state.recipe = recipe(); const completion = deferred(); getAnalysisLocalIntake.mockReturnValueOnce(completion.promise);
-  const props = makeProps(), view = await ready(props); fireEvent.click(screen.getByRole('button', { name: 'Open saved import request' }));
+  const props = makeProps(), view = await ready(props); fireEvent.click(screen.getByRole('button', { name: 'Open import' }));
   await waitFor(() => expect(getAnalysisLocalIntake).toHaveBeenCalledTimes(1)); const signal = getAnalysisLocalIntake.mock.calls[0][3].signal;
   await act(async () => view.rerender(<LocalEvidenceIntake {...props} seed={{ key: 1, attachmentId, expectedHeadRevisionId: originalHead, caption: 'Later intended correction' }} />));
   expect(signal.aborted).toBe(true); await act(async () => completion.resolve(full()));
@@ -287,7 +287,7 @@ it.each(['conflict', 'unavailable'])('never resumes a %s import as if it were a 
   state.recipe = recipe(); state.imported = mode === 'unavailable'; state.unavailable = mode === 'unavailable';
   if (mode === 'conflict') getAnalysisLocalIntake.mockImplementationOnce(async () => ({ ...full(), importOutcome: { status: 'conflict', receipt: null } }));
   await openSaved(); expect(screen.queryByRole('button', { name: 'Upload original file' })).not.toBeInTheDocument();
-  expect(screen.queryByRole('button', { name: 'Attach imported result' })).not.toBeInTheDocument();
+  expect(screen.queryByRole('button', { name: 'Attach to this analysis' })).not.toBeInTheDocument();
   expect(importArtifactVersion).not.toHaveBeenCalled(); expect(createAnalysisAttachment).not.toHaveBeenCalled();
 });
 
