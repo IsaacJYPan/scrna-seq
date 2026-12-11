@@ -10,7 +10,7 @@ import {
 } from 'lucide-react';
 import { useTabParams } from '../hooks/useTabParams';
 import { hasAttachedLiveRObject } from '../liveRState';
-import { publicErrorMessage } from '../publicError';
+import { isTransientComputeBusy, publicErrorMessage } from '../publicError';
 import PageHeader from '../components/PageHeader';
 import useProjectAnalysisJob from '../hooks/useProjectAnalysisJob';
 import { EmptyNotice, JobLogs, Metric, StatusBadge, displayRunStatus, formatDate, runStatusTone } from '../components/analysisRunDisplay';
@@ -276,7 +276,12 @@ function formatNumber(value, digits = 3) {
   const number = Number(value);
   if (!Number.isFinite(number)) return 'NA';
   if (number !== 0 && Math.abs(number) < 0.001) return number.toExponential(2);
-  return Number.isInteger(number) ? String(number) : number.toFixed(digits);
+  return Number.isInteger(number) ? number.toLocaleString() : number.toFixed(digits);
+}
+
+// CellChat's p-values come from 100 random shuffles, so 0 means below 0.01.
+function formatPValue(value) {
+  return Number(value) === 0 && value !== null && value !== '' ? '< 0.01' : formatNumber(value);
 }
 
 function formatCategory(value) {
@@ -320,7 +325,7 @@ function InteractionTable({ interactions, labels }) {
               <td className="p-3 text-textMuted">{row.interaction}</td>
               <td className="p-3 text-textMuted">{row.pathway || 'NA'}</td>
               <td className="p-3 font-mono text-textMuted">{formatNumber(row.probability)}</td>
-              <td className="p-3 font-mono text-textMuted">{formatNumber(row.pValue)}</td>
+              <td className="p-3 font-mono text-textMuted">{formatPValue(row.pValue)}</td>
             </tr>
           ))}
         </tbody>
@@ -352,7 +357,7 @@ function PathwayTable({ pathways, labels }) {
               <td className="p-3 text-textMuted"><GroupCell group={row.source} labels={labels} /></td>
               <td className="p-3 text-textMuted"><GroupCell group={row.target} labels={labels} /></td>
               <td className="p-3 font-mono text-textMuted">{formatNumber(row.probability)}</td>
-              <td className="p-3 font-mono text-textMuted">{formatNumber(row.pValue)}</td>
+              <td className="p-3 font-mono text-textMuted">{formatPValue(row.pValue)}</td>
             </tr>
           ))}
         </tbody>
@@ -464,11 +469,19 @@ export default function CellChat({
 
     const loadOwnerGroupKey = async () => {
       try {
-        const response = await callApi(
-          `/cellchat-group-map?group_by=${encodeURIComponent(groupKeyGroupBy)}`,
-          {},
-          { useCache: false }
-        );
+        let response;
+        // Right after a run finishes other views reload too, and R answers one
+        // request at a time: a "busy" reply is retried, not taken as no names.
+        for (let attempt = 0; attempt < 6 && !canceled; attempt += 1) {
+          response = await callApi(
+            `/cellchat-group-map?group_by=${encodeURIComponent(groupKeyGroupBy)}`,
+            {},
+            { useCache: false }
+          );
+          if (!isTransientComputeBusy(response?.error)) break;
+          await new Promise(resolve => window.setTimeout(resolve, 400 * (attempt + 1)));
+        }
+        if (canceled) return;
         const safeKey = response?.error ? null : sanitizeOwnerGroupKey(response);
         if (!canceled) {
           setOwnerGroupKey(safeKey);
@@ -729,10 +742,11 @@ export default function CellChat({
           {summary ? (
             <div className="space-y-6">
               <div className="grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-4">
-                <Metric label="Cells used" value={`${formatNumber(summary.analyzedCellCount, 0)} / ${formatNumber(summary.inputCellCount, 0)}`} detail="Large groups are sampled" />
+                <Metric label="Cells used" value={`${formatNumber(summary.analyzedCellCount, 0)} / ${formatNumber(summary.inputCellCount, 0)}`} detail={summary.analyzedCellCount < summary.inputCellCount ? 'Large groups were sampled' : 'All cells'} />
                 <Metric label="Groups used" value={`${formatNumber(summary.analyzedGroupCount, 0)} / ${formatNumber(summary.inputGroupCount, 0)}`} detail={`${formatNumber(summary.excludedGroupCount, 0)} too small`} />
-                <Metric label="Signals tested" value={formatNumber(summary.candidateInteractionCount, 0)} detail="Signal and receiver pairs" />
-                <Metric label="Signals found" value={formatNumber(summary.retainedInteractionCount, 0)} detail={`in ${formatNumber(summary.retainedPathwayCount, 0)} pathways`} />
+                {/* Both counts are after the p-value cutoff; the table may keep fewer rows (noted below). */}
+                <Metric label="Signals found" value={formatNumber(summary.candidateInteractionCount, 0)} detail="Signal and receiver pairs between groups" />
+                <Metric label="Pathways" value={formatNumber(summary.retainedPathwayCount, 0)} detail="With at least one signal found" />
               </div>
 
               <p className="text-xs text-textMuted">
