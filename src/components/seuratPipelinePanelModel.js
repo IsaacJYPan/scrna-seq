@@ -61,7 +61,10 @@ export function qcLossWarning(summary, spatial = false, nextStep = 'Check them w
   const removed = (before - after) / before;
   if (removed < QC_LOSS_WARNING_FRACTION) return null;
   const unit = spatial ? 'spots' : 'cells';
-  return `Quality control removed ${Math.round(removed * 100)}% of ${unit} (kept ${after.toLocaleString()} of ${before.toLocaleString()}). ` +
+  // Never round up to 100% while some remain, or down to 0% when all go.
+  const percent = after > 0 ? Math.min(99, Math.round(removed * 100)) : 100;
+  const share = after > 0 && removed * 100 > 99 ? 'over 99%' : `${percent}%`;
+  return `Quality control removed ${share} of ${unit} (kept ${after.toLocaleString()} of ${before.toLocaleString()}). ` +
     `The QC thresholds may not suit this dataset. ${nextStep}`;
 }
 

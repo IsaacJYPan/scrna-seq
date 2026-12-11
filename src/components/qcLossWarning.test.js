@@ -12,6 +12,11 @@ describe('QC loss warning', () => {
     expect(qcLossWarning({ preFilterCells: 100, postFilterCells: 10 }, true)).toMatch(/90% of spots/);
   });
 
+  it('does not say 100% while some cells remain', () => {
+    expect(qcLossWarning({ preFilterCells: 2700, postFilterCells: 3 })).toMatch(/removed over 99% of cells \(kept 3 of 2,700\)/);
+    expect(qcLossWarning({ preFilterCells: 2700, postFilterCells: 0 })).toMatch(/removed 100% of cells/);
+  });
+
   it('stays quiet for modest loss or missing counts', () => {
     expect(qcLossWarning({ preFilterCells: 1000, postFilterCells: 800 })).toBeNull();
     expect(qcLossWarning({ postFilterCells: 800 })).toBeNull();
