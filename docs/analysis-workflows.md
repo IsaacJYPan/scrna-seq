@@ -94,15 +94,15 @@ identifier.
 
 After reconnecting or reopening the app, saved identifiers are checked against the
 authenticated installation, account and project using read-only requests. Open
-**Project → Runs & Results → Saved submissions** to choose **Check receipt** or
-**Open exact run**. The monitor opens that specific run, including an older run
+**Project → Runs & Results → Runs to check** to choose **Check again** or
+**Open run**. The monitor opens that specific run, including an older run
 when more recent work exists. Recovery never repeats a scientific submission.
 Closing the desktop client does not cancel accepted server work.
 
 If a response was lost, the app blocks further submissions in that project until
 the earlier request is checked. An unavailable or missing receipt does not prove
-that no work is running. Inspect existing runs before choosing **Forget unconfirmed
-request**; forgetting permits a new submission and can therefore duplicate work.
+that no work is running. Inspect existing runs before choosing **Forget this
+run**; forgetting permits a new submission and can therefore duplicate work.
 The app does not resubmit the forgotten request automatically.
 
 At most 24 saved identifiers and one monitoring selection are retained locally.

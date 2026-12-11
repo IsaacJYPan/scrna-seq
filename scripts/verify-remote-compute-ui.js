@@ -675,8 +675,8 @@ async function main() {
     }
     async function openRecoveredRun(page, requestId, jobId) {
       const card = page.getByRole('region', { name: 'Submission ' + requestId, exact: true });
-      await card.getByRole('button', { name: 'Open exact run', exact: true }).waitFor({ timeout: 30_000 });
-      await card.getByRole('button', { name: 'Open exact run', exact: true }).click();
+      await card.getByRole('button', { name: 'Open run', exact: true }).waitFor({ timeout: 30_000 });
+      await card.getByRole('button', { name: 'Open run', exact: true }).click();
       const detail = page.getByRole('region', { name: 'Selected run monitoring', exact: true });
       await detail.getByText(new RegExp(jobId)).waitFor({ timeout: 30_000 });
       const selected = page.getByRole('list', { name: 'Monitored runs', exact: true }).getByRole('button').filter({ hasText: jobId });
@@ -691,12 +691,12 @@ async function main() {
       'The disposable peer did not load the same production analysis UI.');
     await openHistory(peer);
     const peerOriginal = peer.getByRole('region', { name: 'Submission ' + originalWorkflow.request_id, exact: true });
-    await peerOriginal.getByRole('button', { name: 'Open exact run', exact: true }).waitFor({ timeout: 30_000 });
+    await peerOriginal.getByRole('button', { name: 'Open run', exact: true }).waitFor({ timeout: 30_000 });
     assert(await peer.getByRole('region', { name: 'Submission recovery', exact: true }).count() === 0,
       'Confirmed submissions kept an unnecessary recovery warning in the workspace.');
     const peerReadFault = service.interceptNextResponse({ method: 'GET', pathname: firstWorkflowReceiptPath, mode: 'hold' });
     pausedReads.add(peerReadFault.release);
-    await peerOriginal.getByRole('button', { name: 'Check receipt', exact: true }).click();
+    await peerOriginal.getByRole('button', { name: 'Check again', exact: true }).click();
     const delayedPeerReceipt = await waitFor(() => peerReadFault.observation(),
       'The peer did not complete the production read underlying its delayed receipt.', 15_000);
     assert(delayedPeerReceipt.status === 200 && delayedPeerReceipt.bytes < 8192,
@@ -748,7 +748,7 @@ async function main() {
       && new URL(response.url()).pathname === firstWorkflowReceiptPath && response.status() === 200, { timeout: 15_000 });
     peerReadFault.release(); pausedReads.delete(peerReadFault.release);
     await deliveredPeerReceipt;
-    await waitFor(() => peerOriginal.getByRole('button', { name: 'Check receipt', exact: true }).isEnabled(),
+    await waitFor(() => peerOriginal.getByRole('button', { name: 'Check again', exact: true }).isEnabled(),
       'The peer did not finish its stale original receipt inspection.', 15_000);
     const afterStalePeerRead = await readRecoveryStorage(peer);
     assert(afterStalePeerRead.records.some(value => value.requestId === lostInput.requestId && value.state === 'pending' && !value.jobId),

@@ -9,8 +9,8 @@ export function SubmissionRecoveryNotice({ userId, projectId, onOpen }) {
   const unresolved = records.filter(record => record.state !== 'accepted' || !record.confirmed).length;
   if (!unresolved) return null;
   return <section aria-label="Submission recovery" className="shrink-0 border-b border-border bg-surface px-4 py-2 text-xs text-text">
-    <p>{recovery.checking ? 'Checking saved submissions…' : `${unresolved} saved submission${unresolved === 1 ? '' : 's'} need a receipt check before more work is submitted.`}</p>
-    <button type="button" className="mt-1 font-bold underline" onClick={onOpen}>Open recovered runs</button>
+    <p>{recovery.checking ? 'Checking that the server has your runs…' : `Cairn could not confirm that the server received ${unresolved} run${unresolved === 1 ? '' : 's'} you started. Check before starting more work.`}</p>
+    <button type="button" className="mt-1 font-bold underline" onClick={onOpen}>Check these runs</button>
   </section>;
 }
 
@@ -34,18 +34,18 @@ export default function SubmissionRecovery({ projectId, userId }) {
   };
   const pending = shown.some(unresolved);
   return <section aria-label="Saved submissions" className="rounded-xl border border-border bg-surface/50 p-5 space-y-3">
-    <h3 className="text-lg font-semibold">{pending ? 'Submissions to check' : 'Checked submissions'}</h3>
-    {pending && <p className="text-sm text-textMuted">The server may not have received these. Check each one before submitting the same work again.</p>}
+    <h3 className="text-lg font-semibold">{pending ? 'Runs to check' : 'Checked runs'}</h3>
+    {pending && <p className="text-sm text-textMuted">The server may not have received these. Check each one before starting the same work again.</p>}
     {recovery.error && <p role="alert" className="text-sm text-danger">{recovery.error}</p>}
     <ul className="space-y-3">{[...shown].reverse().map(record => <li key={record.requestId}><section aria-label={`Submission ${record.requestId}`} className="rounded border border-border p-3 space-y-2">
-      <p className="text-sm font-medium">{record.kind === 'workflow' ? 'Recipe step' : 'Analysis run'} · {unresolved(record) ? 'Not confirmed' : 'Accepted'}</p>
-      {record.state === 'missing' && <p className="text-xs text-textMuted">No matching receipt was found. Work may still be running: check the runs for this dataset before submitting again.</p>}
+      <p className="text-sm font-medium">{record.kind === 'workflow' ? 'Recipe step' : 'Analysis run'} · {unresolved(record) ? 'Not confirmed' : 'Received by the server'}</p>
+      {record.state === 'missing' && <p className="text-xs text-textMuted">The server has no record of this run. Work may still be running: check the runs for this dataset before starting it again.</p>}
       <div className="flex flex-wrap gap-3">
-        <button type="button" className="btn btn-secondary text-xs" disabled={recovery.connection.blocked || !!checking || recovery.checking} onClick={() => void check(record)}>Check receipt</button>
-        {!unresolved(record) && <button type="button" className="btn btn-secondary text-xs" disabled={recovery.connection.blocked} onClick={() => selectRecoveredRun(projectId, record.jobId, { requestId: record.requestId })}>Open exact run</button>}
+        <button type="button" className="btn btn-secondary text-xs" disabled={recovery.connection.blocked || !!checking || recovery.checking} onClick={() => void check(record)}>Check again</button>
+        {!unresolved(record) && <button type="button" className="btn btn-secondary text-xs" disabled={recovery.connection.blocked} onClick={() => selectRecoveredRun(projectId, record.jobId, { requestId: record.requestId })}>Open run</button>}
         {unresolved(record) && <button type="button" className="text-xs underline" disabled={!!checking || recovery.checking} onClick={() => {
-          if (window.confirm('Forget this unconfirmed request? Work may already be running on the server. Inspect existing runs first. Forgetting this identifier allows a new submission and could create duplicate work; nothing is resubmitted automatically.')) forgetSubmission(record.requestId);
-        }}>Forget unconfirmed request</button>}
+          if (window.confirm('Forget this run? It may already be running on the server, so look at the runs for this dataset first. Forgetting it lets you start the work again, which could create duplicate work. Nothing is started for you.')) forgetSubmission(record.requestId);
+        }}>Forget this run</button>}
       </div>
     </section></li>)}</ul>
   </section>;

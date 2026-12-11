@@ -37,8 +37,8 @@ it('reopens a lost acknowledgement using GET and selects its exact run instead o
   await retainedPending();
   render(<RecoveryView />);
   const record = await screen.findByRole('region', { name: `Submission ${requestId}` });
-  await waitFor(() => expect(record).toHaveTextContent('Accepted'));
-  fireEvent.click(within(record).getByRole('button', { name: 'Open exact run' }));
+  await waitFor(() => expect(record).toHaveTextContent('Received by the server'));
+  fireEvent.click(within(record).getByRole('button', { name: 'Open run' }));
   await waitFor(() => expect(screen.getByRole('region', { name: 'Selected run monitoring' })).toHaveTextContent('job_exact'));
   expect(screen.getByRole('button', { name: /R analysis.*job_exact/ })).toHaveAttribute('aria-pressed', 'true');
   expect(getRunMonitoring.mock.calls.every(([, id]) => id === 'job_exact')).toBe(true);
@@ -52,14 +52,14 @@ it('shows a missing receipt truthfully and requires explicit confirmation before
   fetch.mockImplementation(async url => url.includes('job-submissions') ? { ok: false, status: 404 } : response(url === '/api/auth/installation' ? installation : { id: 'proj_one' }));
   const confirm = vi.spyOn(window, 'confirm').mockReturnValue(false);
   render(<RecoveryView monitor={false} />);
-  await screen.findByText(/No matching receipt was found/);
-  fireEvent.click(screen.getByRole('button', { name: 'Open recovered runs' }));
+  await screen.findByText(/The server has no record of this run/);
+  fireEvent.click(screen.getByRole('button', { name: 'Check these runs' }));
   expect(onOpen).toHaveBeenCalledOnce();
-  fireEvent.click(screen.getByRole('button', { name: 'Forget unconfirmed request' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Forget this run' }));
   expect(getSubmissionRecoverySnapshot().records).toHaveLength(1);
   expect(confirm).toHaveBeenCalledWith(expect.stringContaining('could create duplicate work'));
   confirm.mockReturnValue(true);
-  fireEvent.click(screen.getByRole('button', { name: 'Forget unconfirmed request' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Forget this run' }));
   await waitFor(() => expect(screen.queryByRole('region', { name: 'Saved submissions' })).toBeNull());
   expect(getSubmissionRecoverySnapshot().records).toHaveLength(0);
   expect(fetch.mock.calls.every(([, options]) => !options.method)).toBe(true);
@@ -68,7 +68,7 @@ it('shows a missing receipt truthfully and requires explicit confirmation before
 it('hides private recovery details immediately when another owner or project is selected', async () => {
   await retainedPending();
   const view = render(<RecoveryView />);
-  await screen.findByRole('button', { name: 'Open exact run' });
+  await screen.findByRole('button', { name: 'Open run' });
   await act(async () => { view.rerender(<RecoveryView projectId="proj_other" />); });
   expect(screen.queryByRole('region', { name: 'Saved submissions' })).toBeNull();
   expect(screen.getByRole('region', { name: 'Selected run monitoring' })).not.toHaveTextContent('job_exact');
@@ -89,7 +89,7 @@ it('clears retained private monitor state when a receipt confirms revoked projec
   render(<RecoveryView />);
   await waitFor(() => expect(screen.getByRole('region', { name: 'Selected run monitoring' })).toHaveTextContent('job_exact'));
   fetch.mockResolvedValue({ ok: false, status: 403 });
-  fireEvent.click(screen.getByRole('button', { name: 'Check receipt' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Check again' }));
   await waitFor(() => expect(screen.queryByRole('region', { name: 'Saved submissions' })).toBeNull());
   expect(screen.getByRole('region', { name: 'Selected run monitoring' })).not.toHaveTextContent('job_exact');
 });
@@ -127,13 +127,28 @@ it('retains the exact identifier during tunnel loss and reads the receipt after 
   window.desktopShell = { getCurrentTarget: async () => target, onTargetStatus: listener => { notify = listener; return () => {}; } };
   await retainedPending();
   render(<RecoveryView />);
-  await screen.findByRole('button', { name: 'Open exact run' });
+  await screen.findByRole('button', { name: 'Open run' });
   act(() => notify({ ...target, sshTunnel: { state: 'disconnected' } }));
-  expect(screen.getByRole('button', { name: 'Check receipt' })).toBeDisabled();
+  expect(screen.getByRole('button', { name: 'Check again' })).toBeDisabled();
   const before = fetch.mock.calls.length;
   act(() => notify(target));
   await waitFor(() => expect(fetch.mock.calls.length).toBeGreaterThan(before));
-  await waitFor(() => expect(screen.getByRole('button', { name: 'Check receipt' })).toBeEnabled());
+  await waitFor(() => expect(screen.getByRole('button', { name: 'Check again' })).toBeEnabled());
   expect(fetch.mock.calls.filter(([url]) => url.includes('job-submissions')).length).toBeGreaterThan(1);
   expect(fetch.mock.calls.every(([, options]) => !options.method)).toBe(true);
+});
+
+it('checks again by itself when the server was still starting, without submitting anything', async () => {
+  await retainedPending();
+  const ready = fetch.getMockImplementation();
+  fetch.mockImplementation(async url => url.includes('job-submissions') ? { ok: false, status: 503 } : response(url === '/api/auth/installation' ? installation : { id: 'proj_one' }));
+  vi.useFakeTimers({ shouldAdvanceTime: true });
+  try {
+    render(<RecoveryView monitor={false} />);
+    await screen.findByRole('region', { name: 'Submission recovery' });
+    fetch.mockImplementation(ready);
+    await act(async () => { await vi.advanceTimersByTimeAsync(5000); });
+    await waitFor(() => expect(screen.queryByRole('region', { name: 'Submission recovery' })).toBeNull());
+    expect(fetch.mock.calls.every(([, options]) => !options.method)).toBe(true);
+  } finally { vi.useRealTimers(); }
 });
