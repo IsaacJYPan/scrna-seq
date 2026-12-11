@@ -18,6 +18,11 @@ import RunTargetSelect from '../components/RunTargetSelect';
 import { enrichmentRunProgress } from './enrichmentRunProgress';
 
 // Cluster ids are numbers; "0" alone reads as a count.
+
+// Counts read like the rest of the app (11,413 rather than 11413).
+function formatCount(value) {
+  return Number.isFinite(Number(value)) && value !== null ? Number(value).toLocaleString() : 'NA';
+}
 function groupName(value) {
   if (value === null || value === undefined || value === '') return 'Not reported';
   return /^\d+$/.test(String(value)) ? `Cluster ${value}` : String(value);
@@ -582,9 +587,9 @@ export default function PathwayEnrichment({
           {summary ? (
             <div className="space-y-5">
               <div className="grid grid-cols-1 gap-3 md:grid-cols-4">
-                <Metric label="Genes mapped" value={`${summary.mappedGeneCount ?? 'NA'} / ${summary.inputGeneCount ?? 'NA'}`} detail={formatPercent(summary.mappingRate)} />
-                <Metric label="Pathways tested" value={summary.testedPathwayCount ?? 'NA'} detail="GO Biological Process" />
-                <Metric label="Significant pathways" value={summary.significantPathwayCount ?? 0} detail={`Adjusted p ≤ ${formatNumber(resolvedParams.adjustedPValueCutoff)}`} />
+                <Metric label="Genes mapped" value={`${formatCount(summary.mappedGeneCount)} / ${formatCount(summary.inputGeneCount)}`} detail={formatPercent(summary.mappingRate)} />
+                <Metric label="Pathways tested" value={formatCount(summary.testedPathwayCount)} detail="GO Biological Process" />
+                <Metric label="Significant pathways" value={formatCount(summary.significantPathwayCount ?? 0)} detail={`Adjusted p ≤ ${formatNumber(resolvedParams.adjustedPValueCutoff)}`} />
                 <Metric label="Group tested" value={groupName(summary.comparison?.targetGroup ?? resolvedParams.targetGroup)} detail={`versus ${summary.comparison?.reference && summary.comparison.reference !== 'rest' ? groupName(summary.comparison.reference) : 'all other cells'}`} />
               </div>
 
