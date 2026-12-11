@@ -39,6 +39,9 @@ describe('R package check', () => {
     const script = rSetup.installScript(['Seurat', 'edgeR']);
     expect(script).toContain('install.packages(c("Seurat")');
     expect(script).toContain('BiocManager::install(c("edgeR")');
+    // Annotation packages have no Windows binary, so Bioconductor may fall back to source.
+    expect(script).toContain('type = bioc_type');
+    expect(script).toContain('"both"');
   });
 
   it('turns installer output into short progress lines', () => {
