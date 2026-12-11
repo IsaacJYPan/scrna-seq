@@ -1398,6 +1398,18 @@ export default function App() {
       // leave the current attachment intact; detaching a live object on a transient
       // error wrongly tears down a working session. Only an explicit exists:false
       // from the backend detaches the object.
+      // The server does not let this account use the object in R (another
+      // member's version): it is not open here, and retrying cannot change that.
+      if (state?.code === 'ANALYSIS_OBJECT_NOT_FOUND') {
+        pipelineProbeAttemptsRef.current = 0;
+        pipelineProbeAttachedRef.current = false;
+        resetPipelineState();
+        finishLiveReload(false);
+        patchActiveWorkspace(ws => ({
+          objects: ws.objects.map(object => object.id === objectId ? { ...object, liveState: 'not_attached' } : object),
+        }));
+        return;
+      }
       if (state?.error) {
         pipelineProbeKeyRef.current = null;
         if (pipelineProbeAttemptsRef.current < PIPELINE_PROBE_MAX_RETRIES) {

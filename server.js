@@ -345,7 +345,7 @@ async function verifyRObjectOwnership(req, res, next) {
   const object = await db.getAnalysisObjectForUser(objectId, req.user.id);
   if (!object) {
     // 404 (not 403) so we never reveal that another user's object exists.
-    return res.status(404).json({ error: 'Analysis object not found.' });
+    return res.status(404).json({ error: 'Analysis object not found.', code: 'ANALYSIS_OBJECT_NOT_FOUND' });
   }
 
   // Scientific authorship remains immutable, but a project-associated live
@@ -357,7 +357,7 @@ async function verifyRObjectOwnership(req, res, next) {
       await db.requireProjectRole(req.user.id, object.projectId, ['owner', 'admin', 'analyst']);
     } catch (error) {
       if (error.code === 'NOT_FOUND') {
-        return res.status(404).json({ error: 'Analysis object not found.' });
+        return res.status(404).json({ error: 'Analysis object not found.', code: 'ANALYSIS_OBJECT_NOT_FOUND' });
       }
       if (error.code === 'FORBIDDEN') {
         return res.status(403).json({ error: 'You do not have permission to use this project analysis object.' });
@@ -371,7 +371,7 @@ async function verifyRObjectOwnership(req, res, next) {
     // metadata routes so these rows cannot become an R-proxy bypass.
     const privateObject = await db.getPrivateAnalysisObjectForUser(objectId, req.user.id);
     if (!privateObject) {
-      return res.status(404).json({ error: 'Analysis object not found.' });
+      return res.status(404).json({ error: 'Analysis object not found.', code: 'ANALYSIS_OBJECT_NOT_FOUND' });
     }
   }
 

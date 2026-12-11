@@ -85,6 +85,18 @@ describe('App live analysis recovery', () => {
     expect(screen.getByRole('button', { name: 'Open Runs & Results' })).toBeInTheDocument();
   });
 
+  it('marks another member\'s version as not open instead of retrying the probe', async () => {
+    window.electronAPI.apiRequest.mockImplementation(async path => path === '/pipeline-state'
+      ? { error: 'Analysis object not found.', code: 'ANALYSIS_OBJECT_NOT_FOUND' }
+      : path === '/session-id' ? { sessionId: 'runtime-test' } : {});
+    render(<App />);
+    await waitFor(() => expect(screen.getByTestId('live-object')).toHaveTextContent('analysis_a:not_attached'));
+    const probes = () => window.electronAPI.apiRequest.mock.calls.filter(([path]) => path === '/pipeline-state').length;
+    const seen = probes();
+    await new Promise(resolve => setTimeout(resolve, 1200));
+    expect(probes()).toBe(seen);
+  });
+
   it('reopens a saved version by itself once after the analysis server restarted', async () => {
     let reopened = false;
     window.electronAPI.listProjectAnalysisObjects = vi.fn(async () => [{
