@@ -962,7 +962,7 @@ function createExecutionHistoryService(db, provider = storage.createLocalStorage
         target: latestReceipt
           ? {
               ...latestReceipt.target,
-              note: 'Retained service and executor identity at dispatch. The runtime generation is an authenticated admission observation before dispatch. It does not identify a physical host or prove which R process completed the request.',
+              note: 'The analysis server and R setup this run was sent to, as recorded when it was sent. It does not name the physical computer or prove which R process finished the run.',
             }
           : {
               kind: 'unknown',

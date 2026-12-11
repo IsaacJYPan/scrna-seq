@@ -117,7 +117,18 @@ const ARTIFACT_LABELS = {
 };
 
 const PROVENANCE_LABELS = {
+  // Steps run one at a time on an open dataset (recorded by R).
+  load: 'Load data',
+  'quality-control': 'Quality control',
   normalize: 'Normalization',
+  integrate: 'Integration',
+  pca: 'PCA',
+  cluster: 'Clustering',
+  umap: 'UMAP',
+  subset: 'Subset cells',
+  export: 'Export',
+  validation: 'Validation',
+  'r.checkpoint.hydrate.v1': 'Open saved version',
   'pbmc.pipeline.v1': 'PBMC preprocessing',
   'checkpoint.save.v1': 'Save current analysis',
   'seurat.pipeline.v1': 'Standard preprocessing',
