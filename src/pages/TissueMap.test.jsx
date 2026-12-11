@@ -159,6 +159,22 @@ describe('TissueMap', () => {
     expect(screen.getByRole('button', { name: 'GENE068' }).className).not.toMatch(/border-dashed/);
   });
 
+  it('lists clusters in number order in the neighbourhood heatmap', async () => {
+    const callApi = vi.fn(async (url) => {
+      if (url === '/genes') return { genes: [] };
+      return { result: {
+        exists: true, reduction: 'spatial', n_cells: 3, n_points: 3, sampled: false,
+        neighbourhood: { clusters: ['Cluster 0', 'Cluster 10', 'Cluster 2'], z: [[1, 10, 2], [10, 100, 20], [2, 20, 4]], k: 6, permutations: 200 },
+        trace_data: [{ name: 'Cluster 0', x: [1], y: [3] }],
+      } };
+    });
+    render(<TissueMap {...props(callApi)} />);
+    await waitFor(() => expect(plotRenderSpy.mock.calls.some(([traces]) => traces[0]?.type === 'heatmap')).toBe(true));
+    const heatmap = plotRenderSpy.mock.calls.map(([traces]) => traces[0]).find(trace => trace?.type === 'heatmap');
+    expect(heatmap.x).toEqual(['Cluster 0', 'Cluster 2', 'Cluster 10']);
+    expect(heatmap.z).toEqual([[1, 2, 10], [2, 4, 20], [10, 20, 100]]);
+  });
+
   it('names the grouping when the neighbourhood is computed for a metadata column', async () => {
     const callApi = vi.fn(async (url) => {
       if (url === '/genes') return { genes: [] };

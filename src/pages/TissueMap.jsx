@@ -7,6 +7,7 @@ import { useRestoredReduction } from '../hooks/useRestoredReduction';
 import { categoryGridSize } from '../hooks/usePlotGeometry';
 import { interleavedScatter, orderedGroupTraces } from './UMAPView';
 import { responseError } from '../publicError';
+import { friendlyColumnName } from '../columnLabels';
 
 // Spots drawn where they sit on the tissue image, coloured like the UMAP, so
 // clusters can be read as tissue regions. R serves the coordinates through
@@ -166,8 +167,11 @@ export default function TissueMap({ callApi, datasetInfo, sessionReady, rSession
     const allRows = neighbourhood.z.map(row => (Array.isArray(row) ? row : []).map(value => (typeof value === 'number' ? value : null)));
     // One section's view leaves out the groups it has no tested pairs for.
     const keep = allNames.map((_, index) => !neighbourhood.section || neighbourScope !== 'section' || allRows[index]?.some(value => value !== null));
-    const names = allNames.filter((_, index) => keep[index]);
-    const rows = allRows.filter((_, index) => keep[index]).map(row => row.filter((_, index) => keep[index]));
+    // R lists clusters as text (Cluster 0, 1, 10, 11, …); show them in number order.
+    const order = allNames.map((_, index) => index).filter(index => keep[index])
+      .sort((a, b) => (neighbourGroups ? 0 : String(neighbourhood.clusters[a]).localeCompare(String(neighbourhood.clusters[b]), undefined, { numeric: true })));
+    const names = order.map(index => allNames[index]);
+    const rows = order.map(index => order.map(column => allRows[index]?.[column] ?? null));
     const limit = Math.max(3, ...rows.flat().map(value => Math.abs(Number(value) || 0)));
     const size = categoryGridSize({ rows: names, columns: names, available: 760, minCell: 18, maxCell: 40, top: 10, right: 80, rotateColumns: true });
     return {
@@ -294,7 +298,7 @@ export default function TissueMap({ callApi, datasetInfo, sessionReady, rSession
               <label className="mb-3 block text-xs font-medium text-textMuted">Colour by
                 <select className="input mt-1 w-full text-sm" value={colorBy} onChange={event => setColorBy(event.target.value)}>
                   <option value="">Current identities</option>
-                  {colorOptions.map(column => <option key={column} value={column}>{column}</option>)}
+                  {colorOptions.map(column => <option key={column} value={column}>{friendlyColumnName(column) || column}</option>)}
                 </select>
               </label>
             )}
