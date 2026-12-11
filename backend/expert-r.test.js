@@ -194,6 +194,26 @@ describe('Expert R isolated job contract', () => {
     })).toThrow(/configuration is invalid/);
   });
 
+  it('closes the sandbox request when the job is stopped, so the broker removes the container', async () => {
+    const http = require('node:http');
+    let closed;
+    const requestClosed = new Promise((resolve) => { closed = resolve; });
+    const server = http.createServer((req) => { req.on('close', closed); });
+    await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
+    try {
+      const run = createExpertSandboxClient({ baseUrl: `http://127.0.0.1:${server.address().port}`, token: 'a'.repeat(64) });
+      const stop = new AbortController();
+      const pending = run({ script: 'Sys.sleep(300)' }, { signal: stop.signal });
+      await new Promise((resolve) => setTimeout(resolve, 50));
+      stop.abort();
+      await expect(pending).rejects.toMatchObject({ code: 'JOB_CANCELED' });
+      await requestClosed;
+    } finally {
+      server.closeAllConnections?.();
+      await new Promise((resolve) => server.close(resolve));
+    }
+  });
+
   it('passes only a trusted checkpoint key to the external sandbox and records bounded outputs', async () => {
     const environment = environmentFixture('d').reference;
     const script = 'write_table(data.frame(cells=1), "summary.csv")';

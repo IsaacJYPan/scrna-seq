@@ -31,6 +31,7 @@ const {
   conditionComparisonHandler,
 } = require('./jobs/analysisHandlers');
 const { expertRHandler } = require('./jobs/expertRHandler');
+const SANDBOX_CANCEL_POLL_MS = 3000;
 const { trustedMethodHandler } = require('./jobs/trustedMethodHandler');
 const {
   safeDiagnosticCode,
@@ -497,19 +498,30 @@ function createJobWorker(options = {}) {
         (typeof runExpertSandbox === 'function'
           ? async (input) => {
               const receipt = await recordExecutionDispatch(jobType, 'sandbox-r');
-              return runExpertSandbox(
-                /^[a-f0-9]{64}$/.test(receipt?.dispatchId || '')
-                  ? {
-                      ...input,
-                      monitoring: {
-                        jobId,
-                        projectId: job.projectId,
-                        ownerUserId: job.ownerUserId,
-                        dispatchId: receipt.dispatchId,
-                      },
-                    }
-                  : input
-              );
+              // Stopping the job closes the sandbox request, which removes its container.
+              const stop = new AbortController();
+              const watch = setInterval(() => {
+                slurmCancelRequested(jobId).then((canceled) => { if (canceled) stop.abort(); }).catch(() => {});
+              }, SANDBOX_CANCEL_POLL_MS);
+              if (typeof watch.unref === 'function') watch.unref();
+              try {
+                return await runExpertSandbox(
+                  /^[a-f0-9]{64}$/.test(receipt?.dispatchId || '')
+                    ? {
+                        ...input,
+                        monitoring: {
+                          jobId,
+                          projectId: job.projectId,
+                          ownerUserId: job.ownerUserId,
+                          dispatchId: receipt.dispatchId,
+                        },
+                      }
+                    : input,
+                  { signal: stop.signal }
+                );
+              } finally {
+                clearInterval(watch);
+              }
             }
           : undefined);
       const makeClaimContext = (overrides = {}) => ({

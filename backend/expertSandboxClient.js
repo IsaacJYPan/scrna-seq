@@ -29,7 +29,10 @@ function createExpertSandboxClient({ baseUrl, token, timeoutMs = 780000 } = {}) 
     throw new Error('Expert R sandbox client configuration is invalid.');
   }
   const transport = url.protocol === 'https:' ? https : http;
-  return (input) => new Promise((resolve, reject) => {
+  // A signal that aborts closes the request; the broker then removes the
+  // run's container, so a stopped job does not keep computing.
+  return (input, { signal } = {}) => new Promise((resolve, reject) => {
+    if (signal?.aborted) return reject(codedError('JOB_CANCELED', 'The job was canceled.'));
     const encoded = Buffer.from(JSON.stringify(input), 'utf8');
     if (encoded.length > 65536) return reject(codedError('EXPERT_R_REQUEST_TOO_LARGE', 'Expert R request is too large.'));
     const request = transport.request(url, {
@@ -72,8 +75,13 @@ function createExpertSandboxClient({ baseUrl, token, timeoutMs = 780000 } = {}) 
       });
     });
     request.on('timeout', () => request.destroy(codedError('EXPERT_R_TIMEOUT', 'Expert R sandbox timed out.')));
-    request.on('error', (error) => reject(error.code && (String(error.code).startsWith('EXPERT_R_') || String(error.code).startsWith('R_ENVIRONMENT_'))
+    request.on('error', (error) => reject(error.code && (error.code === 'JOB_CANCELED' || String(error.code).startsWith('EXPERT_R_') || String(error.code).startsWith('R_ENVIRONMENT_'))
       ? error : codedError('EXPERT_R_UNAVAILABLE', 'Expert R sandbox is unavailable.')));
+    if (signal) {
+      const abort = () => request.destroy(codedError('JOB_CANCELED', 'The job was canceled.'));
+      signal.addEventListener('abort', abort, { once: true });
+      request.on('close', () => signal.removeEventListener('abort', abort));
+    }
     request.end(encoded);
   });
 }
