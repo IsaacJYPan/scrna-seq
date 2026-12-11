@@ -708,9 +708,9 @@ export function ContrastResult({ result }) {
           <table className="w-full min-w-[480px] text-left text-xs">
             <thead className="text-textMuted">
               <tr>
-                <th className="py-1 pr-3">Cell type</th>
+                <th className="py-1 pr-3">Cell group</th>
                 <th className="py-1 pr-3">Gene</th>
-                <th className="py-1 pr-3" title="log2 fold change. Positive means higher in the first condition.">Change</th>
+                <th className="py-1 pr-3" title="Positive means higher in the first condition.">log2 fold change</th>
                 <th className="py-1 pr-3" title="Raw p-value">p-value</th>
                 <th className="py-1 pr-3" title="False discovery rate: the p-value adjusted for testing many genes. Below 0.05 counts as significant.">Adjusted p</th>
               </tr>
