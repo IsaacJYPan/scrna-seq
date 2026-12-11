@@ -8,6 +8,8 @@ const KNOWN = {
   seurat_clusters: 'Clusters (current)',
   sample_id: 'Sample',
   condition: 'Condition',
+  donor_code: 'Donor',
+  batch: 'Batch',
   nCount_SCT: 'RNA counts after SCTransform',
   nFeature_SCT: 'Genes detected after SCTransform',
 };
