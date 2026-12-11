@@ -64,6 +64,20 @@ describe('Collaborators', () => {
     });
   });
 
+  it('asks before making someone an owner, and Cancel leaves the role alone', async () => {
+    render(<Collaborators currentWs={ownerWorkspace} userId={1} refreshProjects={vi.fn()} />);
+    const role = await screen.findByLabelText('Role for analyst@example.org');
+    fireEvent.change(role, { target: { value: 'owner' } });
+    expect(screen.getByRole('group', { name: 'Confirm role for analyst@example.org' })).toHaveTextContent(/can remove any member, including you/);
+    fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+    expect(role).toHaveValue('analyst');
+    expect(window.electronAPI.updateProjectMemberRole).not.toHaveBeenCalled();
+
+    fireEvent.change(role, { target: { value: 'owner' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Make owner' }));
+    await waitFor(() => expect(window.electronAPI.updateProjectMemberRole).toHaveBeenCalledWith('proj_1', 2, 'owner'));
+  });
+
   it('explains a missing account and protects the only owner', async () => {
     window.electronAPI.addProjectMember = vi.fn(async () => { throw new Error('No user found with that email.'); });
     render(<Collaborators currentWs={ownerWorkspace} userId={1} refreshProjects={vi.fn()} />);
@@ -101,6 +115,8 @@ describe('Collaborators', () => {
 
     await screen.findByText('owner@example.org');
     fireEvent.change(screen.getByLabelText('Role for owner@example.org'), { target: { value: 'admin' } });
+    expect(window.electronAPI.updateProjectMemberRole).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole('button', { name: 'Change my role' }));
 
     expect(await screen.findByRole('alert')).toHaveTextContent(/at least one owner/i);
     expect(window.electronAPI.listProjectMembers.mock.calls.length).toBeGreaterThanOrEqual(2);

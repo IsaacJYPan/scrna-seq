@@ -94,6 +94,8 @@ function CollaboratorsProject({ currentWs, userId, refreshProjects, activeProjec
   const [emailProblem, setEmailProblem] = useState('');
   const [newRole, setNewRole] = useState('viewer');
   const [confirmRemoveKey, setConfirmRemoveKey] = useState(null);
+  // A role picked but not applied yet: owner access, or your own role.
+  const [roleToConfirm, setRoleToConfirm] = useState(null);
   const mutationInProgress = Boolean(mutation);
   const interactionBlocked = loading || mutationInProgress;
 
@@ -102,6 +104,7 @@ function CollaboratorsProject({ currentWs, userId, refreshProjects, activeProjec
     setMemberResult({ projectId: activeProjectId, rows: [] });
     setObservedActor({ projectId: activeProjectId, role: cachedActorRole });
     setConfirmRemoveKey(null);
+    setRoleToConfirm(null);
     setMutation(null);
     setLoading(false);
     setEmail('');
@@ -196,6 +199,17 @@ function CollaboratorsProject({ currentWs, userId, refreshProjects, activeProjec
     }
   };
 
+  const chooseRole = (member, role) => {
+    if (member.role === role || interactionBlocked) return;
+    setConfirmRemoveKey(null);
+    if (role === 'owner' || Number(member.userId) === Number(userId)) {
+      setRoleToConfirm({ userId: member.userId, role });
+      return;
+    }
+    setRoleToConfirm(null);
+    changeRole(member, role);
+  };
+
   const changeRole = async (member, role) => {
     const api = window.electronAPI || {};
     const projectId = activeProjectId;
@@ -219,7 +233,7 @@ function CollaboratorsProject({ currentWs, userId, refreshProjects, activeProjec
       setErrorTarget(member.userId);
       setError(message);
     } finally {
-      if (activeProjectRef.current === projectId) setMutation(null);
+      if (activeProjectRef.current === projectId) { setMutation(null); setRoleToConfirm(null); }
     }
   };
 
@@ -338,6 +352,8 @@ function CollaboratorsProject({ currentWs, userId, refreshProjects, activeProjec
                 const busy = mutation?.endsWith(`:${member.userId}`);
                 const removeKey = `${activeProjectId}:${member.userId}`;
                 const confirming = confirmRemoveKey === removeKey;
+                const pendingRole = roleToConfirm?.userId === member.userId ? roleToConfirm.role : null;
+                const isSelf = Number(member.userId) === Number(userId);
                 const roleOptions = actorRole === 'owner' ? ROLES : ROLES.filter(role => role !== 'owner');
                 return (
                   <div key={member.userId} className="panel">
@@ -355,10 +371,10 @@ function CollaboratorsProject({ currentWs, userId, refreshProjects, activeProjec
                       <div className="flex flex-wrap items-center gap-2">
                         {!soleOwner && <select
                           aria-label={`Role for ${member.email}`}
-                          value={member.role}
+                          value={pendingRole || member.role}
                           disabled={!editable || soleOwner || interactionBlocked}
                           title={soleOwner ? 'A project needs at least one owner. Make someone else an owner first.' : undefined}
-                          onChange={event => changeRole(member, event.target.value)}
+                          onChange={event => chooseRole(member, event.target.value)}
                           className="rounded border border-border bg-background px-2 py-2 text-sm text-text disabled:cursor-not-allowed disabled:opacity-60"
                         >
                           {(roleOptions.includes(member.role) ? roleOptions : [member.role, ...roleOptions]).map(role => <option key={role} value={role}>{role.charAt(0).toUpperCase() + role.slice(1)}</option>)}
@@ -371,7 +387,7 @@ function CollaboratorsProject({ currentWs, userId, refreshProjects, activeProjec
                         ) : !soleOwner && (
                           <button
                             aria-label={`Remove ${member.email}`}
-                            onClick={() => setConfirmRemoveKey(removeKey)}
+                            onClick={() => { setRoleToConfirm(null); setConfirmRemoveKey(removeKey); }}
                             disabled={!editable || interactionBlocked}
                             className="btn btn-secondary inline-flex items-center gap-2 text-xs text-danger disabled:cursor-not-allowed disabled:opacity-60"
                           >
@@ -381,6 +397,17 @@ function CollaboratorsProject({ currentWs, userId, refreshProjects, activeProjec
                         )}
                       </div>
                     </div>
+                    {pendingRole && (
+                      <div role="group" aria-label={`Confirm role for ${member.email}`} className="mt-4 rounded-lg border border-border bg-background p-3">
+                        <p className="text-sm text-text">{isSelf
+                          ? `Change your own role to ${pendingRole}? You will lose what you can do as ${actorRole}, and someone else would have to give it back.`
+                          : `Make ${member.displayName || member.email} an owner? Owners can change anything in this project and can remove any member, including you.`}</p>
+                        <div className="mt-2 flex items-center gap-2">
+                          <button onClick={() => changeRole(member, pendingRole)} disabled={interactionBlocked} className="btn btn-primary text-xs">{isSelf ? 'Change my role' : 'Make owner'}</button>
+                          <button onClick={() => setRoleToConfirm(null)} disabled={interactionBlocked} className="btn btn-secondary text-xs">Cancel</button>
+                        </div>
+                      </div>
+                    )}
                     {error && errorTarget === member.userId && <ErrorNotice message={error} className="mt-4" />}
                   </div>
                 );
