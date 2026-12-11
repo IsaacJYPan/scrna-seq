@@ -98,7 +98,7 @@ async function main({ artifactDirectory, verifyCorrections, verifyIntakes, verif
     await target.getByRole('list', { name: 'Analysis list', exact: true }).getByRole('button', { name: new RegExp('^' + escape(analysis.name)) }).click();
     await target.getByRole('region', { name: 'Selected analysis', exact: true }).waitFor();
   }
-  async function openOutside(target) { await target.getByRole('button', { name: 'Attach tables or figures', exact: true }).click(); await region(target).waitFor(); await until(() => region(target).getByRole('button', { name: 'Refresh results', exact: true }).isEnabled(), 'Tables and figures did not finish loading.'); }
+  async function openOutside(target) { await target.getByRole('button', { name: /^(Attach tables or figures|Tables and figures)$/ }).click(); await region(target).waitFor(); await until(() => region(target).getByRole('button', { name: 'Refresh results', exact: true }).isEnabled(), 'Tables and figures did not finish loading.'); }
   async function importFile(target, bytes, name, filename, mime) {
     const value = await target.evaluate(async ({ pathname, bytes, name, filename, mime, requestId }) => {
       const body = new FormData(); body.append('file', new Blob([new Uint8Array(bytes)], { type: mime }), filename); body.append('name', name); body.append('requestId', requestId);
@@ -263,7 +263,7 @@ async function main({ artifactDirectory, verifyCorrections, verifyIntakes, verif
     const colleague = await login('colleague'); await openAnalysis(colleague); await openOutside(colleague);
     const privatePosts = requests.filter(item => item.actor === 'colleague' && /\/artifact-versions\//.test(item.pathname)).length;
     await region(colleague).getByRole('list', { name: 'Attached items', exact: true }).getByRole('button', { name: 'View result', exact: true }).first().click();
-    await details(colleague).getByText('This source remains private to its owner. The attachment has not granted access to the file.', { exact: true }).waitFor();
+    await details(colleague).getByText('Only its owner can open this file. Ask them to publish it with Prepare sharing if you need to see it.', { exact: true }).waitFor();
     assert(requests.filter(item => item.actor === 'colleague' && /\/artifact-versions\//.test(item.pathname)).length === privatePosts, 'A restricted attachment attempted a private source read.');
     await matrix(colleague, 'restricted-colleague-context');
     await api(colleague, `${attachmentPath()}/requests/${lostRequest.requestId}`, { expected: 404 });

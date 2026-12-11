@@ -229,7 +229,7 @@ async function main({ linkedResults = false, typedResults = false, capturedResul
     await page.getByRole('button', { name: 'Prepare sharing', exact: true }).click();
     const choices = prep(page).getByRole('form', { name: 'Prepare private snapshot', exact: true });
     for (const item of linkedResults ? attached.slice(0, 1) : attached) {
-      await choices.getByRole('region', { name: 'Choose retained findings', exact: true }).getByRole('listitem').filter({ has: page.getByText(item.caption, { exact: true }) }).getByRole('button', { name: /^(?:Add table excerpt|Add figure)$/ }).click();
+      await choices.getByRole('region', { name: 'Choose results to include', exact: true }).getByRole('listitem').filter({ has: page.getByText(item.caption, { exact: true }) }).getByRole('button', { name: /^(?:Add table excerpt|Add figure)$/ }).click();
     }
     if (linkedResults) {
       const selectVersion = version => choices.getByRole('radio', { name: new RegExp(`Saved version ${version} ·`) }).check();
@@ -310,7 +310,7 @@ async function main({ linkedResults = false, typedResults = false, capturedResul
       await restart(); retainedA.release(); await openAnalysis(page); await page.getByRole('button', { name: 'Prepare sharing', exact: true }).click();
       await prep(page).getByRole('button', { name: 'Saved preparations', exact: true }).click(); await prep(page).getByRole('button', { name: 'Open private preparation', exact: true }).click();
     }
-    await prep(page).getByRole('heading', { name: 'Ready for private review', exact: true }).waitFor();
+    await prep(page).getByRole('heading', { name: 'Ready to check and publish', exact: true }).waitFor();
     const candidate = (await api(page, prepPath())).items[0]; const originalA = await api(page, prepPath() + '/' + candidate.preparationId);
     const packageSha = originalA.snapshotSha256, physical = (await database.query('SELECT COUNT(*)::int AS n FROM research_analysis_snapshot_blobs WHERE preparation_id=$1', [candidate.preparationId])).rows[0].n;
     assert(physical === (embeddingResults ? 9 : typedResults ? 7 : linkedResults ? 4 : 3), 'The computed findings and saved source were not independently retained, or a reference-only prerequisite retained bytes.');
@@ -358,7 +358,7 @@ async function main({ linkedResults = false, typedResults = false, capturedResul
     assert(accepted.current.snapshotSha256 === packageSha && JSON.stringify(writes()[1].input) === JSON.stringify(intent), 'The explicit retry changed its recipe or was not really accepted.');
     await restart(); held.release(); await openPublications(page); await panel(page).getByRole('button', { name: 'Your sharing history', exact: true }).click();
     await panel(page).getByRole('button', { name: 'Check accepted sharing action', exact: true }).click();
-    await panel(page).getByRole('heading', { name: 'Publication accepted', exact: true }).waitFor();
+    await panel(page).getByRole('heading', { name: 'Published', exact: true }).waitFor();
     assert(writes().length === 2, 'Accepted private activity recovery published again after restart.');
     await matrix(page, 'sharing-original-acceptance-after-restart', () => panel(page).getByRole('region', { name: 'Accepted sharing action', exact: true }).scrollIntoViewIfNeeded());
     check('Explicit publication is bound to the reviewed snapshot SHA; pre-upstream failure permits only deliberate identical retry, and genuine accepted lost acknowledgement is rediscovered from actor-private activity after a real browser restart without another publication.');
@@ -518,7 +518,7 @@ async function main({ linkedResults = false, typedResults = false, capturedResul
       publicationId, packageSha, study, attached, directory, browser, registerPage, baselineColleague: colleague });
 
     const heldRead = intercept({ method: 'GET', pathname: `${publicationPath()}/${publicationId}`, mode: 'hold' }); faults.push(heldRead);
-    await detail(colleague).getByRole('button', { name: 'Check current snapshot access', exact: true }).click(); await until(() => heldRead.observation(), 'The genuine authorized colleague read was not held.');
+    await detail(colleague).getByRole('button', { name: 'Check that it is still shared', exact: true }).click(); await until(() => heldRead.observation(), 'The genuine authorized colleague read was not held.');
     const tableAfterReopen = sharedLinks && publicValue.package.results.find(item => item.view.family === 'table');
     const scopedDenial = tableAfterReopen ? { actor: 'colleague', pageId: pageIds.get(colleague), status: 404,
       pathname: `${publicationPath()}/${publicationId}/views/${tableAfterReopen.viewId}`, code: 'ANALYSIS_SNAPSHOT_SCOPE_NOT_FOUND',
@@ -545,7 +545,7 @@ async function main({ linkedResults = false, typedResults = false, capturedResul
       await database.query('BEGIN'); await database.query("SET LOCAL session_replication_role='replica'");
       await database.query('UPDATE research_analysis_snapshot_blobs SET content=set_byte(content,0,(get_byte(content,0)+1)%256) WHERE preparation_id=$1 AND id=$2', [candidate.preparationId, broken.viewId]); await database.query('COMMIT');
     } catch (error) { await database.query('ROLLBACK'); throw error; }
-    await detail(colleague).getByRole('button', { name: 'Check current snapshot access', exact: true }).click();
+    await detail(colleague).getByRole('button', { name: 'Check that it is still shared', exact: true }).click();
     await detail(colleague).getByRole('list', { name: 'Retained finding selection', exact: true }).getByRole('button').filter({ hasText: attached[1].caption }).click();
     await detail(colleague).getByText('This retained view is unavailable. Its exact saved identity is kept and has not been regenerated.', { exact: true }).waitFor();
     assert(!(await detail(colleague).getByRole('img').count()), 'Corrupt retained PNG bytes left a verified figure visible.');
@@ -557,7 +557,7 @@ async function main({ linkedResults = false, typedResults = false, capturedResul
     assert(await detail(page).getByRole('button', { name: 'Withdraw from project', exact: true }).isEnabled(), 'A downgraded publisher could not withdraw their own disclosure.');
     const reader = await login('colleague'); await openPublications(reader); await openPublic(reader);
     const older = intercept({ method: 'GET', pathname: `${publicationPath()}/${publicationId}`, mode: 'hold' }); faults.push(older);
-    await detail(reader).getByRole('button', { name: 'Check current snapshot access', exact: true }).click(); await until(() => older.observation(), 'The pre-withdrawal read was not genuinely authorized and held.');
+    await detail(reader).getByRole('button', { name: 'Check that it is still shared', exact: true }).click(); await until(() => older.observation(), 'The pre-withdrawal read was not genuinely authorized and held.');
     await detail(page).getByRole('button', { name: 'Withdraw from project', exact: true }).click();
     const confirmationWithdraw = panel(page).getByRole('region', { name: 'Confirm snapshot withdrawal', exact: true }); await matrix(page, 'sharing-reader-publisher-withdrawal-confirmation', () => confirmationWithdraw.scrollIntoViewIfNeeded());
     const drop = intercept({ method: 'POST', pathname: `${publicationPath()}/${publicationId}/withdrawals`, mode: 'drop' }); faults.push(drop); faultPaths.add(`${publicationPath()}/${publicationId}/withdrawals`);
@@ -566,7 +566,7 @@ async function main({ linkedResults = false, typedResults = false, capturedResul
     await refresh(reader); older.release(); await reader.waitForTimeout(200);
     await detail(reader).getByRole('heading', { name: 'Snapshot withdrawn', exact: true }).waitFor(); assert(!(await detail(reader).getByRole('table').count()) && !(await detail(reader).getByRole('img').count()), 'An older pre-withdrawal reply restored selected scientific content.');
     await panel(page).getByRole('region', { name: 'Original sharing request', exact: true }).getByRole('button', { name: 'Check original sharing request', exact: true }).click();
-    await panel(page).getByRole('heading', { name: 'Withdrawal accepted', exact: true }).waitFor();
+    await panel(page).getByRole('heading', { name: 'Withdrawn', exact: true }).waitFor();
     await matrix(page, 'sharing-original-withdrawal-recovered', () => panel(page).getByRole('region', { name: 'Accepted sharing action', exact: true }).scrollIntoViewIfNeeded());
     await matrix(reader, 'sharing-colleague-withdrawn-tombstone', () => detail(reader).scrollIntoViewIfNeeded());
     assert(!(await database.query('SELECT 1 FROM research_analysis_snapshot_blobs WHERE preparation_id=$1', [candidate.preparationId])).rowCount, 'Last active publication withdrawal did not release unneeded shared bytes after private deletion.');

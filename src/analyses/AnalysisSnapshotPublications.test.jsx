@@ -121,7 +121,7 @@ it('freshly verifies the exact acknowledged A seed without automatically publish
   expect(writes()).toHaveLength(0); expect(screen.queryByRole('button', { name: 'Publish to project' })).not.toBeInTheDocument();
   await act(async () => completion.resolve(prepared)); await screen.findByRole('button', { name: 'Publish to project' }); expect(writes()).toHaveLength(0);
   expect(screen.queryByRole('button', { name: 'Copy link' })).not.toBeInTheDocument();
-  const request = await publish(); await screen.findByRole('heading', { name: 'Publication accepted' });
+  const request = await publish(); await screen.findByRole('heading', { name: 'Published' });
   expect(request).toEqual({ requestId: expect.any(String), serviceId: scope.serviceId, projectId: scope.projectId, analysisId: scope.analysisId,
     ownerUserId: 7, preparationId: prepared.preparationId, snapshotSha256: prepared.snapshotSha256 });
   expect(writes('withdraw')).toHaveLength(0); expect(writes()[0]).toMatchObject({ credentials: 'include', headers: { 'X-Cairn-Csrf': '1' } });
@@ -181,7 +181,7 @@ it('requires a specific missing original receipt before deliberate byte-identica
   expect(screen.queryByRole('button', { name: 'Retry original publication' })).not.toBeInTheDocument();
   fireEvent.click(screen.getByRole('button', { name: 'Check original sharing request' }));
   await screen.findByRole('button', { name: 'Retry original publication' }); expect(writes()).toHaveLength(1);
-  fireEvent.click(screen.getByRole('button', { name: 'Retry original publication' })); await screen.findByRole('heading', { name: 'Publication accepted' });
+  fireEvent.click(screen.getByRole('button', { name: 'Retry original publication' })); await screen.findByRole('heading', { name: 'Published' });
   expect(writes()).toHaveLength(2); expect(writes()[1].body).toEqual(original); expect(state.journal.size).toBe(1);
 });
 
@@ -201,9 +201,9 @@ it('recovers a genuinely accepted lost publish reply after reader downgrade with
   state.onPublish = request => { acceptPublish(request); throw new Error('accepted response lost'); };
   const view = await seeded(); const body = await publish(); await screen.findByRole('alert');
   state.allowed = false; view.rerender(<AnalysisSnapshotPublications {...view.props} canWrite={false} />);
-  fireEvent.click(screen.getByRole('button', { name: 'Check original sharing request' })); await screen.findByRole('heading', { name: 'Publication accepted' });
+  fireEvent.click(screen.getByRole('button', { name: 'Check original sharing request' })); await screen.findByRole('heading', { name: 'Published' });
   expect(writes()).toHaveLength(1); expect(state.journal.get(body.requestId).requestId).toBe(body.requestId);
-  fireEvent.click(screen.getByRole('button', { name: 'Open original published snapshot' })); await screen.findByTestId('published-findings');
+  fireEvent.click(screen.getByRole('button', { name: 'Open the snapshot' })); await screen.findByTestId('published-findings');
   expect(screen.getByRole('button', { name: 'Withdraw from project' })).toBeEnabled(); expect(screen.queryByRole('button', { name: 'Publish to project' })).not.toBeInTheDocument();
 });
 
@@ -211,7 +211,7 @@ it('discovers accepted private activity after complete frame remount without bro
   const storage = vi.spyOn(Storage.prototype, 'setItem'); state.onPublish = request => { acceptPublish(request); throw new Error('accepted reply lost'); };
   const view = await seeded(); await publish(); await screen.findByRole('alert'); view.unmount();
   state.allowed = false; state.prepared.clear(); await frame(propsFor({ canWrite: false })); await activity();
-  fireEvent.click(await screen.findByRole('button', { name: 'Check accepted sharing action' })); await screen.findByRole('heading', { name: 'Publication accepted' });
+  fireEvent.click(await screen.findByRole('button', { name: 'Check accepted sharing action' })); await screen.findByRole('heading', { name: 'Published' });
   expect(writes()).toHaveLength(1); expect(storage).not.toHaveBeenCalled();
   expect(state.requests.filter(request => request.pathname.startsWith(preparations))).toHaveLength(1);
 });
@@ -222,9 +222,9 @@ it('applies a fresh writer denial to a held publish while preserving its origina
   state.allowed = false; fireEvent.click(screen.getByRole('button', { name: 'Refresh sharing access' }));
   await waitFor(() => expect(signal.aborted).toBe(true));
   await act(async () => completion.resolve(observedReceipt([...state.journal.values()][0])));
-  expect(screen.queryByRole('heading', { name: 'Publication accepted' })).not.toBeInTheDocument();
+  expect(screen.queryByRole('heading', { name: 'Published' })).not.toBeInTheDocument();
   view.rerender(<AnalysisSnapshotPublications {...view.props} canWrite={false} />);
-  fireEvent.click(screen.getByRole('button', { name: 'Check original sharing request' })); await screen.findByRole('heading', { name: 'Publication accepted' });
+  fireEvent.click(screen.getByRole('button', { name: 'Check original sharing request' })); await screen.findByRole('heading', { name: 'Published' });
   expect(writes()).toHaveLength(1);
 });
 
@@ -232,14 +232,14 @@ it('allows a downgraded publisher with current read access to withdraw explicitl
   state.allowed = false; const value = publicationFull({ viewerUserId: 7 }); state.publications.set(value.publicationId, value);
   await frame(propsFor({ canWrite: false })); await openPublished(); fireEvent.click(screen.getByRole('button', { name: 'Withdraw from project' }));
   expect(writes('withdraw')).toHaveLength(0); fireEvent.click(screen.getByRole('button', { name: 'Confirm withdrawal' }));
-  await screen.findByRole('heading', { name: 'Withdrawal accepted' }); expect(writes('withdraw')).toHaveLength(1); expect(writes()).toHaveLength(0);
+  await screen.findByRole('heading', { name: 'Withdrawn' }); expect(writes('withdraw')).toHaveLength(1); expect(writes()).toHaveLength(0);
   expect(writes('withdraw')[0].body).toMatchObject({ ownerUserId: 7, publicationId: value.publicationId, snapshotSha256: value.snapshotSha256 });
 });
 
 it('lets a current administrator withdraw another publisher while binding the private receipt to the administrator actor', async () => {
   state.userId = 99; state.admin = true; const value = publicationFull({ viewerUserId: 99, canPublish: true, canWithdraw: true }); state.publications.set(value.publicationId, value);
   await frame(propsFor({ userId: 99 })); await openPublished(); fireEvent.click(screen.getByRole('button', { name: 'Withdraw from project' }));
-  fireEvent.click(screen.getByRole('button', { name: 'Confirm withdrawal' })); await screen.findByRole('heading', { name: 'Withdrawal accepted' });
+  fireEvent.click(screen.getByRole('button', { name: 'Confirm withdrawal' })); await screen.findByRole('heading', { name: 'Withdrawn' });
   expect(writes('withdraw')[0].body.ownerUserId).toBe(99); expect([...state.journal.values()][0]).toMatchObject({ actorUserId: 99, current: { publisherUserId: 7 } });
 });
 
@@ -257,15 +257,15 @@ it('keeps a withdrawn publication monotone across older active full, list and ow
   const value = publicationFull({ viewerUserId: 7, canPublish: true }), oldReceipt = publicationReceipt({ current: value }); state.publications.set(value.publicationId, value); state.journal.set(oldReceipt.requestId, oldReceipt);
   await frame(); await openPublished();
   const withdrawn = { ...value, package: null, availability: null, canWithdraw: false, policy: { state: 'withdrawn', version: 2, withdrawnAt: withdrawalTime, withdrawnByUserId: 7 } };
-  state.onDetail = () => withdrawn; fireEvent.click(screen.getByRole('button', { name: 'Check current snapshot access' })); await screen.findByRole('heading', { name: 'Snapshot withdrawn' });
-  state.onDetail = () => value; fireEvent.click(screen.getByRole('button', { name: 'Check current snapshot access' }));
+  state.onDetail = () => withdrawn; fireEvent.click(screen.getByRole('button', { name: 'Check that it is still shared' })); await screen.findByRole('heading', { name: 'Snapshot withdrawn' });
+  state.onDetail = () => value; fireEvent.click(screen.getByRole('button', { name: 'Check that it is still shared' }));
   await act(async () => {}); expect(screen.queryByTestId('published-findings')).not.toBeInTheDocument();
   state.onList = () => publicationList([value], { scope, canPublish: true }); fireEvent.click(screen.getByRole('button', { name: 'Refresh sharing access' }));
   await waitFor(() => expect(screen.getByRole('button', { name: 'Refresh sharing access' })).toBeEnabled()); expect(screen.getByRole('heading', { name: 'Snapshot withdrawn' })).toBeVisible();
   state.onActivity = () => publicationRequests([oldReceipt], { scope }); state.onRequest = () => oldReceipt;
-  await activity(); fireEvent.click(await screen.findByRole('button', { name: 'Check accepted sharing action' })); await screen.findByRole('heading', { name: 'Publication accepted' });
+  await activity(); fireEvent.click(await screen.findByRole('button', { name: 'Check accepted sharing action' })); await screen.findByRole('heading', { name: 'Published' });
   expect(screen.getByText('This snapshot is now withdrawn. Recovering its original acceptance does not reactivate it.')).toBeVisible();
-  fireEvent.click(screen.getByRole('button', { name: 'Open original published snapshot' })); expect(await screen.findByRole('heading', { name: 'Snapshot withdrawn' })).toBeVisible();
+  fireEvent.click(screen.getByRole('button', { name: 'Open the snapshot' })); expect(await screen.findByRole('heading', { name: 'Snapshot withdrawn' })).toBeVisible();
   expect(screen.queryByTestId('published-findings')).not.toBeInTheDocument(); expect(writes()).toHaveLength(0);
 });
 
@@ -274,7 +274,7 @@ it('blocks raw bodies immediately on a known withdrawn callback even if the subs
   await frame(); await openPublished(); fireEvent.click(screen.getByRole('button', { name: 'Report withdrawn retained view' }));
   await screen.findByText(/Viewing is paused while this publication's access or withdrawal is being checked/);
   expect(screen.queryByTestId('published-findings')).not.toBeInTheDocument();
-  fireEvent.click(screen.getByRole('button', { name: 'Check current snapshot access' })); await act(async () => {});
+  fireEvent.click(screen.getByRole('button', { name: 'Check that it is still shared' })); await act(async () => {});
   expect(screen.queryByTestId('published-findings')).not.toBeInTheDocument(); expect(writes('withdraw')).toHaveLength(0);
 });
 
@@ -289,8 +289,8 @@ it('hides a pending withdrawal body, recovers a lost accepted receipt, and never
   await screen.findByText(/Viewing is paused while this publication's access or withdrawal is being checked/);
   expect(screen.queryByTestId('published-findings')).not.toBeInTheDocument(); state.onDetail = undefined;
   await act(async () => completion.reject(new Error('accepted withdrawal reply lost'))); await screen.findByRole('alert');
-  fireEvent.click(screen.getByRole('button', { name: 'Check original sharing request' })); await screen.findByRole('heading', { name: 'Withdrawal accepted' });
-  expect(writes('withdraw')).toHaveLength(1); fireEvent.click(screen.getByRole('button', { name: 'Open original published snapshot' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Check original sharing request' })); await screen.findByRole('heading', { name: 'Withdrawn' });
+  expect(writes('withdraw')).toHaveLength(1); fireEvent.click(screen.getByRole('button', { name: 'Open the snapshot' }));
   expect(await screen.findByRole('heading', { name: 'Snapshot withdrawn' })).toBeVisible(); expect(screen.queryByTestId('published-findings')).not.toBeInTheDocument();
 });
 
@@ -302,13 +302,13 @@ it('retains a later selected publication when an original held accepted publish 
   await seeded(); await publish(); fireEvent.click(screen.getByRole('button', { name: 'Browse published snapshots' }));
   const row = (await screen.findByText('Later selected publication · Analysis version 3')).closest('li'); fireEvent.click(within(row).getByRole('button', { name: 'Open published snapshot' }));
   await screen.findByTestId('published-findings'); await act(async () => completion.resolve(accepted));
-  expect(screen.getByLabelText('Finding audience and viewer')).toHaveTextContent(later.publicationId); expect(screen.queryByRole('heading', { name: 'Publication accepted' })).not.toBeInTheDocument();
+  expect(screen.getByLabelText('Finding audience and viewer')).toHaveTextContent(later.publicationId); expect(screen.queryByRole('heading', { name: 'Published' })).not.toBeInTheDocument();
   expect(writes()).toHaveLength(1);
 });
 
 it('does not offer an unverified conflicting publication as an existing target or fabricate an accepted receipt', async () => {
   state.onPublish = () => failure(409, 'ANALYSIS_SNAPSHOT_ALREADY_PUBLISHED'); await seeded(); await publish(); await screen.findByRole('alert');
-  expect(screen.queryByRole('button', { name: 'Open existing publication' })).not.toBeInTheDocument(); expect(screen.queryByRole('heading', { name: 'Publication accepted' })).not.toBeInTheDocument();
+  expect(screen.queryByRole('button', { name: 'Open existing publication' })).not.toBeInTheDocument(); expect(screen.queryByRole('heading', { name: 'Published' })).not.toBeInTheDocument();
   expect(screen.getByRole('button', { name: 'Check original sharing request' })).toBeEnabled(); expect(writes()).toHaveLength(1);
 });
 
@@ -316,7 +316,7 @@ it('offers only the exact acknowledged existing public summary for ALREADY_PUBLI
   const prepared = state.prepared.values().next().value, existing = publicationFull({ prepared, viewerUserId: 7, canPublish: true }); state.publications.set(existing.publicationId, existing);
   state.onPublish = () => json({ error: 'Already published.', code: 'ANALYSIS_SNAPSHOT_ALREADY_PUBLISHED', publication: publicationSummary(existing) }, 409);
   await seeded(); await publish(); expect(await screen.findByRole('button', { name: 'Open existing publication' })).toBeEnabled();
-  expect(screen.queryByRole('heading', { name: 'Publication accepted' })).not.toBeInTheDocument();
+  expect(screen.queryByRole('heading', { name: 'Published' })).not.toBeInTheDocument();
   fireEvent.click(screen.getByRole('button', { name: 'Open existing publication' })); await screen.findByTestId('published-findings'); expect(writes()).toHaveLength(1); expect(state.journal.size).toBe(0);
 });
 
@@ -369,7 +369,7 @@ it('keeps an unknown withdrawal body paused after failed checks and retries only
   fireEvent.click(screen.getByRole('button', { name: 'Browse published snapshots' })); fireEvent.click(await screen.findByRole('button', { name: 'Open published snapshot' }));
   await screen.findByText(/Viewing is paused while this publication's access or withdrawal is being checked/); expect(screen.queryByTestId('published-findings')).not.toBeInTheDocument();
   state.onRequest = undefined; fireEvent.click(screen.getByRole('button', { name: 'Check original sharing request' }));
-  fireEvent.click(await screen.findByRole('button', { name: 'Retry original withdrawal' })); await screen.findByRole('heading', { name: 'Withdrawal accepted' });
+  fireEvent.click(await screen.findByRole('button', { name: 'Retry original withdrawal' })); await screen.findByRole('heading', { name: 'Withdrawn' });
   expect(writes('withdraw')).toHaveLength(2); expect(writes('withdraw')[1].body).toEqual(original); expect(writes()).toHaveLength(0);
 });
 
@@ -381,7 +381,7 @@ it('allows a newer explicit successful current-access check to restore a tempora
   state.onDetail = () => failure(404, 'ANALYSIS_SNAPSHOT_PUBLICATION_NOT_FOUND');
   fireEvent.click(screen.getByRole('button', { name: 'Report missing retained publication' })); await screen.findByRole('alert');
   expect(screen.queryByTestId('published-findings')).not.toBeInTheDocument(); expect(screen.getByText(/Viewing is paused while this publication's access or withdrawal is being checked/)).toBeVisible();
-  state.onDetail = undefined; fireEvent.click(screen.getByRole('button', { name: 'Check current snapshot access' }));
+  state.onDetail = undefined; fireEvent.click(screen.getByRole('button', { name: 'Check that it is still shared' }));
   expect(await screen.findByTestId('published-findings')).toBeVisible(); expect(writes()).toHaveLength(0); expect(writes('withdraw')).toHaveLength(0);
 });
 
@@ -392,7 +392,7 @@ it('does not clear a raw missing-resource fence from automatic metadata reconcil
   await waitFor(() => expect(reads(base + '/' + value.publicationId)).toHaveLength(originalCount + 1));
   await act(async () => {}); expect(screen.queryByTestId('published-findings')).not.toBeInTheDocument();
   expect(screen.getByText(/Viewing is paused while this publication's access or withdrawal is being checked/)).toBeVisible();
-  fireEvent.click(screen.getByRole('button', { name: 'Check current snapshot access' })); expect(await screen.findByTestId('published-findings')).toBeVisible();
+  fireEvent.click(screen.getByRole('button', { name: 'Check that it is still shared' })); expect(await screen.findByTestId('published-findings')).toBeVisible();
   expect(writes()).toHaveLength(0); expect(writes('withdraw')).toHaveLength(0);
 });
 
@@ -401,18 +401,18 @@ it.each(['different preparation', 'different snapshot'])('refuses an ALREADY_PUB
   const summary = publicationSummary(existing); if (changed === 'different preparation') summary.preparationId = 'asp_' + 'e'.repeat(24); else summary.snapshotSha256 = 'e'.repeat(64);
   state.onPublish = () => json({ error: 'Already published.', code: 'ANALYSIS_SNAPSHOT_ALREADY_PUBLISHED', publication: summary }, 409);
   await seeded(); await publish(); await screen.findByRole('alert'); expect(screen.queryByRole('button', { name: 'Open existing publication' })).not.toBeInTheDocument();
-  expect(screen.queryByRole('heading', { name: 'Publication accepted' })).not.toBeInTheDocument(); expect(writes()).toHaveLength(1);
+  expect(screen.queryByRole('heading', { name: 'Published' })).not.toBeInTheDocument(); expect(writes()).toHaveLength(1);
 });
 
 it('updates an already displayed accepted receipt when newer list discovery confirms withdrawal', async () => {
-  await seeded(); await publish(); await screen.findByRole('heading', { name: 'Publication accepted' });
+  await seeded(); await publish(); await screen.findByRole('heading', { name: 'Published' });
   const [id, value] = [...state.publications.entries()][0];
   state.publications.set(id, { ...value, package: null, availability: null, canWithdraw: false,
     policy: { state: 'withdrawn', version: 2, withdrawnAt: withdrawalTime, withdrawnByUserId: 7 } });
   fireEvent.click(screen.getByRole('button', { name: 'Refresh sharing access' }));
   await waitFor(() => expect(screen.getByRole('button', { name: 'Refresh sharing access' })).toBeEnabled());
   expect(screen.getByText('This snapshot is now withdrawn. Recovering its original acceptance does not reactivate it.')).toBeVisible();
-  expect(screen.queryByText('The exact reviewed snapshot is published to current project members.')).not.toBeInTheDocument();
+  expect(screen.queryByText('Everyone in this project can now read this snapshot.')).not.toBeInTheDocument();
 });
 
 it('does not restore a currently-published activity label from an older private summary after newer public withdrawal', async () => {
@@ -447,12 +447,12 @@ it('does not mark retained content missing from a 500 response with a misleading
 it('copies the exact accepted receipt and verified detail link without a private request identity or another sharing mutation', async () => {
   const clipboard = vi.fn().mockResolvedValue(undefined); vi.stubGlobal('navigator', { clipboard: { writeText: clipboard } });
   await seeded(); expect(screen.queryByRole('button', { name: 'Copy link' })).not.toBeInTheDocument();
-  const original = await publish(); await screen.findByRole('heading', { name: 'Publication accepted' });
+  const original = await publish(); await screen.findByRole('heading', { name: 'Published' });
   fireEvent.click(screen.getByRole('button', { name: 'Copy link' })); await screen.findByText(/^Link copied/);
   const value = [...state.publications.values()][0], copied = clipboard.mock.calls[0][0];
   expect(copied).toContain(`#/shared-snapshots/v1/${scope.serviceId}/${scope.projectId}/${scope.analysisId}/${value.publicationId}/${original.snapshotSha256}`);
   expect(copied).not.toContain(original.requestId); expect(copied).not.toContain(original.preparationId);
-  fireEvent.click(screen.getByRole('button', { name: 'Open original published snapshot' })); await screen.findByTestId('published-findings');
+  fireEvent.click(screen.getByRole('button', { name: 'Open the snapshot' })); await screen.findByTestId('published-findings');
   fireEvent.click(screen.getByRole('button', { name: 'Copy link' })); await screen.findByText(/^Link copied/);
   expect(clipboard).toHaveBeenCalledTimes(2); expect(clipboard.mock.calls[1][0]).toBe(copied);
   expect(writes()).toHaveLength(1); expect(writes('withdraw')).toHaveLength(0);
@@ -465,7 +465,7 @@ it('offers no unconfirmed action link but recovers a copyable accepted record fr
   state.onPublish = request => { acceptPublish(request); throw new Error('accepted reply lost'); };
   await seeded(); await publish(); await screen.findByRole('alert');
   expect(screen.queryByRole('button', { name: 'Copy link' })).not.toBeInTheDocument();
-  await activity(); fireEvent.click(await screen.findByRole('button', { name: 'Check accepted sharing action' })); await screen.findByRole('heading', { name: 'Publication accepted' });
+  await activity(); fireEvent.click(await screen.findByRole('button', { name: 'Check accepted sharing action' })); await screen.findByRole('heading', { name: 'Published' });
   fireEvent.click(screen.getByRole('button', { name: 'Copy link' })); await screen.findByText(/^Link copied/);
   expect(clipboard).toHaveBeenCalledOnce(); expect(writes()).toHaveLength(1);
 });
@@ -490,7 +490,7 @@ it('blocks copying while a withdrawal is unconfirmed but preserves exact accepte
   fireEvent.click(await screen.findByRole('button', { name: 'Open published snapshot' })); await screen.findByText(/Viewing is paused while this publication's access or withdrawal is being checked/);
   expect(screen.getByRole('button', { name: 'Copy link' })).toBeDisabled(); expect(clipboard).not.toHaveBeenCalled();
   state.onDetail = undefined; await act(async () => held.reject(new Error('accepted withdrawal reply lost')));
-  fireEvent.click(screen.getByRole('button', { name: 'Check original sharing request' })); await screen.findByRole('heading', { name: 'Withdrawal accepted' });
+  fireEvent.click(screen.getByRole('button', { name: 'Check original sharing request' })); await screen.findByRole('heading', { name: 'Withdrawn' });
   fireEvent.click(screen.getByRole('button', { name: 'Copy link' })); await screen.findByText(/^Link copied/);
   expect(clipboard.mock.calls[0][0]).toContain(`/${value.publicationId}/${value.snapshotSha256}`);
   expect(screen.getByText('This exact link opens the withdrawn publication record. Its findings are no longer available.')).toBeVisible();

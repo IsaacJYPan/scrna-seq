@@ -36,11 +36,11 @@ async function verifyPreparations(env) {
   async function openSaved() {
     await panel(page).getByRole('button', { name: 'Saved preparations', exact: true }).click();
     await panel(page).getByRole('button', { name: 'Open private preparation', exact: true }).first().click();
-    await review(page).getByRole('heading', { name: 'Ready for private review', exact: true }).waitFor();
+    await review(page).getByRole('heading', { name: 'Ready to check and publish', exact: true }).waitFor();
   }
   async function checkOriginal() {
-    await review(page).getByRole('button', { name: 'Check original preparation', exact: true }).click();
-    await until(() => review(page).getByRole('button', { name: 'Check original preparation', exact: true }).isEnabled(), 'Original preparation check did not settle.');
+    await review(page).getByRole('button', { name: 'Check this preparation', exact: true }).click();
+    await until(() => review(page).getByRole('button', { name: 'Check this preparation', exact: true }).isEnabled(), 'Original preparation check did not settle.');
   }
   await role('owner'); await restart();
   const png = new PNG({ width: 64, height: 32 }); png.data.fill(100); for (let index = 3; index < png.data.length; index += 4) png.data[index] = 255;
@@ -66,7 +66,7 @@ async function verifyPreparations(env) {
   await form(page).getByText('Unsaved overview edits are excluded from this preview.', { exact: true }).waitFor();
   await page.getByRole('button', { name: 'Refresh access and saved preparations', exact: true }).click();
   for (const fixture of fixtures) {
-    const card = form(page).getByRole('region', { name: 'Choose retained findings', exact: true }).getByRole('listitem').filter({ has: page.getByText(fixture.caption, { exact: true }) });
+    const card = form(page).getByRole('region', { name: 'Choose results to include', exact: true }).getByRole('listitem').filter({ has: page.getByText(fixture.caption, { exact: true }) });
     await card.getByRole('button', { name: /^(?:Add table excerpt|Add figure)$/ }).click();
   }
   await form(page).getByRole('spinbutton', { name: 'First data row for finding 1', exact: true }).fill('3');
@@ -147,12 +147,12 @@ async function verifyPreparations(env) {
   await role('viewer'); await restart(); await openSaved();
   assert(await review(page).getByRole('button', { name: 'Remove private preparation', exact: true }).isEnabled(), 'A current reader could not remove their own unshared copies.');
   assert(!(await review(page).getByRole('button', { name: 'Resume original preparation', exact: true }).count()), 'A current reader gained build authority.');
-  await matrix(page, 'snapshot-reader-private-review', () => review(page).getByRole('heading', { name: 'Ready for private review', exact: true }).scrollIntoViewIfNeeded());
+  await matrix(page, 'snapshot-reader-private-review', () => review(page).getByRole('heading', { name: 'Ready to check and publish', exact: true }).scrollIntoViewIfNeeded());
   const heldRead = service.interceptNextResponse({ method: 'GET', pathname: prepPath + '/requests/' + recipe.requestId, mode: 'hold' }); faults.push(heldRead);
-  await review(page).getByRole('button', { name: 'Check original preparation', exact: true }).click(); await until(() => heldRead.observation(), 'The genuine authorized private preparation read was not held.');
+  await review(page).getByRole('button', { name: 'Check this preparation', exact: true }).click(); await until(() => heldRead.observation(), 'The genuine authorized private preparation read was not held.');
   await database.query('DELETE FROM project_members WHERE project_id=$1 AND user_id=$2', [service.project.id, accounts.owner.id]);
   expectedDiagnostics.add(`404 ${prepPath}?limit=30`); await refresh();
-  await until(async () => !(await review(page).getByRole('heading', { name: 'Ready for private review', exact: true }).count()), 'Scope revocation retained protected preparation metadata.');
+  await until(async () => !(await review(page).getByRole('heading', { name: 'Ready to check and publish', exact: true }).count()), 'Scope revocation retained protected preparation metadata.');
   heldRead.release(); await page.waitForTimeout(200);
   assert(!(await review(page).getByText(fixtures[0].caption, { exact: true }).count()), 'An older authorized response restored private metadata after newer scope denial.');
   await matrix(page, 'snapshot-scope-denial-fences-older-read', () => review(page).scrollIntoViewIfNeeded());

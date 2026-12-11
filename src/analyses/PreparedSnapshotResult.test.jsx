@@ -84,7 +84,7 @@ afterEach(() => vi.unstubAllGlobals());
 it('decodes exact retained table bytes and renders a fixed window without any original-source read', async () => {
   const value = fixture(); readSnapshotPreparationView.mockResolvedValue(value); render(<PreparedSnapshotResult {...value.props} />);
   expect(await screen.findByRole('cell', { name: 'donor α' })).toBeVisible();
-  expect(screen.getByLabelText('Fixed retained table excerpt')).toHaveTextContent('source rows 26–26');
+  expect(screen.getByLabelText('Fixed retained table excerpt')).toHaveTextContent('Rows 26–26');
   expect(screen.queryByRole('button', { name: 'Next rows' })).not.toBeInTheDocument(); expect(screen.queryByRole('combobox', { name: 'Rows per page' })).not.toBeInTheDocument();
   expect(readSnapshotPreparationView).toHaveBeenCalledExactlyOnceWith(snapshotScope.projectId, snapshotScope.analysisId, value.props.preparationId,
     value.props.descriptor, { signal: expect.any(AbortSignal) });
@@ -264,7 +264,7 @@ it('fences a held public response when returning to the private audience without
 
 it.each(['av', 'art', 'eri'].flatMap(prefix => ['org.ietf.csv', 'org.iana.tsv'].map(format => [prefix, format])))('decodes an exact v2 %s source as %s without original source reads or mutable row controls', async (prefix, format) => {
   const value = linkedFixture({ prefix, format }); readSnapshotPreparationView.mockResolvedValue(value); render(<PreparedSnapshotResult {...value.props} />);
-  expect(await screen.findByRole('cell', { name: 'donor α' })).toBeVisible(); expect(screen.getByLabelText('Fixed retained table excerpt')).toHaveTextContent('source rows 4–4');
+  expect(await screen.findByRole('cell', { name: 'donor α' })).toBeVisible(); expect(screen.getByLabelText('Fixed retained table excerpt')).toHaveTextContent('Rows 4–4');
   expect(screen.queryByRole('button', { name: 'Next rows' })).not.toBeInTheDocument(); expect(screen.queryByRole('combobox', { name: 'Rows per page' })).not.toBeInTheDocument();
   expect(getArtifactVersion).not.toHaveBeenCalled(); expect(previewArtifactVersion).not.toHaveBeenCalled(); expect(fetchRetainedArtifactImage).not.toHaveBeenCalled();
   expect(readSnapshotPreparationView.mock.calls[0][3].source).toMatchObject({ ownerUserId: 7, versionId: prefix + '_' + '4'.repeat(24) });

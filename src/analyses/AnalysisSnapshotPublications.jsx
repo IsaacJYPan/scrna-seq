@@ -54,7 +54,7 @@ export default function AnalysisSnapshotPublications(props) {
       <OriginalAction state={state} available={props.available} />
 
       {mode === 'list' && <section aria-label="Project published snapshots" className="space-y-4">
-        <h3 className="font-semibold">Findings shared with this project</h3><p className="text-sm text-textMuted">Read the results colleagues chose to share. Nothing needs to be rerun; you only need to be connected to this workspace.</p>
+        <h3 className="font-semibold">Results shared with this project</h3><p className="text-sm text-textMuted">Read the results colleagues chose to share. Nothing needs to be rerun; you only need to be connected to this workspace.</p>
         {state.loading && <p role="status" className="text-sm text-textMuted">Finding published snapshots…</p>}
         {state.loaded && !state.items.length && <p className="text-sm text-textMuted">Nothing has been published from this analysis yet. Anyone who can edit it can use Prepare sharing on the analysis page to choose findings, review them and publish them here.</p>}
         <ul className="space-y-3">{state.items.map(item => <li key={item.publicationId} className="min-w-0 rounded border border-border bg-surface p-4">
@@ -67,14 +67,14 @@ export default function AnalysisSnapshotPublications(props) {
       </section>}
 
       {mode === 'confirm-publish' && <section aria-label="Confirm exact snapshot publication" className="space-y-4 rounded border border-border bg-surface p-4 sm:p-6">
-        <h3 className="text-lg font-semibold">Share these reviewed findings with the project</h3>
+        <h3 className="text-lg font-semibold">Share these results with the project</h3>
         {!acknowledgement ? <><p className="text-sm text-textMuted">Check the acknowledged private preparation before publishing. It will not be replaced with a newer selection.</p>
           {props.seed && <button type="button" className="btn btn-secondary text-sm" disabled={busy || !props.available || pending} onClick={() => void state.reviewSeed(props.seed.preparation)}>Check selected private preparation</button>}</>
           : <><p className="break-words font-semibold">{acknowledgement.package.analysis.name}</p>
             <p className="text-sm text-textMuted">Analysis version {acknowledgement.package.analysis.version} · {acknowledgement.package.results.length} findings · {acknowledgement.package.documents.length} supporting documents</p>
-            <p className="text-sm">Current project members will be able to view the retained findings, supplied notes and any included saved supporting source. Members can save content they can view.</p>
+            <p className="text-sm">Everyone in this project will be able to read these results and notes, and any scripts you included. They can save a copy of what they see.</p>
             {acknowledgement.package.results.some(item => item.origin?.kind === 'inert-analysis-reference') && <p className="text-sm">Selected text and JSON source excerpts are included as plain text. Only the reviewed prefixes are shared; JSON syntax is not checked.</p>}
-            <p className="text-sm text-textMuted">Original datasets, private scratch, editing and execution access remain governed by their own permissions. Supporting source does not establish producing code or reproducibility.</p>
+            <p className="text-sm text-textMuted">Sharing does not open your datasets or let anyone change or run them. Included scripts are not proof that they made these results.</p>
             <ExactSnapshot value={acknowledgement} />
             <button type="button" className="btn btn-primary" disabled={busy || pending || !state.canPublish} onClick={() => void state.publish()}>Publish to project</button>
             {!state.canPublish && <p className="text-sm text-textMuted">Only people who can edit this analysis can publish, and only while it is active. You can still see your own sharing history.</p>}
@@ -93,14 +93,14 @@ export default function AnalysisSnapshotPublications(props) {
             <SharedSnapshotCopyLink publication={selected} projectId={props.projectId} analysisId={props.analysisId} serviceId={state.serviceId}
               userId={props.userId} available={props.available} isActive={props.isActive}
               blocked={busy || pending || state.bodyBlocked && selected.policy.state !== 'withdrawn'} />
-            <div className="flex flex-wrap gap-3"><button type="button" className="btn btn-secondary text-sm" disabled={!props.available} onClick={() => void state.open(selected, { preserveMode: true })}>Check current snapshot access</button>
+            <div className="flex flex-wrap gap-3"><button type="button" className="btn btn-secondary text-sm" disabled={!props.available} onClick={() => void state.open(selected, { preserveMode: true })}>Check that it is still shared</button>
               {selected.canWithdraw && <button type="button" className="text-sm text-textMuted underline" disabled={busy || pending || !props.available} onClick={state.confirmWithdrawal}>Withdraw from project</button>}</div>
           </div>
             {selected.package && !state.bodyBlocked && <><div><h3 className="break-words text-lg font-semibold">{selected.package.analysis.name}</h3><p className="mt-1 text-xs text-textMuted">Analysis version {selected.package.analysis.version}</p>
               {props.savedAnalysis.version !== selected.package.analysis.version && <p className="mt-2 text-sm text-textMuted">The working overview now has another saved version. This publication keeps the original version above.</p>}
               <p className="mt-3 whitespace-pre-wrap break-words text-sm">{selected.package.analysis.description}</p></div>
-              <p className="text-xs text-textMuted">Producing code has not been established. Runtime state is excluded, and original data access has not been granted.</p>
-              <React.Suspense fallback={<p role="status" className="text-sm text-textMuted">Opening retained findings…</p>}><RetainedSnapshotFindings
+              <p className="text-xs text-textMuted">These are fixed copies of the chosen results. They do not open the original data, and nobody has checked which code made them.</p>
+              <React.Suspense fallback={<p role="status" className="text-sm text-textMuted">Opening the results…</p>}><RetainedSnapshotFindings
                 projectId={props.projectId} analysisId={props.analysisId} serviceId={state.serviceId} userId={props.userId}
                 resourceId={selected.publicationId} audience="project-publication" snapshotSha256={selected.snapshotSha256}
                 snapshot={selected.package} availability={selected.availability} available={props.available} isActive={props.isActive}
@@ -131,16 +131,16 @@ export default function AnalysisSnapshotPublications(props) {
       </section>}
 
       {mode === 'receipt' && receipt && <section aria-label="Accepted sharing action" className="space-y-4 rounded border border-border bg-surface p-4 sm:p-6">
-        <h3 className="text-lg font-semibold">{receipt.acceptance.action === 'publish' ? 'Publication accepted' : 'Withdrawal accepted'}</h3>
-        <p className="text-sm text-textMuted">Original action accepted {time(receipt.acceptance.acceptedAt)}.</p>
-        <p className="text-sm">{receipt.current.policy.state === 'withdrawn' ? 'This snapshot is now withdrawn. Recovering its original acceptance does not reactivate it.' : 'The exact reviewed snapshot is published to current project members.'}</p>
+        <h3 className="text-lg font-semibold">{receipt.acceptance.action === 'publish' ? 'Published' : 'Withdrawn'}</h3>
+        <p className="text-sm text-textMuted">{receipt.acceptance.action === 'publish' ? 'Published' : 'Withdrawn'} {time(receipt.acceptance.acceptedAt)}.</p>
+        <p className="text-sm">{receipt.current.policy.state === 'withdrawn' ? 'This snapshot is now withdrawn. Recovering its original acceptance does not reactivate it.' : 'Everyone in this project can now read this snapshot.'}</p>
         <ExactSnapshot value={receipt.current} />
         <SharedSnapshotCopyLink publication={receipt.current} projectId={props.projectId} analysisId={props.analysisId} serviceId={state.serviceId}
           userId={props.userId} available={props.available} isActive={props.isActive}
           blocked={busy || pending || state.bodyBlocked && selected?.publicationId === receipt.current.publicationId && receipt.current.policy.state !== 'withdrawn'} />
-        <details className="text-xs text-textMuted"><summary className="cursor-pointer">Accepted action identity</summary><dl className="mt-2 space-y-2 break-all"><div><dt>Original request</dt><dd>{receipt.requestId}</dd></div><div><dt>Request SHA-256</dt><dd>{receipt.requestSha256}</dd></div><div><dt>Audit event</dt><dd>{receipt.acceptance.auditEventId}</dd></div></dl></details>
-        <button type="button" className="btn btn-primary text-sm" disabled={!props.available} onClick={state.openReceipt}>Open original published snapshot</button>
-        <button type="button" className="ml-3 text-sm text-primary underline" onClick={() => void state.checkRequest({ requestId: receipt.requestId, requestSha256: receipt.requestSha256, request: receipt.request })} disabled={busy || !props.available}>Check accepted action again</button>
+        <details className="text-xs text-textMuted"><summary className="cursor-pointer">Record of this action</summary><dl className="mt-2 space-y-2 break-all"><div><dt>Original request</dt><dd>{receipt.requestId}</dd></div><div><dt>Request SHA-256</dt><dd>{receipt.requestSha256}</dd></div><div><dt>Audit event</dt><dd>{receipt.acceptance.auditEventId}</dd></div></dl></details>
+        <button type="button" className="btn btn-primary text-sm" disabled={!props.available} onClick={state.openReceipt}>Open the snapshot</button>
+        <button type="button" className="ml-3 text-sm text-primary underline" onClick={() => void state.checkRequest({ requestId: receipt.requestId, requestSha256: receipt.requestSha256, request: receipt.request })} disabled={busy || !props.available}>Check again</button>
       </section>}
     </div></div>
   </section>;

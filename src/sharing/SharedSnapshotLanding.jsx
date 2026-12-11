@@ -10,7 +10,7 @@ const SharedRevisionDiscussion = React.lazy(() => import('./SharedRevisionDiscus
 const messages = {
   loading: ['Checking this shared snapshot', 'Confirming your current account, workspace and exact shared snapshot.'],
   'wrong-workspace': ['Connect to the linked workspace', 'The connected workspace differs from the one in this link. Select the correct workspace yourself, then check again. This link does not switch connections or grant access.'],
-  unreachable: ['The workspace could not be reached', 'Reconnect to the workspace that hosts this snapshot, then try again. Viewing retained findings does not require the producer’s compute session, but the workspace service must be reachable.'],
+  unreachable: ['The workspace could not be reached', 'Reconnect to the workspace that hosts this snapshot, then try again. Viewing the results does not require the producer’s compute session, but the workspace service must be reachable.'],
   denied: ['This shared snapshot is not available to this account', 'Check that you are signed in with the intended account. A project owner can review your access. The link does not grant project membership.'],
   unverified: ['This exact snapshot could not be confirmed', 'Keep the original link and check again. The page will not substitute another snapshot or a newer analysis version.'],
 };
@@ -88,7 +88,7 @@ export default function SharedSnapshotLanding({ state, onRefresh, onReadFailure,
     </header>
     <div className="min-h-0 flex-1 overflow-y-auto px-4 py-5 sm:px-8"><div className="mx-auto max-w-5xl space-y-5 pb-8">
       <section aria-label="Current snapshot access" className="space-y-3 rounded border border-border bg-surface p-4">
-        {ready ? <p className="text-sm text-textMuted">{withdrawn ? 'Viewing through this publication has ended.' : 'Viewing these retained findings does not start the producer’s compute session. Current project access is still required.'}</p>
+        {ready ? <p className="text-sm text-textMuted">{withdrawn ? 'Viewing through this publication has ended.' : 'Viewing these results does not start the producer’s compute session. Current project access is still required.'}</p>
           : <><h1 className="text-xl font-semibold">{message[0]}</h1><p role="status" className="text-sm text-textMuted">{message[1]}</p></>}
         {typeof error === 'string' && error && <p role="alert" className="whitespace-pre-wrap break-words text-sm text-danger">{error}</p>}
         <button type="button" className="btn btn-secondary text-sm" disabled={status === 'loading'} onClick={onRefresh}>
@@ -112,7 +112,7 @@ export default function SharedSnapshotLanding({ state, onRefresh, onReadFailure,
           <p className="break-words text-sm text-textMuted">Published by {record.publisherLabel} · <time dateTime={record.publishedAt}>{formatDateTime(record.publishedAt)}</time></p>
           <p className="text-xs text-textMuted">These are the selected findings from this saved version. Reproduction has not been checked. Original data and compute access are governed separately.</p>
         </section>
-        <React.Suspense fallback={<p role="status" className="text-sm text-textMuted">Opening retained findings…</p>}>
+        <React.Suspense fallback={<p role="status" className="text-sm text-textMuted">Opening the results…</p>}>
           <RetainedSnapshotFindings projectId={target.projectId} analysisId={target.analysisId} serviceId={target.serviceId} userId={user.id}
             resourceId={target.publicationId} audience="project-publication" snapshotSha256={target.snapshotSha256}
             snapshot={snapshot} availability={record.availability} available={available} isActive={ready}

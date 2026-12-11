@@ -60,7 +60,7 @@ function Discussion({ projectId, analysisId, attachment, userId, usable, onCheck
       if (!mounted.current || controller.signal.aborted || generation.current !== current) return;
       itemsRef.current = []; setItems([]); setCursor(null); setLoaded(false);
       setError(failure?.status === 401 ? 'Sign in again to check this discussion. Snapshot access is being checked.'
-        : [403, 404].includes(failure?.status) ? 'Discussion for this saved revision is unavailable. The retained findings are unchanged.'
+        : [403, 404].includes(failure?.status) ? 'Discussion for this saved revision is unavailable. The results are unchanged.'
           : typeof failure?.code === 'string' && failure.code.startsWith('INVALID_') ? 'This discussion response could not be verified. Retry or check current snapshot access.'
             : 'This discussion could not be reached. Retry or check current snapshot access.');
       if (failure?.status === 401) check(failure);

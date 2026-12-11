@@ -80,7 +80,7 @@ it('renders just the selected fixed finding, keeps supporting source lazy, and r
   await screen.findByRole('cell', { name: 'retained donor 2' }); expect(screen.queryByRole('cell', { name: 'retained donor 1' })).not.toBeInTheDocument();
   expect(readSnapshotPreparationView).toHaveBeenCalledTimes(2);
   await waitFor(() => expect(within(screen.getByLabelText('Retained prepared finding')).getByRole('heading', { name: 'Finding 2 exact caption' })).toHaveFocus());
-  fireEvent.click(screen.getByRole('button', { name: 'Back to retained findings' })); expect(screen.getByLabelText('Retained finding selection')).toHaveFocus();
+  fireEvent.click(screen.getByRole('button', { name: 'Back to the list of results' })); expect(screen.getByLabelText('Retained finding selection')).toHaveFocus();
   fireEvent.click(screen.getByRole('button', { name: 'View supporting source' }));
   expect((await screen.findByLabelText('Retained saved source')).textContent).toBe(savedSnapshotContent.cells[0].source);
   expect(readSnapshotPreparationDocument).toHaveBeenCalledOnce();
@@ -143,7 +143,7 @@ it('preserves supplied context, literal notes and prerequisites without renderin
   expect(screen.getByText('<script>private note</script>')).toBeVisible(); expect(document.querySelector('script')).toBeNull();
   expect(screen.getByText('Supplied compute need · compute')).toBeVisible(); expect(screen.getByText('An independently available R environment.')).toBeVisible();
   expect(screen.queryByRole('heading', { name: value.props.snapshot.analysis.name })).not.toBeInTheDocument();
-  expect(screen.getByText('Supplied context and exact view')).toBeVisible(); expect(screen.getByText('Original source SHA-256')).toBeInTheDocument();
+  expect(screen.getByText('Notes and file details')).toBeVisible(); expect(screen.getByText('Original source SHA-256')).toBeInTheDocument();
   expect(screen.queryByRole('button', { name: /Run|Publish|Save changes/ })).not.toBeInTheDocument();
 });
 
@@ -245,8 +245,8 @@ it('keeps v2 linked caption text inert and exposes only its exact supplied refer
   render(<RetainedSnapshotFindings {...value.props} />); await screen.findByRole('table');
   fireEvent.click(screen.getByRole('button', { name: /2\. <script>/ })); await waitFor(() => expect(readSnapshotPreparationView).toHaveBeenCalledTimes(2));
   const panel = screen.getByLabelText('Retained prepared finding'), finding = within(panel); expect(finding.getByRole('heading').textContent).toBe(caption);
-  expect(panel.querySelector('script')).toBeNull(); const details = finding.getByText('Supplied context and exact view').closest('details');
-  fireEvent.click(finding.getByText('Supplied context and exact view')); details.open = true;
+  expect(panel.querySelector('script')).toBeNull(); const details = finding.getByText('Notes and file details').closest('details');
+  fireEvent.click(finding.getByText('Notes and file details')); details.open = true;
   expect(finding.getByText(value.record.package.results[1].origin.reference.versionId)).toBeVisible();
   expect(finding.getAllByText(value.record.package.results[1].source.sha256)).toHaveLength(1);
   expect(finding.queryByText('Recorded reference SHA-256')).not.toBeInTheDocument();
@@ -330,7 +330,7 @@ it('presents typed findings with supplied captions, frozen declared meaning and 
   expect(section.getByText('Caption supplied for this snapshot.')).toBeVisible();
   expect(section.getByRole('heading', { name: 'Recorded QC metrics' })).toBeVisible(); expect(section.getByText('Coverage (%)')).toBeVisible();
   expect(section.queryByText(/Saved attachment revision|Saved revision|Producing workflow|Captured settings/)).not.toBeInTheDocument();
-  const details = section.getByText('Supplied context and exact view').closest('details'); details.open = true;
+  const details = section.getByText('Notes and file details').closest('details'); details.open = true;
   expect(section.getByText('Recorded output descriptor SHA-256')).toBeVisible();
   expect(section.getByText(value.record.package.results[1].view.descriptorSha256)).toBeVisible();
   expect(section.getByText('Original source SHA-256')).toBeVisible(); expect(section.getByText('Retained view SHA-256')).toBeVisible();
@@ -402,7 +402,7 @@ it('shows exact capture, selected context and output descriptor identities as se
   const exact = context.getByText('Exact capture identities').closest('details'); expect(exact).not.toHaveAttribute('open'); exact.open = true;
   expect(within(exact).getByText(origin.snapshotReference.snapshotId)).toBeVisible(); expect(within(exact).getByText(origin.snapshotReference.sha256)).toBeVisible();
   expect(within(exact).getByText(origin.contextSha256)).toBeVisible(); expect(within(exact).getByText(origin.context.method.digest)).toBeVisible();
-  const finding = within(screen.getByLabelText('Retained prepared finding')), supplied = finding.getByText('Supplied context and exact view').closest('details'); supplied.open = true;
+  const finding = within(screen.getByLabelText('Retained prepared finding')), supplied = finding.getByText('Notes and file details').closest('details'); supplied.open = true;
   expect(within(supplied).getByText('Recorded output descriptor SHA-256')).toBeVisible();
   expect(within(supplied).getByText(value.record.package.results[0].view.descriptorSha256)).toBeVisible();
   expect(finding.queryByRole('button', { name: /Run|Restore|Open workflow|Download environment/ })).not.toBeInTheDocument();
@@ -474,7 +474,7 @@ it('presents deliberately included inert source as its own supplied-caption find
   const detail = within(screen.getByLabelText('Retained prepared finding'));
   expect(detail.getByRole('heading', { name: 'Selected inert source text' })).toBeVisible(); expect(detail.getByText('Caption supplied for this snapshot.')).toBeVisible();
   expect(detail.queryByLabelText('Recorded workflow context')).not.toBeInTheDocument();
-  const exact = detail.getByText('Supplied context and exact view').closest('details'); exact.open = true;
+  const exact = detail.getByText('Notes and file details').closest('details'); exact.open = true;
   expect(within(exact).getByText(value.record.package.results[0].source.sha256)).toBeVisible();
   expect(within(exact).getByText(value.record.package.results[0].view.viewSha256)).toBeVisible();
   expect(within(exact).queryByText('Recorded output descriptor SHA-256')).not.toBeInTheDocument();

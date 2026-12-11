@@ -88,7 +88,7 @@ export default function PreparedSnapshotResult({ projectId, analysisId, preparat
       : <>{loading && <p role="status" className="text-sm text-textMuted">Opening the fixed retained view…</p>}
         {withdrawn ? <p role="alert" className="text-sm text-danger">This snapshot has been withdrawn. Its accepted identity remains recorded.</p>
           : problem?.key === key && <div className="space-y-2"><p role="alert" className="text-sm text-danger">{problem.message}</p><button type="button" className="btn btn-secondary text-xs" disabled={loading} onClick={() => setAttempt(value => value + 1)}>Retry retained view</button></div>}
-        {visible && <><p className="text-xs text-success">Retained view checksum verified · fixed saved content</p><RetainedResultContent key={key} fixedView preview={visible.preview}
+        {visible && <><p className="text-xs text-success">Checked: this is the exact copy that was saved</p><RetainedResultContent key={key} fixedView preview={visible.preview}
           fixedSourceText={descriptor.view.schema === 'cairn.fixed-result-view.v4' && visible.preview.family === 'text'}
           typedScalars={descriptor.view.schema === 'cairn.fixed-result-view.v3' && visible.preview.family === 'metrics'}
           imageUrl={visible.imageUrl} name={descriptor.source.name} onImageError={imageFailed} /></>}

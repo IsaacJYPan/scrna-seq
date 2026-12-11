@@ -38,7 +38,7 @@ function CopyLink({ target, withdrawn }) {
         onFocus={event => event.currentTarget.select()} /></label>
       <button type="button" className="text-xs text-primary underline" onClick={select}>Select link</button>
     </div>}
-    <p className="text-xs text-textMuted">The recipient needs this reachable workspace and project access. Local and SSH tunnel addresses may only work on this computer.</p>
+    <p className="text-xs text-textMuted">The link works for members of this project who can reach this server. An address that starts with localhost works only on this computer.</p>
   </>;
 }
 

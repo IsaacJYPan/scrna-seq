@@ -40,7 +40,7 @@ it('copies only the accepted closed five-field target from the served app path a
   expect(input.value).not.toContain(props.publication.preparationId); expect(fetch).not.toHaveBeenCalled();
   fireEvent.click(screen.getByRole('button', { name: 'Select link' }));
   expect(input).toHaveFocus(); expect(input.selectionStart).toBe(0); expect(input.selectionEnd).toBe(input.value.length);
-  expect(screen.getByText(/Local and SSH tunnel addresses may only work on this computer/)).toBeVisible();
+  expect(screen.getByText(/starts with localhost works only on this computer/)).toBeVisible();
 });
 
 it('waits for the clipboard promise and prevents a duplicate gesture from reporting an early success', async () => {

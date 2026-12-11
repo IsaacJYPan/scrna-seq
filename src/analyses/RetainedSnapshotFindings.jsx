@@ -49,7 +49,7 @@ function Findings({ projectId, analysisId, serviceId, userId, resourceId, audien
   const references = snapshot.prerequisites.items.filter(referenceOnly);
   const scope = { projectId, analysisId, serviceId, userId, resourceId, audience, snapshotSha256, available, isActive, onDenied, onUnavailable };
   return <>
-    <h4 className="text-sm font-semibold">Retained findings</h4>
+    <h4 className="text-sm font-semibold">Results in this snapshot</h4>
     <ul ref={list} tabIndex={-1} aria-label="Retained finding selection" className="space-y-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary">
       {snapshot.results.map((item, index) => { const label = findingContext(item, snapshot.schema); return <li key={item.viewId}>
         <button type="button" aria-pressed={finding?.viewId === item.viewId}
@@ -66,7 +66,7 @@ function Findings({ projectId, analysisId, serviceId, userId, resourceId, audien
         <p className="mt-1 break-words text-xs text-textMuted">{finding.source.name} · {context.long}</p>
         {context.reference && <p className="mt-2 text-xs text-textMuted">Caption supplied for this snapshot.</p>}
         <RecordedSnapshotContext origin={finding.origin} />
-        <details className="my-3 text-xs text-textMuted"><summary className="cursor-pointer">Supplied context and exact view</summary>
+        <details className="my-3 text-xs text-textMuted"><summary className="cursor-pointer">Notes and file details</summary>
           <dl className="mt-2 space-y-2">
             {context.attachment && Object.entries(context.attachment.suppliedOrigin).map(([field, value]) => <div key={field}><dt>{field}</dt><dd className="whitespace-pre-wrap break-words">{value || 'Unknown / not supplied'}</dd></div>)}
             {context.reference && <><div><dt>Analysis version</dt><dd>{context.analysisVersion}</dd></div><ExactReference reference={context.reference} includeChecksum={false} /></>}
@@ -78,7 +78,7 @@ function Findings({ projectId, analysisId, serviceId, userId, resourceId, audien
         {availability.views.find(item => item.viewId === finding.viewId)?.status === 'available'
           ? <PreparedSnapshotResult {...scope} descriptor={finding} readView={readView} />
           : <p role="status" className="text-sm text-textMuted">This retained view is unavailable. Its exact saved identity is kept and has not been regenerated.</p>}
-        <button type="button" className="mt-4 text-xs text-primary underline" onClick={() => list.current?.focus()}>Back to retained findings</button>
+        <button type="button" className="mt-4 text-xs text-primary underline" onClick={() => list.current?.focus()}>Back to the list of results</button>
         {renderRevisionDiscussion && <div className="mt-5 border-t border-border pt-4">{renderRevisionDiscussion(context.attachment || null)}</div>}
       </section>}
       <div className="mt-6 space-y-4">

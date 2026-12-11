@@ -360,7 +360,7 @@ function ProjectAnalyses({ projectId, projectName, role, userId, theme, isActive
             <p className="text-xs font-semibold text-textMuted">Notebooks, results and sharing</p>
             <div className="!mt-2 grid gap-2 sm:grid-cols-2 xl:max-w-2xl">
               <button ref={documentsButton} type="button" className="btn btn-secondary inline-flex items-center gap-2 text-sm" onClick={() => { setNotebookVisited(true); setNotebookOpen(true); }}><FileText size={15} />Open documents</button>
-              <button ref={attachmentsButton} type="button" className="btn btn-secondary inline-flex items-center gap-2 text-sm" onClick={() => { setAttachmentsVisited(true); setAttachmentsOpen(true); }}><Paperclip size={15} />Attach tables or figures</button>
+              <button ref={attachmentsButton} type="button" className="btn btn-secondary inline-flex items-center gap-2 text-sm" onClick={() => { setAttachmentsVisited(true); setAttachmentsOpen(true); }}><Paperclip size={15} />{canWrite ? 'Attach tables or figures' : 'Tables and figures'}</button>
               <button ref={preparationButton} type="button" className="btn btn-secondary inline-flex items-center gap-2 text-sm" onClick={() => { setPreparationAnalyses(previous => ({ ...previous, [selected.id]: selected })); setPreparationOpen(true); }}><Share2 size={15} />{canWrite && selected.status === 'active' ? 'Prepare sharing' : 'Saved preparations'}</button>
               <button ref={publicationsButton} type="button" className="btn btn-secondary inline-flex items-center gap-2 text-sm" onClick={() => {
                 setPublicationAnalyses(previous => ({ ...previous, [selected.id]: { analysis: selected, seed: null, returnToPreparation: false } })); setPublicationsOpen(true);

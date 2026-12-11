@@ -226,9 +226,9 @@ function RetainedResultBody({
         {fixedView ? (
           <div aria-label="Fixed retained table excerpt" className="space-y-1 text-xs text-textMuted">
             <p>{preview.rows.length
-              ? `Fixed retained excerpt · source rows ${preview.offset + 1}–${preview.offset + preview.rows.length}. Only the displayed rows are included in this view.`
-              : 'Fixed retained excerpt · no rows are included from the selected source window.'}</p>
-            {(preview.hasMore || preview.offset > 0) && <p>Other source rows are outside this retained view.</p>}
+              ? `Rows ${preview.offset + 1}–${preview.offset + preview.rows.length} of the original table. Only these rows are included.`
+              : 'No rows of the original table are included.'}</p>
+            {(preview.hasMore || preview.offset > 0) && <p>The other rows of the table are not included here.</p>}
             {preview.truncated && <p>Source inspection reached its scan limit; the complete source row count is unknown.</p>}
             {scalarTable && <><p>Source table: {preview.totalRows.toLocaleString()} {preview.totalRows === 1 ? 'row' : 'rows'}.</p><p>Null values and empty strings are marked explicitly.</p></>}
           </div>

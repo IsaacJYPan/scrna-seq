@@ -105,7 +105,7 @@ export default function LinkedSnapshotChoices({ state, disabled }) {
       <ExactReference reference={item.reference} /><button type="button" className="text-xs text-textMuted underline" disabled={disabled} onClick={() => setLinkedResults(previous => previous.filter((_, position) => position !== index))}>Remove linked finding {index + 1}</button>
     </li>)}</ol>
     {linkedPrerequisites.length > 0 && <section aria-label="Selected link-only prerequisites" className="space-y-3">
-      <h4 className="text-sm font-medium">Link-only prerequisites</h4><p className="text-xs text-textMuted">Contents not included. Integrity not checked. Data access not granted. These references do not count as retained findings.</p>
+      <h4 className="text-sm font-medium">Link-only prerequisites</h4><p className="text-xs text-textMuted">Contents not included. Integrity not checked. Data access not granted. These references do not count as results.</p>
       {linkedPrerequisites.map((item, index) => <fieldset key={JSON.stringify([item.kind, item.snapshotReference, item.stepId, item.port, item.reference])} className="space-y-3 rounded border border-border p-3">
         <legend className="px-1 text-sm">Linked prerequisite {index + 1}</legend>
         <label className="block text-sm">Label for linked prerequisite {index + 1}<input value={item.label} required maxLength={160} disabled={disabled} onChange={event => editPrerequisite(index, { label: event.target.value })} className="input mt-1 block w-full" /></label>

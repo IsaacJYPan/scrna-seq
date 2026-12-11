@@ -120,7 +120,7 @@ it.each([
 it.each([403, 404])('keeps discussion denial %i local and offers an explicit current-snapshot access check', async status => {
   const props = makeProps(); await ready(props);
   listSharedRevisionComments.mockRejectedValueOnce(Object.assign(new Error('/private/source'), { status, code: 'ANALYSIS_ATTACHMENT_NOT_FOUND' }));
-  refresh(); expect(await screen.findByRole('alert')).toHaveTextContent('The retained findings are unchanged.');
+  refresh(); expect(await screen.findByRole('alert')).toHaveTextContent('The results are unchanged.');
   expect(shownComments()).not.toBeInTheDocument(); expect(screen.queryByText('/private/source')).not.toBeInTheDocument();
   expect(props.onCheckAccess).not.toHaveBeenCalled();
   fireEvent.click(screen.getByRole('button', { name: 'Check snapshot access' })); expect(props.onCheckAccess).toHaveBeenCalledExactlyOnceWith(undefined);

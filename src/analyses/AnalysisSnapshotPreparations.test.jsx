@@ -222,7 +222,7 @@ it('recovers an accepted literal prefix after a lost reply without reading or pr
   offerInert(); state.onPrepare = request => { const value = inertRecord(request.body); state.records.set(value.requestId, value); throw new Error('Accepted reply lost.'); };
   await frame(); fireEvent.click(await addInert());
   fireEvent.change(screen.getByRole('spinbutton', { name: 'Maximum source bytes for linked finding 1' }), { target: { value: '8' } });
-  const original = await submit(); await screen.findByRole('alert'); fireEvent.click(screen.getByRole('button', { name: 'Check original preparation' })); await screen.findByTestId('prepared-result');
+  const original = await submit(); await screen.findByRole('alert'); fireEvent.click(screen.getByRole('button', { name: 'Check this preparation' })); await screen.findByTestId('prepared-result');
   expect(writes()).toHaveLength(1); expect(state.records.get(original.requestId).recipe).toEqual(original);
   expect(screen.queryByRole('button', { name: 'Retry original preparation' })).not.toBeInTheDocument();
 });
@@ -230,7 +230,7 @@ it('recovers an accepted literal prefix after a lost reply without reading or pr
 it('retries a genuinely absent source-text preparation only with its frozen original UUID/consent/prefix bound', async () => {
   offerInert(); state.onPrepare = request => { if (writes().length === 1) throw new Error('Never accepted.'); const value = inertRecord(request.body); state.records.set(value.requestId, value); return value; };
   await frame(); fireEvent.click(await addInert()); const original = await submit(); await screen.findByRole('alert');
-  fireEvent.click(screen.getByRole('button', { name: 'Check original preparation' })); fireEvent.click(await screen.findByRole('button', { name: 'Retry original preparation' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Check this preparation' })); fireEvent.click(await screen.findByRole('button', { name: 'Retry original preparation' }));
   await screen.findByTestId('prepared-result'); expect(writes()).toHaveLength(2); expect(writes()[1].body).toEqual(original);
 });
 
@@ -318,7 +318,7 @@ it('recovers the original accepted embedding bound after a lost reply despite la
   fireEvent.change(screen.getByRole('spinbutton', { name: 'Maximum included points for linked finding 1' }), { target: { value: '5' } });
   const submitted = await submit(); await screen.findByRole('alert');
   state.onTypedOptions = () => embeddingOptions({ items: [] });
-  fireEvent.click(screen.getByRole('button', { name: 'Check original preparation' })); await screen.findByTestId('prepared-result');
+  fireEvent.click(screen.getByRole('button', { name: 'Check this preparation' })); await screen.findByTestId('prepared-result');
   expect(state.records.get(submitted.requestId).recipe.results[0].view).toEqual({ family: 'embedding', pointLimit: 5 }); expect(writes()).toHaveLength(1);
 });
 
@@ -462,7 +462,7 @@ it.each(['navigation', 'read-only'])('does not submit after %s changes while the
 it('recovers an accepted captured preparation after a lost reply without computing new context or issuing a second prepare', async () => {
   offerCaptured(); state.onPrepare = request => { const value = workflowRecord(request.body); state.records.set(value.requestId, value); throw new Error('Accepted reply lost.'); };
   await frame(); await addCaptured(); const original = await submit(); await screen.findByRole('alert');
-  fireEvent.click(screen.getByRole('button', { name: 'Check original preparation' })); await screen.findByTestId('prepared-result');
+  fireEvent.click(screen.getByRole('button', { name: 'Check this preparation' })); await screen.findByTestId('prepared-result');
   expect(writes()).toHaveLength(1); expect(state.records.get(original.requestId).recipe.results[0].contextSha256).toBe(original.results[0].contextSha256);
   expect(screen.queryByRole('button', { name: 'Retry original preparation' })).not.toBeInTheDocument();
 });
@@ -470,7 +470,7 @@ it('recovers an accepted captured preparation after a lost reply without computi
 it('retries a genuinely missing captured preparation only with its original UUID and context-bound body', async () => {
   offerCaptured(); state.onPrepare = request => { if (writes().length === 1) throw new Error('The request never arrived.'); const value = workflowRecord(request.body); state.records.set(value.requestId, value); return value; };
   await frame(); await addCaptured(); const original = await submit(); await screen.findByRole('alert');
-  fireEvent.click(screen.getByRole('button', { name: 'Check original preparation' })); await screen.findByRole('button', { name: 'Retry original preparation' });
+  fireEvent.click(screen.getByRole('button', { name: 'Check this preparation' })); await screen.findByRole('button', { name: 'Retry original preparation' });
   fireEvent.click(screen.getByRole('button', { name: 'Retry original preparation' })); await screen.findByTestId('prepared-result');
   expect(writes()).toHaveLength(2); expect(writes()[1].body).toEqual(original);
 });
@@ -506,7 +506,7 @@ it('keeps a selected descriptor SHA frozen when fresh metadata records new meani
   const submitted = await submit(); await screen.findByRole('alert');
   expect(submitted.results[0].descriptorSha256).toBe(original.items[0].descriptorSha256);
   expect(submitted.results[0].reference.sha256).toBe(options.items[0].reference.sha256);
-  expect(screen.getByRole('button', { name: 'Check original preparation' })).toBeEnabled();
+  expect(screen.getByRole('button', { name: 'Check this preparation' })).toBeEnabled();
   expect(screen.queryByRole('button', { name: 'Retry original preparation' })).not.toBeInTheDocument();
 });
 
@@ -605,7 +605,7 @@ it('keeps restricted prerequisites inert and requires an actual finding before p
   fireEvent.click(await within(linked).findByRole('button', { name: 'Include reference only', exact: true }));
   expect(within(linked).queryByRole('button', { name: /Add linked/ })).not.toBeInTheDocument();
   expect(screen.getByRole('button', { name: 'Prepare private preview', exact: true })).toBeDisabled();
-  expect(within(linked).getByText('Contents not included. Integrity not checked. Data access not granted. These references do not count as retained findings.', { exact: true })).toBeVisible();
+  expect(within(linked).getByText('Contents not included. Integrity not checked. Data access not granted. These references do not count as results.', { exact: true })).toBeVisible();
   await choose(); expect(screen.getByRole('button', { name: 'Prepare private preview', exact: true })).toBeEnabled();
   expect(state.requests.every(request => request.method === 'GET' && (request.pathname === base || request.pathname === base + '/options'))).toBe(true);
   expect(writes()).toHaveLength(0);
@@ -650,7 +650,7 @@ it('retries only the original normalized v2 selection after a genuine missing ch
   fireEvent.click(await within(linked).findByRole('button', { name: 'Add linked table excerpt', exact: true }));
   const original = await submit(); await screen.findByRole('alert');
   expect(screen.queryByRole('button', { name: 'Retry original preparation', exact: true })).not.toBeInTheDocument();
-  fireEvent.click(screen.getByRole('button', { name: 'Check original preparation', exact: true }));
+  fireEvent.click(screen.getByRole('button', { name: 'Check this preparation', exact: true }));
   await screen.findByRole('button', { name: 'Retry original preparation', exact: true });
   fireEvent.click(screen.getByRole('button', { name: 'Retry original preparation', exact: true })); await screen.findByTestId('prepared-result');
   expect(writes()).toHaveLength(2); expect(writes()[1].body).toEqual(original);
@@ -666,7 +666,7 @@ it('creates only an exact owner/service-bound private recipe and keeps selected 
   expect(recipe).toMatchObject({ serviceId: scope.serviceId, projectId: scope.projectId, analysisId: scope.analysisId, ownerUserId: scope.userId, analysisVersion: 2,
     results: [{ attachmentId: snapshotResultOption().attachmentId, revisionId: snapshotResultOption().revisionId, reference: snapshotResultOption().reference, view: { family: 'table', offset: 0, limit: 25 } }],
     notes: { summary: 'Measured observations\nfor review', decisions: null, limitations: null } });
-  expect(recipe.documents).toHaveLength(1); expect(screen.getByText('Private preparation. Publishing is a separate action.')).toBeVisible();
+  expect(recipe.documents).toHaveLength(1); expect(screen.getByText('Only you can see this until you publish it.')).toBeVisible();
   expect(writes('resume')).toHaveLength(0); expect(writes('delete')).toHaveLength(0); expect(storage).not.toHaveBeenCalled();
   expect(state.requests.every(request => request.pathname.startsWith(base))).toBe(true);
   expect(screen.queryByRole('button', { name: /publish|run|execute/i })).not.toBeInTheDocument();
@@ -686,7 +686,7 @@ it('requires an explicit genuine missing-receipt check before retrying the ident
   };
   await frame(); await choose(); const recipe = await submit(); await screen.findByRole('alert');
   expect(screen.queryByRole('button', { name: 'Retry original preparation' })).not.toBeInTheDocument();
-  fireEvent.click(screen.getByRole('button', { name: 'Check original preparation' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Check this preparation' }));
   await screen.findByRole('button', { name: 'Retry original preparation' }); expect(writes()).toHaveLength(1);
   fireEvent.click(screen.getByRole('button', { name: 'Retry original preparation' })); await screen.findByTestId('prepared-result');
   expect(writes()).toHaveLength(2); expect(writes()[1].body).toEqual(recipe);
@@ -695,7 +695,7 @@ it('requires an explicit genuine missing-receipt check before retrying the ident
 it('recovers an admitted original after lost acknowledgement without another preparation', async () => {
   state.onPrepare = async request => { const value = snapshotRecord(request.body); state.records.set(value.requestId, value); throw new Error('Accepted reply was lost.'); };
   await frame(); await choose(); await submit(); await screen.findByRole('alert');
-  fireEvent.click(screen.getByRole('button', { name: 'Check original preparation' })); await screen.findByTestId('prepared-result');
+  fireEvent.click(screen.getByRole('button', { name: 'Check this preparation' })); await screen.findByTestId('prepared-result');
   expect(writes()).toHaveLength(1); expect(writes('resume')).toHaveLength(0);
 });
 
@@ -706,11 +706,11 @@ it('requires an actual 404 with the exact missing code before retrying an origin
   };
   state.onRead = () => failure(500, 'ANALYSIS_SNAPSHOT_PREPARATION_NOT_FOUND');
   await frame(); await choose(); const original = await submit(); await screen.findByRole('alert');
-  fireEvent.click(screen.getByRole('button', { name: 'Check original preparation' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Check this preparation' }));
   await waitFor(() => expect(state.requests.filter(request => request.pathname === base + '/requests/' + original.requestId)).toHaveLength(1));
-  await waitFor(() => expect(screen.getByRole('button', { name: 'Check original preparation' })).toBeEnabled());
+  await waitFor(() => expect(screen.getByRole('button', { name: 'Check this preparation' })).toBeEnabled());
   expect(screen.queryByRole('button', { name: 'Retry original preparation' })).not.toBeInTheDocument(); expect(writes()).toHaveLength(1);
-  state.onRead = undefined; fireEvent.click(screen.getByRole('button', { name: 'Check original preparation' }));
+  state.onRead = undefined; fireEvent.click(screen.getByRole('button', { name: 'Check this preparation' }));
   fireEvent.click(await screen.findByRole('button', { name: 'Retry original preparation' })); await screen.findByTestId('prepared-result');
   expect(writes()).toHaveLength(2); expect(writes()[1].body).toEqual(original);
 });
@@ -721,7 +721,7 @@ it.each(['result', 'document'])('keeps exact ready identity while blocking an un
   if (kind === 'result') value.availability.views[0].status = 'unavailable';
   else value.availability.documents[0].status = 'unavailable';
   state.records.set(value.requestId, value); await reviewSaved();
-  await screen.findByText('Ready for private review');
+  await screen.findByText('Ready to check and publish');
   expect(screen.getByText(originalHash)).toBeInTheDocument();
   expect(screen.getByText((_, node) => node.tagName === 'P' && /unavailable/i.test(node.textContent) && /regenerat/i.test(node.textContent))).toBeVisible();
   expect(screen.queryByTestId(kind === 'result' ? 'prepared-result' : 'prepared-source')).not.toBeInTheDocument();
@@ -733,9 +733,9 @@ it('never enables a retry after an unreadable GET or inconsistent accepted recei
   state.onPrepare = async () => { throw new Error('Unknown completion'); };
   state.onRead = async () => { const wrong = snapshotRecord(snapshotRecipe()); wrong.requestSha256 = '0'.repeat(64); return wrong; };
   await frame(); await choose(); await submit(); await screen.findByRole('alert');
-  fireEvent.click(screen.getByRole('button', { name: 'Check original preparation' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Check this preparation' }));
   await waitFor(() => expect(state.requests.filter(request => request.pathname.includes('/requests/'))).toHaveLength(1));
-  await waitFor(() => expect(screen.getByRole('button', { name: 'Check original preparation' })).toBeEnabled());
+  await waitFor(() => expect(screen.getByRole('button', { name: 'Check this preparation' })).toBeEnabled());
   expect(screen.queryByRole('button', { name: 'Retry original preparation' })).not.toBeInTheDocument(); expect(writes()).toHaveLength(1);
 });
 
@@ -804,7 +804,7 @@ it('hides old retained bodies while deletion completion is unconfirmed and recov
   await reviewSaved(); await screen.findByTestId('prepared-result');
   fireEvent.click(screen.getByRole('button', { name: 'Remove private preparation' })); fireEvent.click(screen.getByRole('button', { name: 'Remove private preparation' }));
   await screen.findByRole('alert'); expect(screen.queryByTestId('prepared-result')).not.toBeInTheDocument(); expect(screen.queryByText('Measured expression contrast')).not.toBeInTheDocument();
-  fireEvent.click(screen.getByRole('button', { name: 'Check original preparation' })); await screen.findByText('Private preparation removed');
+  fireEvent.click(screen.getByRole('button', { name: 'Check this preparation' })); await screen.findByText('Private preparation removed');
   expect(writes('delete')).toHaveLength(1); expect(writes()).toHaveLength(0);
 });
 
@@ -828,7 +828,7 @@ it('retains current-reader metadata when only resuming write access is refused',
 it('clears protected bodies on scope404 and ignores an earlier held successful read', async () => {
   const value = snapshotRecord(snapshotRecipe()); state.records.set(value.requestId, value); await reviewSaved(); await screen.findByTestId('prepared-result');
   const held = deferred(); state.onRead = () => held.promise;
-  fireEvent.click(screen.getByRole('button', { name: 'Check original preparation' })); await screen.findByText('Checking the original preparation…');
+  fireEvent.click(screen.getByRole('button', { name: 'Check this preparation' })); await screen.findByText('Checking the original preparation…');
   state.onList = () => failure(404, 'ANALYSIS_SNAPSHOT_SCOPE_NOT_FOUND');
   fireEvent.click(screen.getByRole('button', { name: 'Refresh access and saved preparations' }));
   await screen.findByRole('alert'); expect(screen.queryByTestId('prepared-result')).not.toBeInTheDocument();
@@ -846,7 +846,7 @@ it('fences child membership revocation and disconnects without automatically rer
 it('does not let an older held read steal later navigation or mutate unsent notes', async () => {
   const value = snapshotRecord(snapshotRecipe()); state.records.set(value.requestId, value); await reviewSaved(); await screen.findByTestId('prepared-result');
   const held = deferred(); state.onRead = () => held.promise;
-  fireEvent.click(screen.getByRole('button', { name: 'Check original preparation' })); await screen.findByText('Checking the original preparation…');
+  fireEvent.click(screen.getByRole('button', { name: 'Check this preparation' })); await screen.findByText('Checking the original preparation…');
   fireEvent.click(screen.getByRole('button', { name: 'Saved preparations' })); fireEvent.click(screen.getByRole('button', { name: 'New preparation' }));
   fireEvent.click(screen.getByText('Notes and what someone needs to reproduce this (optional)'));
   fireEvent.change(screen.getByRole('textbox', { name: 'Summary' }), { target: { value: 'Later unsent notes' } });
@@ -864,7 +864,7 @@ it('opens the library immediately for an initially cached writer whose current a
 it('rejects a held old-account read after the parent replaces its scoped child', async () => {
   const value = snapshotRecord(snapshotRecipe()); state.records.set(value.requestId, value); const view = await reviewSaved(); await screen.findByTestId('prepared-result');
   const held = deferred(); state.onRead = () => held.promise;
-  fireEvent.click(screen.getByRole('button', { name: 'Check original preparation' })); await screen.findByText('Checking the original preparation…');
+  fireEvent.click(screen.getByRole('button', { name: 'Check this preparation' })); await screen.findByText('Checking the original preparation…');
   state.onList = () => ({ ...snapshotList([], false), ownerUserId: 8 });
   view.rerender(<AnalysisSnapshotPreparations key="new-owner" {...view.props} userId={8} canWrite={false} />);
   await screen.findByText('No saved preparations yet. Choose New preparation to pick results to share.');
@@ -876,7 +876,7 @@ it('rejects a held old-account read after the parent replaces its scoped child',
 it('discards a held read on disconnect and never reopens or rebuilds it on reconnect', async () => {
   const value = snapshotRecord(snapshotRecipe()); state.records.set(value.requestId, value); const view = await reviewSaved(); await screen.findByTestId('prepared-result');
   const held = deferred(); state.onRead = () => held.promise;
-  fireEvent.click(screen.getByRole('button', { name: 'Check original preparation' })); await screen.findByText('Checking the original preparation…');
+  fireEvent.click(screen.getByRole('button', { name: 'Check this preparation' })); await screen.findByText('Checking the original preparation…');
   view.rerender(<AnalysisSnapshotPreparations {...view.props} available={false} />);
   await act(async () => held.resolve(value)); expect(screen.queryByTestId('prepared-result')).not.toBeInTheDocument();
   view.rerender(<AnalysisSnapshotPreparations {...view.props} available />);

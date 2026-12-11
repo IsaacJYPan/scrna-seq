@@ -73,7 +73,7 @@ async function verifyInertSharing(context) {
   owner = await restart(); heldPreparation.release();
   await openAnalysis(owner, study); await owner.getByRole('button', { name: 'Prepare sharing', exact: true }).click();
   await prep(owner).getByRole('button', { name: 'Saved preparations', exact: true }).click(); await prep(owner).getByRole('button', { name: 'Open private preparation', exact: true }).click();
-  await prep(owner).getByRole('heading', { name: 'Ready for private review', exact: true }).waitFor();
+  await prep(owner).getByRole('heading', { name: 'Ready to check and publish', exact: true }).waitFor();
   const candidate = await api(owner, `${preparations}/${accepted.value.preparationId}`);
   assert(candidate.recipe.results.length === 4 && candidate.recipe.results.every(item => item.kind === 'inert-analysis-reference' && item.includeSourceText === true)
     && candidate.package.analysis.version === study.version, 'Recovered source-prefix intent changed its saved version or explicit inclusion.');
@@ -106,7 +106,7 @@ async function verifyInertSharing(context) {
   const originalIntent = requests.filter(item => item.actor === 'owner' && item.method === 'POST' && item.pathname === publications).at(-1).input;
   owner = await restart(); heldPublish.release(); await openPublications(owner, study);
   await panel(owner).getByRole('button', { name: 'Your sharing history', exact: true }).click();
-  await panel(owner).getByRole('button', { name: 'Check accepted sharing action', exact: true }).click(); await panel(owner).getByRole('heading', { name: 'Publication accepted', exact: true }).waitFor();
+  await panel(owner).getByRole('button', { name: 'Check accepted sharing action', exact: true }).click(); await panel(owner).getByRole('heading', { name: 'Published', exact: true }).waitFor();
   assert(requests.filter(item => item.actor === 'owner' && item.method === 'POST' && item.pathname === publications).length === 1, 'Recovering the accepted inert publication submitted another action.');
   for (const imported of [importedText, importedJson, importedEmpty]) {
     const row = (await database.query('SELECT storage_key FROM managed_artifact_versions WHERE id=$1', [imported.versionId])).rows[0];
@@ -152,7 +152,7 @@ async function verifyInertSharing(context) {
     await database.query('BEGIN'); await database.query("SET LOCAL session_replication_role='replica'");
     await database.query('UPDATE research_analysis_snapshot_blobs SET content=set_byte(content,0,(get_byte(content,0)+1)%256) WHERE preparation_id=$1 AND id=$2', [candidate.preparationId, broken.viewId]); await database.query('COMMIT');
   } catch (error) { await database.query('ROLLBACK'); throw error; }
-  await detail(colleague).getByRole('button', { name: 'Check current snapshot access', exact: true }).click();
+  await detail(colleague).getByRole('button', { name: 'Check that it is still shared', exact: true }).click();
   await selectFinding(colleague, detail(colleague), captions[1]);
   await detail(colleague).getByText('This retained view is unavailable. Its exact saved identity is kept and has not been regenerated.', { exact: true }).waitFor();
   await matrix(colleague, 'inert-corruption-preserves-acceptance-no-regeneration', () => detail(colleague).getByRole('region', { name: 'Retained prepared finding', exact: true }).scrollIntoViewIfNeeded());
@@ -170,7 +170,7 @@ async function verifyInertSharing(context) {
   await refresh(colleague); await detail(colleague).getByRole('heading', { name: 'Snapshot withdrawn', exact: true }).waitFor();
   older.release(); await colleague.waitForTimeout(200); assert(!(await detail(colleague).getByLabel('Saved text preview', { exact: true }).count()), 'An older literal body restored withdrawn content.');
   await panel(owner).getByRole('region', { name: 'Original sharing request', exact: true }).getByRole('button', { name: 'Check original sharing request', exact: true }).click();
-  await panel(owner).getByRole('heading', { name: 'Withdrawal accepted', exact: true }).waitFor();
+  await panel(owner).getByRole('heading', { name: 'Withdrawn', exact: true }).waitFor();
   await matrix(owner, 'inert-reader-publisher-withdrawal-recovered', () => panel(owner).getByRole('region', { name: 'Accepted sharing action', exact: true }).scrollIntoViewIfNeeded());
   await matrix(colleague, 'inert-colleague-withdrawn-literal-tombstone', () => detail(colleague).scrollIntoViewIfNeeded());
   const replay = await api(owner, publications, { method: 'POST', body: originalIntent });

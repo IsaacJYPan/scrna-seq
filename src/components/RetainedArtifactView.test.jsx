@@ -49,8 +49,8 @@ it('renders only the fixed retained table window without original-source paging 
   render(<RetainedResultContent preview={{ ...table, offset: 25, rows: [['Retained gene', 0], ['Other gene', false]], truncated: false }}
     fixedView pageSize={25} onPageChange={onPageChange} onPageSizeChange={onPageSizeChange} />);
   expect(screen.getByRole('cell', { name: 'Retained gene' })).toBeVisible(); expect(screen.getByRole('cell', { name: '0' })).toBeVisible();
-  expect(screen.getByLabelText('Fixed retained table excerpt')).toHaveTextContent('source rows 26–27');
-  expect(screen.getByText('Other source rows are outside this retained view.')).toBeVisible();
+  expect(screen.getByLabelText('Fixed retained table excerpt')).toHaveTextContent('Rows 26–27');
+  expect(screen.getByText('The other rows of the table are not included here.')).toBeVisible();
   expect(screen.queryByRole('button', { name: 'Next rows' })).not.toBeInTheDocument();
   expect(screen.queryByRole('button', { name: 'Previous rows' })).not.toBeInTheDocument();
   expect(screen.queryByRole('combobox', { name: 'Rows per page' })).not.toBeInTheDocument();
@@ -96,12 +96,12 @@ it.each([{}, { fixedView: true }, { fixedSourceText: true }])('preserves generic
 
 it('discloses bounded scans honestly and never invents row numbers for an empty retained window', () => {
   const view = render(<RetainedResultContent fixedView preview={{ ...table, offset: 100, rows: [], hasMore: false, truncated: true }} />);
-  expect(screen.getByText('Fixed retained excerpt · no rows are included from the selected source window.')).toBeVisible();
+  expect(screen.getByText('No rows of the original table are included.')).toBeVisible();
   expect(screen.getByText('Source inspection reached its scan limit; the complete source row count is unknown.')).toBeVisible();
-  expect(screen.queryByText(/source rows 101–100/)).not.toBeInTheDocument(); expect(screen.queryByText(/More rows are saved/)).not.toBeInTheDocument();
+  expect(screen.queryByText(/Rows 101–100/)).not.toBeInTheDocument(); expect(screen.queryByText(/More rows are saved/)).not.toBeInTheDocument();
   view.rerender(<RetainedResultContent fixedView preview={{ ...table, hasMore: false, truncated: false }} />);
-  expect(screen.getByLabelText('Fixed retained table excerpt')).toHaveTextContent('source rows 1–1');
-  expect(screen.queryByText('Other source rows are outside this retained view.')).not.toBeInTheDocument();
+  expect(screen.getByLabelText('Fixed retained table excerpt')).toHaveTextContent('Rows 1–1');
+  expect(screen.queryByText('The other rows of the table are not included here.')).not.toBeInTheDocument();
   expect(screen.queryByText(/complete source row count is unknown/)).not.toBeInTheDocument();
 });
 
@@ -128,7 +128,7 @@ it('renders a genuinely empty fixed typed source without inventing a column or r
     totalRows: 0, hasMore: false, truncated: false }} />);
   expect(screen.queryByRole('cell')).not.toBeInTheDocument(); expect(screen.queryByRole('columnheader')).not.toBeInTheDocument();
   expect(screen.getByText('Source table: 0 rows.')).toBeVisible();
-  expect(screen.getByText('Fixed retained excerpt · no rows are included from the selected source window.')).toBeVisible();
+  expect(screen.getByText('No rows of the original table are included.')).toBeVisible();
 });
 
 it.each([undefined, 'unknown-model'])('keeps historical generic table literals outside the exact typed scalar model (%s)', scalarModel => {

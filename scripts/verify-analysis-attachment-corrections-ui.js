@@ -65,7 +65,7 @@ async function verifyCorrections(env) {
   const third = await save(colleague, attachmentId);
   assert(third.acceptedSourceAccess === 'restricted' && third.attachment.sourceAccess === 'restricted' && third.acceptedRevision.createdByUserId === accounts.colleague.id, 'A collaborator caption correction acquired private source ownership.');
   await region(colleague).getByRole('button', { name: 'Inspect saved correction', exact: true }).click();
-  await details(colleague).getByText('This source remains private to its owner. The attachment has not granted access to the file.', { exact: true }).waitFor();
+  await details(colleague).getByText('Only its owner can open this file. Ask them to publish it with Prepare sharing if you need to see it.', { exact: true }).waitFor();
   await matrix(colleague, 'collaborator-correction-private-source');
   assert(requests.filter(item => item.actor === 'colleague' && /\/artifact-versions\//.test(item.pathname)).length === sourceReads, 'A caption-only collaborator correction read another owner\'s file.');
   const ownedThird = await api(page, `${revisionsPath(attachmentId)}/${third.acceptedRevision.id}`);
