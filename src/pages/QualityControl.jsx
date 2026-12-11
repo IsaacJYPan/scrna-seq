@@ -549,7 +549,7 @@ export default function QualityControl({ callApi, datasetInfo, currentProvId, op
       {/* Tabbed Plot Viewer */}
       <div className="card overflow-hidden">
         {/* Tab bar */}
-        <div className="flex overflow-x-auto custom-scrollbar border-b border-border bg-black/5 dark:bg-white/5 px-4 pt-2 gap-1" role="group" aria-label="QC distribution views">
+        <div className="flex overflow-x-auto overflow-y-hidden custom-scrollbar border-b border-border bg-black/5 dark:bg-white/5 px-4 pt-2 gap-1" role="group" aria-label="QC distribution views">
           {PLOT_TABS.map(tab => (
             <button
               key={tab.id}

@@ -518,10 +518,10 @@ export default function Publication({
           <RefreshCw size={16} className={loading ? 'animate-spin' : ''} />
         </button>
         <div className="flex bg-surface border border-border rounded-lg p-0.5">
-          <button onClick={() => setViewMode('grid')} className={`min-h-10 min-w-10 rounded transition-colors ${viewMode === 'grid' ? 'bg-primary text-white' : 'text-textMuted hover:text-text'}`} aria-label="Grid view" aria-pressed={viewMode === 'grid'} title="Grid view">
+          <button onClick={() => setViewMode('grid')} className={`flex min-h-10 min-w-10 items-center justify-center rounded transition-colors ${viewMode === 'grid' ? 'bg-primary text-white' : 'text-textMuted hover:text-text'}`} aria-label="Grid view" aria-pressed={viewMode === 'grid'} title="Grid view">
             <LayoutGrid size={16} />
           </button>
-          <button onClick={() => setViewMode('list')} className={`min-h-10 min-w-10 rounded transition-colors ${viewMode === 'list' ? 'bg-primary text-white' : 'text-textMuted hover:text-text'}`} aria-label="List view" aria-pressed={viewMode === 'list'} title="List view">
+          <button onClick={() => setViewMode('list')} className={`flex min-h-10 min-w-10 items-center justify-center rounded transition-colors ${viewMode === 'list' ? 'bg-primary text-white' : 'text-textMuted hover:text-text'}`} aria-label="List view" aria-pressed={viewMode === 'list'} title="List view">
             <Rows3 size={16} />
           </button>
         </div>

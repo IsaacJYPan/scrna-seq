@@ -350,7 +350,7 @@ export default function GeneViewer({ datasetInfo, pipelineState, userEmail, obje
             <div className="text-center">
               <BarChart3 size={64} className="mx-auto mb-4 text-textMuted opacity-50" />
               <p className="text-xl font-semibold text-text tracking-tight">Pick a gene</p>
-              <p className="text-sm text-textMuted mt-2">Search for one, or choose from the marker lists on the left.</p>
+              <p className="text-sm text-textMuted mt-2">Search for one, or pick one from the marker lists (Browse categories on a small screen).</p>
             </div>
           </div>
         ) : viewMode === 'feature' && !hasUmap ? (

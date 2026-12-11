@@ -591,7 +591,7 @@ async function prepareDegLaunch(page, lane, runDirectory) {
       readOnly: await page.getByText(/Your project role is read-only/i).isVisible().catch(() => false),
       foreignOwner: await page.getByText(/This analysis belongs to another member/i).isVisible().catch(() => false),
       privateWorkspaceNotReady: await page.getByText(/This dataset is not open in your private analysis workspace yet/i).isVisible().catch(() => false),
-      computeUnavailable: await page.getByText(/Compute is temporarily unavailable/i).isVisible().catch(() => false),
+      computeUnavailable: await page.getByText(/Analyses cannot run right now/i).isVisible().catch(() => false),
       clusterGroupsReady: await page.getByText('cluster groups ready', { exact: true }).isVisible().catch(() => false),
       launchDisabled: await launch.isDisabled().catch(() => true),
     };

@@ -97,8 +97,8 @@ export function JobList({
         const activeRetry = retryState?.sourceJobId === job.id ? retryState : null;
         return (
         <div key={job.id} className="panel">
-          <div className="flex flex-wrap items-start justify-between gap-3">
-            <div>
+          <div className="flex flex-col items-start gap-3 sm:flex-row sm:justify-between">
+            <div className="min-w-0">
               <div className="flex flex-wrap items-center gap-2">
                 <p className="text-sm font-bold text-text">{displayJobLabel(job.jobType)}</p>
                 <StatusBadge tone={job.status === 'completed' ? 'green' : job.status === 'failed' ? 'rose' : 'amber'}>
@@ -115,7 +115,7 @@ export function JobList({
               </div>
               )}
             </div>
-            <div className="flex flex-col items-end gap-1">
+            <div className="flex shrink-0 flex-col items-start gap-1 sm:items-end">
               <p className="text-xs text-textMuted">{formatDate(job.createdAt)}</p>
               {onOpenRun && (
                 <button type="button" onClick={() => onOpenRun(job)} className="text-xs font-semibold text-primary hover:underline">

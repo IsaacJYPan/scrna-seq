@@ -227,14 +227,14 @@ export default function RConsole({
           <div className="flex flex-wrap items-center gap-3">
             {!active && (
               <>
-                <label className="text-sm">
+                <label className="min-w-0 max-w-full text-sm">
                   Initial dataset
                   <select
                     aria-label="Initial dataset"
                     value={objectId}
                     onChange={(event) => selectObject(event.target.value)}
                     disabled={busy || controlBusy}
-                    className="block border border-border rounded p-2 bg-surface text-text"
+                    className="block max-w-full border border-border rounded p-2 bg-surface text-text"
                   >
                     <option value="">Empty R session</option>
                     {objects.map((object) => (

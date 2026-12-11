@@ -177,7 +177,7 @@ export default function AnalysisBranches({ currentWs, datasetInfo, userId, setAc
 
         {error && <div className="rounded-lg border border-danger/30 bg-danger/10 p-3 text-sm text-danger">{error}</div>}
 
-        <div className="grid lg:grid-cols-[minmax(0,1fr)_320px] gap-5">
+        <div className="grid grid-cols-1 lg:grid-cols-[minmax(0,1fr)_320px] gap-5">
           <section className="space-y-3">
             <div className="rounded-xl border border-border bg-surface p-4">
               <h3 className="text-sm font-semibold text-text">Final project analysis</h3>

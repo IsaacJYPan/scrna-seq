@@ -99,6 +99,7 @@
   }
 
   :root[data-theme="dark"] {
+    color-scheme: dark;
     --color-primary: #2f6fdc;
     --color-background: #131518;
     --color-surface: #1b1e22;
@@ -574,6 +575,8 @@
 .segmented-option { min-height: 34px; padding: 0 0.875rem; border-radius: 3px; font-size: 0.8125rem; font-weight: 500; color: var(--color-textMuted); background: transparent; }
 .segmented-option:hover { color: var(--color-text); }
 .segmented-option[aria-pressed="true"], .segmented-option[aria-selected="true"] { color: var(--color-primary); background-color: color-mix(in srgb, var(--color-primary) 14%, var(--color-surface)); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--color-primary) 55%, transparent); font-weight: 600; }
+/* The accent blue is too dark to read as text on its own dark tint. */
+:root[data-theme="dark"] .segmented-option:is([aria-pressed="true"], [aria-selected="true"]) { color: var(--accent-text); }
 .segmented-option:focus-visible { outline: 2px solid var(--color-primary); outline-offset: 1px; }
 
 /* Disclosure triangles: one consistent chevron instead of the browser's. */

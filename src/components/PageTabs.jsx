@@ -55,7 +55,7 @@ export function PageTabs({ label, idPrefix, tabs, selected, onSelect, className 
   return (
     <div role="tablist" aria-label={label} ref={listRef} onScroll={measure}
       style={mask ? { maskImage: mask, WebkitMaskImage: mask } : undefined}
-      className={`flex overflow-x-auto border-b border-border custom-scrollbar ${className}`}>
+      className={`flex overflow-x-auto overflow-y-hidden border-b border-border custom-scrollbar ${className}`}>
       {tabs.map((tab, index) => {
         const active = tab.id === selected;
         return (

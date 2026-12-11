@@ -204,7 +204,7 @@ export default function PathwayEnrichment({
   const canWriteProject = JOB_WRITE_ROLES.has(activeProject?.role);
   const ownsPrivateLiveObject = !datasetInfo?.ownerUserId
     || Number(datasetInfo.ownerUserId) === Number(userId);
-  const computeReady = !computeStatus?.status || computeStatus.status === 'ready';
+  const computeReady = computeStatus?.status !== 'unavailable';
   // A missing or stale worker capability report must not be treated as proof
   // that the approved enrichment package profile is installed.
   // A run sent to the Slurm cluster uses the cluster's R installation instead.
@@ -436,7 +436,7 @@ export default function PathwayEnrichment({
 
         {isDbBackedObject && canWriteProject && sessionReady && liveObjectAttached && ownsPrivateLiveObject && !computeReady && (
           <div className="rounded-lg border border-amber-500/30 bg-amber-500/10 p-4 text-sm text-amber-900 dark:text-amber-200">
-            Compute is temporarily unavailable. You can submit this analysis now; it will wait in the durable queue until compute is available.
+            Analyses cannot run right now. You can still start this one; it waits in line and begins when the server or your computer is back.
           </div>
         )}
 

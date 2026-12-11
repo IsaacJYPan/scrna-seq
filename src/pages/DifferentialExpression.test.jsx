@@ -198,7 +198,7 @@ describe('DifferentialExpression durable worker UI', () => {
 
     const launch = screen.getByRole('button', { name: /Run marker analysis/i });
     expect(launch).toBeEnabled();
-    expect(screen.getByText(/wait in the durable queue/i)).toBeInTheDocument();
+    expect(screen.getByText(/Analyses cannot run right now/)).toBeInTheDocument();
     fireEvent.click(launch);
 
     await waitFor(() => expect(window.electronAPI.createDegFindMarkersJob).toHaveBeenCalledTimes(1));

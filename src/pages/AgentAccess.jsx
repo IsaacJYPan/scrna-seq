@@ -42,6 +42,14 @@ function sameSet(a, b) {
   return a.length === b.length && b.length > 0 && b.every(item => a.includes(item));
 }
 
+// Why access ended, in words. An ordinary revoke needs no extra explanation.
+const REVOKED_BECAUSE = {
+  'project-kill-switch': ' when every agent in the project was revoked',
+  'sponsor-kill-switch': ' when all your agents were revoked',
+  rotated: ' when its key was replaced',
+  compromised: ' because its key may have leaked',
+};
+
 function formatDate(value) {
   if (!value) return '—';
   const date = new Date(value);
@@ -413,7 +421,7 @@ function AgentAccessProject({ currentWs, userId, projectId, refreshAnalysisObjec
                         <span className="block"><b className="text-text">Limits:</b> {d.policy.maxOpenProposals} open suggestion{d.policy.maxOpenProposals === 1 ? '' : 's'}, {d.policy.maxRequestsPerMinute} requests/min, {d.capabilities.includes('workflow.executeApproved') ? `${d.policy.maxOutstandingRuns ?? 0} active run${(d.policy.maxOutstandingRuns ?? 0) === 1 ? '' : 's'}, ${Math.round((d.policy.maxReservedCpuSeconds ?? 0) / 360) / 10} CPU-hours` : 'no runs'}</span>
                       </InfoTip>
                     </p>
-                    <p className="text-textMuted">Expires {formatDate(d.expiresAt)}{d.revokedAt ? ` · Revoked ${formatDate(d.revokedAt)} (${d.revocationReason})` : ''}</p>
+                    <p className="text-textMuted">Expires {formatDate(d.expiresAt)}{d.revokedAt ? ` · Revoked ${formatDate(d.revokedAt)}${REVOKED_BECAUSE[d.revocationReason] || ''}` : ''}</p>
                   </div>
                   {d.status === 'active' && (
                     <div className="flex flex-wrap gap-2">

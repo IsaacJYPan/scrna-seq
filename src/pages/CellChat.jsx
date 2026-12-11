@@ -413,7 +413,7 @@ export default function CellChat({
   const canWriteProject = JOB_WRITE_ROLES.has(activeProject?.role);
   const ownsPrivateLiveObject = !datasetInfo?.ownerUserId
     || Number(datasetInfo.ownerUserId) === Number(userId);
-  const computeReady = !computeStatus?.status || computeStatus.status === 'ready';
+  const computeReady = computeStatus?.status !== 'unavailable';
   // The API limits analysts to their own jobs; without a projected per-job
   // capability we only expose cancellation to project-wide privileged roles.
   const canCancelJob = activeProject?.role === 'owner' || activeProject?.role === 'admin';
@@ -642,7 +642,7 @@ export default function CellChat({
 
         {isDbBackedObject && canWriteProject && sessionReady && liveObjectAttached && ownsPrivateLiveObject && !computeReady && (
           <div className="rounded-lg border border-amber-500/30 bg-amber-500/10 p-4 text-sm text-amber-900 dark:text-amber-200">
-            The analysis server is busy or offline. You can start the run now; it waits in line until the server is free.
+            Analyses cannot run right now. You can still start this one; it waits in line and begins when the server or your computer is back.
           </div>
         )}
 
