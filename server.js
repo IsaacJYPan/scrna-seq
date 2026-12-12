@@ -602,10 +602,16 @@ const agentAdmission = require('./backend/resourceAdmission/admission').createAd
   db, withTransaction: agentDelegations.withTransaction, approvals: agentApprovals,
   attestRunnerRuntime: runnerIntegration.attestRuntimeForUser,
 });
+const workflowTrust = require('./backend/workflowTrust/manifest');
+const readServerRuntime = () => rRuntime.requestRJson(
+  R_RUNTIME_CONFIG, '/runtime/workflow-trust', { timeoutMs: 30000, maxResponseBytes: 2 * 1024 * 1024 }
+);
 const agentServices = {
-  workflowRuntimeStatus: () => require('./backend/workflowTrust/manifest').runtimeDriftStatus(
-    () => rRuntime.requestRJson(R_RUNTIME_CONFIG, '/runtime/workflow-trust', { timeoutMs: 30000, maxResponseBytes: 2 * 1024 * 1024 })
-  ),
+  workflowRuntimeStatus: async () => {
+    // Without a runtime file, the R in use now is the default, so it is recorded again here.
+    await workflowTrust.recordDefaultRuntime(db, readServerRuntime).catch(() => null);
+    return workflowTrust.runtimeDriftStatus(readServerRuntime);
+  },
   db, delegations: agentDelegations, proposals: agentProposals,
   approvals: agentApprovals, studies: agentStudies, admission: agentAdmission,
   targets: require('./backend/executors/targets').createTargetDirectory({ db, describeLocal: runnerIntegration.describeLocalTarget }),
@@ -914,11 +920,13 @@ if (require.main === module) {
       if (typeof timer.unref === 'function') timer.unref();
     });
   };
+  let stopRuntimeWatch = () => {};
   const onShutdownSignal = (initialExitCode = 0) => {
     if (shuttingDown) return;
     shuttingDown = true;
     topologyWatchdog?.stop?.();
     topologyWatchdog = null;
+    stopRuntimeWatch();
     void runnerIntegration.stopDispatcher().catch(() => {});
     void shutdownWebRuntime({
       server: httpServer,
@@ -935,6 +943,7 @@ if (require.main === module) {
   const start = async () => {
     try {
       await initAppDatabase();
+      await workflowTrust.loadDefaultRuntime(db);
       if (shuttingDown) throw Object.assign(new Error('Startup aborted.'), { code: 'STARTUP_ABORTED' });
       webTopologyLock = await db.acquireWebTopologyLock();
       if (shuttingDown) throw Object.assign(new Error('Startup aborted.'), { code: 'STARTUP_ABORTED' });
@@ -965,6 +974,7 @@ if (require.main === module) {
       console.log(`[web] listening on ${WEB_HOST}:${PORT}.`);
       // With CAIRN_COMPUTE_MODE=runner the app server has no R of its own.
       if (COMPUTE_MODE !== 'runner') superviseWebR();
+      if (COMPUTE_MODE !== 'runner') stopRuntimeWatch = workflowTrust.watchDefaultRuntime(db, readServerRuntime);
       runnerIntegration.startDispatcher();
     } catch (error) {
       const code = error && typeof error.code === 'string'

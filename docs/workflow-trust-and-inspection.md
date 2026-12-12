@@ -2,11 +2,17 @@
 
 Agent execution still accepts parameter choices, never submitted R code. A person approves a release and creates a bounded study. Follow-on studies consume an immutable source result a person chose: an accepted study result or their own saved pipeline result. Acceptance is not delegated to the analyst.
 
+## Which R approved workflows use
+
+By default, the R this server already runs. The web service asks its own R for its version and installed packages, records the answer in `workflow_runtime_default`, and the worker reads the same record, so agents can plan as soon as R has started. Plans still pin the exact R version and packages, and the worker checks them before each run. After R or a package changes, the record follows and releases need approving again. The default trusts the server's own R service; it is not independent proof of the image it runs.
+
+To hold workflows to one reviewed runtime instead, set `CAIRN_WORKFLOW_RUNTIME_FILE`. It always takes priority over the default. Slurm has no default and needs the file.
+
 ## Operator runtime pin
 
-Set `CAIRN_WORKFLOW_RUNTIME_FILE` in the web and worker processes to an operator-owned JSON file. Its profile has schema `cairn.workflow-runtime.v1`, an immutable `imageDigest` (`sha256:…`), exact `rVersion`, and the complete installed package inventory (`packages: [{name, version}, …]`). It may instead contain `targets.local` and `targets.slurm` profiles. Missing runtime pins prevent agent planning. Read the authenticated R service's `/runtime/workflow-trust` report, verify its image against the deployed container, then approve that profile; do not treat an unverified remote response as independent proof of image identity.
+Set `CAIRN_WORKFLOW_RUNTIME_FILE` in the web and worker processes to an operator-owned JSON file. Its profile has schema `cairn.workflow-runtime.v1`, an immutable `imageDigest` (`sha256:…`), exact `rVersion`, and the complete installed package inventory (`packages: [{name, version}, …]`). It may instead contain `targets.local` and `targets.slurm` profiles. Read the authenticated R service's `/runtime/workflow-trust` report, verify its image against the deployed container, then approve that profile; do not treat an unverified remote response as independent proof of image identity.
 
-A plain R installation without a container can be pinned instead: `node scripts/pin-local-runtime.js --out <file>` writes the profile, and `CAIRN_RUNTIME_LOCAL_INSTALL=1` makes the R service report the same identity, a digest of the R home, R version and every installed package with its library path. It identifies the installation, not an image: anyone who can change that R library can change what runs, so use it on a workstation you control, not a shared server.
+A plain R installation without a container can be pinned instead: `node scripts/pin-local-runtime.js --out <file>` writes the profile. Without `CAIRN_RUNTIME_IMAGE_DIGEST` the R service reports the same identity, a digest of the R home, R version and every installed package with its library path. It identifies the installation, not an image: anyone who can change that R library can change what runs, so use it on a workstation you control, not a shared server.
 
 Supply `CAIRN_RUNTIME_IMAGE_DIGEST` from the deployed immutable image identity. Slurm can alternatively read an operator-owned `/run/cairn/image-digest`. These are attestations within a trusted operator/runtime boundary, not hardware attestation against a compromised server.
 

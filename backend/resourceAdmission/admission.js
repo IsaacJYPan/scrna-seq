@@ -390,7 +390,9 @@ function createAdmissionService({ db, withTransaction, approvals, attestRunnerRu
       )
         throw codedError(
           'WORKFLOW_RUNTIME_REQUIRED',
-          'This installation has no pinned R runtime for approved workflows. Ask the project owner to connect a computer on the Compute page, or the administrator to pin the server runtime.',
+          study.execution_target === 'slurm'
+            ? 'The cluster has no R runtime on record for approved workflows. The administrator sets it.'
+            : 'R on this server has not answered yet. Try again in a minute, or connect a computer on the Compute page.',
           409
         );
       if (typeof body.datasetId !== 'string') throw codedError('INVALID_INPUT', 'datasetId is required: use one of the study inputs listed by get_study.', 400);

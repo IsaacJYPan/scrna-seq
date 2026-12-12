@@ -49,7 +49,7 @@ const CAPABILITIES = {
 
 const REASONS = {
   OPEN_DEVELOPMENT_MODE: 'automatically, because this installation is in open development mode',
-  WORKFLOW_RUNTIME_REQUIRED: 'the R setup for approved workflows is not fixed on this server yet',
+  WORKFLOW_RUNTIME_REQUIRED: 'R was not ready on this server',
   BUDGET_EXCEEDED: 'its limit was reached',
   SCOPE_DENIED: 'it was not given that permission, or works in another project',
 };

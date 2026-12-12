@@ -43,9 +43,50 @@ function runtimeIdentity(raw) {
     .sort((a, b) => a.name.localeCompare(b.name, 'en'));
   return { schema: raw.schema, imageDigest: raw.imageDigest, rVersion: raw.rVersion, packages };
 }
+// Without CAIRN_WORKFLOW_RUNTIME_FILE, approved workflows use the R this server
+// already runs its own analyses with, as that R describes itself. The web
+// service records it and the worker reads the record, so nobody has to name an
+// R version before agents can work. Every plan still pins the exact R version
+// and packages, and the worker still checks them before a run. A new R or a
+// changed package gives releases a new identity, as a new file would.
+let defaultRuntime = null;
+const runtimeFileIsSet = () => Boolean(process.env.CAIRN_WORKFLOW_RUNTIME_FILE);
+async function loadDefaultRuntime(db) {
+  if (runtimeFileIsSet() || typeof db.getWorkflowRuntimeDefault !== 'function') return;
+  const saved = await db.getWorkflowRuntimeDefault();
+  defaultRuntime = saved ? runtimeIdentity(saved) : null;
+}
+async function recordDefaultRuntime(db, readRuntime) {
+  if (runtimeFileIsSet()) return null;
+  const running = runtimeIdentity(await readRuntime());
+  if (JSON.stringify(canonical(running)) !== JSON.stringify(canonical(defaultRuntime))) {
+    await db.saveWorkflowRuntimeDefault(running);
+    defaultRuntime = running;
+  }
+  return running;
+}
+// R takes a while to start, so keep asking until it answers once.
+function watchDefaultRuntime(db, readRuntime, { retryMs = 10000, attempts = 60 } = {}) {
+  let timer = null;
+  let stopped = false;
+  const attempt = async left => {
+    try {
+      await recordDefaultRuntime(db, readRuntime);
+    } catch {
+      if (stopped || left <= 1) return;
+      timer = setTimeout(() => void attempt(left - 1), retryMs);
+      timer.unref?.();
+    }
+  };
+  if (!runtimeFileIsSet()) void attempt(attempts);
+  return () => {
+    stopped = true;
+    if (timer) clearTimeout(timer);
+  };
+}
 function configuredRuntime(target = 'local') {
   const file = process.env.CAIRN_WORKFLOW_RUNTIME_FILE;
-  if (!file) return null;
+  if (!file) return target === 'local' ? defaultRuntime : null;
   const raw = JSON.parse(fs.readFileSync(file, 'utf8'));
   const profile = raw.targets ? raw.targets[target] : raw;
   return profile ? runtimeIdentity(profile) : null;
@@ -164,6 +205,7 @@ async function verifyJobTrust(db, job, callR, slurm) {
   }
   const plan = await db.getAgentRunTrustForJob(job.id);
   if (!plan) throw trustError('WORKFLOW_TRUST_MISSING', 'This agent run has no approved plan.');
+  await loadDefaultRuntime(db);
   const release = require('./catalog')
     .currentReleases()
     .find(r => r.id === plan.release.id);
@@ -284,4 +326,5 @@ async function runtimeDriftStatus(readRuntime, { pinned = configuredRuntime } = 
 module.exports = {
   trustManifest, configuredRuntime, runtimeIdentity, assertRuntime, assertServiceSource,
   runnerRuntimePin, verifyJobTrust, isAgentJob, runtimeDriftStatus,
+  loadDefaultRuntime, recordDefaultRuntime, watchDefaultRuntime,
 };

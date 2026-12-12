@@ -3362,7 +3362,22 @@ async function getAgentRunTrustForJob(jobId) {
   return rows[0] ? JSON.parse(rows[0].canonical_json) : null;
 }
 
+async function getWorkflowRuntimeDefault() {
+  const { rows } = await query('SELECT profile FROM workflow_runtime_default');
+  return rows[0] ? rows[0].profile : null;
+}
+
+async function saveWorkflowRuntimeDefault(profile) {
+  await query(
+    `INSERT INTO workflow_runtime_default (profile) VALUES ($1::jsonb)
+     ON CONFLICT (singleton) DO UPDATE SET profile = EXCLUDED.profile, recorded_at = now()`,
+    [JSON.stringify(profile)]
+  );
+}
+
 module.exports = {
+  getWorkflowRuntimeDefault,
+  saveWorkflowRuntimeDefault,
   agentTrialDisplayName,
   isDisposableTestDatabase,
   getAgentRunTrustForJob,

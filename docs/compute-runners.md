@@ -121,8 +121,8 @@ Compute page.
 
 ## Agent runs on a runner
 
-Approved workflows normally run against an R runtime the operator pins with
-`CAIRN_WORKFLOW_RUNTIME_FILE`. A runner is the user's own computer, so its
+Approved workflows normally run against the server's own R, or the one the
+operator names with `CAIRN_WORKFLOW_RUNTIME_FILE`. A runner is the user's own computer, so its
 runtime is pinned per plan instead:
 
 1. When an agent creates a plan, the server asks the sponsor's default runner

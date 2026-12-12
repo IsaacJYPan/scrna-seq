@@ -8,13 +8,12 @@ workflow_source_inventory <- function() {
 }
 workflow_startup_source <- workflow_source_inventory()
 # Identity of the R runtime. A container deployment supplies its immutable
-# image digest. A plain R installation (no container) can opt in with
-# CAIRN_RUNTIME_LOCAL_INSTALL=1: its identity is then a digest of the R
-# home, R version and the full installed package inventory, so installing,
-# removing or upgrading any package changes it and pinned runs are refused.
+# image digest. Otherwise the identity is a digest of the R home, R version and
+# the full installed package inventory, so installing, removing or upgrading any
+# package changes it and runs planned before that are refused.
 workflow_runtime_digest <- function(pkgs) {
   image <- Sys.getenv("CAIRN_RUNTIME_IMAGE_DIGEST")
-  if (nzchar(image) || !identical(Sys.getenv("CAIRN_RUNTIME_LOCAL_INSTALL"), "1")) return(image)
+  if (nzchar(image)) return(image)
   lines <- sort(paste(pkgs[,"Package"], pkgs[,"Version"], pkgs[,"LibPath"]))
   text <- paste(c("cairn.local-r-install.v1", normalizePath(R.home(), winslash="/"), as.character(getRversion()), lines), collapse="\n")
   paste0("sha256:", digest::digest(text, algo="sha256", serialize=FALSE))

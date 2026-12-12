@@ -1307,20 +1307,14 @@ sessions.
 
 ## Running agents on your own computer
 
-Agents run approved workflows only when the R runtime is pinned, and they run
+Agents run approved workflows with the R the app already uses, and they run
 their own R only in a no-network container. Locally:
 
-- **Approved workflows without a container.** Pin your R installation:
-
-  ```powershell
-  node scripts/pin-local-runtime.js --out .cairn-runtime.json
-  ```
-
-  Then set `CAIRN_WORKFLOW_RUNTIME_FILE` to that file and
-  `CAIRN_RUNTIME_LOCAL_INSTALL=1`, and restart. The identity is a digest of
-  the R home, R version and every installed package with its library path, so
-  installing, removing or upgrading a package changes it and pending runs are
-  refused until you pin again and reapprove.
+- **Approved workflows without a container.** Nothing to set. The identity is a
+  digest of the R home, R version and every installed package with its library
+  path, so after installing, removing or upgrading a package, restart and
+  approve the workflows again. To hold them to one fixed setup instead, see
+  `docs/workflow-trust-and-inspection.md`.
 - **Agent sandboxes and Expert R.** With Docker running, build the R image and
   set `EXPERT_R_SANDBOX_IMAGE` to its `sha256:…` id. `npm run dev` then also
   starts the sandbox broker on `127.0.0.1:8090` and enables Expert R for the web
