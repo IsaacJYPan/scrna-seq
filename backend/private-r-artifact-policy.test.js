@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-const { getPrivateRArtifactPolicy, validatePrivateRArtifactPolicy, effectivePrivateRArtifactPolicy } = require('./privateRArtifactPolicy');
+const { getPrivateRArtifactPolicy, validatePrivateRArtifactPolicy, effectivePrivateRArtifactPolicy, sessionInputsFit } = require('./privateRArtifactPolicy');
 
 describe('private R artifact admission policy', () => {
   it('provides finite disk, input, output and transfer limits', () => {
@@ -47,6 +47,16 @@ describe('private R artifact admission policy', () => {
     expect(effectivePrivateRArtifactPolicy({ state: 'ready', persistentKernel: true,
       privateRArtifactPolicy: getPrivateRArtifactPolicy({}) }, {})).toMatchObject({
       maxOutputBytes: 20 * 1024 ** 2, maxInputFileBytes: 200 * 1024 ** 2, maxInputTotalBytes: 250 * 1024 ** 2 });
+  });
+
+  it('measures the opened dataset apart from added files', () => {
+    const policy = { maxInputFileBytes: 100, maxInputTotalBytes: 150 };
+    const dataset = (sizeBytes) => ({ role: 'checkpoint', sizeBytes });
+    const file = (sizeBytes) => ({ role: 'input', sizeBytes });
+    expect(sessionInputsFit([dataset(400), file(100), file(50)], policy)).toBe(true);
+    expect(sessionInputsFit([dataset(401)], policy)).toBe(false);
+    expect(sessionInputsFit([file(101)], policy)).toBe(false);
+    expect(sessionInputsFit([file(100), file(51)], policy)).toBe(false);
   });
 
   it('withholds policy for unavailable kernels and strips unrelated broker data', () => {

@@ -13,7 +13,7 @@ const c = require('./privateKernelContract');
 const { createPrivateKernelPublicationService } = require('./privateKernelPublications');
 const { createPrivateKernelControlService } = require('./privateKernelControls');
 const { createPrivateKernelSubmissionService } = require('./privateKernelSubmissions');
-const { effectivePrivateRArtifactPolicy } = require('./privateRArtifactPolicy');
+const { effectivePrivateRArtifactPolicy, sessionInputsFit } = require('./privateRArtifactPolicy');
 const { privateKernelTarget, validatePrivateKernelTarget } = require('./executionTargets');
 const ACTIVE = ['starting','ready','running','unknown','stopping'];
 const id = prefix => prefix + '_' + crypto.randomBytes(12).toString('hex');
@@ -145,12 +145,12 @@ function createPrivateKernelService(db, provider = storage.createLocalStoragePro
     const manifest=validateEnvironmentManifest(await getEnvironment()); const environment=summarizeEnvironmentManifest(manifest); assertEnvironmentMatches(input.environment,environment);
     const selections=[...input.inputs];
     if(input.analysisObjectId) { const checkpoint=await db.getLoadableCheckpointForAnalysisObject(projectId,input.analysisObjectId,userId); selections.unshift({artifactId:checkpoint.checkpointArtifactId,versionId:checkpoint.checkpointArtifactId,projectId:String(projectId),sha256:checkpoint.checksumSha256}); }
-    const verified=[]; let total=0; const artifactPolicy=selections.length?effectivePrivateRArtifactPolicy(await probe()):null;
+    const verified=[]; const artifactPolicy=selections.length?effectivePrivateRArtifactPolicy(await probe()):null;
     if(selections.length&&!artifactPolicy)throw c.kernelError('PRIVATE_KERNEL_UNAVAILABLE','The private R input policy could not be verified. Refresh server readiness before starting a session.',503);
     for(let index=0;index<selections.length;index++) {
       const opened=await artifacts.resolveVerified(userId,projectId,selections[index],{purpose:'execution'});
-      try { const version=opened.version; total+=version.sizeBytes; if(version.sizeBytes>artifactPolicy.maxInputFileBytes||total>artifactPolicy.maxInputTotalBytes) throw c.kernelError('PRIVATE_KERNEL_INPUT_LIMIT','Selected private R inputs exceed the configured file or total session input size. Choose fewer inputs or ask the server administrator to adjust the private R limits.',413);
-        verified.push({id:version.versionId,versionId:version.versionId,type:version.type,format:formats[version.format.id]||'bin',name:version.name,internalStorageKey:opened.internalStorageKey,checksumSha256:version.sha256,sizeBytes:version.sizeBytes,role:input.analysisObjectId&&index===0?'checkpoint':'input',reference:version.reference,publicFormat:version.format});
+      try { const version=opened.version,role=input.analysisObjectId&&index===0?'checkpoint':'input'; if(!sessionInputsFit([...verified,{role,sizeBytes:version.sizeBytes}],artifactPolicy)) throw c.kernelError('PRIVATE_KERNEL_INPUT_LIMIT','Selected private R inputs exceed the configured file or total session input size. Choose fewer inputs or ask the server administrator to adjust the private R limits.',413);
+        verified.push({id:version.versionId,versionId:version.versionId,type:version.type,format:formats[version.format.id]||'bin',name:version.name,internalStorageKey:opened.internalStorageKey,checksumSha256:version.sha256,sizeBytes:version.sizeBytes,role,reference:version.reference,publicFormat:version.format});
       } finally { await opened.handle.close(); }
     }
     const active=(await db.query('SELECT * FROM private_r_kernels WHERE status=ANY($2::text[]) AND (owner_user_id=$1 OR expires_at<=NOW()) LIMIT 40',[userId,ACTIVE])).rows;

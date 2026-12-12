@@ -18,7 +18,7 @@ build_pbmc3k_demo <- function(directory) {
   obj@misc$cairn_pipeline <- list(qc=TRUE)
   obj <- NormalizeData(obj, normalization.method='LogNormalize', scale.factor=10000, verbose=FALSE)
   obj <- FindVariableFeatures(obj, selection.method='vst', nfeatures=2000, verbose=FALSE)
-  obj <- ScaleData(obj, features=rownames(obj), verbose=FALSE)
+  obj <- ScaleData(obj, features=VariableFeatures(obj), verbose=FALSE)
   obj <- RunPCA(obj, features=VariableFeatures(obj), npcs=50, seed.use=42, verbose=FALSE)
   obj <- FindNeighbors(obj, dims=1:10, verbose=FALSE)
   obj <- FindClusters(obj, resolution=.5, random.seed=0, verbose=FALSE)

@@ -14,6 +14,7 @@ const crypto = require('crypto');
 const { pipeline } = require('stream/promises');
 const fs = require('fs');
 const path = require('path');
+const pieces = require('./storagePieces');
 
 function storageError(code, message) {
   const error = new Error(message);
@@ -164,6 +165,66 @@ function createLocalStorageProvider(options = {}) {
       throw storageError('INVALID_STORAGE_KEY', 'Resolved storage path escapes the storage root.');
     }
     return absolutePath;
+  }
+
+  // Where the shared pieces of this project's saved versions live.
+  function piecesFolder(key, { create = false } = {}) {
+    const { projectId } = parseProjectStorageKey(key);
+    const listKey = projectStorageFileKey(projectId, 'checkpoints', pieces.PIECES_FOLDER, 'piece');
+    return path.dirname(create ? ensureSafeParent(listKey) : resolveKey(listKey));
+  }
+
+  // The list of pieces of a saved version that is no longer kept whole.
+  function packedList(key) {
+    if (!isProjectStorageKey(key, { kind: 'checkpoints' })) return null;
+    const absolutePath = resolveKey(key);
+    if (fs.existsSync(absolutePath)) return null;
+    return pieces.readPieceList(absolutePath);
+  }
+
+  // Size of a stored file, whole or in pieces; null when it is not here.
+  function sizeOf(key) {
+    try {
+      const stat = fs.lstatSync(resolveKey(key));
+      return stat.isFile() ? stat.size : null;
+    } catch { /* it may be kept in pieces */ }
+    try { return packedList(key)?.sizeBytes ?? null; } catch { return null; }
+  }
+
+  // Keep a saved version as pieces shared with the project's other versions.
+  // Returns null, leaving the file alone, when that would not help.
+  async function packCheckpoint(key) {
+    if (!isProjectStorageKey(key, { kind: 'checkpoints' })) return null;
+    const absolutePath = resolveKey(key);
+    if (!fs.existsSync(absolutePath)) return null;
+    const { handle } = await openSafeDescendantFile(absolutePath, 'Durable storage object is missing.');
+    let packed;
+    try {
+      packed = await pieces.packFile(absolutePath, piecesFolder(key, { create: true }), handle);
+    } finally {
+      await handle.close();
+    }
+    if (packed) await fs.promises.unlink(absolutePath);
+    return packed;
+  }
+
+  function checkExpected(expected, sizeBytes, checksumSha256) {
+    if (expected.sizeBytes !== undefined && expected.sizeBytes !== null
+        && Number(expected.sizeBytes) !== sizeBytes) {
+      throw storageError('STORAGE_SIZE_MISMATCH', 'Durable storage object size does not match its record.');
+    }
+    if (expected.checksumSha256
+        && String(expected.checksumSha256).toLowerCase() !== checksumSha256) {
+      throw storageError('STORAGE_CHECKSUM_MISMATCH', 'Durable storage object checksum does not match its record.');
+    }
+  }
+
+  // A saved version kept in pieces, as one compressed download.
+  function openPackedDownload(key) {
+    const list = packedList(key);
+    if (!list) return null;
+    const folder = piecesFolder(key);
+    return { sizeBytes: pieces.packedSize(folder, list), chunks: pieces.packedBytes(folder, list) };
   }
 
   function ensureRoot() {
@@ -386,6 +447,12 @@ function createLocalStorageProvider(options = {}) {
 
   async function inspect(key, expected = {}) {
     const absolutePath = resolveKey(key);
+    const list = packedList(key);
+    if (list) {
+      checkExpected(expected, list.sizeBytes, list.checksumSha256);
+      await pieces.checkWhole(piecesFolder(key), list);
+      return { key, sizeBytes: list.sizeBytes, checksumSha256: list.checksumSha256 };
+    }
     const opened = await openSafeDescendantFile(
       absolutePath,
       'Durable storage object is missing.'
@@ -410,8 +477,16 @@ function createLocalStorageProvider(options = {}) {
   // Return the same verified file handle that was opened without following a
   // final symlink. Callers must close it (or create an auto-closing stream).
   // This avoids resolving an internal path a second time after verification.
+  // `path` names the file while the handle is open: a saved version kept in
+  // pieces is rebuilt for the reader and removed again on close.
   async function openVerifiedRead(key, expected = {}) {
     const absolutePath = resolveKey(key);
+    const list = packedList(key);
+    if (list) {
+      checkExpected(expected, list.sizeBytes, list.checksumSha256);
+      const restored = await pieces.restoreFile(absolutePath, piecesFolder(key), list);
+      return { handle: restored.handle, stat: await restored.handle.stat(), checksumSha256: list.checksumSha256, path: restored.path };
+    }
     const { handle, stat } = await openSafeDescendantFile(
       absolutePath,
       'Durable storage object is missing.'
@@ -426,14 +501,16 @@ function createLocalStorageProvider(options = {}) {
           && String(expected.checksumSha256).toLowerCase() !== checksumSha256) {
         throw storageError('STORAGE_CHECKSUM_MISMATCH', 'Durable storage object checksum does not match its record.');
       }
-      return { handle, stat, checksumSha256 };
+      return { handle, stat, checksumSha256, path: absolutePath };
     } catch (error) {
       await handle.close();
       throw error;
     }
   }
 
-  async function copyVerified(sourceKey, destinationKey, expected = {}) {
+  // Copy a stored file. `share` lets an unchanging file (the demo every guest
+  // starts from) occupy its space once however many projects hold it.
+  async function copyVerified(sourceKey, destinationKey, expected = {}, { share = false } = {}) {
     const opened = await openVerifiedRead(sourceKey, expected);
     const destination = prepareWrite(destinationKey);
     if (fs.existsSync(destination)) {
@@ -441,6 +518,13 @@ function createLocalStorageProvider(options = {}) {
       throw storageError('STORAGE_OBJECT_EXISTS', 'Durable storage object already exists.');
     }
     const partial = `${destination}.partial-${crypto.randomBytes(8).toString('hex')}`;
+    if (share && opened.path === resolveKey(sourceKey)) {
+      const linked = await fs.promises.link(opened.path, destination).then(() => true, () => false);
+      if (linked) {
+        await opened.handle.close();
+        return { key: destinationKey, sizeBytes: opened.stat.size, checksumSha256: opened.checksumSha256 };
+      }
+    }
     try {
       await pipeline(
         opened.handle.createReadStream({ autoClose: false }),
@@ -525,6 +609,12 @@ function createLocalStorageProvider(options = {}) {
   }
 
   function remove(key) {
+    const removedList = isProjectStorageKey(key, { kind: 'checkpoints' }) && !key.endsWith(pieces.PIECES_SUFFIX)
+      ? removeFile(`${key}${pieces.PIECES_SUFFIX}`) : false;
+    return removeFile(key) || removedList;
+  }
+
+  function removeFile(key) {
     if (!isProjectStorageKey(key)) {
       throw storageError('INVALID_STORAGE_KEY', 'Durable removal requires a project-scoped storage key.');
     }
@@ -569,6 +659,9 @@ function createLocalStorageProvider(options = {}) {
     kind: 'local',
     root,
     resolveKey,
+    sizeOf,
+    packCheckpoint,
+    openPackedDownload,
     prepareWrite,
     putFileFromPath,
     putFileFromHandle,

@@ -43,7 +43,7 @@ function authRoutes({
       const copied = await durableStorage.copyVerified(template.storageUri, copiedKey, {
         checksumSha256: template.checksumSha256,
         sizeBytes: template.sizeBytes,
-      });
+      }, { share: true });
       const workspace = await db.createDemoGuestCheckpoint({
         userId: provisioned.user.id,
         projectId: provisioned.project.id,

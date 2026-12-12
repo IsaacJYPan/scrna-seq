@@ -63,4 +63,13 @@ pr$setErrorHandler(function(req, res, err) {
   res$status <- 500
   return(list(error = paste("Backend Exception:", err$message)))
 })
+# Runs between requests, never during one.
+release_idle_memory <- function() {
+  tryCatch({
+    released <- get("release_idle_sessions", envir = pr$environment)()
+    if (length(released)) cat("[R] Released", length(released), "idle saved analysis session(s).\n")
+  }, error = function(e) cat("[R] Idle session check failed:", conditionMessage(e), "\n"))
+  later::later(release_idle_memory, 60)
+}
+later::later(release_idle_memory, 60)
 pr$run(host = plumber_host, port = plumber_port)

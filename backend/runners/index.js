@@ -167,8 +167,8 @@ function createRunnerIntegration({ db, localProvider, computeMode, deriveRStateK
   function heldOnServer(record) {
     if (!localProvider || !record || typeof record.storage_uri !== 'string') return false;
     try {
-      const stat = fs.lstatSync(localProvider.resolveKey(record.storage_uri));
-      return stat.isFile() && (record.size_bytes === null || record.size_bytes === undefined || stat.size === Number(record.size_bytes));
+      const size = localProvider.sizeOf(record.storage_uri);
+      return size !== null && (record.size_bytes === null || record.size_bytes === undefined || size === Number(record.size_bytes));
     } catch {
       return false;
     }

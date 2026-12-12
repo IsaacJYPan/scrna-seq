@@ -481,6 +481,8 @@ function rChildEnv(config, port, analysisRoot, { platform = process.platform, so
     ANALYSIS_ROOT: analysisRoot,
     NODE_ENV: 'production',
     CAIRN_RUNTIME_LOCAL_INSTALL: '1',
+    // Saved versions stay whole here, so R compresses them itself.
+    CAIRN_COMPRESS_SAVED_VERSIONS: '1',
     R_MAX_ACTIVE_SESSION_BYTES_PER_SESSION: String(Math.max(GIB, Math.floor(total * 0.4))),
     R_MAX_ACTIVE_SESSION_BYTES_PER_USER: String(Math.max(2 * GIB, Math.floor(total * 0.5))),
     R_MAX_ACTIVE_SESSION_BYTES: String(Math.max(4 * GIB, Math.floor(total * 0.6))),

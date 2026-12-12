@@ -822,6 +822,8 @@ function(req, res) {
       )
     )
     atomic_write_completion_receipt(receipt_binding, response_out)
+    tryCatch(remember_saved_working_copy(storage_key, validate_internal_state_key(req$HTTP_X_OBJECT_ID)),
+             error = function(e) NULL)
     response_out
   }, error = function(e) {
     res$status <- 500
@@ -905,7 +907,9 @@ function(req, res) {
     } else {
       obj <- NormalizeData(obj, normalization.method = norm_method, scale.factor = scale_factor, verbose = FALSE)
       obj <- FindVariableFeatures(obj, selection.method = "vst", nfeatures = nfeatures, verbose = FALSE)
-      obj <- ScaleData(obj, features = rownames(obj), verbose = FALSE)
+      # PCA uses the variable genes only; scaling every gene takes many times the
+      # memory. A heatmap scales any other gene it needs.
+      obj <- ScaleData(obj, features = VariableFeatures(obj), verbose = FALSE)
     }
 
     npcs <- min(pca_dims, ncol(obj) - 1, nrow(obj) - 1, 100, na.rm = TRUE)
@@ -1538,7 +1542,11 @@ function(req, res) {
     if (!grepl("\\.rds$", safe_path, ignore.case = TRUE)) {
       stop("Only RDS checkpoints can be loaded.")
     }
-    if (!file.exists(safe_path)) stop("Checkpoint file not found.")
+    if (!file.exists(safe_path)) {
+      if (is.null(expected_checksum) || !nzchar(expected_checksum)) stop("Checkpoint checksum is required.")
+      safe_path <- restore_saved_version(safe_path)
+      on.exit(unlink(safe_path), add = TRUE)
+    }
 
     # Optional size check (defense-in-depth; the server passes the recorded size).
     if (!is.null(expected_size) && !is.na(expected_size)) {
@@ -1609,6 +1617,12 @@ function(req, res) {
       r_version = as.character(getRversion())
     )
 
+    rm(bundle)
+    shared <- share_equal_matrix_parts(loaded_obj, raw_loaded)
+    loaded_obj <- shared$global
+    raw_loaded <- shared$raw
+    rm(shared)
+
     # Reattach into the live session for THIS request's X-Object-ID (the LAST step). The
     # postroute hook persists global_obj/raw_obj for that key only — no other object key
     # is mutated.
@@ -1635,7 +1649,10 @@ function(req, res) {
     tryCatch(
       {
         store_active_session(sid, global_obj, raw_obj)
-        if (!hydration_only) atomic_write_completion_receipt(receipt_binding, summary_out)
+        if (!hydration_only) {
+          atomic_write_completion_receipt(receipt_binding, summary_out)
+          drop_saved_working_copy(storage_key, sid)
+        }
       },
       error = function(receipt_error) {
         global_obj <<- prior_global
@@ -4514,8 +4531,17 @@ build_pub_plot <- function(params) {
     }
     valid_features <- intersect(features, rownames(global_obj))
     if (length(valid_features) == 0) stop("None of the requested features found in dataset")
+    # Saved scaled values cover the variable genes. DoHeatmap drops any other
+    # gene, so scale just the requested ones for this plot.
+    heatmap_obj <- global_obj
+    scaled_genes <- tryCatch(rownames(LayerData(global_obj, layer = "scale.data")), error = function(e) character())
+    if (length(setdiff(valid_features, scaled_genes)) > 0) {
+      heatmap_obj <- DietSeurat(global_obj, features = valid_features, layers = c("counts", "data"),
+                                assays = DefaultAssay(global_obj))
+      heatmap_obj <- ScaleData(heatmap_obj, features = valid_features, verbose = FALSE)
+    }
     # Group names sit flat and centred over their columns.
-    p <- DoHeatmap(global_obj, features = valid_features, group.by = group_by,
+    p <- DoHeatmap(heatmap_obj, features = valid_features, group.by = group_by,
                    angle = 0, hjust = 0.5, vjust = 1.5, size = font_size / ggplot2::.pt)
 
   } else if (plot_type == "Violin") {

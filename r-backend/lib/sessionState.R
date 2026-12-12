@@ -214,7 +214,8 @@ store_active_session <- function(sid, global_value, raw_value) {
     saved_revision = live_saved_revision,
     owner = owner,
     size_bytes = size_bytes,
-    last_access = next_active_session_access()
+    last_access = next_active_session_access(),
+    last_used_at = as.numeric(Sys.time())
   )
   impacted <- unique(c(sid, victims))
   prior <- lapply(impacted, function(key) {
@@ -241,10 +242,92 @@ load_active_session <- function(sid) {
   if (!exists(sid, envir = active_sessions, inherits = FALSE)) return(NULL)
   entry <- active_sessions[[sid]]
   entry$last_access <- next_active_session_access()
+  entry$last_used_at <- as.numeric(Sys.time())
   entry$size_bytes <- session_entry_size(entry)
   entry$owner <- active_session_owner(sid)
   active_sessions[[sid]] <- entry
   entry
+}
+
+# An open analysis nobody has used for a while gives its memory back. Only a
+# version with nothing unsaved is released: the app reopens it from its saved
+# file when its owner returns. 0 turns this off.
+session_idle_minutes <- function() {
+  minutes <- suppressWarnings(as.numeric(Sys.getenv("R_SESSION_IDLE_MINUTES", unset = "30")))
+  if (length(minutes) != 1 || is.na(minutes) || !is.finite(minutes) || minutes < 0) 30 else minutes
+}
+
+release_idle_sessions <- function(now = as.numeric(Sys.time()), idle_minutes = session_idle_minutes()) {
+  if (idle_minutes <= 0) return(invisible(character()))
+  keys <- ls(envir = active_sessions, all.names = TRUE)
+  idle <- keys[vapply(keys, function(key) {
+    entry <- active_sessions[[key]]
+    grepl(":obj-ao_", key, fixed = TRUE) && is.numeric(entry$last_used_at) &&
+      now - entry$last_used_at >= idle_minutes * 60 &&
+      !is.null(entry$saved_revision) && identical(as.numeric(entry$live_revision), as.numeric(entry$saved_revision))
+  }, logical(1))]
+  if (length(idle) == 0) return(invisible(idle))
+  rm(list = idle, envir = active_sessions)
+  # Between requests these only repeat what active_sessions holds; left alone
+  # they would keep the released object alive.
+  restore_active_session()
+  if ("ggplot2" %in% loadedNamespaces()) ggplot2::set_last_plot(NULL)
+  invisible(gc(full = TRUE))
+  invisible(idle)
+}
+
+# Saving makes a new version, which is then opened from its file. The working
+# copy it was saved from holds the same contents under the earlier version's
+# key: left there it takes the memory twice, and opening the earlier version
+# would show the later one. It is dropped once the new version is open, unless
+# it was changed again in between.
+saved_working_copies <- new.env(parent = emptyenv())
+
+remember_saved_working_copy <- function(storage_key, sid) {
+  if (!is.null(job_scoped_active_session_key(sid))) return(invisible(FALSE))
+  known <- ls(envir = saved_working_copies, all.names = TRUE)
+  if (length(known) >= 256L) rm(list = known, envir = saved_working_copies)
+  saved_working_copies[[storage_key]] <- list(sid = sid, live_revision = live_revision)
+  invisible(TRUE)
+}
+
+drop_saved_working_copy <- function(storage_key, opened_sid) {
+  saved <- saved_working_copies[[storage_key]]
+  if (is.null(saved) || identical(saved$sid, opened_sid) ||
+      !identical(active_session_owner(saved$sid), active_session_owner(opened_sid))) return(invisible(FALSE))
+  rm(list = storage_key, envir = saved_working_copies)
+  entry <- active_sessions[[saved$sid]]
+  if (is.null(entry) || !identical(as.numeric(entry$live_revision), as.numeric(saved$live_revision))) return(invisible(FALSE))
+  rm(list = saved$sid, envir = active_sessions)
+  invisible(TRUE)
+}
+
+# Normalizing keeps each matrix's layout, so counts and normalized values hold
+# two equal copies of where the non-zero entries sit, and the unfiltered counts
+# can repeat the filtered ones. A loaded file brings separate copies back;
+# point them at one. Values are untouched.
+share_equal_matrix_parts <- function(obj, raw = NULL) {
+  layers_of <- function(object, assay) {
+    value <- tryCatch(object@assays[[assay]], error = function(e) NULL)
+    if (inherits(value, "Assay5")) value@layers else NULL
+  }
+  for (assay in names(obj@assays)) {
+    layers <- layers_of(obj, assay)
+    for (data_name in grep("^data(\\.|$)", names(layers), value = TRUE)) {
+      counts <- layers[[sub("^data", "counts", data_name)]]
+      data <- layers[[data_name]]
+      if (!inherits(counts, "dgCMatrix") || !inherits(data, "dgCMatrix")) next
+      if (identical(counts@i, data@i) && identical(counts@p, data@p)) {
+        obj@assays[[assay]]@layers[[data_name]]@i <- counts@i
+        obj@assays[[assay]]@layers[[data_name]]@p <- counts@p
+      }
+    }
+    raw_layers <- if (inherits(raw, "Seurat")) layers_of(raw, assay) else NULL
+    for (name in intersect(grep("^counts", names(layers), value = TRUE), names(raw_layers))) {
+      if (identical(raw_layers[[name]], layers[[name]])) raw@assays[[assay]]@layers[[name]] <- layers[[name]]
+    }
+  }
+  list(global = obj, raw = raw)
 }
 
 # Heavy compute hydrates a durable checkpoint under an exact job-scoped key.

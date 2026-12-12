@@ -85,12 +85,53 @@ atomic_save_rds <- function(value, destination) {
   temp_path <- paste0(destination, ".partial-", Sys.getpid(), "-", sample.int(1000000000, 1))
   completed <- FALSE
   on.exit(if (!completed && file.exists(temp_path)) unlink(temp_path), add = TRUE)
-  # Fast gzip: default level 6 takes many minutes for a multi-gigabyte study
-  # and gains little. readRDS reads either level.
-  connection <- gzfile(temp_path, open = "wb", compression = 1L)
-  tryCatch(saveRDS(value, file = connection), finally = close(connection))
+  # The server stores saved versions as compressed pieces shared between them
+  # (backend/storagePieces.js), which needs the plain bytes. A connected
+  # computer keeps whole files, so there R compresses: level 1, because the
+  # default takes many minutes for a multi-gigabyte study and gains little.
+  connection <- if (identical(Sys.getenv("CAIRN_COMPRESS_SAVED_VERSIONS"), "1"))
+    gzfile(temp_path, open = "wb", compression = 1L) else file(temp_path, open = "wb")
+  # An open connection already decides the compression, which R points out on
+  # every save.
+  tryCatch(withCallingHandlers(saveRDS(value, file = connection), warning = function(w) {
+    if (grepl("'compress' is ignored", conditionMessage(w), fixed = TRUE)) invokeRestart("muffleWarning")
+  }), finally = close(connection))
   if (!file.rename(temp_path, destination)) stop("Unable to finalize checkpoint file.")
   completed <- TRUE
+}
+
+# A saved version is usually kept as pieces shared with the project's other
+# versions (backend/storagePieces.js). This rebuilds the exact file for one
+# read; the caller removes it. The caller also checks it against the version's
+# recorded size and checksum before opening it.
+restore_saved_version <- function(path) {
+  listing_path <- paste0(path, ".pieces.json")
+  if (!file.exists(listing_path)) stop("Checkpoint file not found.")
+  listing <- jsonlite::fromJSON(listing_path, simplifyVector = FALSE)
+  hashes <- vapply(listing$pieces, function(piece) as.character(piece[[1]]), character(1))
+  sizes <- vapply(listing$pieces, function(piece) as.numeric(piece[[2]]), numeric(1))
+  if (!identical(as.integer(listing$version), 1L) || !length(hashes) ||
+      any(!grepl("^[0-9a-f]{64}$", hashes)) || anyNA(sizes) || any(sizes < 1 | sizes > 1024^2)) {
+    stop("Checkpoint piece list is damaged.")
+  }
+  folder <- file.path(dirname(dirname(path)), "pieces")
+  # tempfile() leaves the random seed alone, unlike sample().
+  restored <- tempfile("restored-", tmpdir = dirname(path), fileext = ".rds")
+  output <- file(restored, open = "wb")
+  completed <- FALSE
+  on.exit({ if (!is.null(output)) close(output); if (!completed) unlink(restored) }, add = TRUE)
+  for (index in seq_along(hashes)) {
+    piece_path <- file.path(folder, paste0(hashes[[index]], ".gz"))
+    if (!file.exists(piece_path)) stop("Part of this checkpoint is missing.")
+    packed <- readBin(piece_path, "raw", n = file.info(piece_path)$size)
+    bytes <- memDecompress(packed, type = "gzip")
+    if (length(bytes) != sizes[[index]]) stop("Part of this checkpoint is damaged.")
+    writeBin(bytes, output)
+  }
+  close(output)
+  output <- NULL
+  completed <- TRUE
+  restored
 }
 
 atomic_write_csv <- function(value, destination) {

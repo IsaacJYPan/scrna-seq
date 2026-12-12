@@ -178,6 +178,20 @@ function createJobWorker(options = {}) {
   } = options;
 
   // Slurm target (phase 3): cluster execution for jobs routed to 'slurm'.
+  // Before a saved version is recorded, store it as pieces shared with the
+  // project's other versions. The whole file stays valid if this fails.
+  async function shareSavedVersion(input) {
+    const key = input?.checkpointArtifact?.internalStorageKey;
+    if (key && typeof storageProvider.packCheckpoint === 'function') {
+      try {
+        await storageProvider.packCheckpoint(key);
+      } catch (error) {
+        logger.warn?.(`[worker] a saved version was kept as a whole file (${error?.code || 'error'}).`);
+      }
+    }
+    return input;
+  }
+
   const slurmExecutor = options.slurmExecutor || createSlurmExecutor({ db });
   async function slurmResourcesForJob(jobId) {
     const { rows } = await db.query(
@@ -555,20 +569,20 @@ function createJobWorker(options = {}) {
             input,
             withNow({}, resolveNowTs())
           ),
-        completePbmcPipelineResult: (input) =>
+        completePbmcPipelineResult: async (input) =>
           db.completePbmcPipelineResultByWorker(
             jobId,
             workerId,
             claimToken,
-            input,
+            await shareSavedVersion(input),
             withNow({}, resolveNowTs())
           ),
-        completeSeuratPipelineResult: (input) =>
+        completeSeuratPipelineResult: async (input) =>
           db.completeSeuratPipelineResultByWorker(
             jobId,
             workerId,
             claimToken,
-            input,
+            await shareSavedVersion(input),
             withNow({}, resolveNowTs())
           ),
         completeDegFindMarkersResult: (input) =>
@@ -1035,20 +1049,20 @@ function createJobWorker(options = {}) {
           // Atomic checkpoint-producing completion: result object + job link + lineage
           // edge + checkpoint artifact + summary artifact in ONE claim-guarded transaction,
           // so an artifact failure can't leave a partial result.
-          completePbmcPipelineResult: (input) =>
+          completePbmcPipelineResult: async (input) =>
             db.completePbmcPipelineResultByWorker(
               jobId,
               workerId,
               claimToken,
-              input,
+              await shareSavedVersion(input),
               withNow({}, resolveNowTs())
             ),
-          completeSeuratPipelineResult: (input) =>
+          completeSeuratPipelineResult: async (input) =>
             db.completeSeuratPipelineResultByWorker(
               jobId,
               workerId,
               claimToken,
-              input,
+              await shareSavedVersion(input),
               withNow({}, resolveNowTs())
             ),
           // Atomic DEG completion: the local_internal marker-table artifact + the metadata-only

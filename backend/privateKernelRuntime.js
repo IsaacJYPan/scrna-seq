@@ -15,7 +15,7 @@ const { validateEnvironmentManifest, summarizeEnvironmentManifest, assertEnviron
 const { validatePrivateKernelExportRequest, extractPrivateKernelFile, PRIVATE_KERNEL_PUBLICATION_ID_RE,
   MAX_PRIVATE_KERNEL_EXPORT_BYTES } = require('./privateKernelExports');
 const { startPrivateKernelStream } = require('./privateKernelStream');
-const { getPrivateRArtifactPolicy } = require('./privateRArtifactPolicy');
+const { getPrivateRArtifactPolicy, sessionInputsFit } = require('./privateRArtifactPolicy');
 
 const KERNEL_ID = /^pk_[0-9a-f]{16,64}$/;
 const GENERATION = /^[0-9a-f]{64}$/;
@@ -63,23 +63,23 @@ function resourcePolicy(env) {
 }
 function validateInputs(raw, projectId, artifactPolicy = { maxInputFileBytes: MAX_INPUT_BYTES, maxInputTotalBytes: MAX_STAGED_BYTES }) {
   if (!Array.isArray(raw) || raw.length > 6) throw failure('PRIVATE_KERNEL_INPUT_INVALID','Select at most five files and one analysis checkpoint.');
-  const ids = new Set(); let checkpoints = 0; let total = 0;
+  const ids = new Set(); let checkpoints = 0;
   const inputs = raw.map(input => {
     if (!input || !scopedId(input.id) || !scopedId(input.versionId) || ids.has(input.id)
         || typeof input.name !== 'string' || !input.name || input.name.length > 200 || /[\p{Cc}]/u.test(input.name)
         || !['checkpoint','input'].includes(input.role) || !/^[a-z][a-z0-9_-]{0,39}$/.test(input.type || '')
         || !/^[a-z][a-z0-9_-]{0,19}$/.test(input.format || '')
         || !/^[0-9a-f]{64}$/.test(input.checksumSha256 || '') || !Number.isSafeInteger(input.sizeBytes)
-        || input.sizeBytes < 0 || input.sizeBytes > artifactPolicy.maxInputFileBytes
+        || input.sizeBytes < 0 || !sessionInputsFit([input], artifactPolicy)
         || !storage.isProjectStorageKey(input.internalStorageKey,{projectId})) {
       throw failure('PRIVATE_KERNEL_INPUT_INVALID','A selected input version is invalid or exceeds its size limit.');
     }
-    ids.add(input.id); total += input.sizeBytes;
+    ids.add(input.id);
     if (input.role === 'checkpoint') { checkpoints++; if (input.format !== 'rds') throw failure('PRIVATE_KERNEL_INPUT_INVALID','An analysis checkpoint must be an RDS artifact.'); }
     return { id:input.id, versionId:input.versionId, type:input.type, format:input.format, name:input.name,
       internalStorageKey:input.internalStorageKey,checksumSha256:input.checksumSha256,sizeBytes:input.sizeBytes,role:input.role };
   });
-  if (checkpoints > 1 || raw.length-checkpoints > 5 || total > artifactPolicy.maxInputTotalBytes) throw failure('PRIVATE_KERNEL_INPUT_INVALID','The selected input collection exceeds the private kernel limit.');
+  if (checkpoints > 1 || raw.length-checkpoints > 5 || !sessionInputsFit(inputs, artifactPolicy)) throw failure('PRIVATE_KERNEL_INPUT_INVALID','The selected input collection exceeds the private kernel limit.');
   return inputs;
 }
 

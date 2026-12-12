@@ -417,15 +417,17 @@ function createSlurmExecutor({ db, env = process.env, transport: injected } = {}
     const runDir = runDirFor(jobId);
     const opened = await provider.openVerifiedRead(checkpoint.internalStorageKey,
       { sizeBytes: checkpoint.sizeBytes, checksumSha256: checkpoint.checksumSha256 });
-    await opened.handle.close();
+    let staged = false;
+    const closeInput = async () => { if (!staged) { staged = true; await opened.handle.close(); } };
     const slurmJobId = await submitAndWait({ jobId, runDir, heartbeat, log, isCanceled, stage: async (write) => {
       await transport.exec(['mkdir', '-p', `${runDir}/input`, `${runDir}/output`, `${runDir}/lib`]);
       await transport.put(path.join(ROOT, 'r-backend', analysis.runner), `${runDir}/${analysis.runner}`);
       await transport.put(path.join(ROOT, 'r-backend', 'lib', analysis.lib), `${runDir}/lib/${analysis.lib}`);
-      await transport.put(provider.resolveKey(checkpoint.internalStorageKey), `${runDir}/input/checkpoint.rds`);
+      await transport.put(opened.path, `${runDir}/input/checkpoint.rds`);
+      await closeInput();
       await write('params.json', JSON.stringify(params));
       await write('job.sh', jobScript(config, { jobId, runDir, resources, runner: analysis.runner }));
-    } });
+    } }).finally(closeInput);
 
     const resultLocal = `${tablePath}.result.json`;
     await fs.promises.mkdir(path.dirname(tablePath), { recursive: true });
@@ -484,13 +486,15 @@ function createSlurmExecutor({ db, env = process.env, transport: injected } = {}
     const work = `${runDir}/work`;
     const containerWork = config.sandboxExec.some((t) => t.includes('{work}')) ? '/work' : work;
     const opened = await provider.openVerifiedRead(checkpointStorageKey, { sizeBytes: checkpointSizeBytes, checksumSha256: checkpointChecksumSha256 });
-    await opened.handle.close();
-    const remote = await remoteInputsForJob(jobId);
+    let staged = false;
+    const closeInput = async () => { if (!staged) { staged = true; await opened.handle.close(); } };
+    const remote = await remoteInputsForJob(jobId).catch(async (error) => { await closeInput(); throw error; });
     await submitAndWait({ jobId, runDir, heartbeat, log, isCanceled, failureLabel: 'R console (last lines)', stage: async (write) => {
       await transport.exec(['mkdir', '-p', `${work}/input/files`, `${work}/output`, `${work}/tmp`, `${work}/home`, `${work}/ctmp`]);
       await transport.put(path.join(ROOT, 'r-backend/expert-runner.R'), `${work}/expert-runner.R`);
       await transport.put(path.join(ROOT, 'r-backend/confine.py'), `${work}/confine.py`);
-      await transport.put(provider.resolveKey(checkpointStorageKey), `${work}/input/checkpoint.rds`);
+      await transport.put(opened.path, `${work}/input/checkpoint.rds`);
+      await closeInput();
       await write('work/input/analysis.R', script);
       // Files from the sandbox's remote folders are copied on the cluster from
       // their verified real paths; the script reads them with input_path().
@@ -498,9 +502,8 @@ function createSlurmExecutor({ db, env = process.env, transport: injected } = {}
       for (const input of privateInputs) {
         const opened = await provider.openVerifiedRead(input.internalStorageKey,
           { sizeBytes: input.sizeBytes, checksumSha256: input.checksumSha256 });
-        await opened.handle.close();
         const filename = `${input.id}${path.extname(input.originalFilename).toLowerCase()}`;
-        await transport.put(provider.resolveKey(input.internalStorageKey), `${work}/input/files/${filename}`);
+        try { await transport.put(opened.path, `${work}/input/files/${filename}`); } finally { await opened.handle.close(); }
         manifest.push({ id: input.id, name: input.originalFilename, filename,
           sizeBytes: input.sizeBytes, checksumSha256: input.checksumSha256 });
       }
@@ -524,7 +527,7 @@ function createSlurmExecutor({ db, env = process.env, transport: injected } = {}
       await write('work/input/input-manifest.json', JSON.stringify(manifest));
       await transport.exec(['chmod', '-R', 'a-w', `${work}/input`, `${work}/expert-runner.R`, `${work}/confine.py`]);
       await write('job.sh', sandboxJobScript(config, { jobId, runDir, work, containerWork, resources }));
-    } });
+    } }).finally(closeInput);
 
     const listing = await transport.exec(['tar', '-tvzf', `${runDir}/outputs.tar.gz`], { timeoutMs: 300000 });
     let listed = 0;

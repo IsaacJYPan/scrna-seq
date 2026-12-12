@@ -55,7 +55,11 @@ function listServerFiles(localProvider, key, limit = 2000) {
   let absolute;
   try { absolute = localProvider.resolveKey(key); } catch { return []; }
   let stat;
-  try { stat = fs.lstatSync(absolute); } catch { return []; }
+  try { stat = fs.lstatSync(absolute); } catch {
+    // A saved version kept in pieces is downloaded as the whole file.
+    const sizeBytes = typeof localProvider.sizeOf === 'function' ? localProvider.sizeOf(key) : null;
+    return sizeBytes === null ? [] : [{ key, sizeBytes }];
+  }
   if (stat.isSymbolicLink()) return [];
   if (stat.isFile()) return [{ key, sizeBytes: stat.size }];
   if (!stat.isDirectory()) return [];
@@ -196,7 +200,7 @@ function createRunnerStorageProvider({ store, runnerId, localProvider, timeoutMs
     throw storageErrorFrom(error);
   });
   const hasLocal = (key) => {
-    try { return fs.existsSync(localProvider.resolveKey(key)); } catch { return false; }
+    try { return fs.existsSync(localProvider.resolveKey(key)) || localProvider.sizeOf?.(key) != null; } catch { return false; }
   };
   return Object.freeze({
     kind: 'runner',

@@ -4,6 +4,8 @@ const crypto = require('crypto');
 
 const express = require('express');
 const fs = require('fs');
+const { Readable } = require('stream');
+const { pipeline } = require('stream/promises');
 const storage = require('../storage');
 
 function sendError(res, error) {
@@ -110,6 +112,15 @@ function runnerApiRoutes({ store, localProvider }) {
       const absolute = localProvider.resolveKey(key);
       let stat;
       try { stat = fs.lstatSync(absolute); } catch { stat = null; }
+      if (!stat) {
+        const packed = localProvider.openPackedDownload(key);
+        if (packed) {
+          // Already compressed on disk, so it is sent as it is.
+          res.set({ 'Content-Type': 'application/octet-stream', 'Content-Encoding': 'gzip',
+            'Content-Length': String(packed.sizeBytes), 'Cache-Control': 'no-transform' });
+          return await pipeline(Readable.from(packed.chunks), res);
+        }
+      }
       if (!stat || !stat.isFile()) return res.status(404).json({ error: 'File not found.', code: 'FILE_NOT_FOUND' });
       res.set('Content-Type', 'application/octet-stream');
       res.set('Content-Length', String(stat.size));

@@ -63,4 +63,19 @@ function effectivePrivateRArtifactPolicy(runtime, env = process.env) {
   });
 }
 
-module.exports = { getPrivateRArtifactPolicy, validatePrivateRArtifactPolicy, effectivePrivateRArtifactPolicy, LEGACY_OUTPUT_BYTES };
+// Saved versions are kept as plain bytes (compressed in pieces on disk), about
+// four times the size they had as compressed files. The dataset a session opens
+// is measured against that, and does not use up the allowance for added files.
+// The free-space check still covers all of it.
+const OPENED_DATASET_FACTOR = 4;
+
+function sessionInputsFit(inputs, policy) {
+  let files = 0;
+  return inputs.every(({ role, sizeBytes }) => {
+    if (role === 'checkpoint') return sizeBytes <= policy.maxInputFileBytes * OPENED_DATASET_FACTOR;
+    files += sizeBytes;
+    return sizeBytes <= policy.maxInputFileBytes;
+  }) && files <= policy.maxInputTotalBytes;
+}
+
+module.exports = { sessionInputsFit, getPrivateRArtifactPolicy, validatePrivateRArtifactPolicy, effectivePrivateRArtifactPolicy, LEGACY_OUTPUT_BYTES };

@@ -214,8 +214,8 @@ disk reserve and transfer time report the actual broker controls.
 | Variable | Default | Purpose |
 | --- | --- | --- |
 | `PRIVATE_R_MAX_OUTPUT_BYTES` | `536870912` | Maximum named RDS/CSV save, further bounded by remaining quota. |
-| `PRIVATE_R_MAX_INPUT_FILE_BYTES` | `536870912` | Maximum selected saved version for a private session. |
-| `PRIVATE_R_MAX_INPUT_TOTAL_BYTES` | `1073741824` | Total selected input bytes staged for one session. |
+| `PRIVATE_R_MAX_INPUT_FILE_BYTES` | `536870912` | Maximum added file for a private session. The dataset it opens may be four times this, because saved versions are measured uncompressed. |
+| `PRIVATE_R_MAX_INPUT_TOTAL_BYTES` | `1073741824` | Total bytes of added files staged for one session, not counting the opened dataset. |
 | `PRIVATE_R_MANAGED_QUOTA_BYTES` | `5368709120` | Saved versions plus outstanding reservations for one researcher/project. |
 | `PRIVATE_R_DISK_RESERVE_BYTES` | `1073741824` | Free-space floor after shared runtime reservations. |
 | `PRIVATE_R_TRANSFER_TIMEOUT_SECONDS` | `900` | Bounded private publication stream lifetime. |
@@ -1481,3 +1481,23 @@ parameters are exposed.
 The worker writes one JSON log line per finished job
 (`{"event":"job.finished","jobType":…,"status":…,"durationMs":…,"errorCode":…}`),
 so failing job types can be followed without reading container logs.
+
+## Disk and memory used by saved versions
+
+Saved versions of one project share their unchanged parts. Each version made on
+this server is cut into pieces, every distinct piece is stored once, compressed,
+under `projects/<project>/checkpoints/pieces/`, and the version keeps a list
+(`checkpoint.rds.pieces.json`). Opening a version rebuilds the exact file and
+checks it against its recorded checksum. Back up the whole storage folder
+together: a version needs both its list and its pieces. Pieces are never shared
+between projects.
+
+Limits: versions saved before this remain whole files, results from connected
+computers and Slurm are stored whole, and pieces left behind by a failed or
+removed version are not cleaned up.
+
+In memory, R keeps one copy of a matrix that the saved analysis holds twice, and
+scales only the variable genes. A saved analysis nobody has used for
+`R_SESSION_IDLE_MINUTES` (30 by default, 15 for the demo, 0 to turn this off) is
+released from memory if it has no unsaved changes. The app reopens it from disk
+when someone returns to it.

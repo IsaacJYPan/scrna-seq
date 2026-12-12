@@ -1471,6 +1471,8 @@ export default function App() {
       }
       pipelineProbeAttemptsRef.current = 0;
       pipelineProbeAttachedRef.current = true;
+      // It is open, so if R releases it later it may be reopened again.
+      liveReopenTriedRef.current.delete(objectId);
       finishLiveReload(true);
       setLiveRecoveryNotice('');
       const serverUnsaved = serverUnsavedLiveChanges(state);
