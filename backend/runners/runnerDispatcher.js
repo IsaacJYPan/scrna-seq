@@ -20,6 +20,8 @@ function createRunnerDispatcher({
   scanIntervalMs = 5000, pollIntervalMs = 2000, leaseSeconds, createWorker = createJobWorker,
 }) {
   const workers = new Map();
+  // Runners whose loop was started for an earlier connection.
+  const outdated = new Set();
   // Artifact keys already present on the server, so each scan only checks new ones.
   const present = new Set();
   let backfilling = null;
@@ -40,6 +42,12 @@ function createRunnerDispatcher({
       const queued = await db.query(
         `SELECT 1 FROM jobs WHERE runner_id = $1 AND status = 'queued' LIMIT 1`, [runnerId]);
       if (!queued.rows[0]) return { ready: false, reason: 'IDLE' };
+      // The computer was connected again: its R now signs with another token,
+      // so this loop must not take jobs. The next scan starts a new one.
+      if ((await store.getRunnerApiToken(runnerId)) !== rApiToken) {
+        outdated.add(runnerId);
+        return { ready: false, reason: 'RUNNER_RECONNECTED' };
+      }
       let health;
       try {
         health = await callR({ method: 'GET', path: '/health', timeoutMs: 15000 });
@@ -88,6 +96,12 @@ function createRunnerDispatcher({
         .catch((error) => logger.warn(`[runners] result copy scan failed (${error && error.code ? error.code : (error && error.message) || 'error'}).`))
         .finally(() => { backfilling = null; });
     }
+    for (const runnerId of outdated) {
+      const worker = workers.get(runnerId);
+      workers.delete(runnerId);
+      if (worker) worker.stop().catch(() => {});
+    }
+    outdated.clear();
     for (const runnerId of active) {
       if (workers.has(runnerId) || stopping) continue;
       const worker = await workerFor(runnerId);

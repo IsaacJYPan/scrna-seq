@@ -106,7 +106,7 @@ function createRunnerIntegration({ db, localProvider, computeMode, deriveRStateK
         { code: 'INPUT_NOT_APPLICABLE', status: 409 });
     }
     if (holder?.revoked) {
-      throw Object.assign(new Error(`The input result is stored on ${computerLabel(holder)}, which is no longer connected. Choose another input.`),
+      throw Object.assign(new Error(`The input result is stored on ${computerLabel(holder)}, which is not connected. Connect it again on the Compute page, or choose another input.`),
         { code: 'INPUT_CHANGED', status: 409 });
     }
     if (holder && !(await store.listActiveRunnerIds()).includes(holder.id)) {
@@ -218,7 +218,7 @@ function createRunnerIntegration({ db, localProvider, computeMode, deriveRStateK
         { code: 'INPUT_NOT_APPLICABLE', status: 403 });
     }
     if (record.revoked_at) {
-      throw Object.assign(new Error(`This saved version is stored on ${place}, which is no longer connected, so it can't be copied.`),
+      throw Object.assign(new Error(`This saved version is stored on ${place}, which is not connected. Connect it again on the Compute page, then copy it.`),
         { code: 'INPUT_CHANGED', status: 409 });
     }
     if (!(await store.listActiveRunnerIds()).includes(record.runner_id)) {
@@ -273,7 +273,7 @@ function createRunnerIntegration({ db, localProvider, computeMode, deriveRStateK
     const error = holder.ownerUserId !== Number(userId)
       ? new Error("This saved version is stored on another member's computer, so it can't be opened here.")
       : holder.revoked
-        ? new Error(`This saved version is stored on ${place}, which is no longer connected, so it can't be opened.`)
+        ? new Error(`This saved version is stored on ${place}, which is not connected. Connect it again on the Compute page to open it.`)
         : new Error(`This saved version is stored on ${place}. Copy it to the server so any computer can open it, or choose ${place} for new analyses on the Compute page.`);
     throw Object.assign(error, { code: 'DATA_ON_OTHER_COMPUTER', status: 409, canCopyToServer: holder.ownerUserId === Number(userId) && !holder.revoked });
   }
@@ -389,7 +389,7 @@ function createRunnerIntegration({ db, localProvider, computeMode, deriveRStateK
         { code: 'DATA_ON_OTHER_COMPUTER', status: 409 });
     }
     if (holder.revoked_at) {
-      throw Object.assign(new Error(`This input file is kept on ${label(holder)}, which is no longer connected. Add the file again.`),
+      throw Object.assign(new Error(`This input file is kept on ${label(holder)}, which is not connected. Connect it again on the Compute page, or add the file again.`),
         { code: 'DATA_ON_OTHER_COMPUTER', status: 409 });
     }
     if (executionTarget && executionTarget !== 'local') {

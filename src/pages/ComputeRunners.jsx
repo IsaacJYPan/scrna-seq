@@ -85,7 +85,9 @@ export default function ComputeRunners({ isActive }) {
     if (runner?.id && !runner.isDefault) {
       await request('/api/runners/default', { method: 'PUT', body: JSON.stringify({ runnerId: runner.id }) });
     }
-    setPairing({ phase: 'success', message: `Connected "${runner.name}". New analyses run on it once it is online.` });
+    setPairing({ phase: 'success', message: runner.reconnected
+      ? `Connected "${runner.name}" again. Once it is online, the versions and files saved on it can be opened and new analyses run on it.`
+      : `Connected "${runner.name}". New analyses run on it once it is online.` });
     try {
       if (window.location.search.includes('pair=')) window.history.replaceState(null, '', window.location.pathname);
     } catch { /* address bar is cosmetic */ }
@@ -101,7 +103,7 @@ export default function ComputeRunners({ isActive }) {
   };
 
   const remove = async (runner) => {
-    if (!window.confirm(`Disconnect "${runner.name}"? Any analysis running or waiting on it will stop. Saved versions and files kept only on it can no longer be opened, even if you connect it again, so copy what you need to the server first.`)) return;
+    if (!window.confirm(`Disconnect "${runner.name}"? Any analysis running or waiting on it will stop. Saved versions and files kept only on it cannot be opened until you connect it again. They stay on that computer.`)) return;
     const result = await request(`/api/runners/${encodeURIComponent(runner.id)}`, { method: 'DELETE' });
     if (!result.ok) setState((current) => ({ ...current, error: result.error }));
     // The note that it was connected no longer holds.

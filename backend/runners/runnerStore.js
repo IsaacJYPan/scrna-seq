@@ -45,6 +45,12 @@ function normalizeUserCode(value) {
   return `${compact.slice(0, 4)}-${compact.slice(4)}`;
 }
 
+// The key a computer keeps beside the files it stores. Anything else is ignored,
+// so an older runner simply connects as a new computer.
+function computerKeyHash(value) {
+  return typeof value === 'string' && /^[0-9a-f]{64}$/.test(value) ? sha256(value) : null;
+}
+
 function cleanLabel(value, max) {
   if (typeof value !== 'string') return null;
   // eslint-disable-next-line no-control-regex
@@ -90,7 +96,7 @@ function createRunnerStore({ query, connect }) {
   }
 
   // ── Pairing ────────────────────────────────────────────────────────────
-  async function startPairing({ name, platform } = {}) {
+  async function startPairing({ name, platform, computerKey } = {}) {
     const deviceCode = crypto.randomBytes(32).toString('base64url');
     const expiresAt = new Date(Date.now() + PAIRING_TTL_MS);
     await query('DELETE FROM compute_runner_pairings WHERE expires_at < now() - interval \'1 day\'');
@@ -98,9 +104,9 @@ function createRunnerStore({ query, connect }) {
       const userCode = randomUserCode();
       try {
         await query(
-          `INSERT INTO compute_runner_pairings (device_code_hash, user_code, requested_name, platform, expires_at)
-           VALUES ($1, $2, $3, $4, $5)`,
-          [sha256(deviceCode), userCode, cleanLabel(name, 80), cleanLabel(platform, 80), expiresAt]
+          `INSERT INTO compute_runner_pairings (device_code_hash, user_code, requested_name, platform, expires_at, computer_key_hash)
+           VALUES ($1, $2, $3, $4, $5, $6)`,
+          [sha256(deviceCode), userCode, cleanLabel(name, 80), cleanLabel(platform, 80), expiresAt, computerKeyHash(computerKey)]
         );
         return { deviceCode, userCode, expiresAt: expiresAt.toISOString(), intervalSeconds: 3 };
       } catch (error) {
@@ -122,20 +128,35 @@ function createRunnerStore({ query, connect }) {
         throw codedError('INVALID_PAIRING_CODE', 'That code is wrong or has expired. Start pairing again on the runner.', 400);
       }
       if (pairing.runner_id) throw codedError('PAIRING_ALREADY_APPROVED', 'That code was already used.', 409);
-      const runnerId = `runner_${crypto.randomBytes(12).toString('hex')}`;
       const runnerToken = `${RUNNER_TOKEN_PREFIX}${crypto.randomBytes(32).toString('base64url')}`;
       const rApiToken = crypto.randomBytes(32).toString('hex');
-      const runnerName = cleanLabel(name, 80) || pairing.requested_name || 'My computer';
-      const inserted = await client.query(
-        `INSERT INTO compute_runners (id, owner_user_id, name, token_hash, r_api_token, platform)
-         VALUES ($1, $2, $3, $4, $5, $6) RETURNING *`,
-        [runnerId, Number(userId), runnerName, sha256(runnerToken), rApiToken, pairing.platform]
-      );
+      // The same computer, connected again by the same person, gets its earlier
+      // record back with new credentials, so what it stores can be opened again.
+      // The old credentials stop working. It keeps its name unless given another,
+      // and shows as offline until its runner is started.
+      const earlier = pairing.computer_key_hash ? await client.query(
+        `UPDATE compute_runners
+            SET token_hash = $3, r_api_token = $4, platform = COALESCE($5, platform),
+                name = COALESCE($6, name), revoked_at = NULL,
+                last_seen_at = CASE WHEN last_seen_at IS NOT NULL THEN LEAST(last_seen_at, now() - ($7::int * interval '1 millisecond')) END
+          WHERE owner_user_id = $1 AND computer_key_hash = $2 RETURNING *`,
+        [Number(userId), pairing.computer_key_hash, sha256(runnerToken), rApiToken, pairing.platform, cleanLabel(name, 80), ONLINE_WINDOW_MS]
+      ) : { rows: [] };
+      const reconnected = Boolean(earlier.rows[0]);
+      const runner = earlier.rows[0] || (await client.query(
+        `INSERT INTO compute_runners (id, owner_user_id, name, token_hash, r_api_token, platform, computer_key_hash)
+         VALUES ($1, $2, $3, $4, $5, $6, $7) RETURNING *`,
+        [`runner_${crypto.randomBytes(12).toString('hex')}`, Number(userId), cleanLabel(name, 80) || pairing.requested_name || 'My computer',
+          sha256(runnerToken), rApiToken, pairing.platform, pairing.computer_key_hash]
+      )).rows[0];
+      const runnerId = runner.id;
+      // The earlier connection can no longer answer what it was asked.
+      if (reconnected) await failOpenTasks(client, runnerId);
       await client.query(
         `UPDATE compute_runner_pairings
             SET approved_by = $1, runner_id = $2, pending_secret = $3
           WHERE device_code_hash = $4`,
-        [Number(userId), runnerId, JSON.stringify({ runnerToken, rApiToken }), pairing.device_code_hash]
+        [Number(userId), runnerId, JSON.stringify({ runnerToken, rApiToken, reconnected }), pairing.device_code_hash]
       );
       // The first runner a user pairs becomes where their analyses run.
       await client.query(
@@ -143,7 +164,7 @@ function createRunnerStore({ query, connect }) {
         [runnerId, Number(userId)]
       );
       const user = await client.query('SELECT default_runner_id FROM users WHERE id = $1', [Number(userId)]);
-      return publicRunner(inserted.rows[0], user.rows[0]?.default_runner_id);
+      return { ...publicRunner(runner, user.rows[0]?.default_runner_id), reconnected };
     });
   }
 
@@ -168,7 +189,8 @@ function createRunnerStore({ query, connect }) {
         `UPDATE compute_runner_pairings SET pending_secret = NULL, collected_at = now() WHERE device_code_hash = $1`,
         [pairing.device_code_hash]
       );
-      return { status: 'approved', runnerId: pairing.runner_id, name: named.rows[0]?.name || null, runnerToken: secret.runnerToken, rApiToken: secret.rApiToken };
+      return { status: 'approved', runnerId: pairing.runner_id, name: named.rows[0]?.name || null, reconnected: secret.reconnected === true,
+        runnerToken: secret.runnerToken, rApiToken: secret.rApiToken };
     });
   }
 
@@ -199,6 +221,19 @@ function createRunnerStore({ query, connect }) {
     return { id: rows[0].id, ownerUserId: Number(rows[0].owner_user_id), name: rows[0].name };
   }
 
+  // Lets a computer connected before computers kept a key be recognised later.
+  // A key already in use by another record of the same person is left alone.
+  async function rememberComputer(runner, computerKey) {
+    const hash = computerKeyHash(computerKey);
+    if (!hash) return;
+    await query(
+      `UPDATE compute_runners SET computer_key_hash = $2
+        WHERE id = $1 AND computer_key_hash IS NULL AND revoked_at IS NULL
+          AND NOT EXISTS (SELECT 1 FROM compute_runners o WHERE o.owner_user_id = $3 AND o.computer_key_hash = $2)`,
+      [String(runner.id), hash, Number(runner.ownerUserId)]
+    );
+  }
+
   async function listRunners(userId) {
     const [runners, user] = await Promise.all([
       query(`SELECT * FROM compute_runners WHERE owner_user_id = $1 AND revoked_at IS NULL ORDER BY created_at`, [Number(userId)]),
@@ -206,6 +241,15 @@ function createRunnerStore({ query, connect }) {
     ]);
     const defaultId = user.rows[0]?.default_runner_id || null;
     return runners.rows.map((row) => publicRunner(row, defaultId));
+  }
+
+  async function failOpenTasks(client, runnerId) {
+    await client.query(
+      `UPDATE compute_runner_tasks SET status = 'failed', completed_at = now(),
+              result_json = '{"error":{"code":"RUNNER_REVOKED"}}'::jsonb
+        WHERE runner_id = $1 AND status IN ('queued', 'delivered')`,
+      [String(runnerId)]
+    );
   }
 
   async function revokeRunner(userId, runnerId) {
@@ -218,14 +262,9 @@ function createRunnerStore({ query, connect }) {
       if (!rows[0]) throw codedError('RUNNER_NOT_FOUND', 'Runner not found.', 404);
       await client.query('UPDATE users SET default_runner_id = NULL WHERE id = $1 AND default_runner_id = $2',
         [Number(userId), String(runnerId)]);
-      await client.query(
-        `UPDATE compute_runner_tasks SET status = 'failed', completed_at = now(),
-                result_json = '{"error":{"code":"RUNNER_REVOKED"}}'::jsonb
-          WHERE runner_id = $1 AND status IN ('queued', 'delivered')`,
-        [String(runnerId)]
-      );
-      // A run belongs to this connection, and connecting the computer again makes
-      // a new one, so nothing would ever pick these runs up. Lock first: a result
+      await failOpenTasks(client, runnerId);
+      // The computer may never be connected again, so its runs are ended rather
+      // than left waiting. Lock first: a result
       // being saved holds the same row, and a run that saved one keeps it.
       const { rows: unfinished } = await client.query(
         `SELECT id FROM jobs WHERE runner_id = $1 AND status IN ('queued', 'running') ORDER BY id FOR UPDATE`,
@@ -449,6 +488,7 @@ function createRunnerStore({ query, connect }) {
     approvePairing,
     pollPairing,
     authenticateRunner,
+    rememberComputer,
     listRunners,
     revokeRunner,
     setDefaultRunner,

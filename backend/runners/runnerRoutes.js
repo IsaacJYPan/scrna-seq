@@ -46,7 +46,7 @@ function runnerApiRoutes({ store, localProvider }) {
   router.post('/pair/start', pairStartLimiter, express.json({ limit: '4kb' }), async (req, res) => {
     try {
       const body = req.body || {};
-      res.status(201).json(await store.startPairing({ name: body.name, platform: body.platform }));
+      res.status(201).json(await store.startPairing({ name: body.name, platform: body.platform, computerKey: body.computerKey }));
     } catch (error) { sendError(res, error); }
   });
 
@@ -75,6 +75,13 @@ function runnerApiRoutes({ store, localProvider }) {
 
   router.get('/whoami', (req, res) => {
     res.json({ runnerId: req.runner.id, name: req.runner.name });
+  });
+
+  router.post('/computer-key', express.json({ limit: '4kb' }), async (req, res) => {
+    try {
+      await store.rememberComputer(req.runner, req.body && req.body.computerKey);
+      res.status(204).end();
+    } catch (error) { sendError(res, error); }
   });
 
   router.get('/tasks', async (req, res) => {

@@ -32,6 +32,16 @@ it('asks to approve a code the desktop app opened, and makes that computer the d
   expect(calls).toContainEqual([expect.stringContaining('/api/runners/default'), 'PUT']);
 });
 
+it('says when a computer was connected again', async () => {
+  vi.stubGlobal('fetch', vi.fn(async (url) => (String(url).endsWith('/api/runners/pair')
+    ? json({ runner: { id: 'runner_x', name: 'laptop', isDefault: true, reconnected: true } }, 201)
+    : json({ runners: [], computeMode: 'hybrid' }))));
+  render(<ComputeRunners isActive />);
+  fireEvent.change(await screen.findByLabelText('Code'), { target: { value: 'ABCD-1234' } });
+  fireEvent.click(screen.getByRole('button', { name: 'Connect' }));
+  expect(await screen.findByText(/Connected "laptop" again\. .*versions and files saved on it can be opened/)).toBeInTheDocument();
+});
+
 it('counts missing code characters and drops a failed attempt once the code is edited', async () => {
   vi.stubGlobal('fetch', vi.fn(async (url) => (String(url).endsWith('/api/runners/pair')
     ? json({ error: 'That code is wrong or has expired. Start pairing again on the runner.' }, 400)
@@ -63,6 +73,6 @@ it('warns that runs will stop before disconnecting, then drops the note that it 
   fireEvent.click(screen.getByRole('button', { name: 'Connect' }));
   expect(await screen.findByText(/Connected "laptop"/)).toBeInTheDocument();
   fireEvent.click(await screen.findByRole('button', { name: 'Disconnect laptop' }));
-  expect(confirm).toHaveBeenCalledWith(expect.stringMatching(/^Disconnect "laptop"\? Any analysis running or waiting on it will stop\. Saved versions .* can no longer be opened/));
+  expect(confirm).toHaveBeenCalledWith(expect.stringMatching(/^Disconnect "laptop"\? Any analysis running or waiting on it will stop\. Saved versions .* cannot be opened until you connect it again/));
   await waitFor(() => expect(screen.queryByText(/Connected "laptop"/)).not.toBeInTheDocument());
 });

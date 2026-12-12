@@ -93,6 +93,15 @@ Other commands: `status` (check the connection) and `unpair` (forget the
 credentials on this computer). **Disconnect** on the Compute page revokes the
 runner on the server and ends the runs that were running or waiting on it.
 
+Connecting a computer again, from the same account, restores its earlier entry
+and name, so the saved versions and input files kept on it can be opened again.
+The runner proves it is the same computer with a random key in its folder
+(`~/.cairn-runner/computer-key`), which stays there after `unpair` or
+**Disconnect**. Deleting that folder deletes the stored files as well, and the
+computer then connects as a new one. Do not copy the folder to a second
+computer: connecting the copy takes over from the first. A computer that was
+disconnected before this key existed also connects as a new one.
+
 Options and environment:
 
 | Setting | Meaning |
@@ -205,6 +214,11 @@ shared, and a file that changes while it is copied is refused.
 - The runner receives a runner token (stored hashed on the server) and a
   per-runner R API token shared with its local Plumber process. Both are
   written to `runner.json` with owner-only permissions.
+- `computer-key` is a random value made by the runner. Each server is sent its
+  own value derived from it and stores only a hash. It grants nothing by itself:
+  a signed-in user still has to approve the code, and it restores only a
+  computer that same user connected before. Connecting again issues new tokens
+  and the earlier ones stop working.
 - A runner can only download files that belong to projects its owner is a
   member of, and only the R endpoints on the server's allowlist are relayed.
 - Runner tasks expire if they are not answered in time; a revoked runner's

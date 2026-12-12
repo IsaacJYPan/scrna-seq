@@ -121,6 +121,89 @@ describe.skipIf(!CONFIGURED)('compute runners', () => {
     expect((await dbmod.getJobForUser(finished.id, alice.user.id)).status).toBe('completed');
   });
 
+  // Connects a computer that shows the key it keeps. Goes to the store directly,
+  // since the API allows only a few new codes a minute from one address.
+  async function connectWithKey(user, computerKey, { typedName } = {}) {
+    const store = getRunnerStore(dbmod);
+    const start = await store.startPairing({ name: 'host-1', platform: 'linux-x64', computerKey });
+    const runner = await store.approvePairing(user.user.id, start.userCode, { name: typedName });
+    return { ...(await store.pollPairing(start.deviceCode)), runner };
+  }
+
+  it('gives a computer connected again its earlier record, with new credentials', async () => {
+    const alice = await createUserWithToken({ email: 'alice@example.com' });
+    const key = 'a'.repeat(64);
+    const first = await connectWithKey(alice, key, { typedName: 'Lab workstation' });
+    expect(first.runner).toMatchObject({ name: 'Lab workstation', reconnected: false });
+    expect((await api(server, `/api/runners/${first.runnerId}`, { method: 'DELETE', token: alice.token })).status).toBe(204);
+
+    const second = await connectWithKey(alice, key);
+    expect(second.runnerId).toBe(first.runnerId);
+    expect(second.reconnected).toBe(true);
+    expect(second.runner).toMatchObject({ name: 'Lab workstation', reconnected: true, isDefault: true, online: false });
+    expect(second.runnerToken).not.toBe(first.runnerToken);
+    expect(second.rApiToken).not.toBe(first.rApiToken);
+    expect((await api(server, '/api/runner/v1/whoami', { headers: runnerHeaders(first.runnerToken) })).status).toBe(401);
+    expect((await api(server, '/api/runner/v1/whoami', { headers: runnerHeaders(second.runnerToken) })).status).toBe(200);
+    const list = await api(server, '/api/runners', { token: alice.token });
+    expect(list.data.runners).toHaveLength(1);
+    expect(JSON.stringify(list.data)).not.toContain(key);
+    const stored = await dbmod.query('SELECT computer_key_hash FROM compute_runners');
+    expect(stored.rows[0].computer_key_hash).not.toContain(key);
+  });
+
+  it('never hands a computer’s record to another account, another key or a malformed key', async () => {
+    const alice = await createUserWithToken({ email: 'alice@example.com' });
+    const bob = await createUserWithToken({ email: 'bob@example.com' });
+    const key = 'b'.repeat(64);
+    const hers = await connectWithKey(alice, key);
+    const his = await connectWithKey(bob, key);
+    expect(his.runnerId).not.toBe(hers.runnerId);
+    expect(his.reconnected).toBe(false);
+    // Bob connecting the same machine leaves Alice's connection as it was.
+    expect((await api(server, '/api/runner/v1/whoami', { headers: runnerHeaders(hers.runnerToken) })).status).toBe(200);
+    for (const other of ['c'.repeat(64), undefined, 'short', { $ne: null }, 'B'.repeat(64)]) {
+      const next = await connectWithKey(alice, other);
+      expect(next.reconnected).toBe(false);
+      expect(next.runnerId).not.toBe(hers.runnerId);
+    }
+  });
+
+  it('remembers the key of a computer connected before computers had one', async () => {
+    const alice = await createUserWithToken({ email: 'alice@example.com' });
+    const key = 'd'.repeat(64);
+    const old = await pairRunner(server, alice);
+    const tell = (token, computerKey) => api(server, '/api/runner/v1/computer-key', { method: 'POST', headers: runnerHeaders(token), body: { computerKey } });
+    expect((await tell('trr_nope', key)).status).toBe(401);
+    expect((await tell(old.runnerToken, key)).status).toBe(204);
+    // Once set it cannot be replaced.
+    await tell(old.runnerToken, 'e'.repeat(64));
+    expect((await connectWithKey(alice, key)).runnerId).toBe(old.runnerId);
+  });
+
+  it('starts a new job loop for a computer connected again, instead of using the earlier connection', async () => {
+    const alice = await createUserWithToken({ email: 'alice@example.com' });
+    const key = 'f'.repeat(64);
+    const store = getRunnerStore(dbmod);
+    const gates = [];
+    const stopped = [];
+    const dispatcher = createRunnerDispatcher({
+      store, db: dbmod, localProvider: storage.createLocalStorageProvider({ root: os.tmpdir() }), logger: silentLogger(),
+      createWorker: ({ claimGate }) => { const n = gates.push(claimGate) - 1; return { start() {}, stop: async () => { stopped.push(n); } }; },
+    });
+    const first = await connectWithKey(alice, key);
+    await api(server, '/api/runner/v1/tasks', { headers: runnerHeaders(first.runnerToken) });
+    await dispatcher.scan();
+    const second = await connectWithKey(alice, key);
+    await api(server, '/api/runner/v1/tasks', { headers: runnerHeaders(second.runnerToken) });
+    await dbmod.createJob(alice.user.id, { jobType: 'r.runtime.check' });
+    expect(await gates[0]()).toEqual({ ready: false, reason: 'RUNNER_RECONNECTED' });
+    await dispatcher.scan();
+    expect(gates).toHaveLength(2);
+    expect(stopped).toEqual([0]);
+    await dispatcher.stop();
+  });
+
   it('relays allowlisted R requests and verifies receipts with the runner’s R token', async () => {
     const alice = await createUserWithToken({ email: 'alice@example.com' });
     const paired = await pairRunner(server, alice);

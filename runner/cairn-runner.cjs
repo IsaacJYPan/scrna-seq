@@ -74,6 +74,19 @@ function writeConfig(value) {
   fs.renameSync(tmp, CONFIG_PATH);
 }
 
+// Shows the server that this is the same computer when it is connected again, so
+// the saved versions and files in this folder can be opened. Kept when the
+// connection is removed. Each server gets its own value.
+function computerKey(server) {
+  const file = path.join(HOME, 'computer-key');
+  const read = () => { try { return fs.readFileSync(file, 'utf8').trim(); } catch { return ''; } };
+  if (!/^[0-9a-f]{64}$/.test(read())) {
+    fs.mkdirSync(HOME, { recursive: true, mode: 0o700 });
+    fs.writeFileSync(file, `${crypto.randomBytes(32).toString('hex')}\n`, { mode: 0o600 });
+  }
+  return crypto.createHmac('sha256', read()).update(server).digest('hex');
+}
+
 function normalizeServer(raw) {
   let url;
   try { url = new URL(String(raw)); } catch { fail('Pass --server with the address of your Cairn server.'); }
@@ -111,7 +124,7 @@ async function api(config, method, route, { body, headers = {}, timeoutMs = 6000
 async function pair(args) {
   const server = normalizeServer(args.server || (readConfig() || {}).server);
   const name = typeof args.name === 'string' ? args.name : os.hostname();
-  const start = await api({ server }, 'POST', '/pair/start', { body: { name, platform: `${os.platform()}-${os.arch()}` } });
+  const start = await api({ server }, 'POST', '/pair/start', { body: { name, platform: `${os.platform()}-${os.arch()}`, computerKey: computerKey(server) } });
   if (!start.ok) fail(`Could not start pairing (HTTP ${start.status}).`, 'PAIR_START_FAILED');
   const { deviceCode, userCode, intervalSeconds } = await start.json();
   log('To connect this computer, sign in to Cairn and open Compute (the chip icon in the sidebar).');
@@ -128,7 +141,7 @@ async function pair(args) {
     if (result.status === 'approved') {
       const approvedName = typeof result.name === 'string' && result.name ? result.name : name;
       writeConfig({ server, runnerId: result.runnerId, runnerToken: result.runnerToken, rApiToken: result.rApiToken, name: approvedName });
-      log(`Connected as "${approvedName}". Run "start" to begin accepting analyses.`);
+      log(`${result.reconnected ? 'Connected again' : 'Connected'} as "${approvedName}". Run "start" to begin accepting analyses.`);
       emit('paired', { name: approvedName });
       return;
     }
@@ -1045,6 +1058,8 @@ async function start(args) {
   const who = await api(config, 'GET', '/whoami').catch(() => null);
   if (!who) fail(`Cannot reach ${config.server}.`, 'SERVER_UNREACHABLE');
   if (who.status === 401) fail('This runner was disconnected in the app. Run pair again.', 'RUNNER_REVOKED');
+  // A computer connected before computers had a key gets one now. Not needed to run.
+  await api(config, 'POST', '/computer-key', { body: { computerKey: computerKey(config.server) } }).catch(() => null);
   log(`Starting R ${config.rVersion} …`);
   emit('starting', { rVersion: config.rVersion });
   const r = startR(config, rBackend);
@@ -1166,4 +1181,4 @@ if (require.main === module) {
   main().catch((error) => fail(error && error.message ? error.message : String(error)));
 }
 
-module.exports = { rChildEnv, describeRExit, confinedRServiceCommand, rServiceConfinement, listImportFiles, importCopy, allowFolder, forgetFolder, findWindowsRscript, compareVersions, rscriptPath, EVENT_PREFIX, resolveKey, relayToR, handleTask, inspectFile, removeFile, readSmallFile, readFileRange, syncFromServer, uploadFile, runSandbox, confinement, freePort };
+module.exports = { computerKey, rChildEnv, describeRExit, confinedRServiceCommand, rServiceConfinement, listImportFiles, importCopy, allowFolder, forgetFolder, findWindowsRscript, compareVersions, rscriptPath, EVENT_PREFIX, resolveKey, relayToR, handleTask, inspectFile, removeFile, readSmallFile, readFileRange, syncFromServer, uploadFile, runSandbox, confinement, freePort };

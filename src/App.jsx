@@ -2,6 +2,7 @@ import { copySavedVersionToServer } from './savedVersionCopy';
 import React, { useState, useEffect, useCallback, useRef } from 'react';
 import ExecutionTargetIndicator from './components/ExecutionTargetIndicator';
 import LiveUnavailable from './components/LiveUnavailable';
+import useComputeRunner from './runtime/useComputeRunner';
 import AnalysisStatusBar from './components/AnalysisStatusBar';
 import { SubmissionRecoveryNotice } from './components/SubmissionRecovery';
 import { clearSubmissionRecovery } from './executions/submissionRecovery';
@@ -1364,6 +1365,25 @@ export default function App() {
     pipelineProbeKeyRef.current = null;
     setPipelineProbeRetry(value => value + 1);
   }, [liveObjectLost]); // eslint-disable-line react-hooks/exhaustive-deps
+  // A version kept on a computer that was not connected (or not chosen) opens by
+  // itself once analyses run somewhere else, such as on that computer again.
+  const recoveryCompute = useComputeRunner(liveRecoveryOnOtherComputer && datasetInfo?.liveState === 'not_attached' ? user?.email : null);
+  const recoveryWhere = recoveryCompute ? `${recoveryCompute.runner?.id || 'server'}:${recoveryCompute.runner ? recoveryCompute.runner.online : true}` : null;
+  const recoveryWhereRef = React.useRef(null);
+  useEffect(() => {
+    if (!liveRecoveryOnOtherComputer) { recoveryWhereRef.current = null; return; }
+    if (!recoveryWhere || recoveryWhereRef.current === recoveryWhere) return;
+    const first = recoveryWhereRef.current === null;
+    recoveryWhereRef.current = recoveryWhere;
+    if (first) return;
+    // The notice named a computer that was not connected; that has changed.
+    setLiveRecoveryNotice('');
+    setLiveRecoveryCopy(null);
+    if (!recoveryWhere.endsWith(':true') || !datasetInfo?.id) return;
+    liveReopenTriedRef.current.delete(datasetInfo.id);
+    pipelineProbeKeyRef.current = null;
+    setPipelineProbeRetry(value => value + 1);
+  }, [liveRecoveryOnOtherComputer, recoveryWhere]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
     const objectId = datasetInfo?.id;
     if (!user?.email || !objectId || !sessionCheckDone) return;

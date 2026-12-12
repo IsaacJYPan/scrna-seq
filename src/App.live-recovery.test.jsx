@@ -114,6 +114,33 @@ describe('App live analysis recovery', () => {
       jobType: 'checkpoint.load.v1', analysisObjectId: 'ao_aaaaaaaaaaaaaaaaaaaaaaaa' }));
   });
 
+  it('opens a version by itself once the computer that keeps it is connected again', async () => {
+    let connected = false;
+    let reopened = false;
+    vi.stubGlobal('fetch', vi.fn(async () => ({ ok: true, json: async () => ({
+      computeMode: 'hybrid', runners: connected ? [{ id: 'runner_x', name: 'Bench PC', isDefault: true, online: true }] : [] }) })));
+    const id = 'ao_bbbbbbbbbbbbbbbbbbbbbbbb';
+    window.electronAPI.listProjectAnalysisObjects = vi.fn(async () => [{ id, projectId: 'proj_test', displayName: 'Saved', ownerUserId: 7, objectType: 'seurat' }]);
+    window.electronAPI.createProjectJob = vi.fn(async () => {
+      if (!connected) throw Object.assign(new Error('This saved version is stored on "Bench PC", which is not connected.'), { code: 'DATA_ON_OTHER_COMPUTER' });
+      reopened = true;
+      return { id: 'job_load', status: 'completed' };
+    });
+    window.electronAPI.getProjectJob = vi.fn();
+    window.electronAPI.apiRequest.mockImplementation(async path => path === '/pipeline-state'
+      ? (reopened ? clean : { exists: false }) : path === '/session-id' ? { sessionId: 'runtime-test' } : {});
+    render(<App />);
+    expect(await screen.findByText(/stored on "Bench PC"/)).toBeInTheDocument();
+    await act(async () => { await new Promise(resolve => setTimeout(resolve, 100)); });
+    expect(window.electronAPI.createProjectJob).toHaveBeenCalledTimes(1);
+    connected = true;
+    act(() => { window.dispatchEvent(new Event('cairn:runners-changed')); });
+    await waitFor(() => expect(screen.getByTestId('live-object')).toHaveTextContent(`${id}:attached`), { timeout: 5000 });
+    expect(screen.queryByText(/stored on "Bench PC"/)).not.toBeInTheDocument();
+    expect(window.electronAPI.createProjectJob).toHaveBeenCalledTimes(2);
+    vi.unstubAllGlobals();
+  });
+
   it('uses mutation status immediately and clears it when selecting a clean object', async () => {
     render(<App />);
     await waitFor(() => expect(screen.getByTestId('live-object')).toHaveTextContent('analysis_a:attached'));
