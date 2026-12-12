@@ -27,6 +27,12 @@ it('points uploaded files that were never analyzed to Pipelines', () => {
   expect(onOpenTab).toHaveBeenCalledWith('pipeline-manager');
 });
 
+it('tells an Analyst to branch from a version another member saved', () => {
+  render(<FigureProjectProvider value={{ role: 'analyst', canWrite: true, ownedByOther: true }}><LiveUnavailable onOpenTab={vi.fn()} /></FigureProjectProvider>);
+  expect(screen.getByRole('heading', { name: 'Saved by another member' })).toBeInTheDocument();
+  expect(screen.getByText(/create your own branch from it in Runs & Results/)).toBeInTheDocument();
+});
+
 it('tells a Viewer what the role can see instead of asking to open the version', () => {
   const onOpenTab = vi.fn();
   render(<FigureProjectProvider value={{ role: 'viewer', canWrite: false }}><LiveUnavailable onOpenTab={onOpenTab} /></FigureProjectProvider>);

@@ -16,7 +16,7 @@ const { capabilitiesFromHealth, createRunnerRCaller, createRunnerStorageProvider
 const RUNNER_JOB_TYPES = Object.freeze(Object.keys(DEFAULT_HANDLERS));
 
 function createRunnerDispatcher({
-  db, store, localProvider, deriveRObjectStateKey, logger = console,
+  db, store, localProvider, deriveRObjectStateKey, logger = console, copySharedVersions = async () => {},
   scanIntervalMs = 5000, pollIntervalMs = 2000, leaseSeconds, createWorker = createJobWorker,
 }) {
   const workers = new Map();
@@ -25,6 +25,8 @@ function createRunnerDispatcher({
   // Artifact keys already present on the server, so each scan only checks new ones.
   const present = new Set();
   let backfilling = null;
+  // Saved versions being copied, by runner, so a slow computer holds up only its own.
+  const copyingVersions = new Map();
   let timer = null;
   let scanning = null;
   let running = false;
@@ -95,6 +97,12 @@ function createRunnerDispatcher({
       backfilling = backfillArtifacts([...active])
         .catch((error) => logger.warn(`[runners] result copy scan failed (${error && error.code ? error.code : (error && error.message) || 'error'}).`))
         .finally(() => { backfilling = null; });
+    }
+    for (const runnerId of active) {
+      if (stopping || copyingVersions.has(runnerId)) continue;
+      copyingVersions.set(runnerId, copySharedVersions(runnerId, { isStopping: () => stopping })
+        .catch((error) => logger.warn(`[runners] saved version copy scan failed (${(error && error.code) || 'error'}).`))
+        .finally(() => copyingVersions.delete(runnerId)));
     }
     for (const runnerId of outdated) {
       const worker = workers.get(runnerId);
@@ -174,6 +182,7 @@ function createRunnerDispatcher({
     if (timer) clearTimeout(timer);
     if (scanning) await scanning;
     if (backfilling) await backfilling;
+    // Copies of saved versions are not waited for: the next start continues them.
     const all = [...workers.values()];
     workers.clear();
     await Promise.all(all.map((worker) => worker.stop()));

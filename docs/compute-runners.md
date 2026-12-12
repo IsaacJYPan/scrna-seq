@@ -27,7 +27,19 @@ Browser ──HTTPS──> App server (auth, projects, metadata, job queue)
   the server still applies its normal response limits and sanitization.
 - Files uploaded through the app (for example a 10x `.h5`) are copied to the
   runner the first time an analysis needs them. Checkpoints written by R stay on
-  the runner until their owner copies them to the server (below).
+  the runner, except in shared projects (next point) or when their owner copies
+  them to the server.
+- In a project with more than one member, saved versions made on a connected
+  computer are copied to the server by themselves while its runner is online,
+  usually within half a minute, so the other members can open them. This also
+  covers versions saved before the project was shared. The runner keeps versions
+  in the same compressed pieces as the server (`backend/storagePieces.js`) and
+  sends only the pieces the project does not have yet, in requests of a few
+  megabytes; a copy that is cut off continues with the missing ones. The server
+  checks every piece and then the whole version against its recorded size and
+  checksum. Copying stops when the copy would leave less than 2 GB free on the
+  server's disk. Versions saved by an older runner are whole files that share
+  nothing, so they are not sent by themselves unless they are under 8 MB.
 - A saved version (checkpoint) kept on one of your computers can be copied to
   the server: choose **Copy to server** where the app says the version is
   stored on another computer, or call
@@ -219,6 +231,9 @@ shared, and a file that changes while it is copied is refused.
   a signed-in user still has to approve the code, and it restores only a
   computer that same user connected before. Connecting again issues new tokens
   and the earlier ones stop working.
+- Saved versions are copied without asking only to projects the computer's owner
+  still belongs to. A runner can send pieces only for a copy the server asked
+  for, and only pieces named in a list that matches that version's record.
 - A runner can only download files that belong to projects its owner is a
   member of, and only the R endpoints on the server's allowlist are relayed.
 - Runner tasks expire if they are not answered in time; a revoked runner's
@@ -286,8 +301,8 @@ seconds rather than waiting out open connections.
   deleted only when its owner removes it while that computer is connected and is
   their default; the original in the shared folder is never touched.
 - Legacy server-folder ("vault") inputs are not copied to runners.
-- Saved versions (checkpoints) stay on the computer that wrote them unless they
-  are copied to the server. A job that reads one is refused, with a message
+- Saved versions (checkpoints) in a project with one member stay on the computer
+  that wrote them unless they are copied to the server. A job that reads one is refused, with a message
   naming that computer, when another computer is the default; copy it to the
   server or choose that computer on the Compute page to continue. A waiting
   run that reads one can move to the server ("Run on the server instead")

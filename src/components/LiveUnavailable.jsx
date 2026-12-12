@@ -8,7 +8,7 @@ import { useFigureProject } from '../figures/FigureProjectContext';
 // files that have not been analyzed yet. The step's own prerequisites cannot
 // be judged until a saved version is open.
 export default function LiveUnavailable({ reopening = false, uploadedOnly = false, onOpenTab }) {
-  const { role } = useFigureProject();
+  const { role, ownedByOther } = useFigureProject();
   if (role === 'viewer' && !reopening && !uploadedOnly) {
     return (
       <div className="h-full flex items-center justify-center p-8 bg-background">
@@ -44,11 +44,13 @@ export default function LiveUnavailable({ reopening = false, uploadedOnly = fals
         {reopening
           ? <Loader2 size={40} className="mx-auto mb-4 animate-spin text-primary" aria-hidden="true" />
           : <History size={40} className="mx-auto mb-4 text-textMuted" aria-hidden="true" />}
-        <h2 className="text-xl font-bold text-text mb-2">{reopening ? 'Reopening your saved version' : 'Saved version not open'}</h2>
+        <h2 className="text-xl font-bold text-text mb-2">{reopening ? 'Reopening your saved version' : ownedByOther ? 'Saved by another member' : 'Saved version not open'}</h2>
         <p className="text-textMuted">
           {reopening
             ? 'Loading it into your live session. This takes a moment; the step appears when it is ready.'
-            : 'This step needs the saved version loaded in your live session. Open it from Runs & Results.'}
+            : ownedByOther
+              ? 'To work on this version, create your own branch from it in Runs & Results. The original stays as it is.'
+              : 'This step needs the saved version loaded in your live session. Open it from Runs & Results.'}
         </p>
         {!reopening && onOpenTab && (
           <button type="button" className="btn btn-primary mt-4 text-sm" onClick={() => onOpenTab('history')}>Open Runs &amp; Results</button>

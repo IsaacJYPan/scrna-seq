@@ -1485,15 +1485,15 @@ so failing job types can be followed without reading container logs.
 ## Disk and memory used by saved versions
 
 Saved versions of one project share their unchanged parts. Each version made on
-this server is cut into pieces, every distinct piece is stored once, compressed,
+this server, or copied here from a connected computer, is cut into pieces, every distinct piece is stored once, compressed,
 under `projects/<project>/checkpoints/pieces/`, and the version keeps a list
 (`checkpoint.rds.pieces.json`). Opening a version rebuilds the exact file and
 checks it against its recorded checksum. Back up the whole storage folder
 together: a version needs both its list and its pieces. Pieces are never shared
 between projects.
 
-Limits: versions saved before this remain whole files, results from connected
-computers and Slurm are stored whole, and pieces left behind by a failed or
+Limits: versions saved before this remain whole files, results from Slurm are
+stored whole, and pieces left behind by a failed or
 removed version are not cleaned up.
 
 In memory, R keeps one copy of a matrix that the saved analysis holds twice, and

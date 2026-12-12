@@ -103,6 +103,7 @@ function runnerApiRoutes({ store, localProvider }) {
   router.post('/tasks/:taskId/result', express.json({ limit: '24mb' }), async (req, res) => {
     try {
       await store.completeTask(req.runner.id, req.params.taskId, req.body || {});
+      awaitedPieces.delete(req.params.taskId);
       res.status(204).end();
     } catch (error) { sendError(res, error); }
   });
@@ -133,6 +134,59 @@ function runnerApiRoutes({ store, localProvider }) {
       res.set('Content-Length', String(stat.size));
       return fs.createReadStream(absolute).pipe(res);
     } catch (error) { return sendError(res, error); }
+  });
+
+  // A saved version kept in pieces (../storagePieces.js): the runner sends the
+  // list, is told which pieces this project lacks, and sends only those.
+  // Accepted only for an open upload task the server created, and only pieces
+  // named in a list that matches the version's own record.
+  const awaitedPieces = new Map(); // upload task id -> pieces still to come
+  const pieceTask = async (req, res, next) => {
+    try {
+      const task = await store.getOpenUploadTask(req.runner.id, String(req.query.taskId || ''));
+      if (!task || task.pieces !== true || task.key !== String(req.query.key || '')) {
+        return res.status(404).json({ error: 'No upload was requested for that file.', code: 'UPLOAD_NOT_REQUESTED' });
+      }
+      req.uploadTask = task;
+      return next();
+    } catch (error) { return sendError(res, error); }
+  };
+
+  router.post('/files/pieces', pieceTask, express.json({ limit: '64mb' }), async (req, res) => {
+    try {
+      const { key, sizeBytes, checksumSha256 } = req.uploadTask;
+      const missing = await localProvider.startPieceCopy(key, req.body, { sizeBytes, checksumSha256 });
+      // Copies that were cut off never report back; forget the oldest.
+      if (awaitedPieces.size >= 200) awaitedPieces.delete(awaitedPieces.keys().next().value);
+      awaitedPieces.set(String(req.query.taskId), new Set(missing));
+      return res.json({ missing });
+    } catch (error) {
+      if (/^STORAGE_/.test(error?.code || '')) error.status = 409;
+      return sendError(res, error);
+    }
+  });
+
+  // Body: any number of [32-byte sha256][4-byte length][gzip bytes].
+  router.put('/files/pieces', pieceTask, express.raw({ type: 'application/octet-stream', limit: '8mb' }), async (req, res) => {
+    try {
+      const awaited = awaitedPieces.get(String(req.query.taskId));
+      if (!awaited) return res.status(409).json({ error: 'Send the list of parts first.', code: 'PIECES_NOT_STARTED' });
+      const body = Buffer.isBuffer(req.body) ? req.body : Buffer.alloc(0);
+      for (let at = 0; at < body.length;) {
+        const hash = body.subarray(at, at + 32).toString('hex');
+        const end = at + 36 + (at + 36 <= body.length ? body.readUInt32BE(at + 32) : Infinity);
+        if (end > body.length || !awaited.has(hash)) {
+          return res.status(400).json({ error: 'That part was not asked for.', code: 'PIECE_NOT_REQUESTED' });
+        }
+        await localProvider.putPiece(req.uploadTask.key, hash, body.subarray(at + 36, end));
+        awaited.delete(hash);
+        at = end;
+      }
+      return res.status(204).end();
+    } catch (error) {
+      if (/^STORAGE_/.test(error?.code || '')) error.status = 409;
+      return sendError(res, error);
+    }
   });
 
   // A result file R wrote on the runner (a marker table, a figure), copied to
@@ -205,6 +259,8 @@ async function buildRunnerArchive() {
       return name !== 'tests' && !name.startsWith('Dockerfile') && !name.startsWith('.');
     },
   });
+  // Lets the runner keep saved versions in pieces, as the server does.
+  await fs.promises.copyFile(path.join(ROOT, 'backend', 'storagePieces.js'), path.join(top, 'storagePieces.js'));
   // The R package installer, for "install-r-packages". Left out where the
   // server was deployed without it.
   await fs.promises.copyFile(path.join(ROOT, 'desktop', 'rSetup.cjs'), path.join(top, 'rSetup.cjs')).catch((error) => {

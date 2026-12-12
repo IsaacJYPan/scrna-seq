@@ -17,6 +17,18 @@ const { validateClassicVisiumZip } = require('../datasetValidation');
 const CHECKPOINT_TRANSFER_MAX_BYTES = Number(process.env.CAIRN_CHECKPOINT_TRANSFER_MAX_BYTES) || 64 * 1024 * 1024 * 1024;
 const CHECKPOINT_TRANSFER_TIMEOUT_MS = 2 * 60 * 60 * 1000;
 
+// In projects with more than one member, versions saved on a connected
+// computer are copied to the server by themselves, so the others can open
+// them. Only versions kept in shared pieces go (an earlier whole file would be
+// sent in full each time); very small ones are whole files and go too.
+const AUTO_COPY_INTERVAL_MS = 20 * 1000;
+const AUTO_COPY_RETRY_MS = 5 * 60 * 1000;
+// Short, because a copy that is cut off continues with the pieces still missing.
+const AUTO_COPY_TIMEOUT_MS = 15 * 60 * 1000;
+const AUTO_COPY_WHOLE_MAX_BYTES = 8 * 1024 * 1024;
+// Room always left on the server's disk, which also holds the database.
+const AUTO_COPY_FREE_BYTES = 2 * 1024 * 1024 * 1024;
+
 // See config.computeMode for what each mode means.
 function resolveComputeMode(env = process.env) {
   return require('../config').computeMode(env);
@@ -87,7 +99,7 @@ function createRunnerIntegration({ db, localProvider, computeMode, deriveRStateK
   }
 
   const dispatcher = enabled
-    ? createRunnerDispatcher({ db, store, localProvider, deriveRObjectStateKey, logger })
+    ? createRunnerDispatcher({ db, store, localProvider, deriveRObjectStateKey, logger, copySharedVersions })
     : null;
 
   // The R runtime of the computer a user's agent runs would execute on, as
@@ -181,7 +193,7 @@ function createRunnerIntegration({ db, localProvider, computeMode, deriveRStateK
     if (!enabled) return null;
     const holder = await checkpointRecord(projectId, analysisObjectId);
     if (!holder || !holder.runner_id || heldOnServer(holder)) return null;
-    return { id: holder.runner_id, name: holder.name, revoked: Boolean(holder.revoked_at), ownerUserId: Number(holder.owner_user_id) };
+    return { id: holder.runner_id, artifactId: holder.id, name: holder.name, revoked: Boolean(holder.revoked_at), ownerUserId: Number(holder.owner_user_id) };
   }
 
   // Copies of saved versions in progress, by checkpoint artifact id.
@@ -229,33 +241,113 @@ function createRunnerIntegration({ db, localProvider, computeMode, deriveRStateK
     if (size !== null && size > CHECKPOINT_TRANSFER_MAX_BYTES) {
       throw Object.assign(new Error('This saved version is larger than the server accepts for copies.'), { code: 'UPLOAD_TOO_LARGE', status: 413 });
     }
+    copyVersion(record);
+    return describeCheckpointPlacement(projectId, analysisObjectId, userId);
+  }
+
+  // Runs one copy, or joins the one already running for this version. An
+  // automatic copy does not send a large whole file; if a person asks for that
+  // version meanwhile, it does.
+  function copyVersion(record, { automatic = false } = {}) {
     const existing = transfers.get(record.id);
-    if (existing && existing.state === 'copying') return describeCheckpointPlacement(projectId, analysisObjectId, userId);
-    const entry = { state: 'copying', startedAt: new Date().toISOString() };
+    if (existing && existing.state === 'copying') {
+      if (!automatic) existing.automatic = false;
+      return existing;
+    }
+    const size = record.size_bytes === null ? null : Number(record.size_bytes);
+    const entry = { state: 'copying', startedAt: new Date().toISOString(), automatic };
     transfers.set(record.id, entry);
     entry.promise = (async () => {
       try {
-        await runTask(store, record.runner_id, 'storage.upload', {
+        const expected = { sizeBytes: size === null ? undefined : size, checksumSha256: record.checksum_sha256 || undefined };
+        const send = (auto) => runTask(store, record.runner_id, 'storage.upload', {
           key: record.storage_uri,
-          maxBytes: CHECKPOINT_TRANSFER_MAX_BYTES,
-          timeoutMs: CHECKPOINT_TRANSFER_TIMEOUT_MS,
-        }, CHECKPOINT_TRANSFER_TIMEOUT_MS);
-        // The copy must match the checkpoint's record before anyone opens it.
-        await localProvider.inspect(record.storage_uri, {
-          sizeBytes: size === null ? undefined : size,
-          checksumSha256: record.checksum_sha256 || undefined,
+          maxBytes: auto ? AUTO_COPY_WHOLE_MAX_BYTES : CHECKPOINT_TRANSFER_MAX_BYTES,
+          timeoutMs: auto ? AUTO_COPY_TIMEOUT_MS : CHECKPOINT_TRANSFER_TIMEOUT_MS,
+          // A version in pieces is accepted only if its record can be checked.
+          ...(size !== null && record.checksum_sha256 ? { pieces: true, sizeBytes: size, checksumSha256: record.checksum_sha256 } : {}),
+        }, auto ? AUTO_COPY_TIMEOUT_MS : CHECKPOINT_TRANSFER_TIMEOUT_MS);
+        await send(automatic).catch((error) => {
+          if (automatic && !entry.automatic) return send(false);
+          throw error;
         });
+        // The copy must match the checkpoint's record before anyone opens it.
+        if (!(await localProvider.finishPieceCopy(record.storage_uri, expected))) {
+          await localProvider.inspect(record.storage_uri, expected);
+        }
         entry.state = 'done';
       } catch (error) {
         try { if (localProvider) localProvider.remove(record.storage_uri); } catch { /* best effort */ }
         entry.state = 'failed';
+        entry.code = error && error.code;
         entry.error = error && error.code === 'UPLOAD_TOO_LARGE'
           ? 'The saved version is larger than the server accepts for copies.'
           : 'The copy did not finish. Check that the runner is still running, then try again.';
-        logger.warn(`[runners] saved version copy failed (${error && error.code ? error.code : 'error'}).`);
+        if (entry.code !== 'UPLOAD_TOO_LARGE') logger.warn(`[runners] saved version copy failed (${entry.code || 'error'}).`);
       }
     })();
-    return describeCheckpointPlacement(projectId, analysisObjectId, userId);
+    return entry;
+  }
+
+  // Versions that need no more attention: on the server, or kept whole.
+  const settled = new Set();
+  const wholeVersions = new Set();
+  const retryAfter = new Map();
+  const nextAutoCopy = new Map();
+  let lowDiskWarned = false;
+
+  async function copySharedVersions(runnerId, { isStopping = () => false } = {}) {
+    if (!localProvider || Date.now() < (nextAutoCopy.get(runnerId) || 0)) return;
+    nextAutoCopy.set(runnerId, Date.now() + AUTO_COPY_INTERVAL_MS);
+    const { rows } = await db.query(
+      `SELECT a.id, a.storage_uri, a.size_bytes, a.checksum_sha256, j.runner_id
+         FROM job_artifacts a
+         JOIN jobs j ON j.id = a.job_id
+         JOIN compute_runners r ON r.id = j.runner_id AND r.revoked_at IS NULL
+         JOIN project_members owner ON owner.project_id = a.project_id AND owner.user_id = r.owner_user_id
+        WHERE j.runner_id = $1 AND a.artifact_type = 'checkpoint' AND a.status = 'available'
+          AND a.size_bytes > 0 AND a.size_bytes <= $2 AND a.checksum_sha256 IS NOT NULL
+          AND NOT (a.id = ANY($3::text[]))
+          AND EXISTS (SELECT 1 FROM project_members other
+                       WHERE other.project_id = a.project_id AND other.user_id <> r.owner_user_id)
+        ORDER BY a.created_at DESC LIMIT 200`,
+      [runnerId, CHECKPOINT_TRANSFER_MAX_BYTES, [...settled]]
+    );
+    for (const record of rows) {
+      if (isStopping()) return;
+      if (heldOnServer(record)) { settled.add(record.id); continue; }
+      if ((retryAfter.get(record.id) || 0) > Date.now()) continue;
+      const disk = await fs.promises.statfs(localProvider.root).catch(() => null);
+      if (disk && disk.bavail * disk.bsize - Number(record.size_bytes) < AUTO_COPY_FREE_BYTES) {
+        if (!lowDiskWarned) logger.warn('[runners] the disk is nearly full, so saved versions are not being copied from connected computers.');
+        lowDiskWarned = true;
+        return;
+      }
+      lowDiskWarned = false;
+      const entry = copyVersion(record, { automatic: true });
+      await entry.promise;
+      if (entry.state === 'done') {
+        settled.add(record.id);
+        if (entry.automatic) transfers.delete(record.id);
+      } else if (entry.code === 'UPLOAD_TOO_LARGE') {
+        // Saved before versions were kept in pieces: left for Copy to server.
+        settled.add(record.id);
+        wholeVersions.add(record.id);
+        transfers.delete(record.id);
+      } else {
+        retryAfter.set(record.id, Date.now() + AUTO_COPY_RETRY_MS);
+        break; // the computer may be gone; look again later
+      }
+    }
+  }
+
+  function sharedVersionMessage(holder) {
+    if (transfers.get(holder.artifactId)?.state === 'copying') {
+      return "This saved version is being copied from another member's computer. Try again in a moment.";
+    }
+    return wholeVersions.has(holder.artifactId)
+      ? "This saved version is stored only on another member's computer. Ask them to copy it to the server, or to save the analysis again."
+      : "This saved version is still on another member's computer. It is copied to the server while that computer is online, so try again later or ask them to start it.";
   }
 
   const computerLabel = (holder) => (holder.name ? `"${holder.name}"` : 'another computer');
@@ -271,7 +363,7 @@ function createRunnerIntegration({ db, localProvider, computeMode, deriveRStateK
     if (runner && runner.id === holder.id) return;
     const place = computerLabel(holder);
     const error = holder.ownerUserId !== Number(userId)
-      ? new Error("This saved version is stored on another member's computer, so it can't be opened here.")
+      ? new Error(sharedVersionMessage(holder))
       : holder.revoked
         ? new Error(`This saved version is stored on ${place}, which is not connected. Connect it again on the Compute page to open it.`)
         : new Error(`This saved version is stored on ${place}. Copy it to the server so any computer can open it, or choose ${place} for new analyses on the Compute page.`);
@@ -460,6 +552,7 @@ function createRunnerIntegration({ db, localProvider, computeMode, deriveRStateK
     checkDatasetPlacement,
     describeCheckpointPlacement,
     startCheckpointTransfer,
+    copySharedVersions,
     computerImports: enabled ? { list: listComputerFiles, importFile: importFromComputer, validate: validateComputerDataset, reachableRunnerId, removeFile: removeComputerFile } : null,
     awaitCheckpointTransfers: () => Promise.all([...transfers.values()].map((t) => t.promise)),
     computeMode,

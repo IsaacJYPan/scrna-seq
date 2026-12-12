@@ -227,6 +227,29 @@ function createLocalStorageProvider(options = {}) {
     return { sizeBytes: pieces.packedSize(folder, list), chunks: pieces.packedBytes(folder, list) };
   }
 
+  // A saved version arriving from a connected computer: its list of pieces,
+  // then the pieces not here yet (returned by the first call), then the check
+  // that puts the whole in place. `expected` is the version's own record.
+  async function startPieceCopy(key, list, expected) {
+    if (!isProjectStorageKey(key, { kind: 'checkpoints' })) throw storageError('INVALID_STORAGE_KEY', 'Invalid checkpoint key.');
+    if (!pieces.isPieceList(list)) throw storageError('STORAGE_CHECKSUM_MISMATCH', 'The saved version\'s list of parts is damaged.');
+    checkExpected(expected, list.sizeBytes, list.checksumSha256);
+    return pieces.startIncoming(ensureSafeParent(key), piecesFolder(key, { create: true }), list);
+  }
+
+  function putPiece(key, hash, packed) {
+    return pieces.storeIncomingPiece(piecesFolder(key), hash, packed);
+  }
+
+  // Null when no pieces were sent for this version.
+  async function finishPieceCopy(key, expected) {
+    const absolutePath = resolveKey(key);
+    const list = pieces.readPieceList(absolutePath, pieces.INCOMING_SUFFIX);
+    if (!list) return null;
+    checkExpected(expected, list.sizeBytes, list.checksumSha256);
+    return pieces.finishIncoming(absolutePath, piecesFolder(key));
+  }
+
   function ensureRoot() {
     fs.mkdirSync(root, { recursive: true });
     assertOrdinaryPathEntry(root, { directory: true });
@@ -609,8 +632,9 @@ function createLocalStorageProvider(options = {}) {
   }
 
   function remove(key) {
-    const removedList = isProjectStorageKey(key, { kind: 'checkpoints' }) && !key.endsWith(pieces.PIECES_SUFFIX)
-      ? removeFile(`${key}${pieces.PIECES_SUFFIX}`) : false;
+    const packable = isProjectStorageKey(key, { kind: 'checkpoints' }) && !key.endsWith('.json');
+    const removedList = packable ? removeFile(`${key}${pieces.PIECES_SUFFIX}`) : false;
+    if (packable) removeFile(`${key}${pieces.INCOMING_SUFFIX}`);
     return removeFile(key) || removedList;
   }
 
@@ -661,6 +685,9 @@ function createLocalStorageProvider(options = {}) {
     resolveKey,
     sizeOf,
     packCheckpoint,
+    startPieceCopy,
+    putPiece,
+    finishPieceCopy,
     openPackedDownload,
     prepareWrite,
     putFileFromPath,

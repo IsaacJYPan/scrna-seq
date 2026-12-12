@@ -26,6 +26,7 @@ const gunzip = promisify(zlib.gunzip);
 
 const PIECES_SUFFIX = '.pieces.json';
 const PIECES_FOLDER = 'pieces';
+const INCOMING_SUFFIX = '.incoming.json';
 const MIN_PIECE = 64 * 1024;
 const MAX_PIECE = 1024 * 1024;
 const CUT_MASK = 0xffffc000; // a cut every 256 KB on average
@@ -103,9 +104,18 @@ async function readPiece(folder, entry) {
   return bytes;
 }
 
+// True for a well-formed list whose parts add up to the size it states.
+function isPieceList(list) {
+  return Boolean(list && list.version === 1 && Number.isSafeInteger(list.sizeBytes)
+    && /^[0-9a-f]{64}$/.test(list.checksumSha256) && Array.isArray(list.pieces)
+    && list.pieces.every((entry) => Array.isArray(entry) && /^[0-9a-f]{64}$/.test(entry[0])
+      && Number.isSafeInteger(entry[1]) && entry[1] > 0 && entry[1] <= MAX_PIECE)
+    && list.pieces.reduce((sum, entry) => sum + entry[1], 0) === list.sizeBytes);
+}
+
 // Synchronous so the callers that only ask "is it here, and how big" stay so.
-function readPieceList(absolutePath) {
-  const listPath = `${absolutePath}${PIECES_SUFFIX}`;
+function readPieceList(absolutePath, suffix = PIECES_SUFFIX) {
+  const listPath = `${absolutePath}${suffix}`;
   let stat;
   try { stat = fs.lstatSync(listPath); } catch { return null; }
   if (!stat.isFile() || stat.size > MAX_LIST_BYTES) {
@@ -113,12 +123,7 @@ function readPieceList(absolutePath) {
   }
   let list;
   try { list = JSON.parse(fs.readFileSync(listPath, 'utf8')); } catch { list = null; }
-  const valid = list && list.version === 1 && Number.isSafeInteger(list.sizeBytes)
-    && /^[0-9a-f]{64}$/.test(list.checksumSha256) && Array.isArray(list.pieces)
-    && list.pieces.every((entry) => Array.isArray(entry) && /^[0-9a-f]{64}$/.test(entry[0])
-      && Number.isSafeInteger(entry[1]) && entry[1] > 0 && entry[1] <= MAX_PIECE)
-    && list.pieces.reduce((sum, entry) => sum + entry[1], 0) === list.sizeBytes;
-  if (!valid) throw piecesError('STORAGE_CHECKSUM_MISMATCH', 'The saved version\'s list of parts is damaged.');
+  if (!isPieceList(list)) throw piecesError('STORAGE_CHECKSUM_MISMATCH', 'The saved version\'s list of parts is damaged.');
   return list;
 }
 
@@ -197,6 +202,34 @@ async function packFile(absolutePath, folder, handle) {
   return { sizeBytes: size, addedBytes, pieces: list.pieces.length };
 }
 
+// ── Receiving a version from a connected computer ──
+// The computer sends its list first and then only the pieces this project does
+// not have. The list waits under another name until every piece is here and the
+// whole has been checked, so an unfinished copy is never taken for the version.
+async function startIncoming(absolutePath, folder, list) {
+  await writeOnce(`${absolutePath}${INCOMING_SUFFIX}`,
+    JSON.stringify({ version: 1, sizeBytes: list.sizeBytes, checksumSha256: list.checksumSha256, pieces: list.pieces.map(([hash, size]) => [hash, size]) }));
+  return [...new Set(list.pieces.map(([hash]) => hash))].filter((hash) => !fs.existsSync(piecePath(folder, hash)));
+}
+
+// Pieces are shared by the whole project, so each is checked and packed again
+// here instead of keeping the sender's compressed bytes.
+async function storeIncomingPiece(folder, hash, packed) {
+  let bytes;
+  try { bytes = await gunzip(packed, { maxOutputLength: MAX_PIECE }); } catch { bytes = null; }
+  if (!bytes || sha256(bytes) !== hash) throw piecesError('STORAGE_CHECKSUM_MISMATCH', 'Part of this saved version does not match its record.');
+  const target = piecePath(folder, hash);
+  if (!fs.existsSync(target)) await writeOnce(target, await gzip(bytes, { level: 6 }));
+}
+
+async function finishIncoming(absolutePath, folder) {
+  const list = readPieceList(absolutePath, INCOMING_SUFFIX);
+  if (!list) throw piecesError('STORAGE_OBJECT_MISSING', 'The saved version was not received.');
+  await checkWhole(folder, list);
+  await fs.promises.rename(`${absolutePath}${INCOMING_SUFFIX}`, `${absolutePath}${PIECES_SUFFIX}`);
+  return list;
+}
+
 async function removeStaleRestores(directory) {
   for (const name of await fs.promises.readdir(directory).catch(() => [])) {
     if (!/^restored-[0-9a-f]+\.rds$/.test(name)) continue;
@@ -245,4 +278,7 @@ function packedSize(folder, list) {
   return list.pieces.reduce((sum, [hash]) => sum + fs.statSync(piecePath(folder, hash)).size, 0);
 }
 
-module.exports = { PIECES_SUFFIX, PIECES_FOLDER, packFile, restoreFile, readPieceList, checkWhole, packedBytes, packedSize };
+module.exports = {
+  PIECES_SUFFIX, PIECES_FOLDER, INCOMING_SUFFIX, isPieceList, piecePath, startIncoming, storeIncomingPiece, finishIncoming,
+  packFile, restoreFile, readPieceList, checkWhole, packedBytes, packedSize,
+};

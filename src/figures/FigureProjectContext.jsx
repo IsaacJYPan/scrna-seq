@@ -8,6 +8,7 @@ const FigureProjectContext = createContext({
   projectName: '',
   canWrite: false,
   role: null,
+  ownedByOther: false,
   collections: [],
   notifySaved: () => {},
 });

@@ -24,6 +24,14 @@ const os = require('os');
 const path = require('path');
 const { spawn, execFileSync } = require('child_process');
 
+// Keeps saved versions in pieces shared between them, with the server's own
+// code: beside this file in the download, in backend/ in the desktop app and a
+// checkout. Without it, versions stay whole files.
+const pieces = (() => {
+  const file = [path.join(__dirname, 'storagePieces.js'), path.join(__dirname, '..', 'backend', 'storagePieces.js')].find((name) => fs.existsSync(name));
+  return file ? require(file) : null;
+})();
+
 const AGENT_VERSION = '0.1.0';
 const HOME = path.resolve(process.env.CAIRN_RUNNER_HOME || path.join(os.homedir(), '.cairn-runner'));
 const CONFIG_PATH = path.join(HOME, 'runner.json');
@@ -189,7 +197,63 @@ function statFile(key) {
   return { target, stat };
 }
 
-async function inspectFile(key) {
+// ── Saved versions kept in pieces ──
+function isCheckpointKey(key) {
+  const segments = String(key || '').split('/');
+  return segments.length === 5 && segments[0] === 'projects' && segments[2] === 'checkpoints' && segments[4].endsWith('.rds');
+}
+
+function piecesFolder(key, { create = false } = {}) {
+  return path.dirname(resolveKey(`projects/${String(key).split('/')[1]}/checkpoints/${pieces.PIECES_FOLDER}/piece`, { create }));
+}
+
+// The list of pieces of a version that is not kept as a whole file, or null.
+function packedVersion(key) {
+  if (!pieces || !isCheckpointKey(key)) return null;
+  const target = resolveKey(key);
+  if (fs.existsSync(target)) return null;
+  const list = pieces.readPieceList(target);
+  return list && { target, list, folder: piecesFolder(key) };
+}
+
+// Replaces a whole version with its pieces. It stays whole if that fails.
+async function packVersion(key) {
+  if (!pieces || !isCheckpointKey(key)) return;
+  const { target } = statFile(key);
+  try {
+    const handle = await fs.promises.open(target, 'r');
+    let packed;
+    try { packed = await pieces.packFile(target, piecesFolder(key, { create: true }), handle); } finally { await handle.close(); }
+    if (packed) await fs.promises.unlink(target);
+  } catch (error) {
+    log(`A saved version was kept as a whole file (${error.code || 'error'}).`);
+  }
+}
+
+// Copies a stored file to `destination`, putting a packed version together.
+async function copyStored(key, destination) {
+  const packed = packedVersion(key);
+  if (!packed) { fs.copyFileSync(statFile(key).target, destination); return; }
+  const handle = await fs.promises.open(destination, 'wx', 0o600);
+  try {
+    await pieces.checkWhole(packed.folder, packed.list, (bytes) => handle.writeFile(bytes));
+  } finally {
+    await handle.close();
+  }
+}
+
+function storedSize(key) {
+  return packedVersion(key)?.list.sizeBytes ?? statFile(key).stat.size;
+}
+
+async function inspectFile(key, { pack = false } = {}) {
+  if (pack && !packedVersion(key)) await packVersion(key);
+  const packed = packedVersion(key);
+  if (packed) {
+    // Packing has just checked the whole.
+    if (!pack) await pieces.checkWhole(packed.folder, packed.list);
+    return { key, sizeBytes: packed.list.sizeBytes, checksumSha256: packed.list.checksumSha256 };
+  }
   const { target, stat } = statFile(key);
   const hash = crypto.createHash('sha256');
   await new Promise((resolve, reject) => {
@@ -199,6 +263,11 @@ async function inspectFile(key) {
 }
 
 function removeFile(key) {
+  const packed = packedVersion(key);
+  if (packed) {
+    fs.unlinkSync(`${packed.target}${pieces.PIECES_SUFFIX}`);
+    return { removed: true };
+  }
   try {
     const { target } = statFile(key);
     fs.unlinkSync(target);
@@ -249,6 +318,7 @@ async function syncFromServer(config, files) {
     let have = null;
     try { have = fs.lstatSync(target); } catch { have = null; }
     if (have && have.isFile() && have.size === Number(file.sizeBytes)) continue;
+    if (packedVersion(file.key)?.list.sizeBytes === Number(file.sizeBytes)) continue;
     const response = await api(config, 'GET', `/files?key=${encodeURIComponent(file.key)}`, { timeoutMs: 60 * 60 * 1000 });
     if (!response.ok || !response.body) throw storageError('INPUT_DOWNLOAD_FAILED', 'Could not download an input file.');
     const partial = `${target}.download-${crypto.randomBytes(6).toString('hex')}`;
@@ -494,8 +564,8 @@ function rChildEnv(config, port, analysisRoot, { platform = process.platform, so
     ANALYSIS_ROOT: analysisRoot,
     NODE_ENV: 'production',
     CAIRN_RUNTIME_LOCAL_INSTALL: '1',
-    // Saved versions stay whole here, so R compresses them itself.
-    CAIRN_COMPRESS_SAVED_VERSIONS: '1',
+    // Saved versions are kept in compressed pieces, which need R's plain bytes.
+    CAIRN_COMPRESS_SAVED_VERSIONS: pieces ? '0' : '1',
     R_MAX_ACTIVE_SESSION_BYTES_PER_SESSION: String(Math.max(GIB, Math.floor(total * 0.4))),
     R_MAX_ACTIVE_SESSION_BYTES_PER_USER: String(Math.max(2 * GIB, Math.floor(total * 0.5))),
     R_MAX_ACTIVE_SESSION_BYTES: String(Math.max(4 * GIB, Math.floor(total * 0.6))),
@@ -701,6 +771,9 @@ function relayToR(config, rPort, payload) {
 // files such as marker tables and figures, or a saved version the owner chose
 // to copy to the server.
 async function uploadFile(config, taskId, payload) {
+  const packed = packedVersion(payload.key);
+  if (packed && payload.pieces === true) return uploadPieces(config, taskId, payload, packed);
+  if (packed) throw storageError('UPLOAD_UNSUPPORTED', 'This server is too old to receive that saved version.');
   const { target, stat } = statFile(payload.key);
   const maxBytes = Number(payload.maxBytes) || 0;
   if (stat.size <= 0 || stat.size > maxBytes) throw storageError('UPLOAD_TOO_LARGE', 'File exceeds the upload limit.');
@@ -722,6 +795,52 @@ async function uploadFile(config, taskId, payload) {
   return inspectFile(payload.key);
 }
 
+// Sends a saved version's list of pieces, then only the pieces the server
+// lacks, a few megabytes at a time. Asking again after a failure returns what
+// is still missing, so an interrupted copy continues instead of starting over.
+const PIECE_BATCH_BYTES = 4 * 1024 * 1024;
+async function uploadPieces(config, taskId, payload, { list, folder }) {
+  const route = `/files/pieces?taskId=${encodeURIComponent(taskId)}&key=${encodeURIComponent(payload.key)}`;
+  const refused = (response) => Object.assign(storageError('UPLOAD_FAILED', `The server refused the file (HTTP ${response.status}).`),
+    { final: response.status < 500 && response.status !== 409 && response.status !== 429 });
+  const send = async (batch) => {
+    const response = await fetch(`${config.server}/api/runner/v1${route}`, {
+      method: 'PUT',
+      headers: { Authorization: `Bearer ${config.runnerToken}`, 'X-Runner-Agent-Version': AGENT_VERSION, 'Content-Type': 'application/octet-stream' },
+      body: Buffer.concat(batch),
+      signal: AbortSignal.timeout(10 * 60 * 1000),
+    });
+    if (!response.ok) throw refused(response);
+  };
+  let sentBytes = 0;
+  for (let attempt = 1; ; attempt += 1) {
+    try {
+      const response = await api(config, 'POST', route, { body: list, timeoutMs: 10 * 60 * 1000 });
+      if (!response.ok) throw refused(response);
+      const { missing } = await response.json();
+      const own = new Set(list.pieces.map(([hash]) => hash));
+      let batch = [];
+      let size = 0;
+      for (const hash of missing) {
+        if (!own.has(hash)) throw storageError('UPLOAD_FAILED', 'The server asked for something else.');
+        const bytes = await fs.promises.readFile(pieces.piecePath(folder, hash));
+        const head = Buffer.alloc(36);
+        head.write(hash, 0, 'hex');
+        head.writeUInt32BE(bytes.length, 32);
+        if (batch.length && size + bytes.length > PIECE_BATCH_BYTES) { await send(batch); batch = []; size = 0; }
+        batch.push(head, bytes);
+        size += bytes.length;
+        sentBytes += bytes.length;
+      }
+      if (batch.length) await send(batch);
+      return { key: payload.key, sizeBytes: list.sizeBytes, checksumSha256: list.checksumSha256, sentBytes };
+    } catch (error) {
+      if (attempt >= 5 || error.final || error.code === 'ENOENT') throw error;
+      await new Promise((resolve) => setTimeout(resolve, 2000 * attempt));
+    }
+  }
+}
+
 // Runs one approved method or workflow step in a fresh R process, separate
 // from the long-running analysis R. The script comes from the app's reviewed
 // method library (the server checks its digest before sending it); it reads a
@@ -735,7 +854,9 @@ const SANDBOX_MAX_RUNTIME_MS = 6 * 60 * 60 * 1000;
 // run also gets a private home inside its scratch folder.
 function sandboxEnv(workDir, { confined = false } = {}) {
   const env = {};
-  for (const name of ['PATH', 'Path', 'PATHEXT', 'SystemRoot', 'SYSTEMROOT', 'WINDIR', 'COMSPEC',
+  // Without PROCESSOR_ARCHITECTURE, R on Windows crashes as it exits once
+  // packages such as ggplot2 or Seurat are loaded.
+  for (const name of ['PATH', 'Path', 'PATHEXT', 'SystemRoot', 'SYSTEMROOT', 'WINDIR', 'COMSPEC', 'PROCESSOR_ARCHITECTURE',
     'HOME', 'USERPROFILE', 'APPDATA', 'LOCALAPPDATA', 'R_HOME', 'R_USER', 'R_LIBS', 'R_LIBS_USER', 'R_LIBS_SITE',
     'LANG', 'LC_ALL', 'LC_CTYPE', 'TZ']) {
     if (process.env[name] !== undefined) env[name] = process.env[name];
@@ -845,13 +966,12 @@ async function runSandbox(rBackend, payload) {
       || (payload.inputs !== undefined && (!Array.isArray(payload.inputs) || payload.inputs.length > 15))) {
     throw storageError('SANDBOX_REQUEST_INVALID', 'The method request is malformed.');
   }
-  const checkpoint = statFile(payload.checkpointStorageKey);
-  if (checkpoint.stat.size !== Number(payload.checkpointSizeBytes)) throw storageError('STORAGE_SIZE_MISMATCH', 'The checkpoint on this computer does not match its record.');
+  if (storedSize(payload.checkpointStorageKey) !== Number(payload.checkpointSizeBytes)) throw storageError('STORAGE_SIZE_MISMATCH', 'The checkpoint on this computer does not match its record.');
   resolveKey(payload.outputStorageKey, { create: true });
   const workDir = makeScratch('method');
   try {
     const staged = path.join(workDir, 'input', 'checkpoint.rds');
-    fs.copyFileSync(checkpoint.target, staged);
+    await copyStored(payload.checkpointStorageKey, staged);
     const copied = (await inspectPath(staged)).checksumSha256;
     if (copied !== String(payload.checkpointChecksumSha256 || '').toLowerCase()) {
       throw storageError('STORAGE_CHECKSUM_MISMATCH', 'The checkpoint on this computer does not match its record.');
@@ -912,11 +1032,10 @@ async function stageInputs(workDir, inputs, onStaged) {
         || manifest.some((item) => item.id === input.id)) {
       throw storageError('SANDBOX_REQUEST_INVALID', 'An R input is malformed.');
     }
-    const source = statFile(input.storageKey);
-    if (source.stat.size !== Number(input.sizeBytes)) throw storageError('STORAGE_SIZE_MISMATCH', 'An input on this computer does not match its record.');
+    if (storedSize(input.storageKey) !== Number(input.sizeBytes)) throw storageError('STORAGE_SIZE_MISMATCH', 'An input on this computer does not match its record.');
     const filename = `${input.id}${ext}`;
     const target = path.join(workDir, 'input', 'files', filename);
-    fs.copyFileSync(source.target, target);
+    await copyStored(input.storageKey, target);
     const copied = (await inspectPath(target)).checksumSha256;
     if (copied !== String(input.checksumSha256 || '').toLowerCase()) {
       throw storageError('STORAGE_CHECKSUM_MISMATCH', 'An input on this computer does not match its record.');
@@ -936,14 +1055,13 @@ async function runFreeFormSandbox(rBackend, payload) {
   if (typeof payload.script !== 'string' || !payload.script || !Array.isArray(payload.inputs) || payload.inputs.length > 15) {
     throw storageError('SANDBOX_REQUEST_INVALID', 'The R request is malformed.');
   }
-  const checkpoint = statFile(payload.checkpointStorageKey);
-  if (checkpoint.stat.size !== Number(payload.checkpointSizeBytes)) throw storageError('STORAGE_SIZE_MISMATCH', 'The checkpoint on this computer does not match its record.');
+  if (storedSize(payload.checkpointStorageKey) !== Number(payload.checkpointSizeBytes)) throw storageError('STORAGE_SIZE_MISMATCH', 'The checkpoint on this computer does not match its record.');
   resolveKey(payload.outputStorageKey, { create: true });
   const workDir = makeScratch(payload.jobId);
   try {
     const staged = [];
-    const stage = async (source, target, expected) => {
-      fs.copyFileSync(source, target);
+    const stage = async (key, target, expected) => {
+      await copyStored(key, target);
       const copied = (await inspectPath(target)).checksumSha256;
       if (copied !== String(expected || '').toLowerCase()) {
         throw storageError('STORAGE_CHECKSUM_MISMATCH', 'An input on this computer does not match its record.');
@@ -951,7 +1069,7 @@ async function runFreeFormSandbox(rBackend, payload) {
       fs.chmodSync(target, 0o444);
       staged.push({ target, checksumSha256: copied });
     };
-    await stage(checkpoint.target, path.join(workDir, 'input', 'checkpoint.rds'), payload.checkpointChecksumSha256);
+    await stage(payload.checkpointStorageKey, path.join(workDir, 'input', 'checkpoint.rds'), payload.checkpointChecksumSha256);
     const { manifest } = await stageInputs(workDir, payload.inputs,
       async (target, checksumSha256) => { staged.push({ target, checksumSha256 }); });
     fs.writeFileSync(path.join(workDir, 'input', 'analysis.R'), payload.script);
@@ -1017,7 +1135,7 @@ async function handleTask(config, r, task) {
       if (!(await r.healthy())) throw storageError('R_UNREACHABLE', 'R is not running on this computer.');
       return relayToR(config, r.port(), payload);
     case 'storage.inspect':
-      return inspectFile(payload.key);
+      return inspectFile(payload.key, { pack: payload.pack === true });
     case 'storage.remove':
       return removeFile(payload.key);
     case 'storage.read':

@@ -1556,14 +1556,17 @@ export default function App() {
   const activeFigureProjectId = datasetInfo?.projectId || currentWs?.selectedProjectId || null;
   const activeFigureProject = currentWs?.projects?.find(project => project.id === activeFigureProjectId);
   useEffect(() => { setFigureProjectId(activeFigureProjectId); }, [activeFigureProjectId]);
+  // Another member's version: it can be viewed and branched from, not continued.
+  const ownedByOther = Boolean(datasetInfo?.ownerUserId && user?.id && Number(datasetInfo.ownerUserId) !== Number(user.id));
   const figureProjectValue = React.useMemo(() => ({
     projectId: activeFigureProjectId,
     projectName: activeFigureProject?.name || '',
     canWrite: FIGURE_WRITE_ROLES.includes(activeFigureProject?.role),
     role: activeFigureProject?.role || null,
+    ownedByOther,
     collections: figureCollections,
     notifySaved: () => setFigureRefreshToken((token) => token + 1),
-  }), [activeFigureProjectId, activeFigureProject?.name, activeFigureProject?.role, figureCollections]);
+  }), [activeFigureProjectId, activeFigureProject?.name, activeFigureProject?.role, ownedByOther, figureCollections]);
 
   if (!isLoggedIn && authResolution !== 'resolved') return (
     <div className="login-bg flex min-h-dvh items-center justify-center p-6 text-text">

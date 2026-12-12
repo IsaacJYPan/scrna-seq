@@ -185,6 +185,7 @@ function runnerRangeReader({ store, runnerId, key, sizeBytes, timeoutMs = 120000
 
 const ARTIFACT_PULL_MAX_BYTES = 64 * 1024 * 1024;
 const ARTIFACT_PULL_TIMEOUT_MS = 10 * 60 * 1000;
+const PACK_TIMEOUT_MS = 30 * 60 * 1000;
 
 function storageErrorFrom(error) {
   const code = typeof error?.code === 'string' && /^(STORAGE_|RECEIPT_|INVALID_STORAGE_KEY|UNSAFE_STORAGE_PATH)/.test(error.code)
@@ -242,6 +243,14 @@ function createRunnerStorageProvider({ store, runnerId, localProvider, timeoutMs
         throw codedError('STORAGE_CHECKSUM_MISMATCH', 'Durable storage object checksum does not match its record.');
       }
       return { key, sizeBytes: Number(value.sizeBytes), checksumSha256: String(value.checksumSha256) };
+    },
+    // Kept on the computer in pieces shared between versions, so a copy to the
+    // server sends only what changed. An older runner leaves the file whole.
+    async packCheckpoint(key) {
+      if (!storage.isProjectStorageKey(key, { kind: 'checkpoints' }) || hasLocal(key)) return null;
+      await runTask(store, runnerId, 'storage.inspect', { key, pack: true }, PACK_TIMEOUT_MS)
+        .catch((error) => { throw storageErrorFrom(error); });
+      return null;
     },
     async readCompletionReceipt(key) {
       if (!storage.isProjectStorageKey(key, { kind: 'artifacts' })
