@@ -51,3 +51,12 @@ describe('orderGenesByCluster', () => {
     expect(orderGenesByCluster(genes, z).map((i) => genes[i])).toEqual(['A2', 'A1', 'B1', 'B2']);
   });
 });
+
+it('says the saved version is reopening instead of asking for clustering', () => {
+  const props = { datasetInfo: { id: 'ao_reopen' }, pipelineState: {}, callApi: vi.fn(), theme: 'light' };
+  const { rerender } = render(<HeatmapPlot {...props} liveReopening />);
+  expect(screen.getByText('Reopening your saved version')).toBeInTheDocument();
+  expect(screen.queryByText('Run clustering first')).not.toBeInTheDocument();
+  rerender(<HeatmapPlot {...props} />);
+  expect(screen.getByText('Run clustering first')).toBeInTheDocument();
+});

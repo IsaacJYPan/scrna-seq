@@ -38,3 +38,12 @@ it('splits a pasted marker list into one gene per chip', async () => {
   await screen.findByTestId('dot-result');
   expect(callApi.mock.calls[0][0]).toBe('/dot-plot?genes=CD3E%2CMS4A1%2CCD14');
 });
+
+it('says the saved version is reopening instead of asking for clustering', () => {
+  const props = { datasetInfo: { id: 'ao_reopen' }, pipelineState: {}, callApi: vi.fn(), theme: 'light' };
+  const { rerender } = render(<DotPlot {...props} liveReopening />);
+  expect(screen.getByText('Reopening your saved version')).toBeInTheDocument();
+  expect(screen.queryByText('Run clustering first')).not.toBeInTheDocument();
+  rerender(<DotPlot {...props} />);
+  expect(screen.getByText('Run clustering first')).toBeInTheDocument();
+});

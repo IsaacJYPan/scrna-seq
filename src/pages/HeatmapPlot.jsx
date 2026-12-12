@@ -1,4 +1,5 @@
 import { usePlotGeometry, categoryGridSize } from '../hooks/usePlotGeometry';
+import LiveUnavailable from '../components/LiveUnavailable';
 import PageHeader from '../components/PageHeader';
 import React, { useState, useEffect, useCallback, useRef } from 'react';
 import Plot, { getPlotHoverStyle } from '../components/Plot';
@@ -33,7 +34,7 @@ export function orderGenesByCluster(genes, z) {
   return rows.map((row) => row.index);
 }
 
-export default function HeatmapPlot({ datasetInfo, pipelineState, sessionReady, userEmail, objectId, callApi, theme, deploymentPolicy }) {
+export default function HeatmapPlot({ datasetInfo, pipelineState, sessionReady, userEmail, objectId, callApi, theme, deploymentPolicy, liveUnavailable, liveReopening, setActiveTab }) {
   const [heatmapData, setHeatmapData] = useState(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState(null);
@@ -124,6 +125,11 @@ export default function HeatmapPlot({ datasetInfo, pipelineState, sessionReady, 
         </div>
       </div>
     );
+  }
+
+  // Not open in R right now, which says nothing about whether it has clusters.
+  if (!hasDeg && (liveUnavailable || liveReopening)) {
+    return <LiveUnavailable reopening={liveReopening} onOpenTab={setActiveTab} />;
   }
 
   if (!hasDeg) {

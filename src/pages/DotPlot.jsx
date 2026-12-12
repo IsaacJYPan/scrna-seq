@@ -1,4 +1,5 @@
 import { usePlotGeometry, categoryGridSize } from '../hooks/usePlotGeometry';
+import LiveUnavailable from '../components/LiveUnavailable';
 import PageHeader from '../components/PageHeader';
 import React, { useState, useEffect } from 'react';
 import Plot, { getPlotHoverStyle } from '../components/Plot';
@@ -10,7 +11,7 @@ import { findGeneSuggestions } from '../geneSuggestions';
 import { orderGenesByCluster, scaleRows } from './HeatmapPlot';
 
 // Removed API constant
-export default function DotPlot({ datasetInfo, pipelineState, sessionReady, userEmail, objectId, callApi, theme, deploymentPolicy }) {
+export default function DotPlot({ datasetInfo, pipelineState, sessionReady, userEmail, objectId, callApi, theme, deploymentPolicy, liveUnavailable, liveReopening, setActiveTab }) {
   const chart = usePlotGeometry();
   const [savePanelOpen, setSavePanelOpen] = useState(false);
   const [dotData, setDotData] = useState(null);
@@ -205,6 +206,11 @@ export default function DotPlot({ datasetInfo, pipelineState, sessionReady, user
         </div>
       </div>
     );
+  }
+
+  // Not open in R right now, which says nothing about whether it has clusters.
+  if (!hasClusters && (liveUnavailable || liveReopening)) {
+    return <LiveUnavailable reopening={liveReopening} onOpenTab={setActiveTab} />;
   }
 
   if (!hasClusters) {
