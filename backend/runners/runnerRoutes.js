@@ -200,7 +200,8 @@ async function buildRunnerArchive() {
   ].join('\n'));
   const archive = path.join(staging, 'cairn-runner.tar.gz');
   await new Promise((resolve, reject) => {
-    execFile('tar', ['-czf', archive, '-C', staging, 'cairn-runner'], { timeout: 120000 },
+    // Run in the staging folder: GNU tar reads "C:\..." as a remote host (see ../localTar).
+    execFile('tar', ['-czf', path.basename(archive), 'cairn-runner'], { cwd: staging, timeout: 120000 },
       (error) => (error ? reject(error) : resolve()));
   });
   return archive;

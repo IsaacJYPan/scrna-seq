@@ -350,7 +350,7 @@ function createRunnerSandbox({ store, runnerId, callR, localProvider, timeoutMs 
     const local = fs.mkdtempSync(path.join(os.tmpdir(), 'tro-runner-out-'));
     try {
       const archive = localProvider.resolveKey(uploadKey);
-      const listing = execFileSync('tar', ['-tvzf', archive], { encoding: 'utf8', timeout: 300000, maxBuffer: 16 * 1024 * 1024 });
+      const listing = execFileSync('tar', ['-tvzf', path.basename(archive)], { cwd: path.dirname(archive), encoding: 'utf8', timeout: 300000, maxBuffer: 16 * 1024 * 1024 });
       let declared = 0;
       for (const line of listing.split('\n').filter(Boolean)) {
         const fields = line.trim().split(/\s+/);
