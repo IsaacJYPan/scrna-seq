@@ -2,7 +2,7 @@ import SeuratPipelineSettings from './SeuratPipelineSettings';
 import { guessDonors } from './guessDonors';
 import { applySampleSheet, sampleSheetTemplate } from '../sampleSheet';
 import React, { useState } from 'react';
-import { FileUp, Zap, Loader2, RefreshCw, Archive, FolderOpen, Laptop, Lock } from 'lucide-react';
+import { Ban, FileUp, Zap, Loader2, RefreshCw, Archive, FolderOpen, Laptop, Lock } from 'lucide-react';
 import ServerDataFilePicker from './ServerDataFilePicker';
 import ComputerFilePicker from './ComputerFilePicker';
 import useComputeRunner from '../runtime/useComputeRunner';
@@ -436,6 +436,20 @@ export function SeuratPipelinePanel({
       setJobStatus(prev => ({ ...prev, refreshing: false }));
     }
   }, [activeProjectId, job?.id, upsertWorkspaceObject]);
+
+  const cancelRun = async () => {
+    const api = window.electronAPI || {};
+    if (!job?.id || typeof api.cancelProjectJob !== 'function') return;
+    setJobStatus(prev => ({ ...prev, canceling: true, error: null }));
+    try {
+      await api.cancelProjectJob(activeProjectId, job.id);
+      await refreshJob(job.id);
+    } catch (error) {
+      setJobStatus(prev => ({ ...prev, error: publicErrorMessage(error, 'The run could not be canceled. Refresh it and try again.') }));
+    } finally {
+      setJobStatus(prev => ({ ...prev, canceling: false }));
+    }
+  };
 
   React.useEffect(() => {
     if (!job?.id || !['queued', 'running'].includes(job.status) || jobStatus.refreshing) return undefined;
@@ -1292,10 +1306,18 @@ export function SeuratPipelinePanel({
               <div className="mb-3 flex items-center justify-between gap-3">
                 <h4 className="font-bold text-text">Run status</h4>
                 {job?.id && (
-                  <button onClick={() => refreshJob(job.id)} disabled={jobStatus.refreshing} className="btn btn-secondary inline-flex items-center gap-2 px-3 py-1.5 text-xs">
-                    {jobStatus.refreshing ? <Loader2 size={14} className="animate-spin" /> : <RefreshCw size={14} />}
-                    Refresh run
-                  </button>
+                  <div className="flex flex-wrap items-center justify-end gap-2">
+                    {canWriteProject && ['queued', 'running'].includes(job.status) && (
+                      <button type="button" onClick={cancelRun} disabled={jobStatus.canceling} className="btn btn-secondary inline-flex items-center gap-2 px-3 py-1.5 text-xs">
+                        {jobStatus.canceling ? <Loader2 size={14} className="animate-spin" /> : <Ban size={14} />}
+                        Cancel run
+                      </button>
+                    )}
+                    <button onClick={() => refreshJob(job.id)} disabled={jobStatus.refreshing} className="btn btn-secondary inline-flex items-center gap-2 px-3 py-1.5 text-xs">
+                      {jobStatus.refreshing ? <Loader2 size={14} className="animate-spin" /> : <RefreshCw size={14} />}
+                      Refresh run
+                    </button>
+                  </div>
                 )}
               </div>
               {jobStatus.error && <div className="mb-3 rounded border border-danger/30 bg-danger/10 px-3 py-2 text-sm text-danger" role="alert">{safeMessage(jobStatus.error)}</div>}
@@ -1315,7 +1337,7 @@ export function SeuratPipelinePanel({
                     {inputObject && !isRawInput(inputObject) && (
                       <div>Input analysis: <span className="text-text">{inputObject.displayName || inputObject.name || 'Selected analysis'}</span></div>
                     )}
-                    <div>Result: <span className="text-text">{resultObject?.displayName || resultObject?.name || (resultObjectId ? 'Dataset is ready' : 'Preparing dataset')}</span></div>
+                    <div>Result: <span className="text-text">{resultObject?.displayName || resultObject?.name || (resultObjectId ? 'Dataset is ready' : runEnded ? 'None' : 'Preparing dataset')}</span></div>
                   </div>
                   {job.error?.message && (
                     <div className="rounded border border-danger/30 bg-danger/10 px-3 py-2 text-danger">
@@ -1338,7 +1360,7 @@ export function SeuratPipelinePanel({
                   ))}
                 </div>
               ) : (
-                <p className="text-sm text-textMuted">A summary will appear here when the analysis run finishes.</p>
+                <p className="text-sm text-textMuted">{runEnded ? 'This run ended without a result. Run the pipeline again to get one.' : 'A summary will appear here when the analysis run finishes.'}</p>
               )}
               {qcLossWarning(safeSummary, spatialMode) && (
                 <p role="status" className="mt-3 rounded border border-amber-500/30 bg-amber-500/10 p-2 text-xs text-amber-800 dark:text-amber-200">

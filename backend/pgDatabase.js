@@ -2247,6 +2247,12 @@ async function moveQueuedProjectJobToServer(userId, projectId, jobId, { checkpoi
     if (!SERVER_MOVABLE_JOB_TYPES.has(row.job_type)) {
       throw codedError('JOB_NOT_MOVABLE', 'Only a new pipeline run can move to the server.');
     }
+    // Waiting again after the computer dropped out mid-run. Such a run is only
+    // checked for a finished result, never computed twice, and the server would
+    // never find the result the computer may have.
+    if (RECOVERY_ONLY_PENDING_CODES.includes(parseJson(row.last_worker_error, {})?.code)) {
+      throw codedError('JOB_NOT_MOVABLE', 'This run had already started on that computer, so it cannot move. Cancel it, then run the pipeline again.');
+    }
     // A pipeline's input record starts empty; refuse only when it was saved
     // by a run on a computer and has not been copied to this server.
     if (row.analysis_object_id && !inputOnServer) {

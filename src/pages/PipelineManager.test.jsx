@@ -617,6 +617,19 @@ describe('PipelineManager', () => {
     expect(window.electronAPI.getProjectJob).toHaveBeenCalledWith('proj_1', 'job_wait');
     expect(await screen.findByText(/A run is already waiting/)).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Run pipeline' })).toBeDisabled();
+
+    // Canceling it frees the page for another run.
+    window.electronAPI.cancelProjectJob = vi.fn(async () => {
+      window.electronAPI.getProjectJob.mockResolvedValue({
+        id: 'job_wait', status: 'canceled', jobType: 'seurat.pipeline.v1', datasetId: 'ds_waiting1', createdAt: '2026-12-06T00:00:00Z',
+      });
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Cancel run' }));
+    expect(await screen.findByText('Canceled')).toBeInTheDocument();
+    expect(window.electronAPI.cancelProjectJob).toHaveBeenCalledWith('proj_1', 'job_wait');
+    expect(screen.getByText('This run ended without a result. Run the pipeline again to get one.')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Cancel run' })).not.toBeInTheDocument();
+    expect(screen.queryByText(/A run is already waiting/)).not.toBeInTheDocument();
   });
 
   it('checks a file kept on a computer again and shows the new result', async () => {
