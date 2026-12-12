@@ -5,6 +5,7 @@ import Plot, { getPlotHoverStyle } from '../components/Plot';
 import { CircleDot, AlertTriangle, ImageDown } from 'lucide-react';
 import FigureSavePanel from '../components/FigureSavePanel';
 import { publicErrorMessage, responseError } from '../publicError';
+import { readWhileBusy } from '../hooks/useObjectInfo';
 import { findGeneSuggestions } from '../geneSuggestions';
 import { orderGenesByCluster, scaleRows } from './HeatmapPlot';
 
@@ -26,7 +27,7 @@ export default function DotPlot({ datasetInfo, pipelineState, sessionReady, user
 
   useEffect(() => {
     if (!sessionReady || !datasetInfo) return;
-    callApi('/genes', {}, { useCache: false })
+    readWhileBusy(callApi, '/genes', undefined, {}, { useCache: false })
       .then(d => { if (d.genes) setGeneList(d.genes); })
       .catch(() => {});
   }, [sessionReady, datasetInfo, callApi]);
@@ -55,7 +56,7 @@ export default function DotPlot({ datasetInfo, pipelineState, sessionReady, user
     setLoading(true);
     setError(null);
     try {
-      const data = await callApi(`/dot-plot?genes=${encodeURIComponent(chosen.join(','))}`, {}, { useCache: false });
+      const data = await readWhileBusy(callApi, `/dot-plot?genes=${encodeURIComponent(chosen.join(','))}`, undefined, {}, { useCache: false });
       if (data.error) throw responseError(data);
       setDotData(data);
     } catch (e) {
@@ -71,7 +72,7 @@ export default function DotPlot({ datasetInfo, pipelineState, sessionReady, user
     setStarting(true);
     setError(null);
     try {
-      const data = await callApi('/heatmap?top_n=2', {}, { useCache: false });
+      const data = await readWhileBusy(callApi, '/heatmap?top_n=2', undefined, {}, { useCache: false });
       if (data.error) throw responseError(data);
       const order = orderGenesByCluster(data.genes, scaleRows(data.z));
       const chosen = [...new Set(order.map((index) => data.genes[index]))];

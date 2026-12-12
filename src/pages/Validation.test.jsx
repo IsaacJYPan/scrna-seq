@@ -11,7 +11,7 @@ describe('Validation feedback', () => {
     let finishRetry;
     const callApi = vi.fn()
       .mockResolvedValueOnce({ result: metrics })
-      .mockResolvedValueOnce({ error: 'R service is busy' })
+      .mockResolvedValueOnce({ error: 'Validation stopped.' })
       .mockImplementationOnce(() => new Promise(resolve => { finishRetry = resolve; }));
     render(<Validation datasetInfo={datasetInfo} callApi={callApi} />);
 
@@ -20,7 +20,7 @@ describe('Validation feedback', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Check again' }));
 
     const alert = await screen.findByRole('alert');
-    expect(alert).toHaveTextContent('Analysis compute is busy. Wait a moment and try again.');
+    expect(alert).toHaveTextContent('Validation could not be completed. Try again.');
     expect(alert).toHaveTextContent('Showing the numbers from the last successful check.');
     expect(screen.getAllByText('2,700')).toHaveLength(1);
 

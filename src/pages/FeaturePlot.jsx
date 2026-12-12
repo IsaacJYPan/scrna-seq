@@ -5,6 +5,7 @@ import Plot, { getPlotHoverStyle } from '../components/Plot';
 import { AlertTriangle, Palette, Sun, Moon, ImageDown } from 'lucide-react';
 import FigureSavePanel from '../components/FigureSavePanel';
 import { publicErrorMessage, responseError } from '../publicError';
+import { readWhileBusy } from '../hooks/useObjectInfo';
 import UmapPrerequisiteNotice, { hasUmapResult } from '../components/UmapPrerequisiteNotice';
 import { findGeneSuggestions } from '../geneSuggestions';
 
@@ -53,7 +54,7 @@ export default function FeaturePlot({ datasetInfo, pipelineState, sessionReady, 
 
   useEffect(() => {
     if (!sessionReady || !datasetInfo) return;
-    callApi('/genes', {}, { useCache: false })
+    readWhileBusy(callApi, '/genes', undefined, {}, { useCache: false })
       .then(d => { if (d.genes) setGeneList(d.genes); })
       .catch(() => {});
   }, [sessionReady, datasetInfo, callApi]);
@@ -82,7 +83,7 @@ export default function FeaturePlot({ datasetInfo, pipelineState, sessionReady, 
     setPlotData(null);
     setSuggestions([]);
     try {
-      const data = await callApi(`/feature-values?gene=${encodeURIComponent(target)}`, {}, { useCache: false });
+      const data = await readWhileBusy(callApi, `/feature-values?gene=${encodeURIComponent(target)}`, undefined, {}, { useCache: false });
       if (data.error) throw responseError(data);
       setPlotData(data);
       setGene(target);

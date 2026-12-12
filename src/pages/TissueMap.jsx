@@ -7,6 +7,7 @@ import { useRestoredReduction } from '../hooks/useRestoredReduction';
 import { categoryGridSize } from '../hooks/usePlotGeometry';
 import { interleavedScatter, orderedGroupTraces } from './UMAPView';
 import { responseError } from '../publicError';
+import { readWhileBusy } from '../hooks/useObjectInfo';
 import { friendlyColumnName } from '../columnLabels';
 
 // Spots drawn where they sit on the tissue image, coloured like the UMAP, so
@@ -62,7 +63,7 @@ export default function TissueMap({ callApi, datasetInfo, sessionReady, rSession
   useEffect(() => {
     if (!sessionReady || !datasetInfo) return undefined;
     let live = true;
-    callApi('/genes', {}, { useCache: false })
+    readWhileBusy(callApi, '/genes', () => live, {}, { useCache: false })
       .then(response => { if (live && Array.isArray(response?.genes)) setGeneList(response.genes); })
       .catch(() => {});
     return () => { live = false; };
@@ -78,8 +79,8 @@ export default function TissueMap({ callApi, datasetInfo, sessionReady, rSession
     setGeneStatus({ loading: true, error: null });
     try {
       const imageQuery = section ? `&image=${encodeURIComponent(section)}` : '';
-      const response = await callApi(`/feature-values?gene=${encodeURIComponent(gene)}&reduction=spatial${imageQuery}`,
-        {}, { useCache: false });
+      const response = await readWhileBusy(callApi, `/feature-values?gene=${encodeURIComponent(gene)}&reduction=spatial${imageQuery}`,
+        undefined, {}, { useCache: false });
       if (response?.error) throw responseError(response);
       setGeneData(response);
       setGeneInput(gene);

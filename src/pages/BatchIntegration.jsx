@@ -4,6 +4,7 @@ import { Layers, AlertTriangle, CheckCircle2, RefreshCw, GitMerge, FileText } fr
 import { useTabParams } from '../hooks/useTabParams';
 import { usePipelineStep } from '../hooks/usePipelineStep';
 import { publicErrorMessage, responseError } from '../publicError';
+import { readWhileBusy } from '../hooks/useObjectInfo';
 import IntegrationJobPanel from '../components/IntegrationJobPanel';
 
 const METHOD_INFO = {
@@ -80,7 +81,7 @@ function LiveBatchIntegration({
     setColsLoading(true);
     setColsError(null);
     try {
-      const data = await callApi('/object-info');
+      const data = await readWhileBusy(callApi, '/object-info');
       if (data.error) throw responseError(data);
 
       // Filter to categorical/factor columns with ≥2 unique values
@@ -111,7 +112,7 @@ function LiveBatchIntegration({
   const fetchBatchPreview = useCallback(async (col) => {
     if (!col || !sessionReady) return;
     try {
-      const data = await callApi(`/meta-values?column=${encodeURIComponent(col)}`);
+      const data = await readWhileBusy(callApi, `/meta-values?column=${encodeURIComponent(col)}`);
       if (data.error) throw responseError(data);
       setBatchPreview(data);
     } catch {}

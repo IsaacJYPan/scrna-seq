@@ -1,10 +1,11 @@
 import { usePlotGeometry, categoryGridSize } from '../hooks/usePlotGeometry';
 import PageHeader from '../components/PageHeader';
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useEffect, useCallback, useRef } from 'react';
 import Plot, { getPlotHoverStyle } from '../components/Plot';
 import { Grid3x3, AlertTriangle, ImageDown } from 'lucide-react';
 import FigureSavePanel from '../components/FigureSavePanel';
 import { publicErrorMessage, responseError } from '../publicError';
+import { readWhileBusy } from '../hooks/useObjectInfo';
 
 // Each gene scaled across clusters (z-score), as marker heatmaps are usually
 // shown: otherwise one highly expressed gene sets the colour range and every
@@ -45,14 +46,21 @@ export default function HeatmapPlot({ datasetInfo, pipelineState, sessionReady, 
 
   const hasDeg = pipelineState?.cluster;
 
+  // Only the newest request may change the page, so an older one that fails
+  // late cannot put an error above a heatmap that loaded.
+  const latestRequest = useRef(0);
   const fetchHeatmap = useCallback(async () => {
+    const request = ++latestRequest.current;
+    const isLatest = () => latestRequest.current === request;
     setLoading(true);
     setError(null);
     try {
-      const data = await callApi(`/heatmap?top_n=${topN}`, {}, { useCache: false });
+      const data = await readWhileBusy(callApi, `/heatmap?top_n=${topN}`, isLatest, {}, { useCache: false });
+      if (!isLatest()) return;
       if (data.error) throw responseError(data);
       setHeatmapData(data);
     } catch (e) {
+      if (!isLatest()) return;
       setError(publicErrorMessage(e, 'The marker heatmap could not be prepared. Please try again.'));
     }
     setLoading(false);
@@ -60,6 +68,7 @@ export default function HeatmapPlot({ datasetInfo, pipelineState, sessionReady, 
 
   useEffect(() => {
     if (sessionReady && hasDeg) fetchHeatmap();
+    return () => { latestRequest.current += 1; };
   }, [sessionReady, hasDeg, fetchHeatmap]);
 
   const trace = React.useMemo(() => {

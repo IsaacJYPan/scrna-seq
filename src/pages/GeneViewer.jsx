@@ -1,4 +1,5 @@
 import { publicErrorMessage } from '../publicError';
+import { readWhileBusy } from '../hooks/useObjectInfo';
 import { usePlotGeometry } from '../hooks/usePlotGeometry';
 import './analysisUi.css';
 import PageHeader from '../components/PageHeader';
@@ -188,7 +189,7 @@ export default function GeneViewer({ datasetInfo, pipelineState, userEmail, obje
     setLoading(true);
     setError(null);
     try {
-      const data = await callApi(`/gene-expression?gene=${encodeURIComponent(gene)}`, {}, { useCache: false });
+      const data = await readWhileBusy(callApi, `/gene-expression?gene=${encodeURIComponent(gene)}`, undefined, {}, { useCache: false });
       if (data.error) {
         setError(publicErrorMessage(data.error, 'Gene expression could not be loaded. Check the gene symbol and try again.'));
       } else {

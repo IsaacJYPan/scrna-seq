@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { ShieldCheck, Database, Table, Info, CheckCircle, Clipboard as ClipboardList, RefreshCw, AlertTriangle } from 'lucide-react';
 import { publicErrorMessage } from '../publicError';
+import { readWhileBusy } from '../hooks/useObjectInfo';
 import PageHeader from '../components/PageHeader';
 
 // The server sends percentages as numbers or as text such as "1.5657%".
@@ -30,7 +31,7 @@ export default function Validation({ callApi, datasetInfo, currentWs: _currentWs
     setLoading(true);
     setError(null);
     try {
-      const data = await callApi('/validate', {}, {
+      const data = await readWhileBusy(callApi, '/validate', undefined, {}, {
         operation: 'validation',
         useCache: false
       });

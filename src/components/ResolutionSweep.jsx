@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { ChevronRight } from 'lucide-react';
 import { DEFAULT_SWEEP_RESOLUTIONS, describeSweepChanges, parseResolutionList } from './resolutionSweepModel';
+import { readWhileBusy } from '../hooks/useObjectInfo';
 
 const SWEEP_SEED = 42;
 
@@ -34,7 +35,7 @@ export default function ResolutionSweep({ callApi, dims, kParam, algorithm, nSta
         resolutions: parsed.values.join(','), dims: String(dims), k_param: String(kParam),
         algorithm: String(algorithm), n_start: String(nStart), seed: String(SWEEP_SEED),
       });
-      const data = await callApi(`/cluster-sweep?${query}`, {}, { useCache: false });
+      const data = await readWhileBusy(callApi, `/cluster-sweep?${query}`, undefined, {}, { useCache: false });
       if (!data || data.error || !Array.isArray(data.resolutions)) {
         setState({ status: 'error', sweep: null, error: data?.error || 'The comparison could not be run.' });
         return;
