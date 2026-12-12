@@ -283,7 +283,7 @@ export default function ExpertR({ currentWs, datasetInfo, deploymentPolicy = {},
     </form>
       <details ref={consoleDetails} className="max-w-5xl mx-auto mt-4 card p-4">
         <summary className="cursor-pointer font-medium">Interactive console</summary>
-        <p className="mt-3 mb-4 text-sm text-textMuted">Run one step at a time and keep your variables between steps.</p>
+        <p className="mt-3 mb-4 text-sm text-textMuted">Run one step at a time and keep your variables between steps. The dataset you start with is called <code>obj</code>.</p>
         <RConsole projectId={projectId} userId={userId} workspaceId={currentWs?.id || 'default'}
           objects={objects} preferredObjectId={preferredObjectId} deploymentPolicy={policy} />
       </details>
