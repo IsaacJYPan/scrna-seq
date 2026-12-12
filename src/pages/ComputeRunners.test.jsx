@@ -63,6 +63,6 @@ it('warns that runs will stop before disconnecting, then drops the note that it 
   fireEvent.click(screen.getByRole('button', { name: 'Connect' }));
   expect(await screen.findByText(/Connected "laptop"/)).toBeInTheDocument();
   fireEvent.click(await screen.findByRole('button', { name: 'Disconnect laptop' }));
-  expect(confirm).toHaveBeenCalledWith('Disconnect "laptop"? Any analysis running or waiting on it will stop.');
+  expect(confirm).toHaveBeenCalledWith(expect.stringMatching(/^Disconnect "laptop"\? Any analysis running or waiting on it will stop\. Saved versions .* can no longer be opened/));
   await waitFor(() => expect(screen.queryByText(/Connected "laptop"/)).not.toBeInTheDocument());
 });
