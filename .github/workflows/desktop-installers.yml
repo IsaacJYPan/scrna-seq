@@ -83,12 +83,41 @@ jobs:
           node scripts/verify-installed-desktop.js
           cd release/desktop
           for file in *.dmg; do shasum -a 256 "$file" > "$file.sha256"; done
-      - uses: r-lib/actions/setup-r@f9a764fea8d5c63df6ef9a5c7795bf7deb5d7e05 # v2.14.0
-        with:
-          r-version: release
-          rtools-version: none
-          windows-path-include-rtools: false
-          use-public-rspm: false
+      # Use the standard CRAN installers without a CI package cache, compiler
+      # setup, extra repositories, or adding Rscript to PATH. Update the hashes
+      # alongside the version when changing the baseline.
+      - name: Install stock R for Windows
+        if: runner.os == 'Windows'
+        timeout-minutes: 10
+        shell: pwsh
+        run: |
+          $file = Join-Path $env:RUNNER_TEMP 'R-4.6.2-win.exe'
+          curl.exe --fail --location --retry 3 https://cloud.r-project.org/bin/windows/base/R-4.6.2-win.exe -o $file
+          if ($LASTEXITCODE -ne 0) { throw 'Could not download R.' }
+          if ((Get-FileHash $file -Algorithm SHA256).Hash -ne 'b0b0053baa1963b6d8a28c9642d50107ef9ce2f41c8b9a90e952846c8918b38a') {
+            throw 'R installer checksum mismatch.'
+          }
+          $process = Start-Process -FilePath $file -ArgumentList '/VERYSILENT /SUPPRESSMSGBOXES /NORESTART' -PassThru -Wait
+          if ($process.ExitCode -ne 0) { throw "R installation failed with exit code $($process.ExitCode)" }
+      - name: Install stock R for Mac
+        if: runner.os == 'macOS'
+        timeout-minutes: 10
+        shell: bash
+        run: |
+          set -euo pipefail
+          cd "$RUNNER_TEMP"
+          case "$(uname -m)" in
+            arm64)
+              package=sonoma-arm64/base/R-4.6.2-arm64.pkg
+              hash=a678b4db1fcd71b1b1cc58edcfa4a8d36ee012a02659dde9eab9366e93571157 ;;
+            x86_64)
+              package=big-sur-x86_64/base/R-4.6.2-x86_64.pkg
+              hash=aa9b1dba09cc69710571ad93efba26a9bcb5a0098543dadc4bb8e419a423195e ;;
+            *) exit 1 ;;
+          esac
+          curl -fsSL --retry 3 "https://cloud.r-project.org/bin/macosx/$package" -o R.pkg
+          echo "$hash  R.pkg" | shasum -a 256 -c -
+          sudo installer -pkg "$RUNNER_TEMP/R.pkg" -target /
       - name: Install packages in a fresh user library and verify a real Seurat checkpoint
         timeout-minutes: 45
         run: node scripts/verify-installed-desktop.js --seurat

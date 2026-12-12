@@ -6,6 +6,7 @@ cat(R.version.string, R.version$platform, "\n")
 if (mode == "before") {
   cat("Encoded spaces in --file:", any(grepl("~+~", grep("^--file=", commandArgs(), value = TRUE), fixed = TRUE)), "\n")
   print(.libPaths())
+  stopifnot(getRversion() == "4.6.2")
   stopifnot(!requireNamespace("Seurat", quietly = TRUE),
             !requireNamespace("hdf5r", quietly = TRUE),
             !requireNamespace("edgeR", quietly = TRUE))

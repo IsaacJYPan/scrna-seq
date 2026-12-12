@@ -15,6 +15,10 @@ const realR = process.argv.includes('--seurat');
 function runR(mode, profile, env) {
   const command = findRscript({ env });
   assert.ok(command, 'Rscript was not found');
+  if (mode === 'before') {
+    console.log('Discovered Rscript:', command);
+    assert.ok(path.isAbsolute(command), 'R discovery unexpectedly depended on PATH');
+  }
   const script = path.join(profile, 'desktop-seurat.R');
   fs.copyFileSync(path.join(__dirname, 'desktop-seurat.R'), script);
   execFileSync(command, ['--vanilla', script, mode, profile],
