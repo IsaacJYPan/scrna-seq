@@ -28,6 +28,17 @@ describe('Windows release packaging contract', () => {
     expect(pkg.scripts['desktop:dist']).not.toContain('forceCodeSigning=false');
   });
 
+  it('builds a macOS disk image with ad-hoc signing and no notarization', () => {
+    expect(buildConfig.mac).toEqual(expect.objectContaining({
+      target: ['dmg'],
+      icon: 'build/icon.svg',
+      identity: '-',
+      hardenedRuntime: false,
+      gatekeeperAssess: false,
+      notarize: false,
+    }));
+  });
+
   it('uses an assisted installer with explicit shortcuts and uninstall identity', () => {
     expect(buildConfig.nsis).toEqual(expect.objectContaining({
       oneClick: false,

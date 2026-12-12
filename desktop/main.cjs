@@ -11,6 +11,7 @@ const { createSshTunnel, createHttpsConnectProxy, disposeOwnedTunnels } = requir
 const { unlockNativeIdentity } = require('./sshCredentials.cjs');
 const { installComputer } = require('./computerShell.cjs');
 const { createBuiltInServer } = require('./builtInServer.cjs');
+const { prepareLocalR } = require('./localSetup.cjs');
 const { findRscript } = require('./rSetup.cjs');
 const packageMetadata = require('../package.json');
 const { isAllowedNavigation, normalizeServerUrl, verifyServiceCompatibility,
@@ -476,8 +477,30 @@ app.whenReady().then(async () => {
     });
   });
   ipcMain.handle('desktop:use-built-in', event => {
-    assertTrustedFrame(event, { setupOnly: true });
+    const { window } = assertTrustedFrame(event, { setupOnly: true });
     return changeSettings(async () => {
+      if (!builtIn?.url) {
+        try {
+          const ready = await prepareLocalR({
+            progress: message => publishBuiltInStatus({ state: 'starting', message }),
+            ask: async options => {
+              if (window.isDestroyed()) return 2;
+              const { response } = await dialog.showMessageBox(window, {
+                type: 'question', title: 'Set up local analysis', defaultId: 0, cancelId: 2, ...options,
+              });
+              return response;
+            },
+            openDownload: url => shell.openExternal(url),
+          });
+          if (!ready || window.isDestroyed()) {
+            publishBuiltInStatus(null);
+            return;
+          }
+        } catch (error) {
+          publishBuiltInStatus({ state: 'failed', message: error.message });
+          throw error;
+        }
+      }
       const profile = settings.profiles.find(item => item.kind === 'builtin') || BUILT_IN_PROFILE;
       const profiles = [...settings.profiles.filter(item => item.id !== profile.id), profile];
       return connectProfile(profile, { ...settings, profiles }, event.sender.id);

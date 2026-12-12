@@ -38,7 +38,8 @@ async function main() {
   const statuses = [];
   const exits = [];
   const make = () => createBuiltInServer({
-    dataDir, serverRoot: ROOT, postgresDir,
+    dataDir, serverRoot: process.env.CAIRN_TEST_SERVER_ROOT || ROOT, postgresDir,
+    execPath: process.env.CAIRN_TEST_EXECUTABLE || process.execPath,
     findRscript: () => findRscript(),
     onStatus: (message) => statuses.push(message),
     onExit: (error) => exits.push(error),

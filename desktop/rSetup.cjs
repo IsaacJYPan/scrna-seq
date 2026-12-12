@@ -223,7 +223,14 @@ async function installMissing(rscript, missing, { onProgress, env } = {}) {
     unavailable: after.unavailable };
 }
 
+function downloadUrl(platform = process.platform) {
+  if (platform === 'darwin') return CRAN + '/bin/macosx/';
+  if (platform === 'win32') return CRAN + '/bin/windows/base/';
+  return CRAN + '/bin/linux/';
+}
+
 module.exports = {
+  downloadUrl,
   writeRScript,
   REQUIRED_PACKAGES, CRAN_PACKAGES, BIOC_PACKAGES, EXTRA_ANALYSES, EXTRA_PACKAGES, MIN_R_VERSION, unavailableAnalyses,
   checkScript, installScript, parseCheck, progressLine, checkR, installMissing, compareVersions,

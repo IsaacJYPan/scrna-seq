@@ -96,7 +96,8 @@ describe('staging the server for the installer', () => {
     expect(files).toContain('scripts/init-postgres.js');
     expect(files.some((file) => /^r-backend\/(vault|sessions|data)\//.test(file))).toBe(false);
     expect(files.some((file) => /\.test\.[cm]?js$/.test(file) || /(^|\/)tests?\//.test(file))).toBe(false);
-    expect(files.some((file) => file.startsWith('src/') || file.startsWith('desktop/'))).toBe(false);
+    expect(files.some((file) => file.startsWith('src/'))).toBe(false);
+    expect(files.filter((file) => file.startsWith('desktop/'))).toEqual(['desktop/rSetup.cjs']);
   });
 
   it('copies the packages the server loads, not the page libraries', () => {

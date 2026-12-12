@@ -15,7 +15,7 @@ const { ChildProcess, spawn, spawnSync } = require('node:child_process');
 const rSetup = require('./rSetup.cjs');
 
 const EVENT_PREFIX = '@@cairn ';
-const R_DOWNLOAD_URL = 'https://cloud.r-project.org/bin/windows/base/';
+const R_DOWNLOAD_URL = rSetup.downloadUrl();
 const LOG_LINES = 300;
 
 function createLocalRunner({
@@ -183,12 +183,11 @@ function createLocalRunner({
     set({ phase: 'needs-pairing', pairCode: null, message: null });
   }
 
-  // Installs the required packages and those for extra analyses (CellChat,
-  // pathway enrichment). While R is running, only the extras are installed and
-  // R picks them up without a restart.
+  // Leave optional analyses that may require compilers for a separate
+  // installation once the runner is online.
   async function install() {
     const running = ['online', 'reconnecting', 'error'].includes(state.phase) && wantRunning;
-    const wanted = running ? (state.extraMissing || []) : [...(state.missing || []), ...(state.extraMissing || [])];
+    const wanted = running ? (state.extraMissing || []) : (state.missing || []);
     if (!wanted.length) return running ? undefined : check();
     const resume = state.phase;
     set({ phase: 'installing', progress: 'Starting the R package installer…', message: null });
