@@ -1,10 +1,18 @@
 import { describe, expect, it } from 'vitest';
 
-const { rChildEnv, describeRExit } = require('../runner/cairn-runner.cjs');
+const { rChildEnv, describeRExit, freePort } = require('../runner/cairn-runner.cjs');
 
 const config = { rApiToken: 'r-token' };
 
 describe("the runner's R environment", () => {
+  it('picks a port R accepts (at most 49151), whatever range the system hands out', async () => {
+    for (let i = 0; i < 20; i += 1) {
+      const port = await freePort();
+      expect(port).toBeGreaterThanOrEqual(20000);
+      expect(port).toBeLessThanOrEqual(49151);
+    }
+  });
+
   it('passes the Windows system environment to R, without credentials or app settings', () => {
     const env = rChildEnv(config, 4100, 'C:\\Users\\me\\.cairn-runner\\r-service', {
       platform: 'win32',

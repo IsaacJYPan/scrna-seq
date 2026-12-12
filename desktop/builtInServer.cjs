@@ -33,14 +33,23 @@ function freePort(preferred) {
       server.close(() => resolve(bound));
     });
   });
-  return (async () => (preferred && await tryPort(preferred)) || tryPort(0))();
+  return (async () => {
+    const wanted = preferred && await tryPort(preferred);
+    if (wanted) return wanted;
+    // R's web server refuses ports above 49151, which is all Windows gives out.
+    for (let attempt = 0; attempt < 50; attempt += 1) {
+      const bound = await tryPort(crypto.randomInt(20000, 49152));
+      if (bound) return bound;
+    }
+    throw failure('BUILTIN_NO_PORTS', 'No free local ports were found for the built-in server.');
+  })();
 }
 
 // Several consecutive free ports (R compute lanes use base + slot - 1).
 async function freePortRange(count, preferred) {
   for (let attempt = 0; attempt < 20; attempt += 1) {
     const base = attempt === 0 && preferred ? preferred : await freePort(0);
-    if (!base || base + count > 65535) continue;
+    if (!base || base + count > 49152) continue;
     let ok = true;
     for (let i = 0; i < count && ok; i += 1) ok = (await freePort(base + i)) === base + i;
     if (ok) return base;

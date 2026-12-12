@@ -437,15 +437,20 @@ function detectRVersion() {
   }
 }
 
-function freePort() {
-  return new Promise((resolve, reject) => {
+// R's web server only accepts ports up to 49151, but a port picked by the
+// system is always above that on Windows and often on Linux. So ask for random
+// ports in the accepted range until one is free.
+async function freePort() {
+  const free = (port) => new Promise((resolve) => {
     const server = net.createServer();
-    server.once('error', reject);
-    server.listen(0, '127.0.0.1', () => {
-      const { port } = server.address();
-      server.close(() => resolve(port));
-    });
+    server.once('error', () => resolve(false));
+    server.listen(port, '127.0.0.1', () => server.close(() => resolve(true)));
   });
+  for (let attempt = 0; attempt < 50; attempt += 1) {
+    const port = crypto.randomInt(20000, 49152);
+    if (await free(port)) return port;
+  }
+  throw Object.assign(new Error('No free local port was found for R.'), { code: 'R_START_FAILED' });
 }
 
 // Names that look like credentials never reach R.
@@ -525,6 +530,17 @@ function describeRExit(code, signal) {
   };
   if (windows[unsigned]) return `exit 0x${unsigned.toString(16).toUpperCase()}: ${windows[unsigned]}`;
   return `exit ${code}`;
+}
+
+// On Windows Rscript.exe is a launcher that starts the real R through cmd.exe,
+// so stopping only the launcher leaves R running.
+function stopTree(child, signal) {
+  if (!child || child.exitCode !== null) return;
+  if (process.platform === 'win32' && child.pid) {
+    const result = require('child_process').spawnSync('taskkill', ['/pid', String(child.pid), '/T', '/F'], { stdio: 'ignore', windowsHide: true });
+    if (result.status === 0) return;
+  }
+  child.kill(signal);
 }
 
 function lastLines(text, count) {
@@ -618,7 +634,7 @@ function startR(config, rBackend) {
     rBackend,
     stop() {
       stopping = true;
-      if (child) child.kill();
+      stopTree(child);
     },
   };
 }
@@ -790,11 +806,12 @@ function runProcess(executable, args, { cwd, env, timeoutMs }) {
     let output = '';
     const keep = (chunk) => { output = (output + chunk.toString()).slice(-16000); };
     const child = spawn(executable, args, { cwd, env, stdio: ['ignore', 'pipe', 'pipe'] });
-    const timer = setTimeout(() => child.kill('SIGKILL'), timeoutMs);
+    let timedOut = false;
+    const timer = setTimeout(() => { timedOut = true; stopTree(child, 'SIGKILL'); }, timeoutMs);
     child.stdout.on('data', keep);
     child.stderr.on('data', keep);
     child.on('error', (error) => { clearTimeout(timer); resolve({ code: -1, output: `${output}\n${error.message}`, timedOut: false }); });
-    child.on('exit', (code, signal) => { clearTimeout(timer); resolve({ code, output, timedOut: signal === 'SIGKILL' }); });
+    child.on('exit', (code, signal) => { clearTimeout(timer); resolve({ code, output, timedOut: timedOut || signal === 'SIGKILL' }); });
   });
 }
 
@@ -1061,7 +1078,10 @@ async function start(args) {
     }
     backoff = 1000;
     if (wasUnreachable) { wasUnreachable = false; emit('ready', { server: config.server, name: config.name || config.runnerId, rVersion: config.rVersion }); }
-    if (response.status === 401) fail('This runner was disconnected in the app. Run pair again.', 'RUNNER_REVOKED');
+    if (response.status === 401) {
+      r.stop();
+      fail('This runner was disconnected in the app. Run pair again.', 'RUNNER_REVOKED');
+    }
     if (response.status === 204) continue;
     if (!response.ok) { await new Promise((resolve) => setTimeout(resolve, 2000)); continue; }
     const { task } = await response.json();
@@ -1097,8 +1117,10 @@ async function status() {
 // pathway enrichment, into the user's R library. Safe to rerun.
 async function installRPackages(args) {
   let rSetup;
-  try { rSetup = require(path.join(__dirname, '..', 'desktop', 'rSetup.cjs')); } catch {
-    return fail('The R package installer (desktop/rSetup.cjs) is not next to this runner.');
+  // Beside this script in the download, or in the app's own source folder.
+  const installer = [path.join(__dirname, 'rSetup.cjs'), path.join(__dirname, '..', 'desktop', 'rSetup.cjs')].find((file) => fs.existsSync(file));
+  try { rSetup = require(installer); } catch {
+    return fail('The R package installer (rSetup.cjs) is not next to this runner.');
   }
   const rscript = rscriptPath();
   let status = await rSetup.checkR(rscript);
@@ -1142,4 +1164,4 @@ if (require.main === module) {
   main().catch((error) => fail(error && error.message ? error.message : String(error)));
 }
 
-module.exports = { rChildEnv, describeRExit, confinedRServiceCommand, rServiceConfinement, listImportFiles, importCopy, allowFolder, forgetFolder, findWindowsRscript, compareVersions, rscriptPath, EVENT_PREFIX, resolveKey, relayToR, handleTask, inspectFile, removeFile, readSmallFile, readFileRange, syncFromServer, uploadFile, runSandbox, confinement };
+module.exports = { rChildEnv, describeRExit, confinedRServiceCommand, rServiceConfinement, listImportFiles, importCopy, allowFolder, forgetFolder, findWindowsRscript, compareVersions, rscriptPath, EVENT_PREFIX, resolveKey, relayToR, handleTask, inspectFile, removeFile, readSmallFile, readFileRange, syncFromServer, uploadFile, runSandbox, confinement, freePort };

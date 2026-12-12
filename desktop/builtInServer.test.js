@@ -38,6 +38,7 @@ describe('built-in server settings', () => {
 
   it('finds consecutive free ports for the compute lanes', async () => {
     const base = await freePortRange(2);
+    expect(base + 1).toBeLessThanOrEqual(49151);
     for (const port of [base, base + 1]) {
       await new Promise((resolve, reject) => {
         const server = net.createServer().once('error', reject).listen(port, '127.0.0.1', () => server.close(resolve));

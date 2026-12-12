@@ -11,7 +11,7 @@
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
-const { spawn } = require('node:child_process');
+const { ChildProcess, spawn, spawnSync } = require('node:child_process');
 const rSetup = require('./rSetup.cjs');
 
 const EVENT_PREFIX = '@@cairn ';
@@ -99,7 +99,14 @@ function createLocalRunner({
   }
 
   function stopChild() {
-    if (child) { const proc = child; child = null; childKind = null; proc.kill(); }
+    if (!child) return;
+    const proc = child; child = null; childKind = null;
+    // On Windows stopping the runner alone would leave the R it started running.
+    if (process.platform === 'win32' && proc instanceof ChildProcess && proc.pid && proc.exitCode === null) {
+      const result = spawnSync('taskkill', ['/pid', String(proc.pid), '/T', '/F'], { stdio: 'ignore', windowsHide: true });
+      if (result.status === 0) return;
+    }
+    proc.kill();
   }
 
   async function check() {

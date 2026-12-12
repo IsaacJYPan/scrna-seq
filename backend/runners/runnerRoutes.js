@@ -187,12 +187,18 @@ async function buildRunnerArchive() {
       return name !== 'tests' && !name.startsWith('Dockerfile') && !name.startsWith('.');
     },
   });
+  // The R package installer, for "install-r-packages". Left out where the
+  // server was deployed without it.
+  await fs.promises.copyFile(path.join(ROOT, 'desktop', 'rSetup.cjs'), path.join(top, 'rSetup.cjs')).catch((error) => {
+    if (error.code !== 'ENOENT') throw error;
+  });
   await fs.promises.writeFile(path.join(top, 'README.txt'), [
     'Cairn runner',
     '',
     'Runs your Cairn analyses on this computer. Needs Node.js 20 or later and',
-    'R with the Seurat packages (see r-backend/install-r-packages.sh).',
+    'R with the Seurat packages.',
     '',
+    '  node cairn-runner.cjs install-r-packages             install missing R packages',
     '  node cairn-runner.cjs pair --server <app address>   connect this computer',
     '  node cairn-runner.cjs start                          run analyses (leave it running)',
     '  node cairn-runner.cjs status | unpair',
