@@ -41,7 +41,10 @@ async function main() {
     dataDir, serverRoot: process.env.CAIRN_TEST_SERVER_ROOT || ROOT, postgresDir,
     execPath: process.env.CAIRN_TEST_EXECUTABLE || process.execPath,
     findRscript: () => findRscript(),
-    onStatus: (message) => statuses.push(message),
+    onStatus: (message) => {
+      statuses.push(message);
+      console.log('[built-in]', message);
+    },
     onExit: (error) => exits.push(error),
   });
   const account = { email: 'built-in@example.org', displayName: 'Built In', password: 'Quiet-harbor-lantern-42' };

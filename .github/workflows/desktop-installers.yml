@@ -43,6 +43,7 @@ jobs:
       - run: npm run desktop:dist:unsigned
       - name: Install Windows app and test its bundled database and server
         if: runner.os == 'Windows'
+        timeout-minutes: 7
         shell: pwsh
         run: |
           $installer = @(Get-ChildItem release/desktop/Cairn-Setup-*-x64.exe)
@@ -63,6 +64,7 @@ jobs:
           "$hash  $($file.Name)" | Set-Content -LiteralPath "$($file.FullName).sha256" -Encoding ascii
       - name: Mount Mac disk image, verify signatures and test the installed app resources
         if: runner.os == 'macOS'
+        timeout-minutes: 7
         shell: bash
         run: |
           set -euo pipefail

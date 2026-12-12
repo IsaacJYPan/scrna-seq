@@ -191,11 +191,18 @@ function createBuiltInServer(options) {
       // pg_ctl starts postgres with a restricted token even if the desktop
       // was opened by an administrator. A direct postgres.exe launch refuses
       // elevated tokens. Keep paths outside the server option string.
-      const log = path.join(paths.logs, 'postgres.log');
-      const result = await run(postgresBinary(postgresDir, 'pg_ctl'),
-        ['start', '-D', paths.pgData, '-l', log, '-o', args.join(' '), '-w', '-t', '60'], { env });
-      if (result.code !== 0) {
-        await fsp.appendFile(log, result.stdout + result.stderr);
+      // On Windows pg_ctl launches a long-lived command process which
+      // inherits its standard handles. execFile would wait for its pipes to
+      // close until database shutdown. Log to a file and await pg_ctl itself.
+      const fd = logFd('postgres');
+      const code = await new Promise((resolve, reject) => {
+        const launcher = spawnImpl(postgresBinary(postgresDir, 'pg_ctl'),
+          ['start', '-D', paths.pgData, '-o', args.join(' '), '-w', '-t', '60'],
+          { env, stdio: ['ignore', fd, fd], windowsHide: true });
+        launcher.once('error', reject);
+        launcher.once('exit', resolve);
+      });
+      if (code !== 0) {
         throw failure('BUILTIN_DATABASE_START_FAILED', 'The built-in database did not start. See logs/postgres.log in the app data folder.');
       }
       // pg_ctl exits once ready. Watch the server process it started.
