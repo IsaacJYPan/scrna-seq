@@ -11,7 +11,11 @@ library(jsonlite)
 args <- commandArgs(trailingOnly = FALSE)
 file_arg <- grep("^--file=", args, value = TRUE)
 if (length(file_arg) > 0) {
-  script_dir <- normalizePath(dirname(sub("^--file=", "", file_arg)), winslash = "/")
+  # Unix Rscript escapes spaces in --file before launching R. R opens
+  # the decoded file but commandArgs() still contains the escaped name.
+  script_path <- sub("^--file=", "", file_arg[[1L]])
+  if (.Platform$OS.type == "unix") script_path <- gsub("~+~", " ", script_path, fixed = TRUE)
+  script_dir <- dirname(normalizePath(script_path, winslash = "/", mustWork = TRUE))
 } else {
   script_dir <- normalizePath(".", winslash = "/")
 }

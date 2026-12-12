@@ -4,6 +4,7 @@ mode <- args[[1]]
 profile <- args[[2]]
 cat(R.version.string, R.version$platform, "\n")
 if (mode == "before") {
+  cat("Encoded spaces in --file:", any(grepl("~+~", grep("^--file=", commandArgs(), value = TRUE), fixed = TRUE)), "\n")
   print(.libPaths())
   stopifnot(!requireNamespace("Seurat", quietly = TRUE),
             !requireNamespace("hdf5r", quietly = TRUE),

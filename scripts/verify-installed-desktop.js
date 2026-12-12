@@ -15,7 +15,9 @@ const realR = process.argv.includes('--seurat');
 function runR(mode, profile, env) {
   const command = findRscript({ env });
   assert.ok(command, 'Rscript was not found');
-  execFileSync(command, ['--vanilla', path.join(__dirname, 'desktop-seurat.R'), mode, profile],
+  const script = path.join(profile, 'desktop-seurat.R');
+  fs.copyFileSync(path.join(__dirname, 'desktop-seurat.R'), script);
+  execFileSync(command, ['--vanilla', script, mode, profile],
     { env, stdio: 'inherit', timeout: 120_000 });
 }
 
@@ -82,6 +84,7 @@ async function run() {
       };
     }, realR);
     const timeout = realR ? 3600000 : 150_000;
+    const started = Date.now();
     const opened = Promise.race([
       app.waitForEvent('window', { timeout }),
       setup.locator('#built-in-error').waitFor({ state: 'visible', timeout })
@@ -90,10 +93,12 @@ async function run() {
     ]);
     await setup.locator('#use-built-in').click();
     const page = await opened;
+    if (realR) console.log('Local setup and first start:', Math.round((Date.now() - started) / 1000), 'seconds');
     await page.locator('#login-email').waitFor({ timeout: 45_000 });
     assert.match(page.url(), /^http:\/\/127\.0\.0\.1:\d+\//);
     await page.getByRole('button', { name: 'Sign up', exact: true }).click();
     await page.locator('#signup-name').fill('Desktop Test');
+    if (realR) console.log('Local setup and first start:', Math.round((Date.now() - started) / 1000), 'seconds');
     await page.locator('#login-email').fill('desktop@example.org');
     await page.locator('#login-password').fill('Quiet-harbor-lantern-42');
     await page.locator('#signup-password-confirmation').fill('Quiet-harbor-lantern-42');
@@ -109,7 +114,7 @@ async function run() {
     if (realR && fs.existsSync(logs)) {
       for (const file of ['web.log', 'worker.log', 'worker-compute.log']) {
         if (fs.existsSync(path.join(logs, file))) console.error(fs.readFileSync(path.join(logs, file), 'utf8')
-          .split('\n').filter(line => /error|failed|warning|cannot|missing/i.test(line)).slice(-15).join('\n'));
+          .split('\n').filter(line => /error|failed|warning|cannot|missing|script dir|plumber[.]R|no such file|execution halted/i.test(line)).slice(-15).join('\n'));
       }
     }
     for (const page of app.windows()) {
