@@ -3678,7 +3678,13 @@ tissue_embedding <- function(obj, image = NULL) {
   if (all(c("imagerow", "imagecol") %in% colnames(coords))) {
     across <- coords$imagecol; down <- coords$imagerow
   } else if (all(c("x", "y") %in% colnames(coords))) {
-    across <- coords$y; down <- coords$x
+    # Newer Seurat versions store x as the column across the slide; objects made
+    # by earlier versions store x as the row down it.
+    fov <- obj[[image]]
+    across_is_x <- .hasSlot(fov, "coords_x_orientation") &&
+      identical(as.character(fov@coords_x_orientation), "horizontal")
+    across <- if (across_is_x) coords$x else coords$y
+    down <- if (across_is_x) coords$y else coords$x
   } else {
     return(NULL)
   }
@@ -3688,6 +3694,41 @@ tissue_embedding <- function(obj, image = NULL) {
   emb <- emb[rownames(emb) %in% colnames(obj), , drop = FALSE]
   attr(emb, "image") <- image
   emb
+}
+
+# The low-resolution slide picture kept with a section, and the width and height
+# it covers in the units tissue_embedding() returns.
+tissue_picture <- function(obj, image = NULL, max_side = 1200L) {
+  images <- Images(obj)
+  if (!length(images)) return(NULL)
+  if (is.null(image) || !image %in% images) image <- images[[1]]
+  fov <- obj[[image]]
+  if (!.hasSlot(fov, "image")) return(NULL)
+  pixels <- fov@image
+  if (!is.numeric(pixels) || !length(dim(pixels)) %in% c(2L, 3L) || any(dim(pixels)[1:2] < 1L)) return(NULL)
+  if (length(dim(pixels)) == 3L && !dim(pixels)[3] %in% 1:4) return(NULL)
+  height <- dim(pixels)[1]; width <- dim(pixels)[2]
+  # VisiumV1 coordinates already come back in low-resolution pixels.
+  factor <- if (inherits(fov, "VisiumV1")) 1 else suppressWarnings(as.numeric(fov@scale.factors$lowres))
+  if (length(factor) != 1L || !is.finite(factor) || factor <= 0) return(NULL)
+  step <- max(1L, as.integer(ceiling(max(height, width) / max_side)))
+  if (step > 1L) {
+    rows <- seq(1L, height, by = step); columns <- seq(1L, width, by = step)
+    pixels <- if (length(dim(pixels)) == 3L) pixels[rows, columns, , drop = FALSE] else pixels[rows, columns, drop = FALSE]
+  }
+  pixels[!is.finite(pixels)] <- 1
+  pixels[] <- pmin(1, pmax(0, pixels))
+  list(image = image, png_base64 = base64enc::base64encode(png::writePNG(pixels)),
+       width = width / factor, height = height / factor)
+}
+
+#* The slide picture behind a tissue section (read-only)
+#* @get /tissue-image
+function(res, image = "") {
+  if (is.null(global_obj)) return(list(error = "No object loaded. Restore a saved version first."))
+  chosen_image <- if (is.character(image) && length(image) == 1L && nzchar(image)) image else NULL
+  picture <- tryCatch(tissue_picture(global_obj, chosen_image), error = function(e) NULL)
+  list(result = if (is.null(picture)) list(exists = FALSE) else c(list(exists = TRUE), picture))
 }
 
 #* Inspect an existing reduction without running an analysis or recording provenance

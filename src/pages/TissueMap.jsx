@@ -69,6 +69,29 @@ export default function TissueMap({ callApi, datasetInfo, sessionReady, rSession
     return () => { live = false; };
   }, [callApi, sessionReady, datasetInfo, objectId]);
 
+  // The slide picture comes after the spots, so a slow or missing picture never
+  // holds up the map. It stays while the colouring changes.
+  const pictureKey = data?.result ? JSON.stringify([objectId, rSessionId, shownImage]) : '';
+  const [picture, setPicture] = useState({ key: '', result: null });
+  const [showPicture, setShowPicture] = useState(true);
+  const pictureLoaded = picture.key === pictureKey;
+  useEffect(() => {
+    if (!pictureKey || pictureLoaded) return undefined;
+    let live = true;
+    const query = shownImage ? `?image=${encodeURIComponent(shownImage)}` : '';
+    readWhileBusy(callApi, `/tissue-image${query}`, () => live, {}, { useCache: false })
+      .then(response => {
+        if (!live) return;
+        const found = response?.result;
+        const usable = found?.exists && typeof found.png_base64 === 'string' && found.width > 0 && found.height > 0;
+        setPicture({ key: pictureKey, result: usable ? found : null });
+      })
+      .catch(() => { if (live) setPicture({ key: pictureKey, result: null }); });
+    return () => { live = false; };
+  }, [callApi, pictureKey, pictureLoaded, shownImage]);
+  // Only the section on screen: another section's picture would not line up.
+  const slide = pictureLoaded || (!pictureKey && picture.result) ? picture.result : null;
+
   useEffect(() => { setGeneData(null); setGeneStatus({ loading: false, error: null }); }, [objectId, rSessionId]);
   const shownGene = geneData?.gene || '';
   const showGene = async (requested, section = shownImage) => {
@@ -215,11 +238,16 @@ export default function TissueMap({ callApi, datasetInfo, sessionReady, rSession
     // Image rows grow downwards, so the y axis is reversed to match the slide.
     xaxis: { visible: false, constrain: 'domain' },
     yaxis: { visible: false, autorange: 'reversed', scaleanchor: 'x', scaleratio: 1 },
+    images: slide && showPicture ? [{
+      source: `data:image/png;base64,${slide.png_base64}`, layer: 'below',
+      xref: 'x', yref: 'y', x: 0, y: 0, xanchor: 'left', yanchor: 'top',
+      sizex: slide.width, sizey: slide.height, sizing: 'stretch',
+    }] : [],
     showlegend: false,
     hovermode: 'closest',
     hoverlabel: getPlotHoverStyle(theme),
     dragmode: drawing ? 'lasso' : 'zoom',
-  }), [plotText, theme, drawing]);
+  }), [plotText, theme, drawing, slide, showPicture]);
 
   if (!data && (liveUnavailable || liveReopening || uploadedOnly)) {
     return <LiveUnavailable reopening={liveReopening} uploadedOnly={uploadedOnly} onOpenTab={setActiveTab} />;
@@ -288,6 +316,13 @@ export default function TissueMap({ callApi, datasetInfo, sessionReady, rSession
             <p className="mb-3 text-xs text-textMuted">
               {result.n_cells.toLocaleString()} spots{result.sampled ? `, ${result.n_points.toLocaleString()} drawn` : ''}
             </p>
+            {slide && (
+              <label className="mb-3 flex items-center gap-2 text-xs font-medium text-textMuted">
+                <input type="checkbox" checked={showPicture} onChange={event => setShowPicture(event.target.checked)} />
+                Show the tissue image
+              </label>
+            )}
+            {pictureLoaded && !slide && <p className="mb-3 text-xs text-textMuted">This result has no tissue image to show behind the spots.</p>}
             {imageOptions.length > 1 && (
               <label className="mb-3 block text-xs font-medium text-textMuted">Section
                 <select className="input mt-1 w-full text-sm" value={shownImage} onChange={event => changeSection(event.target.value)}>

@@ -37,6 +37,20 @@ describe('TissueMap', () => {
     await waitFor(() => expect(callApi.mock.calls.at(-1)[0]).toBe('/reduction-results?reduction=spatial&group_by=sample'));
   });
 
+  it('puts the tissue image behind the spots, and the reader can hide it', async () => {
+    const callApi = vi.fn(async (url) => (url.startsWith('/tissue-image')
+      ? { result: { exists: true, image: 'slice1', png_base64: 'QUJD', width: 11628, height: 11000 } }
+      : { result: { exists: true, reduction: 'spatial', n_cells: 1, n_points: 1, sampled: false,
+        images: ['slice1'], settings: { image: 'slice1' }, trace_data: [{ name: 'Cluster 0', x: [8500], y: [7474] }] } }));
+    render(<TissueMap {...props(callApi)} />);
+    const toggle = await screen.findByRole('checkbox', { name: 'Show the tissue image' });
+    expect(callApi.mock.calls.map(call => call[0])).toContain('/tissue-image?image=slice1');
+    expect(plotRenderSpy.mock.calls.at(-1)[1].images[0]).toMatchObject({ source: 'data:image/png;base64,QUJD',
+      layer: 'below', xref: 'x', yref: 'y', x: 0, y: 0, yanchor: 'top', sizex: 11628, sizey: 11000 });
+    fireEvent.click(toggle);
+    expect(plotRenderSpy.mock.calls.at(-1)[1].images).toEqual([]);
+  });
+
   it('offers a section picker when the result holds several tissue images', async () => {
     const callApi = vi.fn(async (url) => ({ result: {
       exists: true, reduction: 'spatial', n_cells: 1, n_points: 1, sampled: false,
@@ -49,7 +63,7 @@ describe('TissueMap', () => {
     expect(screen.queryByText('Cluster 1')).not.toBeInTheDocument();
     expect(picker).toHaveValue('s1_Left');
     fireEvent.change(picker, { target: { value: 's2_Right' } });
-    await waitFor(() => expect(callApi.mock.calls.at(-1)[0]).toBe('/reduction-results?reduction=spatial&image=s2_Right'));
+    await waitFor(() => expect(callApi.mock.calls.map(call => call[0])).toContain('/reduction-results?reduction=spatial&image=s2_Right'));
     expect(await screen.findByRole('combobox', { name: 'Section' })).toHaveValue('s2_Right');
   });
 

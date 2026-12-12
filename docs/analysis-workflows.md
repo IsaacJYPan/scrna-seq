@@ -482,7 +482,10 @@ summary records `integration: {method, batch: "sample", nBatches}`.
 
 **Tissue map.** After a spatial run, open the result and choose Explore → Tissue
 map. Each spot is drawn at its position on the tissue image, coloured by
-cluster or any listed metadata column, with the same colours as the UMAP. A
+cluster or any listed metadata column, with the same colours as the UMAP. The
+section's low-resolution slide image, kept in the saved version, is drawn behind
+the spots and can be turned off; it comes from the read-only
+`/tissue-image?image=<name>` route. A
 result with several sections shows a Section picker and draws one image at a time
 (`&image=<name>`). Type a gene under "Show a gene" to colour the spots by its normalized
 expression instead; the values come from `/feature-values?gene=<g>&reduction=spatial`. The

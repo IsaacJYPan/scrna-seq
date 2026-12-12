@@ -245,7 +245,7 @@ const R_PROXY_PRODUCTION_BLOCKED_PATHS = new Set([
 const R_PROXY_PRODUCTION_ALLOWLIST = Object.freeze({
   GET: new Set([
     '/health', '/session-id', '/qc-distributions', '/load-data',
-    '/object-info', '/pipeline-state', '/reduction-results', '/meta-values', '/cellchat-group-map',
+    '/object-info', '/pipeline-state', '/reduction-results', '/tissue-image', '/meta-values', '/cellchat-group-map',
     '/normalize', '/pca', '/cluster', '/umap',
     '/genes', '/gene-expression', '/feature-values', '/heatmap', '/dot-plot', '/validate',
   ]),
