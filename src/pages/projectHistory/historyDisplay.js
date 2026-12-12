@@ -8,7 +8,7 @@ const SAFE_RESEARCHER_ERROR_MESSAGES = new Set([
 ]);
 
 // Where the person's analyses run, and what to change, written by the server.
-const PLACEMENT_CODES = new Set(['DATA_ON_OTHER_COMPUTER', 'RUNNER_OFFLINE', 'RUNNER_REQUIRED']);
+const PLACEMENT_CODES = new Set(['DATA_ON_OTHER_COMPUTER', 'RUNNER_OFFLINE', 'RUNNER_REQUIRED', 'RUNNER_DISCONNECTED']);
 
 function safeApiErrorMessage(error) {
   if (PLACEMENT_CODES.has(error?.code)) return publicErrorMessage(error, '');

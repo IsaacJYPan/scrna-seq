@@ -47,3 +47,22 @@ it('counts missing code characters and drops a failed attempt once the code is e
   fireEvent.change(input, { target: { value: 'ZZZZ-999' } });
   expect(screen.queryByText(/wrong or has expired/)).not.toBeInTheDocument();
 });
+
+it('warns that runs will stop before disconnecting, then drops the note that it was connected', async () => {
+  const runner = { id: 'runner_x', name: 'laptop', isDefault: true, online: true };
+  let runners = [];
+  const confirm = vi.fn(() => true);
+  vi.stubGlobal('confirm', confirm);
+  vi.stubGlobal('fetch', vi.fn(async (url, options = {}) => {
+    if (String(url).endsWith('/api/runners/pair')) { runners = [runner]; return json({ runner }, 201); }
+    if (options.method === 'DELETE') { runners = []; return json(null, 204); }
+    return json({ runners, computeMode: 'hybrid' });
+  }));
+  render(<ComputeRunners isActive />);
+  fireEvent.change(await screen.findByLabelText('Code'), { target: { value: 'ABCD-1234' } });
+  fireEvent.click(screen.getByRole('button', { name: 'Connect' }));
+  expect(await screen.findByText(/Connected "laptop"/)).toBeInTheDocument();
+  fireEvent.click(await screen.findByRole('button', { name: 'Disconnect laptop' }));
+  expect(confirm).toHaveBeenCalledWith('Disconnect "laptop"? Any analysis running or waiting on it will stop.');
+  await waitFor(() => expect(screen.queryByText(/Connected "laptop"/)).not.toBeInTheDocument());
+});

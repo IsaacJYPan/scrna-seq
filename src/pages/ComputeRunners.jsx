@@ -101,9 +101,11 @@ export default function ComputeRunners({ isActive }) {
   };
 
   const remove = async (runner) => {
-    if (!window.confirm(`Disconnect "${runner.name}"? Analyses will stop running on it.`)) return;
+    if (!window.confirm(`Disconnect "${runner.name}"? Any analysis running or waiting on it will stop.`)) return;
     const result = await request(`/api/runners/${encodeURIComponent(runner.id)}`, { method: 'DELETE' });
     if (!result.ok) setState((current) => ({ ...current, error: result.error }));
+    // The note that it was connected no longer holds.
+    else setPairing((current) => (current.phase === 'success' ? { phase: 'idle', message: '' } : current));
     load();
     notifyChanged();
   };

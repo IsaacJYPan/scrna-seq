@@ -15,6 +15,12 @@ const TASK_KINDS = new Set(['r.http', 'storage.inspect', 'storage.remove', 'stor
 const USER_CODE_ALPHABET = 'BCDFGHJKLMNPQRSTVWXZ23456789';
 const RUNNER_TOKEN_PREFIX = 'trr_';
 
+// Shown on a run that ended because its computer was disconnected.
+const DISCONNECTED_JOB_ERROR = {
+  code: 'RUNNER_DISCONNECTED',
+  message: 'This run stopped because the computer it was on was disconnected. Run it again on the server or another computer.',
+};
+
 function codedError(code, message, status) {
   return Object.assign(new Error(message), { code, status });
 }
@@ -218,6 +224,24 @@ function createRunnerStore({ query, connect }) {
           WHERE runner_id = $1 AND status IN ('queued', 'delivered')`,
         [String(runnerId)]
       );
+      // A run belongs to this connection, and connecting the computer again makes
+      // a new one, so nothing would ever pick these runs up. Lock first: a result
+      // being saved holds the same row, and a run that saved one keeps it.
+      const { rows: unfinished } = await client.query(
+        `SELECT id FROM jobs WHERE runner_id = $1 AND status IN ('queued', 'running') ORDER BY id FOR UPDATE`,
+        [String(runnerId)]
+      );
+      if (unfinished.length) {
+        await client.query(
+          `UPDATE jobs j SET status = 'failed', error_json = $2, last_worker_error = $2,
+                  logs_json = (COALESCE(logs_json::jsonb, '[]'::jsonb) || $3::jsonb)::text,
+                  completed_at = now(), updated_at = now(), claim_token = NULL, lease_expires_at = NULL
+            WHERE j.id = ANY($1::text[]) AND j.result_analysis_object_id IS NULL
+              AND NOT EXISTS (SELECT 1 FROM job_artifacts a WHERE a.job_id = j.id)`,
+          [unfinished.map((row) => row.id), JSON.stringify(DISCONNECTED_JOB_ERROR),
+            JSON.stringify([{ ts: new Date().toISOString(), level: 'error', message: DISCONNECTED_JOB_ERROR.message }])]
+        );
+      }
       return true;
     });
   }

@@ -91,7 +91,7 @@ the running window; it never starts a second runner.
 
 Other commands: `status` (check the connection) and `unpair` (forget the
 credentials on this computer). **Disconnect** on the Compute page revokes the
-runner on the server.
+runner on the server and ends the runs that were running or waiting on it.
 
 Options and environment:
 

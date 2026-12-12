@@ -100,6 +100,27 @@ describe.skipIf(!CONFIGURED)('compute runners', () => {
     expect(user.rows[0].default_runner_id).toBeNull();
   });
 
+  it('ends the runs on a computer when it is disconnected, and no others', async () => {
+    const alice = await createUserWithToken({ email: 'alice@example.com' });
+    const onServer = await dbmod.createJob(alice.user.id, { jobType: 'r.runtime.check' });
+    const paired = await pairRunner(server, alice);
+    const running = await dbmod.createJob(alice.user.id, { jobType: 'r.runtime.check' });
+    const waiting = await dbmod.createJob(alice.user.id, { jobType: 'r.runtime.check' });
+    const finished = await dbmod.createJob(alice.user.id, { jobType: 'r.runtime.check' });
+    await dbmod.query(`UPDATE jobs SET status = 'running', worker_id = 'w1', claim_token = 'c1', lease_expires_at = now() + interval '5 minutes' WHERE id = $1`, [running.id]);
+    await dbmod.query(`UPDATE jobs SET status = 'completed' WHERE id = $1`, [finished.id]);
+    expect((await api(server, `/api/runners/${paired.runnerId}`, { method: 'DELETE', token: alice.token })).status).toBe(204);
+    for (const { id } of [running, waiting]) {
+      const job = await dbmod.getJobForUser(id, alice.user.id);
+      expect(job).toMatchObject({ status: 'failed', error: { code: 'RUNNER_DISCONNECTED', message: expect.stringMatching(/was disconnected/) } });
+      expect(job.logs.at(-1).message).toMatch(/was disconnected/);
+    }
+    const claim = await dbmod.query('SELECT claim_token, lease_expires_at FROM jobs WHERE id = $1', [running.id]);
+    expect(claim.rows[0]).toEqual({ claim_token: null, lease_expires_at: null });
+    expect((await dbmod.getJobForUser(onServer.id, alice.user.id)).status).toBe('queued');
+    expect((await dbmod.getJobForUser(finished.id, alice.user.id)).status).toBe('completed');
+  });
+
   it('relays allowlisted R requests and verifies receipts with the runner’s R token', async () => {
     const alice = await createUserWithToken({ email: 'alice@example.com' });
     const paired = await pairRunner(server, alice);
@@ -545,6 +566,14 @@ describe.skipIf(!CONFIGURED)('compute runners', () => {
     // The server's own worker now claims it.
     expect((await dbmod.claimNextJob('worker_local', { leaseSeconds: 30 })).id).toBe('job_a1');
     expect((await move('job_a1')).status).toBe(409);
+
+    // One the computer had started is checked for a result there, never run twice.
+    await insertJob('job_e5', 'seurat.pipeline.v1', 'ds_server');
+    await dbmod.query(`UPDATE jobs SET last_worker_error = '{"code":"R_TIMEOUT_RECOVERY_PENDING"}' WHERE id = 'job_e5'`);
+    const started = await move('job_e5');
+    expect(started.status).toBe(409);
+    expect(started.data).toMatchObject({ code: 'JOB_NOT_MOVABLE', error: expect.stringMatching(/already started on that computer/) });
+    expect(await runnerOf('job_e5')).toBe(paired.runnerId);
 
     const kept = await move('job_b2');
     expect(kept.status).toBe(409);
