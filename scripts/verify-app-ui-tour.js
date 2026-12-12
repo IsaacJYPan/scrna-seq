@@ -389,7 +389,7 @@ async function interactionTour(browser,theme,width) {
     const history=page.getByRole('button',{name:/Run records.*Show details/i});
     await history.click(); await capture(page,label+'-execution-details');
     await navigate(page,'expert-r'); await page.getByRole('button',{name:'Interactive console',exact:true}).click();
-    check(label+': interactive console opens on request',await page.getByText('Interactive R console · reuse a private live session',{exact:true}).evaluate(el=>el.parentElement.open));
+    check(label+': interactive console opens on request',await page.locator('summary',{hasText:'Interactive console'}).evaluate(el=>el.parentElement.open));
     await capture(page,label+'-interactive-console');
     await navigate(page,'history');
     check(label+': execution disclosure survives return',await page.getByRole('button',{name:/Run records.*Hide details/i}).isVisible());

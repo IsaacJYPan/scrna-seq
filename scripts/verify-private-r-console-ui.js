@@ -454,6 +454,7 @@ async function main() {
     await consoleUi.getByRole('button', { name: 'Stop and clear', exact: true }).click();
     await consoleUi.getByText('Session stopped', { exact: true }).waitFor();
     await consoleUi.getByLabel('Initial dataset', { exact: true }).selectOption(selectedAnalysis.analysisId);
+    await consoleUi.locator('details', { hasText: 'Saved files to load' }).last().evaluate((node) => { node.open = true; });
     await consoleUi.getByRole('checkbox', { name: 'Use cell-metadata.csv', exact: true }).check();
     await consoleUi.getByRole('button', { name: 'Start private session', exact: true }).click();
     await consoleUi.getByText('Session ready', { exact: true }).waitFor({ timeout: 125_000 });
@@ -615,6 +616,7 @@ cat("Original checkpoint restored:",ncol(obj),"cells; original input rows:",nrow
     await consoleUi.getByRole('button', { name: 'Stop and clear', exact: true }).click();
     await consoleUi.getByText('Session stopped', { exact: true }).waitFor();
     await consoleUi.getByLabel('Initial dataset', { exact: true }).selectOption('');
+    await consoleUi.locator('details', { hasText: 'Saved files to load' }).last().evaluate((node) => { node.open = true; });
     await consoleUi.getByRole('checkbox', { name: 'Use cell-metadata.csv', exact: true }).uncheck();
     await consoleUi.getByRole('checkbox', { name: 'Use Control cells · v1', exact: true }).check();
     await consoleUi.getByRole('checkbox', { name: 'Use Condition counts · v1', exact: true }).check();
@@ -632,6 +634,7 @@ cat("Restored original cells:", ncol(restored_obj)); display_table(restored_tabl
     await consoleUi.getByRole('button', { name: 'Stop session', exact: true }).click();
     await consoleUi.getByRole('button', { name: 'Stop and clear', exact: true }).click();
     await consoleUi.getByText('Session stopped', { exact: true }).waitFor();
+    await consoleUi.locator('details', { hasText: 'Saved files to load' }).last().evaluate((node) => { node.open = true; });
     await consoleUi.getByRole('checkbox', { name: 'Use Control cells · v1', exact: true }).uncheck();
     await consoleUi.getByRole('checkbox', { name: 'Use Control cells · v2', exact: true }).check();
     await consoleUi.getByRole('checkbox', { name: 'Use Condition counts · v1', exact: true }).uncheck();

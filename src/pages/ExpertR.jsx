@@ -11,8 +11,7 @@ import { latestVersions } from './latestVersions';
 const STARTER = `# Your saved Seurat analysis is available as obj.
 # Selected private files are listed in input_manifest.
 # Use read_input("metadata.csv") or input_path("metadata.csv") to open one.
-# RDS inputs are untrusted and are deserialized only inside this isolated run.
-# Write research outputs only through output_dir or the helpers below.
+# Save results with write_table() and save_figure(), or write to output_dir.
 summary_table <- data.frame(
   cells = ncol(obj),
   features = nrow(obj),
@@ -26,7 +25,7 @@ if ("umap" %in% Seurat::Reductions(obj)) {
   save_figure(p, "umap-by-cluster.png", width = 8, height = 6)
 }
 
-# Optional: save a derived object as a private, untrusted Expert R artifact.
+# Optional: keep an object you made.
 # save_workspace(obj, "derived-analysis.rds")
 `;
 
@@ -39,9 +38,9 @@ const SERVER_SIDE_STATES = new Set(['not-configured', 'unreachable', 'incompatib
 
 const ACCESS_MESSAGES = {
   'not-configured': <>The R console is turned off on this installation. Pipelines and the other pages don't need the console; they use the server's own R, which you can check under Connection details. To get the console, ask whoever runs the server to turn it on.<details className="mt-4 text-sm"><summary className="cursor-pointer text-text">If you run the server yourself</summary><p className="mt-2">Run <code className="whitespace-nowrap rounded bg-background px-1 py-0.5">npm run local:setup -- --r-console</code> in the app's folder (it needs Docker, and the first build takes 30 to 60 minutes), then restart the app.</p></details></>,
-  unreachable: 'The isolated R runtime is unavailable. Ask the installation administrator to start or reconnect it, then check again.',
-  incompatible: 'The R runtime does not match this installation’s supported profile. The installation administrator must update its image or connection credentials.',
-  'access-required': 'Your account needs R execution access. An administrator can grant access, or an owner can give you an analyst role when project-role access is enabled.',
+  unreachable: 'The R console is not running. Ask whoever runs the server to start it, then check again.',
+  incompatible: 'The R console needs an update before it can be used. Ask whoever runs the server to update it.',
+  'access-required': 'Your account needs R execution access. Ask an administrator, or ask the project owner to make you an analyst.',
   'access-revoked': 'An administrator has revoked R execution for your account. Existing saved results remain available; new and queued R analyses cannot run.',
   'demo-disabled': 'R console is intentionally unavailable in the public demo.',
 };
@@ -229,8 +228,8 @@ export default function ExpertR({ currentWs, datasetInfo, deploymentPolicy = {},
         }}>Interactive console</button>
       } />
       <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-border bg-surface px-4 py-3 text-sm">
-        <p className="flex items-center gap-2"><ShieldCheck size={18} className="shrink-0 text-success" />Private, isolated runs · results stay private until shared.</p>
-        {policy.expertRStatus?.state === 'ready' && <p role="status" className="text-textMuted">{policy.expertRStatus.runtime?.location === 'runner' ? `Runs on "${policy.expertRStatus.runtime.computer}"` : 'Isolated R runtime ready'} · {policy.expertRStatus.accessPolicy === 'project-roles' ? 'Project-role access' : 'Approved-account access'}</p>}
+        <p className="flex items-center gap-2"><ShieldCheck size={18} className="shrink-0 text-success" />Results stay private until you share them.</p>
+        {policy.expertRStatus?.state === 'ready' && <p role="status" className="text-textMuted">{policy.expertRStatus.runtime?.location === 'runner' ? `Runs on "${policy.expertRStatus.runtime.computer}"` : 'Ready'}</p>}
         <button type="button" className="btn btn-secondary text-sm" disabled={checkingRuntime || typeof window.electronAPI?.getExpertRCapabilities !== 'function'} onClick={refreshCapability}>{checkingRuntime ? 'Checking the R console…' : 'Check again'}</button>
             {checkResult && !checkingRuntime && <p role="status" className="basis-full text-sm text-textMuted">{checkResult}</p>}
       </div>
@@ -251,7 +250,7 @@ export default function ExpertR({ currentWs, datasetInfo, deploymentPolicy = {},
         <summary className="cursor-pointer font-medium">Private input files · {selectedInputIds.length}/5 selected</summary>
         <div className="mt-4">
       <section className="space-y-3" aria-labelledby="expert-r-inputs-title">
-        <div><h3 id="expert-r-inputs-title" className="font-medium">Private input files</h3><p className="mt-1 text-sm text-slate-400">Import bounded CSV, TSV, TXT, JSON, or RDS files. They stay private to you and are mounted read-only only for selected runs. RDS files remain untrusted and open only inside the isolated Expert R workspace.</p></div>
+        <div><h3 id="expert-r-inputs-title" className="font-medium">Private input files</h3><p className="mt-1 text-sm text-slate-400">Add CSV, TSV, TXT, JSON or RDS files to use in your script. Only you can see them.</p></div>
         <div className="flex flex-wrap items-center gap-2">
           <input className="min-w-0 max-w-full text-sm" aria-label="Choose private input" type="file" accept=".csv,.tsv,.txt,.json,.rds" onChange={(event) => setInputFile(event.target.files?.[0] || null)} />
           <button type="button" className="btn btn-secondary text-xs" disabled={blocked || !inputFile || inputBusy} onClick={uploadInput}>{inputBusy ? 'Importing…' : 'Import file'}</button>
@@ -274,17 +273,17 @@ export default function ExpertR({ currentWs, datasetInfo, deploymentPolicy = {},
         <textarea id="expert-r-script" className="min-h-[320px] md:min-h-[420px] w-full rounded-lg border border-border bg-background p-3 font-mono text-sm leading-6 text-text shadow-sm focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/20" value={script} onChange={(event) => setScript(event.target.value)} spellCheck="false" />
       </section>
       <details className="card p-4 text-sm">
-        <summary className="cursor-pointer font-medium">Runtime, packages, and privacy</summary>
+        <summary className="cursor-pointer font-medium">R version and packages</summary>
         <div className="mt-4 space-y-4">
-          <p className="text-textMuted">Your dataset opens in a fresh, time-limited R workspace. It cannot reach the network or files outside this analysis, and uses the packages listed below. Create tables and figures to inspect or export. They stay private unless you choose to share them through Analysis Branches.</p>
+          <p className="text-textMuted">Each run starts fresh, has no internet access and can use the packages below. New packages cannot be installed.</p>
           <REnvironment reference={policy.expertREnvironment} projectId={projectId} />
           <p className="text-textMuted">Available packages ({profile.packages.length}): {profile.packages.join(', ')}</p>
         </div>
       </details>
     </form>
       <details ref={consoleDetails} className="max-w-5xl mx-auto mt-4 card p-4">
-        <summary className="cursor-pointer font-medium">Interactive R console · reuse a private live session</summary>
-        <p className="mt-3 mb-4 text-sm text-textMuted">Use the console for commands that share variables across cells. Its live session is separate from the fresh workspaces created by Run R analysis.</p>
+        <summary className="cursor-pointer font-medium">Interactive console</summary>
+        <p className="mt-3 mb-4 text-sm text-textMuted">Run one step at a time and keep your variables between steps.</p>
         <RConsole projectId={projectId} userId={userId} workspaceId={currentWs?.id || 'default'}
           objects={objects} preferredObjectId={preferredObjectId} deploymentPolicy={policy} />
       </details>

@@ -290,6 +290,7 @@ async function main() {
     await workspace.getByRole('button', { name: /^R console,/ }).click();
     await workspace.getByRole('button', { name: 'Interactive console', exact: true }).click();
     const consoleUi = workspace.getByRole('region', { name: 'R console', exact: true });
+    await consoleUi.locator('details', { hasText: 'Saved files to load' }).last().evaluate((node) => { node.open = true; });
     await consoleUi.getByRole('checkbox', { name: 'Use Server Seurat snapshot', exact: true }).check();
     await consoleUi.getByRole('checkbox', { name: 'Use Server condition metadata', exact: true }).check();
     await consoleUi.getByRole('button', { name: 'Start private session', exact: true }).click();

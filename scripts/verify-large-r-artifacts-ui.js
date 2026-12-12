@@ -210,6 +210,7 @@ cat("Payload bytes:",length(large_object$payload),"; label:",large_object$label)
     await consoleUi.getByRole('button', { name: 'Stop session', exact: true }).click();
     await consoleUi.getByRole('button', { name: 'Stop and clear', exact: true }).click();
     await consoleUi.getByText('Session stopped', { exact: true }).waitFor();
+    await consoleUi.locator('details', { hasText: 'Saved files to load' }).last().evaluate((node) => { node.open = true; });
     await consoleUi.getByRole('checkbox', { name: 'Use Large private payload', exact: true }).check();
     began = Date.now();
     await consoleUi.getByRole('button', { name: 'Start private session', exact: true }).click();

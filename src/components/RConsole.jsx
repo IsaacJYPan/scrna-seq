@@ -320,8 +320,9 @@ export default function RConsole({
             )}
           </div>
           {!active && versions.length > 0 && (
-            <fieldset className="rounded border border-border p-3 space-y-2">
-              <legend className="text-sm">Saved files to load · up to five</legend>
+            <details className="rounded border border-border p-3">
+              <summary className="text-sm cursor-pointer">Saved files to load · {selectedInputs.length} of 5 chosen</summary>
+              <div className="mt-3 max-h-72 space-y-2 overflow-auto">
               {versions.map((version) => {
                 const duplicateName = versions.some(
                   (other) => other.versionId !== version.versionId && other.name === version.name
@@ -349,7 +350,8 @@ export default function RConsole({
                   </label>
                 );
               })}
-            </fieldset>
+              </div>
+            </details>
           )}
           {session && <SessionIdentity session={session} />}
           {inspected && terminalStatuses.includes(session?.status) && (

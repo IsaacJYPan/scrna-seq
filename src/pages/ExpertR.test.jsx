@@ -101,7 +101,7 @@ describe('ExpertR', () => {
     expect(screen.getByText('npm run local:setup -- --r-console')).toBeInTheDocument();
     await waitFor(() => expect(screen.getByRole('button', { name: 'Check again' })).toBeEnabled());
     fireEvent.click(screen.getByRole('button', { name: 'Check again' }));
-    expect(await screen.findByText(/Isolated R runtime ready/)).toBeInTheDocument();
+    expect(await screen.findByText('Ready')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Run R analysis' })).toBeEnabled();
   });
   it('shows explicit revocation and offers status checks without an execution control', () => {
@@ -181,7 +181,7 @@ describe('ExpertR', () => {
     );
     const picker = screen.getByLabelText(/choose private input/i);
     expect(picker.getAttribute('accept')).toContain('.rds');
-    expect(screen.getByText(/RDS files remain untrusted/i)).toBeInTheDocument();
+    expect(screen.getByText(/Only you can see them/)).toBeInTheDocument();
     const file = new File(['serialized-test-object'], 'derived.rds', {
       type: 'application/octet-stream',
     });
