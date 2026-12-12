@@ -41,6 +41,12 @@ describe('analysis display names', () => {
     expect(savedVersionDisplayName(clustered, { stage: 'pca' })).toBe('pbmc_ctrl.h5 · PCA');
     expect(savedVersionDisplayName(clustered, { stage: 'cluster', resolution: 0.5 })).toBe('pbmc_ctrl.h5 · clusters (resolution 0.5)');
     expect(savedVersionDisplayName('pbmc_ctrl.h5 · PCA', { stage: 'cluster', resolution: 1.2 })).toBe('pbmc_ctrl.h5 · clusters (resolution 1.2)');
+    // The cell count follows the saved data; other run settings may have changed since.
+    expect(savedVersionDisplayName('a.h5 · clusters (resolution 0.8, RPCA-integrated, 11,112 cells, 3,000 variable genes, 30 PCs)', { stage: 'umap', resolution: 0.5, cells: 9001 }))
+      .toBe('a.h5 · clusters (resolution 0.5, RPCA-integrated, 9,001 cells)');
+    expect(savedVersionDisplayName('a.h5 · clusters (resolution 0.8, 1,112 cells)', { stage: 'qc', cells: 900 })).toBe('a.h5 · QC filtered');
+    expect(savedVersionDisplayName('A · spatial clusters (resolution 0.8, 2,695 spots)', { stage: 'umap', resolution: 0.8, cells: 2600 }))
+      .toBe('A · spatial clusters (resolution 0.8, 2,600 spots)');
     // A name the person chose is left alone.
     expect(savedVersionDisplayName('My T cells', { stage: 'qc' })).toBe('My T cells');
   });

@@ -45,10 +45,10 @@ function derivedAnalysisDisplayName(sourceName, kind, createdAt) {
 // (its time is in the history). The one setting names carry, the clustering
 // resolution, follows the live analysis.
 // The part after " · " in a generated name says how far the analysis went.
-const GENERATED_STAGE = /\s+\u00b7\s+(?:raw cells|QC preview|QC filtered|normalized|PCA|clusters \([^)]*\))$/i;
+const GENERATED_STAGE = /\s+\u00b7\s+(?:raw cells|QC preview|QC filtered|normalized|PCA|(?:spatial )?clusters \([^)]*\))$/i;
 const STAGE_LABELS = { raw: 'raw cells', qc: 'QC filtered', normalize: 'normalized', pca: 'PCA' };
 
-function savedVersionDisplayName(sourceName, { resolution, stage } = {}) {
+function savedVersionDisplayName(sourceName, { resolution, stage, cells } = {}) {
   let name = analysisBaseName(sourceName);
   // Re-running an earlier step (QC again, say) drops later results, so a
   // generated name follows the steps the saved data has actually been through.
@@ -62,6 +62,15 @@ function savedVersionDisplayName(sourceName, { resolution, stage } = {}) {
     const value = String(Math.round(resolution * 1000) / 1000);
     name = name.replace(/\bresolution \d+(?:\.\d+)?/i, `resolution ${value}`);
   }
+  // The count follows the saved data (removing cells changes it). Other run
+  // settings are left out: a step run since then may have used different ones.
+  name = name.replace(/( \u00b7 (?:spatial )?clusters \()([^)]*)\)$/, (match, start, details) => {
+    const kept = details.split(/, (?!\d{3}\b)/)
+      .filter((part) => !/^(?:[\d,]+ (?:cells|spots|variable genes|PCs)|SCTransform)$/.test(part));
+    const unit = start.includes('spatial') ? 'spots' : 'cells';
+    const count = Number.isSafeInteger(cells) && cells >= 0 ? [`${cells.toLocaleString('en-US')} ${unit}`] : [];
+    return `${start}${[...kept, ...count].join(', ')})`;
+  });
   return name.slice(0, MAX_DISPLAY_NAME_LENGTH).trim() || 'Analysis';
 }
 

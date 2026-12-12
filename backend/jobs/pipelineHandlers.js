@@ -7,6 +7,7 @@ const {
   assertSupportedMultiSampleDatasets,
 } = require('../multiSampleSeuratPipeline');
 const {
+  SEURAT_PIPELINE_PARAM_SPEC,
   validateSeuratPipelineParams,
   allocateSeuratCheckpointStorageKey,
   assertSupportedSeuratPipelineDataset,
@@ -31,10 +32,24 @@ function integratedLabel(params) {
   return `, ${name}-integrated${params.integrationBatch && params.integrationBatch !== 'sample' ? ` by ${params.integrationBatch}` : ''}`;
 }
 
+function countLabel(summary, unit) {
+  return Number.isSafeInteger(summary?.nCells) && summary.nCells >= 0
+    ? `, ${summary.nCells.toLocaleString('en-US')} ${unit}` : '';
+}
+
+function changedSettingsLabel(params) {
+  const changed = (key) => params[key] !== undefined && params[key] !== SEURAT_PIPELINE_PARAM_SPEC[key].default;
+  return [
+    changed('normalizationMethod') ? `, ${params.normalizationMethod}` : '',
+    changed('variableFeatures') ? `, ${Number(params.variableFeatures).toLocaleString('en-US')} variable genes` : '',
+    changed('clusterDims') ? `, ${params.clusterDims} PCs` : '',
+  ].join('');
+}
+
 function seuratResultDisplayName(dataset, params = {}, samples = null, summary = null) {
-  // The cell count tells apart runs of one file with different QC limits.
-  const cells = Number.isSafeInteger(summary?.n_cells) && summary.n_cells >= 0
-    ? `, ${summary.n_cells.toLocaleString('en-US')} cells` : '';
+  // The cell count tells apart runs of one file with different QC limits, and
+  // settings changed from their defaults tell apart the rest.
+  const details = `${integratedLabel(params)}${countLabel(summary, 'cells')}${changedSettingsLabel(params)}`;
   const file = Array.isArray(samples) && samples.length
     ? `${samples.length} samples, ${new Set(samples.map((sample) => String(sample.conditionName || '').toLowerCase())).size} conditions`
     : typeof dataset?.originalFilename === 'string' && dataset.originalFilename.trim()
@@ -43,18 +58,20 @@ function seuratResultDisplayName(dataset, params = {}, samples = null, summary =
     qc: 'QC preview',
     normalize: 'normalized',
     pca: 'PCA',
-    cluster: `clusters (resolution ${params.clusterResolution}${integratedLabel(params)}${cells})`,
-    umap: `clusters (resolution ${params.clusterResolution}${integratedLabel(params)}${cells})`,
+    cluster: `clusters (resolution ${params.clusterResolution}${details})`,
+    umap: `clusters (resolution ${params.clusterResolution}${details})`,
   }[params.stopAfter || 'umap'];
   if (!file) return stage === 'QC preview' ? 'Seurat QC preview' : 'Seurat pipeline result';
   return `${file} · ${stage}`;
 }
 
 // Named after the input so results from different sections can be told apart.
-function spatialResultDisplayName(dataset, samples = null) {
+function spatialResultDisplayName(dataset, samples = null, params = null, summary = null) {
   if (Array.isArray(samples) && samples.length) return `Spatial Seurat result (${samples.length} sections)`;
   const file = typeof dataset?.originalFilename === 'string' ? dataset.originalFilename.trim().replace(/\.zip$/i, '') : '';
-  return file ? `${file.slice(0, 120)} · spatial clusters` : 'Spatial Seurat pipeline result';
+  const details = params?.clusterResolution !== undefined
+    ? ` (resolution ${params.clusterResolution}${countLabel(summary, 'spots')})` : '';
+  return file ? `${file.slice(0, 120)} · spatial clusters${details}` : 'Spatial Seurat pipeline result';
 }
 
 async function pbmcPipelineHandler(ctx) {
@@ -617,7 +634,7 @@ async function spatialSeuratPipelineHandler(ctx) {
       },
       result: {
         objectType: 'seurat',
-        displayName: spatialResultDisplayName(dataset, samples),
+        displayName: spatialResultDisplayName(dataset, samples, params, descriptor.summary),
         metadata: {
           source: 'spatial.seurat.v1',
           operation: 'r.spatial.seurat.v1',
