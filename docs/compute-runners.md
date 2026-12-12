@@ -46,9 +46,9 @@ Browser ──HTTPS──> App server (auth, projects, metadata, job queue)
 
 ## Connecting a computer
 
-### With the desktop app (Windows)
+### With the desktop app
 
-The desktop app has the runner built in; it needs only R (4.3 or later).
+The [Windows and Mac apps](desktop.md) include the runner. It needs R 4.3 or later.
 
 1. Install the app, enter your server's address and sign in.
 2. Choose **This computer…** from the app menu. The window checks R and lists

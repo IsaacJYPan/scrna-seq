@@ -177,15 +177,43 @@ function createBuiltInServer(options) {
     const port = await freePort(settings.ports.database);
     settings.ports.database = port;
     onStatus('Starting the database…');
-    const fd = logFd('postgres');
-    const child = spawnImpl(postgresBinary(postgresDir, 'postgres'), ['-D', paths.pgData, '-p', String(port),
-      '-c', 'listen_addresses=127.0.0.1', '-c', 'unix_socket_directories=', '-c', 'max_connections=60'],
-    { env: postgresEnv(postgresDir), stdio: ['ignore', fd, fd], windowsHide: true });
-    postgres = { child, port, exited: false };
-    child.on('exit', (code, signal) => {
-      postgres && (postgres.exited = true);
-      if (!stopping && !starting) onExit(failure('BUILTIN_DATABASE_STOPPED', `The built-in database stopped (${signal || code}).`));
-    });
+    const args = ['-p', String(port), '-c', 'listen_addresses=127.0.0.1',
+      '-c', 'unix_socket_directories=', '-c', 'max_connections=60'];
+    const env = postgresEnv(postgresDir);
+    const current = { port, exited: false };
+    postgres = current;
+    const exited = reason => {
+      if (postgres !== current || current.exited) return;
+      current.exited = true;
+      if (!stopping && !starting) onExit(failure('BUILTIN_DATABASE_STOPPED', `The built-in database stopped (${reason}).`));
+    };
+    if (process.platform === 'win32') {
+      // pg_ctl starts postgres with a restricted token even if the desktop
+      // was opened by an administrator. A direct postgres.exe launch refuses
+      // elevated tokens. Keep paths outside the server option string.
+      const log = path.join(paths.logs, 'postgres.log');
+      const result = await run(postgresBinary(postgresDir, 'pg_ctl'),
+        ['start', '-D', paths.pgData, '-l', log, '-o', args.join(' '), '-w', '-t', '60'], { env });
+      if (result.code !== 0) {
+        await fsp.appendFile(log, result.stdout + result.stderr);
+        throw failure('BUILTIN_DATABASE_START_FAILED', 'The built-in database did not start. See logs/postgres.log in the app data folder.');
+      }
+      // pg_ctl exits once ready. Watch the server process it started.
+      const pid = Number((await fsp.readFile(path.join(paths.pgData, 'postmaster.pid'), 'utf8')).split(/\r?\n/)[0]);
+      if (!Number.isSafeInteger(pid) || pid <= 0) throw failure('BUILTIN_DATABASE_START_FAILED', 'Invalid database process ID.');
+      current.monitor = setInterval(() => {
+        try { process.kill(pid, 0); } catch (error) {
+          if (error.code === 'ESRCH') { clearInterval(current.monitor); exited('process exited'); }
+        }
+      }, 5000);
+      current.monitor.unref();
+    } else {
+      const fd = logFd('postgres');
+      current.child = spawnImpl(postgresBinary(postgresDir, 'postgres'), ['-D', paths.pgData, ...args],
+        { env, stdio: ['ignore', fd, fd], windowsHide: true });
+      current.child.once('error', error => exited(error.code));
+      current.child.once('exit', (code, signal) => exited(signal || code));
+    }
     const deadline = Date.now() + 60000;
     for (;;) {
       if (postgres.exited) throw failure('BUILTIN_DATABASE_START_FAILED', 'The built-in database did not start. See logs/postgres.log in the app data folder.');
@@ -318,10 +346,12 @@ function createBuiltInServer(options) {
     if (!postgres) return;
     const current = postgres;
     postgres = null;
+    clearInterval(current.monitor);
     if (current.exited) return;
-    const exited = new Promise(resolve => current.child.once('exit', resolve));
+    const exited = current.child && new Promise(resolve => current.child.once('exit', resolve));
     // pg_ctl works on every platform (Windows has no SIGINT for a child).
     const result = await run(postgresBinary(postgresDir, 'pg_ctl'), ['stop', '-D', paths.pgData, '-m', 'fast', '-w', '-t', '30'], { env: postgresEnv(postgresDir) });
+    if (!current.child) return;
     if (result.code !== 0) current.child.kill();
     await Promise.race([exited, new Promise(resolve => setTimeout(resolve, 10000))]);
   }

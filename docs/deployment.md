@@ -794,7 +794,16 @@ process restart or expired deadline leaves unfinished requests failed or pending
 until expiry; sources are never automatically replayed. User workflow details are
 in [analysis-workflows.md](analysis-workflows.md#import-data-already-on-the-selected-server).
 
-## Windows desktop application
+## Desktop application
+
+See [desktop installation](desktop.md) for user instructions. On a native
+Windows x64, Intel Mac or Apple silicon Mac host, run `npm ci` and
+`npm run desktop:dist:unsigned`. Use the matching Node architecture. The
+build includes the host's PostgreSQL binaries. Mac builds produce a DMG
+with an ad-hoc signature and no notarization. The Desktop installers workflow
+tests each platform independently using standard hosted runners.
+
+### Windows desktop application
 
 `npm run desktop:dist:unsigned` builds an unsigned Windows NSIS installer for
 local acceptance. `npm run desktop:dist` is release-only: it requires the
@@ -813,8 +822,8 @@ screen (**Where should Cairn run?**):
 
 - **On this computer.** The app starts its own copy of the Cairn server, its
   two job workers and a bundled PostgreSQL 16, all listening on `127.0.0.1`
-  only. Nothing else needs to be installed except R 4.5 (4.3 or later works);
-  there is no Docker and no separate PostgreSQL. Everything is kept in the
+  only. Local analysis requires R 4.3 or later and its packages. The app
+  offers to install the required packages. Everything is kept in the
   app's data folder under `built-in/` (on Windows,
   `%APPDATA%\Cairn\built-in`): `postgres-16/` (the database), `storage/`,
   `vault/`, `r-service/`, `logs/` and `settings.json`, which holds the
@@ -827,7 +836,7 @@ screen (**Where should Cairn run?**):
   deployment (or a local server started with `npm run local`). It also carries
   the compute runner, so **This computer…** in its menu can run a user's
   analyses with the R installed on their computer; see
-  [compute-runners.md](compute-runners.md#with-the-desktop-app-windows).
+  [compute-runners.md](compute-runners.md#with-the-desktop-app).
 
 `npm run desktop:prepare` builds the web app, stages the server files the
 installer carries (`build/desktop-server`: tracked source files only, plus the

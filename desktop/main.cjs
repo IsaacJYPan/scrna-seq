@@ -479,27 +479,31 @@ app.whenReady().then(async () => {
   ipcMain.handle('desktop:use-built-in', event => {
     const { window } = assertTrustedFrame(event, { setupOnly: true });
     return changeSettings(async () => {
-      if (!builtIn?.url) {
-        try {
-          const ready = await prepareLocalR({
-            progress: message => publishBuiltInStatus({ state: 'starting', message }),
-            ask: async options => {
-              if (window.isDestroyed()) return 2;
-              const { response } = await dialog.showMessageBox(window, {
-                type: 'question', title: 'Set up local analysis', defaultId: 0, cancelId: 2, ...options,
-              });
-              return response;
-            },
-            openDownload: url => shell.openExternal(url),
-          });
-          if (!ready || window.isDestroyed()) {
-            publishBuiltInStatus(null);
-            return;
-          }
-        } catch (error) {
-          publishBuiltInStatus({ state: 'failed', message: error.message });
-          throw error;
+      const alreadyRunning = Boolean(builtIn?.url);
+      try {
+        const ready = await prepareLocalR({
+          progress: message => publishBuiltInStatus({ state: 'starting', message }),
+          ask: async options => {
+            if (window.isDestroyed()) return 2;
+            const { response } = await dialog.showMessageBox(window, {
+              type: 'question', title: 'Set up local analysis', defaultId: 0, cancelId: 2, ...options,
+            });
+            return response;
+          },
+          openDownload: url => shell.openExternal(url),
+        });
+        if (!ready || window.isDestroyed()) {
+          publishBuiltInStatus(null);
+          return;
         }
+      } catch (error) {
+        publishBuiltInStatus({ state: 'failed', message: error.message });
+        throw error;
+      }
+      if (alreadyRunning && connectedProfile?.kind === 'builtin') {
+        publishBuiltInStatus({ state: 'running', message: null });
+        if (!window.isDestroyed()) window.close();
+        return;
       }
       const profile = settings.profiles.find(item => item.kind === 'builtin') || BUILT_IN_PROFILE;
       const profiles = [...settings.profiles.filter(item => item.id !== profile.id), profile];

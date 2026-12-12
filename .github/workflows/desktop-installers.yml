@@ -57,6 +57,8 @@ jobs:
           $env:CAIRN_TEST_EXECUTABLE = "$dest\Cairn.exe"
           node scripts/verify-desktop-built-in.js
           if ($LASTEXITCODE -ne 0) { throw 'Installed server failed its startup check.' }
+          node scripts/verify-installed-desktop.js
+          if ($LASTEXITCODE -ne 0) { throw 'Desktop first launch failed.' }
           $hash = (Get-FileHash -Algorithm SHA256 -LiteralPath $file.FullName).Hash.ToLowerInvariant()
           "$hash  $($file.Name)" | Set-Content -LiteralPath "$($file.FullName).sha256" -Encoding ascii
       - name: Mount Mac disk image, verify signatures and test the installed app resources
@@ -76,6 +78,7 @@ jobs:
           export CAIRN_POSTGRES_DIR="$app/Contents/Resources/postgres"
           export CAIRN_TEST_EXECUTABLE="$app/Contents/MacOS/Cairn"
           node scripts/verify-desktop-built-in.js
+          node scripts/verify-installed-desktop.js
           cd release/desktop
           for file in *.dmg; do shasum -a 256 "$file" > "$file.sha256"; done
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2

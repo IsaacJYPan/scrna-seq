@@ -9,7 +9,13 @@ normalization, PCA, clustering, and UMAP using your own settings. Each stage run
 Seurat. Guest sessions expire, and uploads and custom R are disabled. See
 [demo setup](docs/demo.md) to host it.
 
-## Run locally
+## Install on Windows or Mac
+
+[Download and set up Cairn](docs/desktop.md) for Windows x64, Apple silicon or
+Intel Mac. Choose a local workspace or connect to a shared lab server. The
+desktop app bundles PostgreSQL and checks for R before local analysis.
+
+## Run locally from source
 
 You need Node.js 22.15–24, R 4.5 (4.3 or newer works), and PostgreSQL, most
 easily through Docker Desktop with Linux containers running. Then:
@@ -93,7 +99,7 @@ services.
 ## Deployment
 
 The [deployment guide](docs/deployment.md) covers Docker Compose, HTTPS, storage,
-backups, and the [Windows desktop app](docs/deployment.md#windows-desktop-application).
+backups, and the [desktop app](docs/desktop.md).
 R and PostgreSQL run alongside the web server. Keep both on the private network;
 Express handles accounts and project access. Shared results are saved checkpoints,
 not another user's live R session.

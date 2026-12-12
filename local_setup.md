@@ -15,7 +15,7 @@ it is merged; if `scripts/local-setup.js` is missing, run
 For someone who only wants to use Cairn on their own computer, the desktop
 installer is simpler: install R, run the installer and choose **Use this
 computer**. It bundles the server and PostgreSQL, so none of the steps below
-are needed ([details](docs/deployment.md#windows-desktop-application)). The
+are needed ([details](docs/desktop.md)). The
 steps below are for working on the code or adding a Slurm cluster.
 
 ### 1. Prerequisites

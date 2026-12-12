@@ -82,6 +82,9 @@ function installScript(missing) {
     'lib <- Sys.getenv("R_LIBS_USER")',
     'if (nzchar(lib)) { dir.create(lib, recursive = TRUE, showWarnings = FALSE); .libPaths(c(lib, .libPaths())) }',
     `options(repos = c(CRAN = ${rString(CRAN)}))`,
+    // Prefer available binary packages on CRAN macOS builds, including
+    // when a newer source release would require a compiler.
+    'options(install.packages.compile.from.source = "never")',
     'type <- if (.Platform$OS.type == "windows") "binary" else getOption("pkgType")',
     cran.length ? `install.packages(${rVector(cran)}, lib = .libPaths()[1], type = type)` : '',
     // Bioconductor's annotation packages (org.Hs.eg.db, GO.db) have no Windows
@@ -89,7 +92,6 @@ function installScript(missing) {
     bioc.length ? [
       'if (!requireNamespace("BiocManager", quietly = TRUE)) install.packages("BiocManager", lib = .libPaths()[1], type = type)',
       'bioc_type <- if (.Platform$OS.type == "windows") "both" else type',
-      'options(install.packages.compile.from.source = "never")',
       `BiocManager::install(${rVector(bioc)}, lib = .libPaths()[1], update = FALSE, ask = FALSE, type = bioc_type)`,
     ].join('\n') : '',
     // Pinned commits; compiling them needs build tools (Rtools on Windows,
