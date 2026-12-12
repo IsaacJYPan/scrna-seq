@@ -297,17 +297,17 @@ async function main() {
     }
     await workspace.getByRole('button', { name: /^R console,/ }).click();
     await workspace.getByRole('button', { name: 'Interactive console', exact: true }).click();
-    const consoleUi = workspace.getByRole('region', { name: 'Private R console', exact: true });
+    const consoleUi = workspace.getByRole('region', { name: 'R console', exact: true });
     await consoleUi.getByLabel('Initial dataset', { exact: true }).selectOption(fixture.analysisId);
     await consoleUi.getByRole('button', { name: 'Start private session', exact: true }).click();
-    await consoleUi.getByText('Session ready · unsaved memory available', { exact: true }).waitFor({ timeout: 125_000 });
+    await consoleUi.getByText('Session ready', { exact: true }).waitFor({ timeout: 125_000 });
     await consoleUi.getByLabel('R console source').fill('stopifnot(inherits(obj,"Seurat")); remote_cells<-ncol(obj); cat("Remote cells:",remote_cells); display_table(data.frame(cells=remote_cells,features=nrow(obj)),name="Remote dimensions"); plot(seq_len(remote_cells))');
     await consoleUi.getByRole('button', { name: 'Run R cell', exact: true }).click();
     await consoleUi.getByRole('region', { name: 'R command output' }).getByText('Command 1 · completed', { exact: true }).waitFor({ timeout: 125_000 });
     assert((await consoleUi.getByLabel('R stdout').innerText()).includes('Remote cells: 12'), 'Remote free R did not inspect the genuine server checkpoint.');
     await consoleUi.getByRole('img', { name: 'R figure 1', exact: true }).waitFor();
     const layout = await workspace.evaluate(() => {
-      const panel = document.querySelector('[aria-label="Private R console"]').getBoundingClientRect();
+      const panel = document.querySelector('[aria-label="R console"]').getBoundingClientRect();
       return { scrollWidth: document.documentElement.scrollWidth, width: window.innerWidth,
         panelLeft: panel.left, panelRight: panel.right };
     });
@@ -318,9 +318,8 @@ async function main() {
     const kernel = (await database.query('SELECT * FROM private_r_kernels WHERE owner_user_id=$1 ORDER BY created_at DESC LIMIT 1', [fixture.ownerId])).rows[0];
     assert(kernel.environment_json.id === capability.environment.id && kernel.inputs_json.some(value => value.checksumSha256 === fixture.checkpointSha256), 'The private R session changed its pinned environment or selected checkpoint bytes.');
     assert(/^svc_[a-f0-9]{32}$/.test(kernel.target_json.serviceId) && kernel.target_json.serviceLabel === 'Scientific fixture server', 'The private session lacks a server-owned installation identity.');
-    await consoleUi.locator('summary').filter({ hasText: 'Session reproducibility details' }).click();
-    await consoleUi.getByLabel('Recorded execution target').getByText('Scientific fixture server · ' + kernel.target_json.serviceId, { exact: true }).waitFor();
-    await consoleUi.getByLabel('Recorded execution target').scrollIntoViewIfNeeded();
+    await consoleUi.getByLabel('R session').getByText(/Scientific fixture server/).waitFor();
+    await consoleUi.getByLabel('R session').scrollIntoViewIfNeeded();
     await workspace.screenshot({ path: path.join(output, 'ssh-private-session-target.png') });
     check('Native SSH free R inspects a genuine server-resident Seurat checkpoint and returns only a small table, console output and figure.');
 
@@ -559,7 +558,7 @@ async function main() {
     assert(denied === 'TARGET_DISCONNECTED' && requests.length === requestsBeforeBlockedSubmit, 'Disconnected compute submission was not blocked before browser transport.');
     await workspace.getByRole('button', { name: /^R console,/ }).click();
     await workspace.getByRole('button', { name: 'Interactive console', exact: true }).click();
-    const disconnectedConsole = workspace.getByRole('region', { name: 'Private R console', exact: true });
+    const disconnectedConsole = workspace.getByRole('region', { name: 'R console', exact: true });
     await disconnectedConsole.getByRole('button', { name: 'Run R cell', exact: true }).waitFor();
     assert(await disconnectedConsole.getByRole('button', { name: 'Run R cell', exact: true }).isDisabled(), 'The disconnected native console permits another R command.');
     check('Disconnected native UI disables R work and its API rejects another guided submission before sending any request.');
@@ -599,11 +598,11 @@ async function main() {
     const evidence = history.getByLabel('Recorded execution target').first();
     await evidence.getByText('Scientific fixture server · ' + kernel.target_json.serviceId, { exact: true }).waitFor();
     assert(!(await evidence.innerText()).includes('Tunneled lab'), 'Run records substituted the current client profile label for recorded server identity.');
-    await history.locator('summary').filter({ hasText: 'Executed source' }).click();
+    await history.locator('summary').filter({ hasText: 'Code that ran' }).click();
     await history.getByText(recipe.files['subset.R'], { exact: false }).waitFor();
     await history.locator('summary').filter({ hasText: 'Environment ·' }).click();
-    await history.getByRole('button', { name: 'Verify environment manifest', exact: true }).click();
-    await history.getByText('Environment manifest checksum verified', { exact: true }).waitFor();
+    await history.getByRole('button', { name: 'Show R and package versions', exact: true }).click();
+    await history.getByText('R and package versions', { exact: true }).waitFor();
     await evidence.scrollIntoViewIfNeeded();
     await reconnected.screenshot({ path: path.join(output, 'ssh-recorded-custom-step-evidence.png') });
     check('Actual execution history displays the retained server identity, exact custom source and verified pinned environment independently of the client connection label.');

@@ -1,7 +1,6 @@
 import React, { useCallback, useRef, useState } from 'react';
 import { artifactBytesLabel } from '../artifacts/privateRArtifactPolicy';
 import { TARGET_DISCONNECTED_MESSAGE } from '../runtime/executionTarget';
-import ExecutionTargetEvidence from './ExecutionTargetEvidence';
 import usePrivateRSession, { terminalStatuses } from './r-console/usePrivateRSession';
 import Output from './r-console/RCommandOutput';
 import { SavedPreview, SaveOutputForm, SavedOutputs } from './r-console/RArtifactPanels';
@@ -15,7 +14,7 @@ import {
 const initialCell = () => ({
   id: crypto.randomUUID(),
   name: 'Cell 1',
-  source: '# Variables persist in this private session.\nn <- 3\nn',
+  source: '# Variables stay available from one run to the next.\nn <- 3\nn',
 });
 
 export default function RConsole({
@@ -123,29 +122,29 @@ export default function RConsole({
   };
   return (
     <section
-      aria-label="Private R console"
+      aria-label="R console"
       className="rounded-xl border border-border bg-surface text-text p-4 space-y-4"
     >
       <div>
-        <h2 className="text-lg font-semibold">Private R console</h2>
+        <h2 className="text-lg font-semibold">R console</h2>
         <p className="text-sm text-textMuted">
-          Run free R cells or selected source. Variables persist inside your isolated session;
-          stopping discards unsaved memory and files.
+          Write and run your own R code. Variables stay available until you stop the session; save
+          anything you want to keep.
         </p>
       </div>
       {blocked && (
         <p role="status" className="rounded border border-amber-300 p-3 text-sm">
-          {TARGET_DISCONNECTED_MESSAGE} Previously confirmed results remain visible. Reconnect to
-          inspect whether pending work completed; no command is rerun automatically.
+          {TARGET_DISCONNECTED_MESSAGE} Earlier results stay visible, and nothing is run again by
+          itself.
         </p>
       )}
       {!enabled && (
         <p role="status">
           {deploymentPolicy.demoMode
-            ? 'Private R sessions are unavailable in the public demo.'
+            ? 'The R console is not available in the public demo.'
             : !projectId
               ? 'Choose a project to use the console.'
-              : 'Persistent R sessions require execution access and a runtime with private kernel support. Existing one-shot R remains available in supported deployments.'}
+              : 'The R console is not turned on here, or your role in this project cannot run code.'}
         </p>
       )}
       {error && (
@@ -155,19 +154,18 @@ export default function RConsole({
       )}
       {enabled && inspecting && (
         <p role="status" className="rounded border border-border p-3 text-sm">
-          Checking the private R session. Commands and saves wait for fresh server confirmation.
+          Checking your R session…
         </p>
       )}
       {enabled && session && !blocked && !inspecting && !inspected && (
         <p role="status" className="rounded border border-amber-300 p-3 text-sm">
-          Session inspection is unconfirmed. Previous results remain visible; inspect status before
-          running or saving.
+          Your R session could not be checked. Press Refresh session status before running or saving.
         </p>
       )}
       {uncertain && (
         <p role="status" className="rounded border border-amber-300 p-3 text-sm">
-          Completion or memory availability is unknown. Refresh status to inspect the retained
-          command. No analysis will be rerun automatically.
+          It is not clear whether the last command finished. Press Refresh session status to check.
+          Nothing is run again by itself.
         </p>
       )}
       {controlNotice && (
@@ -177,7 +175,7 @@ export default function RConsole({
       )}
       {enabled && runningCommand && (
         <p role="status" className="rounded border border-border p-3 text-sm">
-          R command is running or awaiting confirmation. Session controls remain available.
+          R is running your command.
         </p>
       )}
       {enabled && retainedRequests.length > 0 && (
@@ -195,35 +193,6 @@ export default function RConsole({
       )}
       {enabled && (
         <>
-          <div
-            aria-label="Private R artifact limits"
-            className="rounded border border-border p-3 text-xs space-y-2"
-          >
-            {artifactPolicy ? (
-              <>
-                <p>
-                  Current service limits: {artifactBytesLabel(artifactPolicy.maxOutputBytes)} per
-                  saved file · {artifactBytesLabel(artifactPolicy.maxInputFileBytes)} per input file
-                  · {artifactBytesLabel(artifactPolicy.maxInputTotalBytes)} selected inputs total.
-                  Managed artifact quota: {artifactBytesLabel(artifactPolicy.managedQuotaBytes)}.
-                </p>
-                <details>
-                  <summary className="cursor-pointer">Storage and transfer limits</summary>
-                  <p className="pt-2">
-                    Saves retain a {artifactBytesLabel(artifactPolicy.diskReserveBytes)} free disk
-                    reserve. Large artifact transfers may take up to{' '}
-                    {artifactPolicy.transferTimeoutSeconds} seconds. The service checks current
-                    capacity and quota for each save.
-                  </p>
-                </details>
-              </>
-            ) : (
-              <p>
-                Saved-file limits are unavailable. The service checks artifact size, storage
-                capacity, and quota when saving.
-              </p>
-            )}
-          </div>
           <div className="flex flex-wrap items-center gap-3">
             {!active && (
               <>
@@ -288,16 +257,15 @@ export default function RConsole({
             {confirmRestart && (
               <>
                 <span className="text-sm">
-                  Restart discards unsaved variables and files, reloads the original selected input
-                  versions, and does not rerun earlier commands. Saved artifact versions remain
-                  available.
+                  Restarting clears unsaved variables and files and opens the same data again. Earlier
+                  commands are not run again. Saved outputs are kept.
                 </span>
                 <button
                   className="btn btn-secondary"
                   disabled={!canRestart}
                   onClick={() => restart()}
                 >
-                  Restart and discard unsaved memory
+                  Restart and clear
                 </button>
                 <button
                   className="btn btn-secondary"
@@ -319,7 +287,7 @@ export default function RConsole({
                 disabled={blocked || controlBusy}
                 onClick={() => restart(true)}
               >
-                Inspect restart request
+                Check the restart
               </button>
             )}
             {active && !confirmStop && (
@@ -339,7 +307,7 @@ export default function RConsole({
                   disabled={blocked || controlBusy}
                   onClick={stop}
                 >
-                  Stop and discard unsaved memory
+                  Stop and clear
                 </button>
                 <button
                   className="btn btn-secondary"
@@ -353,7 +321,7 @@ export default function RConsole({
           </div>
           {!active && versions.length > 0 && (
             <fieldset className="rounded border border-border p-3 space-y-2">
-              <legend className="text-sm">Saved input versions · select up to five</legend>
+              <legend className="text-sm">Saved files to load · up to five</legend>
               {versions.map((version) => {
                 const duplicateName = versions.some(
                   (other) => other.versionId !== version.versionId && other.name === version.name
@@ -376,8 +344,7 @@ export default function RConsole({
                     <span>
                       {version.name}
                       {version.versionNumber ? ` · v${version.versionNumber}` : ''} ·{' '}
-                      {version.format.id} · {artifactBytesLabel(version.sizeBytes)}
-                      <span className="block font-mono break-all">{version.sha256}</span>
+                      {artifactBytesLabel(version.sizeBytes)}
                     </span>
                   </label>
                 );
@@ -387,12 +354,10 @@ export default function RConsole({
           {session && <SessionIdentity session={session} />}
           {inspected && terminalStatuses.includes(session?.status) && (
             <p role="status" className="rounded border border-border p-3 text-sm">
-              This session no longer has unsaved memory. Earlier journal source and saved versions
-              remain available. Start a new session explicitly; earlier commands will not run
-              automatically.
+              This session has ended. Your code and saved outputs are still here. Start a new session
+              to continue.
             </p>
           )}
-          {session?.target && <ExecutionTargetEvidence target={session.target} />}
           <div className="flex flex-wrap gap-2">
             {cells.map((cell, index) => (
               <button
@@ -474,14 +439,10 @@ export default function RConsole({
             >
               Run selected R
             </button>
-            <span className="text-xs text-textMuted">
-              32 KiB source limit · private command history · table and PNG previews
-            </span>
           </div>
           {!interruptSupported && session && (
             <p className="text-xs text-textMuted">
-              This runtime cannot interrupt commands. Stop or restart explicitly to discard unsaved
-              memory.
+              A running command cannot be interrupted here. Stop or restart the session instead.
             </p>
           )}
           <Output
@@ -517,12 +478,12 @@ export default function RConsole({
               publicationUncertain={publicationUncertain}
               canSaveFigure={canSaveFigure}
               canSaveBinding={canSaveBinding}
+              maxFileBytes={artifactPolicy?.maxOutputBytes}
             />
           )}
           {!publicationSupported && (
             <p role="status" className="text-sm">
-              Saving R outputs requires a runtime with publication support. Upgrade the pinned
-              private runtime to enable object, table, and figure saves.
+              Outputs cannot be saved from this R session.
             </p>
           )}
           {publications.length > 0 && (
@@ -538,7 +499,7 @@ export default function RConsole({
             value={savedPreview}
             onImageError={() => {
               setSavedPreview(null);
-              setError('The saved figure is unavailable or its checksum verification failed.');
+              setError('The saved figure could not be opened.');
             }}
           />
           {journal.length > 0 && (
@@ -556,7 +517,6 @@ export default function RConsole({
           {(previousEvidence?.kernelId || session?.restartedFromKernelId) && (
             <PreviousSession
               previousEvidence={previousEvidence}
-              session={session}
               blocked={blocked}
               busy={busy}
               controlBusy={controlBusy}
@@ -565,12 +525,6 @@ export default function RConsole({
               inspectSaved={inspectSaved}
             />
           )}
-          <p className="text-xs text-textMuted">
-            Source, command order, environment, and console previews are saved privately. Variables
-            and files remain unsaved; console previews are not published scientific artifact
-            versions until explicitly saved. Untracked intermediate state leaves replay history
-            incomplete.
-          </p>
         </>
       )}
     </section>

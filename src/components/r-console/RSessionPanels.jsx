@@ -1,11 +1,17 @@
 import React from 'react';
 import { journalLimit, unresolvedSubmission } from './usePrivateRSession';
-import { formatDateTime } from '../../dates';
 
-const date = (value) => (value ? formatDateTime(value) : 'Unavailable');
 export const commandOutcome = (entry) =>
   entry?.interrupted || entry?.result?.interrupted ? 'interrupted' : entry.status;
 
+const requestLabels = {
+  start: 'Starting the session',
+  execution: 'Running a command',
+  publication: 'Saving an output',
+  restart: 'Restarting the session',
+};
+
+// Only requests whose outcome is still unknown need anything from the researcher.
 export function RequestRecovery({
   retainedRequests,
   blocked,
@@ -17,78 +23,50 @@ export function RequestRecovery({
   forgetRequest,
   forget,
 }) {
+  const waiting = retainedRequests.filter(unresolvedSubmission);
+  if (!waiting.length) return null;
   return (
     <section
-      aria-label="Private R submitted requests"
+      aria-label="Waiting for R"
       className="rounded border border-border p-3 space-y-3"
     >
-      <h3 className="text-sm font-medium">Submitted R requests</h3>
-      <p className="text-xs text-textMuted">
-        These saved identifiers resolve the original request after reopening or losing a reply.
-        Inspection never submits R work.
+      <h3 className="text-sm font-medium">Waiting for R</h3>
+      <p role="status" className="text-xs text-textMuted">
+        No answer yet for the step below. Check it before running or saving again.
       </p>
-      {retainedRequests.map((record) => (
-        <section
-          key={record.requestId}
-          aria-label={`Private R request ${record.requestId}`}
-          className="text-xs space-y-2"
-        >
-          <div className="break-all">
-            {record.kind} ·{' '}
-            {record.confirmed && record.state === 'accepted'
-              ? record.status
-              : record.state === 'missing'
-                ? 'receipt not found · still unconfirmed'
-                : 'acceptance unconfirmed'}{' '}
-            · request {record.requestId}
-          </div>
-          {record.kernelId && (
-            <div className="break-all">
-              Kernel {record.kernelId} · generation {record.generation || 'Unconfirmed'}
-              {record.executionId ? ` · command ${record.order} · ${record.executionId}` : ''}
-              {record.publicationId ? ` · publication ${record.publicationId}` : ''}
-            </div>
-          )}
+      {waiting.map((record) => (
+        <div key={record.requestId} className="flex flex-wrap items-center gap-2 text-xs">
+          <span>{requestLabels[record.kind] || 'An R request'}</span>
           <button
             className="btn btn-secondary text-xs"
             disabled={blocked || inspecting || controlBusy}
             onClick={() => refresh({ requestId: record.requestId })}
           >
-            Check exact {record.kind} receipt
+            Check now
           </button>
-          {unresolvedSubmission(record) && (
-            <button
-              className="btn btn-secondary text-xs ml-2"
-              disabled={blocked || busy || controlBusy || inspecting}
-              onClick={() => setForgetRequest(record.requestId)}
-            >
-              Forget unconfirmed identifier
-            </button>
-          )}
-        </section>
+          <button
+            className="btn btn-secondary text-xs"
+            disabled={blocked || busy || controlBusy || inspecting}
+            onClick={() => setForgetRequest(record.requestId)}
+          >
+            Stop waiting
+          </button>
+        </div>
       ))}
-      {retainedRequests.some(unresolvedSubmission) && (
-        <p role="status" className="text-xs">
-          A request is still unconfirmed or unfinished. Check its receipt before running or saving
-          again; a ready session or a newer command does not confirm earlier work.
-        </p>
-      )}
       {forgetRequest && (
         <div className="text-xs space-y-2">
           <p>
-            This request may already be running or may arrive later. Forgetting its identifier
-            removes duplicate protection for it. Check its receipt or explicitly stop the known
-            session before starting more work.
+            This step may still be running or finish later, so doing it again could run it twice.
           </p>
           <button
             className="btn btn-secondary text-xs"
             disabled={blocked || busy || controlBusy}
             onClick={forget}
           >
-            Forget identifier and accept this risk
+            Stop waiting anyway
           </button>
           <button className="btn btn-secondary text-xs ml-2" onClick={() => setForgetRequest(null)}>
-            Keep request identifier
+            Keep waiting
           </button>
         </div>
       )}
@@ -96,42 +74,21 @@ export function RequestRecovery({
   );
 }
 
+const memoryLabel = (bytes) => `${Math.round((bytes / 1024 ** 3) * 10) / 10} GB memory`;
+
 export function SessionIdentity({ session }) {
+  const idleMinutes = Math.round((session.resources.idleTimeoutSeconds || 0) / 60);
   return (
-    <div
-      aria-label="R session identity"
-      className="rounded border border-border p-3 text-xs space-y-2"
-    >
-      <div className="font-medium">
-        Session {session.status} · unsaved memory {session.memoryState}
-      </div>
-      <div>
-        R {session.environment.rVersion} · {session.resources.cpuLimit || '?'} CPUs ·{' '}
-        {session.resources.memoryBytes
-          ? Math.round(session.resources.memoryBytes / 1024 ** 2)
-          : '?'}{' '}
-        MiB · idle timeout {session.resources.idleTimeoutSeconds || '?'} seconds
-      </div>
-      <details>
-        <summary className="cursor-pointer">Session reproducibility details</summary>
-        <div className="space-y-1 pt-2">
-          <div className="break-all">
-            Kernel {session.id} · generation {session.generation || 'Unconfirmed'}
-          </div>
-          <div>
-            Target {session.target?.id || 'Unconfirmed'} · starts {date(session.startedAt)} ·
-            expires {date(session.expiresAt)}
-          </div>
-          <div className="break-all">Environment SHA-256 {session.environment.manifestSha256}</div>
-          {session.inputs.map((input) => (
-            <div key={input.id}>
-              {input.role}: {input.name} ·{' '}
-              <span className="break-all font-mono">{input.checksumSha256}</span>
-            </div>
-          ))}
-        </div>
-      </details>
-    </div>
+    <p aria-label="R session" className="text-xs text-textMuted">
+      <span className="font-medium text-text">Session {session.status}</span>
+      {[
+        `R ${session.environment.rVersion}`,
+        session.resources.cpuLimit ? `${session.resources.cpuLimit} CPUs` : null,
+        session.resources.memoryBytes ? memoryLabel(session.resources.memoryBytes) : null,
+        session.target?.serviceLabel || session.target?.label || null,
+        idleMinutes ? `stops after ${idleMinutes} idle minutes` : null,
+      ].filter(Boolean).map((part) => ` · ${part}`).join('')}
+    </p>
   );
 }
 
@@ -166,13 +123,12 @@ export function CommandJournal({
           disabled={blocked || busy || controlBusy || inspecting}
           onClick={loadOlder}
         >
-          Load older R commands
+          Show older commands
         </button>
       )}
       {journal.length >= journalLimit && (
         <p className="text-xs text-textMuted">
-          Showing up to {journalLimit} commands from this part of the journal. Refresh to return to
-          the latest commands.
+          Showing {journalLimit} commands. Refresh to go back to the latest.
         </p>
       )}
     </div>
@@ -181,7 +137,6 @@ export function CommandJournal({
 
 export function PreviousSession({
   previousEvidence,
-  session,
   blocked,
   busy,
   controlBusy,
@@ -191,27 +146,17 @@ export function PreviousSession({
 }) {
   return (
     <section
-      aria-label="Previous R session evidence"
+      aria-label="Previous R session"
       className="rounded border border-border p-3 space-y-2"
     >
       <h3 className="text-sm font-medium">Previous session</h3>
-      <p className="text-xs break-all">
-        Previous kernel {previousEvidence?.kernelId || session.restartedFromKernelId} → current
-        kernel {session.id}
-      </p>
       <button
         className="btn btn-secondary text-xs"
         disabled={blocked || busy || controlBusy}
         onClick={inspectPrevious}
       >
-        Inspect previous session
+        Show what it ran
       </button>
-      {previousEvidence?.session && (
-        <p className="text-xs break-all">
-          Previous generation {previousEvidence.session.generation} ·{' '}
-          {previousEvidence.session.status} · unsaved memory {previousEvidence.session.memoryState}
-        </p>
-      )}
       {previousEvidence?.journal?.map((item) => (
         <button
           key={item.id}
@@ -231,8 +176,7 @@ export function PreviousSession({
               disabled={blocked || busy || controlBusy}
               onClick={() => inspectSaved(publication.version)}
             >
-              Inspect previous {publication.version.name} · v
-              {publication.version.versionNumber || 1}
+              Show {publication.version.name} · v{publication.version.versionNumber || 1}
             </button>
           )}
         </div>

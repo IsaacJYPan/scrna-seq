@@ -289,11 +289,11 @@ async function main() {
 
     await workspace.getByRole('button', { name: /^R console,/ }).click();
     await workspace.getByRole('button', { name: 'Interactive console', exact: true }).click();
-    const consoleUi = workspace.getByRole('region', { name: 'Private R console', exact: true });
+    const consoleUi = workspace.getByRole('region', { name: 'R console', exact: true });
     await consoleUi.getByRole('checkbox', { name: 'Use Server Seurat snapshot', exact: true }).check();
     await consoleUi.getByRole('checkbox', { name: 'Use Server condition metadata', exact: true }).check();
     await consoleUi.getByRole('button', { name: 'Start private session', exact: true }).click();
-    await consoleUi.getByText('Session ready · unsaved memory available', { exact: true }).waitFor({ timeout: 125_000 });
+    await consoleUi.getByText('Session ready', { exact: true }).waitFor({ timeout: 125_000 });
     await consoleUi.getByLabel('R console source').fill(
       'obj<-read_input(' + JSON.stringify(savedObject.id) + '); metadata<-read_input(' + JSON.stringify(savedTable.id) + '); ' +
       'stopifnot(inherits(obj,"Seurat"),ncol(obj)==12L,nrow(obj)==20L,nrow(metadata)==12L,' +
@@ -316,8 +316,8 @@ async function main() {
     await workspace.screenshot({ path: path.join(output, 'ssh-imported-snapshot-free-r.png') });
     check('A real pinned private R session on the selected server reopens both original snapshots after source replacement and verifies 12 cells, 20 genes, condition counts and a figure.');
     await consoleUi.getByRole('button', { name: 'Stop session', exact: true }).click();
-    await consoleUi.getByRole('button', { name: 'Stop and discard unsaved memory', exact: true }).click();
-    await consoleUi.getByText('Session stopped · unsaved memory lost', { exact: true }).waitFor();
+    await consoleUi.getByRole('button', { name: 'Stop and clear', exact: true }).click();
+    await consoleUi.getByText('Session stopped', { exact: true }).waitFor();
 
     const ownerReceipt = (await database.query('SELECT request_id FROM server_data_imports WHERE version_id=$1', [savedObject.id])).rows[0];
     assert(ownerReceipt, 'The completed import lacks a durable request receipt.');

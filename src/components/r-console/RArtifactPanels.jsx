@@ -1,7 +1,6 @@
 import React from 'react';
 import { artifactImageUrl } from '../../artifacts/artifactApi';
 import { artifactBytesLabel } from '../../artifacts/privateRArtifactPolicy';
-import ExactDetails from '../ExactDetails';
 
 export function SavedPreview({ projectId, value, onImageError }) {
   if (!value) return null;
@@ -15,21 +14,7 @@ export function SavedPreview({ projectId, value, onImageError }) {
       <h3 className="font-medium">
         {version.name} · v{version.versionNumber || 1}
       </h3>
-      <div className="text-xs break-all">
-        Version {version.versionId} · {version.format.id}
-      </div>
-      <div className="text-xs">
-        Saved size: {artifactBytesLabel(version.sizeBytes)}
-        {Number.isSafeInteger(version.sizeBytes) && version.sizeBytes >= 0
-          ? ` · ${version.sizeBytes.toLocaleString()} bytes`
-          : ''}
-      </div>
-      <div className="text-xs">Exact version <ExactDetails label="Exact saved version" items={[{ label: 'SHA-256', value: version.sha256 }]} /></div>
-      {preview?.integrityVerified && (
-        <p role="status" className="text-xs">
-          Checksum verified for this saved version
-        </p>
-      )}
+      <div className="text-xs text-textMuted">{artifactBytesLabel(version.sizeBytes)}</div>
       {data?.family === 'metadata' && <p className="text-sm">{data.message}</p>}
       {data?.family === 'text' && (
         <pre className="max-h-64 overflow-auto whitespace-pre-wrap text-xs">{data.text}</pre>
@@ -73,26 +58,15 @@ export function SavedPreview({ projectId, value, onImageError }) {
       )}
       {version.format.id === 'org.r-project.rds' && (
         <p className="text-xs">
-          The full RDS object stays in server storage. This browser receives its metadata; RDS
-          contents open only inside your isolated R session.
+          This is an R object. Load it in an R session to look inside.
         </p>
       )}
       {['org.r-project.rds', 'org.ietf.csv'].includes(version.format.id) && (
         <p className="text-xs">
-          To reopen, select this version as input for a new session and run{' '}
+          To use it again, choose it under Saved files to load when you start a session, then run{' '}
           <code>{`read_input(${JSON.stringify(version.versionId)})`}</code>.
         </p>
       )}
-      <details className="text-xs">
-        <summary>Saved reference and provenance</summary>
-        <pre className="max-h-64 overflow-auto whitespace-pre-wrap break-all">
-          {JSON.stringify(
-            { reference: version.reference, provenance: version.provenance },
-            null,
-            2
-          )}
-        </pre>
-      </details>
     </section>
   );
 }
@@ -113,6 +87,7 @@ export function SaveOutputForm({
   publicationUncertain,
   canSaveFigure,
   canSaveBinding,
+  maxFileBytes,
 }) {
   return (
     <form
@@ -121,10 +96,10 @@ export function SaveOutputForm({
       className="rounded border border-border p-3 space-y-3"
     >
       <div>
-        <h3 className="font-medium">Save a private artifact version</h3>
+        <h3 className="font-medium">Save an output</h3>
         <p className="text-xs text-textMuted">
-          Save an existing R binding or choose a completed figure above. Saved bytes survive session
-          termination; earlier versions remain immutable.
+          Save a variable, or choose a figure above. Saved outputs are kept after the session ends.
+          {Number.isSafeInteger(maxFileBytes) && ` Up to ${artifactBytesLabel(maxFileBytes)} per file.`}
         </p>
       </div>
       <div className="flex flex-wrap gap-3">
@@ -150,9 +125,9 @@ export function SaveOutputForm({
         </label>
         {publicationForm.type !== 'figure' && (
           <label className="text-sm">
-            Existing R binding
+            Variable name
             <input
-              aria-label="Existing R binding"
+              aria-label="Variable name"
               className="input block"
               value={publicationForm.binding}
               maxLength={256}
@@ -177,9 +152,9 @@ export function SaveOutputForm({
           />
         </label>
         <label className="text-sm">
-          Version to extend
+          Save as a new version of
           <select
-            aria-label="Version to extend"
+            aria-label="Save as a new version of"
             className="block border border-border rounded p-2 bg-surface text-text"
             value={publicationForm.previousVersionId}
             disabled={busy}
@@ -187,7 +162,7 @@ export function SaveOutputForm({
               setPublicationForm((form) => ({ ...form, previousVersionId: event.target.value }))
             }
           >
-            <option value="">New artifact</option>
+            <option value="">Nothing (new output)</option>
             {replacements.map((version) => (
               <option key={version.versionId} value={version.versionId}>
                 {version.name} · v{version.versionNumber || 1}
@@ -198,8 +173,7 @@ export function SaveOutputForm({
       </div>
       {publicationForm.type === 'figure' && figureSelection && (
         <p className="text-xs break-all">
-          Selected figure {figureSelection.index + 1} from command {figureSelection.order} ·{' '}
-          <ExactDetails label="Exact figure" items={[{ label: 'Command', value: figureSelection.executionId }, { label: 'PNG SHA-256', value: figureSelection.sha256 }]} />
+          Figure {figureSelection.index + 1} from command {figureSelection.order}
         </p>
       )}
       <button
@@ -229,26 +203,18 @@ export function SaveOutputForm({
       </button>
       {saving && (
         <p role="status" className="text-xs">
-          Saving the full artifact in server storage. Large serialization and transfers may take
-          several minutes; keep this session open until completion is confirmed.
+          Saving. A large object can take several minutes; keep the session open until it finishes.
         </p>
       )}
       {publicationUncertain && (
         <p role="status" className="text-xs">
-          Publication completion is unconfirmed. Refresh session status to inspect its retained
-          receipt before saving again. No output will be serialized automatically.
+          It is not clear whether the last save finished. Press Refresh session status before saving
+          again.
         </p>
       )}
-      <p className="text-xs text-textMuted">
-        Object and table saves add an ordered serialization command. Saved files transfer directly
-        between the R runtime and server storage; this browser receives metadata and previews. RDS
-        objects reopen only in your isolated R runtime. CSV and PNG previews are validated from
-        saved bytes.
-      </p>
       {publicationForm.type === 'table' && (
         <p className="text-xs text-textMuted">
-          CSV keeps data columns. Add important row identifiers as a column before saving, or save
-          as RDS to preserve R attributes.
+          A CSV file leaves out row names. Copy them into a column first if you need them.
         </p>
       )}
     </form>
@@ -271,33 +237,9 @@ export function SavedOutputs({ publications, blocked, busy, inspectSaved }) {
               disabled={blocked || busy}
               onClick={() => inspectSaved(publication.version)}
             >
-              Inspect {publication.version.name} · v{publication.version.versionNumber || 1}
+              Show {publication.version.name} · v{publication.version.versionNumber || 1}
             </button>
           )}
-          <details>
-            <summary>Save details</summary>
-            <div className="pt-2 space-y-1">
-              <div className="break-all">
-                Publication {publication.id} · kernel {publication.kernelId} · generation{' '}
-                {publication.generation}
-              </div>
-              <div>
-                Source command {publication.order} · {publication.sourceExecutionId}
-              </div>
-              <div className="break-all">Source SHA-256 {publication.sourceSha256}</div>
-              <div className="break-all">
-                Environment SHA-256 {publication.lineage?.environment?.manifestSha256}
-              </div>
-              {publication.lineage?.inputs?.map((input) => (
-                <div key={input.id}>
-                  {input.name} · <span className="font-mono break-all">{input.checksumSha256}</span>
-                </div>
-              ))}
-              <pre className="max-h-64 overflow-auto whitespace-pre-wrap break-all">
-                {JSON.stringify(publication.lineage, null, 2)}
-              </pre>
-            </div>
-          </details>
         </div>
       ))}
     </section>

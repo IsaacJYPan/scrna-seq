@@ -24,11 +24,11 @@ it('displays service-retained target and dispatch evidence independently of the 
   render(<ExecutionHistory {...props}/>);await select();
   expect(screen.getAllByText('Research compute · svc_'+'a'.repeat(32))).toHaveLength(2);
   expect(screen.queryByText('My laptop profile')).not.toBeInTheDocument();
-  fireEvent.click(screen.getByText('Retained dispatches · 1'));
+  fireEvent.click(screen.getByText('Technical details'));  fireEvent.click(screen.getByText('Retained dispatches · 1'));
   expect(screen.getByText('Dispatch '+'c'.repeat(64))).toBeVisible();
   act(()=>notify({...native,status:'disconnected',sshTunnel:{state:'disconnected'}}));
   expect(screen.getByText('<script>inert content</script>')).toBeInTheDocument();
-  expect(screen.getByText(/Previously loaded evidence remains visible/)).toBeVisible();
+  expect(screen.getByText(/What was already loaded stays visible/)).toBeVisible();
   const opened=getExecutionHistory.mock.calls.length;
   fireEvent.click(screen.getByRole('button',{name:/job_one/}));
   expect(getExecutionHistory).toHaveBeenCalledTimes(opened);
@@ -66,7 +66,7 @@ it('shows retained source versions, resolved parameters and honest replay/kernel
 it('never opens collaborator private evidence from project activity summaries', async () => {
   listExecutionHistory.mockResolvedValue({ items: [{ ...item, owner: { id: '2', displayName: 'Collaborator' }, detailAvailable: false }], nextCursor: null });
   render(<ExecutionHistory {...props} />); fireEvent.click(await screen.findByRole('button', { name: /job_one/ }));
-  expect(await screen.findByText(/require separate sharing authorization/)).toBeVisible(); expect(getExecutionHistory).not.toHaveBeenCalled();
+  expect(await screen.findByText(/have not been shared with you/)).toBeVisible(); expect(getExecutionHistory).not.toHaveBeenCalled();
 });
 it('bounds inspection to the execution reference and rejects changed metadata before reading bytes', async () => {
   render(<ExecutionHistory {...props} />); await select(); fireEvent.click(screen.getByRole('button', { name: 'Inspect Gene scores' }));
@@ -81,10 +81,10 @@ it('does not show a preview whose verified descriptor changed after metadata adm
 });
 it('verifies the protected environment manifest and clears its private details on access revocation', async () => {
   getExecutionEnvironment.mockResolvedValueOnce({ manifest: { packages: [{ name: 'Seurat', version: '5.3.0' }] }, integrityVerified: true });
-  render(<ExecutionHistory {...props} />); await select(); fireEvent.click(screen.getByRole('button', { name: 'Verify environment manifest' }));
-  expect(await screen.findByText('Environment manifest checksum verified')).toBeVisible();
-  getExecutionEnvironment.mockRejectedValueOnce(Object.assign(new Error('Project not found.'), { status: 404 })); fireEvent.click(screen.getByRole('button', { name: 'Verify environment manifest' }));
-  await screen.findByRole('alert'); expect(screen.queryByText('Environment manifest checksum verified')).not.toBeInTheDocument(); expect(screen.queryByText('Private source version src_job_one')).not.toBeInTheDocument();
+  render(<ExecutionHistory {...props} />); await select(); fireEvent.click(screen.getByRole('button', { name: 'Show R and package versions' }));
+  expect(await screen.findByText('R and package versions')).toBeVisible();
+  getExecutionEnvironment.mockRejectedValueOnce(Object.assign(new Error('Project not found.'), { status: 404 })); fireEvent.click(screen.getByRole('button', { name: 'Show R and package versions' }));
+  await screen.findByRole('alert'); expect(screen.queryByText('R and package versions')).not.toBeInTheDocument(); expect(screen.queryByText('Private source version src_job_one')).not.toBeInTheDocument();
 });
 it('clears existing private preview and history entries after membership is revoked on refresh', async () => {
   render(<ExecutionHistory {...props} />); await select(); fireEvent.click(screen.getByRole('button', { name: 'Inspect Gene scores' })); await screen.findByRole('table');
@@ -101,6 +101,6 @@ it('supports bounded category pagination and shows real guided process order wit
   listExecutionHistory.mockResolvedValueOnce({ items: [item], nextCursor: 'next' });
   getExecutionHistory.mockResolvedValueOnce({ ...detail, kernel: { available: true, generation: 'c'.repeat(64), order: 7, resultLiveRevision: 3, scope: 'Guided interactive R process.' } });
   render(<ExecutionHistory {...props} />); await select(); expect(screen.getByText('Execution order 7')).toBeInTheDocument(); expect(screen.getByText('Result live revision 3')).toBeInTheDocument();
-  fireEvent.click(screen.getByRole('button', { name: 'More executions' })); await waitFor(() => expect(listExecutionHistory).toHaveBeenCalledWith('project', expect.objectContaining({ before: 'next' })));
+  fireEvent.click(screen.getByRole('button', { name: 'Show older runs' })); await waitFor(() => expect(listExecutionHistory).toHaveBeenCalledWith('project', expect.objectContaining({ before: 'next' })));
   fireEvent.change(screen.getByLabelText('Run type'), { target: { value: 'live-r' } }); await waitFor(() => expect(listExecutionHistory).toHaveBeenCalledWith('project', expect.objectContaining({ kind: 'live-r', before: undefined })));
 });

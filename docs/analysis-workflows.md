@@ -119,7 +119,7 @@ below.
 
 ## Reopen a private R session
 
-Opening **Advanced analysis → Private R console** inspects your workspace's
+Opening **Advanced analysis → R console** inspects your workspace's
 selected session, latest 30 journal entries, and selected recorded command output.
 Reconnecting to the same selected server checks that session again using read-only
 requests. **Refresh session status** performs the same inspection. New commands
@@ -133,16 +133,19 @@ read-only requests and restores the matching kernel, command, publication versio
 or linked restart generation. Closing the client does not cancel accepted server
 work, and recovery does not replay R or repeat serialization.
 
-The **Exact private R requests** panel shows retained identifiers and provides
-**Check exact receipt** controls. A ready session or a newer journal entry cannot
+When a step has no confirmed answer, a **Waiting for R** panel names it and
+offers **Check now**. The panel is hidden the rest of the time. A ready session or a newer journal entry cannot
 confirm an earlier request. Unconfirmed and unfinished requests block more
 commands and saves, including in another window using the same account and
 server. A missing receipt keeps its identifier because work may still arrive.
 Inspect the receipt, journal, and saved outputs before explicitly stopping or
 restarting a known session. Confirmed memory discard clears unfinished commands
 and saves for that generation. A restart keeps its own identifier until the
-replacement receipt is resolved. **Forget unconfirmed identifier** requires an explicit warning
+replacement receipt is resolved. **Stop waiting** requires an explicit warning
 acknowledgment because forgetting can permit duplicate work.
+
+Checksums, kernel and generation identifiers, and lineage stay in the saved
+records and the API; the console does not show them.
 
 Private R retains at most 24 request locators in 32 KiB, plus one session/command
 selection. Source, bindings, parameters, results, credentials, and server paths
@@ -158,8 +161,8 @@ stopped or expired session reports that unsaved memory is lost. Selected saved
 artifact versions and retained journal source remain available for explicit
 recovery; commands are never replayed automatically.
 
-Use **Load older R commands** to inspect earlier journal pages, up to 120 entries
-in the open console, and **Copy executed source to new R cell** to create an
+Use **Show older commands** to inspect earlier journal pages, up to 120 entries
+in the open console, and **Copy this code to a new cell** to create an
 editable cell from the selected recorded command. Copying
 does not execute R or overwrite other cells. Draft edits survive a connection
 interruption within the open console; unexecuted drafts are not restored after
@@ -244,7 +247,7 @@ quota. Operators can adjust these limits; the picker shows the current policy.
 Empty, changed, linked, hidden, or unauthorized source files are rejected. Large
 directories require smaller subfolders when they exceed the bounded listing.
 
-For free R, refresh **Private R console → Refresh status**, select the exact saved
+For free R, refresh **R console → Refresh status**, select the exact saved
 input version, and start a new session. Use `read_input("VERSION_ID")` to reopen
 RDS, CSV, TSV, JSON, or text inputs; use `input_path("VERSION_ID")` with an
 appropriate R package for other selected files. Full RDS contents are read inside the isolated private
@@ -377,7 +380,7 @@ deserialization is an executable-code boundary. Runtime package install is
 unavailable; operators manage access with
 `npm run expert-r-access -- <grant|revoke|status> <email>`.
 
-**Advanced analysis → Private R console** accepts free R cells or selected
+**Advanced analysis → R console** accepts free R cells or selected
 source with an optional saved analysis and up to five exact private input
 versions. Variables persist between commands in that private session. Use
 `display_table()` for bounded table previews and ordinary R plotting for PNG
@@ -391,9 +394,8 @@ ordered source and bounded output privately, and shows uncertain completion
 without retrying a command. Previews are inspection evidence until explicitly
 saved; retaining them does not make an unsaved workspace fully reproducible.
 
-Use **Save a private artifact version** to retain an existing global R binding as
-an RDS object or a data frame as a complete CSV. Enter its exact binding name,
-such as `obj` or `markers`, rather than an R expression. Object and table saves
+Use **Save an output** to keep a variable as an RDS object or a data frame as a
+complete CSV. Enter its exact name, such as `obj` or `markers`, rather than an R expression. Object and table saves
 add an ordered serialization command to the private source journal. The initial
 per-file limit is 512 MiB with the current streamed-publication runtime; older
 images retain their 20 MiB ceiling. CSV output includes every row even when the console or
@@ -404,7 +406,7 @@ remain available for inspection in private R with a metadata-only browser previe
 
 Use **Save figure** below a completed console PNG to retain those exact image
 bytes. A retained completed figure can be saved after stopping its session. To
-keep revisions together, select **Version to extend**; earlier versions keep
+keep revisions together, select **Save as a new version of**; earlier versions keep
 their own bytes, checksums, and lineage. Saves remain creator-private and survive
 session termination. Their evidence records the exact source command, earlier
 source references, selected inputs, runtime generation, and pinned environment.

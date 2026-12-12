@@ -47,12 +47,12 @@ async function main() {
       }
     });
   }
-  const ui = page => page.getByRole('region', { name: 'Private R console', exact: true });
+  const ui = page => page.getByRole('region', { name: 'R console', exact: true });
   async function open(page) {
     observe(page);
     await page.getByRole('button', { name: /^R console,/ }).click();
     await page.getByRole('button', { name: 'Interactive console', exact: true }).click();
-    await ui(page).getByRole('heading', { name: 'Private R console', exact: true }).waitFor();
+    await ui(page).getByRole('heading', { name: 'R console', exact: true }).waitFor();
     return ui(page);
   }
   function onlyGet(offset, phase) {
@@ -120,7 +120,7 @@ async function main() {
           assert((await page.evaluate(() => [...document.scripts].map(value => value.src).find(value => /\/assets\/index-/.test(value)))) === compiledAsset,
             'Reopening changed the compiled client during acceptance.');
           await waitFor(async () => requests.slice(offset).some(value => /-submissions\//.test(value.pathname))
-            && !(await consoleUi.getByText('Checking the private R session. Commands and saves wait for fresh server confirmation.', { exact: true }).count()),
+            && !(await consoleUi.getByText('Checking your R session…', { exact: true }).count()),
             'The reopened console did not finish bounded inspection.');
           onlyGet(offset, phase); return consoleUi;
         }
@@ -130,7 +130,7 @@ async function main() {
         assert(start.value?.submission?.kind === 'start', 'The original start did not retain a bounded admission receipt.');
         const kernelId = start.value.submission.kernelId;
         await safeStorage(page); await reopen('Whole Electron reopen after lost start acknowledgment');
-        await consoleUi.getByText('Session ready · unsaved memory available', { exact: true }).waitFor();
+        await consoleUi.getByText('Session ready', { exact: true }).waitFor();
         assert((await database.query('SELECT COUNT(*)::int AS count FROM private_r_kernels WHERE owner_user_id=$1', [owner.id])).rows[0].count === 1,
           'Lost start recovery created another session.');
         const startReceipt = await readSmall(page, base + '/start-submissions/' + start.value.submission.requestId);
@@ -191,7 +191,7 @@ async function main() {
           'The newer explicit peer command did not begin.');
         heldCommand.release();
         await waitFor(async () => actorRequests.includes(base + '/' + kernelId + '/execution-submissions/' + peerCommand.request_id)
-          && !(await consoleUi.getByText('Checking the private R session. Commands and saves wait for fresh server confirmation.', { exact: true }).count()),
+          && !(await consoleUi.getByText('Checking your R session…', { exact: true }).count()),
           'The delayed acknowledgment did not inspect the newer peer intent.');
         const selectedPeer = await page.evaluate(() => JSON.parse(localStorage.getItem('cairn_private_r_submission_recovery_v1')).selection);
         assert(selectedPeer.requestId === peerCommand.request_id && selectedPeer.executionId === peerCommand.id,
@@ -199,13 +199,13 @@ async function main() {
         await peerUi.getByRole('region', { name: 'R command output' }).getByText('Command 4 · completed', { exact: true }).waitFor();
         await consoleUi.getByRole('button', { name: 'Refresh session status', exact: true }).click();
         await consoleUi.getByRole('region', { name: 'R command output' }).getByText('Command 4 · completed', { exact: true }).waitFor();
-        await consoleUi.getByRole('region', { name: 'Private R submitted requests' }).screenshot({ path: path.join(output, 'ssh-exact-request-recovery-panel.png') });
+        await consoleUi.getByRole('region', { name: 'Waiting for R' }).screenshot({ path: path.join(output, 'ssh-exact-request-recovery-panel.png') });
         await peer.close();
         check('A delayed genuine command acknowledgment preserves a newer peer command selection and the exact fourth output in both windows.');
 
         await waitFor(() => consoleUi.getByRole('button', { name: 'Run R cell', exact: true }).isEnabled(), 'The explicit new cell did not complete its inspection.');
         const saveFault = service.interceptNextResponse({ method: 'POST', pathname: base + '/' + kernelId + '/publications', mode: 'drop' });
-        await consoleUi.getByLabel('Existing R binding', { exact: true }).fill('recovered_value');
+        await consoleUi.getByLabel('Variable name', { exact: true }).fill('recovered_value');
         await consoleUi.getByLabel('Saved output name', { exact: true }).fill('Recovered private value');
         await consoleUi.getByRole('button', { name: 'Save object', exact: true }).click();
         const save = await waitFor(() => saveFault.observation(), 'The committed save acknowledgment was not intercepted.', 125_000);
@@ -222,7 +222,7 @@ async function main() {
 
         const restartFault = service.interceptNextResponse({ method: 'POST', pathname: base + '/' + kernelId + '/restart', mode: 'drop' });
         await consoleUi.getByRole('button', { name: 'Restart session', exact: true }).click();
-        await consoleUi.getByRole('button', { name: 'Restart and discard unsaved memory', exact: true }).click();
+        await consoleUi.getByRole('button', { name: 'Restart and clear', exact: true }).click();
         const restarted = await waitFor(() => restartFault.observation(), 'The committed restart acknowledgment was not intercepted.', 125_000);
         assert(restarted.value?.submission?.kind === 'restart', 'The restart lost its original request identity.');
         await safeStorage(page); await reopen('Whole Electron reopen after lost original restart acknowledgment');
@@ -236,18 +236,15 @@ async function main() {
           'The restart recovery followed a normal-start identity instead of the original restart.');
         assert((await readSmall(page, base + '/start-submissions/' + restarted.value.submission.requestId)).status === 404,
           'A restart replacement was incorrectly returned as a normal start receipt.');
-        const identity = consoleUi.getByLabel('R session identity');
-        await identity.getByText('Session ready · unsaved memory available', { exact: true }).waitFor();
-        await identity.getByText('Session reproducibility details', { exact: true }).click();
-        await identity.getByText(`Kernel ${replacementId} · generation ${replacement.runtime_generation}`, { exact: true }).waitFor();
-        await consoleUi.getByText('Restart created a fresh session from the original selected input versions. Unsaved variables and files were discarded; earlier commands were not rerun. Saved artifact versions remain available.', { exact: true }).waitFor();
-        const previous = consoleUi.getByRole('region', { name: 'Previous R session evidence' });
-        await previous.getByText(`Previous kernel ${kernelId} → current kernel ${replacementId}`, { exact: true }).waitFor();
-        await previous.getByRole('button', { name: 'Inspect previous session', exact: true }).click();
-        await previous.getByRole('button', { name: 'Inspect previous Recovered private value · v1', exact: true }).click();
+        const identity = consoleUi.getByLabel('R session');
+        await identity.getByText('Session ready', { exact: true }).waitFor();
+        await consoleUi.getByText('Session restarted with the same data. Unsaved variables were cleared; saved outputs are kept.', { exact: true }).waitFor();
+        const previous = consoleUi.getByRole('region', { name: 'Previous R session' });
+        await previous.getByRole('button', { name: 'Show what it ran', exact: true }).click();
+        await previous.getByRole('button', { name: 'Show Recovered private value · v1', exact: true }).click();
         await consoleUi.getByRole('region', { name: 'Saved R artifact preview' })
           .getByText(`Version ${exactSave.value.versionId} · org.r-project.rds`, { exact: true }).waitFor();
-        await consoleUi.getByLabel('R session identity').screenshot({ path: path.join(output, 'ssh-recovered-replacement-generation.png') });
+        await consoleUi.getByLabel('R session').screenshot({ path: path.join(output, 'ssh-recovered-replacement-generation.png') });
         check('Lost restart acknowledgment recovers one linked replacement generation through the original UUID, retains saved versions and replays no source.');
         const receipts = [startReceipt.value, exactCommand.value, exactSave.value, exactRestart.value];
         assert(receipts.every(value => JSON.stringify(value).length < 16 * 1024

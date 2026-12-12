@@ -10,32 +10,25 @@ export default function Output({ entry, canPublish, onFigure, onCopy }) {
         Command {entry.order} · {commandOutcome(entry)}
       </div>
       <details>
-        <summary className="cursor-pointer text-xs">Executed R source and checksum</summary>
-        {entry.kernelId && (
-          <div className="text-xs break-all pt-2">
-            Kernel {entry.kernelId} · generation {entry.generation || 'Unconfirmed'}
-          </div>
-        )}
+        <summary className="cursor-pointer text-xs">Code that ran</summary>
         <pre className="whitespace-pre-wrap overflow-auto max-h-64 text-xs pt-2">
           {entry.source}
         </pre>
-        <div className="text-xs break-all font-mono">SHA-256 {entry.sourceSha256}</div>
       </details>
       {typeof entry.source === 'string' && (
         <button className="btn btn-secondary text-xs" onClick={onCopy}>
-          Copy executed source to new R cell
+          Copy this code to a new cell
         </button>
       )}
       {!entry.completionKnown && (
         <p role="status">
-          Completion is unconfirmed. Refresh session status; this command will not be rerun
-          automatically.
+          It is not clear whether this command finished. Press Refresh session status to check.
         </p>
       )}
       {(entry.interrupted || result?.interrupted) && (
         <p role="status">
-          R command interrupted. Earlier variables remain, but this command may already have changed
-          them. Inspect the session before continuing.
+          You interrupted this command. Earlier variables are still there, but it may have changed
+          some of them.
         </p>
       )}
       {result?.stdout && (
@@ -95,7 +88,6 @@ export default function Output({ entry, canPublish, onFigure, onCopy }) {
               src={`data:image/png;base64,${figure.data}`}
               className="max-w-full max-h-96 object-contain bg-white"
             />
-            <figcaption className="text-xs break-all">PNG SHA-256 {figure.sha256}</figcaption>
             {canPublish && entry.status === 'completed' && entry.completionKnown && (
               <button className="btn btn-secondary text-xs mt-2" onClick={() => onFigure(index)}>
                 Save figure {index + 1}
@@ -105,7 +97,7 @@ export default function Output({ entry, canPublish, onFigure, onCopy }) {
         ) : null
       )}
       {result?.truncated && (
-        <p className="text-xs text-textMuted">Output exceeds the console preview limit.</p>
+        <p className="text-xs text-textMuted">Only the first part of this output is shown.</p>
       )}
     </section>
   );

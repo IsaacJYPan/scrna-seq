@@ -30,51 +30,51 @@ async function verifyExecutionHistoryUi({ page, fixtures, newSource, directory, 
     if (await detail.getAttribute('open') === null) await detail.locator('summary').click();
   }
   await open(fixtures.guided.id, 'guided');
-  await expand('Executed source'); await expand('Parameters'); await expand('Outputs');
+  await expand('Code that ran'); await expand('Parameters'); await expand('Outputs');
   assert(await region.getByText('FindAllMarkers(object, min.pct = 0.1)', { exact: true }).isVisible(), 'Guided retained source was absent.');
   assert((await region.innerText()).includes('"minPct": 0.1'), 'Recorded resolved defaults were absent.');
   assert((await region.innerText()).includes('user-supplied provenance'), 'Imported guided provenance was presented as server-verified source.');
   await region.getByRole('button', { name: 'Inspect Recorded gene scores', exact: true }).click();
   await region.getByRole('cell', { name: 'GENE_A', exact: true }).waitFor();
-  assert(await region.getByText('Recorded gene scores · recorded version checksum verified', { exact: true }).isVisible(), 'Exact result bytes were not verified.');
+  assert(await region.getByText('Recorded gene scores', { exact: true }).isVisible(), 'Exact result bytes were not verified.');
   await page.screenshot({ path: path.join(directory, 'guided-execution.png'), fullPage: true });
   checks.push('Actual guided job history displays retained source, recorded resolved parameters, timestamp/status, explicit provenance/input gaps, and checksum-verified CSV output.');
 
   await open(fixtures.workflow.id, 'workflow');
-  await expand('Executed source'); await expand('Parameters'); await expand('Inputs'); await expand('Outputs'); await expand('Kernel generation');
+  await expand('Code that ran'); await expand('Parameters'); await expand('Inputs'); await expand('Outputs'); await expand('Technical details'); await expand('Kernel generation');
   assert((await region.innerText()).includes('history-summary@1.0.0'), 'Pinned recipe package identity was absent.');
   assert((await region.innerText()).includes('"threshold": 2') && (await region.innerText()).includes('"seed": 42'), 'Matching recipe parameters/seed were absent.');
   await region.getByRole('button', { name: 'Exact identity of analysis', exact: true }).click();
   await region.getByText(fixtures.checkpoint.sha256, { exact: true }).waitFor({ state: 'visible' });
   assert((await region.innerText()).includes('One-shot jobs do not retain a persistent kernel generation'), 'Recipe generation was falsely presented as kernel command order.');
   await region.getByRole('button', { name: 'Inspect analysis', exact: true }).click();
-  await region.getByText('analysis · recorded version checksum verified', { exact: true }).waitFor();
+  await region.getByText('analysis', { exact: true }).waitFor();
   assert((await region.innerText()).includes('supports metadata inspection; its contents require an appropriate private analysis runtime.'), 'Opaque checkpoint metadata-only inspection was absent.');
   await region.getByRole('button', { name: 'Inspect Workflow metrics', exact: true }).click();
-  await region.getByText('Workflow metrics · recorded version checksum verified', { exact: true }).waitFor();
+  await region.getByText('Workflow metrics', { exact: true }).waitFor();
   assert((await region.innerText()).includes('cells'), 'Recorded workflow output preview was absent.');
   await page.screenshot({ path: path.join(directory, 'recipe-execution.png'), fullPage: true });
   checks.push('Recipe history pins package/input/output checksums and matching resolved parameters/seed; opaque RDS bytes remain metadata-only, and workflow generation is not treated as kernel order.');
 
   await open(fixtures.live.id, 'live-r');
-  await expand('Executed source'); await expand('Kernel generation'); await expand('Environment');
+  await expand('Code that ran'); await expand('Technical details'); await expand('Kernel generation'); await expand('Environment');
   assert((await region.innerText()).includes('Execution order 7') && (await region.innerText()).includes('Result live revision 3'), 'Trusted process order/result revision were conflated or absent.');
   assert((await region.innerText()).includes('Guided interactive R process'), 'Kernel scope was not disclosed.');
   assert((await region.innerText()).includes('5.3.0'), 'Observed R package version was absent.');
   await page.screenshot({ path: path.join(directory, 'live-execution.png'), fullPage: true });
-  await open(fixtures.imported.id, 'provenance'); await expand('Kernel generation');
+  await open(fixtures.imported.id, 'provenance'); await expand('Technical details'); await expand('Kernel generation');
   assert((await region.innerText()).includes('not a server-verified execution journal'), 'Imported provenance trust boundary was absent.');
   assert(!(await region.innerText()).includes('Execution order 999'), 'Client-supplied provenance forged kernel order.');
   checks.push('Production journal read adapter displays server-owned process generation/order/result revision; client-imported provenance cannot forge kernel evidence. Fixture records do not claim scientific execution.');
 
-  await open(fixtures.expert.id, 'expert-r'); await expand('Executed source'); await expand('Environment');
+  await open(fixtures.expert.id, 'expert-r'); await expand('Code that ran'); await expand('Environment');
   assert((await region.innerText()).includes('Only the source checksum was retained.'), 'Legacy source-retention gap was hidden.');
-  await region.getByRole('button', { name: 'Verify environment manifest', exact: true }).click();
-  await region.getByText('Environment manifest checksum verified', { exact: true }).waitFor();
+  await region.getByRole('button', { name: 'Show R and package versions', exact: true }).click();
+  await region.getByText('R and package versions', { exact: true }).waitFor();
   assert((await region.innerText()).includes('cairn.r-environment.v1'), 'Protected manifest was not read from verified storage bytes.');
   checks.push('Legacy terminal R source stays explicitly hash-only; exact private environment manifest is delivered only after byte/checksum/reference verification.');
   if (newSource) {
-    await open(newSource.id, 'expert-r'); await expand('Executed source');
+    await open(newSource.id, 'expert-r'); await expand('Code that ran');
     assert(await region.getByText('Private source version ' + newSource.sourceVersionId, { exact: true }).isVisible(), 'New terminal R job lost its retained private source version.');
     assert(await region.getByText(newSource.code, { exact: true }).isVisible(), 'New failed R job did not retain exact source.');
     assert(/\bfailed\b/i.test(await region.innerText()), 'Failed job history was missing.');

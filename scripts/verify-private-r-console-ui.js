@@ -173,11 +173,11 @@ async function main() {
     await page.getByRole('button', { name: /^R console,/ }).click();
     const darkMode = page.getByRole('button', { name: 'Switch to dark mode', exact: true });
     if (await darkMode.isVisible()) await darkMode.click();
-    const consoleUi = page.getByRole('region', { name: 'Private R console', exact: true });
+    const consoleUi = page.getByRole('region', { name: 'R console', exact: true });
     await page.getByRole('button', { name: 'Interactive console', exact: true }).click();
     await consoleUi.getByRole('button', { name: 'Start private session', exact: true }).waitFor();
     await consoleUi.getByRole('button', { name: 'Start private session', exact: true }).click();
-    await consoleUi.getByText('Session ready · unsaved memory available', { exact: true }).waitFor({ timeout: 125_000 });
+    await consoleUi.getByText('Session ready', { exact: true }).waitFor({ timeout: 125_000 });
     check('Production HTTPS login and project-role authorization start an actual private R kernel.');
     async function run(source, order) {
       await consoleUi.getByLabel('R console source').fill(source);
@@ -205,7 +205,7 @@ async function main() {
       await page.getByRole('button', { name: /^R console,/ }).click();
       await page.getByRole('button', { name: 'Interactive console', exact: true }).click();
       await waitFor(() => initialInspection.observation(), 'Initial attach did not inspect the exact existing kernel.');
-      await consoleUi.getByText('Checking the private R session. Commands and saves wait for fresh server confirmation.', { exact: true }).waitFor();
+      await consoleUi.getByText('Checking your R session…', { exact: true }).waitFor();
       assert(!await consoleUi.getByRole('button', { name: 'Run R cell', exact: true }).isEnabled(),
         'A cached ready session allowed execution before its initial exact-kernel inspection finished.');
       const initialSave = consoleUi.getByRole('button', { name: 'Save object', exact: true });
@@ -216,26 +216,26 @@ async function main() {
     await output.getByRole('cell', { name: 'a', exact: true }).waitFor();
     await output.getByRole('img', { name: 'R figure 1', exact: true }).evaluate(element => element.decode());
     await consoleUi.getByLabel('R command journal').getByRole('button', { name: 'Command 1 · completed', exact: true }).waitFor();
-    await consoleUi.getByText('Session ready · unsaved memory available', { exact: true }).waitFor();
+    await consoleUi.getByText('Session ready', { exact: true }).waitFor();
     const reattached = (await database.query('SELECT id,runtime_generation,next_order FROM private_r_kernels ORDER BY created_at DESC LIMIT 1')).rows[0];
     assert(reattached.id === originalKernel.id && reattached.runtime_generation === originalKernel.runtime_generation
       && Number(reattached.next_order) === 2, 'Initial journal inspection changed the exact kernel or replayed a command.');
     assertReadOnly(initialReads, 'Initial existing-session and latest journal/output recovery');
     await output.screenshot({ path: path.join(directory, 'reloaded-existing-journal-output.png') });
-    await consoleUi.getByLabel('R session identity').screenshot({ path: path.join(directory, 'reloaded-exact-session-identity.png') });
+    await consoleUi.getByLabel('R session').screenshot({ path: path.join(directory, 'reloaded-exact-session-identity.png') });
     check('Initial reload requires fresh exact-kernel inspection, restores the existing latest journal/table/figure through GET, and never starts or executes R.');
     const editor = consoleUi.getByLabel('R console source');
     const retainedDraft = '# Unexecuted local inspection draft\ncat(private_value + 100L)';
     await editor.fill(retainedDraft);
     const sourceCopyRequests = kernelRequests.length;
-    await output.getByRole('button', { name: 'Copy executed source to new R cell', exact: true }).click();
+    await output.getByRole('button', { name: 'Copy this code to a new cell', exact: true }).click();
     const retainedSource = (await database.query('SELECT source_code FROM private_r_executions WHERE kernel_id=$1 AND execution_order=2', [originalKernel.id])).rows[0].source_code;
     assert(await editor.inputValue() === retainedSource, 'Source copy did not select the exact retained executed source.');
     await consoleUi.getByRole('button', { name: 'Cell 1', exact: true }).click();
     assert(await editor.inputValue() === retainedDraft, 'Copying retained source replaced the researcher\'s existing draft.');
     assert(kernelRequests.length === sourceCopyRequests, 'Copying executed source sent a scientific request.');
     check('Copying exact retained source creates a separate editable R cell, preserves the existing draft, and sends no request.');
-    await consoleUi.getByLabel('Existing R binding', { exact: true }).fill('private_value');
+    await consoleUi.getByLabel('Variable name', { exact: true }).fill('private_value');
     await consoleUi.getByLabel('Saved output name', { exact: true }).fill('Unsubmitted private value');
     assert(await consoleUi.getByRole('button', { name: 'Save object', exact: true }).isEnabled(),
       'The valid unsent output form was not usable before disconnect.');
@@ -243,14 +243,14 @@ async function main() {
     await context.setOffline(true);
     try {
       await consoleUi.getByRole('button', { name: 'Refresh session status', exact: true }).click();
-      await consoleUi.getByText('Session inspection is unconfirmed. Previous results remain visible; inspect status before running or saving.', { exact: true }).waitFor();
+      await consoleUi.getByText('Your R session could not be checked. Press Refresh session status before running or saving.', { exact: true }).waitFor();
       assert(!await consoleUi.getByRole('button', { name: 'Run R cell', exact: true }).isEnabled(),
         'An unavailable status inspection left R execution enabled.');
       assert(!await consoleUi.getByRole('button', { name: 'Save object', exact: true }).isEnabled(),
         'An unavailable status inspection left object serialization enabled.');
       assert(await editor.inputValue() === retainedDraft, 'A temporary outage erased edited R source.');
       await output.getByRole('cell', { name: 'a', exact: true }).waitFor();
-      await consoleUi.getByText('Session inspection is unconfirmed. Previous results remain visible; inspect status before running or saving.', { exact: true }).scrollIntoViewIfNeeded();
+      await consoleUi.getByText('Your R session could not be checked. Press Refresh session status before running or saving.', { exact: true }).scrollIntoViewIfNeeded();
       await page.screenshot({ path: path.join(directory, 'unavailable-session-retains-draft-output.png') });
       await editor.screenshot({ path: path.join(directory, 'unavailable-retained-edited-source.png') });
       await output.screenshot({ path: path.join(directory, 'unavailable-retained-command-output.png') });
@@ -359,10 +359,10 @@ async function main() {
       new MutationObserver(record).observe(document.body, { subtree: true, childList: true, characterData: true });
     });
     await consoleUi.getByRole('button', { name: 'Restart session', exact: true }).click();
-    await consoleUi.getByText(/Restart discards unsaved variables and files, reloads the original selected input versions/).waitFor();
+    await consoleUi.getByText(/Restarting clears unsaved variables and files/).waitFor();
     const restartPost = page.waitForResponse(response => response.request().method() === 'POST'
       && new URL(response.url()).pathname.endsWith('/restart'), { timeout: 125_000 });
-    await consoleUi.getByRole('button', { name: 'Restart and discard unsaved memory', exact: true }).click();
+    await consoleUi.getByRole('button', { name: 'Restart and clear', exact: true }).click();
     const restartResponse = await restartPost; const restarted = await restartResponse.json();
     assert(restartResponse.ok() && restarted.status === 'completed' && restarted.previousKernelId === firstKernelId
       && restarted.session.id !== firstKernelId && restarted.session.generation !== journal[0].kernel_generation
@@ -370,7 +370,7 @@ async function main() {
     'Explicit restart did not create a linked independent ready generation.');
     const discarded = await discardedPost;
     try {
-      await consoleUi.getByText(/Restart created a fresh session from the original selected input versions/).waitFor();
+      await consoleUi.getByText(/Session restarted with the same data/).waitFor();
     } catch (error) {
       console.log('[diag] discarded command reply:', discarded.status(), JSON.stringify(await discarded.json().catch(() => null)).slice(0, 600));
       console.log('[diag] console text after restart:', (await consoleUi.innerText().catch(() => '')).slice(0, 600));
@@ -384,14 +384,14 @@ async function main() {
     assert(restartOldRows.length === 10 && restartOldRows[7].result_json.interrupted === true
       && restartOldRows[7].source_sha256 === crypto.createHash('sha256').update(restartOldRows[7].source_code).digest('hex'),
     'Restart rewrote or replayed the earlier interrupted journal.');
-    await consoleUi.getByRole('button', { name: 'Inspect previous session', exact: true }).click();
+    await consoleUi.getByRole('button', { name: 'Show what it ran', exact: true }).click();
     await consoleUi.getByRole('button', { name: 'Previous command 8 · interrupted', exact: true }).click();
     await output.getByText('Command 8 · interrupted', { exact: true }).waitFor();
-    await consoleUi.getByRole('region', { name: 'Previous R session evidence', exact: true }).screenshot({ path: path.join(directory, 'restarted-r-journal-evidence.png') });
+    await consoleUi.getByRole('region', { name: 'Previous R session', exact: true }).screenshot({ path: path.join(directory, 'restarted-r-journal-evidence.png') });
     await page.reload();
     await page.getByRole('button', { name: /^R console,/ }).click();
     await page.getByRole('button', { name: 'Interactive console', exact: true }).click();
-    await consoleUi.getByText('Session ready · unsaved memory available', { exact: true }).waitFor();
+    await consoleUi.getByText('Session ready', { exact: true }).waitFor();
     await run('stopifnot(!exists("private_value")); cat("Reload retained fresh generation")', 2);
     const freshRows = (await database.query('SELECT * FROM private_r_executions WHERE kernel_id=$1 ORDER BY execution_order', [restarted.session.id])).rows;
     assert(freshRows.length === 2 && freshRows.every(row => row.kernel_generation === restarted.session.generation), 'Reload replayed old cells or changed the replacement generation.');
@@ -411,7 +411,7 @@ async function main() {
     assert(await journalUi.getByRole('button', { name: 'Command 1 · completed', exact: true }).count() === 0,
       'Latest journal inspection silently loaded every retained command.');
     const olderReads = kernelRequests.length;
-    await journalUi.getByRole('button', { name: 'Load older R commands', exact: true }).click();
+    await journalUi.getByRole('button', { name: 'Show older commands', exact: true }).click();
     await journalUi.getByRole('button', { name: 'Command 1 · completed', exact: true }).waitFor();
     assert(await journalUi.getByRole('button', { name: /^Command \d+ · completed$/ }).count() === 32,
       'Older journal pagination lost entries or created duplicates.');
@@ -431,10 +431,10 @@ async function main() {
       [restarted.session.id, restarted.session.generation]);
     assert(expired.rowCount === 1, 'The exact disposable ready kernel could not be expired.');
     await consoleUi.getByRole('button', { name: 'Refresh session status', exact: true }).click();
-    await consoleUi.getByText('Session stopped · unsaved memory lost', { exact: true }).waitFor();
+    await consoleUi.getByText('Session stopped', { exact: true }).waitFor();
     assert(!await consoleUi.getByRole('button', { name: 'Run R cell', exact: true }).isEnabled(),
       'An authoritatively expired kernel still allowed R execution.');
-    await consoleUi.getByText('This session no longer has unsaved memory. Earlier journal source and saved versions remain available. Start a new session explicitly; earlier commands will not run automatically.', { exact: true }).waitFor();
+    await consoleUi.getByText('This session has ended. Your code and saved outputs are still here. Start a new session to continue.', { exact: true }).waitFor();
     await output.getByText('Command 1 · completed', { exact: true }).waitFor();
     const endedKernel = (await database.query('SELECT id,runtime_generation,status,next_order FROM private_r_kernels WHERE id=$1', [restarted.session.id])).rows[0];
     const endedCount = Number((await database.query('SELECT COUNT(*) AS count FROM private_r_executions WHERE kernel_id=$1', [restarted.session.id])).rows[0].count);
@@ -442,21 +442,21 @@ async function main() {
       && Number(endedKernel.next_order) === 32 && endedCount === 32,
       'Expiry inspection changed the exact generation, replayed retained source, or did not confirm stopped memory.');
     assertReadOnly(expiryReads, 'Authoritative exact-kernel expiry and retained selected source/output');
-    await consoleUi.getByLabel('R session identity').screenshot({ path: path.join(directory, 'expired-exact-kernel-retained-evidence.png') });
+    await consoleUi.getByLabel('R session').screenshot({ path: path.join(directory, 'expired-exact-kernel-retained-evidence.png') });
     await output.screenshot({ path: path.join(directory, 'expired-selected-command-evidence.png') });
     check('Authoritative expiry inspection stops the genuine owned kernel, gates execution, preserves exact selected journal evidence, and requires explicit creation of another session.');
     await consoleUi.getByRole('button', { name: 'Start private session', exact: true }).click();
-    await consoleUi.getByText('Session ready · unsaved memory available', { exact: true }).waitFor({ timeout: 125_000 });
+    await consoleUi.getByText('Session ready', { exact: true }).waitFor({ timeout: 125_000 });
     await run('cat(exists("private_value"))', 1);
     assert((await output.getByLabel('R stdout').innerText()).includes('FALSE'), 'A new generation inherited discarded memory.');
     check('Explicit stop discards unsaved memory; a new session receives an independent generation.');
     await consoleUi.getByRole('button', { name: 'Stop session', exact: true }).click();
-    await consoleUi.getByRole('button', { name: 'Stop and discard unsaved memory', exact: true }).click();
-    await consoleUi.getByText('Session stopped · unsaved memory lost', { exact: true }).waitFor();
+    await consoleUi.getByRole('button', { name: 'Stop and clear', exact: true }).click();
+    await consoleUi.getByText('Session stopped', { exact: true }).waitFor();
     await consoleUi.getByLabel('Initial dataset', { exact: true }).selectOption(selectedAnalysis.analysisId);
     await consoleUi.getByRole('checkbox', { name: 'Use cell-metadata.csv', exact: true }).check();
     await consoleUi.getByRole('button', { name: 'Start private session', exact: true }).click();
-    await consoleUi.getByText('Session ready · unsaved memory available', { exact: true }).waitFor({ timeout: 125_000 });
+    await consoleUi.getByText('Session ready', { exact: true }).waitFor({ timeout: 125_000 });
     await run(`stopifnot(inherits(obj, "Seurat"), ncol(obj)==12L, nrow(obj)==20L)
 selected_metadata <- read_input("cell-metadata.csv")
 stopifnot(identical(as.character(selected_metadata$cell), colnames(obj)))
@@ -474,10 +474,8 @@ cat("Loaded cells:", ncol(obj), "features:", nrow(obj))`, 1);
     const savedFigure = output.getByRole('img', { name: 'R figure 1', exact: true });
     await savedFigure.waitFor();
     await savedFigure.screenshot({ path: path.join(directory, 'saved-analysis-r-figure.png') });
-    await consoleUi.getByText('Session reproducibility details', { exact: true }).click();
-    const identity = consoleUi.getByLabel('R session identity');
-    assert((await identity.innerText()).includes(selectedAnalysis.checkpointSha256)
-      && (await identity.innerText()).includes(selectedAnalysis.tableSha256), 'The console identity omitted its exact selected input hashes.');
+    const identity = consoleUi.getByLabel('R session');
+    assert(!/[a-f0-9]{64}/.test(await identity.innerText()), 'The console shows checksums that researchers do not need.');
     await identity.screenshot({ path: path.join(directory, 'saved-analysis-r-inputs.png') });
     const savedKernel = (await database.query('SELECT * FROM private_r_kernels WHERE analysis_object_id=$1 ORDER BY created_at DESC LIMIT 1', [selectedAnalysis.analysisId])).rows[0];
     assert(savedKernel?.status === 'ready' && savedKernel.inputs_json.length === 2
@@ -490,9 +488,9 @@ cat("Loaded cells:", ncol(obj), "features:", nrow(obj))`, 1);
     check('Selecting a saved Seurat analysis and verified CSV loads obj, counts real cells, and retains exact input versions across R cells.');
     async function saveOutput({ type, binding, name, previousVersionId } = {}) {
       await consoleUi.getByLabel('R output type', { exact: true }).selectOption(type);
-      if (binding !== undefined) await consoleUi.getByLabel('Existing R binding', { exact: true }).fill(binding);
+      if (binding !== undefined) await consoleUi.getByLabel('Variable name', { exact: true }).fill(binding);
       await consoleUi.getByLabel('Saved output name', { exact: true }).fill(name);
-      await consoleUi.getByLabel('Version to extend', { exact: true }).selectOption(previousVersionId || '');
+      await consoleUi.getByLabel('Save as a new version of', { exact: true }).selectOption(previousVersionId || '');
       const pending = page.waitForResponse(response => response.request().method() === 'POST'
         && new URL(response.url()).pathname.endsWith('/publications'), { timeout: 125_000 });
       await consoleUi.getByRole('button', { name: type === 'object' ? 'Save object' : type === 'table' ? 'Save table' : 'Save figure', exact: true }).click();
@@ -501,7 +499,6 @@ cat("Loaded cells:", ncol(obj), "features:", nrow(obj))`, 1);
         'The explicit R output save did not complete with a durable artifact reference.');
       const preview = consoleUi.getByRole('region', { name: 'Saved R artifact preview', exact: true });
       await preview.getByRole('heading', { name: name + ' · v' + value.version.versionNumber, exact: true }).waitFor();
-      await preview.getByText('Checksum verified for this saved version', { exact: true }).waitFor();
       assert(value.version.sha256 === value.version.reference.sha256, 'The publication reference differs from its artifact bytes.');
       return value;
     }
@@ -538,9 +535,8 @@ cat("Loaded cells:", ncol(obj), "features:", nrow(obj))`, 1);
       && revisedObject.version.versionNumber === 2 && revisedObject.publication.order === 6,
     'Saving the revised binding did not create an independent version of the same logical object.');
     assert(fs.readFileSync(firstObjectPath).equals(originalObjectBytes), 'Replacement modified the original immutable RDS bytes.');
-    await consoleUi.getByRole('button', { name: 'Inspect Control cells · v1', exact: true }).click();
+    await consoleUi.getByRole('button', { name: 'Show Control cells · v1', exact: true }).click();
     await tablePreview.getByRole('heading', { name: 'Control cells · v1', exact: true }).waitFor();
-    await tablePreview.getByText('Checksum verified for this saved version', { exact: true }).waitFor();
     await consoleUi.screenshot({ path: path.join(directory, 'published-immutable-object-versions.png') });
     check('Saving a revised Seurat binding retains the original RDS bytes and creates an inspectable second version with its own source/order/checksum.');
     const tableRow = (await database.query('SELECT storage_key FROM managed_artifact_versions WHERE id=$1', [table.version.versionId])).rows[0];
@@ -553,13 +549,11 @@ cat("Loaded cells:", ncol(obj), "features:", nrow(obj))`, 1);
       && revisedTable.version.previousVersionId === table.version.versionId && revisedTable.version.versionNumber === 2
       && revisedTable.version.format.id === 'org.ietf.csv' && revisedTable.publication.order === 8
       && fs.readFileSync(savedTablePath).equals(originalTableBytes), 'CSV replacement changed the original file or failed to preserve its logical identity and format.');
-    await consoleUi.getByRole('button', { name: 'Inspect Condition counts · v1', exact: true }).click();
+    await consoleUi.getByRole('button', { name: 'Show Condition counts · v1', exact: true }).click();
     await tablePreview.getByRole('heading', { name: 'Condition counts · v1', exact: true }).waitFor();
-    await tablePreview.getByText('Checksum verified for this saved version', { exact: true }).waitFor();
     assert(await tablePreview.getByRole('cell', { name: '6', exact: true }).count() === 2, 'The original six-cell table did not remain inspectable after replacement.');
     await tablePreview.screenshot({ path: path.join(directory, 'published-immutable-table-original.png') });
     const evidenceCard = consoleUi.getByRole('region', { name: 'Saved R outputs', exact: true }).locator(':scope > div').first();
-    await evidenceCard.getByText('Save details', { exact: true }).click();
     await evidenceCard.screenshot({ path: path.join(directory, 'published-source-input-environment-lineage.png') });
     check('CSV replacement preserves the original complete table, retains CSV format, and records independent version/source/input/environment evidence.');
     const published = [plot, firstObject, table, revisedObject, revisedTable];
@@ -577,8 +571,8 @@ cat("Loaded cells:", ncol(obj), "features:", nrow(obj))`, 1);
     }
     check('Actual PostgreSQL artifact publications retain source hashes, selected input versions, environment manifest, generation, and explicit incomplete replay evidence.');
     await consoleUi.getByRole('button', { name: 'Stop session', exact: true }).click();
-    await consoleUi.getByRole('button', { name: 'Stop and discard unsaved memory', exact: true }).click();
-    await consoleUi.getByText('Session stopped · unsaved memory lost', { exact: true }).waitFor();
+    await consoleUi.getByRole('button', { name: 'Stop and clear', exact: true }).click();
+    await consoleUi.getByText('Session stopped', { exact: true }).waitFor();
     await consoleUi.getByLabel('R command journal').getByRole('button', { name: 'Command 2 · completed', exact: true }).click();
     await output.getByRole('button', { name: 'Save figure 1', exact: true }).click();
     const stoppedPlot = await saveOutput({ type: 'figure', name: 'Retained condition plot' });
@@ -591,7 +585,7 @@ cat("Loaded cells:", ncol(obj), "features:", nrow(obj))`, 1);
     await consoleUi.getByRole('button', { name: 'Restart session', exact: true }).click();
     const savedRestartPost = page.waitForResponse(response => response.request().method() === 'POST'
       && new URL(response.url()).pathname.endsWith('/restart'), { timeout: 125_000 });
-    await consoleUi.getByRole('button', { name: 'Restart and discard unsaved memory', exact: true }).click();
+    await consoleUi.getByRole('button', { name: 'Restart and clear', exact: true }).click();
     const savedRestartResponse = await savedRestartPost; const savedRestart = await savedRestartResponse.json();
     assert(savedRestartResponse.ok() && savedRestart.status === 'completed' && savedRestart.previousKernelId === savedKernel.id
       && savedRestart.session.id !== savedKernel.id && savedRestart.session.generation !== savedKernel.runtime_generation
@@ -606,28 +600,26 @@ stopifnot(nrow(original_metadata)==12L)
 cat("Original checkpoint restored:",ncol(obj),"cells; original input rows:",nrow(original_metadata))`, 1);
     assert((await output.getByLabel('R stdout').innerText()).includes('Original checkpoint restored: 12 cells; original input rows: 12'),
       'A fresh restart did not restore the original checkpoint and CSV without replaying old analysis cells.');
-    await consoleUi.getByRole('button', { name: 'Inspect previous session', exact: true }).click();
-    await consoleUi.getByRole('button', { name: 'Inspect previous Condition counts · v1', exact: true }).click();
-    await tablePreview.getByText('Checksum verified for this saved version', { exact: true }).waitFor();
+    await consoleUi.getByRole('button', { name: 'Show what it ran', exact: true }).click();
+    await consoleUi.getByRole('button', { name: 'Show Condition counts · v1', exact: true }).click();
     assert(await tablePreview.getByRole('cell', { name: '6', exact: true }).count() === 2, 'Restart changed the earlier immutable saved table.');
-    await consoleUi.getByRole('button', { name: 'Inspect previous Control cells · v1', exact: true }).click();
-    await tablePreview.getByText('Checksum verified for this saved version', { exact: true }).waitFor();
-    await consoleUi.getByRole('button', { name: 'Inspect previous Condition plot · v1', exact: true }).click();
+    await consoleUi.getByRole('button', { name: 'Show Control cells · v1', exact: true }).click();
+    await consoleUi.getByRole('button', { name: 'Show Condition plot · v1', exact: true }).click();
     await tablePreview.getByRole('img', { name: 'Saved figure Condition plot', exact: true }).evaluate(element => element.decode());
-    await consoleUi.getByRole('region', { name: 'Previous R session evidence', exact: true }).screenshot({ path: path.join(directory, 'restarted-original-inputs-retained-outputs.png') });
+    await consoleUi.getByRole('region', { name: 'Previous R session', exact: true }).screenshot({ path: path.join(directory, 'restarted-original-inputs-retained-outputs.png') });
     const preservedSavedRows = (await database.query('SELECT id,checksum_sha256 FROM managed_artifact_versions WHERE id=ANY($1::text[])', [published.map(value => value.version.versionId)])).rows;
     assert(preservedSavedRows.length === published.length && preservedSavedRows.every(row => published.some(value =>
       value.version.versionId === row.id && value.version.sha256 === row.checksum_sha256)), 'Restart erased or changed a saved RDS, CSV, or PNG version.');
     check('Restart reloads the original exact saved Seurat checkpoint and CSV environment, drops earlier analysis globals without replay, and preserves inspectable linked RDS/CSV/PNG artifacts.');
     await consoleUi.getByRole('button', { name: 'Stop session', exact: true }).click();
-    await consoleUi.getByRole('button', { name: 'Stop and discard unsaved memory', exact: true }).click();
-    await consoleUi.getByText('Session stopped · unsaved memory lost', { exact: true }).waitFor();
+    await consoleUi.getByRole('button', { name: 'Stop and clear', exact: true }).click();
+    await consoleUi.getByText('Session stopped', { exact: true }).waitFor();
     await consoleUi.getByLabel('Initial dataset', { exact: true }).selectOption('');
     await consoleUi.getByRole('checkbox', { name: 'Use cell-metadata.csv', exact: true }).uncheck();
     await consoleUi.getByRole('checkbox', { name: 'Use Control cells · v1', exact: true }).check();
     await consoleUi.getByRole('checkbox', { name: 'Use Condition counts · v1', exact: true }).check();
     await consoleUi.getByRole('button', { name: 'Start private session', exact: true }).click();
-    await consoleUi.getByText('Session ready · unsaved memory available', { exact: true }).waitFor({ timeout: 125_000 });
+    await consoleUi.getByText('Session ready', { exact: true }).waitFor({ timeout: 125_000 });
     await run(`restored_obj <- read_input(${JSON.stringify(firstObject.version.versionId)})
 restored_table <- read_input(${JSON.stringify(table.version.versionId)})
 stopifnot(inherits(restored_obj, "Seurat"), ncol(restored_obj)==6L, nrow(restored_obj)==20L,
@@ -638,19 +630,19 @@ cat("Restored original cells:", ncol(restored_obj)); display_table(restored_tabl
     await output.screenshot({ path: path.join(directory, 'published-object-table-reopened.png') });
     check('After kernel termination an independent session reopens the original genuine Seurat RDS and exact saved CSV via selected immutable versions and read_input.');
     await consoleUi.getByRole('button', { name: 'Stop session', exact: true }).click();
-    await consoleUi.getByRole('button', { name: 'Stop and discard unsaved memory', exact: true }).click();
-    await consoleUi.getByText('Session stopped · unsaved memory lost', { exact: true }).waitFor();
+    await consoleUi.getByRole('button', { name: 'Stop and clear', exact: true }).click();
+    await consoleUi.getByText('Session stopped', { exact: true }).waitFor();
     await consoleUi.getByRole('checkbox', { name: 'Use Control cells · v1', exact: true }).uncheck();
     await consoleUi.getByRole('checkbox', { name: 'Use Control cells · v2', exact: true }).check();
     await consoleUi.getByRole('checkbox', { name: 'Use Condition counts · v1', exact: true }).uncheck();
     await consoleUi.getByRole('checkbox', { name: 'Use Condition counts · v2', exact: true }).check();
     await consoleUi.getByRole('button', { name: 'Start private session', exact: true }).click();
-    await consoleUi.getByText('Session ready · unsaved memory available', { exact: true }).waitFor({ timeout: 125_000 });
+    await consoleUi.getByText('Session ready', { exact: true }).waitFor({ timeout: 125_000 });
     await run(`latest_obj <- read_input(${JSON.stringify(revisedObject.version.versionId)}); latest_table <- read_input(${JSON.stringify(revisedTable.version.versionId)}); stopifnot(inherits(latest_obj,"Seurat"),ncol(latest_obj)==5L,all(latest_table$cells==5L)); cat("Restored revised cells:",ncol(latest_obj)); display_table(latest_table,name="Restored revised counts")`, 1);
     assert((await output.getByLabel('R stdout').innerText()).includes('Restored revised cells: 5'), 'The revised RDS did not reopen its independent saved contents.');
     await consoleUi.getByRole('button', { name: 'Stop session', exact: true }).click();
-    await consoleUi.getByRole('button', { name: 'Stop and discard unsaved memory', exact: true }).click();
-    await consoleUi.getByText('Session stopped · unsaved memory lost', { exact: true }).waitFor();
+    await consoleUi.getByRole('button', { name: 'Stop and clear', exact: true }).click();
+    await consoleUi.getByText('Session stopped', { exact: true }).waitFor();
     await output.screenshot({ path: path.join(directory, 'published-revised-object-table-reopened.png') });
     check('A later independent session reopens both revised five-cell object/table versions while the first six-cell versions remain unchanged.');
     // Locator screenshots may temporarily resize the viewport, leaving the
@@ -734,7 +726,7 @@ cat("Restored original cells:", ncol(restored_obj)); display_table(restored_tabl
     fs.writeFileSync(path.join(directory, 'result.json'), JSON.stringify({ passed: true, checks, browserErrors: errors,
       recoveryReads, privateKernelRequestCount: kernelRequests.length,
       publications: published.map(value => ({ publication: value.publication, reference: value.version.reference })) }, null, 2));
-    console.log('Private R console acceptance passed; report: ' + directory);
+    console.log('R console acceptance passed; report: ' + directory);
   } catch (error) {
     if (page) await page.screenshot({ path: path.join(directory, 'failure.png'), fullPage: true }).catch(() => {});
     throw error;

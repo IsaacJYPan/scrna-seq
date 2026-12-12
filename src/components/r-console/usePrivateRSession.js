@@ -174,7 +174,7 @@ export default function usePrivateRSession({
     if (!(await recovery.selectPrivateRecoveredSession(value, options)))
       throw Object.assign(
         new Error(
-          'Your R session selection could not be saved. Check session status before continuing.'
+          'This step could not be recorded, so it was not sent. Press Refresh session status and try again.'
         ),
         { code: 'PRIVATE_SUBMISSION_UNCONFIRMED' }
       );
@@ -289,7 +289,7 @@ export default function usePrivateRSession({
         )
           throw Object.assign(
             new Error(
-              'Private R request selection changed during inspection. Check session status again before continuing.'
+              'Something changed while checking. Press Refresh session status again.'
             ),
             { code: 'PRIVATE_SUBMISSION_RECOVERY_CHANGED' }
           );
@@ -305,7 +305,7 @@ export default function usePrivateRSession({
         setInspecting(false);
         setUncertain(true);
         setError(
-          'The private R session could not be confirmed within 30 seconds. Check session status again before running or saving. Previous results remain available.'
+          'Your R session did not answer within 30 seconds. Press Refresh session status before running or saving. Earlier results are still here.'
         );
       }
     }, 30000);
@@ -320,7 +320,7 @@ export default function usePrivateRSession({
       )
         throw Object.assign(
           new Error(
-            'Your signed-in account or server identity changed. Sign in again before opening private R.'
+            'You are signed in differently than before. Sign in again to use the R console.'
           ),
           { status: 401 }
         );
@@ -346,7 +346,7 @@ export default function usePrivateRSession({
       )
         throw Object.assign(
           new Error(
-            'Private R request recovery is unconfirmed. Inspect session status before continuing.'
+            'An earlier step could not be checked. Press Refresh session status before continuing.'
           ),
           { code: 'PRIVATE_KERNEL_TRANSPORT_UNKNOWN' }
         );
@@ -454,7 +454,7 @@ export default function usePrivateRSession({
         if (exactRestart && restart.requestId !== exactRestart.requestId)
           throw Object.assign(
             new Error(
-              'The restart receipt belongs to a different request. Check session status before continuing.'
+              'The restart could not be confirmed. Press Refresh session status before continuing.'
             ),
             { code: 'PRIVATE_KERNEL_TRANSPORT_UNKNOWN' }
           );
@@ -638,10 +638,10 @@ export default function usePrivateRSession({
         if (['completed', 'failed'].includes(restart.status)) restartRequest.current = null;
         setControlNotice(
           restart.status === 'completed'
-            ? 'Restart created a fresh session from the original selected input versions. Unsaved variables and files were discarded; earlier commands were not rerun. Saved artifact versions remain available.'
+            ? 'Session restarted with the same data. Unsaved variables were cleared; saved outputs are kept.'
             : restart.status === 'failed'
-              ? 'Restart failed. Inspect session status before starting another session.'
-              : 'Restart completion is unconfirmed. Inspect this restart request before continuing.'
+              ? 'The restart failed. Press Refresh session status before starting another session.'
+              : 'It is not clear whether the restart finished. Press Check the restart.'
         );
       }
     } catch (failure) {
@@ -710,7 +710,7 @@ export default function usePrivateRSession({
       clearPrivate();
       resetDrafts();
       setError(
-        'Private R request recovery could not confirm account access. Inspect session status before continuing.'
+        'Your access could not be checked. Press Refresh session status before continuing.'
       );
     }
   }, [enabled, recovered.scope, recovered.error, userId, resetDrafts]);
@@ -892,12 +892,12 @@ export default function usePrivateRSession({
     setUncertain(!value.idleConfirmed || value.session?.status === 'unknown');
     setControlNotice(
       value.outcome === 'interrupted' && value.idleConfirmed
-        ? 'R command interrupted and the session is idle. Earlier variables remain, but interrupted code may already have changed them. Inspect before continuing.'
+        ? 'Command interrupted. Earlier variables are still there, but the command may have changed some of them.'
         : value.outcome === 'already-completed' && value.idleConfirmed
-          ? 'The command completed before interruption was confirmed. Its retained result remains available.'
+          ? 'The command finished before it could be interrupted. Its result is below.'
           : value.outcome === 'idle' && value.idleConfirmed
-            ? 'The session is already idle. No command was interrupted.'
-            : 'Interruption is unconfirmed. Refresh session status or explicitly restart before continuing. No source will be rerun automatically.'
+            ? 'Nothing was running, so nothing was interrupted.'
+            : 'It is not clear whether the command was interrupted. Press Refresh session status, or restart the session.'
     );
     const history = await runRequest(() => refreshJournal(value.session), { control: true });
     if (history) {
@@ -936,7 +936,7 @@ export default function usePrivateRSession({
               if (!confirmed?.confirmed || confirmed.state !== 'accepted')
                 throw Object.assign(
                   new Error(
-                    'This restart is still unconfirmed. Keep its request identifier and check again.'
+                    'It is not clear yet whether the restart finished. Check again in a moment.'
                   ),
                   { code: 'PRIVATE_SUBMISSION_UNCONFIRMED' }
                 );
@@ -1044,10 +1044,10 @@ export default function usePrivateRSession({
       setPreviousEvidence({ kernelId: value.previousKernelId, session: value.previousSession });
       setControlNotice(
         value.status === 'completed'
-          ? 'Restart created a fresh session from the original selected input versions. Unsaved variables and files were discarded; earlier commands were not rerun. Saved artifact versions remain available.'
+          ? 'Session restarted with the same data. Unsaved variables were cleared; saved outputs are kept.'
           : value.status === 'failed'
-            ? 'Restart failed. Inspect session status before starting another session.'
-            : 'Restart completion is unconfirmed. Refresh status or inspect this restart request. Earlier commands will not be rerun automatically; saved artifact versions remain available.'
+            ? 'The restart failed. Press Refresh session status before starting another session.'
+            : 'It is not clear whether the restart finished. Press Check the restart.'
       );
       if (['completed', 'failed'].includes(value.status)) restartRequest.current = null;
     } else {
@@ -1055,8 +1055,8 @@ export default function usePrivateRSession({
       setUncertain(['unknown', 'starting', 'stopping'].includes(value.status));
       setControlNotice(
         value.status === 'failed'
-          ? 'Restart failed. Inspect session status before starting another session.'
-          : 'Restart completion is unconfirmed. Refresh status or inspect this restart request. Earlier commands will not be rerun automatically.'
+          ? 'The restart failed. Press Refresh session status before starting another session.'
+          : 'It is not clear whether the restart finished. Press Check the restart.'
       );
       if (value.status === 'failed') restartRequest.current = null;
     }

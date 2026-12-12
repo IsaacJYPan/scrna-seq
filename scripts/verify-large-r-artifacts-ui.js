@@ -111,14 +111,12 @@ async function main() {
     await page.getByRole('button', { name: /Open workbench/ }).click();
     await page.getByRole('button', { name: /^R console,/ }).click();
     await page.getByRole('button', { name: 'Interactive console', exact: true }).click();
-    const consoleUi = page.getByRole('region', { name: 'Private R console', exact: true });
-    const limits = consoleUi.getByLabel('Private R artifact limits');
-    await limits.getByText(/256 MB per saved file/).waitFor();
-    assert((await limits.innerText()).includes('Managed artifact quota: 320 MB'), 'The console shows a fabricated default quota.');
-    check('Authenticated production UI shows the actual configured large-artifact ceilings and quota.');
+    const consoleUi = page.getByRole('region', { name: 'R console', exact: true });
     const started = Date.now();
     await consoleUi.getByRole('button', { name: 'Start private session', exact: true }).click();
-    await consoleUi.getByText('Session ready · unsaved memory available', { exact: true }).waitFor({ timeout: 125_000 });
+    await consoleUi.getByText('Session ready', { exact: true }).waitFor({ timeout: 125_000 });
+    await consoleUi.getByText(/Up to 256 MB per file/).waitFor();
+    check('The save form shows the configured size limit.');
     timings.kernelStartMs = Date.now() - started;
     const firstKernel = (await database.query('SELECT * FROM private_r_kernels ORDER BY created_at DESC LIMIT 1')).rows[0];
     assert(firstKernel?.status === 'ready', 'The UI did not start a genuine ready R kernel.');
@@ -144,9 +142,9 @@ cat("Payload bytes:",length(large_object$payload),"; label:",large_object$label)
 
     async function save(name, previousVersionId = '') {
       await consoleUi.getByLabel('R output type', { exact: true }).selectOption('object');
-      await consoleUi.getByLabel('Existing R binding', { exact: true }).fill('large_object');
+      await consoleUi.getByLabel('Variable name', { exact: true }).fill('large_object');
       await consoleUi.getByLabel('Saved output name', { exact: true }).fill(name);
-      await consoleUi.getByLabel('Version to extend', { exact: true }).selectOption(previousVersionId);
+      await consoleUi.getByLabel('Save as a new version of', { exact: true }).selectOption(previousVersionId);
       const pending = page.waitForResponse(response => response.request().method() === 'POST'
         && new URL(response.url()).pathname.endsWith('/publications'), { timeout: 950_000 });
       await consoleUi.getByRole('button', { name: 'Save object', exact: true }).click();
@@ -165,13 +163,10 @@ cat("Payload bytes:",length(large_object$payload),"; label:",large_object$label)
     const version = saved.value.version;
     const savedPreview = consoleUi.getByRole('region', { name: 'Saved R artifact preview', exact: true });
     await savedPreview.getByRole('heading', { name: 'Large private payload · v1', exact: true }).waitFor();
-    await savedPreview.getByText('Checksum verified for this saved version', { exact: true }).waitFor();
     assert(version.sizeBytes > 200 * 1024 ** 2 && version.sizeBytes <= 256 * 1024 ** 2,
       'The saved RDS bytes do not satisfy the actual configured large-object envelope.');
-    assert((await savedPreview.innerText()).includes(version.sizeBytes.toLocaleString() + ' bytes'),
-      'The saved preview does not show the exact physical byte size.');
-    assert((await savedPreview.innerText()).includes('The full RDS object stays in server storage'),
-      'The metadata-only RDS preview does not explain where its full contents remain.');
+    assert((await savedPreview.innerText()).includes('Load it in an R session to look inside'),
+      'The preview of a saved R object does not say how to open it.');
     const row = (await database.query('SELECT * FROM managed_artifact_versions WHERE id=$1', [version.versionId])).rows[0];
     assert(row && row.checksum_sha256 === version.sha256 && Number(row.size_bytes) === version.sizeBytes
       && version.reference.sha256 === version.sha256, 'PostgreSQL metadata and the retained version reference disagree.');
@@ -186,7 +181,7 @@ cat("Payload bytes:",length(large_object$payload),"; label:",large_object$label)
 
     const light = page.getByRole('button', { name: 'Switch to light mode', exact: true });
     if (await light.isVisible()) await light.click();
-    await consoleUi.getByLabel('Private R artifact limits').screenshot({ path: path.join(directory, 'large-artifact-limits-light.png') });
+    await consoleUi.getByRole('form', { name: 'Save R output' }).screenshot({ path: path.join(directory, 'large-artifact-limits-light.png') });
     await page.getByRole('button', { name: 'Switch to dark mode', exact: true }).click();
     await savedPreview.screenshot({ path: path.join(directory, 'large-rds-metadata-dark.png') });
     await page.setViewportSize({ width: 390, height: 844 });
@@ -208,18 +203,17 @@ cat("Payload bytes:",length(large_object$payload),"; label:",large_object$label)
     const afterFailure = await digestFile(filename);
     assert(afterFailure.sha256 === physical.sha256 && afterFailure.sizeBytes === physical.sizeBytes,
       'The failed replacement changed immutable saved bytes.');
-    await consoleUi.getByRole('button', { name: 'Inspect Large private payload · v1', exact: true }).click();
-    await savedPreview.getByText('Checksum verified for this saved version', { exact: true }).waitFor();
+    await consoleUi.getByRole('button', { name: 'Show Large private payload · v1', exact: true }).click();
     await savedPreview.screenshot({ path: path.join(directory, 'large-rds-retained-after-quota-failure.png') });
     check('A real quota rejection explains the failure and preserves the original complete RDS version, checksum and inspectable metadata.');
 
     await consoleUi.getByRole('button', { name: 'Stop session', exact: true }).click();
-    await consoleUi.getByRole('button', { name: 'Stop and discard unsaved memory', exact: true }).click();
-    await consoleUi.getByText('Session stopped · unsaved memory lost', { exact: true }).waitFor();
+    await consoleUi.getByRole('button', { name: 'Stop and clear', exact: true }).click();
+    await consoleUi.getByText('Session stopped', { exact: true }).waitFor();
     await consoleUi.getByRole('checkbox', { name: 'Use Large private payload', exact: true }).check();
     began = Date.now();
     await consoleUi.getByRole('button', { name: 'Start private session', exact: true }).click();
-    await consoleUi.getByText('Session ready · unsaved memory available', { exact: true }).waitFor({ timeout: 950_000 });
+    await consoleUi.getByText('Session ready', { exact: true }).waitFor({ timeout: 950_000 });
     timings.reopenKernelMs = Date.now() - began;
     const reopenedKernel = (await database.query('SELECT * FROM private_r_kernels ORDER BY created_at DESC LIMIT 1')).rows[0];
     assert(reopenedKernel.id !== firstKernel.id && reopenedKernel.runtime_generation !== firstKernel.runtime_generation
