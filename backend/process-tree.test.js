@@ -1,6 +1,6 @@
-const { describe, expect, it, vi } = require('vitest');
-const { spawn } = require('child_process');
-const { killProcessTree } = require('./processTree');
+import { describe, expect, it, vi } from 'vitest';
+import { spawn } from 'node:child_process';
+import { killProcessTree } from './processTree.js';
 
 describe('killProcessTree', () => {
   it('signals a stand-in child directly and never runs taskkill for it', () => {
