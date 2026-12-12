@@ -1,3 +1,7 @@
 *.sh text eol=lf
 # Keep module command-line scripts compatible with Windows test transforms.
 scripts/*.mjs text eol=lf
+# Checked against recorded checksums or compared exactly, so keep the same bytes on Windows.
+public/examples/** -text
+cli/skills/** text eol=lf
+docs/workflow-releases.md text eol=lf
