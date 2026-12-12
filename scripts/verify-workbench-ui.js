@@ -210,9 +210,11 @@ async function workbench(browser, theme, width) {
         await pause(250); await hoverPlot(page, name + '-embedding', /^Cluster \d+$/);
       }
       if (destination === 'umap') {
+        const advanced = page.getByRole('button', { name: /^Advanced options/ });
+        if (await advanced.getAttribute('aria-expanded') === 'false') await advanced.click();
         const distance = page.getByLabel('Minimum distance', { exact: true });
         await distance.fill('');
-        check(name + ': blank input blocks compute', await page.getByRole('button', { name: /compute UMAP|Run 2D UMAP/ }).isDisabled());
+        check(name + ': blank input blocks compute', await page.getByRole('button', { name: /Run again|^Run (2D )?UMAP$/ }).isDisabled());
         await distance.pressSequentially('0.35', { delay: 60 });
         check(name + ': natural decimal entry works', await distance.inputValue() === '0.35');
         await distance.fill('0.3');
@@ -289,13 +291,15 @@ async function extraInteractions(browser) {
     const connection = page.getByRole('button', { name: 'Connection details', exact: true });
     check('Reduced motion removes prolonged transitions', await connection.evaluate(el => getComputedStyle(el).transitionDuration.split(',').every(value => parseFloat(value) <= 0.01)));
     await page.getByRole('button', { name: '2D', exact: true }).click();
+    const advancedOptions = page.getByRole('button', { name: /^Advanced options/ });
+    if (await advancedOptions.getAttribute('aria-expanded') === 'false') await advancedOptions.click();
     const minDistance = page.getByLabel('Minimum distance', { exact: true });
     const rerunUmap = page.getByRole('button', { name: /Run again|^Run UMAP$/ });
     await minDistance.fill('');
     check('Blank minimum distance prevents UMAP submission', await rerunUmap.isDisabled());
     await minDistance.fill('0');
-    await page.getByLabel('Number of Neighbors', { exact: true }).fill('2');
-    await page.getByLabel('Input Dimensions (PCs)', { exact: true }).fill('2');
+    await page.getByLabel('Neighbours per cell', { exact: true }).fill('2');
+    await page.getByLabel('PCA components used', { exact: true }).fill('2');
     check('Zero-distance two-neighbor two-PC UMAP remains executable', await rerunUmap.isEnabled());
     const boundedRequest = page.waitForRequest(request => {
       const url = new URL(request.url());
