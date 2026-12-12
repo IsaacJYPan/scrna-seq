@@ -1,29 +1,93 @@
 'use strict';
 
 // Exercise the installed application in a fresh profile. Answer only the
-// native R prompt, so this check never downloads packages onto a CI host.
+// native R prompt. The --seurat check explicitly opts into package downloads.
 const { _electron: electron } = require('playwright');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
 
+const { execFileSync } = require('node:child_process');
+const { findRscript, checkR } = require('../desktop/rSetup.cjs');
+const realR = process.argv.includes('--seurat');
+
+function runR(mode, profile, env) {
+  const command = findRscript({ env });
+  assert.ok(command, 'Rscript was not found');
+  execFileSync(command, ['--vanilla', path.join(__dirname, 'desktop-seurat.R'), mode, profile],
+    { env, stdio: 'inherit', timeout: 120_000 });
+}
+
+async function verifyAnalysis(page, profile, env) {
+  const check = await checkR(findRscript({ env }), { env });
+  assert.deepEqual(check.missing, []);
+  console.log('All required R packages load successfully.');
+  runR('prepare', profile, env);
+  const bytes = fs.readFileSync(path.join(profile, 'pbmc-small.h5')).toString('base64');
+  const { project, id } = await page.evaluate(async encoded => {
+    const api = window.electronAPI;
+    const project = (await api.listProjects()).find(p => p.name === 'First project').id;
+    const file = new File([Uint8Array.from(atob(encoded), c => c.charCodeAt(0))], 'pbmc-small.h5');
+    const dataset = await api.uploadDataset(project, file, {}, 'tenx_h5');
+    const input = await api.createProjectAnalysisObject(project, {
+      datasetId: dataset.id, objectType: 'matrix', displayName: 'PBMC small',
+      metadata: { source: 'dataset', fileType: 'tenx_h5' },
+    });
+    const job = await api.createProjectJob(project, {
+      jobType: 'seurat.pipeline.v1', requestId: crypto.randomUUID(),
+      datasetId: dataset.id, analysisObjectId: input.id,
+      // This teaching dataset has only 230 genes and has already been filtered.
+      parameters: { minCells: 0, minFeatures: 0, applyQcFilter: false, maxPercentMt: 100,
+        variableFeatures: 150, pcaDims: 10, clusterDims: 8, umapDims: 8, umapNeighbors: 15, seed: 42 },
+    });
+    return { project, id: job.id };
+  }, bytes);
+  assert.ok(id, 'Missing pipeline job');
+  for (let attempt = 0; attempt < 180; attempt++) {
+    const job = await page.evaluate(([p, j]) => window.electronAPI.getProjectJob(p, j), [project, id]);
+    if (job.status === 'completed') {
+      assert.ok(job.resultAnalysisObjectId);
+      runR('verify', profile, env);
+      return;
+    }
+    if (['failed', 'canceled'].includes(job.status)) throw new Error(JSON.stringify(job.error));
+    if (attempt % 10 === 0) console.log('Seurat job:', job.status);
+    await new Promise(resolve => setTimeout(resolve, 2000));
+  }
+  throw new Error('Seurat pipeline timed out');
+}
+
 async function run() {
   const executablePath = process.env.CAIRN_TEST_EXECUTABLE;
   assert.ok(executablePath && fs.existsSync(executablePath), 'Missing installed app executable');
   const profile = fs.mkdtempSync(path.join(os.tmpdir(), 'Cairn profile '));
-  const app = await electron.launch({ executablePath, args: ['--user-data-dir=' + profile], timeout: 60_000 });
+  const env = { ...process.env };
+  if (realR) {
+    delete env.RSCRIPT_PATH;
+    delete env.R_LIBS;
+    env.R_LIBS_USER = path.join(profile, 'R user library');
+    env.R_LIBS_SITE = path.join(profile, 'empty site library');
+    runR('before', profile, env);
+  }
+  const app = await electron.launch({ executablePath, env, args: ['--user-data-dir=' + profile], timeout: 60_000 });
   try {
     const setup = await app.firstWindow();
     await setup.locator('#use-built-in').waitFor();
-    await app.evaluate(({ dialog }) => {
+    await app.evaluate(({ dialog }, install) => {
       dialog.showMessageBox = async (_window, options) => {
-        const response = options.buttons.indexOf('Open without local analysis');
+        const response = options.buttons.indexOf(install ? 'Install packages' : 'Open without local analysis');
         if (response === -1) throw new Error('Unexpected dialog during setup');
         return { response };
       };
-    });
-    const opened = app.waitForEvent('window', { timeout: 150_000 });
+    }, realR);
+    const timeout = realR ? 3600000 : 150_000;
+    const opened = Promise.race([
+      app.waitForEvent('window', { timeout }),
+      setup.locator('#built-in-error').waitFor({ state: 'visible', timeout })
+        .then(async () => { throw new Error(await setup.locator('#built-in-error').innerText()); },
+          () => new Promise(() => {})),
+    ]);
     await setup.locator('#use-built-in').click();
     const page = await opened;
     await page.locator('#login-email').waitFor({ timeout: 45_000 });
@@ -39,7 +103,15 @@ async function run() {
     await page.getByRole('button', { name: 'Create', exact: true }).click();
     await page.getByRole('button', { name: 'Add dataset', exact: true }).first().waitFor({ timeout: 45_000 });
     console.log('Installed app opened a local project after first-run setup and sign-up.');
+    if (realR) await verifyAnalysis(page, profile, env);
   } catch (error) {
+    const logs = path.join(profile, 'built-in', 'logs');
+    if (realR && fs.existsSync(logs)) {
+      for (const file of ['web.log', 'worker.log', 'worker-compute.log']) {
+        if (fs.existsSync(path.join(logs, file))) console.error(fs.readFileSync(path.join(logs, file), 'utf8')
+          .split('\n').filter(line => /error|failed|warning|cannot|missing/i.test(line)).slice(-15).join('\n'));
+      }
+    }
     for (const page of app.windows()) {
       console.error(await page.locator('body').innerText({ timeout: 2000 }).catch(() => 'Window closed'));
     }
