@@ -422,9 +422,9 @@ function createRunnerIntegration({ db, localProvider, computeMode, deriveRStateK
     if (!runner) return computeMode === 'runner' ? { status: 'unavailable', updatedAt: null, where: 'runner', capabilities: {} } : null;
     const runnerName = await store.getRunnerName(runner.id).catch(() => null);
     // serverCanRun: a run waiting for this computer may move to the server.
-    if (!runner.online) return { status: 'unavailable', updatedAt: null, where: 'runner', runnerName, capabilities: {}, serverCanRun: computeMode !== 'runner' };
+    if (!runner.online) return { status: 'unavailable', updatedAt: null, where: 'runner', runnerId: runner.id, runnerName, capabilities: {}, serverCanRun: computeMode !== 'runner' };
     const cached = runnerHealth.get(runner.id);
-    if (cached && Date.now() - cached.at < 30000) return { ...cached.value, runnerName };
+    if (cached && Date.now() - cached.at < 30000) return { ...cached.value, runnerId: runner.id, runnerName };
     let value;
     try {
       const rApiToken = await store.getRunnerApiToken(runner.id);
@@ -437,7 +437,7 @@ function createRunnerIntegration({ db, localProvider, computeMode, deriveRStateK
       value = { status: 'unknown', updatedAt: null, where: 'runner', capabilities: {} };
     }
     runnerHealth.set(runner.id, { at: Date.now(), value });
-    return { ...value, runnerName };
+    return { ...value, runnerId: runner.id, runnerName };
   }
 
   return {

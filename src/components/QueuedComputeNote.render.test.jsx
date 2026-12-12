@@ -28,4 +28,14 @@ describe('QueuedComputeNote', () => {
     expect(container.textContent).not.toMatch(/Lab laptop/);
     expect(screen.queryByRole('button', { name: 'Run on the server instead' })).toBeNull();
   });
+
+  it('says a running run may not finish when its own computer is offline', async () => {
+    window.electronAPI = { getComputeRuntimeStatus: vi.fn().mockResolvedValue({ ...offline, runnerId: 'runner_1' }), runProjectJobOnServer: vi.fn() };
+    const { rerender, container } = render(<QueuedComputeNote job={{ ...job, status: 'running' }} projectId="proj_1" />);
+    expect(await screen.findByText(/"Lab laptop" is offline\. .* cancel this run and start it again\./)).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Run on the server instead' })).toBeNull();
+    // Another member's run on another computer says nothing about this one.
+    rerender(<QueuedComputeNote job={{ ...job, status: 'running', runnerId: 'runner_2' }} projectId="proj_1" />);
+    expect(container.textContent).toBe('');
+  });
 });

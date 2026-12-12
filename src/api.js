@@ -435,6 +435,7 @@ async function getComputeRuntimeStatus() {
     updatedAt: typeof data?.updatedAt === 'string' ? data.updatedAt : null,
     // 'runner': the person's analyses run on their own connected computer.
     where: data?.where === 'runner' ? 'runner' : 'server',
+    runnerId: typeof data?.runnerId === 'string' ? data.runnerId : null,
     runnerName: typeof data?.runnerName === 'string' ? data.runnerName : null,
     // A run waiting for an offline computer may move to the server.
     serverCanRun: data?.serverCanRun === true,

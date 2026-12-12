@@ -1330,7 +1330,7 @@ export function SeuratPipelinePanel({
                     <StatusPill label={displayRunStatus(job.status)} tone={job.status === 'completed' ? 'green' : job.status === 'failed' ? 'amber' : 'blue'} />
                   </div>
                   <div className="text-xs text-textMuted">Created: {formatDate(job.createdAt)}</div>
-                  {job.status === 'queued' && <QueuedComputeNote createdAt={job.createdAt} job={job} projectId={activeProjectId} onMoved={() => refreshJob(job.id)} />}
+                  {['queued', 'running'].includes(job.status) && <QueuedComputeNote createdAt={job.createdAt} job={job} projectId={activeProjectId} onMoved={() => refreshJob(job.id)} />}
                   <div className="grid grid-cols-1 gap-2 text-xs">
                     <div>{runInput.label}: <span className="text-text">{runInput.value}</span></div>
                     {/* A run from an uploaded file has no earlier analysis; the line above names the file. */}
