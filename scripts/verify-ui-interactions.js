@@ -118,7 +118,7 @@ async function workbench(browser) {
     check('Selecting a destination closes drawer', await drawer.isHidden());
     const connection = page.getByRole('button', { name:'Connection details', exact:true });
     await connection.click();
-    const connectionPanel = page.getByText(/Analysis jobs, recipes, and R commands/).locator('..');
+    const connectionPanel = page.getByText(/Analyses run on this server/).locator('..');
     check('Phone connection details fit viewport', await contained(connectionPanel, page.viewportSize()));
     await screenshot(page, 'phone-connection');
     await page.keyboard.press('Escape');

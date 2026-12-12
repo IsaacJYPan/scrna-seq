@@ -14,7 +14,7 @@
   /* Supporting copy and compact status labels stay comfortably above AA on
      the page background and on white panels. */
   --color-textMuted: #555c66;
-  --color-success: #1f7a3d;
+  --color-success: #1b6e36;
   /* Caution states (stale studies, one-time credentials, requested changes). */
   --color-warning: #b45309;
   --color-danger: #c0271d;
