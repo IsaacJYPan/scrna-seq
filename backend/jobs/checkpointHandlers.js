@@ -1,6 +1,7 @@
 // Save, load, and fork checkpoints through the worker claim and ownership context.
 
 const { allocateCheckpointStorageKey } = require('../pbmcPipeline');
+const { inheritedModality } = require('../analysisModality');
 const { savedVersionDisplayName } = require('../analysisDisplayName');
 const { codedHandlerError, publicationIndeterminateError } = require('./jobErrors');
 const {
@@ -153,6 +154,7 @@ async function checkpointSaveHandler(ctx) {
           source: 'checkpoint.save.v1',
           operation: 'r.checkpoint.save.v1',
           scientific_output: true,
+          ...inheritedModality(ownedObject.metadata),
           checkpoint: { available: true, storage_kind: 'local_internal', downloadable: false },
           summary: savedSummary,
         },

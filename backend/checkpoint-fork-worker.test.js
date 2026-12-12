@@ -123,6 +123,9 @@ describe.skipIf(!CONFIGURED)('checkpoint.fork.v1', () => {
   it('forks a co-member checkpoint into a new object owned by the loader', async () => {
     const { alice, project, source, checkpoint } = await seedProject();
     const carol = await db.createUser('carol@example.com', 'password123', 'Carol');
+    // A branch of a spatial result is still spatial, so it keeps its tissue map.
+    await db.query('UPDATE analysis_objects SET metadata_json = $2 WHERE id = $1',
+      [source.id, JSON.stringify({ ...source.metadata, modality: 'spatial', platform: '10x_visium' })]);
     await db.addProjectMemberByEmail(project.id, carol.email, 'analyst', 'owner');
     const job = await db.createProjectJob(carol.id, project.id, {
       jobType: 'checkpoint.fork.v1',
@@ -149,6 +152,8 @@ describe.skipIf(!CONFIGURED)('checkpoint.fork.v1', () => {
       source: 'checkpoint.fork.v1',
       sourceAnalysisObjectId: source.id,
       sourceCheckpointArtifactId: checkpoint.id,
+      modality: 'spatial',
+      platform: '10x_visium',
     }));
     expect(fork.metadata).not.toHaveProperty('liveState');
 

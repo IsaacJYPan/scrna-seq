@@ -18,6 +18,7 @@
 const fs = require('fs');
 const path = require('path');
 const crypto = require('crypto');
+const { inheritedModality } = require('./analysisModality');
 const { derivedAnalysisDisplayName } = require('./analysisDisplayName');
 
 const {
@@ -3240,6 +3241,7 @@ async function completeCheckpointForkByWorker(jobId, workerId, claimToken, input
     sourceAnalysisObjectId: sourceObject.id,
     sourceCheckpointArtifactId: checkpoint.checkpointArtifactId,
     scientific_output: true,
+    ...inheritedModality(sourceObject.metadata),
     ...(Object.keys(sourceSummary).length > 0 ? { summary: sourceSummary } : {}),
   };
   const artifactId = generateJobArtifactId();
