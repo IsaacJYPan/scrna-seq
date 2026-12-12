@@ -650,6 +650,24 @@ describe('PipelineManager', () => {
     expect(screen.queryByRole('button', { name: 'Check again' })).not.toBeInTheDocument();
   });
 
+  it('removes an uploaded file after asking, and drops it from the list', async () => {
+    const file = { id: 'ds_dup', fileType: 'visium_zip', originalFilename: 'duplicate.zip', uploadStatus: 'uploaded', validationStatus: 'valid' };
+    let files = [file];
+    window.electronAPI.listDatasets = vi.fn(async () => files);
+    window.electronAPI.removeDataset = vi.fn(async () => { files = []; return { id: 'ds_dup', deleted: true }; });
+    const confirm = vi.spyOn(window, 'confirm').mockReturnValueOnce(false).mockReturnValueOnce(true);
+    renderPipelineManager({ currentWs: { ...currentWs, objects: [], selectedObjectIds: [] }, datasetInfo: null });
+    fireEvent.click(await screen.findByRole('button', { name: /Spatial transcriptomics/i }));
+    const remove = await screen.findByRole('button', { name: 'Remove duplicate.zip' });
+    fireEvent.click(remove);
+    expect(window.electronAPI.removeDataset).not.toHaveBeenCalled();
+    fireEvent.click(remove);
+    await waitFor(() => expect(window.electronAPI.removeDataset).toHaveBeenCalledWith('proj_1', 'ds_dup'));
+    await waitFor(() => expect(screen.queryByRole('button', { name: 'Remove duplicate.zip' })).not.toBeInTheDocument());
+    expect(confirm.mock.calls[0][0]).toMatch(/Remove duplicate\.zip from this project\?/);
+    confirm.mockRestore();
+  });
+
   it('uploads a supported 10x HDF5 dataset, launches seurat.pipeline.v1, and reaches durable DEG handoff', async () => {
     window.electronAPI.uploadDataset = vi.fn(async () => ({
       id: 'ds_abc123',

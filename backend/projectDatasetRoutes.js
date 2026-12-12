@@ -127,6 +127,8 @@ function projectDatasetRoutes({ db, config, durableStorage, serverDataImports, u
         return res.status(404).json({ error: e.message });
       case 'FORBIDDEN':
         return res.status(403).json({ error: e.message });
+      case 'DATASET_UPLOADING':
+        return res.status(409).json({ error: e.message, code: e.code });
       case 'INVALID_FILE_TYPE':
       case 'INVALID_UPLOAD_STATUS':
       case 'INVALID_VALIDATION_STATUS':
@@ -393,6 +395,31 @@ function projectDatasetRoutes({ db, config, durableStorage, serverDataImports, u
       res.json(db.toPublicDataset(updated));
     } catch (e) {
       sendDatasetError(res, e);
+    }
+  });
+
+  // Deletes a file nothing refers to. One that an analysis used is only taken
+  // off the lists, and stays with that analysis.
+  router.delete('/datasets/:datasetId', requireDatasetWriterBeforeUpload, async (req, res) => {
+    if (!isValidDatasetIdFormat(req.params.datasetId)) return res.status(400).json({ error: 'Malformed dataset ID.' });
+    try {
+      // A file kept on a computer can only be deleted there, by its owner,
+      // while that computer is connected.
+      const reachable = computerImports?.reachableRunnerId ? await computerImports.reachableRunnerId(req.user.id) : null;
+      const { dataset, deleted } = await db.removeDatasetForProject(req.user.id, req.params.projectId, req.params.datasetId, {
+        canDeleteFile: (row) => !row.storedOnRunnerId || row.storedOnRunnerId === reachable,
+      });
+      if (deleted && dataset.internalStorageKey) {
+        try {
+          if (dataset.storedOnRunnerId) await computerImports.removeFile(dataset.storedOnRunnerId, dataset.internalStorageKey);
+          else await durableStorage.remove(dataset.internalStorageKey);
+        } catch (error) {
+          console.error('[Datasets] A removed upload left its file behind:', dataset.id, error?.code || error?.message);
+        }
+      }
+      return res.json({ id: dataset.id, deleted });
+    } catch (error) {
+      return sendDatasetError(res, error);
     }
   });
 

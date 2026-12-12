@@ -265,6 +265,12 @@ seconds rather than waiting out open connections.
   reads, and sends only that small file to the computer.
   A file whose check failed can be checked again from the input list ("Check
   again", `POST /api/projects/:id/datasets/:datasetId/check-again`).
+- Removing an uploaded file (`DELETE /api/projects/:id/datasets/:datasetId`)
+  deletes its record and stored copy when no run, saved version, sample or study
+  refers to it. Otherwise it only leaves the input lists (`datasets.removed_at`),
+  so earlier results can still be traced and rerun. A copy kept on a computer is
+  deleted only when its owner removes it while that computer is connected and is
+  their default; the original in the shared folder is never touched.
 - Legacy server-folder ("vault") inputs are not copied to runners.
 - Saved versions (checkpoints) stay on the computer that wrote them unless they
   are copied to the server. A job that reads one is refused, with a message

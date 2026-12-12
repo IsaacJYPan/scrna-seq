@@ -46,7 +46,8 @@ describe.skipIf(!CONFIGURED)('datasets API — authentication', () => {
       ['GET', '/api/projects/proj_x/datasets'],
       ['POST', '/api/projects/proj_x/datasets'],
       ['GET', '/api/projects/proj_x/datasets/ds_abc'],
-      ['PATCH', '/api/projects/proj_x/datasets/ds_abc']
+      ['PATCH', '/api/projects/proj_x/datasets/ds_abc'],
+      ['DELETE', '/api/projects/proj_x/datasets/ds_abc']
     ];
     for (const [method, path] of routes) {
       const res = await api(server, path, { method, body: method === 'GET' ? undefined : {} });
@@ -494,5 +495,88 @@ describe.skipIf(!CONFIGURED)('datasets — datasetId verification on analysis ob
       method: 'POST', token: alice.token, body: { jobType: 'normalize', datasetId: 'bad-id' }
     });
     expect(job.status).toBe(400);
+  });
+});
+
+// ── Removing an uploaded file ───────────────────────────────────────────────
+describe.skipIf(!CONFIGURED)('datasets API — removing a file', () => {
+  const fs = require('fs');
+  const path = require('path');
+  async function upload(token, projectId, name = 'pbmc.h5ad') {
+    const form = new FormData();
+    form.append('fileType', 'h5ad');
+    form.append('file', new Blob(['not really an object']), name);
+    const { port } = server.address();
+    const res = await fetch(`http://127.0.0.1:${port}/api/projects/${projectId}/datasets`, {
+      method: 'POST', body: form,
+      headers: { Cookie: `${config.sessionCookieName()}=${encodeURIComponent(token)}`, Origin: 'http://localhost:5173' },
+    });
+    expect(res.status).toBe(201);
+    return res.json();
+  }
+  const listed = async (token, projectId) => (await api(server, `/api/projects/${projectId}/datasets`, { token })).data.map((d) => d.id);
+  const remove = (token, projectId, id) => api(server, `/api/projects/${projectId}/datasets/${id}`, { method: 'DELETE', token });
+  const record = async (id, projectId) => (await db.query('SELECT internal_storage_key AS "internalStorageKey" FROM datasets WHERE id = $1 AND project_id = $2', [id, projectId])).rows[0];
+  const storedFile = async (projectId, id) => {
+    const row = await record(id, projectId);
+    return path.join(config.storageRoot(), row.internalStorageKey);
+  };
+
+  it('deletes a file nothing has used, with its stored copy', async () => {
+    const { alice } = await users();
+    const project = await seedProject(alice.user.id);
+    const dataset = await upload(alice.token, project.id);
+    const file = await storedFile(project.id, dataset.id);
+    expect(fs.existsSync(file)).toBe(true);
+    const res = await remove(alice.token, project.id, dataset.id);
+    expect(res.status).toBe(200);
+    expect(res.data).toEqual({ id: dataset.id, deleted: true });
+    expect(fs.existsSync(file)).toBe(false);
+    expect(await record(dataset.id, project.id)).toBeUndefined();
+    expect((await remove(alice.token, project.id, dataset.id)).status).toBe(404);
+  });
+
+  it('keeps a file an analysis used, and only takes it off the list', async () => {
+    const { alice } = await users();
+    const project = await seedProject(alice.user.id);
+    const direct = await upload(alice.token, project.id, 'one.h5ad');
+    const inSheet = await upload(alice.token, project.id, 'two.h5ad');
+    await db.query(`INSERT INTO jobs (id, owner_user_id, project_id, dataset_id, job_type, status, parameters_json)
+      VALUES ('job_a', $1, $2, $3, 'seurat.pipeline.v1', 'failed', '{}'), ('job_b', $1, $2, NULL, 'seurat.pipeline.v1', 'completed', $4)`,
+    [alice.user.id, project.id, direct.id, JSON.stringify({ samples: [{ datasetId: inSheet.id }] })]);
+    for (const dataset of [direct, inSheet]) {
+      const file = await storedFile(project.id, dataset.id);
+      const res = await remove(alice.token, project.id, dataset.id);
+      expect(res.data).toEqual({ id: dataset.id, deleted: false });
+      expect(fs.existsSync(file)).toBe(true);
+      expect(await record(dataset.id, project.id)).toBeDefined();
+    }
+    expect(await listed(alice.token, project.id)).toEqual([]);
+  });
+
+  it('lets the uploader or a manager remove a file, and nobody else', async () => {
+    const { alice, bob, carol, dave } = await users();
+    const project = await seedProject(alice.user.id);
+    const other = await seedProject(dave.user.id);
+    await addMember(project.id, 'bob@example.com', 'analyst');
+    await addMember(project.id, 'carol@example.com', 'viewer');
+    const alices = await upload(alice.token, project.id);
+    const bobs = await upload(bob.token, project.id);
+    expect((await remove(bob.token, project.id, alices.id)).status).toBe(403);
+    expect((await remove(carol.token, project.id, alices.id)).status).toBe(403);
+    expect((await remove(dave.token, project.id, alices.id)).status).toBe(404);
+    // A file is never reached through another project's address.
+    expect((await remove(dave.token, other.id, alices.id)).status).toBe(404);
+    expect((await listed(alice.token, project.id)).sort()).toEqual([alices.id, bobs.id].sort());
+    expect((await remove(bob.token, project.id, bobs.id)).status).toBe(200);
+  });
+
+  it('does not remove a file that is still being added', async () => {
+    const { alice } = await users();
+    const project = await seedProject(alice.user.id);
+    const dataset = await createDatasetForProject(alice.user.id, project.id, { fileType: 'h5ad', originalFilename: 'big.h5ad' });
+    const res = await remove(alice.token, project.id, dataset.id);
+    expect(res.status).toBe(409);
+    expect(res.data.error).toMatch(/still being added/);
   });
 });

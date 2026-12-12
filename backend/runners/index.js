@@ -333,6 +333,16 @@ function createRunnerIntegration({ db, localProvider, computeMode, deriveRStateK
     return { internalStorageKey: key, sha256: value.checksumSha256, fileSizeBytes: value.sizeBytes, storedOnRunnerId: runner.id };
   }
 
+  // The copy made when a file was added, not the original in the shared folder.
+  async function reachableRunnerId(userId) {
+    const runner = enabled ? await store.getDefaultRunnerForUser(userId) : null;
+    return runner && runner.online ? runner.id : null;
+  }
+
+  async function removeComputerFile(runnerId, key) {
+    await runTask(store, runnerId, 'storage.remove', { key }, 60000);
+  }
+
   // A Visium ZIP added from a computer stays there, so the server checks its
   // file list through bounded reads instead of copying it. Each read returns at
   // most 1 MiB; the checker asks again for the rest.
@@ -450,7 +460,7 @@ function createRunnerIntegration({ db, localProvider, computeMode, deriveRStateK
     checkDatasetPlacement,
     describeCheckpointPlacement,
     startCheckpointTransfer,
-    computerImports: enabled ? { list: listComputerFiles, importFile: importFromComputer, validate: validateComputerDataset } : null,
+    computerImports: enabled ? { list: listComputerFiles, importFile: importFromComputer, validate: validateComputerDataset, reachableRunnerId, removeFile: removeComputerFile } : null,
     awaitCheckpointTransfers: () => Promise.all([...transfers.values()].map((t) => t.promise)),
     computeMode,
     apiRouter: runnerApiRoutes({ store, localProvider }),

@@ -615,6 +615,23 @@ export function SeuratPipelinePanel({
     }
   };
 
+  const removeUpload = async (dataset) => {
+    const api = window.electronAPI || {};
+    if (!api.removeDataset) return;
+    const name = dataset.originalFilename || 'this file';
+    if (!window.confirm(`Remove ${name} from this project? If no analysis has used it, the uploaded copy is deleted and cannot be brought back. If one has, the file is kept with that analysis and only leaves this list.`)) return;
+    setDatasetStatus({ loading: false, uploading: true, error: null });
+    try {
+      await api.removeDataset(activeProjectId, dataset.id);
+      setSpatialSections(prev => prev.filter(section => section.datasetId !== dataset.id));
+      await loadDatasets();
+    } catch (error) {
+      setDatasetStatus(prev => ({ ...prev, error: parseErrorMessage(error) }));
+    } finally {
+      setDatasetStatus(prev => ({ ...prev, uploading: false }));
+    }
+  };
+
   // preview: stop after QC without filtering, so the thresholds can be chosen
   // from this dataset's distributions before the full run.
   const launchPipeline = async ({ preview = false } = {}) => {
@@ -1048,6 +1065,7 @@ export function SeuratPipelinePanel({
                         <span>Sample name</span><span>Condition</span>
                         {showExtraSampleFields && <><span>Donor (optional)</span><span>Batch (optional)</span></>}
                       </span>
+                      {canWriteProject && <span className="w-20 shrink-0" />}
                     </div>
                   )}
                   {spatialMode && datasets.length > 1 && (
@@ -1060,8 +1078,8 @@ export function SeuratPipelinePanel({
                     const section = spatialSections.find(item => item.datasetId === dataset.id);
                     const selected = multiSampleMode ? Boolean(designRow) : spatialMode ? Boolean(section) : selectedDatasetId === dataset.id;
                     return (
-                      <div key={dataset.id} className={`rounded border border-border bg-surface p-3 hover:border-primary/40 ${multiSampleMode ? 'sm:flex sm:items-start sm:gap-3 sm:py-2' : ''}`}>
-                        <label className={`flex cursor-pointer items-start gap-3 ${multiSampleMode ? 'sm:w-[34%] sm:pt-2' : ''}`}>
+                      <div key={dataset.id} className={`rounded border border-border bg-surface p-3 hover:border-primary/40 ${multiSampleMode ? 'sm:flex sm:items-start sm:gap-3 sm:py-2' : 'relative'}`}>
+                        <label className={`flex cursor-pointer items-start gap-3 ${multiSampleMode ? 'sm:w-[34%] sm:pt-2' : 'pr-24'}`}>
                           <input
                             type={multiSampleMode || spatialMode ? 'checkbox' : 'radio'}
                             name="seurat-pipeline-dataset"
@@ -1093,6 +1111,13 @@ export function SeuratPipelinePanel({
                           <button type="button" className="btn btn-secondary mt-2 ml-7 text-xs" disabled={datasetStatus.uploading}
                             onClick={() => checkAgain(dataset)}>
                             Check again
+                          </button>
+                        )}
+                        {canWriteProject && (
+                          <button type="button" className={`btn btn-ghost text-xs ${multiSampleMode ? 'ml-7 mt-2 sm:order-last sm:ml-auto sm:mt-0 sm:w-20 sm:shrink-0' : 'absolute right-2 top-2'}`}
+                            aria-label={`Remove ${dataset.originalFilename || 'file'}`} disabled={datasetStatus.uploading}
+                            onClick={() => removeUpload(dataset)}>
+                            Remove
                           </button>
                         )}
                         {severalSections && section && (

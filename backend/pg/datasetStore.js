@@ -3,7 +3,7 @@
 // Project-scoped dataset records: creation, listing, metadata updates and the
 // upload and validation status transitions recorded after storage.
 function createDatasetStore({
-  query, codedError, genId, parseJson, assertPlainObject, requireProjectRole, verifyProjectMember,
+  query, connect, codedError, genId, parseJson, assertPlainObject, requireProjectRole, verifyProjectMember,
   sanitizeDatasetFilename, assertDatasetStatusCombo, normalizeValidationErrors,
   isValidDatasetUploadStatus, isValidDatasetValidationStatus,
   ALLOWED_DATASET_FILE_TYPES, DATASET_UPLOAD_STATUSES, DATASET_VALIDATION_STATUSES,
@@ -90,7 +90,7 @@ function createDatasetStore({
 
   async function listDatasetsForProject(userId, projectId, filters = {}) {
     await requireProjectRole(userId, projectId, DATASET_READ_ROLES);
-    const clauses = ['project_id = $1'];
+    const clauses = ['project_id = $1', 'removed_at IS NULL'];
     const params = [String(projectId)];
     if (filters.fileType !== undefined) {
       if (!ALLOWED_DATASET_FILE_TYPES.has(filters.fileType)) throw codedError('INVALID_FILE_TYPE', 'Invalid file_type filter.');
@@ -240,8 +240,63 @@ function createDatasetStore({
     return getDatasetRow(datasetId, projectId);
   }
 
+  // Everything that can refer to an uploaded file. Runs over several files and
+  // studies name theirs inside JSON, so those are searched for the id itself.
+  const DATASET_REFERENCES = [
+    'SELECT 1 FROM jobs WHERE project_id = $2 AND (dataset_id = $1 OR position($1 in parameters_json) > 0)',
+    'SELECT 1 FROM analysis_objects WHERE dataset_id = $1',
+    'SELECT 1 FROM job_artifacts WHERE dataset_id = $1',
+    'SELECT 1 FROM provenance WHERE dataset_id = $1',
+    'SELECT 1 FROM figure_collection WHERE dataset_id = $1',
+    'SELECT 1 FROM biological_samples WHERE dataset_id = $1',
+    'SELECT 1 FROM study_envelopes WHERE project_id = $2 AND position($1 in inputs_json::text) > 0',
+  ];
+
+  // Takes an uploaded file out of the project. One that nothing refers to is
+  // deleted; the caller then removes the stored file named in the result. One
+  // that is in use, or whose file the caller cannot reach (canDeleteFile), is
+  // only taken off the lists. Its uploader, or a project owner or
+  // administrator, may do this.
+  async function removeDatasetForProject(userId, projectId, datasetId, { canDeleteFile = () => true } = {}) {
+    const membership = await requireProjectRole(userId, projectId, DATASET_WRITE_ROLES);
+    const pool = await connect();
+    const client = await pool.connect();
+    try {
+      await client.query('BEGIN');
+      const { rows } = await client.query(
+        'SELECT * FROM datasets WHERE id = $1 AND project_id = $2 AND removed_at IS NULL FOR UPDATE',
+        [String(datasetId), String(projectId)]
+      );
+      const dataset = rowToDataset(rows[0]);
+      if (!dataset) throw codedError('DATASET_NOT_FOUND', 'Dataset not found.');
+      const manager = ['owner', 'admin'].includes(membership.role);
+      if (!manager && dataset.createdByUserId !== Number(membership.userId)) {
+        throw codedError('FORBIDDEN', 'Only the person who added this file, or a project owner or administrator, can remove it.');
+      }
+      if (dataset.uploadStatus === 'pending' && Date.now() - new Date(dataset.updatedAt).getTime() < 60 * 60 * 1000) {
+        throw codedError('DATASET_UPLOADING', 'This file is still being added. Try again when it has finished.');
+      }
+      let deleted = canDeleteFile(dataset);
+      for (const sql of DATASET_REFERENCES) {
+        if (!deleted) break;
+        const params = sql.includes('$2') ? [dataset.id, String(projectId)] : [dataset.id];
+        if ((await client.query(`${sql} LIMIT 1`, params)).rows.length) deleted = false;
+      }
+      await client.query(deleted
+        ? 'DELETE FROM datasets WHERE id = $1'
+        : 'UPDATE datasets SET removed_at = now(), updated_at = now() WHERE id = $1', [dataset.id]);
+      await client.query('COMMIT');
+      return { dataset, deleted };
+    } catch (error) {
+      await client.query('ROLLBACK').catch(() => {});
+      throw error;
+    } finally {
+      client.release();
+    }
+  }
+
   return {
-    rowToDataset, toPublicDataset, getDatasetRow, createDatasetForProject, listDatasetsForProject, getDatasetForProject, verifyDatasetProjectAccess, updateDatasetForProject, markDatasetUploaded, markDatasetUploadFailed, setDatasetValidationResult,
+    removeDatasetForProject, rowToDataset, toPublicDataset, getDatasetRow, createDatasetForProject, listDatasetsForProject, getDatasetForProject, verifyDatasetProjectAccess, updateDatasetForProject, markDatasetUploaded, markDatasetUploadFailed, setDatasetValidationResult,
   };
 }
 

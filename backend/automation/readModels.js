@@ -23,7 +23,7 @@ function createAutomationReadModels({ db }) {
   async function projectSummary(actor) {
     const { rows } = await db.query(
       `SELECT p.id, p.name, p.description, p.created_at,
-              (SELECT COUNT(*)::int FROM datasets d WHERE d.project_id = p.id) AS dataset_count,
+              (SELECT COUNT(*)::int FROM datasets d WHERE d.project_id = p.id AND d.removed_at IS NULL) AS dataset_count,
               (SELECT COUNT(*)::int FROM jobs j WHERE j.project_id = p.id AND j.status = 'completed') AS completed_run_count
          FROM projects p WHERE p.id = $1`,
       [actor.delegation.projectId]
@@ -47,7 +47,7 @@ function createAutomationReadModels({ db }) {
     const { rows } = await db.query(
       `SELECT id, original_filename, file_type, file_size_bytes, sha256, upload_status, validation_status,
               created_at, updated_at
-         FROM datasets WHERE project_id = $1
+         FROM datasets WHERE project_id = $1 AND removed_at IS NULL
         ORDER BY created_at DESC, id DESC LIMIT $2`,
       [actor.delegation.projectId, bounded + 1]
     );

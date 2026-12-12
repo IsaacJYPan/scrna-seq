@@ -985,8 +985,9 @@ const {
   markDatasetUploaded,
   markDatasetUploadFailed,
   setDatasetValidationResult,
+  removeDatasetForProject,
 } = createDatasetStore({
-  query, codedError, genId, parseJson, assertPlainObject, requireProjectRole, verifyProjectMember,
+  query, connect, codedError, genId, parseJson, assertPlainObject, requireProjectRole, verifyProjectMember,
   sanitizeDatasetFilename, assertDatasetStatusCombo, normalizeValidationErrors,
   isValidDatasetUploadStatus, isValidDatasetValidationStatus,
   ALLOWED_DATASET_FILE_TYPES, DATASET_UPLOAD_STATUSES, DATASET_VALIDATION_STATUSES,
@@ -3492,6 +3493,7 @@ module.exports = {
   setProjectPipelineSelection,
   // datasets
   createDatasetForProject,
+  removeDatasetForProject,
   listDatasetsForProject,
   getDatasetForProject,
   verifyDatasetProjectAccess,

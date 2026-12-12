@@ -466,6 +466,7 @@ describe.skipIf(!CONFIGURED)('compute runners', () => {
         const bytes = kept.get(task.payload.key);
         return { base64: bytes.subarray(task.payload.offset, task.payload.offset + task.payload.length).toString('base64'), size: bytes.length };
       }
+      if (task.kind === 'storage.remove') return { removed: kept.delete(task.payload.key) };
       throw Object.assign(new Error('nope'), { code: 'UNSUPPORTED_TASK' });
     });
     const add = (relativePath) => api(server, `/api/projects/${project.id}/datasets/from-computer`, {
@@ -492,6 +493,11 @@ describe.skipIf(!CONFIGURED)('compute runners', () => {
       const again = await api(server, `/api/projects/${project.id}/datasets/${partial.data.id}/check-again`, { method: 'POST', token: alice.token, body: {} });
       expect(again.status).toBe(409);
       expect(again.data.error).toMatch(/changed after it was added/);
+
+      // Removing one nothing has used deletes the copy on the computer.
+      const gone = await api(server, `/api/projects/${project.id}/datasets/${hd.data.id}`, { method: 'DELETE', token: alice.token });
+      expect(gone.data).toEqual({ id: hd.data.id, deleted: true });
+      expect([...kept.keys()].some((key) => key.includes(hd.data.id))).toBe(false);
     } finally {
       await runner.stop();
     }
