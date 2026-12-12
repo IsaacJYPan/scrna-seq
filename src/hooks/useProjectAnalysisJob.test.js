@@ -41,6 +41,21 @@ describe('useProjectAnalysisJob', () => {
     expect(result.current.artifacts).toEqual([{ artifactType: 'deg_summary' }]);
   });
 
+  it('keeps showing the run made on the nearest earlier version', async () => {
+    const jobs = [
+      { id: 'job_unrelated', analysisObjectId: 'ao_9', status: 'completed' },
+      { id: 'job_failed', analysisObjectId: 'ao_2', status: 'failed' },
+      { id: 'job_first', analysisObjectId: 'ao_1', status: 'completed' },
+      { id: 'job_second', analysisObjectId: 'ao_2', status: 'completed' },
+    ];
+    installApi({ listProjectJobs: vi.fn(async (_projectId, { analysisObjectId }) => (analysisObjectId ? [] : jobs)) });
+    const versions = [{ id: 'ao_3', parentObjId: 'ao_2' }, { id: 'ao_2', parentObjId: 'ao_1' }, { id: 'ao_1' }, { id: 'ao_9' }];
+    const { result } = renderHook(() => useProjectAnalysisJob({
+      jobType: JOB_TYPE, activeProjectId: 'proj_1', selectedObjectId: 'ao_3', versions,
+    }));
+    await waitFor(() => expect(result.current.job?.id).toBe('job_second'));
+  });
+
   it('drops a refresh that resolves after the selection changed', async () => {
     const slowJob = deferred();
     installApi({

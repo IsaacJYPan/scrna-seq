@@ -12,6 +12,8 @@ import { availableAssays, categoricalColumns, useObjectInfo } from '../hooks/use
 import RunTargetSelect from '../components/RunTargetSelect';
 import { useSlurmTarget } from '../hooks/useSlurmTarget';
 import PageHeader from '../components/PageHeader';
+import ChangedSinceRun from '../components/ChangedSinceRun';
+import { changesSince } from '../versionHistory';
 import useProjectAnalysisJob from '../hooks/useProjectAnalysisJob';
 import ClusterAnnotationPanel from '../components/ClusterAnnotationPanel';
 import { EmptyNotice, JobLogs, StatusBadge, displayRunStatus } from '../components/analysisRunDisplay';
@@ -198,7 +200,7 @@ export default function DifferentialExpression({
   const {
     job, logs, artifacts, loading, canceling, error, setError,
     terminal, submitJob, cancelJob: cancelActiveJob,
-  } = useProjectAnalysisJob({ jobType: DEG_JOB_TYPE, activeProjectId, selectedObjectId });
+  } = useProjectAnalysisJob({ jobType: DEG_JOB_TYPE, activeProjectId, selectedObjectId, versions: currentWs?.objects });
   const activeProject = (currentWs?.projects || []).find(project => project.id === activeProjectId) || null;
   const isDbBackedObject = typeof selectedObjectId === 'string' && /^ao_[0-9a-f]+$/i.test(selectedObjectId);
   const liveObjectAttached = datasetInfo?.liveState === 'attached';
@@ -533,6 +535,7 @@ export default function DifferentialExpression({
             </div>
           </div>
 
+          {summary && <ChangedSinceRun versions={currentWs?.objects || []} resultVersionId={job?.analysisObjectId} currentVersionId={selectedObjectId} />}
           {summary ? (
             <div className="space-y-5">
               <div className="grid grid-cols-1 gap-3 md:grid-cols-3">
@@ -569,14 +572,6 @@ export default function DifferentialExpression({
             <EmptyNotice title="Finding marker genes…">
               This usually takes a minute or two. The results appear here when it finishes; the page updates on its own.
             </EmptyNotice>
-          ) : datasetInfo?.parentObjId ? (
-            // Each save makes a new version, and a run belongs to the version it
-            // ran on: say where earlier results are instead of "none yet".
-            <EmptyNotice title="No marker genes for this version yet">
-              Each save makes a new version of the analysis. Marker genes found on an earlier version are in{' '}
-              <button type="button" className="underline" onClick={() => setActiveTab?.('history')}>Runs &amp; Results</button>.
-              {' '}Press Run marker analysis to find them for this version, with its current labels.
-            </EmptyNotice>
           ) : (
             <EmptyNotice title="No marker genes yet">
               Choose what to compare above, then press Run marker analysis.
@@ -596,6 +591,7 @@ export default function DifferentialExpression({
             callApi={callApi}
             liveObjectAttached={liveObjectAttached && ownsPrivateLiveObject}
             markers={summary?.groupBy === 'seurat_clusters' || !summary?.groupBy ? summary?.topMarkers : null}
+            markersOutdated={!(changesSince(currentWs?.objects || [], job?.analysisObjectId, selectedObjectId)?.sameGroups('seurat_clusters') ?? true)}
             unsavedLiveChanges={unsavedLiveChanges}
             onSaveCurrentAnalysis={onSaveCurrentAnalysis}
             checkpointSaveBusy={checkpointSaveBusy}

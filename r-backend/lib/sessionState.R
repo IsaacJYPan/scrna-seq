@@ -17,6 +17,8 @@ raw_obj <- NULL
 # A trusted checkpoint load establishes a clean baseline; legacy imports have no baseline.
 live_revision <- 0
 live_saved_revision <- NULL
+# Fingerprints of the saved version this session continues from (versionChanges.R).
+live_saved_parts <- NULL
 
 live_session_revision_state <- function() {
   list(
@@ -37,6 +39,7 @@ restore_active_session <- function(session = NULL) {
   raw_obj <<- session$raw
   live_revision <<- if (is.null(session$live_revision)) 0 else session$live_revision
   live_saved_revision <<- session$saved_revision
+  live_saved_parts <<- session$saved_parts
   invisible(NULL)
 }
 
@@ -212,6 +215,7 @@ store_active_session <- function(sid, global_value, raw_value) {
     raw = raw_value,
     live_revision = live_revision,
     saved_revision = live_saved_revision,
+    saved_parts = live_saved_parts,
     owner = owner,
     size_bytes = size_bytes,
     last_access = next_active_session_access(),

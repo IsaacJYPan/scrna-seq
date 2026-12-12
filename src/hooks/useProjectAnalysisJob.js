@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { parseErrorMessage } from '../components/analysisRunDisplay';
+import { versionChain } from '../versionHistory';
 
 const TERMINAL_STATUSES = new Set(['completed', 'failed', 'canceled']);
 const ANALYSIS_JOB_POLL_MS = 3000;
@@ -9,7 +10,12 @@ const ANALYSIS_JOB_POLL_MS = 3000;
 // submit new runs, and cancel. Every async write is dropped if the researcher
 // has since switched project or analysis, so results never land on the wrong
 // selection.
-export default function useProjectAnalysisJob({ jobType, activeProjectId, selectedObjectId }) {
+//
+// Saving makes a new version, and a run belongs to the version it ran on. With
+// `versions` (the project's datasets), a version without a run of its own shows
+// the newest one made on a version it continues from; `job.analysisObjectId`
+// says which.
+export default function useProjectAnalysisJob({ jobType, activeProjectId, selectedObjectId, versions = null }) {
   const [job, setJob] = useState(null);
   const [logs, setLogs] = useState([]);
   const [artifacts, setArtifacts] = useState([]);
@@ -21,6 +27,9 @@ export default function useProjectAnalysisJob({ jobType, activeProjectId, select
 
   const terminal = job?.status ? TERMINAL_STATUSES.has(job.status) : false;
   const selectionKey = `${activeProjectId || ''}:${selectedObjectId || ''}`;
+  const earlierVersionIds = versions
+    ? versionChain(versions, selectedObjectId).slice(1).map(version => version.id).join(' ')
+    : '';
   const selectionKeyRef = useRef(selectionKey);
   selectionKeyRef.current = selectionKey;
 
@@ -78,7 +87,15 @@ export default function useProjectAnalysisJob({ jobType, activeProjectId, select
           jobType,
           analysisObjectId: selectedObjectId,
         });
-        const latest = Array.isArray(jobs) ? jobs[0] : null;
+        let latest = Array.isArray(jobs) ? jobs[0] : null;
+        if (!latest && earlierVersionIds && !canceled) {
+          const rank = new Map(earlierVersionIds.split(' ').map((id, index) => [id, index]));
+          const all = await api.listProjectJobs(activeProjectId, { jobType });
+          // Newest first, so the first one found on the nearest version wins.
+          latest = (Array.isArray(all) ? all : [])
+            .filter(item => rank.has(item.analysisObjectId) && !['failed', 'canceled'].includes(item.status))
+            .sort((a, b) => rank.get(a.analysisObjectId) - rank.get(b.analysisObjectId))[0] || null;
+        }
         if (!canceled && latest?.id) {
           await refreshJobState(latest.id, { silent: true, expectedSelectionKey: selectionKey });
         }
@@ -88,7 +105,7 @@ export default function useProjectAnalysisJob({ jobType, activeProjectId, select
     };
     restoreLatestJob();
     return () => { canceled = true; };
-  }, [activeProjectId, jobType, refreshJobState, selectedObjectId, selectionKey]);
+  }, [activeProjectId, earlierVersionIds, jobType, refreshJobState, selectedObjectId, selectionKey]);
 
   useEffect(() => {
     if (!job?.id || terminal) return undefined;

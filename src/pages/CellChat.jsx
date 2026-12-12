@@ -12,7 +12,9 @@ import { useTabParams } from '../hooks/useTabParams';
 import { hasAttachedLiveRObject } from '../liveRState';
 import { isTransientComputeBusy, publicErrorMessage } from '../publicError';
 import PageHeader from '../components/PageHeader';
+import ChangedSinceRun from '../components/ChangedSinceRun';
 import useProjectAnalysisJob from '../hooks/useProjectAnalysisJob';
+import { changesSince } from '../versionHistory';
 import { EmptyNotice, JobLogs, Metric, StatusBadge, displayRunStatus, formatDate, runStatusTone } from '../components/analysisRunDisplay';
 import { missingAnalysisHelp } from '../runtime/analysisAvailability';
 
@@ -406,7 +408,7 @@ export default function CellChat({
   const {
     job, logs, artifacts, loading, refreshing, canceling, error, setError, lastRefreshedAt,
     terminal, refreshJobState, submitJob, cancelJob: cancelActiveJob,
-  } = useProjectAnalysisJob({ jobType: CELLCHAT_JOB_TYPE, activeProjectId, selectedObjectId });
+  } = useProjectAnalysisJob({ jobType: CELLCHAT_JOB_TYPE, activeProjectId, selectedObjectId, versions: currentWs?.objects });
   const activeProject = (currentWs?.projects || []).find(project => project.id === activeProjectId) || null;
   const isDbBackedObject = typeof selectedObjectId === 'string' && /^ao_[0-9a-f]+$/i.test(selectedObjectId);
   const liveObjectAttached = hasAttachedLiveRObject(datasetInfo);
@@ -455,6 +457,10 @@ export default function CellChat({
       : {}),
   };
   const groupKeyGroupBy = summary?.groupBy || resolvedParams.groupBy || '';
+  // Names come from the open dataset, so they fit a result from an earlier
+  // version only if its groups have not changed since.
+  const since = changesSince(currentWs?.objects || [], job?.analysisObjectId, selectedObjectId);
+  const groupNamesFit = !since || since.sameGroups(groupKeyGroupBy);
   const ownerGroupLabels = ownerGroupKey?.groups?.length
     ? new Map(ownerGroupKey.groups.map(row => [row.group, row.label]))
     : null;
@@ -463,7 +469,7 @@ export default function CellChat({
     let canceled = false;
     setOwnerGroupKey(null);
     setOwnerGroupKeyUnavailable(false);
-    if (!summary || !job?.id || !groupKeyGroupBy || !liveObjectAttached || typeof callApi !== 'function') {
+    if (!summary || !job?.id || !groupKeyGroupBy || !groupNamesFit || !liveObjectAttached || typeof callApi !== 'function') {
       return () => { canceled = true; };
     }
 
@@ -493,7 +499,7 @@ export default function CellChat({
     };
     loadOwnerGroupKey();
     return () => { canceled = true; };
-  }, [callApi, groupKeyGroupBy, job?.id, liveObjectAttached, summary]);
+  }, [callApi, groupKeyGroupBy, groupNamesFit, job?.id, liveObjectAttached, summary]);
 
   const launchJob = useCallback(async () => {
     setError(null);
@@ -739,6 +745,7 @@ export default function CellChat({
             These are likely signals predicted from which genes each group makes, using a database of known signal and receiver pairs. They suggest where to look; they do not show that the cells actually signalled to each other.
           </p>
 
+          {summary && <ChangedSinceRun versions={currentWs?.objects || []} resultVersionId={job?.analysisObjectId} currentVersionId={selectedObjectId} />}
           {summary ? (
             <div className="space-y-6">
               <div className="grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-4">

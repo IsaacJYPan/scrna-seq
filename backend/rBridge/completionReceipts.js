@@ -327,6 +327,8 @@ function validateReceiptPayloadSchema(jobType, payload) {
         'neighbouring_clusters',
         'integration',
         'sample_mixing',
+        'stage',
+        'changes',
       ],
       ['n_cells', 'n_features']
     );

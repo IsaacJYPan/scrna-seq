@@ -11,6 +11,8 @@ import RefreshButton from '../components/RefreshButton';
 import {
   formatApiError, isProjectAccessError, loadableCheckpointCandidates, emptyHistoryState, displayStatus, isRoutineVersionJob, isVersionArtifact,
 } from './projectHistory/historyDisplay';
+import VersionList from './projectHistory/VersionList';
+import { versionHistory } from '../versionHistory';
 import { selectRecoveredRun } from '../executions/submissionRecovery';
 import { Section, EmptyState, JobList, ArtifactList, ProvenanceList, LineageSummary, FigureList } from './projectHistory/HistoryLists';
 
@@ -70,9 +72,13 @@ export default function ProjectHistory({
   const selectedCheckpoint = checkpointCandidates.length === 1 ? checkpointCandidates[0] : null;
   const selectedObjectIsOwnedByUser = Number.isInteger(Number(userId))
     && Number(selectedObject?.ownerUserId) === Number(userId);
+  // The whole history of the selected version: results made on any of them stay
+  // listed.
+  const versions = versionHistory((currentWs?.objects || []).filter(object => object.projectId === activeProjectId), selectedObjectId);
+  const versionIds = new Set([selectedObjectId, ...versions.map((version) => version.id)].filter(Boolean));
   const selectedJobs = selectedObjectId
     ? historyState.jobs.filter((job) => (
-      job.analysisObjectId === selectedObjectId || job.resultAnalysisObjectId === selectedObjectId
+      versionIds.has(job.analysisObjectId) || versionIds.has(job.resultAnalysisObjectId)
     ))
     : [];
   const selectedJobIds = new Set(selectedJobs.map((job) => job.id));
@@ -80,14 +86,17 @@ export default function ProjectHistory({
   const versionJobs = selectedJobs.filter(isRoutineVersionJob);
   const selectedArtifacts = selectedObjectId
     ? historyState.artifacts.filter((artifact) => (
-      artifact.analysisObjectId === selectedObjectId
-      || artifact.resultAnalysisObjectId === selectedObjectId
+      versionIds.has(artifact.analysisObjectId)
+      || versionIds.has(artifact.resultAnalysisObjectId)
       || selectedJobIds.has(artifact.jobId)
     ))
     : [];
   const versionJobIds = new Set(versionJobs.map((job) => job.id));
   const resultArtifacts = selectedArtifacts.filter((artifact) => !isVersionArtifact(artifact, versionJobIds));
-  const versionArtifacts = selectedArtifacts.filter((artifact) => isVersionArtifact(artifact, versionJobIds));
+  const checkpointFor = (versionId) => {
+    const candidates = loadableCheckpointCandidates(historyState.artifacts, versionId);
+    return candidates.length === 1 ? candidates[0] : null;
+  };
   const otherJobs = historyState.jobs.filter((job) => !selectedJobIds.has(job.id));
   const selectedArtifactIds = new Set(selectedArtifacts.map((artifact) => artifact.id));
   const otherArtifacts = historyState.artifacts.filter((artifact) => !selectedArtifactIds.has(artifact.id));
@@ -351,6 +360,10 @@ export default function ProjectHistory({
     }
   };
 
+  const openVersion = async objectId => {
+    await onSelectAnalysisObject?.(activeProjectId, objectId);
+  };
+
   const openFork = async objectId => {
     if (!objectId) return;
     await onSelectAnalysisObject?.(activeProjectId, objectId);
@@ -469,6 +482,21 @@ export default function ProjectHistory({
           <>
 
             {selectedObject && <>
+            {versions.length > 0 && <Section title="Versions" subtitle="Each save adds a version here, with what changed. Open any of them at any time.">
+              <VersionList
+                versions={versions}
+                selectedId={selectedObjectId}
+                runs={analysisRuns}
+                onOpen={openVersion}
+                canFork={canFork}
+                forkBusy={forkBusy}
+                forkState={activeForkState}
+                checkpointFor={checkpointFor}
+                onFork={launchCheckpointFork}
+                onOpenFork={openFork}
+              />
+            </Section>}
+
             <Section title="Runs for this dataset">
               <JobList
                 jobs={analysisRuns}
@@ -479,37 +507,6 @@ export default function ProjectHistory({
                 retryState={retryState?.projectId === activeProjectId ? retryState : null}
                 onOpenRun={openRunDetails}
               />
-              {(versionJobs.length > 0 || versionArtifacts.length > 0) && (
-                <details className="mt-3">
-                  <summary className="cursor-pointer text-sm text-textMuted">
-                    Version history ({versionJobs.length} {versionJobs.length === 1 ? 'save or restore' : 'saves and restores'}, {versionArtifacts.length} {versionArtifacts.length === 1 ? 'record' : 'records'})
-                  </summary>
-                  <div className="mt-3">
-                    {versionJobs.length > 0 && <JobList
-                      jobs={versionJobs}
-                      analysisObjects={currentWs?.objects || []}
-                      userId={userId}
-                      onRetry={launchJobRetry}
-                      retryState={retryState?.projectId === activeProjectId ? retryState : null}
-                    />}
-                    {versionArtifacts.length > 0 && (
-                      <div className="mt-3">
-                        <ArtifactList
-                          artifacts={versionArtifacts}
-                          jobs={historyState.jobs}
-                          analysisObjects={currentWs?.objects || []}
-                          canFork={canFork}
-                          forkBusy={forkBusy}
-                          forkState={activeForkState}
-                          onFork={launchCheckpointFork}
-                          onOpenFork={openFork}
-                          onDownload={(artifact) => window.electronAPI.downloadProjectArtifact(activeProjectId, artifact.id)}
-                        />
-                      </div>
-                    )}
-                  </div>
-                </details>
-              )}
             </Section>
 
             <Section title="Saved results for this dataset">

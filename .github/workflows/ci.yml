@@ -303,6 +303,15 @@ jobs:
       - name: Verify spots line up with the tissue image
         run: Rscript r-backend/tests/test_tissue_image.R
 
+      - name: Verify saved versions rebuild exactly from their shared pieces
+        run: Rscript r-backend/tests/test_saved_version_pieces.R
+
+      - name: Verify open analyses share equal matrices and idle ones are released
+        run: Rscript r-backend/tests/test_session_memory.R
+
+      - name: Verify each saved version records what it changed
+        run: Rscript r-backend/tests/test_version_changes.R
+
       - name: Verify default R inspection works on raw and processed analyses
         run: npm run test:r-expert-starter
 

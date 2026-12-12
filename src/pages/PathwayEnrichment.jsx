@@ -12,6 +12,7 @@ import { availableAssays, readWhileBusy, useObjectInfo } from '../hooks/useObjec
 import { hasAttachedLiveRObject } from '../liveRState';
 import { publicErrorMessage } from '../publicError';
 import PageHeader from '../components/PageHeader';
+import ChangedSinceRun from '../components/ChangedSinceRun';
 import useProjectAnalysisJob from '../hooks/useProjectAnalysisJob';
 import { useSlurmTarget } from '../hooks/useSlurmTarget';
 import RunTargetSelect from '../components/RunTargetSelect';
@@ -189,7 +190,7 @@ export default function PathwayEnrichment({
   const {
     job, logs, artifacts, loading, refreshing, canceling, error, setError, lastRefreshedAt,
     terminal, refreshJobState, submitJob, cancelJob: cancelActiveJob,
-  } = useProjectAnalysisJob({ jobType: ENRICHMENT_JOB_TYPE, activeProjectId, selectedObjectId });
+  } = useProjectAnalysisJob({ jobType: ENRICHMENT_JOB_TYPE, activeProjectId, selectedObjectId, versions: currentWs?.objects });
   const runActive = Boolean(job?.id && !terminal);
   const [clock, setClock] = useState(() => Date.now());
   useEffect(() => {
@@ -584,6 +585,7 @@ export default function PathwayEnrichment({
             </div>
           </div>
 
+          {summary && <ChangedSinceRun versions={currentWs?.objects || []} resultVersionId={job?.analysisObjectId} currentVersionId={selectedObjectId} />}
           {summary ? (
             <div className="space-y-5">
               <div className="grid grid-cols-1 gap-3 md:grid-cols-4">

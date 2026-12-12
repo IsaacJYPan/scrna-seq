@@ -68,6 +68,7 @@ export default function ClusterAnnotationPanel({
   callApi,
   liveObjectAttached,
   markers,
+  markersOutdated = false,
   unsavedLiveChanges = false,
   onSaveCurrentAnalysis,
   checkpointSaveBusy = false,
@@ -120,7 +121,9 @@ export default function ClusterAnnotationPanel({
 
   useEffect(() => { loadClusters(); }, [loadClusters]);
 
-  const markerHints = useMemo(() => topGenesByGroup(markers), [markers]);
+  // Cluster 4 of an earlier clustering is not cluster 4 of this one, so genes
+  // from before a change are left out rather than shown beside the wrong cells.
+  const markerHints = useMemo(() => topGenesByGroup(markersOutdated ? null : markers), [markers, markersOutdated]);
   const clusterIds = clusters.map(row => row.value);
   const validationError = clusters.length ? validateAnnotation({ columnName, labels, clusters: clusterIds }) : null;
   const distinctLabels = new Set(clusterIds.map(cluster => String(labels[cluster] || '').trim()).filter(Boolean));
@@ -185,6 +188,11 @@ export default function ClusterAnnotationPanel({
           {prefilledFrom && (
             <p className="text-xs text-textMuted" role="status">
               Labels already in <code className="font-mono">{prefilledFrom}</code> are filled in. Edit them and apply again to update the column.
+            </p>
+          )}
+          {markersOutdated && markers?.length > 0 && (
+            <p className="text-sm text-amber-700 dark:text-amber-300" role="note">
+              The clusters may have changed since the marker genes above were found, so they are not listed here. Run marker analysis again to see genes for these clusters.
             </p>
           )}
           {/* On phones each cluster stacks into a row with a full-width label

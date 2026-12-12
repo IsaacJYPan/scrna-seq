@@ -32,6 +32,13 @@ describe('ClusterAnnotationPanel', () => {
     expect(screen.getByText('MS4A1')).toBeInTheDocument();
   });
 
+  it('leaves out genes found before the clusters changed', async () => {
+    renderPanel({ markersOutdated: true });
+    expect(await screen.findByLabelText('Label for cluster 0')).toBeInTheDocument();
+    expect(screen.queryByText('CD3E, IL7R')).not.toBeInTheDocument();
+    expect(screen.getByText(/Run marker analysis again to see genes for these clusters/)).toBeInTheDocument();
+  });
+
   it('fills in labels already applied to the clusters', async () => {
     const callApi = renderPanel({
       callApi: vi.fn(async () => ({ by: 'cell_type', values: [{ value: '0', count: 30, label: 'T cells' }, { value: '1', count: 20 }] })),

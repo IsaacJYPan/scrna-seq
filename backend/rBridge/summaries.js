@@ -94,6 +94,30 @@ function sanitizeChecksum(value) {
   return /^[0-9a-f]{64}$/.test(s) ? s : null;
 }
 
+// What a saved version changed compared with the one it continues from. An
+// empty object means nothing changed; null means it was not recorded.
+function sanitizeVersionChanges(value) {
+  // R writes an empty named list as [].
+  if (Array.isArray(value) && value.length === 0) return {};
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return null;
+  const out = {};
+  for (const key of ['cells', 'genes', 'clusters']) {
+    const from = sanitizeCount(value[key]?.from);
+    const to = sanitizeCount(value[key]?.to);
+    if (from !== null && to !== null) out[key] = { from, to };
+  }
+  for (const [key, name] of [['normalization', 'normalization'], ['variable_genes', 'variableGenes'], ['grouping', 'grouping']]) {
+    if (value[key] === true) out[name] = true;
+  }
+  for (const part of ['labels', 'maps']) {
+    for (const [kind, name] of [['added', 'Added'], ['changed', 'Changed'], ['removed', 'Removed']]) {
+      const names = sanitizeNameList(value[`${part}_${kind}`], 20);
+      if (names.length) out[`${part}${name}`] = names;
+    }
+  }
+  return out;
+}
+
 function sanitizePipelineSummary(body) {
   const b = body && typeof body === 'object' ? body : {};
   const s = b.summary && typeof b.summary === 'object' ? b.summary : {};
@@ -182,6 +206,8 @@ function sanitizePipelineSummary(body) {
     if (counts.length) out.samplesPerCondition = counts;
   }
 
+  const changes = sanitizeVersionChanges(s.changes);
+  if (changes) out.changes = changes;
   const reductions = sanitizeNameList(s.reductions);
   if (reductions.length) out.reductions = reductions;
   const cellMetadata = sanitizeCellMetadata(s.cell_metadata);

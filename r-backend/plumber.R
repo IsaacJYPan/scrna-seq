@@ -48,7 +48,7 @@ local({
   if (!length(source_files)) stop("Cannot locate the Plumber source directory.")
   runtime_dir <- dirname(normalizePath(source_files[[1L]], winslash = "/", mustWork = TRUE))
   runtime_env$workflow_runtime_root <- runtime_dir
-  for (module in c("sessionState.R", "storage.R", "publicParameters.R",
+  for (module in c("sessionState.R", "versionChanges.R", "storage.R", "publicParameters.R",
                    "enrichmentGsea.R", "cellChatInference.R", "conditionComparison.R", "conditionStudy.R",
                    "seuratPipelineCore.R", "workflowTrust.R", "standardFigures.R", "clusterMarkers.R", "clusterSweep.R")) {
     sys.source(file.path(runtime_dir, "lib", module), envir = runtime_env)
@@ -799,9 +799,11 @@ function(req, res) {
       else if (isTRUE(global_obj@misc$cairn_pipeline$qc)) "qc"
       else "raw"
     }, error = function(e) NULL)
+    # What this version changed, for its entry in the version list.
+    changes <- tryCatch(version_changes(live_saved_parts, version_parts(global_obj)), error = function(e) NULL)
     response_out <- list(
       ok = TRUE,
-      summary = list(
+      summary = c(if (is.null(changes)) list() else list(changes = changes), list(
         n_cells = ncol(global_obj),
         n_features = nrow(global_obj),
         n_clusters = length(cluster_counts),
@@ -810,7 +812,7 @@ function(req, res) {
         cluster_sizes = as.list(head(as.integer(cluster_counts), 256L)),
         assays = as.list(head(as.character(assays), 64L)),
         reductions = as.list(head(as.character(reductions), 64L))
-      ),
+      )),
       checkpoint = list(
         saved = TRUE,
         checksum_sha256 = checksum,
@@ -1635,6 +1637,7 @@ function(req, res) {
     prior_raw <- raw_obj
     prior_revision <- live_revision
     prior_saved_revision <- live_saved_revision
+    prior_saved_parts <- live_saved_parts
     prior_cache_keys <- ls(envir = active_sessions, all.names = TRUE)
     prior_cache <- lapply(prior_cache_keys, function(key) active_sessions[[key]])
     names(prior_cache) <- prior_cache_keys
@@ -1642,6 +1645,7 @@ function(req, res) {
     raw_obj <<- raw_loaded
     live_revision <<- 0
     live_saved_revision <<- 0
+    live_saved_parts <<- if (hydration_only) NULL else tryCatch(version_parts(global_obj), error = function(e) NULL)
 
     # Persist this exact private target before publishing the receipt. If receipt
     # publication reports a definite failure, restore the exact prior session so a
@@ -1659,6 +1663,7 @@ function(req, res) {
         raw_obj <<- prior_raw
         live_revision <<- prior_revision
         live_saved_revision <<- prior_saved_revision
+        live_saved_parts <<- prior_saved_parts
         current_cache_keys <- ls(envir = active_sessions, all.names = TRUE)
         if (length(current_cache_keys) > 0) {
           rm(list = current_cache_keys, envir = active_sessions)
