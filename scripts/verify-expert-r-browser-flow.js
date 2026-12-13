@@ -665,7 +665,7 @@ write_table(summary_table, "object-summary.csv")
     await page.getByRole('button', { name: /^R console/ }).click();
     await page.getByText(/administrator has revoked R execution/i).waitFor({ state: 'visible' });
     await page.screenshot({ path: path.join(rStatusScreenshots, 'access-revoked.png'), fullPage: true });
-    assert(await page.getByRole('button', { name: 'Check R availability', exact: true }).isEnabled(),
+    assert(await page.getByRole('button', { name: 'Check again', exact: true }).isEnabled(),
       'Revoked researchers must be able to inspect R setup/status.');
     assert(await page.getByRole('button', { name: 'Run R analysis', exact: true }).count() === 0,
       'Revoked researchers must not receive an execution control.');
