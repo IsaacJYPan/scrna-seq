@@ -1,5 +1,8 @@
 import { defineConfig } from 'vite';
 import react from '@vitejs/plugin-react';
+import fs from 'node:fs';
+import path from 'node:path';
+import zlib from 'node:zlib';
 
 const STANDARD_CHUNK_BUDGET = 600_000;
 const PLOTLY_CHUNK_BUDGET = 2_800_000;
@@ -27,8 +30,39 @@ function enforceChunkBudgets() {
   };
 }
 
+// Write .br and .gz copies of the larger text assets once at build time, so
+// the server can send them without compressing on every request
+// (backend/staticAssets.js). Skipped for the desktop build, which is served
+// over loopback.
+function precompressAssets() {
+  let outDir = 'dist';
+  return {
+    name: 'precompress-assets',
+    apply: 'build',
+    configResolved(config) { outDir = path.resolve(config.root, config.build.outDir); },
+    closeBundle() {
+      if (process.env.CAIRN_SKIP_PRECOMPRESS === '1') return;
+      const assets = path.join(outDir, 'assets');
+      if (!fs.existsSync(assets)) return;
+      for (const name of fs.readdirSync(assets)) {
+        if (!/\.(?:js|css|svg|json|wasm)$/.test(name)) continue;
+        const file = path.join(assets, name);
+        const source = fs.readFileSync(file);
+        if (source.length < 1024) continue;
+        fs.writeFileSync(file + '.br', zlib.brotliCompressSync(source, {
+          params: {
+            [zlib.constants.BROTLI_PARAM_QUALITY]: 11,
+            [zlib.constants.BROTLI_PARAM_SIZE_HINT]: source.length,
+          },
+        }));
+        fs.writeFileSync(file + '.gz', zlib.gzipSync(source, { level: 9 }));
+      }
+    },
+  };
+}
+
 export default defineConfig({
-  plugins: [react(), enforceChunkBudgets()],
+  plugins: [react(), enforceChunkBudgets(), precompressAssets()],
   resolve: { alias: { buffer: 'buffer/' } },
   define: { global: 'globalThis' },
   base: './',

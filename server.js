@@ -1,6 +1,7 @@
 const express = require('express');
 const cors = require('cors');
 const { createProxyServer } = require('httpxy');
+const { createStaticAssets } = require('./backend/staticAssets');
 const multer = require('multer');
 const path = require('path');
 const fs = require('fs');
@@ -891,9 +892,10 @@ app.use('/api', (req, res) => {
 
 const distPath = path.join(__dirname, 'dist');
 if (fs.existsSync(distPath)) {
-  app.use(express.static(distPath));
+  app.use(...createStaticAssets(distPath));
   // SPA routing fallback
   app.use((req, res) => {
+    res.setHeader('Cache-Control', 'no-cache');
     res.sendFile(path.join(distPath, 'index.html'));
   });
 } else {

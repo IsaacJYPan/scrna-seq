@@ -117,7 +117,11 @@ function stage(outDir) {
   fs.rmSync(outDir, { recursive: true, force: true });
   const files = trackedFiles();
   for (const file of files) copyFile(path.join(ROOT, file), path.join(outDir, file));
-  for (const file of walkFiles(path.join(ROOT, 'dist'))) copyFile(file, path.join(outDir, path.relative(ROOT, file)));
+  // Skip the .br/.gz copies made for the hosted server; the desktop app serves over loopback.
+  for (const file of walkFiles(path.join(ROOT, 'dist'))) {
+    if (/\.(?:br|gz)$/.test(file)) continue;
+    copyFile(file, path.join(outDir, path.relative(ROOT, file)));
+  }
 
   const packages = packageClosure(directPackages(files));
   for (const dir of packages) {
