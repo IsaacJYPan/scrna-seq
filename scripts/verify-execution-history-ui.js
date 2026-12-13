@@ -26,8 +26,8 @@ async function verifyExecutionHistoryUi({ page, fixtures, newSource, directory, 
     assert(await region.getByText(id, { exact: true }).count() >= 1, 'Selected execution lost its exact identity.');
   }
   async function expand(name) {
-    const detail = region.locator('details').filter({ has: page.locator('summary').filter({ hasText: new RegExp('^' + name) }) });
-    if (await detail.getAttribute('open') === null) await detail.locator('summary').click();
+    const detail = region.locator('details').filter({ has: page.locator(':scope > summary').filter({ hasText: new RegExp('^' + name) }) });
+    if (await detail.getAttribute('open') === null) await detail.locator(':scope > summary').click();
   }
   await open(fixtures.guided.id, 'guided');
   await expand('Code that ran'); await expand('Parameters'); await expand('Outputs');
