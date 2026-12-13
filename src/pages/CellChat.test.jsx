@@ -258,7 +258,7 @@ describe('CellChat durable worker UI', () => {
     expect(screen.getByText(/likely signals predicted from which genes each group makes/i)).toBeInTheDocument();
     expect(screen.getByText(/do not show that the cells actually signalled to each other/i)).toBeInTheDocument();
     expect(screen.getByText(/All cells are analyzed together as one sample/i)).toBeInTheDocument();
-    expect(screen.getByText(/Comparing conditions .* is not available here yet/i)).toBeInTheDocument();
+    expect(screen.getByText(/Conditions cannot be compared/i)).toBeInTheDocument();
   });
 
   it('lets project viewers inspect saved summaries but not start new CellChat work', () => {

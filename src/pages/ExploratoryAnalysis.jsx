@@ -303,7 +303,7 @@ export default function ExploratoryAnalysis({
   return (
     <div className="page-scroll custom-scrollbar text-text">
       <div className="page-column space-y-5">
-        <PageHeader title="Exploratory analysis" icon={BarChart3} description="Quick charts that summarise the whole dataset: how many cells fall in each cluster and sample, how a measurement is spread, or how a few genes differ between clusters." />
+        <PageHeader title="Exploratory analysis" icon={BarChart3} description="Explore cell counts, distributions and gene expression by group." />
         {blocked && <p role="status" className="rounded border border-amber-300 p-3 text-sm">{TARGET_DISCONNECTED_MESSAGE} Charts already shown stay here.</p>}
 
         {!canLaunch && (

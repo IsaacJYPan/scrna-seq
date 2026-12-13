@@ -1800,7 +1800,13 @@ export default function App() {
       />
       <main className="flex-1 flex flex-col relative overflow-hidden min-h-0 min-w-0">
         <h1 className="sr-only">{APP_NAME} Workbench — {TAB_TITLES[activeTab] || 'Current view'}</h1>
-        <ExecutionTargetIndicator deploymentPolicy={deploymentPolicy} userId={user?.id} pageLabel={activeTab === 'compute' ? 'Compute' : activeTab === 'account' ? 'Account' : ''} projectId={activeProjectIdForPipeline} projectName={currentWs?.projects?.find(project => project.id === activeProjectIdForPipeline)?.name || ''} onOpenProjects={returnToWorkspace} onOpenCompute={() => setActiveTab('compute')} />
+        <div className="flex shrink-0 flex-col border-b border-border bg-surface lg:flex-row">
+          <ExecutionTargetIndicator deploymentPolicy={deploymentPolicy} userId={user?.id} pageLabel={activeTab === 'compute' ? 'Compute' : activeTab === 'account' ? 'Account' : ''} projectId={activeProjectIdForPipeline} projectName={currentWs?.projects?.find(project => project.id === activeProjectIdForPipeline)?.name || ''} onOpenProjects={returnToWorkspace} onOpenCompute={() => setActiveTab('compute')} />
+          <AnalysisStatusBar datasetInfo={datasetInfo} unsavedLiveChanges={unsavedLiveChanges}
+            checkpointSaveState={checkpointSaveState} checkpointSaveBusy={checkpointSaveBusy}
+            onSave={() => void handleSaveLiveAnalysis()} onOpenHistory={() => setActiveTab('history')}
+            reopening={liveReopening} />
+        </div>
         {/* Notices float over the page so they never push its content around. */}
         <div className="pointer-events-none absolute bottom-4 right-4 z-40 flex w-[min(28rem,calc(100%-2rem))] flex-col gap-2">
           <div className="pointer-events-auto overflow-hidden rounded-lg shadow-lg empty:hidden"><SubmissionRecoveryNotice userId={user?.id} projectId={activeProjectIdForPipeline} onOpen={() => setActiveTab('history')} /></div>
@@ -1826,11 +1832,6 @@ export default function App() {
             </div>
           )}
         </div>
-        {/* Always shown while an object is selected, so pages keep one top edge. */}
-        <AnalysisStatusBar datasetInfo={datasetInfo} unsavedLiveChanges={unsavedLiveChanges}
-          checkpointSaveState={checkpointSaveState} checkpointSaveBusy={checkpointSaveBusy}
-          onSave={() => void handleSaveLiveAnalysis()} onOpenHistory={() => setActiveTab('history')}
-          reopening={liveReopening} />
         <FigureProjectProvider value={figureProjectValue}>
           <div id="main-content" tabIndex={-1} className="min-h-0 flex-1 focus:outline-none">{renderContent()}</div>
         </FigureProjectProvider>

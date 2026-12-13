@@ -302,7 +302,7 @@ export default function GeneViewer({ datasetInfo, pipelineState, userEmail, obje
 
       {/* Main plot area */}
       <div className="flex-1 min-w-0 flex flex-col px-4 py-6 sm:p-8 overflow-y-auto custom-scrollbar">
-        <PageHeader title="Gene expression" description="See how much of one gene each cluster makes, or where on the UMAP map it is made." className="mb-6" actions={<>
+        <PageHeader title="Gene expression" description="Compare expression by cluster or view it on the UMAP." className="mb-6" actions={<>
           {activeGene && (
             <div className="flex flex-wrap shrink-0 items-center gap-2 sm:gap-3 max-w-full">
               <div className="flex flex-wrap shrink-0 bg-surface rounded-lg p-1 border border-border">

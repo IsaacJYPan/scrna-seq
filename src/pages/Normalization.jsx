@@ -132,11 +132,7 @@ export default function Normalization({ callApi, datasetInfo, currentProvId: _cu
                 <option value="LogNormalize">Log normalize (standard)</option>
                 <option value="SCTransform">SCTransform</option>
               </select>
-              <p className="text-xs text-textMuted mt-1">
-                {method === 'SCTransform'
-                  ? 'Can work better when cells were sequenced to very different depths. Slower.'
-                  : 'The usual choice.'}
-              </p>
+              {method === 'SCTransform' && <p className="text-xs text-textMuted mt-1">Slower, but useful when sequencing depth varies widely.</p>}
             </div>
             <div>
               <label htmlFor="norm-n-features" className="block text-xs text-textMuted mb-1.5 font-medium" title="Highly variable features (nfeatures)">Genes that vary most</label>
@@ -146,7 +142,6 @@ export default function Normalization({ callApi, datasetInfo, currentProvId: _cu
                 onChange={e => setParam('nFeatures', e.target.value === '' ? '' : parseInt(e.target.value) || 0)}
                 className="w-full bg-surface border border-border rounded p-2.5 text-sm text-text focus:outline-none focus:border-primary"
               />
-              <p className="text-xs text-textMuted mt-1">How many of them later steps use. 2,000 is typical.</p>
             </div>
           </div>
 

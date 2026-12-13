@@ -158,7 +158,7 @@ async function workbench(browser, theme, width) {
   try {
     await page.goto(`http://localhost:${port}`, { waitUntil: 'networkidle' });
     await page.getByRole('button', { name: 'Add dataset', exact: true }).first().click();
-    await page.getByRole('button', { name: /PBMC 3k Demo Dataset/ }).click();
+    await page.getByRole('button', { name: /Try PBMC 3k/ }).click();
     await page.getByText('PBMC_3k_Tutorial', { exact: true }).first().waitFor();
     for (const destination of ['workspace', 'qc', 'pca', 'umap', 'inspect', 'normalize', 'cluster', 'featureplot', 'heatmap', 'dotplot', 'geneviewer']) {
       await navigate(page, destination);
@@ -210,7 +210,7 @@ async function workbench(browser, theme, width) {
         await pause(250); await hoverPlot(page, name + '-embedding', /^Cluster \d+$/);
       }
       if (destination === 'umap') {
-        const advanced = page.getByRole('button', { name: /^Advanced options/ });
+        const advanced = page.getByRole('button', { name: 'UMAP settings' });
         if (await advanced.getAttribute('aria-expanded') === 'false') await advanced.click();
         const distance = page.getByLabel('Minimum distance', { exact: true });
         await distance.fill('');
@@ -240,7 +240,7 @@ async function extraInteractions(browser) {
   try {
     await page.goto(`http://localhost:${port}`, { waitUntil: 'networkidle' });
     await page.getByRole('button', { name: 'Add dataset', exact: true }).first().click();
-    await page.getByRole('button', { name: /PBMC 3k Demo Dataset/ }).click();
+    await page.getByRole('button', { name: /Try PBMC 3k/ }).click();
     await page.getByText('PBMC_3k_Tutorial', { exact: true }).first().waitFor();
     await navigate(page, 'umap');
     let plot = page.locator('.js-plotly-plot:visible').first();
@@ -291,7 +291,7 @@ async function extraInteractions(browser) {
     const connection = page.getByRole('button', { name: 'Connection details', exact: true });
     check('Reduced motion removes prolonged transitions', await connection.evaluate(el => getComputedStyle(el).transitionDuration.split(',').every(value => parseFloat(value) <= 0.01)));
     await page.getByRole('button', { name: '2D', exact: true }).click();
-    const advancedOptions = page.getByRole('button', { name: /^Advanced options/ });
+    const advancedOptions = page.getByRole('button', { name: 'UMAP settings' });
     if (await advancedOptions.getAttribute('aria-expanded') === 'false') await advancedOptions.click();
     const minDistance = page.getByLabel('Minimum distance', { exact: true });
     const rerunUmap = page.getByRole('button', { name: /Run again|^Run UMAP$/ });

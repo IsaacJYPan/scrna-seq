@@ -313,7 +313,7 @@ async function main() {
     await page.getByText('DB Flow Project').first().waitFor({ timeout: 10_000 });
 
     await page.getByRole('button', { name: /Add dataset/i }).first().click();
-    await page.getByRole('button', { name: /PBMC 3k Demo Dataset/i }).click();
+    await page.getByRole('button', { name: /Try PBMC 3k/i }).click();
     await page.locator('text=PBMC_3k_Tutorial').first().waitFor({ timeout: 10_000 });
 
     await page.getByRole('button', { name: /^Quality Control$/i }).click();

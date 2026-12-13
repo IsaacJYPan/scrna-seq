@@ -408,7 +408,7 @@ export default function QualityControl({ callApi, datasetInfo, currentProvId, op
   return (
     <div className="page-scroll custom-scrollbar">
       {/* Header */}
-      <PageHeader title="Quality control" description="Remove damaged cells and empty droplets before analysis. Look at the plots below to choose the limits." className="mb-6" actions={<>
+      <PageHeader title="Quality control" description="Use the plots to set filtering thresholds." className="mb-3" actions={<>
           {result && (
             <button
               className="btn btn-secondary"
@@ -428,8 +428,8 @@ export default function QualityControl({ callApi, datasetInfo, currentProvId, op
         </>} />
 
       {canMutate && laterSteps.length > 0 && (
-        <p role="note" className="mb-6 rounded-lg border border-amber-500/30 bg-amber-500/10 px-4 py-3 text-sm text-amber-900 dark:text-amber-200">
-          Filtering again starts over from the original cells and clears the later steps already run here ({laterSteps.join(', ')}). You will need to run them again afterwards.
+        <p role="note" className="mb-3 rounded-lg border border-amber-500/30 bg-amber-500/10 px-4 py-3 text-sm text-amber-900 dark:text-amber-200">
+          Filtering again starts from the original cells and clears {laterSteps.join(', ')}. Run those steps again afterwards.
         </p>
       )}
 
@@ -463,7 +463,7 @@ export default function QualityControl({ callApi, datasetInfo, currentProvId, op
           ['RNA counts', stats?.counts[0].value],
         ].filter(([, value]) => value != null);
         return (
-          <div className={`card px-4 py-3 mb-4 border-t-4 ${result ? 'border-t-success' : 'border-t-primary/50'}`}>
+          <div className={`card px-4 py-2 mb-3 border-t-4 ${result ? 'border-t-success' : 'border-t-primary/50'}`}>
             <div className="flex flex-wrap items-center gap-x-5 gap-y-2">
               <h3 className="text-sm font-semibold text-text">Filtering done</h3>
               <div className="flex items-baseline gap-2">
@@ -478,7 +478,7 @@ export default function QualityControl({ callApi, datasetInfo, currentProvId, op
               {Number.isFinite(distributions?.n_features) && <span className="text-xs text-textMuted">{distributions.n_features.toLocaleString()} genes measured</span>}
             </div>
             {(medians.length > 0 || removed.length > 0) && (
-              <div className="mt-2 pt-2 border-t border-border/70 flex flex-wrap gap-x-4 gap-y-1 text-xs text-textMuted">
+              <div className="mt-1 flex flex-wrap gap-x-4 gap-y-1 text-xs text-textMuted">
                 {medians.length > 0 && <span>Typical cell: {medians.map(([label, value]) => `${label} ${value}`).join(' · ')}</span>}
                 {removed.length > 0 && <span className="text-danger">Removed {removed.map(([label, value]) => `${Number(value).toLocaleString()} ${label}`).join(' · ')}</span>}
               </div>
@@ -495,10 +495,10 @@ export default function QualityControl({ callApi, datasetInfo, currentProvId, op
                 This analysis was filtered at: mitochondrial RNA ≤ {recordedThresholds.mtCutoff}% · genes {recordedThresholds.minFeatures}–{recordedThresholds.maxFeatures} · RNA counts ≥ {recordedThresholds.minCounts}.
               </p>
             )}
-            {(summary?.message || (!result && pipelineState?.qc)) && (
+            {summary?.message && (
               <p className="text-xs text-textMuted mt-2 flex items-center gap-2">
                 <Check size={14} className="text-success" />
-                <span>{summary?.message || <>Filtering is done. To use different limits, change them below and click <strong>Filter again</strong>; it starts from all the original cells.</>}</span>
+                <span>{summary.message}</span>
               </p>
             )}
           </div>
@@ -506,8 +506,8 @@ export default function QualityControl({ callApi, datasetInfo, currentProvId, op
       })()}
 
       {/* Manual Threshold Controls */}
-      <fieldset disabled={!canMutate} className="card p-6 mb-8 border-l-4 border-l-primary relative overflow-hidden disabled:opacity-60">
-        <div className="flex flex-col gap-3 mb-5 sm:flex-row sm:items-center sm:justify-between">
+      <fieldset disabled={!canMutate} className="card p-4 mb-4 border-l-4 border-l-primary relative overflow-hidden disabled:opacity-60">
+        <div className="flex flex-col gap-3 mb-3 sm:flex-row sm:items-center sm:justify-between">
           <h3 className="font-bold flex items-center gap-2 text-text">
             Filtering thresholds
           </h3>

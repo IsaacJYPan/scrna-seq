@@ -344,8 +344,8 @@ describe('Workspace backend-backed project/object UI', () => {
 
     fireEvent.click(screen.getAllByRole('button', { name: /Add dataset/i })[0]);
     // Server-dependent sources wait for the server's answer before they can be chosen.
-    await waitFor(() => expect(screen.getByRole('button', { name: /PBMC 3k Demo Dataset/i })).toBeEnabled());
-    fireEvent.click(screen.getByRole('button', { name: /PBMC 3k Demo Dataset/i }));
+    await waitFor(() => expect(screen.getByRole('button', { name: /Try PBMC 3k/i })).toBeEnabled());
+    fireEvent.click(screen.getByRole('button', { name: /Try PBMC 3k/i }));
 
     await waitFor(() => {
       expect(onCreateAnalysisObjectForLoad).toHaveBeenCalledWith({
@@ -381,9 +381,9 @@ describe('Workspace backend-backed project/object UI', () => {
     });
     fireEvent.click(screen.getAllByRole('button', { name: /Add dataset/i })[0]);
     // An unavailable demo moves out of the way, under More sources.
-    await waitFor(() => expect(screen.queryByRole('button', { name: /PBMC 3k Demo Dataset/i })).not.toBeInTheDocument());
+    await waitFor(() => expect(screen.queryByRole('button', { name: /Try PBMC 3k/i })).not.toBeInTheDocument());
     fireEvent.click(screen.getByRole('button', { name: /More sources and options/i }));
-    expect(screen.getByRole('button', { name: /PBMC 3k Demo Dataset/i })).toBeDisabled();
+    expect(screen.getByRole('button', { name: /Try PBMC 3k/i })).toBeDisabled();
     expect(screen.getByText(/demo data is not installed/i)).toBeInTheDocument();
   });
 
@@ -431,8 +431,8 @@ describe('Workspace backend-backed project/object UI', () => {
 
     fireEvent.click(screen.getAllByRole('button', { name: /Add dataset/i })[0]);
     // Server-dependent sources wait for the server's answer before they can be chosen.
-    await waitFor(() => expect(screen.getByRole('button', { name: /PBMC 3k Demo Dataset/i })).toBeEnabled());
-    fireEvent.click(screen.getByRole('button', { name: /PBMC 3k Demo Dataset/i }));
+    await waitFor(() => expect(screen.getByRole('button', { name: /Try PBMC 3k/i })).toBeEnabled());
+    fireEvent.click(screen.getByRole('button', { name: /Try PBMC 3k/i }));
 
     await waitFor(() => {
       expect(onAnalysisObjectLoadFailed).toHaveBeenCalledWith(
@@ -522,7 +522,7 @@ describe('Workspace backend-backed project/object UI', () => {
     });
 
     fireEvent.click(screen.getAllByRole('button', { name: /Add dataset/i })[0]);
-    await waitFor(() => expect(screen.getByRole('button', { name: /PBMC 3k Demo Dataset/i })).toBeEnabled());
+    await waitFor(() => expect(screen.getByRole('button', { name: /Try PBMC 3k/i })).toBeEnabled());
     expect(screen.getByRole('button', { name: /Upload 10x .h5 files/i })).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /10x folder on this computer/i })).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /Several 10x folders/i })).not.toBeInTheDocument();

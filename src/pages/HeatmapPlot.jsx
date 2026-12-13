@@ -146,7 +146,9 @@ export default function HeatmapPlot({ datasetInfo, pipelineState, sessionReady, 
 
   return (
     <div className="h-full w-full flex flex-col bg-background overflow-y-auto custom-scrollbar">
-      <PageHeader title="Heatmap" description="The genes that most set each cluster apart. Each row is one gene: red means a cluster makes more of it than the other clusters do, blue means less." className="px-4 sm:px-8 pt-6 sm:pt-8 pb-4 border-b border-border" actions={
+      <PageHeader title="Heatmap" description={scaled
+        ? 'Each row is a gene. Red shows higher expression relative to other clusters, blue shows lower.'
+        : 'Each row shows a gene’s average expression across clusters.'} className="px-4 sm:px-8 pt-6 sm:pt-8 pb-4 border-b border-border" actions={
 <div className="flex flex-wrap items-center gap-3">
           <label className="inline-flex items-center gap-2 text-xs text-textMuted font-medium" title="Show each gene relative to its own average across clusters. Turn off to see raw average expression.">
             <input type="checkbox" checked={scaled} onChange={e => setScaled(e.target.checked)} />

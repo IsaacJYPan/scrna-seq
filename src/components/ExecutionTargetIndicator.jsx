@@ -1,4 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
+import { Wifi } from 'lucide-react';
 import DetailsPopover from './DetailsPopover';
 import ServerReadiness from './ServerReadiness';
 import useExecutionTarget from '../runtime/useExecutionTarget';
@@ -46,7 +47,7 @@ export default function ExecutionTargetIndicator({ deploymentPolicy = {}, projec
   const [verdict, setVerdict] = useState(null);
   useEffect(() => { setVerdict(null); }, [projectId, disconnected, runner?.id]);
   const setupAttention = !runner && !runnerRequired && verdict?.ok === false;
-  return <><div ref={bar} aria-label="Execution target" className="shrink-0 h-12 flex items-center justify-between gap-3 border-b border-border bg-surface px-4 text-xs text-text">
+  return <><div ref={bar} aria-label="Execution target" className="min-w-0 min-h-9 lg:min-h-12 lg:flex-1 flex items-center justify-between gap-1 sm:gap-3 px-3 text-xs text-text">
     <div className="min-w-0 flex-1">
       {pageLabel
         ? <span className="block truncate text-sm font-semibold">{pageLabel}</span>
@@ -54,7 +55,7 @@ export default function ExecutionTargetIndicator({ deploymentPolicy = {}, projec
         ? <button type="button" onClick={onOpenProjects} title={projectName ? `${projectName}. Switch project` : "Switch project"} className="flex min-w-0 max-w-full overflow-hidden rounded px-1 -mx-1 text-left text-sm font-semibold hover:bg-black/5 dark:hover:bg-white/5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"><span className="min-w-0 truncate">{projectName || 'Select a project'}</span></button>
         : <span className="block truncate text-sm font-semibold" title={projectName || undefined}>{projectName || 'No project selected'}</span>}
     </div>
-    <div className="min-w-0 text-right">
+    <div className="min-w-0 max-w-[45%] text-right">
       {/* A status, not a control: the dot keeps it from reading as a link
           beside the Connection details button. */}
       <span className="flex items-center justify-end gap-1.5 truncate text-textMuted">
@@ -68,7 +69,7 @@ export default function ExecutionTargetIndicator({ deploymentPolicy = {}, projec
       </span>}
       {(error || connectionError) && <span role="status" className="block truncate" title={error || connectionError}>Connection needs attention</span>}
     </div>
-    <DetailsPopover label="Connection details" className="shrink-0" summaryClassName="inline-flex min-h-8 cursor-pointer list-none select-none items-center rounded px-2 text-xs font-medium text-textMuted hover:bg-black/5 hover:text-text dark:hover:bg-white/5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary">
+    <DetailsPopover label={<><span className="sr-only xl:not-sr-only">Connection details</span><Wifi size={16} className="xl:hidden" aria-hidden="true" /></>} className="shrink-0" summaryClassName="inline-flex min-h-8 cursor-pointer list-none select-none items-center rounded px-2 text-xs font-medium text-textMuted hover:bg-black/5 hover:text-text dark:hover:bg-white/5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary">
       {verdict && !runner && !runnerRequired && <p role="status" className={`mb-3 font-medium ${verdict.ok ? 'text-success' : verdict.ok === false ? 'text-amber-800 dark:text-amber-200' : 'text-textMuted'}`}>{verdict.text}</p>}
       <p className="font-medium break-words">Server: {target?.name || endpoint}</p>
       {target && <p className="mt-1 break-all text-textMuted">{endpoint}</p>}

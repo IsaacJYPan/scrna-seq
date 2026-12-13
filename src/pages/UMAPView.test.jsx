@@ -8,9 +8,9 @@ const { plotRenderSpy, supportsWebGLMock } = vi.hoisted(() => ({
 }));
 
 vi.mock('../components/Plot', () => ({
-  default: ({ data = [], layout }) => {
+  default: ({ data = [], layout, onInitialized }) => {
     plotRenderSpy(data, layout);
-    return <div data-testid="plot-stub" />;
+    return <div data-testid="plot-stub">{onInitialized && <button onClick={onInitialized}>Finish drawing</button>}</div>;
   },
   supportsWebGL: supportsWebGLMock,
   getPlotHoverStyle: theme => ({ theme }),
@@ -151,7 +151,7 @@ describe('UMAPView', () => {
     const callApi = vi.fn(async () => ({ result: { ...resultPayload().result, exists: true,
       restored: true, n_components: 2, settings: { dims: 2, n_neighbors: 2, min_dist: 0, seed: 42 } } }));
     render(<UMAPView {...baseProps({ callApi })} />);
-    await screen.findByText(/Showing the saved UMAP/);
+    await screen.findByTitle('Showing the saved UMAP');
     expect(screen.getByLabelText(/Minimum distance/)).toHaveValue(0);
     expect(screen.getByLabelText(/Minimum distance/)).toHaveAttribute('aria-invalid', 'false');
     expect(screen.getByRole('button', { name: /Run again/i })).toBeEnabled();
@@ -279,9 +279,10 @@ describe('UMAPView', () => {
     const callApi = vi.fn(async () => ({ result: { ...resultPayload().result, exists: true,
       restored: true, n_components: 2, settings: { dims: 10, n_neighbors: 20, min_dist: 0.25, seed: 42 } } }));
     render(<UMAPView {...baseProps({ callApi })} />);
-    await screen.findByText(/Showing the saved UMAP/);
-    expect(screen.getByText('Settings used').closest('details')).not.toHaveAttribute('open');
-    fireEvent.click(screen.getByText('Settings used'));
+    await screen.findByTitle('Showing the saved UMAP');
+    expect(screen.getByText('Settings used')).not.toBeVisible();
+    fireEvent.click(screen.getByRole('button', { name: 'UMAP settings' }));
+    expect(screen.getByText('Settings used')).toBeVisible();
     expect(screen.getByText('Settings used').parentElement).toHaveTextContent('PCA components: 10. Neighbours: 20. Minimum distance: 0.25. Random seed: 42.');
     expect(callApi).toHaveBeenCalledTimes(1);
     expect(callApi).toHaveBeenCalledWith('/reduction-results?reduction=umap', expect.any(Object), { useCache: false });
@@ -328,6 +329,15 @@ describe('UMAPView', () => {
     expect(screen.queryByTestId('plot-stub')).not.toBeInTheDocument();
   });
 
+  it('keeps a loading message until Plotly finishes the first 3D draw', async () => {
+    const callApi = vi.fn(async () => ({ result: { exists: true, restored: true, n_components: 3,
+      trace_data: [{ name: 'Cluster 0', x: [1], y: [2], z: [3] }], settings: {} } }));
+    render(<UMAPView {...baseProps({ callApi })} />);
+    await screen.findByText('Rendering 3D map…');
+    fireEvent.click(screen.getByText('Finish drawing'));
+    expect(screen.queryByText('Rendering 3D map…')).not.toBeInTheDocument();
+  });
+
   it('preserves a saved 3D embedding as an explicit 2D projection without WebGL', async () => {
     supportsWebGLMock.mockReturnValue(false);
     const callApi = vi.fn(async () => ({ result: { exists: true, restored: true, n_components: 3,
@@ -342,7 +352,7 @@ describe('UMAPView', () => {
     const callApi = vi.fn(async () => ({ result: { ...resultPayload().result, exists: true,
       restored: true, n_components: 2, settings: {} } }));
     render(<UMAPView {...baseProps({ callApi, pipelineState: { pca: false, umap: true } })} />);
-    await screen.findByText(/Showing the saved UMAP/);
+    await screen.findByTitle('Showing the saved UMAP');
     expect(screen.getByRole('button', { name: /Run again/ })).toBeDisabled();
     // Only read-only reads of the saved 2D and 3D embeddings; nothing is recomputed.
     expect(callApi.mock.calls.map(([path]) => path.split('&')[0]).sort())

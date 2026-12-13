@@ -239,8 +239,8 @@ describe('PathwayEnrichment durable worker UI', () => {
 
     expect(await screen.findByText(/Running for 1m/)).toBeInTheDocument();
     expect(screen.getByRole('button', { name: /Running…/ })).toBeDisabled();
-    expect(screen.getByText(/A run is in progress/)).toBeInTheDocument();
-    expect(screen.getByText('Run in progress')).toBeInTheDocument();
+    expect(screen.getByText(/Finish or cancel this run before starting another/)).toBeInTheDocument();
+    expect(screen.getByText(/leading pathways will appear when this run finishes/)).toBeInTheDocument();
     expect(screen.queryByText('No pathways yet')).not.toBeInTheDocument();
   });
 

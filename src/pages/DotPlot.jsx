@@ -227,7 +227,7 @@ export default function DotPlot({ datasetInfo, pipelineState, sessionReady, user
 
   return (
     <div className="h-full w-full flex flex-col bg-background overflow-y-auto custom-scrollbar">
-      <PageHeader title="Dot plot" description="Compare a few genes across clusters at once. A bigger dot means more of the cluster's cells make the gene; a lighter colour means they make more of it." className="px-4 sm:px-8 pt-6 sm:pt-8 pb-4 border-b border-border" actions={
+      <PageHeader title="Dot plot" description="Larger dots mean more cells express the gene. Lighter dots mean higher average expression." className="px-4 sm:px-8 pt-6 sm:pt-8 pb-4 border-b border-border" actions={
 <div className="flex min-w-0 flex-col gap-2 items-start sm:items-end">
           <div className="relative flex flex-wrap items-center gap-2">
           {/* Leftmost, so the input and Plot button stay put when it appears. */}

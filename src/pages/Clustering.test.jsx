@@ -35,7 +35,7 @@ it('shows an existing clustering from the analysis without running it again', as
     : {});
   render(<Clustering {...props} sessionReady pipelineState={{ pca: true, cluster: true }} callApi={callApi} />);
   const saved = await screen.findByRole('region', { name: 'Saved clustering' });
-  await waitFor(() => expect(saved).toHaveTextContent('Showing the saved clusters.'));
+  await waitFor(() => expect(saved).toHaveTextContent('Saved clusters'));
   expect(saved).toHaveTextContent('Clusters3');
   expect(saved).toHaveTextContent('Cells705');
   // Only a cached lookup may touch /cluster; nothing is recomputed.

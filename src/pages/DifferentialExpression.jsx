@@ -309,7 +309,7 @@ export default function DifferentialExpression({
     <div className="page-scroll custom-scrollbar">
       <div className="mx-auto flex max-w-6xl flex-col gap-4">
         <PageHeader title="Marker genes" description={<>
-          Find the genes that are higher in each group of cells than in the rest.
+          Compare gene expression in each group against the rest.
         </>} actions={<>
 
             <button
@@ -570,7 +570,7 @@ export default function DifferentialExpression({
             </EmptyNotice>
           ) : job && !terminal ? (
             <EmptyNotice title="Finding marker genes…">
-              This usually takes a minute or two. The results appear here when it finishes; the page updates on its own.
+              Results update automatically.
             </EmptyNotice>
           ) : (
             <EmptyNotice title="No marker genes yet">

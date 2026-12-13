@@ -186,12 +186,12 @@ export default function FeaturePlot({ datasetInfo, pipelineState, sessionReady, 
   }
 
   if (!hasUmap) {
-    return <div className="h-full overflow-y-auto bg-background"><PageHeader title="Feature Plot" description="Colour each cell on the UMAP map by how much of one gene it makes. Darker cells make more." className="px-4 sm:px-8 pt-6 pb-4 border-b border-border" /><UmapPrerequisiteNotice onNavigateToUmap={onNavigateToUmap} /></div>;
+    return <div className="h-full overflow-y-auto bg-background"><PageHeader title="Feature Plot" description="Colour cells by gene expression on the UMAP." className="px-4 sm:px-8 pt-6 pb-4 border-b border-border" /><UmapPrerequisiteNotice onNavigateToUmap={onNavigateToUmap} /></div>;
   }
 
   return (
     <div className="h-full w-full flex flex-col bg-background overflow-y-auto custom-scrollbar">
-      <PageHeader title="Feature Plot" description="Colour each cell on the UMAP map by how much of one gene it makes. Darker cells make more." className="px-4 sm:px-8 pt-6 sm:pt-8 pb-4 border-b border-border" actions={
+      <PageHeader title="Feature Plot" description="Colour cells by gene expression on the UMAP." className="px-4 sm:px-8 pt-6 sm:pt-8 pb-4 border-b border-border" actions={
 <div className="relative flex flex-wrap min-w-0 items-center gap-2">
           {/* Leftmost, so the input and Plot button stay put when it appears. */}
           {plotData && (

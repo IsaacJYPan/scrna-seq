@@ -338,7 +338,7 @@ export default function LoadModal({
       id: 'demo',
       common: true,
       icon: <FlaskConical size={22} className="text-primary" />,
-      title: 'PBMC 3k Demo Dataset',
+      title: 'Try PBMC 3k',
       desc: demoInstalled === false
         ? 'The demo data is not installed on this analysis server.'
         : '2,700 blood immune cells from 10x Genomics. A quick way to try every step.',
@@ -621,7 +621,6 @@ export default function LoadModal({
           <div className="sticky top-0 z-10 flex items-center justify-between rounded-t-2xl bg-slate-900 px-7 pt-7 pb-5 border-b border-slate-800">
             <div>
               <h3 id="dataset-loader-title" className="text-lg font-semibold text-text tracking-tight">Add dataset</h3>
-              <p className="text-xs text-slate-400 mt-0.5">Where is your data? Most people start with Cell Ranger .h5 files.</p>
             </div>
             <button onClick={requestClose} disabled={isLoading} aria-label="Close dataset loader" className="p-2 rounded-lg hover:bg-slate-800 text-slate-400 hover:text-white transition">
               <X size={16} />

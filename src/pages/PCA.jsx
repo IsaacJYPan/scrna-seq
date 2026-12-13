@@ -126,7 +126,7 @@ export default function PCA({ callApi, datasetInfo, currentProvId: _currentProvI
 
   return (
     <div className="page-scroll custom-scrollbar">
-      <PageHeader title="Principal Component Analysis" description="Summarize thousands of genes into a few dozen main patterns of variation (principal components). Clustering and UMAP use these." className="mb-6" actions={<>
+      <PageHeader title="Principal Component Analysis" description="Choose the components to use for clustering and UMAP." className="mb-6" actions={<>
           {result?.provenance?.id && (
             <button
               className="text-primary border border-primary/50 hover:bg-primary/10 px-3 py-2 rounded text-sm flex items-center gap-2 transition"
