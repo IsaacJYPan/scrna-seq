@@ -1,7 +1,7 @@
 import React from 'react';
 import { createRoot } from 'react-dom/client';
 import PlotlyRenderer from '../../src/components/PlotlyRenderer';
-import Plotly from '../../src/components/plotlyRuntime';
+import Plotly, { ensure3d } from '../../src/components/plotlyRuntime';
 
 const x = [1, 2, 3, 4, 5];
 const y = [2, 5, 3, 4, 1];
@@ -24,6 +24,8 @@ const traces = [
 ];
 
 window.chartAcceptance = (async () => {
+  // 3D support loads on demand, as it does when the app opens a 3D view.
+  await ensure3d();
   const supported = Object.keys(Plotly.PlotSchema.get().traces);
   if (supported.some((type) => /scattergeo|choropleth|densitymap|scattermap/.test(type)))
     throw new Error('Geographic traces are registered');
