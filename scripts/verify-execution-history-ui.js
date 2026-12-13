@@ -171,7 +171,7 @@ createRoot(document.getElementById('root')).render(<div className="mx-auto max-w
     const viewerPage = await viewerContext.newPage(); await viewerPage.goto(url, { waitUntil: 'domcontentloaded' }); await openExecutionHistory(viewerPage);
     const viewerRegion = viewerPage.getByRole('region', { name: 'Run records', exact: true });
     await viewerRegion.getByRole('button', { name: new RegExp(newSource.id) }).click();
-    await viewerRegion.getByText(/require separate sharing authorization/).waitFor();
+    await viewerRegion.getByText(/have not been shared with you/).waitFor();
     assert(!(await viewerRegion.innerText()).includes(newSource.code), 'Collaborator activity disclosed creator-private code.');
     await viewerRegion.getByLabel('Run type').selectOption('live-r');
     await viewerRegion.getByText('No runs of this type yet.', { exact: true }).waitFor();
