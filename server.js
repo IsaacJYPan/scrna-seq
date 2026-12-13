@@ -461,6 +461,8 @@ app.use(agentCredentialGuard({ hasSessionCookie }));
 // cookie cross-origin (when the API is on a different origin than the frontend).
 // Origin is reflected only from the configured allowlist; requests without an
 // Origin header (same-origin, server-to-server, tests) are allowed.
+app.use(require('./backend/apiCompression').apiCompression());
+
 app.use(cors({
   origin(origin, cb) {
     if (!origin) return cb(null, true);

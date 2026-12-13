@@ -3853,9 +3853,9 @@ function(res, reduction = "umap", group_by = "", image = "") {
       index <- selected[labels[selected] == group]
       name <- if (grepl("^[0-9]+$", group) && (!nzchar(group_by) || identical(group_by, "seurat_clusters"))) paste("Cluster", group) else group
       trace <- list(name = bounded_public_labels(name),
-                    x = as.numeric(emb[index, 1L]), y = as.numeric(emb[index, 2L]))
+                    x = plot_values(emb[index, 1L]), y = plot_values(emb[index, 2L]))
       if (!is.null(summaries)) trace$summary <- summaries[[match(group, groups)]]
-      if (dimensions == 3L) trace$z <- as.numeric(emb[index, 3L])
+      if (dimensions == 3L) trace$z <- plot_values(emb[index, 3L])
       trace
     })
     result <- list(exists = TRUE, restored = TRUE, reduction = reduction,
@@ -4180,11 +4180,11 @@ function(res, dims = 15, n_components = 2, n_neighbors = 30, min_dist = 0.3, see
       el <- list(
         name = name_val,
         summary = summaries[[match(cl, returned_cluster_levels)]],
-        x = as.numeric(emb[idx, 1]),
-        y = as.numeric(emb[idx, 2])
+        x = plot_values(emb[idx, 1]),
+        y = plot_values(emb[idx, 2])
       )
       if (n_components >= 3) {
-        el$z = as.numeric(emb[idx, 3])
+        el$z = plot_values(emb[idx, 3])
       }
       return(el)
     })
@@ -4254,7 +4254,7 @@ function(res, gene) {
   
   result <- list(
     gene = gene,
-    expression = as.numeric(expr_data[[gene]]),
+    expression = plot_values(expr_data[[gene]]),
     clusters = bounded_public_labels(expr_data$ident),
     n_cells = total_cells,
     n_values = nrow(expr_data),
@@ -4269,8 +4269,8 @@ function(res, gene) {
   }
   
   if (!is.null(umap_coords)) {
-    result$u1 <- as.numeric(umap_coords[, 1])
-    result$u2 <- as.numeric(umap_coords[, 2])
+    result$u1 <- plot_values(umap_coords[, 1])
+    result$u2 <- plot_values(umap_coords[, 2])
   }
   
   result
@@ -4308,9 +4308,9 @@ function(res, gene, reduction = "umap", image = "") {
   expr <- as.numeric(expr_data[[gene]])
   list(
     gene = gene,
-    expression = expr,
-    u1 = as.numeric(umap_coords[, 1]),
-    u2 = as.numeric(umap_coords[, 2]),
+    expression = plot_values(expr),
+    u1 = plot_values(umap_coords[, 1]),
+    u2 = plot_values(umap_coords[, 2]),
     n_cells = total_cells,
     n_values = nrow(expr_data),
     sampled = total_cells > nrow(expr_data),

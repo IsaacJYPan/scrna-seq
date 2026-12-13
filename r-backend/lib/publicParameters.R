@@ -340,3 +340,8 @@ public_compute_admission_response <- function(res, error) {
   res$status <- 413
   list(error = conditionMessage(error))
 }
+
+# Per-cell values sent for drawing (plot coordinates, expression colours).
+# Seven significant digits is far below what a plot can show and roughly
+# halves the JSON, which is serialized at full precision for statistics.
+plot_values <- function(x) signif(as.numeric(x), 7L)
