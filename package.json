@@ -179,7 +179,7 @@
     "globals": "^17.14.0",
     "hyparquet-writer": "0.18.0",
     "jsdom": "^29.1.1",
-    "lucide-react": "^1.70.0",
+    "lucide-react": "^1.89.0",
     "pixelmatch": "^8.0.0",
     "playwright": "^1.65.1",
     "plotly.js": "3.7.0",
