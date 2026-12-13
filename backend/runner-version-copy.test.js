@@ -138,17 +138,16 @@ describe.skipIf(!CONFIGURED)('saved versions copied from a connected computer', 
     expect(uploads()).toHaveLength(0);
   });
 
-  it('leaves a large version kept as one whole file for Copy to server', async () => {
+  it('packs a large version kept as one whole file on the computer and copies it by itself', async () => {
     const whole = await saveOnComputer(Buffer.concat([matrix, matrix, matrix]), { pack: false });
     await share();
     const runners = integration();
     await runners.copySharedVersions(computer.runnerId);
-    expect(local.sizeOf(whole.key)).toBeNull();
-    await expect(runners.checkObjectPlacement(bob.user.id, project.id, whole.objectId))
-      .rejects.toMatchObject({ message: expect.stringContaining('Ask them to copy it') });
-    await runners.startCheckpointTransfer(alice.user.id, project.id, whole.objectId);
     await runners.awaitCheckpointTransfers();
     expect(await local.inspect(whole.key, whole.record)).toMatchObject(whole.record);
+    expect(fs.existsSync(whole.file)).toBe(false);
+    expect(fs.existsSync(`${whole.file}.pieces.json`)).toBe(true);
+    await expect(runners.checkObjectPlacement(bob.user.id, project.id, whole.objectId)).resolves.toBeUndefined();
   });
 
   it('accepts only the pieces of the requested version, and continues an interrupted copy', async () => {
