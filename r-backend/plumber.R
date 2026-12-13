@@ -14,7 +14,13 @@ runtime_package_available <- local({
   checked <- new.env(parent=emptyenv())
   function(pkg) {
     manifest_path <- Sys.getenv("CAIRN_R_PACKAGE_MANIFEST", unset="")
-    if (!nzchar(manifest_path)) return(requireNamespace(pkg, quietly=TRUE))
+    # Without an image manifest, check installation only. Loading each optional
+    # package (CellChat, clusterProfiler, GO.db...) just to answer a health
+    # check costs ~260 MB and several seconds in every R process. A broken
+    # install still fails, with its own error, when the feature runs.
+    if (!nzchar(manifest_path)) {
+      return(isNamespaceLoaded(pkg) || nzchar(system.file(package=pkg)))
+    }
     if (exists(pkg, envir=checked, inherits=FALSE)) return(checked[[pkg]])
     if (is.null(manifest)) {
       manifest <<- jsonlite::fromJSON(manifest_path, simplifyVector=FALSE)
