@@ -33,7 +33,9 @@ const STANDALONE_WORKER_DEFAULTS = Object.freeze({
   healthHost: '127.0.0.1',
   healthPort: 3101,
 });
-const RUNTIME_STATUS_INTERVAL_MS = 5000;
+// Status changes publish immediately; this only refreshes the row so a crashed
+// worker drops out after the stale window (3 missed refreshes).
+const RUNTIME_STATUS_INTERVAL_MS = 15000;
 
 function strictInteger(raw, name, options = {}) {
   const value = raw === undefined || raw === null || String(raw).trim() === ''

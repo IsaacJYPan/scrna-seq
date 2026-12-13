@@ -130,7 +130,7 @@ const {
 // lifetime, so reusing that key here would make it deadlock its own claim call.
 const WORKER_CLAIM_GATE_LOCK = [0x5343524e, 520];
 const WORKER_RUNTIME_STATES = new Set(['ready', 'draining', 'unavailable']);
-const DEFAULT_WORKER_RUNTIME_STALE_AFTER_MS = 15000;
+const DEFAULT_WORKER_RUNTIME_STALE_AFTER_MS = 45000;
 
 // ── Job state machine ───────────────────────────────────────────────────────
 const JOB_STATUSES = new Set([
