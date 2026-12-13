@@ -145,7 +145,7 @@
     "desktop:prepare": "npm run build && node scripts/stage-desktop-server.js && node scripts/fetch-embedded-postgres.js"
   },
   "dependencies": {
-    "compression": "^1.8.1",
+    "compression": "^1.8.2",
     "cors": "^2.8.6",
     "express": "^5.3.0",
     "httpxy": "^0.5.6",
