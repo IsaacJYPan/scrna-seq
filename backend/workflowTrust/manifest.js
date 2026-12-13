@@ -156,8 +156,18 @@ function sourceManifest() {
       .digest('hex')
   }));
 }
-const startupSource = sourceManifest();
+// The web image leaves out r-backend and other worker-only sources, so the
+// snapshot can fail there. Requiring this module must still work (the server
+// records its default R runtime through it); only checking trust needs it.
+let startupSource;
+let startupSourceError = null;
+try {
+  startupSource = sourceManifest();
+} catch (error) {
+  startupSourceError = error;
+}
 function trustManifest() {
+  if (startupSourceError) throw startupSourceError;
   const source = sourceManifest();
   if (JSON.stringify(source) !== JSON.stringify(startupSource))
     throw Object.assign(
