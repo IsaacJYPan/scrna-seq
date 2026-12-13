@@ -228,7 +228,7 @@ async function tour(browser, theme, width) {
   try {
     await page.goto(origin, { waitUntil: 'networkidle' });
     await page.getByRole('button', { name: 'Add dataset', exact: true }).first().click();
-    await page.getByRole('button', { name: /PBMC 3k Demo Dataset/ }).click();
+    await page.getByRole('button', { name: /Try PBMC 3k/ }).click();
     await page.getByText('PBMC3k · prepared real data', { exact: true }).first().waitFor();
     if (phase === 'after') {
       const connection = page.getByRole('button', { name: 'Connection details', exact: true });
@@ -331,7 +331,7 @@ async function interactionTour(browser,theme,width) {
   try {
     await page.goto(origin,{waitUntil:'networkidle'});
     await page.getByRole('button',{name:'Add dataset',exact:true}).first().click();
-    await page.getByRole('button',{name:/PBMC 3k Demo Dataset/}).click();
+    await page.getByRole('button',{name:/Try PBMC 3k/}).click();
     await page.getByText('PBMC3k · prepared real data',{exact:true}).first().waitFor();
     for (const destination of ['qc','pca','umap','featureplot','geneviewer','heatmap','dotplot']) {
       await navigate(page,destination); await prepareView(page,destination); await scrollBody(page,false);
@@ -516,7 +516,7 @@ async function walkthrough(browser) {
     await page.getByRole('button',{name:'Add dataset',exact:true}).first().waitFor();
     await chapter('Load the measured PBMC3k analysis');
     await humanClick(page.getByRole('button',{name:'Add dataset',exact:true}).first());await read(1800);
-    await humanClick(page.getByRole('button',{name:/PBMC 3k Demo Dataset/}));
+    await humanClick(page.getByRole('button',{name:/Try PBMC 3k/}));
     await page.getByText('PBMC3k · prepared real data',{exact:true}).first().waitFor();
     for(let i=0;i<destinations.length;i++){
       const destination=destinations[i],title=await visit(destination),label=`${i+1}/26 · ${title}`;
@@ -621,7 +621,7 @@ async function pipelineLayoutTour(browser, theme, width) {
     check(`${label}: unopened analysis requires workspace selection`, (await ui.getByRole('button', { name: 'Open Quality control' }).count()) === 0);
     await click(ui.getByRole('button', { name: 'Choose / open analysis' }));
     await click(page.getByRole('button', { name: 'Add dataset', exact: true }).first());
-    await click(page.getByRole('button', { name: /PBMC 3k Demo Dataset/ }));
+    await click(page.getByRole('button', { name: /Try PBMC 3k/ }));
     await page.getByText('PBMC3k · prepared real data', { exact: true }).first().waitFor();
     await navigate(page, 'pipeline-manager'); await scrollBody(page, false);
     check(`${label}: approach survives leaving and returning`, await guided.getAttribute('aria-selected') === 'true');

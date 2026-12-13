@@ -256,7 +256,7 @@ export default function TissueMap({ callApi, datasetInfo, sessionReady, rSession
   const result = data?.result;
   return (
     <div className="page-scroll flex flex-col custom-scrollbar">
-      <PageHeader title="Tissue Map" description="Spots in their place on the tissue, coloured by cluster, another grouping or a gene." className="mb-6" />
+      <PageHeader title="Tissue Map" className="mb-3" />
       {restored.error && <div role="alert" className="card p-4 mb-4 text-left text-sm text-danger">
         {restored.error}{' '}<button type="button" onClick={restored.retry} className="inline underline">Try again</button>
       </div>}
@@ -376,14 +376,14 @@ export default function TissueMap({ callApi, datasetInfo, sessionReady, rSession
                 )}
               </div>
             )}
-            {!shownGene && <p className="mb-2 text-xs text-textMuted">Click a group to show it over the others.</p>}
-            {!shownGene && <div role="region" aria-label="Spot group counts" tabIndex={0} className="space-y-1.5 overflow-y-auto flex-1 min-h-[7rem] custom-scrollbar rounded focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary">
+            {!shownGene && <div role="region" aria-label="Spot group counts" tabIndex={0} className="space-y-1 overflow-y-auto flex-1 min-h-[7rem] [scrollbar-gutter:stable] rounded focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary">
               {scatter.legend.map((group, i) => (group.count === 0 ? null : (
                 <button key={group.name} type="button" aria-pressed={highlight === i}
+                  title={highlight === i ? 'Show all groups' : `Highlight ${group.name}`}
                   onClick={() => setHighlight(current => (current === i ? null : i))}
-                  className={`flex w-full items-center gap-2 text-left text-xs p-1.5 rounded hover:bg-white/5 ${highlight === i ? 'bg-primary/10 ring-1 ring-primary' : ''} ${highlight !== null && highlight !== i ? 'opacity-50' : ''}`}>
+                  className={`flex w-full items-center gap-2 text-left text-xs p-1.5 rounded transition-colors hover:bg-primary/10 ${highlight === i ? 'bg-primary/10 ring-1 ring-primary' : ''} ${highlight !== null && highlight !== i ? 'opacity-50' : ''}`}>
                   <span className="w-3 h-3 rounded-full flex-shrink-0" style={{ backgroundColor: group.color }}></span>
-                  <span className="text-text">{group.name}</span>
+                  <span className="min-w-0 break-words text-text">{group.name}</span>
                   <span className="ml-auto text-textMuted font-mono">{group.count}</span>
                 </button>
               )))}

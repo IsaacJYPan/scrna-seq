@@ -108,6 +108,14 @@ describe('DifferentialExpression durable worker UI', () => {
     vi.restoreAllMocks();
   });
 
+  it('offers safe marker troubleshooting after a refused submission', async () => {
+    window.electronAPI.createDegFindMarkersJob.mockRejectedValueOnce(new Error('vault/private/file'));
+    renderDeg();
+    fireEvent.click(screen.getByRole('button', { name: /Run marker analysis/i }));
+    expect(await screen.findByText(/at least two groups and the selected assay/)).toBeVisible();
+    expect(screen.queryByText(/vault/)).toBeNull();
+  });
+
   it('launches a durable DEG job instead of the legacy live-R endpoint', async () => {
     renderDeg();
 

@@ -44,6 +44,7 @@ it('can collapse and reopen marker browsing without clearing the search', () => 
   expect(screen.getByRole('button', { name: 'Hide categories' })).toHaveAttribute('aria-expanded', 'true');
   fireEvent.click(screen.getByRole('button', { name: 'Hide categories' }));
   expect(search).toHaveValue('LYZ');
+  expect(screen.queryByText(/common blood-cell markers above/)).toBeNull();
 });
 
 it('uses concise expression tooltips for violin and UMAP feature views', async () => {

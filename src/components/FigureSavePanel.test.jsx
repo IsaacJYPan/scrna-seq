@@ -268,6 +268,7 @@ describe('FigureSavePanel component', () => {
     );
     expect(screen.getByRole('dialog', { name: 'Edit figure' })).toBeInTheDocument();
     expect(screen.getByLabelText('Title')).toHaveValue('Clusters');
+    fireEvent.change(screen.getByLabelText('Gallery name'), { target: { value: 'Panel A' } });
     fireEvent.change(screen.getByLabelText('Collection'), { target: { value: 'Figure 1' } });
     fireEvent.change(screen.getByLabelText('Tags (comma-separated)'), { target: { value: 'main, Main, umap' } });
     await act(async () => { vi.advanceTimersByTime(900); });
@@ -279,10 +280,10 @@ describe('FigureSavePanel component', () => {
     const [projectId, payload] = createProjectFigure.mock.calls[0];
     expect(projectId).toBe('proj_1');
     expect(payload).toMatchObject({
-      analysisObjectId: 'ao_abc', plotType: 'UMAP', title: 'Clusters', collection: 'Figure 1',
+      analysisObjectId: 'ao_abc', plotType: 'UMAP', title: 'Panel A', collection: 'Figure 1',
       tags: ['main', 'umap'], thumbnailB64: 'data:image/png;base64,AAAA',
     });
-    expect(payload.params).toMatchObject({ pt_size: 0.4, revision_of: 'fig_0' });
+    expect(payload.params).toMatchObject({ title: 'Clusters', pt_size: 0.4, revision_of: 'fig_0' });
     expect(window.electronAPI.saveFigure).not.toHaveBeenCalled();
     expect(notifySaved).toHaveBeenCalled();
     expect(await screen.findByText(/Saved to the Atlas gallery/)).toBeInTheDocument();

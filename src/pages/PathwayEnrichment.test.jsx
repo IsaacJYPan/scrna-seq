@@ -132,6 +132,18 @@ describe('PathwayEnrichment durable worker UI', () => {
     vi.restoreAllMocks();
   });
 
+  it('suggests species and cluster checks while keeping server details private', async () => {
+    window.electronAPI.createEnrichmentGseaJob.mockRejectedValueOnce(new Error('vault/private/file'));
+    renderPage();
+    const cluster = screen.getByRole('combobox', { name: /Cluster to test/i });
+    await waitFor(() => expect(cluster).toBeEnabled());
+    fireEvent.change(cluster, { target: { value: '0' } });
+    fireEvent.change(screen.getByRole('combobox', { name: /Species/i }), { target: { value: 'human' } });
+    fireEvent.click(screen.getByRole('button', { name: /Run pathway enrichment/i }));
+    expect(await screen.findByText(/Check the species and cluster/)).toBeVisible();
+    expect(screen.queryByText(/vault/)).toBeNull();
+  });
+
   it('requires an explicit species and launches the fixed durable GSEA job', async () => {
     const { container } = renderPage();
     const launchButton = screen.getByRole('button', { name: /Run pathway enrichment/i });
@@ -239,8 +251,8 @@ describe('PathwayEnrichment durable worker UI', () => {
 
     expect(await screen.findByText(/Running for 1m/)).toBeInTheDocument();
     expect(screen.getByRole('button', { name: /Running…/ })).toBeDisabled();
-    expect(screen.getByText(/A run is in progress/)).toBeInTheDocument();
-    expect(screen.getByText('Run in progress')).toBeInTheDocument();
+    expect(screen.getByText(/Finish or cancel this run before starting another/)).toBeInTheDocument();
+    expect(screen.getByText(/Testing pathways/)).toBeInTheDocument();
     expect(screen.queryByText('No pathways yet')).not.toBeInTheDocument();
   });
 

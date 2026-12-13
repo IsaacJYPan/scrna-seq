@@ -1,4 +1,5 @@
 import { publicErrorMessage } from '../publicError';
+import GeneComparison from './GeneComparison';
 import { readWhileBusy } from '../hooks/useObjectInfo';
 import { usePlotGeometry } from '../hooks/usePlotGeometry';
 import './analysisUi.css';
@@ -295,14 +296,12 @@ export default function GeneViewer({ datasetInfo, pipelineState, userEmail, obje
           ))}
         </div>
 
-        <div className="p-3 border-t border-border text-xs text-slate-400 text-center">
-          {allGenes.length} common blood-cell markers above{listedGenes.length > allGenes.length ? ' (some appear in more than one group)' : ''}. Any gene in the dataset can be searched.
-        </div>
+
       </div>
 
       {/* Main plot area */}
       <div className="flex-1 min-w-0 flex flex-col px-4 py-6 sm:p-8 overflow-y-auto custom-scrollbar">
-        <PageHeader title="Gene expression" description="See how much of one gene each cluster makes, or where on the UMAP map it is made." className="mb-6" actions={<>
+        <PageHeader title="Gene expression" className="mb-6" actions={<>
           {activeGene && (
             <div className="flex flex-wrap shrink-0 items-center gap-2 sm:gap-3 max-w-full">
               <div className="flex flex-wrap shrink-0 bg-surface rounded-lg p-1 border border-border">
@@ -329,6 +328,9 @@ export default function GeneViewer({ datasetInfo, pipelineState, userEmail, obje
           )}
         </>} />
 
+        {activeGene && geneData && !loading && !error && (
+          <GeneComparison key={activeGene} data={geneData} gene={activeGene} callApi={callApi} />
+        )}
         {loading ? (
           <div className="flex-1 flex flex-col items-center justify-center space-y-4">
             <div className="flex gap-2">
@@ -351,7 +353,7 @@ export default function GeneViewer({ datasetInfo, pipelineState, userEmail, obje
             <div className="text-center">
               <BarChart3 size={64} className="mx-auto mb-4 text-textMuted opacity-50" />
               <p className="text-xl font-semibold text-text tracking-tight">Pick a gene</p>
-              <p className="text-sm text-textMuted mt-2">Search for one, or pick one from the marker lists (Browse categories on a small screen).</p>
+              <p className="text-sm text-textMuted mt-2">Search any gene in this dataset or browse markers.</p>
             </div>
           </div>
         ) : viewMode === 'feature' && !hasUmap ? (

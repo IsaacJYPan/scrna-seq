@@ -16,6 +16,8 @@ main <- function() {
     x = rep(1, cells), dims = c(8L, cells),
     dimnames = list(paste0("GENE", 1:8), cell_names))
   object <- Seurat::CreateSeuratObject(counts, min.cells = 0, min.features = 0)
+  object$sample_id <- rep(c("A", "B"), length.out = cells)
+  object$percent.mt <- rep(c(1, 3), length.out = cells)
   object$seurat_clusters <- factor(rep(c("0", "1"), length.out = cells))
   SeuratObject::Idents(object) <- "seurat_clusters"
   pca_coordinates <- cbind(PC_1 = seq_len(cells), PC_2 = -seq_len(cells))
@@ -53,6 +55,10 @@ main <- function() {
   stopifnot(identical(umap$result$settings$dims, 10L), identical(umap$result$settings$seed, 42))
   stopifnot(!"private_path" %in% names(umap$result$settings))
   stopifnot(identical(umap$result$trace_data, repeated$result$trace_data))
+  first <- umap$result$trace_data[[1]]$summary
+  stopifnot(first$cells == ceiling(cells / 2), first$counts == 1, first$genes == 1,
+            first$mitochondrial == 1, first$samples[[1]]$label == "A",
+            first$samples[[1]]$count == first$cells, is.null(pca$result$trace_data[[1]]$summary))
   stopifnot(umap$result$n_points == runtime$MAX_PUBLIC_CELL_VALUES, isTRUE(umap$result$sampled))
   stopifnot(sum(vapply(umap$result$trace_data, function(x) length(x$x), integer(1))) == runtime$MAX_PUBLIC_CELL_VALUES)
   stopifnot(all(vapply(umap$result$trace_data, function(x) identical(x$y, -x$x), logical(1))))

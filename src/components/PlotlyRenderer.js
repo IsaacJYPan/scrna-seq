@@ -5,6 +5,10 @@ import Plotly from './plotlyRuntime';
 const PlotlyPlot = createPlotlyComponent(Plotly);
 
 // Keep exports on the same lazy boundary as the curated plotting runtime.
+export function renderPlotPng(graph, scale = 1) {
+  return Plotly.toImage(graph, { format: 'png', scale });
+}
+
 export async function downloadPlotImage(graph, options, isCurrent) {
   if (typeof isCurrent !== 'function') return Plotly.downloadImage(graph, options);
   if (!isCurrent()) return;

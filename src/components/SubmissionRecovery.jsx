@@ -8,9 +8,9 @@ export function SubmissionRecoveryNotice({ userId, projectId, onOpen }) {
   if (!records.length) return null;
   const unresolved = records.filter(record => (record.state !== 'accepted' || !record.confirmed) && !isSubmissionInFlight(record.requestId)).length;
   if (!unresolved) return null;
-  return <section aria-label="Submission recovery" className="shrink-0 border-b border-border bg-surface px-4 py-2 text-xs text-text">
-    <p>{recovery.checking ? 'Checking that the server has your runs…' : `Cairn could not confirm that the server received ${unresolved} run${unresolved === 1 ? '' : 's'} you started. Check before starting more work.`}</p>
-    <button type="button" className="mt-1 font-bold underline" onClick={onOpen}>Check these runs</button>
+  return <section aria-label="Submission recovery" className="shrink-0 flex flex-wrap items-center gap-x-3 border-b border-amber-500/30 bg-amber-500/10 px-4 py-2 text-xs text-text">
+    <p>{recovery.checking ? 'Checking that the server has your runs…' : `Receipt unconfirmed for ${unresolved} run${unresolved === 1 ? '' : 's'}. Check before retrying.`}</p>
+    <button type="button" className="font-bold underline" onClick={onOpen}>Check these runs</button>
   </section>;
 }
 

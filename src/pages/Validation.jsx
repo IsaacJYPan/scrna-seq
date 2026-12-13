@@ -56,7 +56,7 @@ export default function Validation({ callApi, datasetInfo, currentWs: _currentWs
 
   return (
     <div className="page-scroll flex flex-col custom-scrollbar">
-      <PageHeader title="Validation" description="A quick check that the selected dataset looks as expected: its size, typical cell quality and which steps are done." className="mb-6 border-b border-border pb-5" actions={<button
+      <PageHeader title="Validation" className="mb-6 border-b border-border pb-5" actions={<button
           onClick={performSanityCheck}
           disabled={loading}
           className="btn btn-primary shrink-0 whitespace-nowrap"
@@ -157,7 +157,7 @@ export default function Validation({ callApi, datasetInfo, currentWs: _currentWs
       ) : (
         <div className="flex-1 flex flex-col items-center justify-center  select-none pointer-events-none">
            <ClipboardList size={48} className="mb-4 text-textMuted" />
-            <p className="text-base font-medium text-textMuted text-center">Check the dataset to see its size, typical cell quality and which steps are done.</p>
+            <p className="text-base font-medium text-textMuted text-center">Check dataset size, cell quality and completed steps.</p>
         </div>
       )}
     </div>

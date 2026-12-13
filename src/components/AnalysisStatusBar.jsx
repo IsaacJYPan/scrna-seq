@@ -25,16 +25,16 @@ export default function AnalysisStatusBar({ datasetInfo, unsavedLiveChanges, che
   const empty = datasetInfo.hasSavedVersion === false && !liveAttached && !rawInput;
   const status = rawInput ? 'Uploaded files, not analyzed yet' : empty ? 'No data yet' : opening ? 'Opening your latest version…' : savedButNotOpened ? 'Saved; opening failed' : PHASE_LABEL[phase] || (unsavedLiveChanges ? 'Changes will save in a moment' : liveAttached ? 'All changes saved' : 'Viewing a saved version');
   const attention = phase === 'error' || phase === 'pending';
-  return <section aria-label="Analysis status" className={`shrink-0 h-16 border-b border-border px-4 flex items-center justify-between gap-3 ${attention ? 'bg-amber-500/10' : 'bg-surface'}`}>
+  return <section aria-label="Analysis status" className={`min-w-0 lg:w-[36%] lg:max-w-sm lg:border-l border-border px-3 py-1 flex items-center justify-between gap-2 ${attention ? 'bg-amber-500/10' : 'bg-surface'}`}>
     <div className="min-w-0 flex-1">
-      <p role="status" className="truncate text-sm font-semibold text-text" title={status}>{status}</p>
+      <p role="status" className="truncate text-xs font-medium text-text" title={status}>{status}</p>
       <div className="flex min-w-0 items-center gap-2">
         <p className="truncate text-xs text-textMuted" title={datasetInfo.displayName || datasetInfo.name}>{datasetInfo.displayName || datasetInfo.name || 'Selected analysis'}</p>
         <AiAuthorshipBadge authorship={datasetInfo.aiAuthorship} className="shrink-0" />
       </div>
     </div>
     <div className="shrink-0 flex items-center gap-2">
-      <DetailsPopover label={<><Info size={16} aria-hidden="true" /><span className="sr-only sm:not-sr-only">Status details</span></>}>
+      <DetailsPopover summaryClassName="inline-flex list-none min-h-8 min-w-8 cursor-pointer items-center justify-center rounded text-textMuted hover:bg-primary/10 focus-visible:ring-2 focus-visible:ring-primary" label={<><Info size={16} aria-hidden="true" /><span className="sr-only">Status details</span></>}>
         {phase !== 'idle' && <p className="mb-3" role={phase === 'error' ? 'alert' : undefined}>{checkpointSaveState.message}</p>}
         <p>{empty ? 'Loading this dataset did not finish, so there is nothing saved to open. Add it again with Add dataset on Projects, or remove it from its menu there.' : rawInput ? 'Run a pipeline on these files from Pipelines. The result becomes a dataset you can explore, and your work then saves automatically.' : liveAttached ? 'Your work saves automatically a few seconds after each step finishes. Each save is kept in the history, so you can go back to any earlier point.' : 'This saved version is available for review. Open it from Runs & Results to continue analysis.'}</p>
         <button type="button" data-close-popover className="btn btn-secondary mt-3" onClick={onOpenHistory}>View history</button>

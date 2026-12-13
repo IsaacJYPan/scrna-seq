@@ -3,7 +3,7 @@ import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import LineageExplorer from './LineageExplorer';
 
-const flowHarness = vi.hoisted(() => ({ instance: { fitView: vi.fn() }, props: null }));
+const flowHarness = vi.hoisted(() => ({ instance: { fitView: vi.fn(), setCenter: vi.fn(), getZoom: () => 0.4 }, props: null }));
 
 vi.mock('@xyflow/react', async () => {
   const ReactModule = await import('react');
@@ -40,6 +40,7 @@ const workspace = {
 describe('LineageExplorer', () => {
   beforeEach(() => {
     flowHarness.instance.fitView.mockClear();
+    flowHarness.instance.setCenter.mockClear();
     window.electronAPI = {
       getProjectAnalysisObjectLineage: vi.fn(async () => ({
         projectId: 'proj_1',
@@ -90,11 +91,22 @@ describe('LineageExplorer', () => {
 
     const relatedObject = await screen.findByRole('button', { name: /Forked PBMC.*Branch from saved version/i });
     expect(relatedObject.tagName).toBe('BUTTON');
+    await waitFor(() => expect(flowHarness.props.nodes).toHaveLength(2));
+    const positions = flowHarness.props.nodes.map(node => node.position);
+    expect(flowHarness.props.minZoom).toBeLessThan(0.5);
+    expect(flowHarness.props.edges[0].markerEnd.type).toBe('arrowclosed');
     fireEvent.click(relatedObject);
+    expect(flowHarness.instance.setCenter).toHaveBeenCalledWith(expect.any(Number), expect.any(Number), expect.objectContaining({ zoom: 1 }));
+    expect(flowHarness.props.nodes.map(node => node.position)).toEqual(positions);
 
     expect(await screen.findByText('Parents')).toBeInTheDocument();
     expect(screen.getByRole('heading', { name: 'Forked PBMC' })).toBeInTheDocument();
     expect(screen.queryByText('ao_child')).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Refresh' }));
+    await screen.findByRole('button', { name: 'Refresh' });
+    expect(screen.getByRole('heading', { name: 'Forked PBMC' })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Jump to start' }));
+    expect(screen.getByRole('heading', { name: 'PBMC root' })).toBeInTheDocument();
   });
 
   it('shows branches based on the selected saved version even before they create a child object', async () => {

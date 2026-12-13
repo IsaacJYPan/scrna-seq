@@ -1,7 +1,9 @@
+import { GroupInspector, CameraDownload } from './MapTools';
+import DetailsPopover from '../components/DetailsPopover';
 import PageHeader from '../components/PageHeader';
 import { clusterPalette } from '../clusterColors';
 import React, { useState, useCallback, useEffect } from 'react';
-import { Layers, AlertTriangle, ImageDown, FileText } from 'lucide-react';
+import { Layers, Info, SlidersHorizontal, AlertTriangle, ImageDown, FileText } from 'lucide-react';
 import LiveUnavailable from '../components/LiveUnavailable';
 import Plot, { getPlotHoverStyle, supportsWebGL } from '../components/Plot';
 import { useTabParams } from '../hooks/useTabParams';
@@ -10,6 +12,55 @@ import FigureSavePanel from '../components/FigureSavePanel';
 import { isTransientComputeBusy } from '../publicError';
 import { useRestoredReduction } from '../hooks/useRestoredReduction';
 import { friendlyColumnName } from '../columnLabels';
+
+function Map3D({ visible, graphRef, onClick, ...props }) {
+  // Plotly can report a 3D point on press, before a rotation has begun.
+  // Commit the pick only once the pointer is released without dragging.
+  const press = React.useRef(null);
+  const hovered = React.useRef(null);
+  const move = event => {
+    const start = press.current;
+    if (start && (event.pointerId !== start.id ||
+        Math.hypot(event.clientX - start.x, event.clientY - start.y) > 5)) press.current = null;
+  };
+  const [stage, setStage] = useState('loading');
+  const [hint, setHint] = useState(false);
+  useEffect(() => {
+    if (!visible || stage !== 'ready') return;
+    try {
+      if (sessionStorage.getItem('umap-rotation-hint')) return;
+      sessionStorage.setItem('umap-rotation-hint', 'seen');
+    } catch { /* Storage can be unavailable in private windows. */ }
+    setHint(true);
+    const timer = setTimeout(() => setHint(false), 3500);
+    return () => { clearTimeout(timer); setHint(false); };
+  }, [stage, visible]);
+  return <div className="absolute inset-0"
+    onPointerDownCapture={event => {
+      press.current = event.isPrimary && event.button === 0
+        ? { id: event.pointerId, x: event.clientX, y: event.clientY,
+            pick: event.target.closest('.modebar') ? null : hovered.current } : null;
+    }}
+    onPointerMoveCapture={move}
+    onPointerCancelCapture={() => { press.current = null; }}
+    onPointerLeave={() => { press.current = null; hovered.current = null; }}
+    onPointerUpCapture={event => {
+      move(event);
+      const start = press.current;
+      press.current = null;
+      if (start?.pick) onClick(start.pick);
+    }}>
+    <Plot {...props}
+      onHover={event => { hovered.current = event; }}
+      onUnhover={() => { hovered.current = null; }}
+      onClick={event => { if (press.current) press.current.pick = event; }}
+      onInitialized={(_, graph) => { graphRef.current = graph; setStage('ready'); }} onUpdate={() => setStage('ready')} onError={() => setStage('failed')} />
+    {stage !== 'ready' && <div role="status" className="absolute inset-0 z-10 grid place-items-center bg-surface text-sm text-textMuted">
+      {stage === 'loading' ? 'Rendering 3D map…' : 'Unable to render the 3D map. Switch to 2D or try again.'}
+    </div>}
+    {hint && <span className="pointer-events-none absolute bottom-3 left-3 rounded bg-surface/90 px-2 py-1 text-xs text-textMuted shadow">Drag to rotate</span>}
+  </div>;
+}
 
 const hiddenSceneAxis = { showgrid: false, zeroline: false, showticklabels: false, showspikes: false, showbackground: false, title: { text: '' } };
 
@@ -27,7 +78,7 @@ const MUTED_POINT = '#cbd5e1';
 // samples (which overlap in the embedding) one of them hides the others.
 // A highlighted group is drawn last, in colour, over the rest in grey.
 export function interleavedScatter(groups, { colours, names, highlight = null, three = false, svg = false, size = 4, hoverStyle } = {}) {
-  const legend = groups.map((group, i) => ({ name: names[i], color: colours[i], count: group.x?.length || 0 }));
+  const legend = groups.map((group, i) => ({ name: names[i], color: colours[i], count: group.summary?.cells ?? (group.x?.length || 0), ...(group.summary ? { summary: group.summary } : {}) }));
   const points = [];
   groups.forEach((group, g) => {
     const n = group.x?.length || 0;
@@ -50,6 +101,7 @@ export function interleavedScatter(groups, { colours, names, highlight = null, t
       x: subset.map(([g, i]) => groups[g].x[i]),
       y: subset.map(([g, i]) => groups[g].y[i]),
       ...(three ? { z: subset.map(([g, i]) => groups[g].z[i]) } : {}),
+      customdata: subset.map(([g]) => g),
       text: subset.map(([g]) => names[g]),
       mode: 'markers',
       type: three ? 'scatter3d' : svg ? 'scatter' : 'scattergl',
@@ -280,19 +332,24 @@ export default function UMAPView({ callApi, datasetInfo, pcaProvId, clusterProvI
 
   // Clicking a group in the side list highlights it over the rest.
   const [highlight, setHighlight] = useState(null);
-  useEffect(() => { setHighlight(null); }, [colorBy]);
+  const graphRef = React.useRef(null);
+  useEffect(() => { setHighlight(null); }, [contextKey, nComponents]);
+  const pickGroup = useCallback(event => {
+    const index = event.points?.[0]?.customdata;
+    if (Number.isInteger(index)) setHighlight(index);
+  }, []);
   const scatterFor = React.useCallback((dataObj, three) => {
     const groups = dataObj?.result?.trace_data ? orderedGroupTraces(dataObj.result.trace_data) : [];
     const names = groups.map((trace) => {
       const safeName = String(trace.name || '');
       const originalId = safeName.replace('Cluster ', '');
-      return activeAnnotations[originalId] || trace.name;
+      return (!colorBy && activeAnnotations[originalId]) || trace.name;
     });
     return interleavedScatter(groups, {
       colours: clusterPalette(groups.length), names, highlight, three, svg: useSvg2D,
       size: three ? 3 : 4, hoverStyle: getPlotHoverStyle(theme),
     });
-  }, [activeAnnotations, highlight, useSvg2D, theme]);
+  }, [activeAnnotations, highlight, useSvg2D, theme, colorBy]);
   const scatter2D = React.useMemo(() => scatterFor(cachedDims[2], false), [cachedDims, scatterFor]);
   const scatter3D = React.useMemo(() => scatterFor(cachedDims[3], true), [cachedDims, scatterFor]);
   const traces2D = scatter2D.traces;
@@ -303,6 +360,9 @@ export default function UMAPView({ callApi, datasetInfo, pcaProvId, clusterProvI
   const activeLegend = is2D ? scatter2D.legend : scatter3D.legend;
   const displayedResult = cachedDims[nComponents]?.contextKey === contextKey ? cachedDims[nComponents] : null;
   const result = displayedResult;
+  const pointsOnly = !activeLegend.every(group => group.summary) &&
+    (result?.result?.sampled || result?.result?.clusters_truncated);
+  const total = (!pointsOnly && result?.result?.n_cells) || activeLegend.reduce((sum, group) => sum + group.count, 0);
   // The empty plot offers its own compute button; the header one would repeat it.
   const showEmptyCompute = !result && !running && !restored.loading && !!pipelineState?.pca && !restored.error;
   const resultNComponents = result ? nComponents : null;
@@ -402,19 +462,20 @@ export default function UMAPView({ callApi, datasetInfo, pcaProvId, clusterProvI
   }
 
   return (
-    <div className="page-scroll flex flex-col custom-scrollbar">
-      <PageHeader title="UMAP" description="A map of the cells: cells with similar gene activity sit close together. Good for looking at the data, but distances between groups that are far apart do not mean much." className="mb-6" actions={<>
-{/* Saved figures render the 2D embedding on the server; a 3D view is
-            exported from the plot's own camera button instead. */}
-{nComponents === 2 && displayedResult && !settingsChanged && activeTraces.length > 0 && <button
+    <div className="page-scroll umap-view flex flex-col custom-scrollbar">
+      <PageHeader title="UMAP" titleAction={<DetailsPopover summaryClassName="inline-flex list-none cursor-pointer rounded p-2 text-textMuted hover:text-primary" label={<><Info size={16} aria-hidden="true" /><span className="sr-only">How to read UMAP</span></>}>
+        Nearby cells have similar gene activity. Distances between far-apart groups are less meaningful.
+      </DetailsPopover>} className="mb-3" actions={<>
+          {!is2D && result && <CameraDownload graphRef={graphRef} groups={activeLegend} highlight={highlight} pointsOnly={pointsOnly} />}
+          {nComponents === 2 && displayedResult && !settingsChanged && activeTraces.length > 0 && <button
               className="text-blue-500 dark:text-blue-400 border border-blue-500/50 hover:bg-blue-500/10 px-3 py-2 rounded text-sm flex items-center gap-2 transition"
               onClick={() => setSavePanelOpen(true)}
             ><ImageDown size={15} /> Save figure</button>}
           {displayedResult?.provenance?.id && (
             <button
               className="text-blue-500 dark:text-blue-400 border border-blue-500/50 hover:bg-blue-500/10 px-3 py-2 rounded text-sm flex items-center gap-2 transition"
-              onClick={() => openProvenance(displayedResult.provenance.id)}
-            ><FileText size={15} /> View recorded analysis</button>
+              title="View recorded analysis" onClick={() => openProvenance(displayedResult.provenance.id)}
+            ><FileText size={15} /><span className="sr-only sm:not-sr-only">View recorded analysis</span></button>
           )}
           {!showEmptyCompute && <button
             onClick={() => runUMAP()}
@@ -454,17 +515,16 @@ export default function UMAPView({ callApi, datasetInfo, pcaProvId, clusterProvI
         </div>
       )}
 
-      {/* Parameters */}
-      <div className="card shrink-0 p-5 mb-4 border-l-4 border-l-primary">
-        <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-5">
-          <div>
-            <label className="block text-xs text-textMuted mb-1.5 font-medium">Dimensions</label>
+      <div className="shrink-0 mb-3 flex flex-wrap items-center gap-2 sm:gap-4">
+          <div role="group" aria-label="Dimensions" className="w-32 sm:w-40">
             <div className="flex bg-black/5 dark:bg-slate-800 rounded-lg p-0.5 border border-border">
               <button
+                aria-pressed={nComponents === 2}
                 onClick={() => setParam('nComponents', 2)}
                 className={`flex-1 py-2 rounded-md text-xs font-bold transition-all ${nComponents === 2 ? 'bg-primary text-white shadow' : 'text-textMuted'}`}
               >2D</button>
               <button
+                aria-pressed={nComponents === 3}
                 onClick={() => setParam('nComponents', 3)}
                 disabled={!canUse3D}
                 aria-describedby={!canUse3D ? 'umap-3d-unavailable' : undefined}
@@ -472,78 +532,68 @@ export default function UMAPView({ callApi, datasetInfo, pcaProvId, clusterProvI
                 className={`flex-1 py-2 rounded-md text-xs font-bold transition-all ${nComponents === 3 ? 'bg-primary text-white shadow' : 'text-textMuted'} ${!canUse3D ? 'cursor-not-allowed opacity-50' : ''}`}
               >3D</button>
             </div>
-            <p className="text-xs text-textMuted mt-1">{nComponents === 3 ? 'Rotate to explore' : 'Best for figures'}</p>
             {!canUse3D && (
               <p id="umap-3d-unavailable" role="status" className="text-xs text-textMuted mt-1.5">
                 3D view is not available on this computer's graphics; the 2D view works.
               </p>
             )}
           </div>
-          {/* Phones: the numeric settings fold away so the embedding is near the
-              top of the page. Wider screens always show them inline. */}
-          <button type="button" className="flex items-center gap-2 self-start rounded px-1 py-1 text-left text-sm text-textMuted hover:text-text focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary sm:mt-6 xl:col-span-3"
-            aria-expanded={showSettings} aria-controls="umap-settings" onClick={() => setSettingsOpen(open => !open)}>
-            <span className="disclosure-title shrink-0 whitespace-nowrap font-medium text-text">Advanced options</span>
-            <span className="min-w-0 truncate text-xs">{nNeighborsInput} neighbours · minimum distance {minDistInput} · {dimsInput} components</span>
+          <button type="button" className="btn btn-secondary flex items-center gap-2" aria-expanded={showSettings}
+            aria-controls="umap-settings" onClick={() => setSettingsOpen(!showSettings)}>
+            <SlidersHorizontal size={16} aria-hidden="true" /><span className="sr-only sm:not-sr-only">UMAP settings</span>
           </button>
-          <div id="umap-settings" className={`${showSettings ? 'grid' : 'hidden'} col-span-full grid-cols-1 gap-5 sm:grid-cols-3`}>
-          <div>
-            <label htmlFor="umap-neighbors" className="block text-xs text-textMuted mb-1.5 font-medium">Neighbours per cell</label>
-            <input
-              id="umap-neighbors"
-              type="number" value={nNeighborsInput} min={2} max={100} step={1}
-              aria-invalid={!nNeighborsValid}
-              onChange={e => setNNeighborsInput(e.target.value)}
-              className="w-full bg-surface border border-border rounded p-2.5 text-sm text-text focus:outline-none focus:border-blue-500"
-            />
-            <p className="text-xs text-textMuted mt-1">Higher keeps more of the overall layout; lower shows more local detail.</p>
+          {displayedResult?.result?.restored && <span className="text-xs text-textMuted" title="Showing the saved UMAP">Saved</span>}
+          <div id="umap-settings" hidden={!showSettings} className={`${showSettings ? 'grid' : 'hidden'} card w-full grid-cols-1 gap-2 p-3 sm:gap-4 sm:p-4 sm:grid-cols-3`}>
+            {displayedResult?.result?.restored && <p className="col-span-full text-sm text-textMuted">
+              <strong>Settings used</strong>{' · '}
+              {Object.keys(displayedResult.result.settings || {}).length
+                ? <>{displayedResult.result.settings.dims != null && `PCA components: ${displayedResult.result.settings.dims}. `}{displayedResult.result.settings.n_neighbors != null && `Neighbours: ${displayedResult.result.settings.n_neighbors}. `}{displayedResult.result.settings.min_dist != null && `Minimum distance: ${displayedResult.result.settings.min_dist}. `}{displayedResult.result.settings.seed != null && `Random seed: ${displayedResult.result.settings.seed}.`}</>
+                : "The settings were not recorded."}
+            </p>}
+            <h3 className="col-span-full text-sm font-medium">Next run</h3>
+            <div className="grid grid-cols-[1fr_5rem] items-center gap-2 sm:block">
+              <label htmlFor="umap-neighbors" className="block text-xs text-textMuted mb-1.5 font-medium">Neighbours per cell</label>
+              <input
+                id="umap-neighbors"
+                type="number" value={nNeighborsInput} min={2} max={100} step={1}
+                aria-invalid={!nNeighborsValid}
+                onChange={e => setNNeighborsInput(e.target.value)}
+                className="w-full bg-surface border border-border rounded p-2.5 text-sm text-text focus:outline-none focus:border-blue-500"
+              />
+              <p className="hidden sm:block text-xs text-textMuted mt-1">Higher keeps more of the overall layout; lower shows more local detail.</p>
+            </div>
+            <div className="grid grid-cols-[1fr_5rem] items-center gap-2 sm:block">
+              <label htmlFor="umap-dist" className="block text-xs text-textMuted mb-1.5 font-medium">Minimum distance</label>
+              <input
+                id="umap-dist"
+                type="number" value={minDistInput} min={0} max={1.0} step={0.05}
+                aria-invalid={!minDistValid}
+                onChange={e => setMinDistInput(e.target.value)}
+                className="w-full bg-surface border border-border rounded p-2.5 text-sm text-text focus:outline-none focus:border-blue-500"
+              />
+              <p className="hidden sm:block text-xs text-textMuted mt-1">How tightly similar cells are packed together.</p>
+            </div>
+            <div className="grid grid-cols-[1fr_5rem] items-center gap-2 sm:block">
+              <label htmlFor="umap-dims" className="block text-xs text-textMuted mb-1.5 font-medium">PCA components used</label>
+              <input
+                id="umap-dims"
+                type="number" value={dimsInput} min={1} max={100} step={1}
+                aria-invalid={!dimsValid}
+                onChange={e => setDimsInput(e.target.value)}
+                className="w-full bg-surface border border-border rounded p-2.5 text-sm text-text focus:outline-none focus:border-blue-500"
+              />
+              <p className="hidden sm:block text-xs text-textMuted mt-1">Usually the same number used for clustering.</p>
+            </div>
           </div>
-          <div>
-            <label htmlFor="umap-dist" className="block text-xs text-textMuted mb-1.5 font-medium">Minimum distance</label>
-            <input
-              id="umap-dist"
-              type="number" value={minDistInput} min={0} max={1.0} step={0.05}
-              aria-invalid={!minDistValid}
-              onChange={e => setMinDistInput(e.target.value)}
-              className="w-full bg-surface border border-border rounded p-2.5 text-sm text-text focus:outline-none focus:border-blue-500"
-            />
-            <p className="text-xs text-textMuted mt-1">How tightly similar cells are packed together.</p>
-          </div>
-          <div>
-            <label htmlFor="umap-dims" className="block text-xs text-textMuted mb-1.5 font-medium">PCA components used</label>
-            <input
-              id="umap-dims"
-              type="number" value={dimsInput} min={1} max={100} step={1}
-              aria-invalid={!dimsValid}
-              onChange={e => setDimsInput(e.target.value)}
-              className="w-full bg-surface border border-border rounded p-2.5 text-sm text-text focus:outline-none focus:border-blue-500"
-            />
-            <p className="text-xs text-textMuted mt-1">Usually the same number used for clustering.</p>
-          </div>
-          </div>
-        </div>
         {umapValidationError && <p role="alert" className="mt-4 text-sm text-danger">{umapValidationError}</p>}
       </div>
 
-      {/* Result status sits below the controls and keeps its height so the
-          2D/3D toggle and the plot never jump when the view changes. */}
-      <div className="mb-3 min-h-7 flex flex-wrap items-center gap-x-4 gap-y-1 text-sm text-textMuted">
+      <div className="mb-2 empty:hidden flex flex-wrap items-center gap-2 text-sm text-textMuted">
         {restored.loading && <p role="status">Loading the saved UMAP…</p>}
         {!pipelineState?.pca && <p role="status">
           You can look at the saved UMAP. To make a new one, run PCA first.
         </p>}
-        {displayedResult?.result?.restored && <p role="note">
-          Showing the saved UMAP.
-          {displayedResult.projectedFrom3D && ' Showing the first two coordinates of the saved 3D embedding.'}
-        </p>}
-        {displayedResult?.result?.restored && <details className="group">
-          <summary className="w-fit cursor-pointer rounded px-1 py-0.5 transition-colors hover:text-text focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary">Settings used</summary>
-          <p className="mt-1 pl-1">
-            {Object.keys(displayedResult.result.settings || {}).length
-              ? <>{displayedResult.result.settings.dims != null && `PCA components: ${displayedResult.result.settings.dims}. `}{displayedResult.result.settings.n_neighbors != null && `Neighbours: ${displayedResult.result.settings.n_neighbors}. `}{displayedResult.result.settings.min_dist != null && `Minimum distance: ${displayedResult.result.settings.min_dist}. `}{displayedResult.result.settings.seed != null && `Random seed: ${displayedResult.result.settings.seed}.`}</>
-              : 'The settings were not recorded.'}
-          </p>
-        </details>}
+        {displayedResult?.projectedFrom3D && <p role="note">Showing the first two coordinates of the saved 3D embedding.</p>}
         {displayedResult?.result?.sampled && <p role="note">
           Preview shows {displayedResult.result.n_points?.toLocaleString()} of {displayedResult.result.n_cells?.toLocaleString()} cells.
           {displayedResult.result.clusters_truncated && ' Some cell groups are omitted by the preview limit.'}
@@ -556,8 +606,8 @@ export default function UMAPView({ callApi, datasetInfo, pcaProvId, clusterProvI
       </div>
 
       {/* Plot area */}
-      <div className="flex-1 flex flex-col xl:flex-row gap-5 min-h-0">
-        <div className="flex-1 min-w-0 min-h-[320px] bg-surface border border-border rounded-lg relative overflow-hidden flex items-center justify-center">
+      <div className="flex-1 flex flex-col xl:flex-row gap-4 min-h-[320px] max-xl:flex-none">
+        <div className="flex-1 min-w-0 min-h-[320px] max-xl:min-h-[clamp(320px,80vw,520px)] bg-surface border border-border rounded-lg relative overflow-hidden flex items-center justify-center">
           {!result && !running && !restored.loading && (
             // Above the hidden plot layers: Plotly re-enables pointer events on
             // its own children, so an invisible plot would swallow clicks here.
@@ -574,7 +624,7 @@ export default function UMAPView({ callApi, datasetInfo, pcaProvId, clusterProvI
           )}
 
           {running && (
-            <div className="text-center p-8">
+            <div className="absolute inset-0 z-20 grid place-content-center bg-surface text-center p-8">
               <div className="flex gap-2 justify-center mb-4">
                 <div className="w-3 h-3 rounded-full bg-primary animate-bounce" style={{ animationDelay: '0ms' }}></div>
                 <div className="w-3 h-3 rounded-full bg-primary animate-bounce" style={{ animationDelay: '150ms' }}></div>
@@ -605,6 +655,7 @@ export default function UMAPView({ callApi, datasetInfo, pcaProvId, clusterProvI
             <>
               {cachedDims[2] && <div aria-hidden={!is2D} className={`w-full h-full absolute inset-0 ${is2D && result ? 'opacity-100 z-10' : 'opacity-0 z-0 pointer-events-none'}`}>
                 <Plot
+                  onClick={pickGroup}
                   data={traces2D}
                   layout={layout2D}
                   useResizeHandler
@@ -614,36 +665,39 @@ export default function UMAPView({ callApi, datasetInfo, pcaProvId, clusterProvI
               </div>}
               {canUse3D && cachedDims[3] && (
                 <div aria-hidden={is2D} className={`w-full h-full absolute inset-0 ${!is2D && result ? 'opacity-100 z-10' : 'opacity-0 z-0 pointer-events-none'}`}>
-                  <Plot
-                  data={traces3D}
-                  layout={layout3D}
-                  useResizeHandler
-                  className="w-full h-full"
-                  config={plotConfig}
-                  boundedSceneZoom
-                  onRelayout={(e) => {
-                    let updated = false;
-                    let newCamera = cameraRef.current ? { ...cameraRef.current } : {};
-    
-                    // Merge partial camera fragments that Plotly emits during drag
-                    if (e['scene.camera']) { newCamera = { ...e['scene.camera'] }; updated = true; }
-                    if (e['scene.camera.eye']) { newCamera = { ...newCamera, eye: e['scene.camera.eye'] }; updated = true; }
-                    if (e['scene.camera.center']) { newCamera = { ...newCamera, center: e['scene.camera.center'] }; updated = true; }
-                    if (e['scene.camera.up']) { newCamera = { ...newCamera, up: e['scene.camera.up'] }; updated = true; }
-    
-                    if (updated) {
-                      // Update the ref only — no React state update, no re-render, no jitter.
-                      // Plotly owns the live camera; we only persist it to localStorage.
-                      cameraRef.current = newCamera;
-                      if (debounceRef.current) clearTimeout(debounceRef.current);
-                      debounceRef.current = setTimeout(() => {
-                        // Only save if we have a reasonably complete camera object
-                        if (cameraRef.current?.eye) {
-                          setParam2('camera3D', cameraRef.current);
-                        }
-                      }, 1000); // 1000ms provides a safer buffer to avoid saving mid-interaction
-                    }
-                  }}
+                  <Map3D
+                    visible={!is2D && !!result}
+                    graphRef={graphRef}
+                    onClick={pickGroup}
+                    data={traces3D}
+                    layout={layout3D}
+                    useResizeHandler
+                    className="w-full h-full"
+                    config={plotConfig}
+                    boundedSceneZoom
+                    onRelayout={(e) => {
+                      let updated = false;
+                      let newCamera = cameraRef.current ? { ...cameraRef.current } : {};
+
+                      // Merge partial camera fragments that Plotly emits during drag
+                      if (e['scene.camera']) { newCamera = { ...e['scene.camera'] }; updated = true; }
+                      if (e['scene.camera.eye']) { newCamera = { ...newCamera, eye: e['scene.camera.eye'] }; updated = true; }
+                      if (e['scene.camera.center']) { newCamera = { ...newCamera, center: e['scene.camera.center'] }; updated = true; }
+                      if (e['scene.camera.up']) { newCamera = { ...newCamera, up: e['scene.camera.up'] }; updated = true; }
+
+                      if (updated) {
+                        // Update the ref only — no React state update, no re-render, no jitter.
+                        // Plotly owns the live camera; we only persist it to localStorage.
+                        cameraRef.current = newCamera;
+                        if (debounceRef.current) clearTimeout(debounceRef.current);
+                        debounceRef.current = setTimeout(() => {
+                          // Only save if we have a reasonably complete camera object
+                          if (cameraRef.current?.eye) {
+                            setParam2('camera3D', cameraRef.current);
+                          }
+                        }, 1000); // 1000ms provides a safer buffer to avoid saving mid-interaction
+                      }
+                    }}
                   />
                 </div>
               )}
@@ -653,10 +707,10 @@ export default function UMAPView({ callApi, datasetInfo, pcaProvId, clusterProvI
 
         {/* Cluster legend sidebar */}
         {result && (
-          <div className="w-full xl:w-64 flex flex-col gap-4 flex-shrink-0">
-            <div className="card p-4 flex-1 flex flex-col">
+          <div className="w-full xl:w-56 flex flex-col min-h-0 max-xl:max-h-96 flex-shrink-0">
+            <div className="card p-3 min-h-0 flex-1 flex flex-col">
               <h4 className="font-semibold border-b border-border pb-2 mb-3 text-text text-sm">
-                Cell groups
+                Cell groups <span className="text-textMuted font-normal">({activeLegend.length})</span>
               </h4>
               {(colorOptions.length > 0 || colorBy) && (
                 <label className="mb-3 block text-xs font-medium text-textMuted">Colour by
@@ -666,8 +720,10 @@ export default function UMAPView({ callApi, datasetInfo, pcaProvId, clusterProvI
                   </select>
                 </label>
               )}
-              <p className="mb-2 text-xs text-textMuted">Click a group to show it over the others.</p>
-              <div role="region" aria-label="Cell group counts" tabIndex={0} className="space-y-1.5 overflow-y-auto flex-1 custom-scrollbar rounded focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary">
+              {result.result.sampled && <p className="mb-2 text-xs text-textMuted">{pointsOnly ? 'Counts reflect displayed points only.' : 'Sampled map · counts include all cells.'}</p>}
+              {activeLegend[highlight] && <GroupInspector group={activeLegend[highlight]} total={total} pointsOnly={pointsOnly}
+                onClear={() => setHighlight(null)} navigate={setActiveTab} />}
+              <div role="region" aria-label="Cell group counts" tabIndex={0} className="space-y-1 min-h-16 overflow-y-auto flex-1 [scrollbar-gutter:stable] rounded focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary">
                 {activeLegend.map((group, i) => (
                   <button
                     key={i}
@@ -675,10 +731,10 @@ export default function UMAPView({ callApi, datasetInfo, pcaProvId, clusterProvI
                     aria-pressed={highlight === i}
                     title={highlight === i ? 'Show all groups' : `Highlight ${group.name}`}
                     onClick={() => setHighlight(current => (current === i ? null : i))}
-                    className={`flex w-full items-center gap-2 text-left text-xs p-1.5 rounded hover:bg-white/5 ${highlight === i ? 'bg-primary/10 ring-1 ring-primary' : ''} ${highlight !== null && highlight !== i ? 'opacity-50' : ''}`}
+                    className={`flex w-full items-center gap-2 text-left text-xs p-1.5 rounded transition-colors hover:bg-primary/10 ${highlight === i ? 'bg-primary/10 ring-1 ring-primary' : ''} ${highlight !== null && highlight !== i ? 'opacity-50' : ''}`}
                   >
                     <span className="w-3 h-3 rounded-full flex-shrink-0" style={{ backgroundColor: group.color }}></span>
-                    <span className="text-text">{group.name}</span>
+                    <span className="min-w-0 break-words text-text">{group.name}</span>
                     <span className="ml-auto text-textMuted font-mono">{group.count}</span>
                   </button>
                 ))}

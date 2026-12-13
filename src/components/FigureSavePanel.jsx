@@ -88,7 +88,7 @@ export default function FigureSavePanel({
   deploymentPolicy = {},
   initialParams = null, // saved figure params to restore when editing a figure
   revisionOf = null,    // figure id this save revises
-  initialGallery = null, // { collection, tags } carried into a new version
+  initialGallery = null, // { name, collection, tags } carried into a new version
 }) {
   const serverFigureExportEnabled = deploymentPolicy.serverFigureExportEnabled === true;
   const figureProject = useFigureProject();
@@ -161,6 +161,7 @@ export default function FigureSavePanel({
   };
 
   // ── Gallery organisation ────────────────────────────────────────
+  const [galleryName, setGalleryName] = useState(initialGallery?.name || '');
   const [collection, setCollection] = useState(initialGallery?.collection || '');
   const [tagText, setTagText] = useState((initialGallery?.tags || []).join(', '));
   const collectionListId = useId();
@@ -356,7 +357,7 @@ export default function FigureSavePanel({
         const saved = await window.electronAPI.createProjectFigure(figureProject.projectId, {
           analysisObjectId: objectId,
           plotType,
-          title: title || plotType,
+          title: galleryName.trim() || title || plotType,
           params: exportParams,
           fileFormat: format,
           thumbnailB64: previewB64 || result.thumbnail_b64 || '',
@@ -419,7 +420,7 @@ export default function FigureSavePanel({
             <Image size={20} className="text-primary" />
             <div>
               <h3 id="figure-save-panel-title" className="font-bold text-text text-sm">{revisionOf ? 'Edit figure' : 'Save to Figure Gallery'}</h3>
-              <p className="text-xs text-textMuted">{plotTypeLabel(plotType)} · Publication-quality export</p>
+              <p className="text-xs text-textMuted">{plotTypeLabel(plotType)} · Figure settings</p>
             </div>
           </div>
           <button ref={closeButtonRef} onClick={onClose} aria-label="Close figure editor" className="text-textMuted hover:text-text transition-colors p-1 rounded hover:bg-white/10">
@@ -434,6 +435,7 @@ export default function FigureSavePanel({
 
             {canSaveToProject && (
               <CollapsibleSection title="Gallery" icon={Image}>
+                <FieldRow label="Gallery name" value={galleryName} onChange={setGalleryName} placeholder={title || plotTypeLabel(plotType)} />
                 <div>
                   <label htmlFor={`${collectionListId}-input`} className="block text-xs text-textMuted font-medium mb-1">Collection</label>
                   <input
@@ -516,9 +518,9 @@ export default function FigureSavePanel({
               </div>
 
               {isUMAP && (
-                <SliderRow label="Point Size" value={ptSize} min={0.1} max={5} step={0.1} onChange={setPtSize} hint="pt.size in DimPlot" />
+                <SliderRow label="Point Size" value={ptSize} min={0.1} max={5} step={0.1} onChange={setPtSize} />
               )}
-              <SliderRow label="Point Alpha" value={alpha} min={0.1} max={1} step={0.05} onChange={setAlpha} hint="Transparency (1 = opaque)" />
+              <SliderRow label="Point opacity" value={alpha} min={0.1} max={1} step={0.05} onChange={setAlpha} hint="Transparency (1 = opaque)" />
               <SliderRow label="Base Font Size" value={fontSize} min={8} max={24} step={1} onChange={setFontSize} />
 
               {/* Legend position */}

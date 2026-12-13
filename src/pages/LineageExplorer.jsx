@@ -9,8 +9,8 @@ import dagre from 'dagre';
 import { formatAnalysisObjectDisplayName } from '../backendWorkspaceModel';
 import PageHeader from '../components/PageHeader';
 
-const NODE_WIDTH = 250;
-const NODE_HEIGHT = 92;
+const NODE_WIDTH = 216;
+const NODE_HEIGHT = 64;
 
 function formatObjectLabel(node) {
   const label = typeof node?.label === 'string' ? node.label.trim() : '';
@@ -72,7 +72,7 @@ function describeRelationship(edge) {
 function layoutGraph(nodes, edges) {
   const graph = new dagre.graphlib.Graph();
   graph.setDefaultEdgeLabel(() => ({}));
-  graph.setGraph({ rankdir: 'TB', nodesep: 60, ranksep: 86, marginx: 20, marginy: 20 });
+  graph.setGraph({ rankdir: 'TB', nodesep: 32, ranksep: 48, marginx: 20, marginy: 20 });
   nodes.forEach((node) => graph.setNode(node.id, { width: NODE_WIDTH, height: NODE_HEIGHT }));
   edges.forEach((edge) => graph.setEdge(edge.source, edge.target));
   dagre.layout(graph);
@@ -104,8 +104,10 @@ function LineageNode({ data }) {
         }
       }}
       aria-label={`Inspect ${data.label}`}
+      aria-pressed={data.selected}
+      style={{ width: NODE_WIDTH, height: NODE_HEIGHT }}
       title={`Inspect ${data.label}`}
-      className={`w-[250px] rounded-xl border-2 bg-surface px-4 py-3 text-left shadow-lg transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 focus-visible:ring-offset-background ${
+      className={`rounded-lg border-2 bg-surface px-3 py-2 text-left shadow-sm transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 focus-visible:ring-offset-background ${
         data.selected ? 'border-primary ring-2 ring-primary/20' : 'border-border hover:border-primary/60'
       }`}
     >
@@ -116,9 +118,8 @@ function LineageNode({ data }) {
           <p className="truncate text-sm font-bold text-text">{data.label}</p>
         </div>
       </div>
-      <div className="mt-2 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs font-semibold text-textMuted">
-        <span>Dataset</span>
-        <span className="normal-case tracking-normal" title={`Recorded analysis ID: ${data.id}`}>
+      <div className="mt-1 flex items-center gap-2 text-xs font-semibold text-textMuted">
+        <span className="truncate normal-case tracking-normal" title={`Recorded analysis ID: ${data.id}`}>
           {data.recordedDate || `ID …${String(data.id).slice(-6)}`}
         </span>
         {data.isRoot && <span className="rounded bg-success/10 px-1.5 py-0.5 text-success">start</span>}
@@ -198,6 +199,7 @@ export default function LineageExplorer({ currentWs, datasetInfo, theme }) {
   const [isFreshForSelection, setIsFreshForSelection] = useState(false);
   const [nodes, setNodes, onNodesChange] = useNodesState([]);
   const [edges, setEdges, onEdgesChange] = useEdgesState([]);
+  const graphSelection = useRef(null);
   const requestRef = useRef(0);
   const canvasRef = useRef(null);
   const manualViewportRef = useRef(false);
@@ -272,7 +274,9 @@ export default function LineageExplorer({ currentWs, datasetInfo, theme }) {
       const safeGraph = response && typeof response === 'object' ? response : null;
       setGraph(safeGraph);
       setBranches(Array.isArray(branchRows) ? branchRows : []);
-      setSelectedNodeId(objectId);
+      const refreshing = graphSelection.current === objectId;
+      setSelectedNodeId(previous => refreshing && Array.isArray(safeGraph?.nodes) && safeGraph.nodes.some(node => node?.id === previous) ? previous : objectId);
+      graphSelection.current = objectId;
       setIsFreshForSelection(true);
     } catch {
       if (requestRef.current !== requestId) return;
@@ -315,7 +319,6 @@ export default function LineageExplorer({ currentWs, datasetInfo, theme }) {
           objectType: typeof node.objectType === 'string' ? node.objectType : 'dataset',
           recordedDate: compactRecordedDate(node.createdAt),
           isRoot: node.id === graph?.rootObjectId,
-          selected: node.id === selectedNodeId,
           onSelect: setSelectedNodeId,
         },
       }));
@@ -326,18 +329,39 @@ export default function LineageExplorer({ currentWs, datasetInfo, theme }) {
         id: typeof edge.id === 'string' ? edge.id : `${edge.parentAnalysisObjectId}-${edge.childAnalysisObjectId}`,
         source: edge.parentAnalysisObjectId,
         target: edge.childAnalysisObjectId,
-        type: 'smoothstep',
+        type: 'default',
         animated: false,
-        // A plain arrow already reads as "saved after"; label only the other relationships.
-        label: edge.edgeType === 'checkpoint' ? undefined : describeRelationship(edge).label,
-        labelStyle: { fill: theme === 'dark' ? '#e2e8f0' : '#0f172a', fontSize: 12, fontWeight: 600 },
-        labelBgStyle: { fill: theme === 'dark' ? '#0f172a' : '#f8fafc', fillOpacity: 0.88 },
-        style: { stroke: '#3b82f6', strokeWidth: 2 },
+        ariaLabel: describeRelationship(edge).label,
       }));
     const layout = layoutGraph(rawNodes, rawEdges);
     setNodes(layout.nodes);
     setEdges(layout.edges);
-  }, [graph, graphEdges, graphNodes, selectedNodeId, setEdges, setNodes, theme]);
+  }, [graph, graphEdges, graphNodes, setEdges, setNodes]);
+
+  // Keep selection independent of layout so inspecting a node never re-runs Dagre.
+  const visibleNodes = useMemo(() => nodes.map(node => ({
+    ...node, data: { ...node.data, selected: node.id === selectedNodeId },
+  })), [nodes, selectedNodeId]);
+  const visibleEdges = useMemo(() => edges.map(edge => {
+    const related = edge.source === selectedNodeId || edge.target === selectedNodeId;
+    const color = related ? '#3b82f6' : theme === 'dark' ? '#94a3b8' : '#64748b';
+    return {
+      ...edge,
+      style: { stroke: color, strokeWidth: related ? 3 : 1.6 },
+      markerEnd: { type: 'arrowclosed', color, width: related ? 7 : 10, height: related ? 7 : 10 },
+    };
+  }), [edges, selectedNodeId, theme]);
+
+  const focusNode = useCallback(id => {
+    setSelectedNodeId(id);
+    const node = nodes.find(candidate => candidate.id === id);
+    if (!node || !flow?.setCenter) return;
+    manualViewportRef.current = true;
+    flow.setCenter(node.position.x + NODE_WIDTH / 2, node.position.y + NODE_HEIGHT / 2, {
+      zoom: Math.max(1, flow.getZoom()),
+      duration: window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ? 0 : 220,
+    });
+  }, [nodes, flow]);
 
   const onNodeClick = useCallback((_event, node) => setSelectedNodeId(node.id), []);
 
@@ -366,12 +390,15 @@ export default function LineageExplorer({ currentWs, datasetInfo, theme }) {
   }
 
   return (
-    <div className="flex h-full min-h-0 flex-col bg-background">
-      <PageHeader title="Lineage" icon={GitBranch} className="shrink-0 border-b border-border bg-surface/60 px-4 pt-6 pb-4 sm:px-8 sm:pt-8"
-        description="Where the selected dataset came from and what was made from it."
-        actions={<button onClick={loadLineage} disabled={loading} className="btn btn-secondary inline-flex items-center gap-2 text-sm">
-          {loading ? <Loader2 size={16} className="animate-spin" /> : <RefreshCw size={16} />} Refresh
-        </button>}>
+    <div className="lineage-view flex h-full min-h-0 flex-col bg-background">
+      <PageHeader title="Lineage" icon={GitBranch} className="shrink-0 border-b border-border bg-surface/60 px-4 py-3 sm:px-6"
+        description={<span className="sr-only">Where the selected dataset came from and what was made from it.</span>}
+        actions={<>
+          {nodes.length > 0 && <button type="button" onClick={fitGraph} aria-label="Fit graph to view" className="btn btn-secondary inline-flex items-center gap-2"><Maximize2 size={16} aria-hidden="true" />Fit graph</button>}
+          <button onClick={loadLineage} disabled={loading} className="btn btn-secondary inline-flex items-center gap-2 text-sm">
+            {loading ? <Loader2 size={16} className="animate-spin" /> : <RefreshCw size={16} />} Refresh
+          </button>
+        </>}>
         {!isFreshForSelection && <p className="flex items-center gap-1.5 text-xs text-textMuted" aria-live="polite">
           <Clock3 size={13} aria-hidden="true" />
           Refresh to check for collaborator changes.
@@ -393,15 +420,15 @@ export default function LineageExplorer({ currentWs, datasetInfo, theme }) {
               <div><p className="font-bold">Lineage view is bounded</p><p className="mt-1 text-sm">This graph reached its safe display limit. It may not include every recorded relationship.</p></div>
             </div>
           )}
-          <div className="grid grid-cols-1 lg:min-h-0 lg:flex-1 lg:grid-cols-12">
-          <section ref={canvasRef} aria-label="Recorded lineage graph" className="relative h-[440px] min-h-[440px] border-b border-border bg-slate-100 dark:bg-slate-950/40 lg:col-span-8 lg:h-full lg:min-h-[360px] lg:border-b-0 lg:border-r">
+          <div className="grid grid-cols-1 lg:min-h-0 lg:flex-1 lg:grid-cols-[minmax(0,1fr)_18rem]">
+          <section ref={canvasRef} aria-label="Recorded lineage graph" className="relative h-[440px] min-h-[440px] border-b border-border bg-slate-100 dark:bg-slate-950/40 lg:h-full lg:min-h-[360px] lg:border-b-0 lg:border-r">
             {graphNodes.length === 0 ? (
               <div className="flex h-full min-h-[340px] items-center justify-center p-8 text-center">
                 <div><GitBranch size={38} className="mx-auto text-textMuted" aria-hidden="true" /><p className="mt-3 font-bold text-text">This is a root analysis</p><p className="mt-1 text-sm text-textMuted">No parent or child relationships have been recorded yet.</p></div>
               </div>
             ) : (
               <ReactFlow
-                nodes={nodes} edges={edges} onNodesChange={onNodesChange} onEdgesChange={onEdgesChange}
+                nodes={visibleNodes} edges={visibleEdges} minZoom={0.01} nodesFocusable={false} elementsSelectable={false} onNodesChange={onNodesChange} onEdgesChange={onEdgesChange}
                 onNodeClick={onNodeClick} nodeTypes={nodeTypes} fitView fitViewOptions={{ padding: 0.18, maxZoom: 1 }}
                 onInit={setFlow} onMoveStart={(event) => { if (event) manualViewportRef.current = true; }}
                 nodesDraggable={false} nodesConnectable={false} edgesReconnectable={false}
@@ -409,26 +436,25 @@ export default function LineageExplorer({ currentWs, datasetInfo, theme }) {
               >
                 <Background color={theme === 'dark' ? '#334155' : '#d8e0ea'} gap={16} />
                 <Controls showFitView={false} showInteractive={false} onZoomIn={() => { manualViewportRef.current = true; }} onZoomOut={() => { manualViewportRef.current = true; }} className="border border-border bg-surface fill-slate-400" />
-                {showMinimap && <MiniMap nodeColor="#3b82f6" maskColor="rgba(15, 23, 42, 0.7)" style={{ width: 124, height: 80 }} className="border border-border bg-surface" />}
+                {showMinimap && <MiniMap pannable zoomable nodeColor={node => node.data.selected ? '#2563eb' : '#94a3b8'} maskColor="rgba(15, 23, 42, 0.7)" style={{ width: 96, height: 60 }} className="border border-border bg-surface" />}
               </ReactFlow>
             )}
-            {graphNodes.length > 0 && <button type="button" onClick={fitGraph} className="absolute right-3 top-3 z-10 flex min-h-11 items-center gap-2 rounded-lg border border-border bg-surface px-3 text-sm font-semibold text-text shadow-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"><Maximize2 size={16} aria-hidden="true" />Fit graph to view</button>}
           </section>
-          <aside tabIndex={0} aria-label="Lineage details" className="min-h-0 bg-surface p-4 custom-scrollbar sm:p-6 lg:col-span-4 lg:overflow-y-auto focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-inset">
+          <aside tabIndex={0} aria-label="Lineage details" className="min-h-0 bg-surface p-4 custom-scrollbar lg:overflow-y-auto focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-inset">
             {selectedNode ? (
-              <div className="space-y-5">
+              <div className="space-y-3">
                 <div>
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <p className="text-xs font-semibold text-primary">Selected analysis</p>
                     {graph?.rootObjectId && nodeById.has(graph.rootObjectId) && selectedNodeId !== graph.rootObjectId && (
-                      <button type="button" onClick={() => setSelectedNodeId(graph.rootObjectId)} className="text-xs font-bold text-primary underline-offset-2 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary">Jump to start</button>
+                      <button type="button" onClick={() => focusNode(graph.rootObjectId)} className="text-xs font-bold text-primary underline-offset-2 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary">Jump to start</button>
                     )}
                   </div>
-                  <h3 className="mt-1 text-xl font-bold text-text">{formatObjectLabel(selectedNode)}</h3>
-                  <p className="mt-3 text-xs leading-relaxed text-textMuted">Click a box on the graph to see where it came from.</p>
+                  <h3 className="mt-1 break-words text-lg font-bold text-text">{formatObjectLabel(selectedNode)}</h3>
+                  <button type="button" className="mt-2 text-sm font-medium text-primary hover:underline" onClick={() => focusNode(selectedNodeId)}>Center on selection</button>
                 </div>
-                <EdgeList title="Parents" edges={selectedParents} nodeById={nodeById} onSelect={setSelectedNodeId} />
-                <EdgeList title="Children" edges={selectedChildren} nodeById={nodeById} onSelect={setSelectedNodeId} />
+                <EdgeList title="Parents" edges={selectedParents} nodeById={nodeById} onSelect={focusNode} />
+                <EdgeList title="Children" edges={selectedChildren} nodeById={nodeById} onSelect={focusNode} />
                 <section className="rounded-xl border border-border bg-surface/70 p-4">
                   <h3 className="text-sm font-bold text-text">Analysis branches</h3>
                   {selectedBranches.length === 0 ? (

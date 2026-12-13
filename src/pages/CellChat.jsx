@@ -581,7 +581,7 @@ export default function CellChat({
     <div className="page-scroll custom-scrollbar">
       <div className="mx-auto flex max-w-6xl flex-col gap-4">
         <PageHeader title="Cell communication" icon={MessageSquare} description={<>
-          Find likely signals between groups of cells: one group makes a signal molecule and another group makes its receiver.
+          Identify potential ligand–receptor signals between cell groups.
         </>} actions={<div className="flex flex-col items-end gap-1.5"><div className="flex flex-wrap justify-end gap-2">
             <button onClick={launchJob} disabled={!canLaunch} aria-describedby={!loading && missingChoices.length ? 'cellchat-start-requirements' : undefined} className="btn btn-primary inline-flex items-center gap-2 text-sm disabled:opacity-50">
               {loading ? <Loader2 size={16} className="animate-spin" /> : <Play size={16} />}
@@ -675,7 +675,7 @@ export default function CellChat({
               </select>
             </label>
           </div>
-          <p className="mt-3 text-xs text-textMuted">All cells are analyzed together as one sample. Comparing conditions (for example treated against control) is not available here yet.</p>
+          <p className="mt-3 text-xs text-textMuted">All cells pooled as one sample. Conditions cannot be compared.</p>
           <details className="mt-4 rounded-lg border border-border bg-background/30 p-4">
             <summary className="cursor-pointer text-sm font-bold text-text">Advanced options</summary>
             <p className="mt-2 text-xs text-textMuted">Uses the CellChat method and its ligand–receptor database on the RNA measurements.</p>
@@ -715,8 +715,9 @@ export default function CellChat({
 
         {job && job.status !== 'completed' && (
         <section className="rounded-lg border border-border bg-surface/50 p-5">
-          <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
-            <h3 className="flex items-center gap-2 text-lg font-bold text-text">Run status</h3>
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <h3 className="font-semibold text-text">Run status</h3>
+            {!terminal && <span className="text-xs text-textMuted">Checked {formatDate(lastRefreshedAt)}</span>}
             <div className="flex items-center gap-2">
               <StatusBadge tone={runStatusTone(job.status)}>{displayRunStatus(job.status)}</StatusBadge>
               {job.id && !terminal && canCancelJob && (
@@ -732,7 +733,6 @@ export default function CellChat({
             </div>
           </div>
           <div className="space-y-4">
-            {!terminal && <p className="text-sm text-textMuted">Last checked {formatDate(lastRefreshedAt)}. When the server is busy, a new run waits in line.</p>}
             {job.error?.message && <div className="rounded border border-danger/30 bg-danger/10 px-3 py-2 text-sm text-danger">{publicErrorMessage(job.error, 'This analysis needs attention. Review the settings and try again.')}</div>}
             <JobLogs logs={visibleLogs} />
           </div>
@@ -742,7 +742,7 @@ export default function CellChat({
         <section className="rounded-lg border border-border bg-surface/50 p-5">
           <h3 className="mb-1 text-lg font-bold text-text">Results</h3>
           <p className="mb-4 text-sm text-textMuted">
-            These are likely signals predicted from which genes each group makes, using a database of known signal and receiver pairs. They suggest where to look; they do not show that the cells actually signalled to each other.
+            Predicted ligand–receptor interactions suggest possible signals. They do not prove that cells communicated.
           </p>
 
           {summary && <ChangedSinceRun versions={currentWs?.objects || []} resultVersionId={job?.analysisObjectId} currentVersionId={selectedObjectId} />}
@@ -808,6 +808,8 @@ export default function CellChat({
             </div>
           ) : job?.status === 'completed' ? (
             <EmptyNotice title="The run finished without results">Check Runs &amp; Results for details.</EmptyNotice>
+          ) : job?.id && !terminal ? (
+            null
           ) : (
             <EmptyNotice title="No results yet">Results appear here after you run cell communication.</EmptyNotice>
           )}

@@ -379,7 +379,7 @@ export default function PathwayEnrichment({
     <div className="page-scroll custom-scrollbar">
       <div className="mx-auto flex max-w-6xl flex-col gap-4">
         <PageHeader title="Pathway enrichment" description={<>
-          Find biological processes whose genes are unusually high or low in one cluster compared with all other cells.
+          Find pathways enriched or depleted in one cluster versus all other cells.
         </>} actions={<div className="flex flex-col items-end gap-1.5"><div className="flex flex-wrap justify-end gap-2">
             <button onClick={launchJob} disabled={!canLaunch} aria-describedby={!loading && missingChoices.length ? 'enrichment-start-requirements' : undefined} className="btn btn-primary inline-flex items-center gap-2 text-sm disabled:opacity-50">
               {loading || runActive ? <Loader2 size={16} className="animate-spin" /> : <Play size={16} />}
@@ -392,7 +392,7 @@ export default function PathwayEnrichment({
               </button>
             )}
             </div>
-            {runActive && <p className="max-w-[18rem] text-right text-xs text-textMuted">A run is in progress. Wait for it to finish or cancel it to start another.</p>}
+            {runActive && <p className="max-w-[18rem] text-right text-xs text-textMuted">Finish or cancel this run before starting another.</p>}
             {!loading && !runActive && enrichmentAvailable && missingChoices.length > 0 && <p id="enrichment-start-requirements" className="max-w-[18rem] text-right text-xs text-textMuted">Choose {missingChoices.join(' and ')} to start.</p>}
         </div>} />
 
@@ -403,7 +403,7 @@ export default function PathwayEnrichment({
         {error && (
           <div className="rounded-lg border border-danger/30 bg-danger/10 p-4 text-danger">
             <div className="flex items-center gap-2 font-bold"><AlertTriangle size={18} /> Pathway analysis unavailable</div>
-            <p className="mt-1 text-sm">{publicErrorMessage(error, 'This analysis needs attention. Review the settings and try again.')}</p>
+            <p className="mt-1 text-sm">{publicErrorMessage(error, 'Check the species and cluster against the saved dataset. Verify the gene set size limits in Advanced options.')}</p>
           </div>
         )}
 
@@ -538,10 +538,11 @@ export default function PathwayEnrichment({
         <section className="rounded-lg border border-border bg-surface/50 p-5">
           <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
             <div>
-              <h3 className="flex items-center gap-2 text-lg font-bold text-text">Run status</h3>
+              <h3 className="font-semibold text-text">Run status</h3>
+              <p className="text-xs text-textMuted">Checked {formatDate(lastRefreshedAt)}</p>
             </div>
             <div className="flex items-center gap-2">
-              {job?.status && <StatusBadge tone={runStatusTone(job.status)}>{displayRunStatus(job.status)}</StatusBadge>}
+              {job?.status && !runProgress && <StatusBadge tone={runStatusTone(job.status)}>{displayRunStatus(job.status)}</StatusBadge>}
               {job?.id && !terminal && canCancelJob && (
                 <button
                   onClick={cancelJob}
@@ -554,26 +555,20 @@ export default function PathwayEnrichment({
               )}
             </div>
           </div>
-          {(
-            <div className="space-y-4">
-              {runProgress && (
-                <div role="status" className="rounded-lg border border-border bg-surface p-3 text-sm">
-                  <div className="flex flex-wrap items-center gap-2 font-medium text-text">
-                    <Loader2 size={14} className="animate-spin" />
-                    {runProgress.stage}
-                    {runProgress.elapsed && <span className="font-normal text-textMuted">· {runProgress.elapsed}</span>}
-                  </div>
-                  <p className="mt-1 text-textMuted">{runProgress.detail} This page updates by itself, so you can leave it and come back.</p>
+          <div className="space-y-4">
+            {runProgress && (
+              <div role="status" className="rounded-lg border border-border bg-surface p-3 text-sm">
+                <div className="flex flex-wrap items-center gap-2 font-medium text-text">
+                  <Loader2 size={14} className="animate-spin" />
+                  {runProgress.stage}
+                  {runProgress.elapsed && <span className="font-normal text-textMuted">· {runProgress.elapsed}</span>}
                 </div>
-              )}
-              <div className="grid grid-cols-1 gap-3 text-sm md:grid-cols-2">
-                <div><div className="text-xs font-medium text-textMuted">Outcome</div><div className="mt-1 text-text">{displayRunStatus(job.status)}</div></div>
-                <div><div className="text-xs font-medium text-textMuted">Last refreshed</div><div className="mt-1 text-text">{formatDate(lastRefreshedAt)}</div></div>
+                <p className="mt-1 text-textMuted">{runProgress.detail}</p>
               </div>
-              {job.error?.message && <div className="rounded border border-danger/30 bg-danger/10 px-3 py-2 text-sm text-danger">{publicErrorMessage(job.error, 'This analysis needs attention. Review the settings and try again.')}</div>}
-              <JobLogs logs={visibleLogs} />
-            </div>
-          )}
+            )}
+            {job.error?.message && <div className="rounded border border-danger/30 bg-danger/10 px-3 py-2 text-sm text-danger">{publicErrorMessage(job.error, 'Check the species and cluster against the saved dataset. Verify the gene set size limits in Advanced options.')}</div>}
+            <JobLogs logs={visibleLogs} />
+          </div>
         </section>
         )}
 
@@ -620,7 +615,7 @@ export default function PathwayEnrichment({
           ) : job?.status === 'completed' ? (
             <EmptyNotice title="Pathway analysis completed without a summary">Review the run notes. If the private result table completed, its authorized export is available in Runs &amp; Results.</EmptyNotice>
           ) : runActive ? (
-            <EmptyNotice title="Run in progress">The leading pathways appear here when the run finishes.</EmptyNotice>
+            <p role="status" className="text-sm text-textMuted">Testing pathways…</p>
           ) : !enrichmentAvailable ? (
             <EmptyNotice title="No pathways yet">Pathway enrichment is not set up where your analyses run. The note above says what is missing.</EmptyNotice>
           ) : noClusters ? (

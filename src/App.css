@@ -600,6 +600,9 @@ details > summary:not(.btn):focus-visible { outline: 2px solid var(--color-prima
 
 /* Every page uses the same frame: one scroll container with fixed gutters
    and one centred column width, so content edges never jump between pages. */
+.page-scroll.umap-view { padding-block: 1rem; }
+.lineage-view .page-header-content, .umap-view .page-header-content { flex-basis: auto; }
+.lineage-view .page-header, .umap-view .page-header { align-items: center; gap: 0.5rem; }
 .page-scroll { height: 100%; width: 100%; overflow-y: auto; background-color: var(--color-background); padding: 1.5rem 1rem; }
 @media (min-width: 640px) { .page-scroll { padding: 2rem 2rem; } }
 .page-column { width: 100%; max-width: 72rem; margin-inline: auto; }
@@ -666,7 +669,6 @@ details > summary:not(.btn):focus-visible { outline: 2px solid var(--color-prima
 }
 
 .react-flow__minimap-node {
-  fill: var(--color-primary) !important;
   rx: 4px !important;
 }
 

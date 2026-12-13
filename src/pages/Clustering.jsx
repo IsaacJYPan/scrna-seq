@@ -136,7 +136,7 @@ export default function Clustering({ callApi, datasetInfo, currentProvId: _curre
 
   return (
     <div className="page-scroll custom-scrollbar">
-      <PageHeader title="Cluster" description="Group cells whose genes behave alike. Clusters are a starting point for naming cell types, not the answer: compare several resolutions below before settling on one." className="mb-6" actions={<>
+      <PageHeader title="Cluster" description="Compare resolutions before assigning cell types to clusters." className="mb-6" actions={<>
           {result && (
             <button
               className="text-primary border border-primary/50 hover:bg-primary/10 px-3 py-2 rounded text-sm flex items-center gap-2 transition"
@@ -253,7 +253,7 @@ export default function Clustering({ callApi, datasetInfo, currentProvId: _curre
             {saved.error} <button type="button" className="underline" onClick={() => setSavedReload(count => count + 1)}>Try again</button>
           </p>}
           {saved.status === 'ready' && saved.values.length > 0 && <>
-            <p role="note" className="text-sm text-textMuted">Showing the saved clusters. To change them, adjust the settings and click Run again.</p>
+            <p role="note" className="text-sm text-textMuted">Saved clusters</p>
             <div className="analysis-metrics">
               <div className="card p-4 bg-black/5 dark:bg-black/20 text-center shadow-inner">
                 <div className="text-xs text-textMuted font-medium mb-1">Clusters</div>

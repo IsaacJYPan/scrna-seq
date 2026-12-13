@@ -40,6 +40,27 @@ describe('QualityControl', () => {
     vi.clearAllMocks();
   });
 
+  it('previews edits without presenting the dataset size as a saved result', async () => {
+    const callApi = vi.fn(async () => ({ percent_mt: [1, 5], nFeature_RNA: [900, 850], nCount_RNA: [2000, 1500], n_cells: 2 }));
+    render(<QualityControl {...baseProps({ callApi, objectId: 'qc_preview', pipelineState: { qc: true } })} />);
+    const cutoff = await screen.findByLabelText('Most mitochondrial RNA (%)');
+    fireEvent.change(cutoff, { target: { value: '5' } });
+    expect(await screen.findByText('Current cells passing 1 / 2 (50.0%)')).toBeVisible();
+    expect(screen.getByText('Cells in dataset')).toBeVisible();
+    fireEvent.change(cutoff, { target: { value: '8' } });
+    expect(screen.getByText('Current cells passing 2 / 2 (100.0%)')).toBeVisible();
+    fireEvent.change(cutoff, { target: { value: '' } });
+    expect(screen.queryByText(/Current cells passing/)).toBeNull();
+  });
+
+  it('keeps a sampled preview separate from the saved number', async () => {
+    const callApi = vi.fn(async () => ({ percent_mt: [1], nFeature_RNA: [900], nCount_RNA: [2000], sampled: true, n_cells: 9000 }));
+    const pipelineState = { qc: true, qcSummary: { post_filter_cells: 7200 } };
+    render(<QualityControl {...baseProps({ callApi, objectId: 'qc_sample', pipelineState })} />);
+    expect(await screen.findByText('Sample passing 1 / 1 (100.0%)')).toBeVisible();
+    expect(screen.getByText('Cells kept at last filter')).toBeVisible();
+  });
+
   it('renders the QC screen when a dataset is loaded', async () => {
     render(<QualityControl {...baseProps()} />);
     expect(await screen.findByText('Quality control')).toBeInTheDocument();
@@ -204,7 +225,6 @@ describe('QualityControl', () => {
     expect(screen.getByText('2,300')).toBeInTheDocument();
     expect(screen.getByText(/Removed 100 for high mitochondrial RNA · 200 for too few or too many genes · 50 for too few RNA counts/)).toBeInTheDocument();
     expect(screen.queryByText(/nFeature_RNA lower bound/)).not.toBeInTheDocument();
-    expect(screen.getByText('Cells with fewer genes detected are removed')).toBeInTheDocument();
-    expect(screen.getByText('Cells with fewer RNA molecules are removed')).toBeInTheDocument();
+    expect(screen.getByText(/Keep cells strictly between gene limits/)).toBeVisible();
   });
 });

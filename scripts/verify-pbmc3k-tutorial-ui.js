@@ -66,7 +66,7 @@ async function main() {
     await step('load-pbmc3k', async () => {
       await page.getByRole('button', { name: 'Add dataset' }).click();
       const loaded = rCall(/\/api\/r\/load-data/);
-      await page.getByText('PBMC 3k Demo Dataset', { exact: true }).click();
+      await page.getByText('Try PBMC 3k', { exact: true }).click();
       await loaded;
       await page.getByRole('button', { name: 'Open Quality control' }).waitFor({ timeout: STEP_TIMEOUT });
       return { summary: (await page.locator('main').innerText()).match(/Cells\s+([\d,]+)\s+Genes\s+([\d,]+)/)?.slice(1) };

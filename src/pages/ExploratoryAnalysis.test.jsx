@@ -24,6 +24,18 @@ it('blocks guided recipes after tunnel loss without submitting or selecting a fa
   expect(window.electronAPI.createExploratoryAnalysisJob).not.toHaveBeenCalled();
 });
 
+it('keeps the requested genes and gives safe recovery guidance', async () => {
+  window.electronAPI = { createExploratoryAnalysisJob: vi.fn().mockRejectedValue(new Error('vault/private/file')) };
+  render(<ExploratoryAnalysis currentWs={{ selectedProjectId: 'project', projects: [{ id: 'project', role: 'analyst' }] }} datasetInfo={{ id: 'analysis', projectId: 'project', ownerUserId: 1 }} userId={1} userEmail="researcher@example.test"/>);
+  fireEvent.change(screen.getByRole('combobox', { name: /^What to look at/ }), { target: { value: 'feature_by_group' } });
+  const genes = screen.getByRole('textbox', { name: /^Genes/ });
+  fireEvent.change(genes, { target: { value: 'LYZ' } });
+  fireEvent.click(screen.getByRole('button', { name: 'Make charts' }));
+  expect(await screen.findByRole('alert')).toHaveTextContent('Check gene symbols');
+  expect(genes).toHaveValue('LYZ');
+  expect(screen.queryByText(/vault/)).toBeNull();
+});
+
 it('says which genes are left out and asks for every cluster', async () => {
   window.electronAPI = { createExploratoryAnalysisJob: vi.fn(async () => ({ id: 'job_1', status: 'queued' })), getProjectJob: vi.fn(async () => ({ id: 'job_1', status: 'queued' })), listProjectJobArtifacts: vi.fn(async () => []) };
   render(<ExploratoryAnalysis currentWs={{ selectedProjectId: 'project', projects: [{ id: 'project', role: 'analyst' }] }} datasetInfo={{ id: 'analysis', projectId: 'project', ownerUserId: 1 }} userId={1} userEmail="researcher@example.test"/>);

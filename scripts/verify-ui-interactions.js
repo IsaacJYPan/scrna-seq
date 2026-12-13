@@ -60,7 +60,7 @@ async function workbench(browser) {
     await page.keyboard.press('Escape');
     check('Loader Escape returns focus to Add dataset', await page.getByRole('button', { name: 'Add dataset', exact: true }).first().evaluate(el => el === document.activeElement));
     await page.getByRole('button', { name: 'Add dataset', exact: true }).first().click();
-    await page.getByRole('button', { name: /PBMC 3k Demo Dataset/ }).click();
+    await page.getByRole('button', { name: /Try PBMC 3k/ }).click();
     await page.getByText('PBMC_3k_Tutorial', { exact: true }).first().waitFor();
     await page.getByRole('button', { name: 'Object options' }).waitFor();
     for (const theme of ['light', 'dark']) {
@@ -222,7 +222,7 @@ async function touchWorkbench(browser) {
   try {
     await page.goto(origin);
     await page.getByRole('button',{name:'Add dataset',exact:true}).first().tap();
-    await page.getByRole('button',{name:/PBMC 3k Demo Dataset/}).tap();
+    await page.getByRole('button',{name:/Try PBMC 3k/}).tap();
     const trigger=page.getByRole('button',{name:'Object options'});
     await trigger.tap();
     const action=page.getByRole('button',{name:'Inspect Data',exact:true});
