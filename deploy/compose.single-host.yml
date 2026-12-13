@@ -122,10 +122,11 @@ services:
       test:
         - CMD-SHELL
         - pg_isready -h 127.0.0.1 -U "$${POSTGRES_USER}" -d "$${POSTGRES_DB}"
-      interval: 10s
+      interval: 60s
       timeout: 5s
-      retries: 12
-      start_period: 20s
+      retries: 2
+      start_period: 60s
+      start_interval: 5s
     shm_size: ${POSTGRES_SHM_SIZE:-1g}
     mem_limit: ${POSTGRES_MEMORY_LIMIT:-4g}
     cpus: ${POSTGRES_CPU_LIMIT:-2}
@@ -224,10 +225,11 @@ services:
           headers=c("X-API-Token"=Sys.getenv("API_TOKEN")));
           response <- jsonlite::fromJSON(con); close(con);
           stopifnot(identical(response[["status"]], "ok"))
-      interval: 15s
+      interval: 60s
       timeout: 5s
-      retries: 12
-      start_period: 90s
+      retries: 3
+      start_period: 300s
+      start_interval: 5s
     mem_limit: ${R_MEMORY_LIMIT:-16g}
     cpus: ${R_CPU_LIMIT:-4}
     pids_limit: 1024
@@ -268,10 +270,11 @@ services:
         condition: service_completed_successfully
     healthcheck:
       test: [CMD, Rscript, -e, "con <- url('http://127.0.0.1:8001/health', open='rb', headers=c('X-API-Token'=Sys.getenv('API_TOKEN'))); response <- jsonlite::fromJSON(con); close(con); stopifnot(identical(response[['status']], 'ok'))"]
-      interval: 15s
+      interval: 60s
       timeout: 5s
-      retries: 12
-      start_period: 90s
+      retries: 3
+      start_period: 300s
+      start_interval: 5s
     mem_limit: ${R_COMPUTE_MEMORY_LIMIT:-12g}
     cpus: ${R_COMPUTE_CPU_LIMIT:-4}
     pids_limit: 1024
@@ -312,10 +315,11 @@ services:
         condition: service_completed_successfully
     healthcheck:
       test: [CMD, Rscript, -e, "con <- url('http://127.0.0.1:8002/health', open='rb', headers=c('X-API-Token'=Sys.getenv('API_TOKEN'))); response <- jsonlite::fromJSON(con); close(con); stopifnot(identical(response[['status']], 'ok'))"]
-      interval: 15s
+      interval: 60s
       timeout: 5s
-      retries: 12
-      start_period: 90s
+      retries: 3
+      start_period: 300s
+      start_interval: 5s
     mem_limit: ${R_COMPUTE_MEMORY_LIMIT:-12g}
     cpus: ${R_COMPUTE_CPU_LIMIT:-4}
     pids_limit: 1024
@@ -370,10 +374,11 @@ services:
           fetch('http://127.0.0.1:3000/readyz')
           .then(response => process.exit(response.ok ? 0 : 1))
           .catch(() => process.exit(1))
-      interval: 15s
+      interval: 60s
       timeout: 5s
-      retries: 8
-      start_period: 30s
+      retries: 2
+      start_period: 120s
+      start_interval: 5s
     mem_limit: ${WEB_MEMORY_LIMIT:-2g}
     cpus: ${WEB_CPU_LIMIT:-2}
     pids_limit: 256
@@ -429,9 +434,11 @@ services:
         condition: service_completed_successfully
     healthcheck:
       test: [CMD, node, -e, "fetch('http://127.0.0.1:8090/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
-      interval: 15s
+      interval: 60s
       timeout: 5s
-      retries: 5
+      retries: 2
+      start_period: 60s
+      start_interval: 5s
     mem_limit: 1g
     cpus: 1
     pids_limit: 256
@@ -487,10 +494,11 @@ services:
           fetch('http://127.0.0.1:3101/readyz')
           .then(response => process.exit(response.ok ? 0 : 1))
           .catch(() => process.exit(1))
-      interval: 15s
+      interval: 60s
       timeout: 5s
-      retries: 8
-      start_period: 60s
+      retries: 2
+      start_period: 300s
+      start_interval: 5s
     mem_limit: ${WORKER_MEMORY_LIMIT:-2g}
     cpus: ${WORKER_CPU_LIMIT:-2}
     pids_limit: 256
@@ -542,10 +550,11 @@ services:
         condition: service_completed_successfully
     healthcheck:
       test: [CMD, node, -e, "fetch('http://127.0.0.1:3102/readyz').then(response => process.exit(response.ok ? 0 : 1)).catch(() => process.exit(1))"]
-      interval: 15s
+      interval: 60s
       timeout: 5s
-      retries: 8
-      start_period: 60s
+      retries: 2
+      start_period: 300s
+      start_interval: 5s
     mem_limit: ${WORKER_MEMORY_LIMIT:-2g}
     cpus: ${WORKER_CPU_LIMIT:-2}
     pids_limit: 256
@@ -595,10 +604,11 @@ services:
         condition: service_completed_successfully
     healthcheck:
       test: [CMD, node, -e, "fetch('http://127.0.0.1:3103/readyz').then(response => process.exit(response.ok ? 0 : 1)).catch(() => process.exit(1))"]
-      interval: 15s
+      interval: 60s
       timeout: 5s
-      retries: 8
-      start_period: 60s
+      retries: 2
+      start_period: 300s
+      start_interval: 5s
     mem_limit: ${WORKER_MEMORY_LIMIT:-2g}
     cpus: ${WORKER_CPU_LIMIT:-2}
     pids_limit: 256

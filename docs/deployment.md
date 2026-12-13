@@ -548,7 +548,7 @@ multi-host design are implemented.
 
 ## Host prerequisites
 
-- A dedicated, patched Linux host with Docker Engine and Docker Compose v2.
+- A dedicated, patched Linux host with Docker Engine 25 or newer and Docker Compose v2.20 or newer. Health checks run every 5 seconds while a service starts and every 60 seconds after that (`start_interval`), which older versions do not support.
 - DNS and a same-host TLS reverse proxy such as Nginx or Caddy.
 - Capacity for the configured limits. The defaults permit roughly 40 GiB of R
   memory across one 16 GiB interactive runtime and two 12 GiB compute runtimes,
