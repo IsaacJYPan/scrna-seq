@@ -41,6 +41,17 @@ module.exports = {
   // electron-builder never copies a node_modules folder from extraResources,
   // so the server's packages are added after packing (before signing).
   afterPack: './scripts/desktop-after-pack.cjs',
+  // electron-builder signs the app and its nested Mach-O files, including the
+  // embedded PostgreSQL binaries, with the macOS ad-hoc identity. This does
+  // not require an Apple Developer certificate or notarization.
+  mac: {
+    target: ['dmg'],
+    icon: 'build/icon.svg',
+    identity: '-',
+    hardenedRuntime: false,
+    gatekeeperAssess: false,
+    notarize: false,
+  },
   win: {
     target: [{ target: 'nsis', arch: ['x64'] }],
     icon: 'build/icon.ico',

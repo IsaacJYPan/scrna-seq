@@ -23,6 +23,7 @@ const ROOT = path.resolve(__dirname, '..');
 const INCLUDE = [
   /^server\.js$/, /^worker\.js$/, /^package\.json$/, /^package-lock\.json$/, /^Dockerfile$/,
   /^backend\//, /^shared\//, /^r-backend\//, /^trusted-methods\//, /^runner\//,
+  /^desktop\/rSetup\.cjs$/,
   /^scripts\/(dev-runtime|init-postgres)\.js$/,
 ];
 const EXCLUDE = [

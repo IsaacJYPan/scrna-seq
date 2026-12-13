@@ -38,6 +38,8 @@ describe('R package check', () => {
   it('installs CRAN and Bioconductor packages through their own installers', () => {
     const script = rSetup.installScript(['Seurat', 'edgeR']);
     expect(script).toContain('install.packages(c("Seurat")');
+    expect(script).toContain('install.packages.compile.from.source = "never"');
+    expect(script.indexOf('install.packages.compile.from.source')).toBeLessThan(script.indexOf('install.packages(c('));
     expect(script).toContain('BiocManager::install(c("edgeR")');
     // Annotation packages have no Windows binary, so Bioconductor may fall back to source.
     expect(script).toContain('type = bioc_type');
