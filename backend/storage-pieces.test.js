@@ -143,4 +143,20 @@ describe('saved versions kept in shared pieces', () => {
     expect((await provider.sweepUnusedPieces(later)).removed).toBe(0);
     expect(pieceFiles()).toHaveLength(count);
   });
+  it('packs older versions saved whole, but leaves recent ones and temporary copies alone', async () => {
+    const old = save('job_old', version('old'));
+    const recent = save('job_new', version('new'));
+    const temp = path.join(path.dirname(old.target), 'restored-abc123.rds');
+    fs.writeFileSync(temp, version('temp'));
+    const dayAgo = (Date.now() - 2 * 24 * 60 * 60 * 1000) / 1000;
+    fs.utimesSync(old.target, dayAgo, dayAgo);
+    fs.utimesSync(temp, dayAgo, dayAgo);
+    const result = await provider.packWholeVersions();
+    expect(result).toMatchObject({ packed: 1, failed: 0 });
+    expect(fs.existsSync(old.target)).toBe(false);
+    expect(fs.existsSync(recent.target)).toBe(true);
+    expect(fs.existsSync(temp)).toBe(true);
+    const info = await provider.inspect(key('job_old'), old.record);
+    expect(info.sizeBytes).toBe(old.record.sizeBytes);
+  });
 });

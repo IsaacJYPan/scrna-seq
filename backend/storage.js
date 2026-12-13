@@ -658,6 +658,33 @@ function createLocalStorageProvider(options = {}) {
     return pieces.sweepUnusedPieces(path.dirname(path.dirname(marker)), options);
   }
 
+  // Versions saved whole (before pieces existed, or when packing failed) are
+  // packed now. Only files untouched for `olderThanMs` are taken, so a version
+  // that is still being written is never cut up under its writer.
+  async function packWholeVersions({ olderThanMs = 24 * 60 * 60 * 1000, now = Date.now() } = {}) {
+    const total = { packed: 0, savedBytes: 0, failed: 0 };
+    const projectsRoot = path.join(root, 'projects');
+    for (const project of await fs.promises.readdir(projectsRoot, { withFileTypes: true }).catch(() => [])) {
+      if (!project.isDirectory()) continue;
+      const checkpoints = path.join(projectsRoot, project.name, 'checkpoints');
+      for (const job of await fs.promises.readdir(checkpoints, { withFileTypes: true }).catch(() => [])) {
+        if (!job.isDirectory() || job.name === pieces.PIECES_FOLDER) continue;
+        for (const file of await fs.promises.readdir(path.join(checkpoints, job.name), { withFileTypes: true }).catch(() => [])) {
+          if (!file.isFile() || !file.name.endsWith('.rds') || file.name.startsWith('restored-')) continue;
+          const stat = await fs.promises.lstat(path.join(checkpoints, job.name, file.name)).catch(() => null);
+          if (!stat?.isFile() || now - stat.mtimeMs < olderThanMs) continue;
+          let key;
+          try { key = projectStorageFileKey(project.name, 'checkpoints', job.name, file.name); } catch { continue; }
+          try {
+            const packed = await packCheckpoint(key);
+            if (packed) { total.packed += 1; total.savedBytes += Math.max(0, packed.sizeBytes - packed.addedBytes); }
+          } catch { total.failed += 1; }
+        }
+      }
+    }
+    return total;
+  }
+
   // Every project, for the periodic sweep that also catches pieces left by a
   // version deleted soon after it was saved, or by a save that never finished.
   async function sweepUnusedPieces(options = {}) {
@@ -735,6 +762,7 @@ function createLocalStorageProvider(options = {}) {
     readCompletionReceipt,
     remove,
     sweepUnusedPieces,
+    packWholeVersions,
   });
 }
 

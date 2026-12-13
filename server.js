@@ -76,11 +76,15 @@ for (const dir of [UPLOAD_DIR, VAULT_DIR]) {
 const durableStorage = storage.createLocalStorageProvider({ root: DB_DIR });
 let webTopologyLock = null;
 
-// Saved versions share stored pieces, and deleting one leaves its pieces
-// behind when nothing else used them. Clear those a few minutes after start
-// and then every six hours.
+// Saved versions share stored pieces. A few minutes after start and then every
+// six hours, versions still kept whole are packed, and pieces that no version
+// uses any more (left by deleted ones) are removed.
 function startPieceSweeps() {
-  const sweep = () => durableStorage.sweepUnusedPieces()
+  const sweep = () => durableStorage.packWholeVersions()
+    .then((packed) => {
+      if (packed.packed) console.log(`[web] stored ${packed.packed} older saved versions as shared pieces (${Math.round(packed.savedBytes / 1048576)} MB saved).`);
+      return durableStorage.sweepUnusedPieces();
+    })
     .then((result) => {
       if (result.removed) console.log(`[web] removed ${result.removed} unused stored pieces (${Math.round(result.freedBytes / 1048576)} MB).`);
     })

@@ -1492,9 +1492,13 @@ checks it against its recorded checksum. Back up the whole storage folder
 together: a version needs both its list and its pieces. Pieces are never shared
 between projects.
 
-Limits: versions saved before this remain whole files, results from Slurm are
-stored whole, and pieces left behind by a failed or
-removed version are not cleaned up.
+Clean-up: a few minutes after the server starts, and every six hours after
+that, it packs versions still kept as whole files (saved before pieces
+existed, or when packing failed) once they are a day old, and removes pieces
+that no version names any more, such as those of deleted versions. A piece
+written or reused in the last hour is kept, since a version may still be on
+its way. Removing a version also starts a clean-up of its project a minute
+later. The server log says how much space each run freed.
 
 In memory, R keeps one copy of a matrix that the saved analysis holds twice, and
 scales only the variable genes. A saved analysis nobody has used for
