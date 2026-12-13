@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { parseServerTime } from './analysisRunDisplay';
 import { publicErrorMessage } from '../publicError';
+import { visibleInterval } from '../hooks/visibleInterval';
 
 const POLL_MS = 5000;
 
@@ -60,8 +61,8 @@ export default function QueuedComputeNote({ createdAt, job, projectId, onMoved }
       } catch { /* unknown reads as no note */ }
     };
     void refresh();
-    const id = window.setInterval(refresh, POLL_MS);
-    return () => { active = false; window.clearInterval(id); };
+    const stop = visibleInterval(refresh, POLL_MS);
+    return () => { active = false; stop(); };
   }, []);
 
   const [moved, setMoved] = useState(false);

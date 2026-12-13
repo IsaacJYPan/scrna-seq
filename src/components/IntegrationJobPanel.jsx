@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { AlertTriangle, CheckCircle2, GitMerge, Layers, Square } from 'lucide-react';
 import PageHeader from './PageHeader';
 import { publicErrorMessage } from '../publicError';
+import { visibleInterval } from '../hooks/visibleInterval';
 
 export const MULTI_SAMPLE_JOB_TYPE = 'seurat.multisample.v1';
 const POLL_MS = 3000;
@@ -105,8 +106,7 @@ export default function IntegrationJobPanel({ activeProjectId, objectId, dataset
   const terminal = !job || TERMINAL.has(job.status);
   useEffect(() => {
     if (!job?.id || terminal) return undefined;
-    const id = window.setInterval(() => refresh(job.id, key), POLL_MS);
-    return () => window.clearInterval(id);
+    return visibleInterval(() => refresh(job.id, key), POLL_MS);
   }, [job?.id, terminal, refresh, key]);
 
   const start = async () => {

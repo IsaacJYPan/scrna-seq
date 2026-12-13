@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { visibleInterval } from './visibleInterval';
 
 const UNKNOWN_COMPUTE_STATUS = { status: 'unknown', updatedAt: null };
 const COMPUTE_STATUS_POLL_MS = 5000;
@@ -23,10 +24,10 @@ export function useComputeStatus(userEmail) {
       }
     };
     void refreshComputeStatus();
-    const intervalId = window.setInterval(refreshComputeStatus, COMPUTE_STATUS_POLL_MS);
+    const stopPolling = visibleInterval(refreshComputeStatus, COMPUTE_STATUS_POLL_MS);
     return () => {
       active = false;
-      window.clearInterval(intervalId);
+      stopPolling();
     };
   }, [userEmail]);
 

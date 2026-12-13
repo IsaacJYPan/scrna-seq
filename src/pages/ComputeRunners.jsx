@@ -3,6 +3,7 @@ import { APP_NAME } from '../brand';
 import { CheckCircle2, Cpu, Laptop, Loader2, Server, Trash2 } from 'lucide-react';
 import { apiUrl } from '../api';
 import { formatDay } from '../dates';
+import { visibleInterval } from '../hooks/visibleInterval';
 
 async function request(path, options = {}) {
   let response;
@@ -66,8 +67,7 @@ export default function ComputeRunners({ isActive }) {
   useEffect(() => {
     if (!isActive) return undefined;
     load();
-    const timer = setInterval(load, 10000);
-    return () => clearInterval(timer);
+    return visibleInterval(load, 10000);
   }, [isActive, load]);
 
   const approve = async (event) => {

@@ -11,6 +11,7 @@ import StudyColumnField, { trimLabelMap } from '../components/StudyColumnField';
 import { apiUrl } from '../api';
 import useComputeRunner from '../runtime/useComputeRunner';
 import { formatDateTime, formatDay } from '../dates';
+import { visibleInterval } from '../hooks/visibleInterval';
 
 
 // Notes the agents running a study wrote after its first trial: their
@@ -301,8 +302,7 @@ export default function AgentWorkflows({ projectId, role, onChanged, onOpenResul
   const anyStudyOpen = studies.some((st) => st.status === 'open');
   useEffect(() => {
     if (!inFlight && !anyStudyOpen) return undefined;
-    const timer = setInterval(load, inFlight ? RUN_POLL_MS : OPEN_STUDY_POLL_MS);
-    return () => clearInterval(timer);
+    return visibleInterval(load, inFlight ? RUN_POLL_MS : OPEN_STUDY_POLL_MS);
   }, [inFlight, anyStudyOpen, load]);
 
   const act = async (key, action) => {

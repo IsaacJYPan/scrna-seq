@@ -3,6 +3,7 @@ import AgentMarkdown from '../components/AgentMarkdown';
 import { CheckCircle2, Download, FileText, Loader2, MessageSquare } from 'lucide-react';
 import { publicErrorMessage } from '../publicError';
 import LedgerAudit, { linkLedgerCitations } from '../components/LedgerAudit';
+import { visibleInterval } from '../hooks/visibleInterval';
 
 // Review screen for reports an agent drafts (docs/spec.md phase 5). Each
 // section version is reviewed on its own; a revision by the agent needs a new
@@ -172,8 +173,7 @@ export default function AgentReports({ projectId, role, refreshToken = 0 }) {
   useEffect(() => { load(); }, [load, refreshToken]);
   // Agents draft reports from outside this page; pick new ones up while it is open.
   useEffect(() => {
-    const timer = setInterval(load, REPORT_POLL_MS);
-    return () => clearInterval(timer);
+    return visibleInterval(load, REPORT_POLL_MS);
   }, [load]);
   useEffect(() => { loadReport(openId); }, [loadReport, openId, refreshToken]);
 

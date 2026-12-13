@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { parseErrorMessage } from '../components/analysisRunDisplay';
 import { versionChain } from '../versionHistory';
+import { visibleInterval } from './visibleInterval';
 
 const TERMINAL_STATUSES = new Set(['completed', 'failed', 'canceled']);
 const ANALYSIS_JOB_POLL_MS = 3000;
@@ -113,10 +114,10 @@ export default function useProjectAnalysisJob({ jobType, activeProjectId, select
     const poll = async () => {
       if (!canceled) await refreshJobState(job.id, { silent: true, expectedSelectionKey: selectionKey });
     };
-    const intervalId = window.setInterval(poll, ANALYSIS_JOB_POLL_MS);
+    const stopPolling = visibleInterval(poll, ANALYSIS_JOB_POLL_MS);
     return () => {
       canceled = true;
-      window.clearInterval(intervalId);
+      stopPolling();
     };
   }, [job?.id, selectionKey, terminal, refreshJobState]);
 

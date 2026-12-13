@@ -8,6 +8,7 @@ import PageHeader from '../components/PageHeader';
 import useExecutionTarget from '../runtime/useExecutionTarget';
 import { TARGET_DISCONNECTED_MESSAGE } from '../runtime/executionTarget';
 import { displayRunStatus } from '../components/analysisRunDisplay';
+import { visibleInterval } from '../hooks/visibleInterval';
 
 const TERMINAL = new Set(['completed', 'failed', 'canceled']);
 const WRITE_ROLES = new Set(['owner', 'admin', 'analyst']);
@@ -272,8 +273,7 @@ export default function ExploratoryAnalysis({
 
   useEffect(() => {
     if (blocked || !job?.id || TERMINAL.has(job.status)) return undefined;
-    const timer = window.setInterval(() => refresh(job.id).catch(() => {}), 2000);
-    return () => window.clearInterval(timer);
+    return visibleInterval(() => refresh(job.id).catch(() => {}), 2000);
   }, [job?.id, job?.status, refresh, blocked]);
 
   const launch = async () => {
