@@ -75,6 +75,19 @@ for (const dir of [UPLOAD_DIR, VAULT_DIR]) {
 }
 const durableStorage = storage.createLocalStorageProvider({ root: DB_DIR });
 let webTopologyLock = null;
+
+// Saved versions share stored pieces, and deleting one leaves its pieces
+// behind when nothing else used them. Clear those a few minutes after start
+// and then every six hours.
+function startPieceSweeps() {
+  const sweep = () => durableStorage.sweepUnusedPieces()
+    .then((result) => {
+      if (result.removed) console.log(`[web] removed ${result.removed} unused stored pieces (${Math.round(result.freedBytes / 1048576)} MB).`);
+    })
+    .catch(() => console.warn('[web] the sweep of unused stored pieces did not finish.'));
+  setTimeout(sweep, 5 * 60 * 1000).unref();
+  setInterval(sweep, 6 * 60 * 60 * 1000).unref();
+}
 const webHealth = createWebHealthController({
   db,
   storageRoot: DB_DIR,
@@ -976,6 +989,7 @@ if (require.main === module) {
       if (COMPUTE_MODE !== 'runner') superviseWebR();
       if (COMPUTE_MODE !== 'runner') stopRuntimeWatch = workflowTrust.watchDefaultRuntime(db, readServerRuntime);
       runnerIntegration.startDispatcher();
+      startPieceSweeps();
     } catch (error) {
       const code = error && typeof error.code === 'string'
         ? error.code.replace(/[^A-Z0-9_]/gi, '').slice(0, 64)

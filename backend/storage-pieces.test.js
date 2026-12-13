@@ -109,4 +109,38 @@ describe('saved versions kept in shared pieces', () => {
     expect(copied).toMatchObject(record);
     expect(fs.statSync(path.join(root, key('job_9', 'proj_b'))).ino).toBe(fs.statSync(target).ino);
   });
+  it('clears pieces no version uses once they are old enough, and keeps shared ones', async () => {
+    save('job_1', version('a'));
+    save('job_2', version('b'));
+    await provider.packCheckpoint(key('job_1'));
+    await provider.packCheckpoint(key('job_2'));
+    const before = pieceFiles().length;
+    provider.remove(key('job_1'));
+    // Just written: a version could still be on its way, so nothing goes yet.
+    expect((await provider.sweepUnusedPieces()).removed).toBe(0);
+    const later = { now: Date.now() + 2 * 60 * 60 * 1000 };
+    const swept = await provider.sweepUnusedPieces(later);
+    expect(swept.removed).toBeGreaterThan(0);
+    expect(swept.removed).toBeLessThan(before);
+    const read = await provider.openVerifiedRead(key('job_2'));
+    await read.handle.close();
+    provider.remove(key('job_2'));
+    await provider.sweepUnusedPieces(later);
+    expect(pieceFiles()).toHaveLength(0);
+  });
+
+  it('keeps every piece while a list cannot be read, and while a copy is arriving', async () => {
+    save('job_1', version('a'));
+    await provider.packCheckpoint(key('job_1'));
+    const count = pieceFiles().length;
+    const listPath = path.join(root, 'projects', 'proj_a', 'checkpoints', 'job_1', 'checkpoint.rds.pieces.json');
+    const list = fs.readFileSync(listPath, 'utf8');
+    fs.writeFileSync(listPath, '{broken');
+    const later = { now: Date.now() + 2 * 60 * 60 * 1000 };
+    expect((await provider.sweepUnusedPieces(later)).removed).toBe(0);
+    fs.renameSync(listPath, listPath.replace('.pieces.json', '.incoming.json'));
+    fs.writeFileSync(listPath.replace('.pieces.json', '.incoming.json'), list);
+    expect((await provider.sweepUnusedPieces(later)).removed).toBe(0);
+    expect(pieceFiles()).toHaveLength(count);
+  });
 });

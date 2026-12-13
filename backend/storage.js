@@ -157,6 +157,7 @@ function assertOrdinaryPathEntry(entryPath, { directory = false } = {}) {
 
 function createLocalStorageProvider(options = {}) {
   const root = path.resolve(options.root || storageRoot());
+  const sweepDelayMs = Number.isFinite(options.sweepDelayMs) ? options.sweepDelayMs : 60 * 1000;
 
   function resolveKey(key) {
     const segments = assertSafeStorageKey(key);
@@ -635,7 +636,42 @@ function createLocalStorageProvider(options = {}) {
     const packable = isProjectStorageKey(key, { kind: 'checkpoints' }) && !key.endsWith('.json');
     const removedList = packable ? removeFile(`${key}${pieces.PIECES_SUFFIX}`) : false;
     if (packable) removeFile(`${key}${pieces.INCOMING_SUFFIX}`);
+    if (removedList) scheduleSweep(parseProjectStorageKey(key).projectId);
     return removeFile(key) || removedList;
+  }
+
+  // Remove the pieces of deleted versions that no other version uses. Runs a
+  // little after a deletion, once per project however many versions went.
+  const pendingSweeps = new Map();
+  function scheduleSweep(projectId) {
+    if (pendingSweeps.has(projectId)) return;
+    const timer = setTimeout(() => {
+      pendingSweeps.delete(projectId);
+      sweepProject(projectId).catch(() => {});
+    }, sweepDelayMs);
+    timer.unref?.();
+    pendingSweeps.set(projectId, timer);
+  }
+
+  async function sweepProject(projectId, options = {}) {
+    const marker = resolveKey(projectStorageFileKey(projectId, 'checkpoints', pieces.PIECES_FOLDER, 'piece'));
+    return pieces.sweepUnusedPieces(path.dirname(path.dirname(marker)), options);
+  }
+
+  // Every project, for the periodic sweep that also catches pieces left by a
+  // version deleted soon after it was saved, or by a save that never finished.
+  async function sweepUnusedPieces(options = {}) {
+    const total = { projects: 0, removed: 0, freedBytes: 0 };
+    const projectsRoot = path.join(root, 'projects');
+    for (const entry of await fs.promises.readdir(projectsRoot, { withFileTypes: true }).catch(() => [])) {
+      if (!entry.isDirectory()) continue;
+      let result;
+      try { result = await sweepProject(entry.name, options); } catch { continue; }
+      total.projects += 1;
+      total.removed += result.removed;
+      total.freedBytes += result.freedBytes;
+    }
+    return total;
   }
 
   function removeFile(key) {
@@ -698,6 +734,7 @@ function createLocalStorageProvider(options = {}) {
     copyVerified,
     readCompletionReceipt,
     remove,
+    sweepUnusedPieces,
   });
 }
 

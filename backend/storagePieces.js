@@ -72,6 +72,18 @@ async function* cutPieces(handle) {
   if (size) yield Buffer.from(piece.subarray(0, size));
 }
 
+// Marks an existing piece as just used, so a sweep that is running at the same
+// time does not take it for unused before the new list that names it is saved.
+function touchIfPresent(target) {
+  try {
+    const now = new Date();
+    fs.utimesSync(target, now, now);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 async function writeOnce(target, bytes) {
   const partial = `${target}.partial-${crypto.randomBytes(8).toString('hex')}`;
   try {
@@ -173,7 +185,7 @@ async function packFile(absolutePath, folder, handle) {
   let addedBytes = 0;
   const store = async (hash, bytes) => {
     const target = piecePath(folder, hash);
-    if (fs.existsSync(target)) return;
+    if (touchIfPresent(target)) return;
     const packed = await gzip(bytes, { level: 6 });
     await writeOnce(target, packed);
     addedBytes += packed.length;
@@ -209,7 +221,7 @@ async function packFile(absolutePath, folder, handle) {
 async function startIncoming(absolutePath, folder, list) {
   await writeOnce(`${absolutePath}${INCOMING_SUFFIX}`,
     JSON.stringify({ version: 1, sizeBytes: list.sizeBytes, checksumSha256: list.checksumSha256, pieces: list.pieces.map(([hash, size]) => [hash, size]) }));
-  return [...new Set(list.pieces.map(([hash]) => hash))].filter((hash) => !fs.existsSync(piecePath(folder, hash)));
+  return [...new Set(list.pieces.map(([hash]) => hash))].filter((hash) => !touchIfPresent(piecePath(folder, hash)));
 }
 
 // Pieces are shared by the whole project, so each is checked and packed again
@@ -219,7 +231,7 @@ async function storeIncomingPiece(folder, hash, packed) {
   try { bytes = await gunzip(packed, { maxOutputLength: MAX_PIECE }); } catch { bytes = null; }
   if (!bytes || sha256(bytes) !== hash) throw piecesError('STORAGE_CHECKSUM_MISMATCH', 'Part of this saved version does not match its record.');
   const target = piecePath(folder, hash);
-  if (!fs.existsSync(target)) await writeOnce(target, await gzip(bytes, { level: 6 }));
+  if (!touchIfPresent(target)) await writeOnce(target, await gzip(bytes, { level: 6 }));
 }
 
 async function finishIncoming(absolutePath, folder) {
@@ -278,7 +290,55 @@ function packedSize(folder, list) {
   return list.pieces.reduce((sum, [hash]) => sum + fs.statSync(piecePath(folder, hash)).size, 0);
 }
 
+// ── Removing pieces no saved version uses ──
+// Pieces are shared, so deleting a version only removes its list. This sweep
+// keeps every piece named by any list (finished or still arriving) in the
+// project, and removes the rest once they are older than `graceMs`: a piece
+// written or reused within that time may belong to a version still being saved.
+const SWEEP_GRACE_MS = 60 * 60 * 1000;
+
+async function listsUnder(directory, piecesFolder, found = []) {
+  for (const entry of await fs.promises.readdir(directory, { withFileTypes: true }).catch(() => [])) {
+    const target = path.join(directory, entry.name);
+    if (entry.isDirectory()) {
+      if (target !== piecesFolder) await listsUnder(target, piecesFolder, found);
+    } else if (entry.isFile() && (entry.name.endsWith(PIECES_SUFFIX) || entry.name.endsWith(INCOMING_SUFFIX))) {
+      found.push(target);
+    }
+  }
+  return found;
+}
+
+async function sweepUnusedPieces(checkpointsFolder, { graceMs = SWEEP_GRACE_MS, now = Date.now() } = {}) {
+  const folder = path.join(checkpointsFolder, PIECES_FOLDER);
+  const names = await fs.promises.readdir(folder).catch(() => null);
+  if (!names) return { removed: 0, freedBytes: 0, kept: 0 };
+  const used = new Set();
+  for (const listPath of await listsUnder(checkpointsFolder, folder)) {
+    let list;
+    try { list = JSON.parse(await fs.promises.readFile(listPath, 'utf8')); } catch { list = null; }
+    // A list that cannot be read may still name pieces: keep everything.
+    if (!list || !Array.isArray(list.pieces)) return { removed: 0, freedBytes: 0, kept: names.length, skipped: 'UNREADABLE_LIST' };
+    for (const entry of list.pieces) if (Array.isArray(entry)) used.add(entry[0]);
+  }
+  let removed = 0;
+  let freedBytes = 0;
+  for (const name of names) {
+    const match = /^([0-9a-f]{64})\.gz$/.exec(name) || /^([0-9a-f]{64})\.gz\.partial-[0-9a-f]+$/.exec(name);
+    if (!match || used.has(match[1])) continue;
+    const target = path.join(folder, name);
+    const stat = await fs.promises.lstat(target).catch(() => null);
+    if (!stat?.isFile() || now - stat.mtimeMs < graceMs) continue;
+    if (await fs.promises.unlink(target).then(() => true, () => false)) {
+      removed += 1;
+      freedBytes += stat.size;
+    }
+  }
+  return { removed, freedBytes, kept: names.length - removed };
+}
+
 module.exports = {
+  SWEEP_GRACE_MS, sweepUnusedPieces,
   PIECES_SUFFIX, PIECES_FOLDER, INCOMING_SUFFIX, isPieceList, piecePath, startIncoming, storeIncomingPiece, finishIncoming,
   packFile, restoreFile, readPieceList, checkWhole, packedBytes, packedSize,
 };
