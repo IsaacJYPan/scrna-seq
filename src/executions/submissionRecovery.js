@@ -288,6 +288,11 @@ function accepted(record, receipt) {
 // The server stores a request id in the same transaction as its job, and no
 // request stays in flight this long. A receipt the server has never heard of
 // after this window was therefore never accepted and need not block new work.
+// Requests this window is still sending. They are not in doubt yet, so the
+// warning about unconfirmed runs leaves them out until the reply arrives.
+const inFlight = new Set();
+export const isSubmissionInFlight = requestId => inFlight.has(requestId);
+
 const SETTLED_AFTER_MS = 10 * 60 * 1000;
 const settled = record => Date.now() - Date.parse(record?.createdAt || '') > SETTLED_AFTER_MS;
 
@@ -321,11 +326,17 @@ export async function submitWithRecovery({ projectId, instanceId, kind = 'job', 
         const removable = records.findIndex(item => item.state === 'accepted' && item.confirmed && item.jobId !== latest.selection?.runId);
         if (removable < 0) throw failure(messages.limit); records.splice(removable, 1);
       }
+      inFlight.add(requestId);
       writeEnvelope({ ...latest, records: [...records, record], error: '' });
     });
     // A different window may have cleared access after the admission lock was released.
-    latestWithinLock(context, record, true);
-    if (!matchesContext(context)) throw failure(messages.identity, 'SUBMISSION_RECOVERY_CHANGED');
+    try {
+      latestWithinLock(context, record, true);
+      if (!matchesContext(context)) throw failure(messages.identity, 'SUBMISSION_RECOVERY_CHANGED');
+    } catch (error) {
+      inFlight.delete(requestId);
+      throw error;
+    }
     try {
       const result = await submit(requestId);
       const updated = await alterLedger(latest => {
@@ -342,6 +353,8 @@ export async function submitWithRecovery({ projectId, instanceId, kind = 'job', 
       }
       if ([401, 403].includes(error.status) || refusedBeforeAcceptance(error)) throw error;
       throw failure(messages.unconfirmed, 'SUBMISSION_UNCONFIRMED');
+    } finally {
+      if (inFlight.delete(requestId)) emit({ ...snapshot });
     }
   }, { mutation: true });
 }

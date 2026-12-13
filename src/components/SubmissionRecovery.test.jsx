@@ -152,3 +152,13 @@ it('checks again by itself when the server was still starting, without submittin
     expect(fetch.mock.calls.every(([, options]) => !options.method)).toBe(true);
   } finally { vi.useRealTimers(); }
 });
+
+it('does not warn about a run while it is still being sent from this window', async () => {
+  render(<RecoveryView monitor={false} />);
+  let finish;
+  const sending = submitWithRecovery({ projectId: 'proj_one', requestId, submit: () => new Promise((resolve) => { finish = resolve; }) });
+  await waitFor(() => expect(getSubmissionRecoverySnapshot().records.some(item => item.requestId === requestId)).toBe(true));
+  expect(screen.queryByRole('region', { name: 'Submission recovery' })).toBeNull();
+  await act(async () => { finish({ submission: receipt }); await sending; });
+  expect(screen.queryByRole('region', { name: 'Submission recovery' })).toBeNull();
+});

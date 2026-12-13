@@ -1,12 +1,12 @@
 import React, { useState } from 'react';
 import useSubmissionRecovery from '../executions/useSubmissionRecovery';
-import { checkSubmissionReceipt, forgetSubmission, selectRecoveredRun } from '../executions/submissionRecovery';
+import { checkSubmissionReceipt, forgetSubmission, isSubmissionInFlight, selectRecoveredRun } from '../executions/submissionRecovery';
 
 export function SubmissionRecoveryNotice({ userId, projectId, onOpen }) {
   const recovery = useSubmissionRecovery(userId, { initialize: true });
   const records = recovery.records.filter(record => record.projectId === projectId);
   if (!records.length) return null;
-  const unresolved = records.filter(record => record.state !== 'accepted' || !record.confirmed).length;
+  const unresolved = records.filter(record => (record.state !== 'accepted' || !record.confirmed) && !isSubmissionInFlight(record.requestId)).length;
   if (!unresolved) return null;
   return <section aria-label="Submission recovery" className="shrink-0 border-b border-border bg-surface px-4 py-2 text-xs text-text">
     <p>{recovery.checking ? 'Checking that the server has your runs…' : `Cairn could not confirm that the server received ${unresolved} run${unresolved === 1 ? '' : 's'} you started. Check before starting more work.`}</p>
