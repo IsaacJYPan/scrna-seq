@@ -9,7 +9,7 @@ vi.mock('../components/plotlyRuntime', () => ({ default: {
   react: plotlyReact,
   purge: vi.fn(),
   Plots: { resize: vi.fn(async () => {}) },
-} }));
+}, needs3d: () => false, ensure3d: vi.fn(async () => {}), has3d: () => true }));
 vi.mock('../components/FigureSavePanel', () => ({ default: () => null }));
 
 import FeaturePlot from './FeaturePlot';

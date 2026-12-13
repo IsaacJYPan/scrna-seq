@@ -1,8 +1,13 @@
 import { afterEach, expect, it, vi } from 'vitest';
-import Plotly from './plotlyRuntime';
+import Plotly, { ensure3d } from './plotlyRuntime';
 import { downloadPlotImage, nextSceneEye } from './PlotlyRenderer';
 
-vi.mock('./plotlyRuntime', () => ({ default: { downloadImage: vi.fn(), toImage: vi.fn() } }));
+vi.mock('./plotlyRuntime', () => ({
+  default: { downloadImage: vi.fn(), toImage: vi.fn() },
+  needs3d: (data) => Array.isArray(data) && data.some((trace) => trace?.type === 'scatter3d'),
+  ensure3d: vi.fn(async () => {}),
+  has3d: () => true,
+}));
 vi.mock('react-plotly.js/factory', () => ({ default: vi.fn(() => () => null) }));
 afterEach(() => { vi.clearAllMocks(); vi.restoreAllMocks(); });
 
@@ -38,6 +43,15 @@ it('downloads only the completed current retained image and removes its temporar
   expect(Plotly.toImage).toHaveBeenCalledExactlyOnceWith(graph, { format: 'png', width: 1000, height: 700 });
   expect(click).toHaveBeenCalledOnce(); expect(downloaded).toEqual({ href: 'data:image/png;base64,aGVsbG8=', name: 'retained-points.png', connected: true });
   expect(document.querySelector('a[download]')).toBeNull();
+});
+
+it('loads 3D chart support before exporting a 3D figure, and not for 2D ones', async () => {
+  Plotly.toImage.mockResolvedValue('data:image/png;base64,aGVsbG8=');
+  vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {});
+  await downloadPlotImage({ data: [{ type: 'scattergl' }] }, { format: 'png' }, () => true);
+  expect(ensure3d).not.toHaveBeenCalled();
+  await downloadPlotImage({ data: [{ type: 'scatter3d' }] }, { format: 'png' }, () => true);
+  expect(ensure3d).toHaveBeenCalledOnce();
 });
 
 it('zooms a 3D camera by a constant step and stops at fixed distance bounds', () => {

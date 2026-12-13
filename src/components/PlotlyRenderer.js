@@ -1,15 +1,17 @@
 import React from 'react';
 import createPlotlyComponent from 'react-plotly.js/factory';
-import Plotly from './plotlyRuntime';
+import Plotly, { ensure3d, has3d, needs3d } from './plotlyRuntime';
 
 const PlotlyPlot = createPlotlyComponent(Plotly);
 
 // Keep exports on the same lazy boundary as the curated plotting runtime.
-export function renderPlotPng(graph, scale = 1) {
+export async function renderPlotPng(graph, scale = 1) {
+  if (needs3d(graph?.data)) await ensure3d();
   return Plotly.toImage(graph, { format: 'png', scale });
 }
 
 export async function downloadPlotImage(graph, options, isCurrent) {
+  if (needs3d(graph?.data)) await ensure3d();
   if (typeof isCurrent !== 'function') return Plotly.downloadImage(graph, options);
   if (!isCurrent()) return;
   const { filename = 'plot', format = 'png', ...imageOptions } = options;
@@ -50,6 +52,15 @@ function wheelPixels(event) {
 
 export default function PlotlyRenderer({ onInitialized, useResizeHandler, config, boundedSceneZoom = false, ...props }) {
   const [graph, setGraph] = React.useState(null);
+  const wants3d = needs3d(props.data);
+  const [, setLoaded3d] = React.useState(has3d);
+  const ready3d = !wants3d || has3d();
+  React.useEffect(() => {
+    if (ready3d) return undefined;
+    let live = true;
+    ensure3d().then(() => { if (live) setLoaded3d(true); }).catch(() => {});
+    return () => { live = false; };
+  }, [ready3d]);
   // Plotly's global zoom/legend tips outlive their page during tab navigation.
   // Keep the visible modebar controls and data hover labels without those tips.
   const plotConfig = React.useMemo(() => ({ showTips: false, ...config, ...(boundedSceneZoom ? { scrollZoom: false } : {}) }), [config, boundedSceneZoom]);
@@ -94,5 +105,6 @@ export default function PlotlyRenderer({ onInitialized, useResizeHandler, config
     onInitialized?.(figure, element);
   }, [onInitialized]);
 
+  if (!ready3d) return null;
   return React.createElement(PlotlyPlot, { ...props, config: plotConfig, useResizeHandler, onInitialized: handleInitialized });
 }
