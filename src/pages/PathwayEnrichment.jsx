@@ -403,7 +403,7 @@ export default function PathwayEnrichment({
         {error && (
           <div className="rounded-lg border border-danger/30 bg-danger/10 p-4 text-danger">
             <div className="flex items-center gap-2 font-bold"><AlertTriangle size={18} /> Pathway analysis unavailable</div>
-            <p className="mt-1 text-sm">{publicErrorMessage(error, 'This analysis needs attention. Review the settings and try again.')}</p>
+            <p className="mt-1 text-sm">{publicErrorMessage(error, 'Check the species and cluster against the saved dataset. Verify the gene set size limits in Advanced options.')}</p>
           </div>
         )}
 
@@ -538,7 +538,8 @@ export default function PathwayEnrichment({
         <section className="rounded-lg border border-border bg-surface/50 p-5">
           <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
             <div>
-              <h3 className="flex items-center gap-2 text-lg font-bold text-text">Run status</h3>
+              <h3 className="font-semibold text-text">Run status</h3>
+              <p className="text-xs text-textMuted">Checked {formatDate(lastRefreshedAt)}</p>
             </div>
             <div className="flex items-center gap-2">
               {job?.status && !runProgress && <StatusBadge tone={runStatusTone(job.status)}>{displayRunStatus(job.status)}</StatusBadge>}
@@ -562,11 +563,10 @@ export default function PathwayEnrichment({
                   {runProgress.stage}
                   {runProgress.elapsed && <span className="font-normal text-textMuted">· {runProgress.elapsed}</span>}
                 </div>
-                <p className="mt-1 text-textMuted">{runProgress.detail} Results update automatically.</p>
+                <p className="mt-1 text-textMuted">{runProgress.detail}</p>
               </div>
             )}
-            <p className="text-xs text-textMuted">Last refreshed {formatDate(lastRefreshedAt)}</p>
-            {job.error?.message && <div className="rounded border border-danger/30 bg-danger/10 px-3 py-2 text-sm text-danger">{publicErrorMessage(job.error, 'This analysis needs attention. Review the settings and try again.')}</div>}
+            {job.error?.message && <div className="rounded border border-danger/30 bg-danger/10 px-3 py-2 text-sm text-danger">{publicErrorMessage(job.error, 'Check the species and cluster against the saved dataset. Verify the gene set size limits in Advanced options.')}</div>}
             <JobLogs logs={visibleLogs} />
           </div>
         </section>
@@ -615,7 +615,7 @@ export default function PathwayEnrichment({
           ) : job?.status === 'completed' ? (
             <EmptyNotice title="Pathway analysis completed without a summary">Review the run notes. If the private result table completed, its authorized export is available in Runs &amp; Results.</EmptyNotice>
           ) : runActive ? (
-            <p className="text-sm text-textMuted">The leading pathways will appear when this run finishes.</p>
+            <p role="status" className="text-sm text-textMuted">Testing pathways…</p>
           ) : !enrichmentAvailable ? (
             <EmptyNotice title="No pathways yet">Pathway enrichment is not set up where your analyses run. The note above says what is missing.</EmptyNotice>
           ) : noClusters ? (

@@ -1,3 +1,4 @@
+import { GroupInspector, CameraDownload } from './MapTools';
 import DetailsPopover from '../components/DetailsPopover';
 import PageHeader from '../components/PageHeader';
 import { clusterPalette } from '../clusterColors';
@@ -12,7 +13,16 @@ import { isTransientComputeBusy } from '../publicError';
 import { useRestoredReduction } from '../hooks/useRestoredReduction';
 import { friendlyColumnName } from '../columnLabels';
 
-function Map3D({ visible, ...props }) {
+function Map3D({ visible, graphRef, onClick, ...props }) {
+  // Plotly can report a 3D point on press, before a rotation has begun.
+  // Commit the pick only once the pointer is released without dragging.
+  const press = React.useRef(null);
+  const hovered = React.useRef(null);
+  const move = event => {
+    const start = press.current;
+    if (start && (event.pointerId !== start.id ||
+        Math.hypot(event.clientX - start.x, event.clientY - start.y) > 5)) press.current = null;
+  };
   const [stage, setStage] = useState('loading');
   const [hint, setHint] = useState(false);
   useEffect(() => {
@@ -25,13 +35,31 @@ function Map3D({ visible, ...props }) {
     const timer = setTimeout(() => setHint(false), 3500);
     return () => { clearTimeout(timer); setHint(false); };
   }, [stage, visible]);
-  return <>
-    <Plot {...props} onInitialized={() => setStage('ready')} onUpdate={() => setStage('ready')} onError={() => setStage('failed')} />
+  return <div className="absolute inset-0"
+    onPointerDownCapture={event => {
+      press.current = event.isPrimary && event.button === 0
+        ? { id: event.pointerId, x: event.clientX, y: event.clientY,
+            pick: event.target.closest('.modebar') ? null : hovered.current } : null;
+    }}
+    onPointerMoveCapture={move}
+    onPointerCancelCapture={() => { press.current = null; }}
+    onPointerLeave={() => { press.current = null; hovered.current = null; }}
+    onPointerUpCapture={event => {
+      move(event);
+      const start = press.current;
+      press.current = null;
+      if (start?.pick) onClick(start.pick);
+    }}>
+    <Plot {...props}
+      onHover={event => { hovered.current = event; }}
+      onUnhover={() => { hovered.current = null; }}
+      onClick={event => { if (press.current) press.current.pick = event; }}
+      onInitialized={(_, graph) => { graphRef.current = graph; setStage('ready'); }} onUpdate={() => setStage('ready')} onError={() => setStage('failed')} />
     {stage !== 'ready' && <div role="status" className="absolute inset-0 z-10 grid place-items-center bg-surface text-sm text-textMuted">
       {stage === 'loading' ? 'Rendering 3D map…' : 'Unable to render the 3D map. Switch to 2D or try again.'}
     </div>}
     {hint && <span className="pointer-events-none absolute bottom-3 left-3 rounded bg-surface/90 px-2 py-1 text-xs text-textMuted shadow">Drag to rotate</span>}
-  </>;
+  </div>;
 }
 
 const hiddenSceneAxis = { showgrid: false, zeroline: false, showticklabels: false, showspikes: false, showbackground: false, title: { text: '' } };
@@ -50,7 +78,7 @@ const MUTED_POINT = '#cbd5e1';
 // samples (which overlap in the embedding) one of them hides the others.
 // A highlighted group is drawn last, in colour, over the rest in grey.
 export function interleavedScatter(groups, { colours, names, highlight = null, three = false, svg = false, size = 4, hoverStyle } = {}) {
-  const legend = groups.map((group, i) => ({ name: names[i], color: colours[i], count: group.x?.length || 0 }));
+  const legend = groups.map((group, i) => ({ name: names[i], color: colours[i], count: group.summary?.cells ?? (group.x?.length || 0), ...(group.summary ? { summary: group.summary } : {}) }));
   const points = [];
   groups.forEach((group, g) => {
     const n = group.x?.length || 0;
@@ -73,6 +101,7 @@ export function interleavedScatter(groups, { colours, names, highlight = null, t
       x: subset.map(([g, i]) => groups[g].x[i]),
       y: subset.map(([g, i]) => groups[g].y[i]),
       ...(three ? { z: subset.map(([g, i]) => groups[g].z[i]) } : {}),
+      customdata: subset.map(([g]) => g),
       text: subset.map(([g]) => names[g]),
       mode: 'markers',
       type: three ? 'scatter3d' : svg ? 'scatter' : 'scattergl',
@@ -303,19 +332,24 @@ export default function UMAPView({ callApi, datasetInfo, pcaProvId, clusterProvI
 
   // Clicking a group in the side list highlights it over the rest.
   const [highlight, setHighlight] = useState(null);
-  useEffect(() => { setHighlight(null); }, [colorBy]);
+  const graphRef = React.useRef(null);
+  useEffect(() => { setHighlight(null); }, [contextKey, nComponents]);
+  const pickGroup = useCallback(event => {
+    const index = event.points?.[0]?.customdata;
+    if (Number.isInteger(index)) setHighlight(index);
+  }, []);
   const scatterFor = React.useCallback((dataObj, three) => {
     const groups = dataObj?.result?.trace_data ? orderedGroupTraces(dataObj.result.trace_data) : [];
     const names = groups.map((trace) => {
       const safeName = String(trace.name || '');
       const originalId = safeName.replace('Cluster ', '');
-      return activeAnnotations[originalId] || trace.name;
+      return (!colorBy && activeAnnotations[originalId]) || trace.name;
     });
     return interleavedScatter(groups, {
       colours: clusterPalette(groups.length), names, highlight, three, svg: useSvg2D,
       size: three ? 3 : 4, hoverStyle: getPlotHoverStyle(theme),
     });
-  }, [activeAnnotations, highlight, useSvg2D, theme]);
+  }, [activeAnnotations, highlight, useSvg2D, theme, colorBy]);
   const scatter2D = React.useMemo(() => scatterFor(cachedDims[2], false), [cachedDims, scatterFor]);
   const scatter3D = React.useMemo(() => scatterFor(cachedDims[3], true), [cachedDims, scatterFor]);
   const traces2D = scatter2D.traces;
@@ -326,6 +360,9 @@ export default function UMAPView({ callApi, datasetInfo, pcaProvId, clusterProvI
   const activeLegend = is2D ? scatter2D.legend : scatter3D.legend;
   const displayedResult = cachedDims[nComponents]?.contextKey === contextKey ? cachedDims[nComponents] : null;
   const result = displayedResult;
+  const pointsOnly = !activeLegend.every(group => group.summary) &&
+    (result?.result?.sampled || result?.result?.clusters_truncated);
+  const total = (!pointsOnly && result?.result?.n_cells) || activeLegend.reduce((sum, group) => sum + group.count, 0);
   // The empty plot offers its own compute button; the header one would repeat it.
   const showEmptyCompute = !result && !running && !restored.loading && !!pipelineState?.pca && !restored.error;
   const resultNComponents = result ? nComponents : null;
@@ -429,17 +466,16 @@ export default function UMAPView({ callApi, datasetInfo, pcaProvId, clusterProvI
       <PageHeader title="UMAP" titleAction={<DetailsPopover summaryClassName="inline-flex list-none cursor-pointer rounded p-2 text-textMuted hover:text-primary" label={<><Info size={16} aria-hidden="true" /><span className="sr-only">How to read UMAP</span></>}>
         Nearby cells have similar gene activity. Distances between far-apart groups are less meaningful.
       </DetailsPopover>} className="mb-3" actions={<>
-{/* Saved figures render the 2D embedding on the server; a 3D view is
-            exported from the plot's own camera button instead. */}
-{nComponents === 2 && displayedResult && !settingsChanged && activeTraces.length > 0 && <button
+          {!is2D && result && <CameraDownload graphRef={graphRef} groups={activeLegend} highlight={highlight} pointsOnly={pointsOnly} />}
+          {nComponents === 2 && displayedResult && !settingsChanged && activeTraces.length > 0 && <button
               className="text-blue-500 dark:text-blue-400 border border-blue-500/50 hover:bg-blue-500/10 px-3 py-2 rounded text-sm flex items-center gap-2 transition"
               onClick={() => setSavePanelOpen(true)}
             ><ImageDown size={15} /> Save figure</button>}
           {displayedResult?.provenance?.id && (
             <button
               className="text-blue-500 dark:text-blue-400 border border-blue-500/50 hover:bg-blue-500/10 px-3 py-2 rounded text-sm flex items-center gap-2 transition"
-              onClick={() => openProvenance(displayedResult.provenance.id)}
-            ><FileText size={15} /> View recorded analysis</button>
+              title="View recorded analysis" onClick={() => openProvenance(displayedResult.provenance.id)}
+            ><FileText size={15} /><span className="sr-only sm:not-sr-only">View recorded analysis</span></button>
           )}
           {!showEmptyCompute && <button
             onClick={() => runUMAP()}
@@ -507,7 +543,7 @@ export default function UMAPView({ callApi, datasetInfo, pcaProvId, clusterProvI
             <SlidersHorizontal size={16} aria-hidden="true" /><span className="sr-only sm:not-sr-only">UMAP settings</span>
           </button>
           {displayedResult?.result?.restored && <span className="text-xs text-textMuted" title="Showing the saved UMAP">Saved</span>}
-          <div id="umap-settings" hidden={!showSettings} className={`${showSettings ? 'grid' : 'hidden'} card w-full grid-cols-1 gap-4 p-4 sm:grid-cols-3`}>
+          <div id="umap-settings" hidden={!showSettings} className={`${showSettings ? 'grid' : 'hidden'} card w-full grid-cols-1 gap-2 p-3 sm:gap-4 sm:p-4 sm:grid-cols-3`}>
             {displayedResult?.result?.restored && <p className="col-span-full text-sm text-textMuted">
               <strong>Settings used</strong>{' · '}
               {Object.keys(displayedResult.result.settings || {}).length
@@ -515,7 +551,7 @@ export default function UMAPView({ callApi, datasetInfo, pcaProvId, clusterProvI
                 : "The settings were not recorded."}
             </p>}
             <h3 className="col-span-full text-sm font-medium">Next run</h3>
-            <div>
+            <div className="grid grid-cols-[1fr_5rem] items-center gap-2 sm:block">
               <label htmlFor="umap-neighbors" className="block text-xs text-textMuted mb-1.5 font-medium">Neighbours per cell</label>
               <input
                 id="umap-neighbors"
@@ -524,9 +560,9 @@ export default function UMAPView({ callApi, datasetInfo, pcaProvId, clusterProvI
                 onChange={e => setNNeighborsInput(e.target.value)}
                 className="w-full bg-surface border border-border rounded p-2.5 text-sm text-text focus:outline-none focus:border-blue-500"
               />
-              <p className="text-xs text-textMuted mt-1">Higher keeps more of the overall layout; lower shows more local detail.</p>
+              <p className="hidden sm:block text-xs text-textMuted mt-1">Higher keeps more of the overall layout; lower shows more local detail.</p>
             </div>
-            <div>
+            <div className="grid grid-cols-[1fr_5rem] items-center gap-2 sm:block">
               <label htmlFor="umap-dist" className="block text-xs text-textMuted mb-1.5 font-medium">Minimum distance</label>
               <input
                 id="umap-dist"
@@ -535,9 +571,9 @@ export default function UMAPView({ callApi, datasetInfo, pcaProvId, clusterProvI
                 onChange={e => setMinDistInput(e.target.value)}
                 className="w-full bg-surface border border-border rounded p-2.5 text-sm text-text focus:outline-none focus:border-blue-500"
               />
-              <p className="text-xs text-textMuted mt-1">How tightly similar cells are packed together.</p>
+              <p className="hidden sm:block text-xs text-textMuted mt-1">How tightly similar cells are packed together.</p>
             </div>
-            <div>
+            <div className="grid grid-cols-[1fr_5rem] items-center gap-2 sm:block">
               <label htmlFor="umap-dims" className="block text-xs text-textMuted mb-1.5 font-medium">PCA components used</label>
               <input
                 id="umap-dims"
@@ -546,7 +582,7 @@ export default function UMAPView({ callApi, datasetInfo, pcaProvId, clusterProvI
                 onChange={e => setDimsInput(e.target.value)}
                 className="w-full bg-surface border border-border rounded p-2.5 text-sm text-text focus:outline-none focus:border-blue-500"
               />
-              <p className="text-xs text-textMuted mt-1">Usually the same number used for clustering.</p>
+              <p className="hidden sm:block text-xs text-textMuted mt-1">Usually the same number used for clustering.</p>
             </div>
           </div>
         {umapValidationError && <p role="alert" className="mt-4 text-sm text-danger">{umapValidationError}</p>}
@@ -619,6 +655,7 @@ export default function UMAPView({ callApi, datasetInfo, pcaProvId, clusterProvI
             <>
               {cachedDims[2] && <div aria-hidden={!is2D} className={`w-full h-full absolute inset-0 ${is2D && result ? 'opacity-100 z-10' : 'opacity-0 z-0 pointer-events-none'}`}>
                 <Plot
+                  onClick={pickGroup}
                   data={traces2D}
                   layout={layout2D}
                   useResizeHandler
@@ -630,6 +667,8 @@ export default function UMAPView({ callApi, datasetInfo, pcaProvId, clusterProvI
                 <div aria-hidden={is2D} className={`w-full h-full absolute inset-0 ${!is2D && result ? 'opacity-100 z-10' : 'opacity-0 z-0 pointer-events-none'}`}>
                   <Map3D
                     visible={!is2D && !!result}
+                    graphRef={graphRef}
+                    onClick={pickGroup}
                     data={traces3D}
                     layout={layout3D}
                     useResizeHandler
@@ -681,7 +720,10 @@ export default function UMAPView({ callApi, datasetInfo, pcaProvId, clusterProvI
                   </select>
                 </label>
               )}
-              <div role="region" aria-label="Cell group counts" tabIndex={0} className="space-y-1 overflow-y-auto flex-1 [scrollbar-gutter:stable] rounded focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary">
+              {result.result.sampled && <p className="mb-2 text-xs text-textMuted">{pointsOnly ? 'Counts reflect displayed points only.' : 'Sampled map · counts include all cells.'}</p>}
+              {activeLegend[highlight] && <GroupInspector group={activeLegend[highlight]} total={total} pointsOnly={pointsOnly}
+                onClear={() => setHighlight(null)} navigate={setActiveTab} />}
+              <div role="region" aria-label="Cell group counts" tabIndex={0} className="space-y-1 min-h-16 overflow-y-auto flex-1 [scrollbar-gutter:stable] rounded focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary">
                 {activeLegend.map((group, i) => (
                   <button
                     key={i}

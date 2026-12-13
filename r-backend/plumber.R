@@ -3753,6 +3753,36 @@ function(res, image = "") {
   list(result = if (is.null(picture)) list(exists = FALSE) else c(list(exists = TRUE), picture))
 }
 
+# Group the full embedding before display sampling. Return fixed QC fields
+# and bounded study labels only, never per-cell identifiers.
+umap_group_summaries <- function(meta, cells, labels, groups) {
+  rows <- match(cells, rownames(meta))
+  by_group <- split(rows, factor(as.character(labels), levels = as.character(groups)))
+  lapply(by_group, function(indices) {
+    indices <- indices[!is.na(indices)]
+    mid <- function(key) {
+      column <- meta[[key]]
+      if (!is.numeric(column)) return(NULL)
+      values <- column[indices]
+      values <- values[is.finite(values)]
+      if (length(values)) round(stats::median(values), 2L) else NULL
+    }
+    composition <- function(key) {
+      column <- meta[[key]]
+      if (!(is.factor(column) || is.character(column) || is.integer(column))) return(list())
+      values <- as.character(column[indices])
+      if (length(unique(values)) > 48L) return(list())
+      counts <- head(sort(table(values), decreasing = TRUE), 6L)
+      lapply(seq_along(counts), function(i) list(
+        label = bounded_public_labels(names(counts)[i]), count = as.integer(counts[i])
+      ))
+    }
+    list(cells = length(indices), counts = mid("nCount_RNA"), genes = mid("nFeature_RNA"),
+         mitochondrial = mid("percent.mt"), samples = composition("sample_id"),
+         conditions = composition("condition"))
+  })
+}
+
 #* Inspect an existing reduction without running an analysis or recording provenance
 #* @get /reduction-results
 function(res, reduction = "umap", group_by = "", image = "") {
@@ -3810,11 +3840,15 @@ function(res, reduction = "umap", group_by = "", image = "") {
     finite <- rowSums(!is.finite(emb[, seq_len(dimensions), drop = FALSE])) == 0L
     eligible <- which(labels %in% groups & finite)
     selected <- eligible[bounded_group_sample_indices(labels[eligible], MAX_PUBLIC_CELL_VALUES)]
+    summaries <- if (reduction %in% c("umap", "umap3d")) {
+      umap_group_summaries(meta, rownames(emb), labels, groups)
+    } else NULL
     traces <- lapply(groups, function(group) {
       index <- selected[labels[selected] == group]
       name <- if (grepl("^[0-9]+$", group) && (!nzchar(group_by) || identical(group_by, "seurat_clusters"))) paste("Cluster", group) else group
       trace <- list(name = bounded_public_labels(name),
                     x = as.numeric(emb[index, 1L]), y = as.numeric(emb[index, 2L]))
+      if (!is.null(summaries)) trace$summary <- summaries[[match(group, groups)]]
       if (dimensions == 3L) trace$z <- as.numeric(emb[index, 3L])
       trace
     })
@@ -4132,12 +4166,14 @@ function(res, dims = 15, n_components = 2, n_neighbors = 30, min_dist = 0.3, see
     sample_idx <- eligible_idx[sample_relative]
     sampled_clusters <- as.character(clusts)[sample_idx]
 
+    summaries <- umap_group_summaries(global_obj@meta.data, rownames(emb), clusts, returned_cluster_levels)
     trace_data <- lapply(returned_cluster_levels, function(cl) {
       idx <- sample_idx[sampled_clusters == cl]
       name_val <- if (grepl("^[0-9]+$", as.character(cl))) paste("Cluster", cl) else as.character(cl)
       name_val <- bounded_public_labels(name_val)
       el <- list(
         name = name_val,
+        summary = summaries[[match(cl, returned_cluster_levels)]],
         x = as.numeric(emb[idx, 1]),
         y = as.numeric(emb[idx, 2])
       )

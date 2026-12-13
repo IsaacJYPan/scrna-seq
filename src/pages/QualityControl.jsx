@@ -14,7 +14,7 @@ import Plot, { getPlotHoverStyle } from '../components/Plot';
 
 export function qcValues(value) {
   if (value == null) return [];
-  return (Array.isArray(value) ? value : [value]).map(Number);
+  return (Array.isArray(value) ? value : [value]).map(item => item == null ? NaN : Number(item));
 }
 import { useTabParams } from '../hooks/useTabParams';
 import { usePipelineStep } from '../hooks/usePipelineStep';
@@ -170,11 +170,11 @@ export default function QualityControl({ callApi, datasetInfo, currentProvId, op
   const minCountsNum = Number(minCounts);
   const validationError = !Number.isFinite(mtCutoffNum) || mtCutoffNum <= 0 || mtCutoffNum > 100
     ? 'Most mitochondrial RNA must be greater than 0 and no more than 100.'
-    : !Number.isInteger(minFeatNum) || minFeatNum < 0
+    : String(minFeatures).trim() === '' || !Number.isInteger(minFeatNum) || minFeatNum < 0
       ? 'Fewest genes must be a whole number of 0 or more.'
       : !Number.isInteger(maxFeatNum) || maxFeatNum <= minFeatNum
         ? 'Most genes must be a whole number greater than Fewest genes.'
-        : !Number.isInteger(minCountsNum) || minCountsNum < 0
+        : String(minCounts).trim() === '' || !Number.isInteger(minCountsNum) || minCountsNum < 0
           ? 'Fewest RNA counts must be a whole number of 0 or more.'
           : null;
 
@@ -260,25 +260,35 @@ export default function QualityControl({ callApi, datasetInfo, currentProvId, op
   const median = arr => { if (!arr.length) return 0; const s = [...arr].sort((a, b) => a - b); const m = Math.floor(s.length / 2); return s.length % 2 ? s[m] : (s[m - 1] + s[m]) / 2; };
   const mean = arr => arr.length ? arr.reduce((a, b) => a + b, 0) / arr.length : 0;
 
+  const previewSize = mtValues.length;
+  const completeRows = previewSize > 0 && [countValues, featureValues, mtValues].every(values =>
+    values.length === previewSize && values.every(Number.isFinite));
+  // The interactive /qc handler excludes equality at all four limits.
+  const failsMt = value => value >= mtCutoffNum;
+  const failsGenes = value => value <= minFeatNum || value >= maxFeatNum;
+  const failsCounts = value => value <= minCountsNum;
+  const passing = validationError || !completeRows ? null : mtValues.reduce((total, mt, i) =>
+    total + Number(!failsMt(mt) && !failsGenes(featureValues[i]) && !failsCounts(countValues[i])), 0);
+  const sampled = distributions?.sampled || previewSize !== Number(distributions?.n_cells);
   const stats = distributions ? {
     mt: [
       { label: 'Median', value: median(mtValues).toFixed(2) + '%' },
       { label: 'Mean', value: mean(mtValues).toFixed(2) + '%' },
-      { label: 'Above the limit', value: mtValues.filter(v => v > mtCutoffNum).length }
+      { label: 'At or above limit', value: mtValues.filter(failsMt).length }
     ],
     features: [
       { label: 'Median', value: Math.round(median(featureValues)).toLocaleString() },
       { label: 'Mean', value: Math.round(mean(featureValues)).toLocaleString() },
-      { label: 'Outside Bounds', value: featureValues.filter(v => v < minFeatNum || v > maxFeatNum).length }
+      { label: 'Outside limits', value: featureValues.filter(failsGenes).length }
     ],
     counts: [
       { label: 'Median', value: Math.round(median(countValues)).toLocaleString() },
       { label: 'Mean', value: Math.round(mean(countValues)).toLocaleString() },
-      { label: 'Low Counts', value: countValues.filter(v => v < minCountsNum).length }
+      { label: 'Low counts', value: countValues.filter(failsCounts).length }
     ],
     global: [
-      { label: 'Total Cells', value: distributions.n_cells?.toLocaleString() || '—' },
-      { label: 'Passing All', value: mtValues.filter((v, i) => v <= mtCutoffNum && featureValues[i] >= minFeatNum && featureValues[i] <= maxFeatNum && countValues[i] >= minCountsNum).length }
+      { label: 'Total cells', value: distributions.n_cells?.toLocaleString() || '—' },
+      { label: sampled ? 'Passing in sample' : 'Passing', value: passing?.toLocaleString() ?? '—' }
     ]
   } : null;
 
@@ -358,7 +368,7 @@ export default function QualityControl({ callApi, datasetInfo, currentProvId, op
         yaxis: yAxis('% MT', mtValues, [Number(mtCutoff)]),
         shapes: [cutoffLine(mtCutoff)]
       },
-      title: 'Mitochondrial RNA per cell', color: '#22c55e', hint: 'A high share often means a damaged or dying cell. Cells above the red line are removed.'
+      title: 'Mitochondrial RNA per cell', color: '#22c55e', hint: 'A high share often means a damaged or dying cell. Cells on or above the red line are removed.'
     },
     features: {
       data: [...seuratViolin('features', featureValues, '#a855f7', `<b>${qcMetricHover('nFeature_RNA', 'y')}</b><extra></extra>`, featureJitter)],
@@ -369,7 +379,7 @@ export default function QualityControl({ callApi, datasetInfo, currentProvId, op
         yaxis: yAxis('Genes detected per cell', featureValues, [Number(maxFeatures)]),
         shapes: [cutoffLine(minFeatures), cutoffLine(maxFeatures)]
       },
-      title: 'Genes detected per cell', color: '#a855f7', hint: 'Very few genes can mean an empty droplet; very many can mean two cells captured together. Cells outside the red lines are removed.'
+      title: 'Genes detected per cell', color: '#a855f7', hint: 'Very few genes can mean an empty droplet; very many can mean two cells captured together. Cells on or outside the red lines are removed.'
     },
     counts: {
       data: [...seuratViolin('counts', countValues, '#3b82f6', `<b>${qcMetricHover('nCount_RNA', 'y')}</b><extra></extra>`, countJitter)],
@@ -380,7 +390,7 @@ export default function QualityControl({ callApi, datasetInfo, currentProvId, op
         yaxis: yAxis('RNA counts per cell', countValues, [Number(minCounts)]),
         shapes: [cutoffLine(minCounts)]
       },
-      title: 'RNA counts per cell', color: '#3b82f6', hint: 'Cells with very few RNA molecules are likely empty droplets or debris. Cells below the red line are removed.'
+      title: 'RNA counts per cell', color: '#3b82f6', hint: 'Cells with very few RNA molecules are likely empty droplets or debris. Cells on or below the red line are removed.'
     },
     scatter: {
       data: [{
@@ -400,15 +410,18 @@ export default function QualityControl({ callApi, datasetInfo, currentProvId, op
 
   const currentPlot = plotConfigs[activePlot];
   const sampleStats = split && distributions ? {
-    mt: { unit: '%', digits: 2, rows: perSample(mtValues, v => v > mtCutoffNum), outsideLabel: 'above cutoff' },
-    features: { unit: '', digits: 0, rows: perSample(featureValues, v => v < minFeatNum || v > maxFeatNum), outsideLabel: 'outside bounds' },
-    counts: { unit: '', digits: 0, rows: perSample(countValues, v => v < minCountsNum), outsideLabel: 'low counts' },
+    mt: { unit: '%', digits: 2, rows: perSample(mtValues, failsMt), outsideLabel: 'at or above cutoff' },
+    features: { unit: '', digits: 0, rows: perSample(featureValues, failsGenes), outsideLabel: 'outside bounds' },
+    counts: { unit: '', digits: 0, rows: perSample(countValues, failsCounts), outsideLabel: 'low counts' },
   }[activePlot] : null;
 
   return (
     <div className="page-scroll custom-scrollbar">
       {/* Header */}
-      <PageHeader title="Quality control" description="Use the plots to set filtering thresholds." className="mb-3" actions={<>
+      <PageHeader title="Quality control" className="mb-3" actions={<>
+          {passing != null && <span role="status" className="text-sm font-medium text-text">
+            {sampled ? 'Sample passing' : 'Current cells passing'} {passing.toLocaleString()} / {previewSize.toLocaleString()} ({(passing * 100 / previewSize).toFixed(1)}%)
+          </span>}
           {result && (
             <button
               className="btn btn-secondary"
@@ -429,7 +442,7 @@ export default function QualityControl({ callApi, datasetInfo, currentProvId, op
 
       {canMutate && laterSteps.length > 0 && (
         <p role="note" className="mb-3 rounded-lg border border-amber-500/30 bg-amber-500/10 px-4 py-3 text-sm text-amber-900 dark:text-amber-200">
-          Filtering again starts from the original cells and clears {laterSteps.join(', ')}. Run those steps again afterwards.
+          Filtering again uses the original cells when available and clears {laterSteps.join(', ')}. Run those steps again afterwards.
         </p>
       )}
 
@@ -467,7 +480,7 @@ export default function QualityControl({ callApi, datasetInfo, currentProvId, op
             <div className="flex flex-wrap items-center gap-x-5 gap-y-2">
               <h3 className="text-sm font-semibold text-text">Filtering done</h3>
               <div className="flex items-baseline gap-2">
-                <span className="text-xs text-textMuted">Cells kept</span>
+                <span className="text-xs text-textMuted">{summary?.post_filter_cells == null ? 'Cells in dataset' : 'Cells kept at last filter'}</span>
                 <strong className="text-lg font-semibold text-success">{count?.toLocaleString() || '—'}</strong>
               </div>
               {(pipelineState?.isSubset || datasetInfo?.isSubset) && !result && (
@@ -511,6 +524,7 @@ export default function QualityControl({ callApi, datasetInfo, currentProvId, op
           <h3 className="font-bold flex items-center gap-2 text-text">
             Filtering thresholds
           </h3>
+          <p className="text-xs text-textMuted">Keep cells strictly between gene limits, below the mitochondrial limit and above the count limit.</p>
         </div>
         <div className="grid grid-cols-1 gap-6 md:grid-cols-2 xl:grid-cols-4">
           <div>
@@ -518,28 +532,24 @@ export default function QualityControl({ callApi, datasetInfo, currentProvId, op
             <input id="qc-mt" type="number" min="0.1" max="100" step="0.5" value={mtCutoff} aria-invalid={Boolean(validationError)}
               onChange={e => setParam('mtCutoff', e.target.value)}
               className="w-full bg-surface border border-border rounded p-2.5 text-sm text-text focus:outline-none focus:border-primary transition-colors" />
-            <p className="text-xs text-slate-400 mt-1">Cells above this are removed</p>
           </div>
           <div>
             <label htmlFor="qc-minf" className="block text-xs text-textMuted mb-1.5 font-medium">Fewest genes</label>
             <input id="qc-minf" type="number" min="0" step="1" value={minFeatures} aria-invalid={Boolean(validationError)}
               onChange={e => setParam('minFeatures', e.target.value)}
               className="w-full bg-surface border border-border rounded p-2.5 text-sm text-text focus:outline-none focus:border-primary transition-colors" />
-            <p className="text-xs text-slate-400 mt-1">Cells with fewer genes detected are removed</p>
           </div>
           <div>
             <label htmlFor="qc-maxf" className="block text-xs text-textMuted mb-1.5 font-medium">Most genes</label>
             <input id="qc-maxf" type="number" min="1" step="1" value={maxFeatures} aria-invalid={Boolean(validationError)}
               onChange={e => setParam('maxFeatures', e.target.value)}
               className="w-full bg-surface border border-border rounded p-2.5 text-sm text-text focus:outline-none focus:border-primary transition-colors" />
-            <p className="text-xs text-slate-400 mt-1">Cells with more genes detected are removed</p>
           </div>
           <div>
             <label htmlFor="qc-minc" className="block text-xs text-textMuted mb-1.5 font-medium">Fewest RNA counts</label>
             <input id="qc-minc" type="number" min="0" step="1" value={minCounts} aria-invalid={Boolean(validationError)}
               onChange={e => setParam('minCounts', e.target.value)}
               className="w-full bg-surface border border-border rounded p-2.5 text-sm text-text focus:outline-none focus:border-primary transition-colors" />
-            <p className="text-xs text-slate-400 mt-1">Cells with fewer RNA molecules are removed</p>
           </div>
         </div>
         {validationError && <p className="mt-4 text-sm text-danger" role="alert">{validationError}</p>}
@@ -585,9 +595,7 @@ export default function QualityControl({ callApi, datasetInfo, currentProvId, op
             </div>
           ) : activePlot === 'stats' ? (
             <div>
-              <h3 className="text-sm font-bold text-text mb-6 flex items-center gap-2">
-                Summary table
-              </h3>
+
 
               <div className="space-y-6">
                 <div className="grid grid-cols-1 gap-4 lg:grid-cols-4">
@@ -632,7 +640,7 @@ export default function QualityControl({ callApi, datasetInfo, currentProvId, op
 
                   {/* Global Block */}
                   <div className="col-span-1 p-4 bg-primary/5 rounded-xl border border-primary/20">
-                    <h4 className="text-xs font-medium text-primary mb-3">Overall Status</h4>
+                    <h4 className="text-xs font-medium text-primary mb-3">Current thresholds</h4>
                     <div className="space-y-3">
                       {stats.global.map((s, i) => (
                         <div key={i} className="flex justify-between items-center bottom-border pb-1 border-border/30">

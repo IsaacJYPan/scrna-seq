@@ -309,7 +309,8 @@ export default function DifferentialExpression({
     <div className="page-scroll custom-scrollbar">
       <div className="mx-auto flex max-w-6xl flex-col gap-4">
         <PageHeader title="Marker genes" description={<>
-          Compare gene expression in each group against the rest.
+          Compare each group with all other cells.{' '}
+          {setActiveTab && <button type="button" className="underline" onClick={() => setActiveTab('study-design')}>Compare conditions in Study design</button>}
         </>} actions={<>
 
             <button
@@ -331,7 +332,7 @@ export default function DifferentialExpression({
         {error && (
           <div className="rounded-lg border border-danger/30 bg-danger/10 p-4 text-danger">
             <div className="flex items-center gap-2 font-bold"><AlertTriangle size={18} /> Marker analysis unavailable</div>
-            <p className="mt-1 text-sm">{publicErrorMessage(error, 'This analysis needs attention. Review the settings and try again.')}</p>
+            <p className="mt-1 text-sm">{publicErrorMessage(error, 'Check that the saved dataset has at least two groups and the selected assay. See Runs & results for run details.')}</p>
           </div>
         )}
 
@@ -489,13 +490,9 @@ export default function DifferentialExpression({
         </section>
 
         {job && job.status !== 'completed' && (
-        <section className="rounded-lg border border-border bg-surface/50 p-5">
-          <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
-            <div>
-              <h3 className="flex items-center gap-2 text-lg font-bold text-text">
-                Run status
-              </h3>
-            </div>
+        <section className="rounded-lg border border-border bg-surface/50 px-5 py-3">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <h3 className="font-semibold text-text">{terminal ? 'Run status' : 'Finding marker genes…'}</h3>
             <div className="flex items-center gap-2">
               {job?.status && <StatusBadge tone={statusTone(job.status)}>{displayRunStatus(job.status)}</StatusBadge>}
               {job?.id && !terminal && canCancelJob && (
@@ -515,7 +512,7 @@ export default function DifferentialExpression({
             <div className="space-y-4">
               {job.error?.message && (
                 <div className="rounded border border-danger/30 bg-danger/10 px-3 py-2 text-sm text-danger">
-                  {publicErrorMessage(job.error, 'This analysis needs attention. Review the settings and try again.')}
+                  {publicErrorMessage(job.error, 'Check that the saved dataset has at least two groups and the selected assay. See Runs & results for run details.')}
                 </div>
               )}
 
@@ -525,7 +522,7 @@ export default function DifferentialExpression({
         </section>
         )}
 
-        <section className="rounded-lg border border-border bg-surface/50 p-5">
+        {(!job || terminal || summary || markersArtifact) && <section className="rounded-lg border border-border bg-surface/50 p-5">
           <div className="mb-4 flex flex-wrap items-start justify-between gap-3">
             <div>
               <h3 className="flex items-center gap-2 text-lg font-bold text-text">
@@ -569,9 +566,7 @@ export default function DifferentialExpression({
               Review the run notes. If the private marker table completed, its authorized export is available in Runs &amp; Results.
             </EmptyNotice>
           ) : job && !terminal ? (
-            <EmptyNotice title="Finding marker genes…">
-              Results update automatically.
-            </EmptyNotice>
+            <p role="status" className="text-sm text-textMuted">Finding marker genes…</p>
           ) : (
             <EmptyNotice title="No marker genes yet">
               Choose what to compare above, then press Run marker analysis.
@@ -584,7 +579,7 @@ export default function DifferentialExpression({
               <button type="button" className="underline" onClick={() => setActiveTab?.('history')}>Runs &amp; Results</button>.
             </p>
           )}
-        </section>
+        </section>}
 
         {pipelineState?.cluster && (
           <ClusterAnnotationPanel

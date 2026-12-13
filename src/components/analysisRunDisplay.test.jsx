@@ -73,8 +73,8 @@ describe('analysis run display helpers', () => {
     expect(screen.getByText('Analysis finished.')).toBeInTheDocument();
   });
 
-  it('shows an empty notice before any run notes exist', () => {
+  it('hides the log until a run has notes', () => {
     render(<JobLogs logs={null} />);
-    expect(screen.getByText('No run notes yet')).toBeInTheDocument();
+    expect(screen.queryByText('No run notes yet')).not.toBeInTheDocument();
   });
 });

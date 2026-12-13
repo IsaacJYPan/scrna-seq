@@ -18,6 +18,19 @@ function objectInfo() {
 }
 
 describe('Inspect deployment policy', () => {
+  it('shows available per-cell measurements without converting missing values to zero', async () => {
+    const callApi = vi.fn(async () => ({ ...objectInfo(), n_meta_columns: 250, meta_cols: [
+      { name: 'nCount_RNA', min: 0, mean: 202.25, max: 988 },
+      { name: 'percent.mt', min: null, mean: 4.25, max: 12 },
+    ] }));
+    render(<Inspect obj={{ id: 'ao_review' }} globalTab="inspect" callApi={callApi} />);
+    const table = await screen.findByRole('table', { name: 'Per-cell measurements' });
+    expect(within(table).getByText('202.25')).toBeVisible();
+    expect(within(table).getByText('0')).toBeVisible();
+    expect(within(table).getByText('—')).toBeVisible();
+    expect(screen.getByText('250')).toBeVisible();
+    expect(callApi).toHaveBeenCalledTimes(1);
+  });
   it('keeps the metadata filter mounted when returning from another app tab and refreshing', async () => {
     let completeRefresh;
     const callApi = vi.fn().mockResolvedValueOnce(objectInfo()).mockImplementationOnce(() => new Promise(resolve => { completeRefresh = resolve; }));
@@ -72,7 +85,7 @@ describe('Inspect deployment policy', () => {
       />
     );
 
-    expect(await screen.findByRole('heading', { name: 'Policy object' })).toBeVisible();
+    expect(await screen.findByRole('heading', { name: 'Inspect' })).toBeVisible();
     const summary = screen.getByRole('region', { name: 'Dataset summary' });
     expect(within(summary).getByText('Cells')).toBeVisible();
     expect(within(summary).getByText('120')).toBeVisible();

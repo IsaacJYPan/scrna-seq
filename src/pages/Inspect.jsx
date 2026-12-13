@@ -47,6 +47,12 @@ function forceArray(val) {
 const STEP_NAMES = { pca: 'PCA', umap: 'UMAP', tsne: 't-SNE', harmony: 'Integration (Harmony)', integrated_pca: 'Integration (PCA)' };
 
 function OverviewTab({ info }) {
+  const measures = [
+    ['nCount_RNA', 'RNA counts'], ['nFeature_RNA', 'Genes detected'], ['percent.mt', 'Mitochondrial RNA (%)'],
+  ].flatMap(([key, label]) => {
+    const col = info.meta_cols?.find(item => String(item?.name) === key);
+    return col && [col.min, col.mean, col.max].some(Number.isFinite) ? [{ label, col }] : [];
+  });
   const assays = forceArray(info.assays).filter(v => typeof v === 'string');
   const reductions = forceArray(info.reductions).filter(v => typeof v === 'string');
 
@@ -64,7 +70,7 @@ function OverviewTab({ info }) {
           </div>
           <div>
             <dt className="text-sm text-textMuted">Cell information columns</dt>
-            <dd className="mt-1 text-2xl font-semibold tabular-nums text-text">{info.meta_cols?.length ?? '—'}</dd>
+            <dd className="mt-1 text-2xl font-semibold tabular-nums text-text">{info.n_meta_columns ?? info.meta_cols?.length ?? '—'}</dd>
           </div>
         </dl>
         {assays.length > 1 && (
@@ -73,6 +79,22 @@ function OverviewTab({ info }) {
           </p>
         )}
       </section>
+
+      {measures.length > 0 && (
+        <table className="w-full text-sm tabular-nums text-right">
+          <caption className="mb-2 text-left font-medium">Per-cell measurements</caption>
+          <thead className="text-xs text-textMuted"><tr>
+            <th className="text-left">Measure</th><th>Min</th><th>Mean</th><th>Max</th>
+          </tr></thead>
+          <tbody>{measures.map(({ label, col }) => (
+            <tr key={label} className="border-t border-border">
+              <th scope="row" className="py-2 text-left font-normal">{label}</th>
+              {[col.min, col.mean, col.max].map((value, i) =>
+                <td className="pl-1" key={i}>{Number.isFinite(value) ? value.toLocaleString(undefined, { maximumFractionDigits: 4 }) : '—'}</td>)}
+            </tr>
+          ))}</tbody>
+        </table>
+      )}
 
       <div>
         <h3 className="mb-2 text-sm font-medium text-text">Maps and summaries computed</h3>
@@ -626,7 +648,7 @@ const TABS = [
 
 export default function Inspect({
   obj,
-  globalTab,
+  globalTab, labelRequest,
   onSubsetCreated,
   onMetaAdded,
   parentSessionPath,
@@ -639,6 +661,9 @@ export default function Inspect({
   setActiveTab: setGlobalTab,
 }) {
   const [activeTab, setActiveTab] = useState('overview');
+  useEffect(() => {
+    if (labelRequest) setActiveTab('add-meta');
+  }, [labelRequest]);
   const [info, setInfo] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
@@ -685,13 +710,9 @@ export default function Inspect({
         <div className="flex flex-wrap items-start justify-between gap-4 border-b border-border bg-surface px-4 pt-6 pb-4 sm:px-8 sm:pt-8">
           <div className="min-w-0">
             <h2 className="page-title break-words">
-              {obj.name}
+              Inspect
             </h2>
-            <p className="mt-1 text-sm text-textMuted">
-              {info && !loading
-                ? 'What this dataset contains, and labels you can add to its cells.'
-                : loading ? 'Loading…' : 'Details unavailable'}
-            </p>
+            {(loading || !info) && <p className="mt-1 text-sm text-textMuted">{loading ? 'Loading…' : 'Details unavailable'}</p>}
           </div>
           <div className="flex items-center gap-2">
             <button

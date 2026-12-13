@@ -43,6 +43,19 @@ image for agent scripts; a Claude Code session on your computer can follow it.
 - Seurat preprocessing for single-sample and multi-sample 10x data, plus Space
   Ranger Visium and Visium HD (8 or 16 um bins) data.
 - QC, PCA, UMAP, gene expression, heatmaps, and marker finding.
+  QC previews count the displayed population (which can be sampled). Interactive
+  filtering excludes values on the cutoffs and uses the original cells when available.
+- Select a UMAP point or group to inspect its size, median QC measures and
+  available sample and condition counts. The 3D view downloads as a PNG with
+  an optional key. In Gene expression, compare group means on the plotted
+  expression scale. Ratios are undefined for missing or zero denominators.
+- Inspect shows per-cell minima, means and maxima for available RNA counts,
+  detected genes and mitochondrial percentages.
+- In Figure gallery, select two to eight figures in panel order. Arrange panels
+  makes a draft PNG from gallery previews. For print, choose the matching
+  original PNGs locally to create a 7-inch SVG with editable labels. The SVG
+  embeds each original file, including any metadata. Check the displayed
+  pixels per inch before printing. The originals are not uploaded.
 - Manual cluster annotation: name clusters from their markers and use the labels
   as cell types in UMAP, markers, pseudobulk, and CellChat.
 - Ranked pathway enrichment, replicate-aware pseudobulk comparisons on raw

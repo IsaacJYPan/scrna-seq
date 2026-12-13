@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useCallback, useMemo, useId } from 'react';
+import PanelSheet from './PanelSheet';
 import PageHeader from '../components/PageHeader';
 import FigureSavePanel from '../components/FigureSavePanel';
 import { safeFigureFileName } from '../figureFileName';
@@ -118,7 +119,7 @@ function FigureCard({ figure, compact, selectable, selected, onToggle, onOpen, v
       <div className="p-4 flex-1 flex flex-col gap-2">
         <div className="flex items-start gap-2">
           {select}
-          <p className="font-semibold text-text text-sm leading-tight line-clamp-2 flex-1">{figure.title || typeLabel(figure.plotType)}</p>
+          <button type="button" className="font-semibold text-left text-text hover:underline text-sm leading-tight line-clamp-2 flex-1" onClick={() => onOpen(figure)}>{figure.title || typeLabel(figure.plotType)}</button>
         </div>
         {meta}
         {figure.tags?.length > 0 && (
@@ -134,7 +135,7 @@ function FigureCard({ figure, compact, selectable, selected, onToggle, onOpen, v
 
 function FigureViewer({
   figure, versions, editable, isProject, collections, onClose, onSaveDetails, onDelete, onEdit,
-  editBlockedReason, onOpenAnalysis, onExport, onSelectVersion,
+  sourceName, editBlockedReason, onOpenAnalysis, onExport, onSelectVersion,
 }) {
   const ids = useId();
   const [title, setTitle] = useState(figure.title || '');
@@ -207,12 +208,11 @@ function FigureViewer({
             {editable && editBlockedReason && (
               <div className="text-xs text-textMuted bg-surface border border-border rounded p-2 space-y-2">
                 <p>{editBlockedReason}</p>
-                {onOpenAnalysis && <button className="btn btn-secondary text-xs" onClick={onOpenAnalysis}>Open that analysis</button>}
               </div>
             )}
             <div className="space-y-3">
               <div>
-                <label htmlFor={`${ids}-name`} className="block text-xs text-textMuted font-medium mb-1">Title</label>
+                <label htmlFor={`${ids}-name`} className="block text-xs text-textMuted font-medium mb-1">Gallery name</label>
                 <input id={`${ids}-name`} className={inputClass} value={title} disabled={!editable} onChange={(e) => setTitle(e.target.value)} />
               </div>
               {isProject && (
@@ -270,7 +270,8 @@ function FigureViewer({
                 </dl>
               </details>
             )}
-            {figure.analysisObjectId && <p className="text-xs text-textMuted">Drawn from analysis <span className="font-mono">{figure.analysisObjectId}</span></p>}
+            {figure.analysisObjectId && <p className="text-xs text-textMuted">{onOpenAnalysis ? <button type="button" className="underline" onClick={onOpenAnalysis}>Open {sourceName || 'source analysis'}</button>
+                : sourceName ? 'Drawn from ' + sourceName : 'Linked to source analysis'}</p>}
             {editable && (
               <div className="pt-2 border-t border-border">
                 {confirmDelete ? (
@@ -392,7 +393,7 @@ function versionChains(figures) {
 
 export default function Publication({
   userEmail, userId = null, isActive = true, projectId = null, projectName = '', projectRole = null, objectId = null,
-  deploymentPolicy = {}, onOpenAnalysisObject, figureRefreshToken = 0,
+  currentWs, datasetInfo, deploymentPolicy = {}, onOpenAnalysisObject, figureRefreshToken = 0,
 }) {
   const isProject = Boolean(projectId);
   const canWrite = FIGURE_WRITE_ROLES.includes(projectRole);
@@ -534,7 +535,7 @@ export default function Publication({
           <input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search title, tag, caption"
             className="pl-7 pr-2 py-1 text-xs bg-background border border-border rounded-full w-52 focus:outline-none focus:border-primary" />
         </label>
-        {['All', ...ALL_TYPES].map((type) => (
+        {['All', ...ALL_TYPES.filter(type => type === filterType || figures.some(f => f.plotType === type))].map((type) => (
           <button key={type} onClick={() => setFilterType(type)} aria-pressed={filterType === type}
             className={`px-3 py-1 rounded-full text-xs font-medium border transition-all ${filterType === type ? 'bg-primary text-white border-primary' : 'border-border text-textMuted hover:text-text hover:border-primary/40'}`}>
             {typeLabel(type)}
@@ -565,6 +566,7 @@ export default function Publication({
         <div className="px-4 sm:px-8 py-2 border-b border-primary/30 bg-primary/5 flex items-center gap-2 flex-wrap text-xs">
           <span className="font-medium text-text">{selected.size} selected</span>
           <button className="btn btn-primary text-xs" onClick={() => setBundleIds([...selected])}><FileCode2 size={14} /> Export with history</button>
+          {selected.size >= 2 && <PanelSheet key={JSON.stringify([projectId, ...selected])} figures={[...selected].map(id => figures.find(f => f.id === id))} />}
           {canWrite && (
             <span className="inline-flex items-center gap-1">
               <input list="bulk-collections" value={bulkCollection} onChange={(e) => setBulkCollection(e.target.value)} placeholder="Collection"
@@ -631,6 +633,8 @@ export default function Publication({
           key={openFigure.id}
           figure={openFigure}
           versions={chainOf.get(openFigure.id) || [openFigure]}
+          sourceName={currentWs?.objects?.find(item => item.id === openFigure.analysisObjectId)?.name ||
+            (objectId === openFigure.analysisObjectId ? datasetInfo?.name : null)}
           editable={isProject ? canEditFigure(openFigure) : true}
           isProject={isProject}
           collections={collections}
@@ -656,8 +660,8 @@ export default function Publication({
           userEmail={userEmail || ''}
           objectId={objectId || ''}
           deploymentPolicy={deploymentPolicy}
-          initialParams={{ ...(editing.params || {}), title: editing.title || editing.params?.title || '' }}
-          initialGallery={{ collection: editing.collection || '', tags: editing.tags || [] }}
+          initialParams={{ ...(editing.params || {}), title: editing.params?.title ?? editing.title ?? '' }}
+          initialGallery={{ name: editing.title, collection: editing.collection || '', tags: editing.tags || [] }}
           revisionOf={editing.id}
           onSaved={(saved) => {
             setEditing(null);

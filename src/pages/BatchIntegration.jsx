@@ -44,7 +44,7 @@ export default function BatchIntegration(props) {
 }
 
 function LiveBatchIntegration({
-  callApi, datasetInfo, pipelineState, normProvId, integrateProvId: _integrateProvId,
+  onAddLabels, callApi, datasetInfo, pipelineState, normProvId, integrateProvId: _integrateProvId,
   openProvenance, rSessionId, sessionReady, userEmail, objectId, activeProjectSeed
 }) {
   const [params, setParam] = useTabParams('integrate', userEmail, objectId, {
@@ -264,7 +264,9 @@ function LiveBatchIntegration({
                 {metaCols.length === 0 && (
                   <p className="text-xs text-amber-400 mt-1">
                     No categorical columns with ≥2 unique values found.
-                    Add batch metadata via Inspect → Metadata Import.
+                    {onAddLabels
+                      ? <button type="button" className="underline" onClick={onAddLabels}>Add batch metadata in Inspect → Add labels.</button>
+                      : 'Choose a dataset with batch labels.'}
                   </p>
                 )}
                 <button

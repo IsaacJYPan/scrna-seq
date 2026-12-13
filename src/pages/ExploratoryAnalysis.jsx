@@ -288,12 +288,21 @@ export default function ExploratoryAnalysis({
     if (!api.createExploratoryAnalysisJob) return setError('Summaries are not available here.');
     setBusy(true);
     setArtifacts([]);
+    let submitted = false;
     try {
       const created = await api.createExploratoryAnalysisJob(projectId, analysisObjectId, params);
+      submitted = true;
       setJob(created);
       await refresh(created.id);
     } catch (requestError) {
-      setError(publicErrorMessage(requestError, 'The summary could not be started.'));
+      const hint = {
+        feature_by_group: 'Check gene symbols in Gene expression and confirm the grouping column in Inspect.',
+        metadata_distribution: 'Choose a numeric measurement listed in Inspect under Cell information.',
+        group_composition: 'Check the grouping and sample columns in Inspect under Cell information.',
+      }[recipe] || 'Check that the dataset has a saved version in Runs & results.';
+      setError(publicErrorMessage(requestError, submitted
+        ? 'The run started. Check Runs & results for its status before retrying.'
+        : 'Could not start the summary. ' + hint));
     } finally {
       setBusy(false);
     }
@@ -359,7 +368,7 @@ export default function ExploratoryAnalysis({
             {job?.id && <button className="btn btn-secondary p-2" onClick={() => refresh(job.id)} aria-label="Check again"><RefreshCw size={14} /></button>}
           </div>
         )}
-        {error && <div className="rounded-lg border border-danger/30 bg-danger/10 p-3 text-sm text-danger">{error}</div>}
+        {error && <div role="alert" className="rounded-lg border border-danger/30 bg-danger/10 p-3 text-sm text-danger">{error}</div>}
 
         {summary && <>
           <div className="grid gap-4 lg:grid-cols-2">

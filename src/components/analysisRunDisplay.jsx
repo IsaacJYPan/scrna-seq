@@ -105,7 +105,7 @@ const MAX_VISIBLE_RUN_NOTES = 100;
 // Run notes are summarized by researcherRunNote; raw worker messages never render.
 export function JobLogs({ logs }) {
   const rows = Array.isArray(logs) ? logs.slice(0, MAX_VISIBLE_RUN_NOTES) : [];
-  if (!rows.length) return <p className="text-xs text-textMuted">No run notes yet</p>;
+  if (!rows.length) return null;
   // Routine progress notes stay folded; a warning or error opens the log.
   const needsAttention = rows.some(entry => entry?.level === 'error' || entry?.level === 'warn');
   return (

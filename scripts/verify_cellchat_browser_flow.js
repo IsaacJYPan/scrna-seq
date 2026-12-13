@@ -345,7 +345,7 @@ async function main() {
         objectId: object.id,
       },
     ], 'CellChat preflight and the owner-local group key stay scoped to the selected analysis object.');
-    await page.getByText(/do not show that the cells actually signalled to each other/i).waitFor({ state: 'visible' });
+    await page.getByText(/do not prove that cells communicated/i).waitFor({ state: 'visible' });
     const text = await page.locator('body').innerText();
     assert.doesNotMatch(text, /art_cellchat_(?:summary|results)_browser|job_cellchat_browser/i);
     assert.doesNotMatch(text, /storage[_-]?(?:key|uri)|projects\/|user-\d+:obj-/i);

@@ -257,6 +257,7 @@ export default function App() {
     typeof window !== 'undefined' && /[?&]pair=/.test(window.location.search) ? 'compute' : 'workspace'
   ));
   // Choosing the page you are already on returns it to its main view.
+  const [labelRequest, setLabelRequest] = useState(null);
   const [sidebarReselect, setSidebarReselect] = useState({});
   const selectFromSidebar = useCallback(id => {
     if (id === activeTab) {
@@ -1732,7 +1733,7 @@ export default function App() {
             onSessionInvalid={(message) => clearAuthenticatedWorkspace(message || 'Sign in again to continue.')}
           />
         </TabContent></ErrorBoundary>
-        <ErrorBoundary key="inspect" onReturn={returnToWorkspace}><TabContent id="inspect" activeTab={activeTab}><Inspect key={objKey} globalTab={activeTab} obj={datasetInfo} workspaceObjects={currentWs.objects} onSubsetCreated={handleSubsetCreated} userEmail={user?.email} parentSessionPath={null} {...props} /></TabContent></ErrorBoundary>
+        <ErrorBoundary key="inspect" onReturn={returnToWorkspace}><TabContent id="inspect" activeTab={activeTab}><Inspect key={objKey} globalTab={activeTab} labelRequest={labelRequest?.id === objKey ? labelRequest : null} obj={datasetInfo} workspaceObjects={currentWs.objects} onSubsetCreated={handleSubsetCreated} userEmail={user?.email} parentSessionPath={null} {...props} /></TabContent></ErrorBoundary>
         <ErrorBoundary key="lineage" onReturn={returnToWorkspace}><TabContent id="lineage" activeTab={activeTab}><LineageExplorer {...props} provenanceRecords={provenanceRecords} setProvenanceRecords={setProvenanceRecords} /></TabContent></ErrorBoundary>
         <ErrorBoundary key="qc" onReturn={returnToWorkspace}><TabContent id="qc" activeTab={activeTab} contextKey={objKey}><QualityControl key={objKey} {...props} /></TabContent></ErrorBoundary>
         <ErrorBoundary key="normalize" onReturn={returnToWorkspace}><TabContent id="normalize" activeTab={activeTab} contextKey={objKey}><Normalization key={objKey} {...props} /></TabContent></ErrorBoundary>
@@ -1749,7 +1750,7 @@ export default function App() {
         <ErrorBoundary key="history" onReturn={returnToWorkspace}><TabContent id="history" activeTab={activeTab}><ProjectHistory {...props} refreshAnalysisObjects={refreshAnalysisObjects} onSelectAnalysisObject={handleSelectAnalysisObject} onLiveObjectAttached={handleLiveObjectAttached} setActiveTab={setActiveTab} /></TabContent></ErrorBoundary>
         <ErrorBoundary key="enrichment" onReturn={returnToWorkspace}><TabContent id="enrichment" activeTab={activeTab} contextKey={objKey}>{needsAnalyzedData(<PathwayEnrichment key={objKey} {...props} />)}</TabContent></ErrorBoundary>
         <ErrorBoundary key="cellchat" onReturn={returnToWorkspace}><TabContent id="cellchat" activeTab={activeTab} contextKey={objKey}>{needsAnalyzedData(<CellChat key={objKey} {...props} />)}</TabContent></ErrorBoundary>
-        <ErrorBoundary key="integrate" onReturn={returnToWorkspace}><TabContent id="integrate" activeTab={activeTab} contextKey={objKey}><BatchIntegration key={objKey} {...props} /></TabContent></ErrorBoundary>
+        <ErrorBoundary key="integrate" onReturn={returnToWorkspace}><TabContent id="integrate" activeTab={activeTab} contextKey={objKey}><BatchIntegration key={objKey} {...props} onAddLabels={() => { setLabelRequest({ id: objKey }); setActiveTab('inspect'); }} /></TabContent></ErrorBoundary>
         <ErrorBoundary key="publication" onReturn={returnToWorkspace}><TabContent id="publication" activeTab={activeTab}><Publication {...props} isActive={activeTab === 'publication'}
           projectId={galleryProjectId} projectName={galleryProject?.name || ''} projectRole={galleryProject?.role || null}
           figureRefreshToken={figureRefreshToken}
@@ -1807,9 +1808,9 @@ export default function App() {
             onSave={() => void handleSaveLiveAnalysis()} onOpenHistory={() => setActiveTab('history')}
             reopening={liveReopening} />
         </div>
-        {/* Notices float over the page so they never push its content around. */}
+        <SubmissionRecoveryNotice userId={user?.id} projectId={activeProjectIdForPipeline} onOpen={() => setActiveTab('history')} />
+        {/* Dismissible notices float over the page. */}
         <div className="pointer-events-none absolute bottom-4 right-4 z-40 flex w-[min(28rem,calc(100%-2rem))] flex-col gap-2">
-          <div className="pointer-events-auto overflow-hidden rounded-lg shadow-lg empty:hidden"><SubmissionRecoveryNotice userId={user?.id} projectId={activeProjectIdForPipeline} onOpen={() => setActiveTab('history')} /></div>
           {savedWorkflowNotice && activeTab.startsWith('workflow:') && <div role="status" className="pointer-events-auto rounded-lg border border-border bg-surface px-4 py-2 text-xs text-text shadow-lg">
             {savedWorkflowNotice}<button type="button" className="ml-2 underline" onClick={() => setSavedWorkflowNotice('')}>Dismiss workflow notice</button>
           </div>}

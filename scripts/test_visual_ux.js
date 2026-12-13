@@ -289,7 +289,7 @@ async function checkOverflow(page, context) {
           rect.width <= 2 &&
           rect.height <= 2
         );
-      if (isVisuallyHidden) return;
+      if (isVisuallyHidden || (el.inert && el.clientWidth === 0 && style.overflowX === 'hidden')) return;
       // React Flow deliberately gives its panning surface a larger internal
       // canvas than its viewport. The viewport remains clipped, so those
       // scroll widths are not page-layout overflow.
@@ -1026,7 +1026,8 @@ async function prepareVisualPage(context, { logConsole = true, fullPipeline = fa
         jobId: 'job_visual_1'
       }] : [];
     } else if (/\/jobs$/.test(path)) {
-      body = demoObjectExists ? [{
+      const jobType = new URL(request.url()).searchParams.get('jobType');
+      body = demoObjectExists && (!jobType || jobType === 'pbmc.pipeline.v1') ? [{
         id: 'job_visual_1',
         status: 'completed',
         jobType: 'pbmc.pipeline.v1',
@@ -1333,8 +1334,7 @@ async function main() {
 
   // ── Test 1b: Theme toggle to opposite mode ────────────────────────────────
   section(`STEP 3: Theme toggle (${initialTheme} → ${oppositeTheme})`);
-  const targetTitle = oppositeTheme === 'dark' ? 'Dark Mode' : 'Light Mode';
-  const themeBtn = page.locator(`nav button[title*="${targetTitle}"]`).first();
+  const themeBtn = page.getByRole('button', { name: 'Switch to ' + oppositeTheme + ' mode', exact: true });
   const themeBtnExists = await themeBtn.count() > 0;
   if (themeBtnExists) {
     await themeBtn.click();
@@ -1349,8 +1349,7 @@ async function main() {
     await checkPrimaryButtonHover(page, 'New project');
     await checkPrimaryButtonHover(page, 'Add dataset');
     // Toggle back to the default theme before continuing tab checks.
-    const restoreTitle = initialTheme === 'dark' ? 'Dark Mode' : 'Light Mode';
-    const restoreBtn = page.locator(`nav button[title*="${restoreTitle}"]`).first();
+    const restoreBtn = page.getByRole('button', { name: 'Switch to ' + initialTheme + ' mode', exact: true });
     if (await restoreBtn.count() > 0) {
       await restoreBtn.click();
       await sleep(500);
@@ -1383,13 +1382,8 @@ async function main() {
 
   // ── Test 3: Pipeline gates (buttons disabled before data loaded) ───────────
   section('STEP 5: Pipeline gate enforcement (no data)');
-  const qcBtn = page.locator('aside button:has-text("Quality Control")').first();
-  if (await qcBtn.count() > 0) {
-    const isDisabled = await qcBtn.getAttribute('disabled') !== null;
-    assert('QC button disabled before dataset is loaded', isDisabled);
-  } else {
-    warn('QC button not found — skipping gate check');
-  }
+  const qcBtn = page.locator('aside button[data-destination="qc"]');
+  assert('QC unavailable before a dataset is loaded', await qcBtn.count() === 0 || await qcBtn.first().isDisabled());
 
   // ── Test 4: Add dataset modal ────────────────────────────────────────────
   section('STEP 6: Add dataset modal flow');
@@ -1540,9 +1534,7 @@ async function main() {
       } else {
         const btn = page.locator(`aside button[data-destination="${tab.id}"]`).first();
         // Sidebar groups start collapsed; open them so every destination is clickable.
-        for (const group of await page.locator('aside button[aria-expanded="false"][aria-controls^="navigation-group-"]').all()) {
-          await group.click().catch(() => {});
-        }
+        for (const group of (await page.locator('aside button[aria-expanded="false"][aria-controls^="navigation-group-"]').all()).reverse()) await group.click();
         if (await btn.count() === 0) {
           warn(`${tab.label}: sidebar button not found`);
           continue;

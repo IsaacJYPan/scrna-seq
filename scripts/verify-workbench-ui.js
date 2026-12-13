@@ -25,7 +25,8 @@ const traces = Array.from({ length: 8 }, (_, cluster) => {
     return { x: (cluster % 4) * 3 + Math.cos(angle) * radius,
       y: Math.floor(cluster / 4) * 4 + Math.sin(angle) * radius, z: Math.sin(angle) };
   });
-  return { name: `Cluster ${cluster}`, x: points.map(p => p.x), y: points.map(p => p.y), z: points.map(p => p.z) };
+  return { name: `Cluster ${cluster}`, summary: { cells: count, counts: 2400, genes: 900, mitochondrial: 3.25,
+    samples: [{ label: 'Sample A', count }] }, x: points.map(p => p.x), y: points.map(p => p.y), z: points.map(p => p.z) };
 });
 const baseline = { n_cells: cellCount, n_features: 13714,
   percent_mt: Array.from({ length: cellCount }, (_, i) => 0.2 + (i % 117) / 15),
@@ -69,7 +70,8 @@ async function fixture(context) {
   const points = traces.flatMap((trace, cluster) => trace.x.map((x, i) => ({ x, y: trace.y[i], cluster })));
   const expression = points.map((_, i) => (i % 60) / 10);
   await respond('**/feature-values*', () => ({ gene: 'CD3E', u1: points.map(p => p.x), u2: points.map(p => p.y), expression }));
-  await respond('**/gene-expression*', () => ({ gene: 'CD3E', u1: points.map(p => p.x), u2: points.map(p => p.y), expression,
+  await respond('**/gene-expression*', url => ({ gene: url.searchParams.get('gene'), u1: points.map(p => p.x), u2: points.map(p => p.y),
+    expression: url.searchParams.get('gene') === 'LYZ' ? expression.map((v, i) => (i % 17) / 5) : expression,
     clusters: points.map(p => String(p.cluster)) }));
   await respond('**/dot-plot*', () => ({ genes: ['CD3E', 'MS4A1'], clusters: ['0', '1', '2'],
     avg_expr: [[1.23, 0.04, 0.42], [0.02, 2.13, 0.12]], pct_expr: [[0.78, 0.04, 0.32], [0.02, 0.91, 0.12]] }));
@@ -77,15 +79,18 @@ async function fixture(context) {
     n_components: Number(url.searchParams.get('n_components')) || 2, n_cells: cellCount, trace_data: traces } }));
   await respond('**/object-info*', () => ({ n_cells: cellCount, n_features: 13714, n_genes: 13714,
     memory_mb: 45.2, assays: ['RNA'], active_assay: 'RNA', reductions: ['pca', 'umap'],
-    meta_cols: [{ name: 'orig.ident', type: 'character' }, { name: 'nCount_RNA', type: 'numeric' },
-      { name: 'nFeature_RNA', type: 'numeric' }, { name: 'percent.mt', type: 'numeric' },
+    meta_cols: [{ name: 'orig.ident', type: 'character' }, ...['nCount_RNA', 'nFeature_RNA', 'percent.mt'].map(name => {
+        const values = baseline[name === 'percent.mt' ? 'percent_mt' : name];
+        return { name, type: 'numeric', min: Math.min(...values), max: Math.max(...values),
+          mean: values.reduce((a, b) => a + b) / cellCount };
+      }),
       { name: 'seurat_clusters', type: 'character' }] }));
   return result;
 }
 async function navigate(page, destination) {
   const expand = page.getByRole('button', { name: 'Expand sidebar', exact: true });
   if (await expand.isVisible()) await expand.click();
-  for (const group of await page.locator('aside button[aria-expanded="false"][aria-controls^="navigation-group-"]').all()) await group.click().catch(() => {});
+  for (const group of (await page.locator('aside button[aria-expanded="false"][aria-controls^="navigation-group-"]').all()).reverse()) await group.click();
   await page.locator(`aside button[data-destination="${destination}"]`).click();
   await pause(600);
   if (await page.locator('.js-plotly-plot:visible').count()) await page.waitForFunction(() =>
@@ -257,6 +262,18 @@ async function extraInteractions(browser) {
     const downloaded = page.waitForEvent('download'); await exportButton.click();
     const file = await downloaded; await file.saveAs(path.join(out, 'umap-export.png'));
     check('Plot download produces a PNG', fs.readFileSync(path.join(out, 'umap-export.png')).subarray(1, 4).toString() === 'PNG');
+    const point = await plot.evaluate(el => {
+      const trace = el._fullData[0], layout = el._fullLayout, rect = el.getBoundingClientRect();
+      return { x: rect.left + layout.xaxis._offset + layout.xaxis.l2p(trace.x[0]),
+        y: rect.top + layout.yaxis._offset + layout.yaxis.l2p(trace.y[0]) };
+    });
+    await page.mouse.click(point.x, point.y);
+    const inspector = page.getByRole('region', { name: 'Selected group' });
+    await inspector.waitFor();
+    check('Clicking a point pins group statistics', (await inspector.innerText()).includes('3.25'));
+    await inspector.getByText('Top samples').click();
+    await capture(page, 'group-inspection');
+    await inspector.getByRole('button', { name: 'Clear' }).click();
     await page.getByRole('button', { name: '3D', exact: true }).click();
     await page.getByRole('button', { name: 'Run 3D UMAP', exact: true }).click();
     await page.waitForFunction(() => [...document.querySelectorAll('[aria-hidden="false"] .js-plotly-plot')].some(el => el._fullLayout?.scene && el._fullData?.some(trace => trace.type === 'scatter3d')));
@@ -269,16 +286,21 @@ async function extraInteractions(browser) {
     await pause(750);
     const cameraAfter = await plot.evaluate(el => JSON.stringify(el._fullLayout.scene._scene.getCamera()));
     check('3D drag rotates the camera', cameraAfter !== cameraBefore, { before: cameraBefore, after: cameraAfter });
+    check('Rotation leaves group selection unchanged', !await inspector.isVisible());
     let hover = '';
     for (let row = 1; row <= 10 && !hover; row++) for (let column = 1; column <= 10 && !hover; column++) {
       await page.mouse.move(sceneBox.x + sceneBox.width * column / 11, sceneBox.y + sceneBox.height * row / 11);
-      await pause(35);
+      await pause(95);
       hover = (await plot.locator('.hovertext').allTextContents()).join('').trim();
     }
     check('3D point hover shows only its cluster', /^Cluster \d+$/.test(hover), hover);
     await capture(page, 'umap-3d-hover');
     await pause(800);
     check('Camera remains stable during hover and persistence', await plot.evaluate((el, before) => JSON.stringify(el._fullLayout.scene._scene.getCamera()) === before, cameraAfter));
+    await page.mouse.down(); await pause(80); await page.mouse.up();
+    await inspector.waitFor({ timeout: 5000 });
+    check('A stationary 3D click pins the hovered group', (await inspector.innerText()).includes(hover));
+    await inspector.getByRole('button', { name: 'Clear' }).click();
     await page.mouse.move(1, 1); await pause(200);
     check('3D tooltip clears on exit', (await plot.locator('.hovertext').allTextContents()).join('').trim() === '');
     await page.getByRole('button', { name: '2D', exact: true }).click(); await pause(300);
@@ -287,6 +309,11 @@ async function extraInteractions(browser) {
     const expectedCamera = JSON.parse(cameraAfter), actualCamera = JSON.parse(switchedCamera);
     const cameraDifference = Math.max(...['eye', 'center', 'up'].flatMap(part => ['x', 'y', 'z'].map(axis => Math.abs(expectedCamera[part][axis] - actualCamera[part][axis]))));
     check('2D/3D switching preserves camera', cameraDifference < 0.000001, { before: expectedCamera, after: actualCamera, cameraDifference });
+    const cameraDownload = page.waitForEvent('download');
+    await page.getByRole('button', { name: 'Download current view' }).click();
+    const cameraFile = await cameraDownload;
+    await cameraFile.saveAs(path.join(out, 'camera.png'));
+    check('3D download includes the group key', fs.readFileSync(path.join(out, 'camera.png')).readUInt32BE(16) > sceneBox.width * 2);
     await page.emulateMedia({ reducedMotion: 'reduce' });
     const connection = page.getByRole('button', { name: 'Connection details', exact: true });
     check('Reduced motion removes prolonged transitions', await connection.evaluate(el => getComputedStyle(el).transitionDuration.split(',').every(value => parseFloat(value) <= 0.01)));
@@ -312,9 +339,84 @@ async function extraInteractions(browser) {
     await page.waitForFunction(() => [...document.querySelectorAll('[aria-hidden="false"] .js-plotly-plot')]
       .some(el => el._fullData?.some(trace => trace.type === 'scatter' && trace.x?.length)));
     await capture(page, 'umap-supported-lower-settings');
+    await navigate(page, 'qc');
+    const cutoff = page.getByLabel('Most mitochondrial RNA (%)', { exact: true });
+    await cutoff.fill('8');
+    check('Filter preview changes before applying', await page.getByText(/Current cells passing 2,439/).isVisible());
+    await capture(page, 'filter-preview');
+    await navigate(page, 'geneviewer');
+    const gene = page.getByLabel('Find a gene');
+    await gene.fill('CD3E'); await gene.press('Enter');
+    await page.getByText('Group statistics and gene ratios').click();
+    await page.getByLabel('Denominator gene').fill('LYZ');
+    await page.getByRole('button', { name: 'Compare means' }).click();
+    await page.getByRole('columnheader', { name: 'Ratio' }).waitFor();
+    check('Gene comparison includes both measurements', await page.getByRole('columnheader', { name: 'Mean LYZ' }).isVisible());
+    await capture(page, 'gene-ratios');
+    await navigate(page, 'umap');
+    // Use actual plot captures instead of the generic transparent 1px fixture.
+    let thumbnail;
+    const exportTitles = [];
+    await page.route('**/export-preview*', route => route.fulfill({ json: { result: { base64: thumbnail } } }));
+    await page.route('**/export-figure*', route => {
+      exportTitles.push(route.request().postDataJSON().title);
+      return route.fulfill({ json: { result: { file_name: 'visual-umap.png', thumbnail_b64: thumbnail } } });
+    });
+    for (const title of ['Overview', 'Detail']) {
+      const source = title === 'Overview' ? 'umap-export.png' : 'camera.png';
+      thumbnail = 'data:image/png;base64,' + fs.readFileSync(path.join(out, source)).toString('base64');
+      await page.getByRole('button', { name: 'Save figure', exact: true }).click();
+      await page.getByLabel('Title', { exact: true }).fill('PBMC clusters');
+      await page.getByLabel('Gallery name', { exact: true }).fill(title);
+      await page.getByRole('button', { name: 'Save to Figure Gallery', exact: true }).click();
+      await page.getByText(/Saved to the .* gallery and exported/).waitFor();
+      await page.keyboard.press('Escape');
+    }
+    check('Both exports keep the plot title separate from gallery names',
+      exportTitles.length === 2 && exportTitles.every(title => title === 'PBMC clusters'), exportTitles);
+    await navigate(page, 'publication');
+    for (const name of ['Select Overview', 'Select Detail']) await page.getByRole('button', { name, exact: true }).click();
+    await page.getByRole('button', { name: 'Arrange panels' }).click();
+    await page.getByLabel('Sheet title').fill('PBMC');
+    await capture(page, 'panel-layout');
+    const draft = page.waitForEvent('download');
+    await page.getByRole('button', { name: 'Download draft PNG' }).click();
+    await (await draft).saveAs(path.join(out, 'panels.png'));
+    const sheet = require('pngjs').PNG.sync.read(fs.readFileSync(path.join(out, 'panels.png')));
+    const colored = [0, 0];
+    for (let y = 160; y < sheet.height; y++) {
+      for (let x = 0; x < sheet.width; x++) {
+        const i = 4 * (y * sheet.width + x);
+        if (Math.abs(sheet.data[i] - sheet.data[i + 2]) > 40) colored[Math.floor(x / 880)]++;
+      }
+    }
+    check('Both panels contain visible plot data', sheet.width === 1760 && colored.every(n => n > 500), colored);
+    await page.getByRole('button', { name: 'Print from originals' }).click();
+    const print = page.getByRole('button', { name: 'Download print SVG' });
+    const files = page.getByRole('dialog', { name: 'Arrange panels' }).locator('input[type=file]');
+    await files.first().setInputFiles({ name: 'invalid.png', mimeType: 'image/png', buffer: Buffer.from('<svg/>') });
+    await page.getByText(/Use a PNG up to/).waitFor();
+    check('Invalid originals cannot be exported', await print.isDisabled());
+    await files.first().setInputFiles(path.join(out, 'umap-export.png'));
+    await files.last().setInputFiles(path.join(out, 'camera.png'));
+    await page.getByLabel('Sheet title').fill('PBMC <A & B>');
+    const svg = page.waitForEvent('download');
+    await print.click();
+    await (await svg).saveAs(path.join(out, 'print.svg'));
+    const sheetSvg = fs.readFileSync(path.join(out, 'print.svg'), 'utf8');
+    check('SVG preserves both original PNGs and editable escaped labels',
+      ['umap-export.png', 'camera.png'].every(name => sheetSvg.includes(fs.readFileSync(path.join(out, name)).toString('base64')))
+        && sheetSvg.includes('PBMC &lt;A &amp; B&gt;') && sheetSvg.includes('width="7in"'));
+    await page.keyboard.press('Escape');
+    await page.getByRole('dialog', { name: 'Arrange panels' }).waitFor({ state: 'hidden' });
     await page.setViewportSize({ width: 320, height: 844 });
+    await page.getByRole('button', { name: 'Expand sidebar', exact: true }).waitFor();
     for (const destination of ['workspace', 'inspect', 'qc', 'umap', 'heatmap', 'dotplot']) {
       await navigate(page, destination);
+      if (destination === 'umap') {
+        const box = await page.locator('.js-plotly-plot:visible').first().boundingBox();
+        check('Narrow settings leave room for the map', box.y < 710, box);
+      }
       check(`320px ${destination} fits viewport`, await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
       await capture(page, 'narrow-' + destination);
     }
