@@ -129,6 +129,11 @@ describe('local development background-job R', () => {
     expect(compute.R_BACKEND_URL).toBe(interactive.R_BACKEND_URL);
   });
 
+  it('waits minutes for a slow R to start instead of quitting the app', () => {
+    for (const w of workers({})) expect(w.JOB_WORKER_STARTUP_TIMEOUT_MS).toBe('900000');
+    for (const w of workers({ JOB_WORKER_STARTUP_TIMEOUT_MS: '45000' })) expect(w.JOB_WORKER_STARTUP_TIMEOUT_MS).toBe('45000');
+  });
+
   it('keeps one worker on one R when asked to share', () => {
     const shared = workers({ R_COMPUTE_RUNTIME_MODE: 'shared' });
     expect(shared).toHaveLength(1);

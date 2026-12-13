@@ -368,11 +368,17 @@ function createStandaloneWorkerRuntime(options = {}) {
     const startupTimeoutMs = computeProcess
       ? Math.max(runtimeConfig.startupTimeoutMs, 120000)
       : runtimeConfig.startupTimeoutMs;
-    const deadline = Date.now() + startupTimeoutMs;
+    const startedAt = Date.now();
+    const deadline = startedAt + startupTimeoutMs;
+    let nextNotice = startedAt + 30000;
     do {
       const result = await checkDependencies();
       if (result.ready) return;
       if (Date.now() >= deadline) break;
+      if (Date.now() >= nextNotice) {
+        nextNotice = Date.now() + 30000;
+        logger.info?.(`[worker] slot ${runtimeConfig.poolSlot}: still waiting for R to start (${result.reason || 'not ready'}, ${Math.round((Date.now() - startedAt) / 1000)}s so far).`);
+      }
       await wait(Math.min(runtimeConfig.startupRetryMs, Math.max(1, deadline - Date.now())));
     } while (Date.now() < deadline);
     throw Object.assign(new Error('Worker dependencies did not become ready before the startup deadline.'), {

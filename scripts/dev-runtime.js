@@ -45,6 +45,8 @@ function requestIpcShutdown(child) {
   }
 }
 
+const DEV_WORKER_STARTUP_TIMEOUT_MS = String(15 * 60 * 1000);
+
 async function stopChild(record, options = {}) {
   if (!record || !record.child || record.child.exitCode !== null || record.child.signalCode !== null) return;
   const child = record.child;
@@ -163,6 +165,9 @@ function createDevRuntime(options = {}) {
       R_RUNTIME_MODE: 'external',
       R_BACKEND_URL: rBaseUrl,
       JOB_WORKER_MIN_FREE_MEMORY_MB: devWorkerMinFreeMemoryMb,
+      // R loading Seurat can take minutes on a busy or cold machine. Wait for
+      // it here instead of exiting, which would take the whole app down.
+      JOB_WORKER_STARTUP_TIMEOUT_MS: env.JOB_WORKER_STARTUP_TIMEOUT_MS ?? DEV_WORKER_STARTUP_TIMEOUT_MS,
     };
     if (!separateComputeLane) {
       launch('worker', path.join(root, 'worker.js'), [], { ...workerEnv, R_COMPUTE_RUNTIME_MODE: 'shared' }, true);
