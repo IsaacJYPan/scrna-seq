@@ -252,6 +252,16 @@ function createStandaloneWorkerRuntime(options = {}) {
   const createWorker = (workerOptions) => createLanedJobWorker(workerOptions, { env, create: baseCreateWorker });
   const createServer = options.createHealthServer || createHealthServer;
   const onFatal = typeof options.onFatal === 'function' ? options.onFatal : () => {};
+  // Wake on queued jobs instead of polling every second. Only with the real
+  // database: injected test databases keep plain polling.
+  let wakeSource = options.wakeSource || null;
+  const jobWakeSource = () => {
+    if (!wakeSource && !options.db && options.wakeSource !== false) {
+      wakeSource = require('./pg/jobNotifications').sharedJobNotifications();
+    }
+    wakeSource?.start?.();
+    return wakeSource || null;
+  };
 
   const state = {
     live: true,
@@ -467,6 +477,7 @@ function createStandaloneWorkerRuntime(options = {}) {
         }) : undefined;
       worker = createWorker({
         db,
+        wakeSource: jobWakeSource(),
         workerId: `pool-${runtimeConfig.poolSlot}:${crypto.randomUUID()}`,
         handlers,
         pollIntervalMs: runtimeConfig.pollIntervalMs,
@@ -494,6 +505,7 @@ function createStandaloneWorkerRuntime(options = {}) {
       state.ready = false;
       state.acceptingClaims = false;
       stopRuntimeStatusHeartbeat();
+      await wakeSource?.stop?.().catch(() => {});
       await closeHttpServer(healthServer);
       if (storageProbe) {
         try { removeStorageProbe(storageProbe); } catch { /* startup is already failing */ }

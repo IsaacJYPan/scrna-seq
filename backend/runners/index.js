@@ -40,7 +40,7 @@ function getRunnerStore(db) {
   return sharedStore;
 }
 
-function createRunnerIntegration({ db, localProvider, computeMode, deriveRStateKey, deriveRObjectStateKey, rProxy, maxResponseBytes, timeoutMs, logger = console }) {
+function createRunnerIntegration({ db, localProvider, computeMode, deriveRStateKey, deriveRObjectStateKey, rProxy, maxResponseBytes, timeoutMs, logger = console, wakeSource = null }) {
   const store = getRunnerStore(db);
   const enabled = computeMode !== 'server';
 
@@ -99,7 +99,7 @@ function createRunnerIntegration({ db, localProvider, computeMode, deriveRStateK
   }
 
   const dispatcher = enabled
-    ? createRunnerDispatcher({ db, store, localProvider, deriveRObjectStateKey, logger, copySharedVersions })
+    ? createRunnerDispatcher({ db, store, localProvider, deriveRObjectStateKey, logger, copySharedVersions, wakeSource })
     : null;
 
   // The R runtime of the computer a user's agent runs would execute on, as

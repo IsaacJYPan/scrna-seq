@@ -47,8 +47,13 @@ function createEmbeddedJobWorker({
     // the worker options object — a function value carries no serializable secret. The
     // worker still runs ONLY the allowlisted, metadata-only R operation through it.
     const callR = require('./rWorkerBridge').createDefaultRCaller({ port: plumberPort, token: apiToken });
+    // Wake on queued jobs instead of polling every second (real database only).
+    const wakeSource = deps.wakeSource !== undefined ? deps.wakeSource
+      : (deps.db ? null : require('./pg/jobNotifications').sharedJobNotifications());
+    wakeSource?.start?.();
     const worker = create({
       db: deps.db || db,
+      wakeSource,
       pollIntervalMs: config.pollIntervalMs,
       leaseSeconds: config.leaseSeconds,
       callR,

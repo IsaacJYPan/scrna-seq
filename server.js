@@ -431,6 +431,8 @@ const runnerIntegration = require('./backend/runners').createRunnerIntegration({
   db, localProvider: durableStorage, computeMode: COMPUTE_MODE, deriveRStateKey, deriveRObjectStateKey,
   rProxy: { sendRProxyFailure, handleBoundedRProxyResponse },
   maxResponseBytes: config.rProxyMaxResponseBytes(), timeoutMs: config.rProxyTimeoutMs(),
+  // Runner loops wake when a job is queued instead of polling the jobs table.
+  wakeSource: COMPUTE_MODE !== 'server' ? require('./backend/pg/jobNotifications').sharedJobNotifications() : null,
 });
 
 // ── R proxy path-field validation allowlist ─────────────────────────────────

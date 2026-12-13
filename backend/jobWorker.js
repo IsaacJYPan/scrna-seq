@@ -154,6 +154,11 @@ function createJobWorker(options = {}) {
     db = database,
     workerId = generateWorkerId(),
     pollIntervalMs = 1000,
+    // Optional wake-up source (backend/pg/jobNotifications.js). While it is
+    // listening, an idle loop checks less and less often, up to idlePollMaxMs,
+    // and a queued job wakes it at once.
+    wakeSource = null,
+    idlePollMaxMs = 15000,
     leaseSeconds = JOB_WORKER_DEFAULTS.leaseSeconds,
     handlers = DEFAULT_HANDLERS,
     allowedJobTypes,
@@ -231,6 +236,9 @@ function createJobWorker(options = {}) {
   let running = false;
   let timer = null;
   let tickInFlight = null;
+  let nextDelayMs = pollIntervalMs;
+  let wokenDuringTick = false;
+  let stopWaking = null;
 
   const log = {
     info: (m) => {
@@ -1478,23 +1486,43 @@ function createJobWorker(options = {}) {
   async function tick() {
     timer = null;
     if (!running) return;
+    wokenDuringTick = false;
+    let outcome = null;
     tickInFlight = runOnceWithEvent()
+      .then((value) => { outcome = value; })
       .catch((err) => log.error(`[worker ${workerId}] tick error: ${safeDiagnosticCode(err)}`))
       .finally(() => {
         tickInFlight = null;
       });
     await tickInFlight;
-    if (running) timer = setTimeout(tick, pollIntervalMs);
+    if (!running) return;
+    const listening = Boolean(wakeSource && typeof wakeSource.listening === 'function' && wakeSource.listening());
+    if (wokenDuringTick) nextDelayMs = 0;
+    else if (listening && outcome && outcome.status === 'idle') {
+      nextDelayMs = Math.min(Math.max(nextDelayMs * 2, pollIntervalMs, 1), Math.max(idlePollMaxMs, pollIntervalMs));
+    } else nextDelayMs = pollIntervalMs;
+    timer = setTimeout(tick, nextDelayMs);
+  }
+
+  function wake() {
+    if (!running) return;
+    if (tickInFlight) { wokenDuringTick = true; return; }
+    if (timer) clearTimeout(timer);
+    nextDelayMs = pollIntervalMs;
+    timer = setTimeout(tick, 0);
   }
 
   function start() {
     if (running) return;
     running = true;
+    nextDelayMs = pollIntervalMs;
+    if (wakeSource && typeof wakeSource.subscribe === 'function') stopWaking = wakeSource.subscribe(wake);
     timer = setTimeout(tick, 0);
   }
 
   async function stop() {
     running = false;
+    if (stopWaking) { try { stopWaking(); } catch { /* ignore */ } stopWaking = null; }
     if (timer) {
       clearTimeout(timer);
       timer = null;

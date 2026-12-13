@@ -18,6 +18,7 @@ const RUNNER_JOB_TYPES = Object.freeze(Object.keys(DEFAULT_HANDLERS));
 function createRunnerDispatcher({
   db, store, localProvider, deriveRObjectStateKey, logger = console, copySharedVersions = async () => {},
   scanIntervalMs = 5000, pollIntervalMs = 2000, leaseSeconds, createWorker = createJobWorker,
+  wakeSource = null,
 }) {
   const workers = new Map();
   // Runners whose loop was started for an earlier connection.
@@ -74,6 +75,7 @@ function createRunnerDispatcher({
       executionTargets: ['local'],
       allowedJobTypes: RUNNER_JOB_TYPES,
       pollIntervalMs,
+      wakeSource,
       ...(leaseSeconds ? { leaseSeconds } : {}),
       callR,
       storageProvider,
@@ -173,6 +175,7 @@ function createRunnerDispatcher({
     if (running) return;
     running = true;
     stopping = false;
+    wakeSource?.start?.();
     scanning = scan().finally(() => { scanning = null; schedule(); });
   }
 
