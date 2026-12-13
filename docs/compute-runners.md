@@ -38,8 +38,10 @@ Browser ──HTTPS──> App server (auth, projects, metadata, job queue)
   megabytes; a copy that is cut off continues with the missing ones. The server
   checks every piece and then the whole version against its recorded size and
   checksum. Copying stops when the copy would leave less than 2 GB free on the
-  server's disk. Versions saved by an older runner are whole files that share
-  nothing, so they are not sent by themselves unless they are under 8 MB.
+  server's disk. Versions saved whole by an older runner are packed into pieces
+  before they are sent, and the runner also packs them by itself once they are
+  a day old (checked five minutes after it starts and every six hours), along
+  with removing pieces that no version on that computer uses any more.
 - A saved version (checkpoint) kept on one of your computers can be copied to
   the server: choose **Copy to server** where the app says the version is
   stored on another computer, or call

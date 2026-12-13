@@ -230,6 +230,45 @@ async function packVersion(key) {
   }
 }
 
+// Pieces no version names any more (left by deleted versions) are removed a
+// minute after a deletion in that project, and every six hours for all of them.
+const pendingSweeps = new Set();
+function scheduleSweep(checkpointsFolder) {
+  if (!pieces?.sweepUnusedPieces || pendingSweeps.has(checkpointsFolder)) return;
+  pendingSweeps.add(checkpointsFolder);
+  setTimeout(() => {
+    pendingSweeps.delete(checkpointsFolder);
+    pieces.sweepUnusedPieces(checkpointsFolder).catch(() => {});
+  }, 60 * 1000).unref();
+}
+
+// Packs versions still kept whole once they are a day old, then removes unused
+// pieces, in every project on this computer.
+async function tidySavedVersions({ olderThanMs = 24 * 60 * 60 * 1000, now = Date.now() } = {}) {
+  const total = { packed: 0, removed: 0 };
+  if (!pieces?.sweepUnusedPieces) return total;
+  const projectsRoot = path.join(storageRoot(), 'projects');
+  for (const project of await fs.promises.readdir(projectsRoot, { withFileTypes: true }).catch(() => [])) {
+    if (!project.isDirectory()) continue;
+    const checkpoints = path.join(projectsRoot, project.name, 'checkpoints');
+    for (const job of await fs.promises.readdir(checkpoints, { withFileTypes: true }).catch(() => [])) {
+      if (!job.isDirectory() || job.name === pieces.PIECES_FOLDER) continue;
+      for (const file of await fs.promises.readdir(path.join(checkpoints, job.name), { withFileTypes: true }).catch(() => [])) {
+        const key = `projects/${project.name}/checkpoints/${job.name}/${file.name}`;
+        if (!file.isFile() || file.name.startsWith('restored-') || !isCheckpointKey(key)) continue;
+        const stat = await fs.promises.lstat(path.join(checkpoints, job.name, file.name)).catch(() => null);
+        if (!stat?.isFile() || now - stat.mtimeMs < olderThanMs) continue;
+        try { resolveKey(key); } catch { continue; }
+        await packVersion(key);
+        if (packedVersion(key)) total.packed += 1;
+      }
+    }
+    const swept = await pieces.sweepUnusedPieces(checkpoints, { now }).catch(() => ({ removed: 0 }));
+    total.removed += swept.removed;
+  }
+  return total;
+}
+
 // Copies a stored file to `destination`, putting a packed version together.
 async function copyStored(key, destination) {
   const packed = packedVersion(key);
@@ -266,6 +305,7 @@ function removeFile(key) {
   const packed = packedVersion(key);
   if (packed) {
     fs.unlinkSync(`${packed.target}${pieces.PIECES_SUFFIX}`);
+    scheduleSweep(path.dirname(packed.folder));
     return { removed: true };
   }
   try {
@@ -771,6 +811,9 @@ function relayToR(config, rPort, payload) {
 // files such as marker tables and figures, or a saved version the owner chose
 // to copy to the server.
 async function uploadFile(config, taskId, payload) {
+  // A version saved whole (by an older runner) is packed first when the server
+  // takes pieces, so it is sent in pieces and shares them with the project.
+  if (payload.pieces === true && isCheckpointKey(payload.key) && !packedVersion(payload.key)) await packVersion(payload.key);
   const packed = packedVersion(payload.key);
   if (packed && payload.pieces === true) return uploadPieces(config, taskId, payload, packed);
   if (packed) throw storageError('UPLOAD_UNSUPPORTED', 'This server is too old to receive that saved version.');
@@ -1188,6 +1231,11 @@ async function start(args) {
     fail(error.message, error.code || 'R_START_FAILED');
   }
   log(`Ready. Connected to ${config.server} as "${config.name || config.runnerId}".`);
+  const tidy = () => tidySavedVersions()
+    .then((done) => { if (done.packed || done.removed) log(`Saved versions tidied: ${done.packed} packed, ${done.removed} unused pieces removed.`); })
+    .catch(() => {});
+  setTimeout(tidy, 5 * 60 * 1000).unref();
+  setInterval(tidy, 6 * 60 * 60 * 1000).unref();
   emit('ready', { server: config.server, name: config.name || config.runnerId, rVersion: config.rVersion });
 
   let stopping = false;
@@ -1299,4 +1347,4 @@ if (require.main === module) {
   main().catch((error) => fail(error && error.message ? error.message : String(error)));
 }
 
-module.exports = { computerKey, rChildEnv, describeRExit, confinedRServiceCommand, rServiceConfinement, listImportFiles, importCopy, allowFolder, forgetFolder, findWindowsRscript, compareVersions, rscriptPath, EVENT_PREFIX, resolveKey, relayToR, handleTask, inspectFile, removeFile, readSmallFile, readFileRange, syncFromServer, uploadFile, runSandbox, confinement, freePort };
+module.exports = { tidySavedVersions, computerKey, rChildEnv, describeRExit, confinedRServiceCommand, rServiceConfinement, listImportFiles, importCopy, allowFolder, forgetFolder, findWindowsRscript, compareVersions, rscriptPath, EVENT_PREFIX, resolveKey, relayToR, handleTask, inspectFile, removeFile, readSmallFile, readFileRange, syncFromServer, uploadFile, runSandbox, confinement, freePort };
