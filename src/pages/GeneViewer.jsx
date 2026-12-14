@@ -30,6 +30,19 @@ function median(sorted) {
   return sorted.length % 2 ? sorted[middle] : (sorted[middle - 1] + sorted[middle]) / 2;
 }
 
+function groupExpression(expression, clusters, conditions) {
+  const groups = new Map();
+  expression.forEach((value, index) => {
+    const level = conditions?.[index];
+    const cluster = conditions ? String(clusters[index]) : clusters[index];
+    if (!groups.has(level)) groups.set(level, new Map());
+    const byCluster = groups.get(level);
+    if (!byCluster.has(cluster)) byCluster.set(cluster, []);
+    byCluster.get(cluster).push(value);
+  });
+  return groups;
+}
+
 function formatViolinData(data) {
   if (!data) return [];
   const { expression, clusters } = data;
@@ -38,13 +51,14 @@ function formatViolinData(data) {
     const na = Number(a); const nb = Number(b);
     return Number.isFinite(na) && Number.isFinite(nb) ? na - nb : String(a).localeCompare(String(b));
   });
+  const groups = groupExpression(expression, clusters).get(undefined);
   const violins = [];
   const summary = { type: 'scatter', mode: 'markers', x: [], y: [], customdata: [], showlegend: false,
     marker: { size: 1, opacity: 0 },
     hovertemplate: '<b>Cluster %{x}</b><br>Median %{customdata[0]:.2f} · mean %{customdata[1]:.2f}<br>%{customdata[2]:.0f}% of %{customdata[3]:,} cells express<extra></extra>' };
 
   uniqueClusters.forEach((cl, i) => {
-    const pts = expression.filter((_, idx) => clusters[idx] === cl);
+    const pts = groups.get(cl);
     // The axis is titled Cluster, so each tick is just the cluster's name.
     const name = String(cl);
     // Plotly's violin hover lists every statistic (min, q1, median, kde, ...)
@@ -64,12 +78,10 @@ function formatViolinData(data) {
       points: false,
       hoverinfo: 'skip',
     });
-    const sorted = [...pts].sort((a, b) => a - b);
-    const mean = pts.length ? pts.reduce((sum, value) => sum + value, 0) / pts.length : 0;
-    const expressing = pts.length ? 100 * pts.filter(value => value > 0).length / pts.length : 0;
+    const stats = summarize(pts);
     summary.x.push(name);
-    summary.y.push(median(sorted));
-    summary.customdata.push([median(sorted), mean, expressing, pts.length]);
+    summary.y.push(stats[0]);
+    summary.customdata.push(stats);
   });
   return [...violins, summary];
 }
@@ -95,6 +107,7 @@ export function formatSplitViolinData(data) {
   const { expression, clusters, conditions } = data;
   const uniqueClusters = sortClusterIds(clusters);
   const levels = [...new Set(conditions.filter(Boolean))].sort((a, b) => String(a).localeCompare(String(b)));
+  const groups = groupExpression(expression, clusters, conditions);
   const traces = [];
   levels.forEach((level, i) => {
     const color = COLORS[i % COLORS.length];
@@ -103,8 +116,8 @@ export function formatSplitViolinData(data) {
       hovertemplate: `<b>Cluster %{x} · ${level}</b><br>Median %{customdata[0]:.2f} · mean %{customdata[1]:.2f}<br>%{customdata[2]:.0f}% of %{customdata[3]:,} cells express<extra></extra>` };
     let first = true;
     uniqueClusters.forEach(cl => {
-      const pts = expression.filter((_, idx) => String(clusters[idx]) === cl && conditions[idx] === level);
-      if (!pts.length) return;
+      const pts = groups.get(level)?.get(cl);
+      if (!pts?.length) return;
       // One trace per cluster and condition, so each violin is scaled to its
       // own cells; a single sharp peak elsewhere cannot squash the rest.
       traces.push({
@@ -153,6 +166,43 @@ function formatFeaturePlot(data, theme) {
     hovertemplate: `<b>${data.gene}</b><br>Expression: %{marker.color:.2f}<extra></extra>`
   }];
 }
+
+const GenePlot = React.memo(function GenePlot({ geneData, viewMode, showSplit, theme }) {
+  const isDark = theme === 'dark';
+  const plotText = isDark ? '#94a3b8' : '#475569';
+  const plotGrid = isDark ? '#334155' : '#d8e0ea';
+  return (
+    <Plot
+      preferSvg={viewMode === 'feature'}
+      data={viewMode === 'violin' ? (showSplit ? formatSplitViolinData(geneData) : formatViolinData(geneData)) : formatFeaturePlot(geneData, theme)}
+      layout={{
+        autosize: true,
+        paper_bgcolor: 'transparent',
+        plot_bgcolor: 'transparent',
+        font: { color: plotText, size: 12 },
+        margin: { l: 48, r: viewMode === 'feature' ? 64 : 12, t: 20, b: 64 },
+        hoverlabel: getPlotHoverStyle(theme),
+        ...(viewMode === 'violin' ? {
+          hovermode: 'x',
+          xaxis: { showgrid: false, title: { text: 'Cluster' }, automargin: true, showspikes: false, type: 'category',
+            categoryorder: 'array', categoryarray: sortClusterIds(geneData?.clusters) },
+          yaxis: { title: { text: 'Expression' }, automargin: true, gridcolor: plotGrid },
+          ...(showSplit ? {
+            violinmode: 'group', scattermode: 'group', violingap: 0.15, violingroupgap: 0, showlegend: true,
+            legend: { title: { text: 'Condition' }, orientation: 'h', x: 0, y: 1.12 },
+          } : { showlegend: false })
+        } : {
+          xaxis: { title: { text: 'UMAP 1' }, automargin: true, showgrid: false, zeroline: false, constrain: 'domain' },
+          yaxis: { title: { text: 'UMAP 2' }, automargin: true, showgrid: false, zeroline: false, scaleanchor: 'x', scaleratio: 1 },
+          showlegend: false
+        })
+      }}
+      config={{ responsive: true, displaylogo: false }}
+      className="w-full h-full"
+      useResizeHandler
+    />
+  );
+});
 
 export default function GeneViewer({ datasetInfo, pipelineState, userEmail, objectId, callApi, theme, deploymentPolicy, onNavigateToUmap }) {
   const chart = usePlotGeometry();
@@ -231,9 +281,6 @@ export default function GeneViewer({ datasetInfo, pipelineState, userEmail, obje
     setExpandedCats(prev => ({ ...prev, [cat]: !prev[cat] }));
   };
 
-  const isDark = theme === 'dark';
-  const plotText = isDark ? '#94a3b8' : '#475569';
-  const plotGrid = isDark ? '#334155' : '#d8e0ea';
   const hasUmap = hasUmapResult(pipelineState);
 
   return (
@@ -373,35 +420,7 @@ export default function GeneViewer({ datasetInfo, pipelineState, userEmail, obje
                 )}
               </div>
               <div ref={chart.ref} className="w-full h-[340px] sm:h-[440px]">
-                <Plot 
-                  preferSvg={viewMode === 'feature'}
-                  data={viewMode === 'violin' ? (showSplit ? formatSplitViolinData(geneData) : formatViolinData(geneData)) : formatFeaturePlot(geneData, theme)}
-                  layout={{
-                    autosize: true,
-                    paper_bgcolor: 'transparent',
-                    plot_bgcolor: 'transparent',
-                    font: { color: plotText, size: 12 },
-                    margin: { l: 48, r: viewMode === 'feature' ? 64 : 12, t: 20, b: 64 },
-                    hoverlabel: getPlotHoverStyle(theme),
-                    ...(viewMode === 'violin' ? {
-                      hovermode: 'x',
-                      xaxis: { showgrid: false, title: { text: 'Cluster' }, automargin: true, showspikes: false, type: 'category',
-                        categoryorder: 'array', categoryarray: sortClusterIds(geneData?.clusters) },
-                      yaxis: { title: { text: 'Expression' }, automargin: true, gridcolor: plotGrid },
-                      ...(showSplit ? {
-                        violinmode: 'group', scattermode: 'group', violingap: 0.15, violingroupgap: 0, showlegend: true,
-                        legend: { title: { text: 'Condition' }, orientation: 'h', x: 0, y: 1.12 },
-                      } : { showlegend: false })
-                    } : {
-                      xaxis: { title: { text: 'UMAP 1' }, automargin: true, showgrid: false, zeroline: false, constrain: 'domain' },
-                      yaxis: { title: { text: 'UMAP 2' }, automargin: true, showgrid: false, zeroline: false, scaleanchor: 'x', scaleratio: 1 },
-                      showlegend: false
-                    })
-                  }}
-                  config={{ responsive: true, displaylogo: false }}
-                  className="w-full h-full"
-                  useResizeHandler
-                />
+                <GenePlot geneData={geneData} viewMode={viewMode} showSplit={showSplit} theme={theme} />
               </div>
             </div>
           </div>

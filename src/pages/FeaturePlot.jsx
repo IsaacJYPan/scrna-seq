@@ -1,3 +1,4 @@
+import { useGeneList } from '../hooks/useGeneList';
 import { usePlotGeometry } from '../hooks/usePlotGeometry';
 import PageHeader from '../components/PageHeader';
 import React, { useState, useEffect } from 'react';
@@ -36,7 +37,8 @@ const DARK_CHART_PALETTE = {
   line: '#34445d',
 };
 
-export default function FeaturePlot({ datasetInfo, pipelineState, sessionReady, userEmail, objectId, callApi, deploymentPolicy, onNavigateToUmap, theme = 'light' }) {
+export default function FeaturePlot(props) {
+  const { datasetInfo, pipelineState, userEmail, objectId, callApi, deploymentPolicy, onNavigateToUmap, theme = 'light' } = props;
   const chart = usePlotGeometry();
   const [savePanelOpen, setSavePanelOpen] = useState(false);
   const [gene, setGene] = useState('');
@@ -44,20 +46,13 @@ export default function FeaturePlot({ datasetInfo, pipelineState, sessionReady, 
   const [plotData, setPlotData] = useState(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState(null);
-  const [geneList, setGeneList] = useState([]);
+  const geneList = useGeneList(props);
   const [suggestions, setSuggestions] = useState([]);
   const [lightMode, setLightMode] = useState(theme !== 'dark');
   // The toolbar appears while the pointer is over the plot so it never sits on data.
   const plotConfig = React.useMemo(() => ({ responsive: true, displayModeBar: 'hover', displaylogo: false }), []);
 
   useEffect(() => { setLightMode(theme !== 'dark'); }, [theme]);
-
-  useEffect(() => {
-    if (!sessionReady || !datasetInfo) return;
-    readWhileBusy(callApi, '/genes', undefined, {}, { useCache: false })
-      .then(d => { if (d.genes) setGeneList(d.genes); })
-      .catch(() => {});
-  }, [sessionReady, datasetInfo, callApi]);
 
   const handleInputChange = (val) => {
     setGeneInput(val);

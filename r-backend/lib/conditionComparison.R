@@ -73,6 +73,29 @@ normalize_condition_pseudobulk_design <- function(value) {
   )
 }
 
+# Limit temporary dense allocations even for disk-backed counts.
+validate_condition_counts <- function(counts, assay, block_size = 1000000L) {
+  check <- function(values) {
+    if (any(!is.finite(values)) || any(values < 0) || any(values != round(values))) {
+      stop(sprintf("Pseudobulk requires non-negative integer counts; assay %s does not contain them.", assay))
+    }
+  }
+  if (inherits(counts, "sparseMatrix") && "x" %in% slotNames(counts)) {
+    # Implicit zeros already satisfy the count constraints.
+    values <- counts@x
+    for (start in seq_len(ceiling(length(values) / block_size))) {
+      check(values[seq.int((start - 1) * block_size + 1, min(start * block_size, length(values)))])
+    }
+  } else {
+    width <- max(1L, floor(block_size / nrow(counts)))
+    for (start in seq.int(1L, ncol(counts), by = width)) {
+      columns <- start:min(start + width - 1, ncol(counts))
+      check(as.matrix(counts[, columns, drop = FALSE]))
+    }
+  }
+  invisible(NULL)
+}
+
 # Pseudobulk models raw counts. Never read the default assay: after
 # SCTransform it holds corrected counts, which edgeR must not treat as raw.
 condition_raw_count_matrix <- function(input_obj) {
@@ -86,10 +109,7 @@ condition_raw_count_matrix <- function(input_obj) {
   counts <- SeuratObject::LayerData(assay_obj, layer = "counts")
   if (is.null(counts) || !nrow(counts) || !ncol(counts)) stop("The raw-count assay has no counts layer.")
   counts <- counts[, colnames(input_obj), drop = FALSE]
-  values <- if (inherits(counts, "dgCMatrix")) counts@x else as.vector(as.matrix(counts))
-  if (any(!is.finite(values)) || any(values < 0) || any(values != round(values))) {
-    stop(sprintf("Pseudobulk requires non-negative integer counts; assay %s does not contain them.", assay))
-  }
+  validate_condition_counts(counts, assay)
   list(assay = assay, counts = counts)
 }
 

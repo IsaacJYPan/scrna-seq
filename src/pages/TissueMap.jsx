@@ -1,3 +1,4 @@
+import { useGeneList } from '../hooks/useGeneList';
 import React, { useEffect, useMemo, useState } from 'react';
 import PageHeader from '../components/PageHeader';
 import LiveUnavailable from '../components/LiveUnavailable';
@@ -13,13 +14,14 @@ import { friendlyColumnName } from '../columnLabels';
 // Spots drawn where they sit on the tissue image, coloured like the UMAP, so
 // clusters can be read as tissue regions. R serves the coordinates through
 // the same read-only route as the UMAP; nothing is computed or recorded here.
-export default function TissueMap({ callApi, datasetInfo, sessionReady, rSessionId, userEmail, objectId, currentWs, theme, liveUnavailable, liveReopening, uploadedOnly, setActiveTab }) {
+export default function TissueMap(props) {
+  const { callApi, datasetInfo, sessionReady, rSessionId, userEmail, objectId, currentWs, theme, liveUnavailable, liveReopening, uploadedOnly, setActiveTab } = props;
   const [colorBy, setColorBy] = useState('');
   const [image, setImage] = useState('');
   const [data, setData] = useState(null);
   const [highlight, setHighlight] = useState(null);
   // A gene shown on the tissue replaces the group colours with expression.
-  const [geneList, setGeneList] = useState([]);
+  const geneList = useGeneList(props);
   const [geneInput, setGeneInput] = useState('');
   const [geneData, setGeneData] = useState(null);
   const [geneStatus, setGeneStatus] = useState({ loading: false, error: null });
@@ -59,15 +61,6 @@ export default function TissueMap({ callApi, datasetInfo, sessionReady, rSession
   const genesSection = typeof data?.result?.spatial_genes_section === 'string' ? data.result.spatial_genes_section : '';
   const flatInSection = entry => genesSection && Number.isFinite(entry.section_morans_i) && entry.section_morans_i < 0.1;
   const anyFlatInSection = spatialGenes.some(flatInSection);
-
-  useEffect(() => {
-    if (!sessionReady || !datasetInfo) return undefined;
-    let live = true;
-    readWhileBusy(callApi, '/genes', () => live, {}, { useCache: false })
-      .then(response => { if (live && Array.isArray(response?.genes)) setGeneList(response.genes); })
-      .catch(() => {});
-    return () => { live = false; };
-  }, [callApi, sessionReady, datasetInfo, objectId]);
 
   // The slide picture comes after the spots, so a slow or missing picture never
   // holds up the map. It stays while the colouring changes.

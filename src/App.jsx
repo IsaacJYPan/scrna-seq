@@ -1720,7 +1720,7 @@ export default function App() {
           />
         </TabContent></ErrorBoundary>
         <ErrorBoundary key="branches" onReturn={returnToWorkspace}><TabContent id="branches" activeTab={activeTab}><AnalysisBranches {...props} isActive={activeTab === 'branches'} /></TabContent></ErrorBoundary>
-        <ErrorBoundary key="study-design" onReturn={returnToWorkspace}><TabContent id="study-design" activeTab={activeTab}><StudyDesign {...props} /></TabContent></ErrorBoundary>
+        <ErrorBoundary key="study-design" onReturn={returnToWorkspace}><TabContent id="study-design" activeTab={activeTab}><StudyDesign {...props} isActive={activeTab === 'study-design'} /></TabContent></ErrorBoundary>
         <ErrorBoundary key="expert-r" onReturn={returnToWorkspace}><TabContent id="expert-r" activeTab={activeTab}><ExpertR {...props} /></TabContent></ErrorBoundary>
         <ErrorBoundary key="compute" onReturn={returnToWorkspace}><TabContent id="compute" activeTab={activeTab}>
           <ComputeRunners isActive={activeTab === 'compute'} />

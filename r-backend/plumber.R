@@ -1392,12 +1392,17 @@ function(req, res) {
                    n.components = effective$umapComponents, n.neighbors = neighbors,
                    min.dist = effective$umapMinDist, seed.use = used_seed,
                    verbose = FALSE)
-    spatial_genes <- tryCatch(spatial_moran_genes(obj, VariableFeatures(obj)), error = function(e) {
+    # Both statistics use the same section-local six-neighbour graph.
+    spatial_pairs <- tryCatch(spatial_neighbour_pairs(obj), error = function(e) {
+      warnings <<- c(warnings, "Spatial neighbours could not be computed.")
+      NULL
+    })
+    spatial_genes <- tryCatch(spatial_moran_genes(obj, VariableFeatures(obj), pairs = spatial_pairs), error = function(e) {
       warnings <<- c(warnings, "Spatially variable genes could not be scored.")
       NULL
     })
     if (!is.null(spatial_genes)) obj@misc$spatial_variable_genes <- spatial_genes
-    neighbourhood <- tryCatch(spatial_neighbourhood_enrichment(obj, as.character(obj$seurat_clusters), seed = used_seed),
+    neighbourhood <- tryCatch(spatial_neighbourhood_enrichment(obj, as.character(obj$seurat_clusters), seed = used_seed, pairs = spatial_pairs),
       error = function(e) {
         warnings <<- c(warnings, "Cluster neighbourhood enrichment could not be computed.")
         NULL
@@ -3513,8 +3518,8 @@ spatial_neighbour_pairs <- function(obj, k = 6L) {
 # How often spots of each cluster neighbour spots of each other cluster,
 # against cluster labels shuffled within each section: z > 0 means the two
 # clusters touch more than chance (adjacent tissue regions), z < 0 less.
-spatial_neighbourhood_enrichment <- function(obj, labels, k = 6L, permutations = 200L, seed = 42L) {
-  pairs <- spatial_neighbour_pairs(obj, k)
+spatial_neighbourhood_enrichment <- function(obj, labels, k = 6L, permutations = 200L, seed = 42L,
+                                             pairs = spatial_neighbour_pairs(obj, k)) {
   if (is.null(pairs)) return(NULL)
   groups <- factor(labels)
   levels_n <- nlevels(groups)
@@ -3635,9 +3640,8 @@ current_section_neighbourhood <- function(labels) {
   per
 }
 
-spatial_moran_genes <- function(obj, features, k = 6L, chunk = 100L) {
+spatial_moran_genes <- function(obj, features, k = 6L, chunk = 100L, pairs = spatial_neighbour_pairs(obj, k)) {
   if (!length(Images(obj)) || !length(features)) return(NULL)
-  pairs <- spatial_neighbour_pairs(obj, k)
   if (is.null(pairs)) return(NULL)
   cells <- colnames(obj)
   w <- Matrix::sparseMatrix(i = pairs$from, j = pairs$to, x = 1 / k, dims = c(pairs$n, pairs$n))
@@ -3645,6 +3649,7 @@ spatial_moran_genes <- function(obj, features, k = 6L, chunk = 100L) {
   w <- w[used, used, drop = FALSE]
   data <- LayerData(obj, assay = DefaultAssay(obj), layer = "data")
   features <- intersect(features, rownames(data))
+  if (!length(features)) return(NULL)
   data <- data[features, used, drop = FALSE]
   # Centre each gene within its own section: centred across sections, a gene
   # that is only higher in one section would score as a spatial pattern.
@@ -3656,13 +3661,15 @@ spatial_moran_genes <- function(obj, features, k = 6L, chunk = 100L) {
   }
   section <- section[used]
   groups <- split(seq_along(section), ifelse(is.na(section), "", section))
-  scores <- numeric(0)
+  wt <- Matrix::t(w)
+  scores <- numeric(length(features))
   for (start in seq(1L, length(features), by = chunk)) {
-    block <- as.matrix(data[start:min(start + chunk - 1L, length(features)), , drop = FALSE])
+    rows <- start:min(start + chunk - 1L, length(features))
+    block <- as.matrix(data[rows, , drop = FALSE])
     for (index in groups) block[, index] <- block[, index, drop = FALSE] - rowMeans(block[, index, drop = FALSE])
-    lagged <- as.matrix(block %*% Matrix::t(w))
+    lagged <- as.matrix(block %*% wt)
     denominator <- rowSums(block * block)
-    scores <- c(scores, ifelse(denominator > 0, rowSums(block * lagged) / denominator, NA_real_))
+    scores[rows] <- ifelse(denominator > 0, rowSums(block * lagged) / denominator, NA_real_)
   }
   out <- data.frame(gene = features, moran_i = as.numeric(scores), stringsAsFactors = FALSE)
   out <- out[is.finite(out$moran_i), , drop = FALSE]

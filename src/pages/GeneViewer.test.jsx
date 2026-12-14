@@ -84,3 +84,13 @@ it('splits each cluster by condition into grouped violins', async () => {
   expect(ctrlSummary.customdata[0]).toEqual([3, 3, 100, 2]);
   expect(formatSplitViolinData({ expression: [1], clusters: ['0'] })).toEqual([]);
 });
+
+it('keeps the existing violin plot while editing the next gene', async () => {
+  const callApi = vi.fn(async () => ({ gene: 'CD3E', expression: [1, 2], clusters: ['0', '1'] }));
+  render(<GeneViewer datasetInfo={{ id: 'ao_1' }} pipelineState={{}} callApi={callApi} />);
+  fireEvent.click(screen.getByRole('button', { name: 'CD3E' }));
+  await screen.findByTestId('plot-stub');
+  const draws = plotSpy.mock.calls.length;
+  fireEvent.change(screen.getByRole('textbox', { name: 'Find a gene' }), { target: { value: 'LYZ' } });
+  expect(plotSpy).toHaveBeenCalledTimes(draws);
+});

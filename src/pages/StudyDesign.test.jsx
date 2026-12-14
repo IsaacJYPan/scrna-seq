@@ -1,5 +1,5 @@
 import React from 'react';
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import StudyDesign from './StudyDesign';
 
@@ -54,6 +54,29 @@ describe('StudyDesign', () => {
     expect(screen.getByRole('button', { name: /run comparison/i })).toBeDisabled();
 
     expect(container.textContent).not.toMatch(/job_internal_1|contrast_internal_1|ao_private_1|Project History|immutable object|queued|canonical|checkpoint/i);
+  });
+
+  it('polls only the submitted job while active and stops after cancellation', async () => {
+    const api = window.electronAPI;
+    api.getProjectJob = vi.fn().mockResolvedValueOnce({ status: 'running' }).mockResolvedValue({ status: 'canceled' });
+    api.listProjectJobs = vi.fn(async () => []);
+    api.listProjectJobArtifacts = vi.fn(async () => []);
+    const props = { currentWs: workspace, datasetInfo: workspace.objects[0] };
+    const { rerender } = render(<StudyDesign {...props} />);
+    fireEvent.click(await screen.findByRole('button', { name: /run comparison/i }));
+    await waitFor(() => expect(api.getProjectJob).toHaveBeenCalledWith(workspace.selectedProjectId, 'job_internal_1'));
+    rerender(<StudyDesign {...props} isActive={false} />);
+    vi.useFakeTimers();
+    try {
+      await act(() => vi.advanceTimersByTimeAsync(15000));
+      expect(api.getProjectJob).toHaveBeenCalledTimes(1);
+      await act(async () => rerender(<StudyDesign {...props} />));
+      await act(() => vi.advanceTimersByTimeAsync(15000));
+      expect(api.getProjectJob).toHaveBeenCalledTimes(2);
+      expect(screen.getByRole('button', { name: /run comparison/i })).toBeEnabled();
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it('runs a comparison on the Slurm cluster when it is chosen under Run on', async () => {

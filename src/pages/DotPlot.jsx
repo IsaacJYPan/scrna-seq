@@ -1,7 +1,8 @@
+import { useGeneList } from '../hooks/useGeneList';
 import { usePlotGeometry, categoryGridSize } from '../hooks/usePlotGeometry';
 import LiveUnavailable from '../components/LiveUnavailable';
 import PageHeader from '../components/PageHeader';
-import React, { useState, useEffect } from 'react';
+import React, { useState } from 'react';
 import Plot, { getPlotHoverStyle } from '../components/Plot';
 import { CircleDot, AlertTriangle, ImageDown } from 'lucide-react';
 import FigureSavePanel from '../components/FigureSavePanel';
@@ -11,7 +12,8 @@ import { findGeneSuggestions } from '../geneSuggestions';
 import { orderGenesByCluster, scaleRows } from './HeatmapPlot';
 
 // Removed API constant
-export default function DotPlot({ datasetInfo, pipelineState, sessionReady, userEmail, objectId, callApi, theme, deploymentPolicy, liveUnavailable, liveReopening, setActiveTab }) {
+export default function DotPlot(props) {
+  const { datasetInfo, pipelineState, userEmail, objectId, callApi, theme, deploymentPolicy, liveUnavailable, liveReopening, setActiveTab } = props;
   const chart = usePlotGeometry();
   const [savePanelOpen, setSavePanelOpen] = useState(false);
   const [dotData, setDotData] = useState(null);
@@ -19,19 +21,12 @@ export default function DotPlot({ datasetInfo, pipelineState, sessionReady, user
   const [error, setError] = useState(null);
   const [geneInput, setGeneInput] = useState('');
   const [genes, setGenes] = useState([]);
-  const [geneList, setGeneList] = useState([]);
+  const geneList = useGeneList(props);
   const [suggestions, setSuggestions] = useState([]);
   // The toolbar appears while the pointer is over the plot so it never sits on data.
   const plotConfig = React.useMemo(() => ({ responsive: true, displayModeBar: 'hover', displaylogo: false }), []);
 
   const hasClusters = pipelineState?.cluster;
-
-  useEffect(() => {
-    if (!sessionReady || !datasetInfo) return;
-    readWhileBusy(callApi, '/genes', undefined, {}, { useCache: false })
-      .then(d => { if (d.genes) setGeneList(d.genes); })
-      .catch(() => {});
-  }, [sessionReady, datasetInfo, callApi]);
 
   const handleInputChange = (val) => {
     setGeneInput(val);

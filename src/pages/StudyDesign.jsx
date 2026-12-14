@@ -1,3 +1,4 @@
+import { visibleInterval } from '../hooks/visibleInterval';
 import React, { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react';
 import { FlaskConical } from 'lucide-react';
 import { publicErrorMessage } from '../publicError';
@@ -55,7 +56,7 @@ const CONTROL_NAME = /^(control|ctrl|ctl|untreated|healthy|normal|wt|wild[ _-]?t
 // Saves from these forms report their errors beside the form instead of at the top.
 const INLINE_ERROR_SOURCES = new Set(['condition', 'sample', 'binding']);
 
-export default function StudyDesign({ currentWs, datasetInfo, userId, callApi, uploadedOnly = false, onOpenProjects }) {
+export default function StudyDesign({ isActive = true, currentWs, datasetInfo, userId, callApi, uploadedOnly = false, onOpenProjects }) {
   const formId = useId();
   const selectIds = {
     savedVersion: `${formId}-saved-version`,
@@ -121,16 +122,25 @@ export default function StudyDesign({ currentWs, datasetInfo, userId, callApi, u
   const [error, setError] = useState('');
   // Which form a failed save came from, so its message shows beside that form.
   const [errorSource, setErrorSource] = useState('');
-  const [conditionComparisonStarted, setConditionComparisonStarted] = useState(false);
   const [singleSampleWarning, setSingleSampleWarning] = useState(null);
   const [contrastResults, setContrastResults] = useState({});
-  // Contrast id -> time its latest run was queued from this page, so the status
-  // is shown beside the button that started it.
-  const [pendingRuns, setPendingRuns] = useState({});
+  const [pendingJobs, setPendingJobs] = useState({});
+  const activeJobs = useMemo(() => Object.entries(pendingJobs)
+    .filter(([, job]) => job.projectId === projectId), [pendingJobs, projectId]);
+  const pendingRuns = Object.fromEntries(activeJobs.map(([id, job]) => [id, job.startedAt]));
+  const summaries = useRef(new Map());
+  const resultRequest = useRef(0);
+  useEffect(() => {
+    summaries.current = new Map();
+    setContrastResults({});
+    return () => { resultRequest.current += 1; };
+  }, [projectId]);
 
   // Newest completed pseudobulk summary per contrast, from the job's own
   // summary artifact (the complete table stays an audited download).
   const loadContrastResults = useCallback(async () => {
+    const request = ++resultRequest.current;
+    const cache = summaries.current;
     const api = window.electronAPI;
     if (!projectId || !api?.listProjectJobs || !api?.listProjectJobArtifacts) return;
     try {
@@ -154,13 +164,18 @@ export default function StudyDesign({ currentWs, datasetInfo, userId, callApi, u
           return [contrastId, { jobId: job.id, completedAt: job.completedAt || job.updatedAt || job.createdAt,
             failure: publicErrorMessage(job.error, 'The comparison stopped with an error. Runs & results has the details.') }];
         }
-        const artifacts = await api.listProjectJobArtifacts(projectId, job.id).catch(() => []);
-        const summaryArtifact = (Array.isArray(artifacts) ? artifacts : [])
-          .find((artifact) => artifact.artifactType === 'condition_de_summary');
-        const summary = summaryArtifact?.metadata?.summary;
+        if (!cache.has(job.id)) {
+          const pending = api.listProjectJobArtifacts(projectId, job.id)
+            .then(artifacts => artifacts?.find(item => item.artifactType === 'condition_de_summary')?.metadata?.summary)
+            .catch(() => null);
+          cache.set(job.id, pending);
+        }
+        const pending = cache.get(job.id);
+        const summary = await pending;
+        if (!summary && cache.get(job.id) === pending) cache.delete(job.id);
         return summary ? [contrastId, { jobId: job.id, completedAt: job.completedAt, summary }] : null;
       }));
-      setContrastResults(Object.fromEntries(entries.filter(Boolean)));
+      if (request === resultRequest.current) setContrastResults(Object.fromEntries(entries.filter(Boolean)));
     } catch {
       // Results are a convenience view; the design itself stays usable.
     }
@@ -168,15 +183,34 @@ export default function StudyDesign({ currentWs, datasetInfo, userId, callApi, u
 
   useEffect(() => { void loadContrastResults(); }, [loadContrastResults, contrasts]);
   useEffect(() => {
-    if (!conditionComparisonStarted) return undefined;
-    let polls = 0;
-    const timer = setInterval(() => {
-      polls += 1;
+    if (!isActive || !activeJobs.length || !window.electronAPI?.getProjectJob) return undefined;
+    let live = true;
+    let polling = false;
+    const poll = async () => {
+      if (polling || document.hidden) return;
+      polling = true;
+      const finished = await Promise.all(activeJobs.map(async ([id, { jobId }]) => {
+        try {
+          const job = await window.electronAPI.getProjectJob(projectId, jobId);
+          return ['completed', 'failed', 'canceled'].includes(job.status) ? id : null;
+        } catch {
+          return null; // Retry transient failures on the next tick.
+        }
+      }));
+      polling = false;
+      if (!live || !finished.some(Boolean)) return;
+      const removeFinished = previous => {
+        const next = { ...previous };
+        for (const id of finished) if (id) delete next[id];
+        return next;
+      };
+      setPendingJobs(removeFinished);
       void loadContrastResults();
-      if (polls >= 60) clearInterval(timer);
-    }, 5000);
-    return () => clearInterval(timer);
-  }, [conditionComparisonStarted, loadContrastResults]);
+    };
+    void poll();
+    const stop = visibleInterval(poll, 5000);
+    return () => { live = false; stop(); };
+  }, [isActive, activeJobs, projectId, loadContrastResults]);
 
   const refresh = useCallback(async () => {
     if (!projectId || !window.electronAPI?.listStudyConditions) return;
@@ -505,15 +539,14 @@ export default function StudyDesign({ currentWs, datasetInfo, userId, callApi, u
   const [runTarget, setRunTarget] = useState('local');
   const runContrast = (item) =>
     void mutate(`run-${item.id}`, async () => {
-      setConditionComparisonStarted(false);
-      await window.electronAPI.createProjectJob(projectId, {
+      const job = await window.electronAPI.createProjectJob(projectId, {
         jobType: 'condition.pseudobulk_de.v1',
         analysisObjectId: item.analysisObjectId,
         parameters: { contrastId: item.id },
         ...(slurmTarget && runTarget === 'slurm' ? { executionTarget: 'slurm' } : {}),
       });
-      setPendingRuns((previous) => ({ ...previous, [item.id]: new Date().toISOString() }));
-      setConditionComparisonStarted(true);
+      const run = { projectId, jobId: job.id, startedAt: new Date().toISOString() };
+      setPendingJobs(previous => ({ ...previous, [item.id]: run }));
     });
 
   if (!projectId)
@@ -571,7 +604,7 @@ export default function StudyDesign({ currentWs, datasetInfo, userId, callApi, u
             is a single sample. Pick a sample column with one value per biological sample or replicate.
           </div>
         )}
-        {conditionComparisonStarted && (
+        {activeJobs.length > 0 && (
           <div className="rounded-lg border border-emerald-500/30 bg-emerald-500/10 p-3 text-sm text-emerald-700 dark:text-emerald-300">
             Condition comparison started. Track it in Runs &amp; Results.
           </div>

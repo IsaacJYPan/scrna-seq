@@ -5,7 +5,8 @@
 suppressMessages({ library(Matrix); library(RANN) })
 
 runtime <- new.env(parent = globalenv())
-wanted <- c("spatial_moran_genes", "spatial_neighbour_pairs", "spatial_moran_by_section")
+wanted <- c("spatial_moran_genes", "spatial_neighbour_pairs", "spatial_moran_by_section",
+            "spatial_neighbourhood_enrichment", "mask_unshared_pairs")
 for (expression in parse(file.path("r-backend", "plumber.R"))) {
   if (is.call(expression) && identical(expression[[1L]], as.name("<-")) && is.symbol(expression[[2L]]) &&
       as.character(expression[[2L]]) %in% wanted) eval(expression, runtime)
@@ -45,6 +46,9 @@ environment(runtime$spatial_neighbour_pairs) <- runtime
 environment(runtime$spatial_moran_by_section) <- runtime
 
 scores <- runtime$spatial_moran_genes(obj, rownames(data))
+pairs <- runtime$spatial_neighbour_pairs(obj)
+chunked <- runtime$spatial_moran_genes(obj, rownames(data), chunk = 2L, pairs = pairs)
+stopifnot(isTRUE(all.equal(scores, chunked)))
 score <- setNames(scores$moran_i, scores$gene)
 stopifnot(score[["gradient"]] > 0.8)
 stopifnot(abs(score[["section_only"]]) < 0.15)
@@ -57,4 +61,12 @@ stopifnot(all(per$moran_i[per$gene == "gradient"] > 0.8))
 stopifnot(all(abs(per$moran_i[per$gene == "section_only"]) < 0.15))
 only_b <- runtime$spatial_moran_by_section(obj, "gradient", only = "B")
 stopifnot(identical(only_b$section, "B"))
+# A supplied graph must give the same enrichment under the same seed.
+runtime$Images <- function(obj) "A"
+labels <- rep(c("one", "two"), length.out = length(cells))
+single_pairs <- runtime$spatial_neighbour_pairs(obj)
+expected <- runtime$spatial_neighbourhood_enrichment(obj, labels, permutations = 10L)
+runtime$spatial_neighbour_pairs <- function(...) stop("Rebuilt supplied graph")
+actual <- runtime$spatial_neighbourhood_enrichment(obj, labels, permutations = 10L, pairs = single_pairs)
+stopifnot(!is.null(expected), identical(expected, actual))
 cat("spatial Moran section tests passed\n")
