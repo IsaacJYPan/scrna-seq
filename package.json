@@ -178,7 +178,7 @@
     "eslint-plugin-react-hooks": "^7.1.1",
     "globals": "^17.15.0",
     "hyparquet-writer": "0.18.8",
-    "jsdom": "^29.1.1",
+    "jsdom": "^31.2.0",
     "lucide-react": "^1.89.0",
     "pixelmatch": "^8.0.0",
     "playwright": "^1.65.2",
