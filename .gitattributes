@@ -1,4 +1,6 @@
 *.sh text eol=lf
+# Migration checksums must match between Windows setup and Linux deployment.
+backend/pg/migrations/*.sql text eol=lf
 # Keep module command-line scripts compatible with Windows test transforms.
 scripts/*.mjs text eol=lf
 # Checked against recorded checksums or compared exactly, so keep the same bytes on Windows.

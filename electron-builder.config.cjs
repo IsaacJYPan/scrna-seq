@@ -1,7 +1,9 @@
 'use strict';
 
 const publisherName = String(process.env.WINDOWS_PUBLISHER_NAME || '').trim();
-const defaultServerUrl = String(process.env.CAIRN_DESKTOP_URL || '').trim();
+const configuredServerUrl = String(process.env.CAIRN_DESKTOP_URL || '').trim();
+const defaultServerUrl = configuredServerUrl
+  ? require('./desktop/desktopConfig.cjs').normalizeServerUrl(configuredServerUrl) : '';
 // Shown in Help → About, so a report can name the exact build.
 let buildCommit = '';
 try {

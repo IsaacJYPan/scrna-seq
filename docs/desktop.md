@@ -34,6 +34,10 @@ Keep system protections enabled.
 
 ## Choose where your projects live
 
+An installer configured for your lab's hosted server opens that server
+automatically. Sign in with your Cairn account. Operators can use the
+[Render and Neon setup](render-neon-desktop.md) to prepare these installers.
+
 **One computer.** Choose **Use this computer**. If R is missing or out of
 date, choose **Download R**, install the current CRAN release for your
 computer (R 4.3 or later), then choose **Use this computer** again.

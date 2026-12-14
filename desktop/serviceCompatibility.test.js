@@ -13,6 +13,22 @@ const response = (body = descriptor, options = {}) => new Response(JSON.stringif
 });
 
 describe('native public service compatibility', () => {
+  it('waits for a sleeping Render server to wake on first connection', async () => {
+    vi.useFakeTimers();
+    try {
+      const fetchImpl = vi.fn(() => new Promise(resolve => {
+        setTimeout(() => resolve(response()), 60_000);
+      }));
+      const result = expect(checkServiceCompatibility('https://cairn-test.onrender.com', { fetchImpl }))
+        .resolves.toMatchObject(descriptor);
+      await vi.advanceTimersByTimeAsync(60_000);
+      await result;
+      expect(fetchImpl).toHaveBeenCalledTimes(1);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it('accepts backward compatible protocol ranges and retains only verified public fields', () => {
     expect(validateServiceCompatibility({ ...descriptor, serviceApiVersion: 2, privateToken: 'omit-this' }))
       .toEqual({ ...descriptor, serviceApiVersion: 2 });
