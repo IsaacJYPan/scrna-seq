@@ -247,6 +247,10 @@ async function main() {
     await page.route('**/api/projects/**', async route => {
       const request = route.request();
       const pathname = new URL(request.url()).pathname;
+      // Live agent-notebook updates are a server-sent event stream.
+      if (pathname.endsWith('/agent-notebook/events')) {
+        return route.fulfill({ status: 200, contentType: 'text/event-stream', body: ': ok\n\n' });
+      }
       const jobBase = `/api/projects/${project.id}/jobs`;
       if (pathname === jobBase && request.method() === 'POST') {
         const payload = jsonBody(request);
