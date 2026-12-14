@@ -291,7 +291,7 @@ const {
   getProjectAnalysisObjectLineage,
 } = createLineageStore({
   connect, query, genId, codedError, assertPlainObject, requireProjectRole,
-  getProjectAnalysisObject,
+  getProjectAnalysisObject, filterVisibleProjectAnalysisObjectIds,
   limits: { maxNodes: LINEAGE_MAX_NODES, maxDepth: LINEAGE_MAX_DEPTH },
   vocabulary: { edgeTypes: ALLOWED_EDGE_TYPES, parentRoles: ALLOWED_PARENT_ROLES },
   idPatterns: { analysisObject: AO_ID_RE, job: JOB_ID_RE },
@@ -1435,6 +1435,21 @@ async function getProjectAnalysisObject(userId, projectId, objectId) {
     [objectId, String(projectId), Number(membership.userId)]
   );
   return rowToAnalysisObject(rows[0]);
+}
+
+// One query for "which of these can this user see", for callers that would
+// otherwise call getProjectAnalysisObject once per object.
+async function filterVisibleProjectAnalysisObjectIds(userId, projectId, objectIds) {
+  const membership = await requireProjectRole(userId, projectId, ANALYSIS_READ_ROLES);
+  const ids = [...new Set((objectIds || []).filter((id) => typeof id === 'string' && id !== ''))];
+  if (ids.length === 0) return new Set();
+  const { rows } = await query(
+    `SELECT ao.id FROM analysis_objects ao
+      WHERE ao.id = ANY($1::text[]) AND ao.project_id = $2
+        AND ${expertRAnalysisObjectVisibilitySql('ao', '$3')}`,
+    [ids, String(projectId), Number(membership.userId)]
+  );
+  return new Set(rows.map((row) => row.id));
 }
 
 // ── Jobs ────────────────────────────────────────────────────────────────────
@@ -3530,6 +3545,7 @@ module.exports = {
   createProjectAnalysisObject,
   listProjectAnalysisObjects,
   getProjectAnalysisObject,
+  filterVisibleProjectAnalysisObjectIds,
   updateProjectAnalysisObjectSummary,
   renameProjectAnalysisObject,
   discardEmptyProjectAnalysisObject,

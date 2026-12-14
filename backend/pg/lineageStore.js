@@ -7,7 +7,7 @@
 
 function createLineageStore({
   connect, query, genId, codedError, assertPlainObject, requireProjectRole,
-  getProjectAnalysisObject, limits, vocabulary, idPatterns, readRoles,
+  getProjectAnalysisObject, filterVisibleProjectAnalysisObjectIds, limits, vocabulary, idPatterns, readRoles,
 }) {
   function rowToAnalysisObjectEdge(row) {
     if (!row) return null;
@@ -223,10 +223,8 @@ function createLineageStore({
       throw codedError('ANALYSIS_OBJECT_NOT_FOUND', 'Analysis object not found.');
     }
     const edges = await listLineageParents(objectId, { projectId: pid });
-    const visible = await Promise.all(edges.map(async (edge) => (
-      (await getProjectAnalysisObject(userId, pid, edge.parentAnalysisObjectId)) ? edge : null
-    )));
-    return visible.filter(Boolean);
+    const visible = await filterVisibleProjectAnalysisObjectIds(userId, pid, edges.map((edge) => edge.parentAnalysisObjectId));
+    return edges.filter((edge) => visible.has(edge.parentAnalysisObjectId));
   }
 
   async function listProjectAnalysisObjectChildren(userId, projectId, objectId) {
@@ -236,10 +234,8 @@ function createLineageStore({
       throw codedError('ANALYSIS_OBJECT_NOT_FOUND', 'Analysis object not found.');
     }
     const edges = await listLineageChildren(objectId, { projectId: pid });
-    const visible = await Promise.all(edges.map(async (edge) => (
-      (await getProjectAnalysisObject(userId, pid, edge.childAnalysisObjectId)) ? edge : null
-    )));
-    return visible.filter(Boolean);
+    const visible = await filterVisibleProjectAnalysisObjectIds(userId, pid, edges.map((edge) => edge.childAnalysisObjectId));
+    return edges.filter((edge) => visible.has(edge.childAnalysisObjectId));
   }
 
   async function getProjectAnalysisObjectLineage(userId, projectId, objectId) {
