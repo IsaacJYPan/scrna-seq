@@ -1,0 +1,61 @@
+# Free testing server. Neon is provisioned separately; never put secrets here.
+# Review the name and region before creating the Blueprint.
+services:
+  - type: web
+    name: cairn-test
+    runtime: node
+    plan: free
+    region: oregon
+    branch: main
+    autoDeployTrigger: commit
+    buildCommand: npm ci --no-audit --no-fund && npm run build && npm prune --omit=dev --no-audit --no-fund
+    startCommand: node --max-old-space-size=320 server.js
+    healthCheckPath: /livez
+    envVars:
+      - key: NODE_VERSION
+        value: '22'
+      - key: NODE_ENV
+        value: production
+      # Vite is needed during the build; the final prune still omits dev packages.
+      - key: NPM_CONFIG_PRODUCTION
+        value: 'false'
+      - key: APP_DEPLOYMENT_MODE
+        value: private
+      - key: CAIRN_COMPUTE_MODE
+        value: runner
+      - key: EXECUTION_SERVICE_LABEL
+        value: Analysis server
+      # Paste the exact HTTPS address Render assigns, without a trailing slash.
+      - key: FRONTEND_ORIGIN
+        sync: false
+      - key: WEB_HOST
+        value: 0.0.0.0
+      - key: TRUST_PROXY_HOPS
+        value: '1'
+      - key: COOKIE_SAMESITE
+        value: Lax
+      # Direct Neon cairn_app URL ending in ?sslmode=verify-full.
+      - key: DATABASE_URL
+        sync: false
+      - key: PG_POOL_MAX
+        value: '5'
+      - key: DATABASE_SCHEMA_MANAGED_EXTERNALLY
+        value: 'true'
+      - key: ENABLE_JOB_WORKER
+        value: 'false'
+      - key: SERVER_DATA_IMPORT_ROOTS
+        value: '[]'
+      - key: STORAGE_ROOT
+        value: /tmp/cairn/data
+      - key: VAULT_ROOT
+        value: /tmp/cairn/vault
+      # Generate locally: 32 random bytes as hex (64 characters).
+      - key: SESSION_SECRET
+        sync: false
+      # Generate locally: 16 random bytes as hex (32 characters).
+      - key: SESSION_EPOCH
+        sync: false
+      - key: ELECTRON_SKIP_BINARY_DOWNLOAD
+        value: '1'
+      - key: PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD
+        value: '1'

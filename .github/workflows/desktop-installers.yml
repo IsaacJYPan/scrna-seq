@@ -123,6 +123,20 @@ jobs:
         run: node scripts/verify-installed-desktop.js --seurat
         env:
           CAIRN_TEST_EXECUTABLE: ${{ runner.os == 'Windows' && format('{0}\Cairn Test\Cairn.exe', runner.temp) || format('{0}/Cairn Test.app/Contents/MacOS/Cairn', runner.temp) }}
+      # Keep local-server acceptance above independent of the hosted service.
+      # Reuse the verified resources when packaging the server-connected build.
+      - name: Package installer with the hosted server address
+        if: vars.CAIRN_DESKTOP_URL != ''
+        env:
+          CAIRN_DESKTOP_URL: ${{ vars.CAIRN_DESKTOP_URL }}
+        run: npx electron-builder --config electron-builder.config.cjs --publish never '-c.forceCodeSigning=false'
+      - name: Refresh installer checksums
+        shell: pwsh
+        run: |
+          Get-ChildItem release/desktop -File | Where-Object { $_.Extension -in '.exe', '.dmg' } | ForEach-Object {
+            $hash = (Get-FileHash -Algorithm SHA256 -LiteralPath $_.FullName).Hash.ToLowerInvariant()
+            "$hash  $($_.Name)" | Set-Content -LiteralPath "$($_.FullName).sha256" -Encoding ascii
+          }
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: Cairn-${{ runner.os }}-${{ matrix.arch }}-${{ github.sha }}

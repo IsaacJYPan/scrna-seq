@@ -23,7 +23,10 @@ function validateServiceCompatibility(value) {
     minimumClientApiVersion: value.minimumClientApiVersion };
 }
 
-async function checkServiceCompatibility(endpoint, { fetchImpl = fetch, timeoutMs = 8000,
+// Free Render services can take about a minute to wake after an idle period.
+// Keep the usual short deadline for other servers and explicit caller limits.
+async function checkServiceCompatibility(endpoint, { fetchImpl = fetch,
+  timeoutMs = new URL(endpoint).hostname.endsWith('.onrender.com') ? 120_000 : 8000,
   signal, now = Date.now } = {}) {
   const controller = new AbortController();
   let reader, timer;

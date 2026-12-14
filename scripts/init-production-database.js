@@ -33,10 +33,18 @@ async function main() {
       throw new Error('The schema administrator and runtime database roles must be different.');
     }
     const database = quoteIdentifier(current.rows[0].name);
-    const exists = await client.query('SELECT 1 FROM pg_roles WHERE rolname = $1', [runtimeUser]);
+    const exists = await client.query(
+      'SELECT rolsuper, rolreplication, rolbypassrls FROM pg_roles WHERE rolname = $1', [runtimeUser]
+    );
+    if (exists.rows[0] && Object.values(exists.rows[0]).some(Boolean)) {
+      throw new Error('The runtime role must not have superuser, replication, or RLS bypass privileges. Use a separate unprivileged role.');
+    }
     if (!exists.rows[0]) await client.query(`CREATE ROLE ${role} LOGIN`);
+    // Managed Postgres administrators cannot set even the negative forms of
+    // superuser/replication attributes. New roles default to those being off;
+    // reject existing privileged roles above instead of trying to demote them.
     await client.query(
-      `ALTER ROLE ${role} WITH LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOINHERIT NOREPLICATION PASSWORD ${quoteLiteral(runtimePassword)}`
+      `ALTER ROLE ${role} WITH LOGIN NOCREATEDB NOCREATEROLE NOINHERIT PASSWORD ${quoteLiteral(runtimePassword)}`
     );
     await client.query(`ALTER ROLE ${role} SET search_path TO public`);
     await client.query('REVOKE CREATE ON SCHEMA public FROM PUBLIC');
