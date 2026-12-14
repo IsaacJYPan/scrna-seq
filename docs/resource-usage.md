@@ -17,6 +17,10 @@ container; numbers on a real server will differ.
 | Browser polling | Status, job and runner panels kept polling in background tabs | Polling pauses while the tab is hidden and catches up when it is shown again. |
 | R health checks | `requireNamespace` loaded about 260 MB of packages into each R process, about 6 s each time | A file-system check that takes about 1 ms. Package loading happens only when an analysis needs it. |
 | Container health checks | Every 10–30 s for each of 9 services | Every 60 s once a service is healthy, every 5 s while it starts (needs Docker Engine 25+). |
+| Finished background jobs in R | A finished job's analysis stayed in the compute container's memory until the next job arrived | It is released when the job ends and R frees the memory a second later. |
+| Job indexes | 15 indexes on `jobs`, two repeating the leading columns of others (`idx_jobs_status`, `idx_jobs_project`). Every lease renewal updated all of them. | Migration 0017 drops the two; lookups use `idx_jobs_claimable` and `idx_jobs_project_status`. |
+| R responses through the proxy | Every response was parsed, copied, re-encoded and sent | Responses with nothing to redact (no escapes, private keys, paths or URLs in the text) are sent as R wrote them. About 10 ms and one copy saved per 1.7 MB plot response. |
+| Lineage, figure bundle and export visibility | Two queries per analysis object (role check, then the object) | One query for the whole set. |
 
 The desktop app skips the compressed asset copies and the JSON compression,
 because its built-in server is reached on the same machine.
@@ -39,14 +43,20 @@ because its built-in server is reached on the same machine.
   data sizes involved.
 - **Web image contents.** Tests, fixtures and R code are already left out.
 
+- **Plotly bundle.** The 2D chart code registers bar, box, heatmap, histogram,
+  scattergl and violin. Each is used (box draws the inside of violins), so
+  there is little left to trim.
+- **Large lazily loaded chunks.** The notebook editor (about 125 KB gzipped) and
+  the lineage view (about 85 KB) load only on their own pages, so they do not
+  slow the first visit.
+- **List pages.** Runs, versions and projects are each one query.
+
 ## Open
 
-- **Duplicate job indexes.** `idx_jobs_status` and `idx_jobs_project` repeat the
-  leading columns of `idx_jobs_claimable` and `idx_jobs_project_status`. Because
-  lease renewals change an indexed column, every renewal updates all 15 indexes
-  on `jobs`. Removing the two duplicates needs a change to the frozen baseline
-  `backend/pg/schema.sql` as well as a migration, since the baseline recreates
-  them on every start.
-- **Large lazily loaded chunks.** The notebook editor (about 125 KB gzipped) and
-  the lineage view (about 85 KB) load only on their pages. They could be split
-  further if those pages feel slow to open.
+- **Lineage graph.** Opening the full lineage graph still checks each object it
+  walks to on its own (up to the graph's node limit). Batching it means
+  walking the graph one level at a time.
+- **Measure a real server.** Everything here was measured in a development
+  container. An hour of real use on a hosted server, recording each
+  container's memory and CPU and the slowest requests, would show what to do
+  next.
