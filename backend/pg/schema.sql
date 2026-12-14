@@ -466,11 +466,9 @@ CREATE TABLE IF NOT EXISTS jobs (
 );
 ALTER TABLE jobs ADD COLUMN IF NOT EXISTS retry_of_job_id TEXT REFERENCES jobs(id);
 CREATE INDEX IF NOT EXISTS idx_jobs_owner ON jobs(owner_user_id);
-CREATE INDEX IF NOT EXISTS idx_jobs_project ON jobs(project_id);
 CREATE INDEX IF NOT EXISTS idx_jobs_analysis_object ON jobs(analysis_object_id);
 CREATE INDEX IF NOT EXISTS idx_jobs_result_object ON jobs(result_analysis_object_id);
 CREATE INDEX IF NOT EXISTS idx_jobs_type ON jobs(job_type);
-CREATE INDEX IF NOT EXISTS idx_jobs_status ON jobs(status);
 CREATE INDEX IF NOT EXISTS idx_jobs_claimable ON jobs(status, priority DESC, created_at ASC);
 CREATE INDEX IF NOT EXISTS idx_jobs_lease ON jobs(lease_expires_at);
 CREATE INDEX IF NOT EXISTS idx_jobs_worker ON jobs(worker_id);
