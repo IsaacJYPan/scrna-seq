@@ -152,10 +152,8 @@ async function buildReproducibilityManifest(userId, projectId, input = {}) {
       WHERE object.project_id = $1 ORDER BY object.created_at, object.id`,
     [String(projectId), objectId]
   );
-  const objectRows = [];
-  for (const row of candidateObjectRows) {
-    if (await db.getProjectAnalysisObject(userId, projectId, row.id)) objectRows.push(row);
-  }
+  const visibleIds = await db.filterVisibleProjectAnalysisObjectIds(userId, projectId, candidateObjectRows.map((row) => row.id));
+  const objectRows = candidateObjectRows.filter((row) => visibleIds.has(row.id));
   const objectIds = objectRows.map((row) => row.id);
   const { rows: edgeRows } = await db.query(
     `SELECT * FROM analysis_object_edges WHERE project_id = $1

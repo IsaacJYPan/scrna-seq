@@ -369,6 +369,24 @@ release_job_scoped_active_session <- function(req, sid) {
   if (exists(sid, envir = active_sessions, inherits = FALSE)) {
     rm(list = sid, envir = active_sessions)
   }
+  schedule_released_memory_collection()
+  invisible(TRUE)
+}
+
+# A finished job's analysis can be gigabytes. R frees it only at its next
+# collection, which may not come until another job allocates, so the
+# container would hold it while idle. Collect once just after the response is
+# sent (several releases in a row share one collection).
+released_memory_collection_pending <- FALSE
+schedule_released_memory_collection <- function(delay_seconds = 1) {
+  if (isTRUE(released_memory_collection_pending) || !requireNamespace("later", quietly = TRUE)) {
+    return(invisible(FALSE))
+  }
+  released_memory_collection_pending <<- TRUE
+  later::later(function() {
+    released_memory_collection_pending <<- FALSE
+    invisible(gc(full = TRUE))
+  }, delay_seconds)
   invisible(TRUE)
 }
 

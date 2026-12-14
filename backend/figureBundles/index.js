@@ -59,9 +59,9 @@ async function collectLineage(userId, projectId, seedObjectIds) {
     throw codedError('SELECTION_TOO_LARGE', 'The selected figures depend on too many analysis objects.');
   }
   const objects = new Map();
+  const visibleIds = await db.filterVisibleProjectAnalysisObjectIds(userId, pid, rows.map((row) => row.id));
   for (const row of rows) {
-    const visible = await db.getProjectAnalysisObject(userId, pid, row.id);
-    if (!visible) continue;
+    if (!visibleIds.has(row.id)) continue;
     objects.set(row.id, {
       id: row.id, objectType: row.object_type, datasetId: row.dataset_id,
       displayName: parseJson(row.metadata_json, {})?.displayName || null,

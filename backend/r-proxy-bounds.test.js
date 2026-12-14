@@ -525,6 +525,35 @@ describe('bounded authenticated R proxy policy', () => {
     });
   });
 
+  async function proxyOnce(rawText) {
+    const proxyRes = new EventEmitter(); proxyRes.statusCode = 200; proxyRes.headers = {}; proxyRes.destroy = vi.fn();
+    const res = fakeResponse();
+    handleBoundedRProxyResponse(proxyRes, { method: 'GET', user: { id: 1 } }, res);
+    proxyRes.emit('data', Buffer.from(rawText)); proxyRes.emit('end');
+    await vi.waitFor(() => expect(res.writableEnded).toBe(true));
+    return res.rawBody.toString('utf8');
+  }
+
+  it('forwards R bytes unchanged when nothing in them needs removing', async () => {
+    const raw = '{"x":[1.25,2.5e-7],"cells":["AAAC-1","AAAG-2"],"label":"CD14 Mono"}';
+    expect(await proxyOnce(raw)).toBe(raw);
+  });
+
+  it('re-encodes instead of forwarding when the text hides something parsing would drop or decode', async () => {
+    const leaks = [
+      ['{"a":"/srv/private/x.rds","a":"ok"}', '/srv/private'],
+      ['{"a":"line\\n/srv/private/x.rds"}', '/srv/private'],
+      ['{"a":"\\u002fsrv\\u002fprivate\\u002fx"}', 'u002f'],
+      ['{"Path":"x","Path":"y"}', 'Path'],
+      ['{"a":{"token":"t"},"a":1}', 'token'],
+    ];
+    for (const [raw, secret] of leaks) {
+      const out = await proxyOnce(raw);
+      expect(out).not.toContain(secret);
+      expect(out).toBe(JSON.stringify(sanitizeRProxyJson(JSON.parse(raw))));
+    }
+  });
+
   it('redacts URI, storage, and derived-state strings even when they arrive in a benign-looking label', () => {
     expect(sanitizeRProxyJson({
       labels: [
