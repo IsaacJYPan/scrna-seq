@@ -1,6 +1,6 @@
 import React from 'react';
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import AgentNotebook, { AgentWorkDock, notebookTabForAppTab } from './AgentNotebook';
 
 const agent = { displayName: 'Analyst agent' };
@@ -107,6 +107,47 @@ describe('AgentNotebook', () => {
     expect(await screen.findByText('No agent work yet')).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Set up agent access' }));
     expect(onOpenTab).toHaveBeenCalledWith('agents');
+  });
+
+  it('reloads after a notebook notification and disconnects when its tab closes', async () => {
+    const api = fakeApi();
+    const disconnect = vi.fn();
+    let notify;
+    api.subscribeAgentNotebook = vi.fn((projectId, onChange) => {
+      notify = onChange;
+      return disconnect;
+    });
+    const { rerender } = render(<AgentNotebook projectId="proj_1" api={api} />);
+    expect(await screen.findByRole('region', { name: /Cell 1: note/ })).toBeInTheDocument();
+    expect(api.subscribeAgentNotebook).toHaveBeenCalledWith('proj_1', expect.any(Function), expect.any(Function));
+
+    api.getAgentNotebook.mockResolvedValueOnce({
+      ...notebook, cells: [{ ...cells[0], markdown: 'An agent recorded a new result.' }],
+    });
+    notify();
+    expect(await screen.findByText('An agent recorded a new result.')).toBeInTheDocument();
+    rerender(<AgentNotebook projectId="proj_1" api={api} active={false} />);
+    expect(disconnect).toHaveBeenCalledOnce();
+  });
+});
+
+describe('AgentNotebook refresh', () => {
+  afterEach(() => vi.useRealTimers());
+  it('re-reads every 15 s without a stream and once a minute with one, faster again if the stream is refused', async () => {
+    vi.useFakeTimers();
+    const api = fakeApi();
+    let refuse;
+    api.subscribeAgentNotebook = vi.fn((projectId, onChange, onUnavailable) => { refuse = onUnavailable; return () => {}; });
+    render(<AgentNotebook projectId="proj_1" api={api} />);
+    await act(() => vi.advanceTimersByTimeAsync(0));
+    const initial = api.getAgentNotebook.mock.calls.length;
+    await act(() => vi.advanceTimersByTimeAsync(45000));
+    expect(api.getAgentNotebook.mock.calls.length).toBe(initial);
+    await act(() => vi.advanceTimersByTimeAsync(15000));
+    expect(api.getAgentNotebook.mock.calls.length).toBe(initial + 1);
+    refuse();
+    await act(() => vi.advanceTimersByTimeAsync(15000));
+    expect(api.getAgentNotebook.mock.calls.length).toBe(initial + 2);
   });
 });
 

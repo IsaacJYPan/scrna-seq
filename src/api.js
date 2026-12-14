@@ -1050,6 +1050,17 @@ export const electronAPI = {
   },
   // A low-coverage result needs { acknowledgeCoverage: true, note } (the reason is kept with the decision).
   acceptAgentRun: async (id, runId, expectedAcceptedRunId, extra = {}) => req(`/api/projects/${encodeURIComponent(id)}/agent-runs/${encodeURIComponent(runId)}/accept`, { method: 'POST', body: JSON.stringify({ expectedAcceptedRunId, ...extra }) }),
+  // onUnavailable runs if the browser gives up on the stream (it does not retry
+  // a refused connection), so the caller can fall back to re-reading.
+  subscribeAgentNotebook: (id, onChange, onUnavailable) => {
+    if (typeof EventSource !== 'function') return undefined;
+    const source = new EventSource(apiUrl(`/api/projects/${encodeURIComponent(id)}/agent-notebook/events`), {
+      withCredentials: true,
+    });
+    source.addEventListener('notebook-changed', onChange);
+    source.addEventListener('error', () => { if (source.readyState === EventSource.CLOSED) onUnavailable?.(); });
+    return () => source.close();
+  },
   listAgentSandboxes: async (id) => req(`/api/projects/${encodeURIComponent(id)}/agent-sandboxes`),
   createAgentSandbox: async (id, body) => req(`/api/projects/${encodeURIComponent(id)}/agent-sandboxes`, { method: 'POST', body: JSON.stringify(body) }),
   getAgentSandbox: async (id, sandboxId) => req(`/api/projects/${encodeURIComponent(id)}/agent-sandboxes/${encodeURIComponent(sandboxId)}`),
