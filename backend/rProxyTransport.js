@@ -354,6 +354,18 @@ function createRProxyTransport({ config, db, rRuntimeConfig, apiToken, deriveRSt
     return value;
   }
 
+  const RAW_PRIVATE_KEY = new RegExp(`"(?:${[...R_PROXY_PRIVATE_RESPONSE_KEYS].join('|')})"\\s*:`, 'i');
+
+  // True when R's response text can be forwarded as it is: it has no escape
+  // sequences, so every string and key in it reads exactly as it will once
+  // parsed, and none of them holds a private key or anything redaction would
+  // change. Checking the text rather than the parsed copy also covers values
+  // JSON.parse drops (a repeated key keeps only its last value). Large plot
+  // responses pass this and skip being encoded again.
+  function rawRJsonNeedsNoSanitizing(text) {
+    return !text.includes('\\') && !RAW_PRIVATE_KEY.test(text) && redactAbsolutePaths(text) === text;
+  }
+
   function handleBoundedRProxyResponse(proxyRes, req, res) {
     const maxBytes = config.rProxyMaxResponseBytes();
     const declaredBytes = Number(proxyRes.headers && proxyRes.headers['content-length']);
@@ -406,8 +418,12 @@ function createRProxyTransport({ config, db, rRuntimeConfig, apiToken, deriveRSt
         return;
       }
       let parsed;
+      let rawBody;
+      let rawText;
       try {
-        parsed = JSON.parse(Buffer.concat(chunks, received).toString('utf8'));
+        rawBody = Buffer.concat(chunks, received);
+        rawText = rawBody.toString('utf8');
+        parsed = JSON.parse(rawText);
       } catch {
         sendRProxyFailure(res, 502, 'R service returned an invalid response.');
         return;
@@ -424,16 +440,20 @@ function createRProxyTransport({ config, db, rRuntimeConfig, apiToken, deriveRSt
         sendRProxyFailure(res, 502, 'R request failed.');
         return;
       }
+      let addedHistory = false;
       if (req.verifiedObjectId && parsed?.provenance?.execution) {
         try {
           const recorded = await require('./liveExecutionJournal').recordLiveRExecutionBounded({ db, req, envelope: parsed });
-          if (recorded) parsed.execution_history = recorded;
+          if (recorded) { parsed.execution_history = recorded; addedHistory = true; }
         } catch (error) {
           console.warn('[live-execution-history] persistence failed code=' + String(error?.code || 'UNAVAILABLE').replace(/[^A-Z0-9_]/g, '').slice(0, 80));
           parsed.execution_history = { status: 'unavailable' };
+          addedHistory = true;
         }
       }
-      const outgoing = Buffer.from(JSON.stringify(sanitizeRProxyJson(parsed)));
+      const outgoing = !addedHistory && rawRJsonNeedsNoSanitizing(rawText)
+        ? rawBody
+        : Buffer.from(JSON.stringify(sanitizeRProxyJson(parsed)));
       res.statusCode = upstreamStatus;
       res.setHeader('Content-Type', 'application/json; charset=utf-8');
       res.setHeader('X-Content-Type-Options', 'nosniff');
@@ -467,6 +487,7 @@ function createRProxyTransport({ config, db, rRuntimeConfig, apiToken, deriveRSt
     writeRProxyRequest,
     handleBoundedRProxyResponse,
     sanitizeRProxyJson,
+    rawRJsonNeedsNoSanitizing,
   };
 }
 
