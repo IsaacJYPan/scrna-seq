@@ -951,6 +951,11 @@ async function prepareVisualPage(context, { logConsole = true, fullPipeline = fa
     const request = route.request();
     const method = request.method();
     const path = new URL(request.url()).pathname;
+    // Live agent-notebook updates are a server-sent event stream.
+    if (path.endsWith('/agent-notebook/events')) {
+      await route.fulfill({ status: 200, contentType: 'text/event-stream', headers: corsHeaders, body: ': ok\n\n' });
+      return;
+    }
     let status = 200;
     let body;
     if (path.endsWith('/pipeline-definitions')) {
