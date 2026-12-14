@@ -94,3 +94,11 @@ it('keeps the existing violin plot while editing the next gene', async () => {
   fireEvent.change(screen.getByRole('textbox', { name: 'Find a gene' }), { target: { value: 'LYZ' } });
   expect(plotSpy).toHaveBeenCalledTimes(draws);
 });
+
+it('draws violins when R sends numeric cluster ids', async () => {
+  const { formatViolinData } = await import('./GeneViewer');
+  const traces = formatViolinData({ expression: [1, 3, 5], clusters: [0, 0, 1] });
+  const summary = traces[traces.length - 1];
+  expect(summary.x).toEqual(['0', '1']);
+  expect(summary.customdata).toEqual([[2, 2, 100, 2], [5, 5, 100, 1]]);
+});

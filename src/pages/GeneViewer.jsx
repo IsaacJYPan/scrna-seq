@@ -43,7 +43,7 @@ function groupExpression(expression, clusters, conditions) {
   return groups;
 }
 
-function formatViolinData(data) {
+export function formatViolinData(data) {
   if (!data) return [];
   const { expression, clusters } = data;
   // Numeric cluster ids sort as numbers (0, 1, 2, …, 10), not as text.
