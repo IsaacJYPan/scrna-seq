@@ -7223,6 +7223,252 @@
         "trusted:annotate-singler",
         "trusted:spatial-banksy"
       ]
+    },
+    {
+      "key": "spatial-cross-l",
+      "version": "1.0.0",
+      "title": "Differential spatial co-localization",
+      "summary": "Compare translation-corrected cross-L at a prespecified radius between conditions with fields nested within donors.",
+      "category": "differential",
+      "modalities": [
+        "imaging"
+      ],
+      "entry": "methods/spatial-cross-l.R",
+      "packages": [
+        "spatstat.geom",
+        "spatstat.explore",
+        "SeuratObject"
+      ],
+      "provenance": {
+        "kind": "vignette",
+        "title": "spicyR cross-L definition",
+        "url": "https://github.com/bioc/spicyR/blob/a906b18478d6882e253f6ae5b4355368379f243c/vignettes/spicyR.Rmd#L96-L121",
+        "upstream": "spicyR vignettes/spicyR.Rmd and spatstat.explore Kcross",
+        "citation": "Canete et al. spicyR: spatial analysis of in situ cytometry data in R. Bioinformatics, 2022.",
+        "doi": "10.1093/bioinformatics/btac268",
+        "reviewedAgainst": "bioc/spicyR a906b18478d6882e253f6ae5b4355368379f243c"
+      },
+      "deviations": [
+        "Use the cross-L summary from the spicyR tutorial on common rectangular windows, with one pair and radius.",
+        "Average fields equally per donor and condition. Replace weighted model fitting with two-sided Monte Carlo donor permutation or paired sign flips."
+      ],
+      "parameters": [
+        {
+          "key": "design",
+          "label": "Comparison",
+          "type": "choice",
+          "role": "design",
+          "options": [
+            "independent",
+            "paired"
+          ],
+          "default": "independent"
+        },
+        {
+          "key": "donor-column",
+          "label": "Donor ID",
+          "type": "text",
+          "pattern": "column",
+          "role": "design",
+          "maxLength": 64,
+          "default": "donor"
+        },
+        {
+          "key": "condition-column",
+          "label": "Condition",
+          "type": "text",
+          "pattern": "column",
+          "role": "design",
+          "maxLength": 64,
+          "default": "condition"
+        },
+        {
+          "key": "reference",
+          "label": "Reference condition",
+          "type": "text",
+          "pattern": "labels",
+          "role": "design",
+          "maxLength": 40,
+          "default": "control"
+        },
+        {
+          "key": "test",
+          "label": "Test condition",
+          "type": "text",
+          "pattern": "labels",
+          "role": "design",
+          "maxLength": 40,
+          "default": "treated"
+        },
+        {
+          "key": "cell-type-column",
+          "type": "text",
+          "pattern": "column",
+          "maxLength": 64,
+          "default": "cell_type",
+          "role": "design",
+          "label": "Cell type column"
+        },
+        {
+          "key": "first",
+          "label": "First cell type",
+          "type": "text",
+          "pattern": "labels",
+          "role": "design",
+          "maxLength": 40,
+          "default": "A"
+        },
+        {
+          "key": "second",
+          "label": "Second cell type",
+          "type": "text",
+          "pattern": "labels",
+          "role": "design",
+          "maxLength": 40,
+          "default": "B"
+        },
+        {
+          "key": "field-column",
+          "label": "Field or section ID",
+          "type": "text",
+          "pattern": "column",
+          "role": "design",
+          "maxLength": 64,
+          "default": "field"
+        },
+        {
+          "key": "x-column",
+          "label": "Horizontal coordinate",
+          "type": "text",
+          "pattern": "column",
+          "role": "design",
+          "maxLength": 64,
+          "default": "x"
+        },
+        {
+          "key": "y-column",
+          "label": "Vertical coordinate",
+          "type": "text",
+          "pattern": "column",
+          "role": "design",
+          "maxLength": 64,
+          "default": "y"
+        },
+        {
+          "key": "xmin",
+          "type": "number",
+          "min": -100000000,
+          "max": 100000000,
+          "default": 0,
+          "role": "design",
+          "label": "Measured xmin"
+        },
+        {
+          "key": "xmax",
+          "type": "number",
+          "min": -100000000,
+          "max": 100000000,
+          "default": 0,
+          "role": "design",
+          "label": "Measured xmax"
+        },
+        {
+          "key": "ymin",
+          "type": "number",
+          "min": -100000000,
+          "max": 100000000,
+          "default": 0,
+          "role": "design",
+          "label": "Measured ymin"
+        },
+        {
+          "key": "ymax",
+          "type": "number",
+          "min": -100000000,
+          "max": 100000000,
+          "default": 0,
+          "role": "design",
+          "label": "Measured ymax"
+        },
+        {
+          "key": "radius",
+          "type": "number",
+          "min": 0.001,
+          "max": 100000,
+          "default": 100,
+          "role": "design",
+          "label": "Maximum radius"
+        },
+        {
+          "key": "min-cells",
+          "type": "integer",
+          "min": 3,
+          "max": 10000,
+          "default": 30,
+          "role": "design",
+          "label": "Minimum cells per population"
+        },
+        {
+          "key": "permutations",
+          "type": "integer",
+          "min": 999,
+          "max": 50000,
+          "default": 4999,
+          "role": "design",
+          "label": "Donor randomizations"
+        }
+      ],
+      "outputs": {
+        "summary": {
+          "type": "metrics",
+          "label": "Summary"
+        },
+        "results": {
+          "type": "table",
+          "label": "Test minus reference"
+        },
+        "fields": {
+          "type": "table",
+          "label": "Within-field cross-L"
+        },
+        "donors": {
+          "type": "table",
+          "label": "Donor means"
+        }
+      },
+      "summaryOutput": "summary",
+      "metrics": [
+        {
+          "key": "n_donors",
+          "label": "donors",
+          "kind": "quality"
+        },
+        {
+          "key": "n_fields",
+          "label": "fields",
+          "kind": "quality"
+        },
+        {
+          "key": "p_value",
+          "label": "randomization p-value",
+          "kind": "inferential"
+        }
+      ],
+      "resources": {
+        "cpus": 1,
+        "memoryMiB": 16384,
+        "maxWallSeconds": 5400
+      },
+      "accepts": [
+        "spatial-seurat",
+        "trusted:subset-cells",
+        "trusted:recluster-integrate",
+        "trusted:label-clusters",
+        "trusted:module-score",
+        "trusted:annotate-singler",
+        "trusted:spatial-banksy",
+        "trusted:spatial-niches"
+      ]
     }
   ]
 }

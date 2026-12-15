@@ -23,7 +23,7 @@ used to choose a trial.
 | `condition-pseudobulk` | Replicate-aware condition DE | `condition.pseudobulk_de.v1` | Accepted result of `seurat-qc-cluster`, `seurat-multisample` (cluster stage or later) | `contrastId` | selectable: `sampleCount`, `testedCellTypeCount`, `testedGeneCount`; inferential (not selectable): `significantResultCount` |
 | `study-workbench` | Multi-condition biological investigation and figures | `explore.summarize.v1` | Accepted result of `seurat-qc-cluster`, `seurat-multisample` (cluster stage or later) | `groupMap`, `conditionName`, `contrastId`, `targetGroup`, `species` | selectable: `nCells` |
 
-## Trusted method library (57)
+## Trusted method library (58)
 
 Each method is one R file and one entry in
 [`trusted-methods/catalog.json`](../trusted-methods/README.md), run in the isolated
@@ -88,3 +88,4 @@ sandbox under job type `trusted.method.v1`.
 | `spatial-sparkx` | Spatial gene testing with SPARK-X | `trusted.method.v1` | Accepted result of `spatial-seurat`, `subset-cells`, `recluster-integrate`, `label-clusters`, `module-score`, `annotate-singler`, `spatial-banksy`, `spatial-niches`, `visium-hd-sketch` | `assay`, `coordinates`, `image`, `field-column`, `x-column`, `y-column`, `min-spots`, `fdr` | selectable: `n_spots`; inferential (not selectable): `n_significant` |
 | `spatial-register` | Rigid section registration by landmarks | `trusted.method.v1` | Accepted result of `spatial-seurat`, `subset-cells`, `recluster-integrate`, `label-clusters`, `module-score`, `annotate-singler`, `spatial-banksy`, `spatial-niches`, `visium-hd-sketch` | `field-column`, `x-column`, `y-column`, `landmark-column`, `reference`, `moving`, `reflection` | selectable: `n_pairs`, `held_rmse` |
 | `xenium-controls` | Xenium negative-control diagnostics | `trusted.method.v1` | Accepted result of `seurat-qc-cluster`, `label-clusters`, `recluster-integrate`, `subset-cells`, `annotate-singler`, `spatial-banksy` | `field-column` | selectable: `n_cells`, `n_control_only` |
+| `spatial-cross-l` | Differential spatial co-localization | `trusted.method.v1` | Accepted result of `spatial-seurat`, `subset-cells`, `recluster-integrate`, `label-clusters`, `module-score`, `annotate-singler`, `spatial-banksy`, `spatial-niches` | `design`, `donor-column`, `condition-column`, `reference`, `test`, `cell-type-column`, `first`, `second`, `field-column`, `x-column`, `y-column`, `xmin`, `xmax`, `ymin`, `ymax`, `radius`, `min-cells`, `permutations` | selectable: `n_donors`, `n_fields`; inferential (not selectable): `p_value` |
