@@ -4072,6 +4072,96 @@
         "trusted:annotate-singler",
         "trusted:spatial-banksy"
       ]
+    },
+    {
+      "key": "visium-hd-resolution",
+      "version": "1.0.0",
+      "title": "Visium HD bin resolution QC",
+      "summary": "Compare 8 and 16 micrometer assays for a single section. Summarize nominal area, library depth and changes in detection across resolutions.",
+      "category": "spatial",
+      "modalities": [
+        "visium"
+      ],
+      "entry": "methods/visium-hd-resolution.R",
+      "packages": [
+        "SeuratObject",
+        "Matrix"
+      ],
+      "provenance": {
+        "kind": "vignette",
+        "title": "Seurat Visium HD analysis",
+        "url": "https://github.com/satijalab/seurat/blob/51b449b477fd3f63593f6c783daaac8d72a06dc6/vignettes/visiumhd_analysis_vignette.Rmd",
+        "upstream": "satijalab/seurat vignettes/visiumhd_analysis_vignette.Rmd",
+        "citation": "Satija Lab. Visium HD analysis vignette. Seurat.",
+        "reviewedAgainst": "satijalab/seurat 51b449b477fd3f63593f6c783daaac8d72a06dc6"
+      },
+      "deviations": [
+        "Extend per-resolution QC to explicit area and total count checks and detection contrasts for genes common to identical feature universes. No bin matching or statistical inference."
+      ],
+      "parameters": [
+        {
+          "key": "fine-assay",
+          "label": "8 micrometer assay",
+          "type": "text",
+          "pattern": "column",
+          "role": "design",
+          "maxLength": 64,
+          "default": "Spatial.008um"
+        },
+        {
+          "key": "coarse-assay",
+          "label": "16 micrometer assay",
+          "type": "text",
+          "pattern": "column",
+          "role": "design",
+          "maxLength": 64,
+          "default": "Spatial.016um"
+        },
+        {
+          "key": "top",
+          "type": "integer",
+          "min": 1,
+          "max": 2000,
+          "default": 200,
+          "role": "display",
+          "label": "Rows by absolute detection change"
+        }
+      ],
+      "outputs": {
+        "summary": {
+          "type": "metrics",
+          "label": "Summary"
+        },
+        "bins": {
+          "type": "table",
+          "label": "Depth and nominal area by resolution"
+        },
+        "profiles": {
+          "type": "table",
+          "label": "Detection and transcript share changes in percentage points"
+        }
+      },
+      "summaryOutput": "summary",
+      "metrics": [
+        {
+          "key": "fine_bins",
+          "label": "8 micrometer bins",
+          "kind": "descriptive"
+        },
+        {
+          "key": "coarse_bins",
+          "label": "16 micrometer bins",
+          "kind": "descriptive"
+        }
+      ],
+      "resources": {
+        "cpus": 1,
+        "memoryMiB": 16384,
+        "maxWallSeconds": 5400
+      },
+      "accepts": [
+        "spatial-seurat"
+      ]
     }
   ]
 }

@@ -51,6 +51,7 @@ See the [study-design review](../docs/study-designs.md) for assay-specific examp
 | `trajectory-slingshot` | slingshot vignette | sc/snRNA | Lineages and pseudotime |
 | `trajectory-tradeseq` | tradeSeq vignette | sc/snRNA | Gene association along one Slingshot lineage |
 | `spatial-svg` | Seurat spatial vignette (Moran's I) | Visium, imaging | Spatially variable genes |
+| `visium-hd-resolution` | Seurat Visium HD vignette | Visium HD | Compare 8 and 16 µm assays from the same section |
 | `spatial-banksy` | SeuratWrappers BANKSY vignette | Visium, imaging | Tissue domains / spatially informed clusters |
 | `spatial-niches` | Seurat image-based vignette (`BuildNicheAssay`) | imaging (Xenium, CosMx, MERFISH) | Cellular niches |
 | `xenium-qc` | Seurat Xenium tutorial | imaging | Review transcript counts and segmentation metadata |
