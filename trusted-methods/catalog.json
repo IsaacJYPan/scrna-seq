@@ -6616,6 +6616,122 @@
       "accepts": [
         "trusted:qc-emptydrops"
       ]
+    },
+    {
+      "key": "network-genie3",
+      "version": "1.0.0",
+      "title": "GENIE3 candidate gene networks",
+      "summary": "Rank candidate regulator associations for specified targets in one specimen using random forests.",
+      "category": "scoring",
+      "modalities": [
+        "scrna",
+        "snrna"
+      ],
+      "entry": "methods/network-genie3.R",
+      "packages": [
+        "GENIE3",
+        "SeuratObject",
+        "Matrix"
+      ],
+      "provenance": {
+        "kind": "vignette",
+        "title": "GENIE3 GENIE3",
+        "url": "https://github.com/bioc/GENIE3/blob/620284f6cffd8a5958e68c08977793fb50172c56/vignettes/GENIE3.Rmd",
+        "upstream": "GENIE3 vignettes/GENIE3.Rmd",
+        "citation": "Huynh-Thu et al. Inferring regulatory networks from expression data using tree-based methods. PLOS ONE, 2010.",
+        "doi": "10.1371/journal.pone.0012776",
+        "reviewedAgainst": "GENIE3 1.32.0 (Bioconductor 3.22)"
+      },
+      "deviations": [
+        "Use log-normalized RNA expression and fixed gene panels with one core and a seeded cap on cells. Do not report self-edges.",
+        "Weights are unsigned predictive importance within targets. This does not implement motif pruning or causal validation."
+      ],
+      "parameters": [
+        {
+          "key": "sample-column",
+          "label": "Specimen ID (blank if already one specimen)",
+          "type": "text",
+          "pattern": "column",
+          "role": "design",
+          "maxLength": 64,
+          "default": ""
+        },
+        {
+          "key": "regulators",
+          "label": "Candidate regulators",
+          "type": "text",
+          "pattern": "genes",
+          "role": "design",
+          "maxLength": 1500,
+          "default": "GATA3,TBX21,FOXP3"
+        },
+        {
+          "key": "targets",
+          "label": "Candidate targets",
+          "type": "text",
+          "pattern": "genes",
+          "role": "design",
+          "maxLength": 1500,
+          "default": "IL7R,CD3D"
+        },
+        {
+          "key": "trees",
+          "type": "integer",
+          "min": 100,
+          "max": 1000,
+          "default": 500,
+          "role": "design",
+          "label": "Trees per target"
+        },
+        {
+          "key": "max-cells",
+          "type": "integer",
+          "min": 100,
+          "max": 5000,
+          "default": 1000,
+          "role": "design",
+          "label": "Maximum cells"
+        }
+      ],
+      "outputs": {
+        "summary": {
+          "type": "metrics",
+          "label": "Summary"
+        },
+        "edges": {
+          "type": "table",
+          "label": "Regulator importance per target"
+        }
+      },
+      "summaryOutput": "summary",
+      "metrics": [
+        {
+          "key": "n_cells",
+          "label": "cells used",
+          "kind": "quality"
+        },
+        {
+          "key": "n_targets",
+          "label": "targets",
+          "kind": "descriptive"
+        }
+      ],
+      "resources": {
+        "cpus": 1,
+        "memoryMiB": 8192,
+        "maxWallSeconds": 1800
+      },
+      "accepts": [
+        "seurat-qc-cluster",
+        "seurat-multisample",
+        "trusted:subset-cells",
+        "trusted:recluster-integrate",
+        "trusted:label-clusters",
+        "trusted:cell-cycle",
+        "trusted:module-score",
+        "trusted:annotate-singler",
+        "trusted:score-ucell"
+      ]
     }
   ]
 }

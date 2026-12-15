@@ -23,7 +23,7 @@ used to choose a trial.
 | `condition-pseudobulk` | Replicate-aware condition DE | `condition.pseudobulk_de.v1` | Accepted result of `seurat-qc-cluster`, `seurat-multisample` (cluster stage or later) | `contrastId` | selectable: `sampleCount`, `testedCellTypeCount`, `testedGeneCount`; inferential (not selectable): `significantResultCount` |
 | `study-workbench` | Multi-condition biological investigation and figures | `explore.summarize.v1` | Accepted result of `seurat-qc-cluster`, `seurat-multisample` (cluster stage or later) | `groupMap`, `conditionName`, `contrastId`, `targetGroup`, `species` | selectable: `nCells` |
 
-## Trusted method library (52)
+## Trusted method library (53)
 
 Each method is one R file and one entry in
 [`trusted-methods/catalog.json`](../trusted-methods/README.md), run in the isolated
@@ -83,3 +83,4 @@ sandbox under job type `trusted.method.v1`.
 | `multimodal-wnn` | RNA and protein weighted nearest neighbors | `trusted.method.v1` | Accepted result of `seurat-qc-cluster`, `subset-cells`, `demultiplex-hto` | `rna-dims`, `adt-dims`, `resolution` | selectable: `n_cells`, `n_clusters` |
 | `qc-emptydrops` | EmptyDrops barcode calling | `trusted.method.v1` | Accepted result of `seurat-qc-cluster` | `lower`, `retain`, `iterations`, `fdr` | selectable: `n_ambient`, `n_tested`, `n_limited`; inferential (not selectable): `n_nonempty` |
 | `ambient-soupx` | SoupX ambient RNA correction | `trusted.method.v1` | Accepted result of `qc-emptydrops` | `mode`, `fraction`, `ceiling`, `resolution` | selectable: `n_cells`, `n_ambient`, `fraction` |
+| `network-genie3` | GENIE3 candidate gene networks | `trusted.method.v1` | Accepted result of `seurat-qc-cluster`, `seurat-multisample`, `subset-cells`, `recluster-integrate`, `label-clusters`, `cell-cycle`, `module-score`, `annotate-singler`, `score-ucell` | `sample-column`, `regulators`, `targets`, `trees`, `max-cells` | selectable: `n_cells`, `n_targets` |

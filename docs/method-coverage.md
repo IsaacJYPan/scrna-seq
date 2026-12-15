@@ -34,7 +34,7 @@ Run `npm run test:r-trusted-numerics` from a checkout with R and the trusted dep
 
 - [NicheNet](https://doi.org/10.1038/s41592-019-0667-5) and [MultiNicheNet](https://github.com/saeyslab/multinichenetr) need offline species-specific resources. The comparison workflow below covers descriptive CellChat.
 - Native Xenium input, HD segmentation, tissue registration, external reference files and more general covariate models remain open. Verify input contracts before extending these workflows.
-- Reassess RNA velocity, CNV, raw repertoire import and de novo network inference against literature and available data types before declaring coverage complete.
+- Reassess RNA velocity, CNV, raw repertoire import and motif-pruned regulatory networks against literature and available data types before declaring coverage complete.
 
 ## Continued verification
 
@@ -179,3 +179,7 @@ After reviewing barcode calls, run subset-cells on emptydrops_call and keep none
 ### ambient-soupx · verified with SoupX 1.6.2
 
 [SoupX](https://doi.org/10.1093/gigascience/giaa151) and [PBMC tutorial](https://github.com/constantAmateur/SoupX/blob/8d89492306a7e82a79a3c0588b806d5127f2003c/vignettes/pbmcTutorial.Rmd). Run directly on the complete EmptyDrops output. DecontX can work from selected cells alone. SoupX here uses low-count untested barcodes to estimate the ambient profile and clusters called cells to guide subtraction. Automatic estimation needs distinct markers. Use a fixed fraction only with independent justification. The result retains called cells, corrected RNA counts and original RawRNA. Other assays remain in the input. Recompute QC and normalization. In a 400-cell simulation with 1,500 background droplets and 10% contamination, automatic estimation gave 7.1%. Fixed 10% removed 9.98% after stochastic rounding. Both reduced off-population signal while preserving most marker counts. The fixture also checks missing droplets and automatic failure on a less specific mixture.
+
+### network-genie3 · verified with GENIE3 1.32.0
+
+[GENIE3](https://doi.org/10.1371/journal.pone.0012776) and [Bioconductor tutorial](https://github.com/bioc/GENIE3/blob/620284f6cffd8a5958e68c08977793fb50172c56/vignettes/GENIE3.Rmd). [SCENIC](https://doi.org/10.1038/nmeth.4463) combines co-expression, motif pruning and activity scoring. This method covers candidate co-expression only. DoRothEA uses curated regulons, and AUCell scores gene sets. Select one specimen, restrict to a relevant population and check stability in independent specimens. Correlated predictors can share importance. A top rank can arise without a true relationship. No effect sign, causality or significance follows from a weight. The fixture uses a seeded subset of 300 cells from 400 and ranks both planted associations first. It checks repeatability, self-edge removal, undetected genes and mixed specimen rejection.
