@@ -84,10 +84,9 @@ function validateSampleInputs(rawSamples) {
     };
   });
 
-  const conditionNames = [...new Set(samples.map(sample => sample.conditionName.toLocaleLowerCase('en-US')))];
-  if (conditionNames.length < 2) {
-    throw codedError('INVALID_PARAMETER', 'A multi-condition run requires at least two distinct conditions.');
-  }
+  // Several donors or captures can legitimately share one condition. Keep
+  // their sample/donor identities without inventing a condition contrast;
+  // differential-comparison workflows validate their own contrast designs.
   return samples;
 }
 
