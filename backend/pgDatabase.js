@@ -292,7 +292,7 @@ const {
   getProjectAnalysisObjectLineage,
 } = createLineageStore({
   connect, query, genId, codedError, assertPlainObject, requireProjectRole,
-  getProjectAnalysisObject, filterVisibleProjectAnalysisObjectIds,
+  getProjectAnalysisObject, filterVisibleProjectAnalysisObjectIds, listVisibleProjectAnalysisObjectsByIds,
   limits: { maxNodes: LINEAGE_MAX_NODES, maxDepth: LINEAGE_MAX_DEPTH },
   vocabulary: { edgeTypes: ALLOWED_EDGE_TYPES, parentRoles: ALLOWED_PARENT_ROLES },
   idPatterns: { analysisObject: AO_ID_RE, job: JOB_ID_RE },
@@ -1452,6 +1452,20 @@ async function filterVisibleProjectAnalysisObjectIds(userId, projectId, objectId
     [ids, String(projectId), Number(membership.userId)]
   );
   return new Set(rows.map((row) => row.id));
+}
+
+// The visible objects among these ids, read in one query.
+async function listVisibleProjectAnalysisObjectsByIds(userId, projectId, objectIds) {
+  const membership = await requireProjectRole(userId, projectId, ANALYSIS_READ_ROLES);
+  const ids = [...new Set((objectIds || []).filter((id) => typeof id === 'string' && id !== ''))];
+  if (ids.length === 0) return [];
+  const { rows } = await query(
+    `SELECT ao.*, ${AI_AUTHORSHIP_SELECT}, ${AGENT_TRIAL_SELECT}, ${SAVED_VERSION_SELECT} FROM analysis_objects ao
+      WHERE ao.id = ANY($1::text[]) AND ao.project_id = $2
+        AND ${expertRAnalysisObjectVisibilitySql('ao', '$3')}`,
+    [ids, String(projectId), Number(membership.userId)]
+  );
+  return rows.map(rowToAnalysisObject);
 }
 
 // ── Jobs ────────────────────────────────────────────────────────────────────

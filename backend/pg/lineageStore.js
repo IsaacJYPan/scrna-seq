@@ -7,7 +7,7 @@
 
 function createLineageStore({
   connect, query, genId, codedError, assertPlainObject, requireProjectRole,
-  getProjectAnalysisObject, filterVisibleProjectAnalysisObjectIds, limits, vocabulary, idPatterns, readRoles,
+  getProjectAnalysisObject, filterVisibleProjectAnalysisObjectIds, listVisibleProjectAnalysisObjectsByIds, limits, vocabulary, idPatterns, readRoles,
 }) {
   function rowToAnalysisObjectEdge(row) {
     if (!row) return null;
@@ -67,6 +67,27 @@ function createLineageStore({
     return rows;
   }
 
+  // Edges touching any of several objects in one query, for level-at-a-time walks.
+  async function getLineageEdgesForMany(column, objectIds, projectScope) {
+    const ids = [...new Set(objectIds.map(String))];
+    if (ids.length === 0) return [];
+    const params = [ids];
+    let where = `${column} = ANY($1::text[])`;
+    if (projectScope && projectScope.projectId !== undefined) {
+      if (projectScope.projectId === null) {
+        where += ' AND project_id IS NULL';
+      } else {
+        params.push(String(projectScope.projectId));
+        where += ` AND project_id = $${params.length}`;
+      }
+    }
+    const { rows } = await query(
+      `SELECT * FROM analysis_object_edges WHERE ${where} ORDER BY created_at ASC, id ASC`,
+      params
+    );
+    return rows;
+  }
+
   function getLineageEdgesByParent(parentObjectId, projectScope) {
     return getLineageEdges('parent_analysis_object_id', parentObjectId, projectScope);
   }
@@ -81,17 +102,16 @@ function createLineageStore({
     let frontier = [String(childObjectId)];
     let visited = 0;
     while (frontier.length > 0) {
+      visited += frontier.length;
+      if (visited > limits.maxNodes) return true;
       const next = [];
-      for (const node of frontier) {
-        if (++visited > limits.maxNodes) return true;
-        const children = await getLineageEdgesByParent(node, projectScope);
-        for (const edge of children) {
-          const child = edge.child_analysis_object_id;
-          if (child === String(parentObjectId)) return true;
-          if (!seen.has(child)) {
-            seen.add(child);
-            next.push(child);
-          }
+      const children = await getLineageEdgesForMany('parent_analysis_object_id', frontier, projectScope);
+      for (const edge of children) {
+        const child = edge.child_analysis_object_id;
+        if (child === String(parentObjectId)) return true;
+        if (!seen.has(child)) {
+          seen.add(child);
+          next.push(child);
         }
       }
       frontier = next;
@@ -171,7 +191,8 @@ function createLineageStore({
     return (await getLineageEdgesByParent(objectId, projectScope)).map(rowToAnalysisObjectEdge);
   }
 
-  async function buildLineageGraph(objectId, projectScope, nodeFetcher) {
+  // nodesFetcher(ids) returns the visible nodes for those ids in one call.
+  async function buildLineageGraph(objectId, projectScope, nodesFetcher) {
     const start = String(objectId);
     const edgeById = new Map();
     const nodeIds = new Set([start]);
@@ -183,11 +204,20 @@ function createLineageStore({
       while (frontier.length > 0) {
         if (++depth > limits.maxDepth) { truncated = true; break; }
         const next = [];
+        // One query per level. Edges come back in creation order; walk them
+        // grouped by frontier node so the node limit truncates as before.
+        const edges = await getLineageEdgesForMany(
+          direction === 'down' ? 'parent_analysis_object_id' : 'child_analysis_object_id',
+          frontier, projectScope
+        );
+        const byNode = new Map();
+        for (const edge of edges) {
+          const from = direction === 'down' ? edge.parent_analysis_object_id : edge.child_analysis_object_id;
+          if (!byNode.has(from)) byNode.set(from, []);
+          byNode.get(from).push(edge);
+        }
         for (const node of frontier) {
-          const edges = direction === 'down'
-            ? await getLineageEdgesByParent(node, projectScope)
-            : await getLineageEdgesByChild(node, projectScope);
-          for (const edge of edges) {
+          for (const edge of byNode.get(node) || []) {
             if (!edgeById.has(edge.id)) edgeById.set(edge.id, edge);
             const neighbor = direction === 'down'
               ? edge.child_analysis_object_id : edge.parent_analysis_object_id;
@@ -204,11 +234,8 @@ function createLineageStore({
     }
     await walk('down');
     await walk('up');
-    const nodes = [];
-    for (const id of [...nodeIds].sort()) {
-      const node = await nodeFetcher(id);
-      if (node) nodes.push(node);
-    }
+    const fetched = await nodesFetcher([...nodeIds]);
+    const nodes = fetched.filter(Boolean).sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
     const edges = [...edgeById.values()]
       .map(rowToAnalysisObjectEdge)
       .sort((a, b) => (a.createdAt < b.createdAt ? -1 : a.createdAt > b.createdAt ? 1
@@ -243,16 +270,15 @@ function createLineageStore({
     const pid = String(projectId);
     const root = await getProjectAnalysisObject(userId, pid, objectId);
     if (!root) throw codedError('ANALYSIS_OBJECT_NOT_FOUND', 'Analysis object not found.');
-    const graph = await buildLineageGraph(objectId, { projectId: pid }, async (id) => {
-      const object = await getProjectAnalysisObject(userId, pid, id);
-      return object ? {
+    const graph = await buildLineageGraph(objectId, { projectId: pid }, async (ids) => (
+      (await listVisibleProjectAnalysisObjectsByIds(userId, pid, ids)).map((object) => ({
         id: object.id,
         label: object.displayName || null,
         objectType: object.objectType,
         lineageRootId: object.lineageRootId,
         createdAt: object.createdAt,
-      } : null;
-    });
+      }))
+    ));
     const visibleNodeIds = new Set(graph.nodes.map((node) => node.id));
     return {
       ...graph,
