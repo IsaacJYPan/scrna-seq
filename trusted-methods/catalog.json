@@ -4505,6 +4505,114 @@
         "trusted:spatial-banksy",
         "trusted:spatial-niches"
       ]
+    },
+    {
+      "key": "diffusion-map",
+      "version": "1.0.0",
+      "title": "Diffusion map (destiny)",
+      "summary": "Compute a diffusion embedding and eigenvalue spectrum from existing PCA or integrated components. The saved reduction is named diffusion.",
+      "category": "trajectory",
+      "modalities": [
+        "scrna",
+        "snrna"
+      ],
+      "entry": "methods/diffusion-map.R",
+      "packages": [
+        "destiny",
+        "SeuratObject"
+      ],
+      "provenance": {
+        "kind": "vignette",
+        "title": "destiny Diffusion-Maps",
+        "url": "https://github.com/bioc/destiny/blob/9280aaa7cf422a4fa13bef4822055ed783a2d25a/vignettes/Diffusion-Maps.Rmd",
+        "upstream": "destiny vignettes/Diffusion-Maps.Rmd",
+        "citation": "Angerer et al. destiny: diffusion maps for large-scale single-cell data in R. Bioinformatics, 2016.",
+        "doi": "10.1093/bioinformatics/btv715",
+        "reviewedAgainst": "destiny 3.24.0 (Bioconductor 3.22)"
+      },
+      "deviations": [
+        "Use the selected embedding instead of recomputing PCA. Keep local kernel bandwidths and store eigenvectors without choosing a root or pseudotime."
+      ],
+      "parameters": [
+        {
+          "key": "reduction",
+          "type": "choice",
+          "options": [
+            "pca",
+            "integrated.cca",
+            "integrated.rpca",
+            "integrated.harmony"
+          ],
+          "default": "pca",
+          "role": "tuning",
+          "label": "Embedding"
+        },
+        {
+          "key": "dims",
+          "type": "integer",
+          "min": 2,
+          "max": 50,
+          "default": 10,
+          "role": "tuning",
+          "label": "Dimensions used"
+        },
+        {
+          "key": "neighbors",
+          "type": "integer",
+          "min": 5,
+          "max": 200,
+          "default": 30,
+          "role": "design",
+          "label": "Neighbors"
+        },
+        {
+          "key": "components",
+          "type": "integer",
+          "min": 2,
+          "max": 30,
+          "default": 5,
+          "role": "design",
+          "label": "Diffusion components"
+        }
+      ],
+      "outputs": {
+        "summary": {
+          "type": "metrics",
+          "label": "Summary"
+        },
+        "analysis": {
+          "type": "rds",
+          "label": "Analysis with diffusion map"
+        },
+        "spectrum": {
+          "type": "table",
+          "label": "Diffusion eigenvalues"
+        }
+      },
+      "summaryOutput": "summary",
+      "metrics": [
+        {
+          "key": "n_cells",
+          "label": "cells mapped",
+          "kind": "descriptive"
+        }
+      ],
+      "resources": {
+        "cpus": 1,
+        "memoryMiB": 16384,
+        "maxWallSeconds": 5400
+      },
+      "accepts": [
+        "seurat-qc-cluster",
+        "seurat-multisample",
+        "trusted:subset-cells",
+        "trusted:recluster-integrate",
+        "trusted:label-clusters",
+        "trusted:cell-cycle",
+        "trusted:module-score",
+        "trusted:annotate-singler",
+        "trusted:score-ucell"
+      ]
     }
   ]
 }

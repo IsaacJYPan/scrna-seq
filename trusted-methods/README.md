@@ -49,6 +49,7 @@ See the [study-design review](../docs/study-designs.md) for assay-specific examp
 | `compare-cellchat` | CellChat comparison tutorial | sc/snRNA | Descriptive secreted interaction changes across two conditions |
 | `paired-abundance` | speckle paired design and limma | sc/snRNA, segmented imaging | Two conditions matched within donor |
 | `trajectory-slingshot` | slingshot vignette | sc/snRNA | Lineages and pseudotime |
+| `diffusion-map` | destiny vignette | sc/snRNA | Nonlinear continuum embedding and spectrum |
 | `trajectory-tradeseq` | tradeSeq vignette | sc/snRNA | Gene association along one Slingshot lineage |
 | `spatial-svg` | Seurat spatial vignette (Moran's I) | Visium, imaging | Spatially variable genes |
 | `visium-hd-resolution` | Seurat Visium HD vignette | Visium HD | Compare 8 and 16 µm assays from the same section |

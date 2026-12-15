@@ -96,3 +96,7 @@ No additional batch adjustment is fitted. Check confounding before use. DESeq2 c
 ### spatial-ripley · verified with spatstat.explore 3.3-4
 
 [spatstat Kest](https://github.com/spatstat/spatstat.explore/blob/c69c8cbd905ab7a9299d4210fc5cbb6653bf44d8/man/Kest.Rd). Enter the measured rectangular field bounds in centroid units. The zero defaults deliberately require explicit maxima. Do not substitute the range of observed points, analyze tissue masks with holes or treat regular Visium bins as cells. Use a radius up to one quarter of the shorter side. Positive centered L indicates excess neighbors relative to a homogeneous Poisson baseline. Spatial intensity gradients can also cause this. For relationships between distinct types use spatial-cooccurrence. The test in `r-backend/tests/test_spatial_ripley.R` checks translation weighting by hand and rejects multiple fields or out-of-bounds cells.
+
+### diffusion-map · verified with destiny 3.20.0
+
+[destiny](https://doi.org/10.1093/bioinformatics/btv715) estimates diffusion coordinates on an existing embedding. Check the neighborhood scale, spectrum, connectivity and batch effects. Eigenvectors have arbitrary signs. Their ordering and direction do not establish developmental time. Use Slingshot for explicit lineage paths. `r-backend/tests/test_diffusion_map.R` recovers a noisy linear continuum up to sign and checks cell order, eigenvalue ordering, invalid k and overwrite protection.
