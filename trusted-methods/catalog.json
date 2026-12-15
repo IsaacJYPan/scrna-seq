@@ -5483,6 +5483,102 @@
         "trusted:annotate-singler",
         "trusted:score-ucell"
       ]
+    },
+    {
+      "key": "demultiplex-hto",
+      "version": "1.0.0",
+      "title": "Cell hashing with HTODemux",
+      "summary": "Identify hashtag singlets, cross-tag doublets and negatives in one multiplexed capture with a raw hashtag assay.",
+      "category": "qc",
+      "modalities": [
+        "scrna"
+      ],
+      "entry": "methods/demultiplex-hto.R",
+      "packages": [
+        "Seurat",
+        "SeuratObject",
+        "Matrix"
+      ],
+      "provenance": {
+        "kind": "vignette",
+        "title": "Seurat Cell Hashing",
+        "url": "https://github.com/satijalab/seurat/blob/51b449b477fd3f63593f6c783daaac8d72a06dc6/vignettes/hashing_vignette.Rmd",
+        "upstream": "satijalab/seurat vignettes/hashing_vignette.Rmd",
+        "citation": "Stoeckius et al. Cell Hashing with barcoded antibodies enables multiplexing and doublet detection for single cell genomics. Genome Biology, 2018.",
+        "doi": "10.1186/s13059-018-1603-1",
+        "reviewedAgainst": "satijalab/seurat 51b449b477fd3f63593f6c783daaac8d72a06dc6"
+      },
+      "deviations": [
+        "Use a temporary HTO assay with CLR normalization. Save class, singlet tag and margin while preserving active identities and all cells."
+      ],
+      "parameters": [
+        {
+          "key": "assay",
+          "label": "Hashtag assay",
+          "type": "text",
+          "pattern": "column",
+          "role": "design",
+          "maxLength": 64,
+          "default": "HTO"
+        },
+        {
+          "key": "quantile",
+          "type": "number",
+          "min": 0.9,
+          "max": 0.9999,
+          "default": 0.99,
+          "role": "design",
+          "label": "Background quantile"
+        }
+      ],
+      "outputs": {
+        "summary": {
+          "type": "metrics",
+          "label": "Summary"
+        },
+        "analysis": {
+          "type": "rds",
+          "label": "Hashtag assignments"
+        },
+        "tags": {
+          "type": "table",
+          "label": "Singlets per tag"
+        }
+      },
+      "summaryOutput": "summary",
+      "metrics": [
+        {
+          "key": "n_singlets",
+          "label": "singlets",
+          "kind": "quality"
+        },
+        {
+          "key": "n_doublets",
+          "label": "cross-tag doublets",
+          "kind": "quality"
+        },
+        {
+          "key": "n_negative",
+          "label": "negative cells",
+          "kind": "quality"
+        }
+      ],
+      "resources": {
+        "cpus": 1,
+        "memoryMiB": 16384,
+        "maxWallSeconds": 5400
+      },
+      "accepts": [
+        "seurat-qc-cluster",
+        "seurat-multisample",
+        "trusted:subset-cells",
+        "trusted:recluster-integrate",
+        "trusted:label-clusters",
+        "trusted:cell-cycle",
+        "trusted:module-score",
+        "trusted:annotate-singler",
+        "trusted:score-ucell"
+      ]
     }
   ]
 }
