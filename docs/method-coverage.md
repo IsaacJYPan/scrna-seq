@@ -33,7 +33,6 @@ Run `npm run test:r-trusted-numerics` from a checkout with R and the trusted dep
 ### Open work
 
 - [NicheNet](https://doi.org/10.1038/s41592-019-0667-5) and [MultiNicheNet](https://github.com/saeyslab/multinichenetr) need offline species-specific resources. The comparison workflow below covers descriptive CellChat.
-- Evaluate [RCTD](https://doi.org/10.1038/s41587-021-00830-w) with an embedded reference. The original dmcable/spacexr repository bundles its Q matrices. The Bioconductor implementation normally fetches them into a cache.
 - Native Xenium input, HD segmentation and sketch projection, tissue registration, external reference files and more general covariate models remain open. Verify input contracts before extending these workflows.
 - Reassess RNA velocity, CNV, repertoire analysis and de novo network inference against literature and available data types before declaring coverage complete.
 
@@ -126,3 +125,7 @@ No additional batch adjustment is fitted. Check confounding before use. DESeq2 c
 ### transfer-labels · verified with Seurat 5.2.1
 
 [Seurat mapping tutorial](https://github.com/satijalab/seurat/blob/51b449b477fd3f63593f6c783daaac8d72a06dc6/vignettes/integration_mapping.Rmd#L65-L102). Supply two disjoint subsets in one RNA assay with a common measured gene universe. Enter literal reference and query role values. Labels must be present in the reference. PCA and variable features are fitted on the reference only. The original metadata stays intact. transfer_label holds the original reference classes and high-scoring query assignments. transfer_score is missing for the reference. Scores are not calibrated probabilities. Missing reference populations can force inappropriate matches. Assess held-out donors before interpreting labels. SingleR offers a bundled external reference instead. Separate-file mapping and cross-panel mapping remain open. The test in `r-backend/tests/test_transfer_labels.R` checks interleaved reference and query cells, held-out labels, accuracy and incomplete reference rejection.
+
+### spatial-rctd · verified with spacexr 2.2.1
+
+[Cable et al.](https://doi.org/10.1038/s41587-021-00830-w) and [Visium tutorial](https://github.com/dmcable/spacexr/blob/6be49015228d19aa293c92d615beabe90be56a97/vignettes/visium_full_regions.Rmd). Full mode estimates relative mixture weights per retained spot. BANKSY clusters spatial domains. Supply raw counts with shared genes, distinct spot and reference IDs, one section with coordinates in metadata and labeled reference cells in a second assay. For marker-only references supply original total UMIs. Missing types can distort all weights. Avoid interpreting weights as cell counts or independent replicates. The pinned GitHub build bundles offline likelihood matrices. The numerical test recovered all 30 pure profiles, checked 10 half mixtures and rejected incomplete labels. The authors’ example retained 313 spots across 17 reference types with normalized weights. This checks execution and normalization on real data, without ground truth for that section.

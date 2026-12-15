@@ -20,6 +20,7 @@ const fixtures = [
   'score_aucell',
   'spatial_cooccurrence',
   'spatial_enrichment',
+  'spatial_rctd',
   'spatial_ripley',
   'transfer_labels',
   'trusted_batch',
