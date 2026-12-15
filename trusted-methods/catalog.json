@@ -233,7 +233,14 @@
         "trusted:spatial-niches",
         "trusted:ambient-decontx",
         "trusted:annotate-singler",
-        "trusted:spatial-banksy"
+        "trusted:spatial-banksy",
+        "trusted:qc-emptydrops",
+        "trusted:qc-scuttle",
+        "trusted:demultiplex-hto",
+        "trusted:doublets-finder",
+        "trusted:multimodal-wnn",
+        "trusted:transfer-labels",
+        "trusted:visium-hd-sketch"
       ]
     },
     {
@@ -5400,18 +5407,18 @@
           "key": "sender",
           "label": "Sender label",
           "type": "text",
-          "pattern": "column",
+          "pattern": "labels",
           "role": "design",
-          "maxLength": 64,
+          "maxLength": 40,
           "default": "A"
         },
         {
           "key": "receiver",
           "label": "Receiver label",
           "type": "text",
-          "pattern": "column",
+          "pattern": "labels",
           "role": "design",
-          "maxLength": 64,
+          "maxLength": 40,
           "default": "B"
         },
         {
@@ -6385,6 +6392,115 @@
         "seurat-qc-cluster",
         "trusted:subset-cells",
         "trusted:demultiplex-hto"
+      ]
+    },
+    {
+      "key": "qc-emptydrops",
+      "version": "1.0.0",
+      "title": "EmptyDrops barcode calling",
+      "summary": "Identify nonempty droplets from one unfiltered raw RNA capture using a Monte Carlo ambient RNA test.",
+      "category": "qc",
+      "modalities": [
+        "scrna",
+        "snrna"
+      ],
+      "entry": "methods/qc-emptydrops.R",
+      "packages": [
+        "DropletUtils",
+        "SeuratObject",
+        "Matrix"
+      ],
+      "provenance": {
+        "kind": "vignette",
+        "title": "DropletUtils emptyDrops",
+        "url": "https://github.com/bioc/DropletUtils/blob/6ef5eaaeb94aa2cf45e116852a9c315139e2a869/R/emptyDrops.R",
+        "upstream": "DropletUtils R/emptyDrops.R",
+        "citation": "Lun et al. EmptyDrops: distinguishing cells from empty droplets in droplet-based single-cell RNA sequencing data. Genome Biology, 2019.",
+        "doi": "10.1186/s13059-019-1662-y",
+        "reviewedAgainst": "bioc/DropletUtils 6ef5eaaeb94aa2cf45e116852a9c315139e2a869"
+      },
+      "deviations": [
+        "Use an unfiltered capture imported with minimum cells and minimum features zero, QC filtering disabled and stop after QC.",
+        "No automatic knee estimation. Set retention to zero to disable count-only calls, or specify a justified UMI threshold. Keep all barcodes with status and FDR."
+      ],
+      "parameters": [
+        {
+          "key": "lower",
+          "type": "integer",
+          "min": 1,
+          "max": 1000,
+          "default": 100,
+          "role": "design",
+          "label": "Ambient UMI ceiling"
+        },
+        {
+          "key": "retain",
+          "type": "integer",
+          "min": 0,
+          "max": 10000000,
+          "default": 0,
+          "role": "design",
+          "label": "Always retain at this UMI count (0 disables)"
+        },
+        {
+          "key": "iterations",
+          "type": "integer",
+          "min": 1000,
+          "max": 100000,
+          "default": 10000,
+          "role": "design",
+          "label": "Monte Carlo iterations"
+        },
+        {
+          "key": "fdr",
+          "type": "number",
+          "min": 0.0001,
+          "max": 0.1,
+          "default": 0.001,
+          "role": "design",
+          "label": "Barcode FDR"
+        }
+      ],
+      "outputs": {
+        "summary": {
+          "type": "metrics",
+          "label": "Summary"
+        },
+        "analysis": {
+          "type": "rds",
+          "label": "Barcode calls and FDR"
+        }
+      },
+      "summaryOutput": "summary",
+      "metrics": [
+        {
+          "key": "n_ambient",
+          "label": "ambient barcodes",
+          "kind": "quality"
+        },
+        {
+          "key": "n_tested",
+          "label": "tested barcodes",
+          "kind": "quality"
+        },
+        {
+          "key": "n_nonempty",
+          "label": "nonempty calls",
+          "kind": "inferential"
+        },
+        {
+          "key": "n_limited",
+          "label": "unresolved limited tests",
+          "kind": "quality"
+        }
+      ],
+      "resources": {
+        "cpus": 1,
+        "memoryMiB": 16384,
+        "maxWallSeconds": 5400
+      },
+      "accepts": [
+        "seurat-qc-cluster"
       ]
     }
   ]
