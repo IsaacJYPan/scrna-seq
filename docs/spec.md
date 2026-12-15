@@ -90,7 +90,7 @@ This design is grounded in the repository baseline above. The following are insp
 | [Deployment documentation](deployment.md) | Private isolated R deployment and explicit limitations of the supported trusted-lab model | Separately qualified HPC profiles and a stronger optional development lane |
 | [Recipe contract](../shared/recipePackage.mjs) | Version-2 typed recipe validation | Future bounded composition and study-policy integration |
 
-The documented executable workflow format is version 1. Version 2 can be validated/imported but is not yet executable. Initial agent support must use supported execution paths rather than depend on completing the version-2 executor first.
+The documented executable workflow format is version 1. Version-2 recipes run when they translate to it (R steps in one environment, one starting analysis, helper files and optional inputs included); richer version-2 features are validated and imported but not yet executable. Initial agent support must use supported execution paths rather than depend on completing the version-2 executor first.
 
 The existing sandbox and desktop SSH connection features are useful building blocks, but they are not evidence that delegated agent execution or arbitrary-code HPC containment already exists. The deployment documentation explicitly does not claim a hostile-user multi-tenant security boundary.
 

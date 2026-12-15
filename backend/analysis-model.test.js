@@ -196,6 +196,32 @@ describe('workflow compatibility and executor admission', () => {
     expect(adaptWorkflowV1(lowered).steps.map(step => step.bindings)).toEqual(recipe.steps.map(step => step.bindings));
     expect(() => parseLegacyExecutableWorkflowPackage(recipe, { environmentProfiles: [] })).toThrow(/unavailable/);
   });
+  it('lowers helper files, unconnected optional inputs and a renamed starting object', () => {
+    const recipe = clone(fixture('standard-seurat').recipe);
+    const profileId = recipe.environments.legacy.profileId;
+    const first = recipe.steps[0];
+    // Rename the starting input and every binding to it.
+    recipe.inputs = { seurat: recipe.inputs.analysis };
+    for (const step of recipe.steps) for (const binding of Object.values(step.bindings)) if (binding.kind === 'input') binding.port = 'seurat';
+    recipe.files['helpers/qc.R'] = 'qc_threshold <- function(x) x';
+    first.operation.helpers = ['helpers/qc.R'];
+    first.inputs.reference = { type: 'object', cardinality: 'one', optional: true, format: recipe.inputs.seurat.format };
+    const lowered = parseLegacyExecutableWorkflowPackage(serializeWorkflow(recipe), { environmentProfiles: [profileId] });
+    const step = lowered.steps[0];
+    expect(step.entry).toBe(`cairn-steps/${first.id}.R`);
+    expect(lowered.files[step.entry]).toContain('qc_threshold <- function(x) x');
+    expect(lowered.files[step.entry].indexOf('qc_threshold')).toBeLessThan(lowered.files[step.entry].indexOf(recipe.files[first.operation.entry].slice(0, 20)));
+    expect(lowered.files['helpers/qc.R']).toBeUndefined();
+    expect(Object.keys(step.inputs)).not.toContain('reference');
+    expect(Object.values(step.inputs).some(input => input.from === 'input.analysis')).toBe(true);
+    expect(lowered).toEqual(parseWorkflowPackage(serializeWorkflow(lowered)));
+  });
+  it('refuses to lower a step whose script and helpers exceed the script limit', () => {
+    const recipe = clone(fixture('standard-seurat').recipe);
+    recipe.files['helpers/big.R'] = `# ${'x'.repeat(WORKFLOW_LIMITS.scriptBytes - 10)}`;
+    recipe.steps[0].operation.helpers = ['helpers/big.R'];
+    expect(() => parseLegacyExecutableWorkflowPackage(recipe, { environmentProfiles: [recipe.environments.legacy.profileId] })).toThrow(/30 KiB/);
+  });
   it('refuses to lower v2 parameters the worker cannot supply', () => {
     const recipe = clone(fixture('standard-seurat').recipe);
     recipe.steps[0].parameters.genes = { label: 'Genes', type: 'multiselect', default: [], empty: 'all' };

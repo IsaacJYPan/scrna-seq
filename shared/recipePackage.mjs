@@ -289,15 +289,36 @@ export function inspectRecipePackage(source, capabilities = {}) {
 const legacyParameterTypes = Object.freeze(['integer', 'number', 'boolean', 'choice', 'text']);
 const legacyTypeOf = Object.fromEntries(Object.entries(legacyTypes).map(([legacy, type]) => [type, legacy]));
 
-// The installed worker runs the v1 shape. A v2 recipe whose steps are all
-// isolated R scripts over single legacy artifacts says nothing v1 cannot, so it
-// is lowered rather than refused. Anything richer stays unavailable.
+// The installed worker runs the v1 shape. A v2 recipe whose steps are isolated
+// R scripts over single legacy artifacts is lowered onto it: helper files are
+// placed ahead of the step's own script, inputs left unconnected arrive as
+// NULL, and a single starting object may have any name. Anything richer
+// (list or artifact settings, collections, other tools, several runtimes)
+// stays unavailable with a stated reason.
+const LOWERED_STEP_DIR = 'cairn-steps';
+function rootObjectPort(recipe) {
+  const roots = Object.entries(recipe.inputs);
+  return roots.length === 1 && roots[0][1].type === 'object' && roots[0][1].cardinality !== 'collection' ? roots[0][0] : null;
+}
+function boundInputs(step) {
+  return Object.keys(step.inputs).filter(port => own(step.bindings, port));
+}
+function loweredSource(recipe, step) {
+  const helpers = step.operation.helpers ?? [];
+  if (!helpers.length) return null;
+  return [...helpers.map(file => `# --- helper: ${file}\n${recipe.files[file]}`), `# --- step: ${step.operation.entry}\n${recipe.files[step.operation.entry]}`].join('\n\n');
+}
 function legacyLoweringProblems(recipe) {
   const problems = [];
   const note = (capability, message, stepId) => problems.push({ capability, message, ...(stepId ? { stepId } : {}) });
   const profiles = new Set(recipe.steps.filter(step => step.operation.kind === 'r').map(step => recipe.environments[step.environment].profileId));
   if (profiles.size > 1) note('single-environment', 'The installed executor runs every step in one environment.');
+  if (Object.keys(recipe.files).some(file => file.startsWith(`${LOWERED_STEP_DIR}/`))) note('reserved-path', `Files under ${LOWERED_STEP_DIR}/ are reserved for combined step scripts.`);
+  if (!rootObjectPort(recipe)) note('root-inputs', 'The installed executor starts from one saved analysis; this recipe needs other starting inputs.');
   for (const step of recipe.steps) {
+    const source = loweredSource(recipe, step);
+    if (source !== null && encoder.encode(source).length > WORKFLOW_LIMITS.scriptBytes) note('helper-size', 'The step script and its helper files together exceed the 30 KiB script limit.', step.id);
+    if (!boundInputs(step).length) note('unbound-step', 'Every input of this step is unconnected; it needs at least one.', step.id);
     for (const [key, parameter] of Object.entries(step.parameters)) {
       if (!legacyParameterTypes.includes(parameter.type)) note(`parameter:${parameter.type}`, `Parameter ${key} uses ${parameter.type}, which the installed executor cannot supply.`, step.id);
     }
@@ -307,7 +328,6 @@ function legacyLoweringProblems(recipe) {
     }
     for (const [port, spec] of Object.entries(step.inputs)) {
       if (spec.type === 'figure') note('figure-input', `Input ${port} reads a figure; figures are display outputs.`, step.id);
-      if (!own(step.bindings, port)) note('optional-input', `Input ${port} is unbound; the executor needs every input bound.`, step.id);
     }
   }
   return problems;
@@ -316,15 +336,26 @@ function legacyLoweringProblems(recipe) {
 function lowerRecipeToV1(recipe) {
   const runnable = recipe.steps.find(step => step.operation.kind === 'r');
   const parameterOrder = ['type', 'label', 'default', 'min', 'max', 'options', 'maxLength'];
+  const root = rootObjectPort(recipe);
+  // A step with helpers runs one combined script; the package keeps only the
+  // files some lowered step still names.
+  const entries = new Map(recipe.steps.map(step => {
+    const combined = loweredSource(recipe, step);
+    return [step.id, combined === null ? { file: step.operation.entry } : { file: `${LOWERED_STEP_DIR}/${step.id}.R`, source: combined }];
+  }));
+  const files = {};
+  for (const { file, source } of entries.values()) files[file] = source ?? recipe.files[file];
   return validateWorkflowPackage({
     format: recipe.format, schemaVersion: 1, id: recipe.id, name: recipe.name, version: recipe.version, description: recipe.description,
     runtime: { language: 'r', profileId: recipe.environments[runnable.environment].profileId },
-    files: recipe.files,
+    files,
     steps: recipe.steps.map(step => ({
-      id: step.id, label: step.label, entry: step.operation.entry,
-      inputs: Object.fromEntries(Object.entries(step.inputs).map(([port, spec]) => {
+      id: step.id, label: step.label, entry: entries.get(step.id).file,
+      inputs: Object.fromEntries(boundInputs(step).map(port => {
+        const spec = step.inputs[port];
         const binding = step.bindings[port];
-        return [port, { from: binding.kind === 'input' ? `input.${binding.port}` : `${binding.step}.${binding.port}`, type: legacyTypeOf[spec.type] }];
+        const from = binding.kind === 'input' ? (binding.port === root ? 'input.analysis' : `input.${binding.port}`) : `${binding.step}.${binding.port}`;
+        return [port, { from, type: legacyTypeOf[spec.type] }];
       })),
       parameters: Object.entries(step.parameters).map(([key, spec]) => ({
         key, ...Object.fromEntries(parameterOrder.filter(field => own(spec, field)).map(field => [field, spec[field]])),
@@ -347,6 +378,7 @@ export function inspectForInstalledExecutor(source, capabilities = {}) {
     schemaVersions: [1, RECIPE_SCHEMA_VERSION], operationKinds: ['r'],
     environmentProfiles: capabilities.environmentProfiles ?? [], environmentDigests: capabilities.environmentDigests ?? [],
     artifactTypes: Object.values(legacyTypes), artifactFormats: Object.values(legacyFormats),
+    helperFiles: true, rootInputs: true,
   });
   const missing = [...inspection.execution.missing, ...legacyLoweringProblems(inspection.recipe)];
   return { ...inspection, execution: { valid: true, executable: missing.length === 0, missing } };

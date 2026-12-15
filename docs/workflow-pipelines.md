@@ -43,14 +43,23 @@ results retain the current behavior.
 typed ports, R/human/tool operations, helper files and environment references.
 Import validates the graph and shows its execution requirements. You can review,
 install and export a valid version-2 recipe, preserving its exact source and
-metadata. A version-2 recipe whose steps are all isolated R scripts in one
-environment, read only the saved analysis, use the five version-1 parameter
-types (integer, number, boolean, choice, text) and pass single objects, tables,
-metrics, coordinates or figures in their standard formats opens and runs like a
-version-1 package: the server translates it to the version-1 shape the R worker
-reads. Anything richer (human or tool steps, collections, helper files, other
-root inputs or formats, pinned environment digests) stays installable but
-**Open** is disabled, and the card lists what is missing. Importing a valid
+metadata. A version-2 recipe opens and runs like a version-1 package when its
+steps are isolated R scripts in one environment, it starts from one saved
+analysis (its root input may have any name), it uses the five version-1
+parameter types (integer, number, boolean, choice, text) and it passes single
+objects, tables, metrics, coordinates or figures in their standard formats. The
+server translates it to the version-1 shape the R worker reads:
+
+- A step's helper files are placed ahead of its own script, in the order
+  listed, and run as one script. Together they must fit the 30 KiB script
+  limit. Paths under `cairn-steps/` are reserved for these combined scripts.
+- An optional input left unconnected is `NULL` in `inputs`; every step still
+  needs at least one connected input.
+
+Anything richer (human or tool steps, collections, list or artifact settings,
+several starting inputs or runtimes, other formats, pinned environment
+digests) stays installable but **Open** is disabled, and the card lists what
+is missing. Importing a valid
 contract does not install its runtime or tool adapters. Unknown versions,
 cycles and inconsistent bindings are rejected.
 
@@ -159,8 +168,8 @@ Call `write_output(port, value)` for every declared output. For a ggplot object,
 use `write_output("figure", plot, width = 7, height = 5)`. Base R plots can instead
 write the declared `<port>.png` under `/work/output` using `png()` and `dev.off()`.
 Undeclared files cause the run to fail. Each step has one R entry file; helper
-files, install scripts, network requests, and extra package dependencies are not
-part of this format. Use packages present in the installed runtime profile.
+files (version 2 only), install scripts, network requests, and extra package
+dependencies are not part of this format. Use packages present in the installed runtime profile.
 
 The runner sets the random seed before evaluating source. Algorithms with their
 own seed parameter must also receive `seed`, as the example's Seurat calls do.
