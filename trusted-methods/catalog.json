@@ -6291,6 +6291,101 @@
         "trusted:annotate-singler",
         "trusted:score-ucell"
       ]
+    },
+    {
+      "key": "multimodal-wnn",
+      "version": "1.0.0",
+      "title": "RNA and protein weighted nearest neighbors",
+      "summary": "Cluster paired transcript and antibody measurements in one CITE-seq capture and inspect modality weights for each cell.",
+      "category": "clustering",
+      "modalities": [
+        "scrna"
+      ],
+      "entry": "methods/multimodal-wnn.R",
+      "packages": [
+        "Seurat",
+        "SeuratObject",
+        "Matrix"
+      ],
+      "provenance": {
+        "kind": "vignette",
+        "title": "Seurat weighted nearest neighbor analysis",
+        "url": "https://github.com/satijalab/seurat/blob/51b449b477fd3f63593f6c783daaac8d72a06dc6/vignettes/weighted_nearest_neighbor_analysis.Rmd",
+        "upstream": "satijalab/seurat vignettes/weighted_nearest_neighbor_analysis.Rmd",
+        "citation": "Hao et al. Integrated analysis of multimodal single-cell data. Cell, 2021.",
+        "doi": "10.1016/j.cell.2021.04.048",
+        "reviewedAgainst": "satijalab/seurat 51b449b477fd3f63593f6c783daaac8d72a06dc6"
+      },
+      "deviations": [
+        "Log-normalize RNA and apply per-cell CLR to ADT in a temporary object. Use a candidate range capped at a third of the cells and 200 neighbors.",
+        "Return cluster labels and weights without changing the original graph, identities or embeddings. ADT must contain protein markers only."
+      ],
+      "parameters": [
+        {
+          "key": "rna-dims",
+          "type": "integer",
+          "min": 2,
+          "max": 50,
+          "default": 30,
+          "role": "design",
+          "label": "RNA principal components"
+        },
+        {
+          "key": "adt-dims",
+          "type": "integer",
+          "min": 2,
+          "max": 50,
+          "default": 10,
+          "role": "design",
+          "label": "Protein principal components"
+        },
+        {
+          "key": "resolution",
+          "type": "number",
+          "min": 0.01,
+          "max": 5,
+          "default": 1,
+          "role": "design",
+          "label": "SLM resolution"
+        }
+      ],
+      "outputs": {
+        "summary": {
+          "type": "metrics",
+          "label": "Summary"
+        },
+        "analysis": {
+          "type": "rds",
+          "label": "Weighted clusters and modality weights"
+        },
+        "clusters": {
+          "type": "table",
+          "label": "Cluster counts"
+        }
+      },
+      "summaryOutput": "summary",
+      "metrics": [
+        {
+          "key": "n_cells",
+          "label": "paired cells",
+          "kind": "quality"
+        },
+        {
+          "key": "n_clusters",
+          "label": "clusters",
+          "kind": "descriptive"
+        }
+      ],
+      "resources": {
+        "cpus": 1,
+        "memoryMiB": 16384,
+        "maxWallSeconds": 5400
+      },
+      "accepts": [
+        "seurat-qc-cluster",
+        "trusted:subset-cells",
+        "trusted:demultiplex-hto"
+      ]
     }
   ]
 }
