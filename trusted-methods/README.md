@@ -36,6 +36,7 @@ See the [study-design review](../docs/study-designs.md) for assay-specific examp
 | `variance-scran` | scran variance modelling | sc/snRNA | Select variable genes with optional donor blocks |
 | `annotate-singler` | SingleR book | all | Reference cell-type annotation (celldex references) |
 | `transfer-labels` | Seurat mapping vignette | sc/snRNA | Reference and query subsets in one saved analysis |
+| `qc-scuttle` | Lun et al. and scuttle | sc/snRNA | Adaptive within-capture outlier flags |
 | `clonotype-overlap` | Yang et al. and scRepertoire | scRNA | Shared clones from harmonized annotations |
 | `spatial-gradient` | Squidpy var_by_distance | Visium and imaging | Within-field distance to a labeled population |
 | `pathway-camera` | Wu and Smyth | sc/snRNA | Competitive gene set tests on independent or paired samples |

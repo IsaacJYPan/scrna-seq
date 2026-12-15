@@ -6169,6 +6169,128 @@
         "trusted:annotate-singler",
         "trusted:score-ucell"
       ]
+    },
+    {
+      "key": "qc-scuttle",
+      "version": "1.0.0",
+      "title": "Capture-specific QC with scuttle",
+      "summary": "Flag low depth, low gene detection and optional high mitochondrial fraction using median absolute deviations within captures.",
+      "category": "qc",
+      "modalities": [
+        "scrna",
+        "snrna"
+      ],
+      "entry": "methods/qc-scuttle.R",
+      "packages": [
+        "scuttle",
+        "Matrix",
+        "SeuratObject"
+      ],
+      "provenance": {
+        "kind": "vignette",
+        "title": "scuttle isOutlier",
+        "url": "https://github.com/bioc/scuttle/blob/2796dbd1727f965381c7b4cbaf480ec4dc567b8c/R/isOutlier.R",
+        "upstream": "scuttle R/isOutlier.R",
+        "citation": "Lun et al. A step-by-step workflow for low-level analysis of single-cell RNA-seq data with Bioconductor. F1000Research, 2016.",
+        "doi": "10.12688/f1000research.9501.2",
+        "reviewedAgainst": "bioc/scuttle 2796dbd1727f965381c7b4cbaf480ec4dc567b8c"
+      },
+      "deviations": [
+        "Use raw RNA counts for cells already retained. Require 50 observations per capture and explicit minimum gaps to handle zero MAD.",
+        "Use human or mouse MT- symbols or skip mitochondrial checks. Append flags without dropping cells."
+      ],
+      "parameters": [
+        {
+          "key": "capture-column",
+          "label": "Capture ID (blank for one capture)",
+          "type": "text",
+          "pattern": "column",
+          "role": "design",
+          "maxLength": 64,
+          "default": "orig.ident"
+        },
+        {
+          "key": "mitochondrial",
+          "label": "Mitochondrial check",
+          "type": "choice",
+          "role": "design",
+          "options": [
+            "symbols",
+            "skip"
+          ],
+          "default": "symbols"
+        },
+        {
+          "key": "nmads",
+          "type": "number",
+          "min": 1,
+          "max": 10,
+          "default": 3,
+          "role": "design",
+          "label": "MAD multiplier"
+        },
+        {
+          "key": "min-log-gap",
+          "type": "number",
+          "min": 0,
+          "max": 5,
+          "default": 0.5,
+          "role": "design",
+          "label": "Minimum log2 depth and detection gap"
+        },
+        {
+          "key": "min-mito-gap",
+          "type": "number",
+          "min": 0,
+          "max": 50,
+          "default": 3,
+          "role": "design",
+          "label": "Minimum mitochondrial percentage point gap"
+        }
+      ],
+      "outputs": {
+        "summary": {
+          "type": "metrics",
+          "label": "Summary"
+        },
+        "analysis": {
+          "type": "rds",
+          "label": "Flagged observations"
+        },
+        "cutoffs": {
+          "type": "table",
+          "label": "Capture thresholds"
+        }
+      },
+      "summaryOutput": "summary",
+      "metrics": [
+        {
+          "key": "n_flagged",
+          "label": "flagged observations",
+          "kind": "quality"
+        },
+        {
+          "key": "n_captures",
+          "label": "captures",
+          "kind": "descriptive"
+        }
+      ],
+      "resources": {
+        "cpus": 1,
+        "memoryMiB": 16384,
+        "maxWallSeconds": 5400
+      },
+      "accepts": [
+        "seurat-qc-cluster",
+        "seurat-multisample",
+        "trusted:subset-cells",
+        "trusted:recluster-integrate",
+        "trusted:label-clusters",
+        "trusted:cell-cycle",
+        "trusted:module-score",
+        "trusted:annotate-singler",
+        "trusted:score-ucell"
+      ]
     }
   ]
 }
