@@ -53,6 +53,7 @@ See the [study-design review](../docs/study-designs.md) for assay-specific examp
 | `spatial-svg` | Seurat spatial vignette (Moran's I) | Visium, imaging | Spatially variable genes |
 | `spatial-banksy` | SeuratWrappers BANKSY vignette | Visium, imaging | Tissue domains / spatially informed clusters |
 | `spatial-niches` | Seurat image-based vignette (`BuildNicheAssay`) | imaging (Xenium, CosMx, MERFISH) | Cellular niches |
+| `xenium-qc` | Seurat Xenium tutorial | imaging | Review transcript counts and segmentation metadata |
 | `spatial-enrichment` | Squidpy neighborhood enrichment | Visium, imaging | Within-field permutation z-scores |
 | `spatial-cooccurrence` | Squidpy co-occurrence | Visium, imaging | Label association by radius and field |
 

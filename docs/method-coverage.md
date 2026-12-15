@@ -80,3 +80,7 @@ No additional batch adjustment is fitted. Check confounding before use. DESeq2 c
 ### sample-diversity · verified with vegan 2.6-10
 
 [vegan diversity examples](https://github.com/vegandevs/vegan/blob/29d863aa0995c0d563dabffd55a72d1dffe5044d/man/diversity.Rd). Use consistent annotations and comparable sampling depth. Rare types influence richness more than inverse Simpson. Exponentiated natural-log Shannon entropy gives the number of equally abundant types with the same diversity. One type has undefined evenness. Sampling and segmentation differences can shift these summaries. Use composition models for type-specific contrasts. The fixture in `r-backend/tests/test_sample_diversity.R` verifies pure and equal mixtures and missing labels.
+
+### xenium-qc · verified on a synthetic Xenium assay
+
+[Seurat imaging tutorial](https://github.com/satijalab/seurat/blob/51b449b477fd3f63593f6c783daaac8d72a06dc6/vignettes/spatial_vignette_2.Rmd#L202-L229). Start from a saved object with a raw Xenium assay. Enter both area columns in the same units to check impossible geometry, or leave both blank. Zero nuclear area alone is not flagged. Review the saved xqc_ metadata and per-field table before subsetting. Density is transcripts per supplied area unit. Flags do not validate actual boundaries, unassigned transcripts or negative controls. Native Xenium import remains a separate gap. The test in `r-backend/tests/test_xenium_qc.R` covers empty cells, missing area inputs, impossible geometry and overwrite protection.

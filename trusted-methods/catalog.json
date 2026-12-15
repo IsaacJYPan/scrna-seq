@@ -3960,6 +3960,118 @@
         "trusted:spatial-niches",
         "trusted:annotate-singler"
       ]
+    },
+    {
+      "key": "xenium-qc",
+      "version": "1.0.0",
+      "title": "Xenium transcript and segmentation QC",
+      "summary": "Flag low-signal cells from Xenium counts. Optionally check area consistency and calculate transcript density from segmentation metadata. Retains all cells.",
+      "category": "qc",
+      "modalities": [
+        "imaging"
+      ],
+      "entry": "methods/xenium-qc.R",
+      "packages": [
+        "SeuratObject",
+        "Matrix"
+      ],
+      "provenance": {
+        "kind": "vignette",
+        "title": "Seurat Xenium QC",
+        "url": "https://github.com/satijalab/seurat/blob/51b449b477fd3f63593f6c783daaac8d72a06dc6/vignettes/spatial_vignette_2.Rmd",
+        "upstream": "satijalab/seurat vignettes/spatial_vignette_2.Rmd",
+        "citation": "Satija Lab. Seurat analysis of imaging-based spatial data, Mouse Brain: 10x Genomics Xenium In Situ.",
+        "reviewedAgainst": "satijalab/seurat 51b449b477fd3f63593f6c783daaac8d72a06dc6"
+      },
+      "deviations": [
+        "Save review flags instead of removing empty cells. Optional area checks use precomputed metadata. Field summaries replace violin plots."
+      ],
+      "parameters": [
+        {
+          "key": "field-column",
+          "label": "Field ID (blank pools all cells)",
+          "type": "text",
+          "pattern": "column",
+          "role": "design",
+          "maxLength": 64,
+          "default": ""
+        },
+        {
+          "key": "area-column",
+          "label": "Cell area (optional)",
+          "type": "text",
+          "pattern": "column",
+          "role": "design",
+          "maxLength": 64,
+          "default": ""
+        },
+        {
+          "key": "nucleus-column",
+          "label": "Nuclear area (optional)",
+          "type": "text",
+          "pattern": "column",
+          "role": "design",
+          "maxLength": 64,
+          "default": ""
+        },
+        {
+          "key": "min-counts",
+          "type": "integer",
+          "min": 1,
+          "max": 100000,
+          "default": 1,
+          "role": "design",
+          "label": "Minimum transcripts"
+        },
+        {
+          "key": "min-genes",
+          "type": "integer",
+          "min": 1,
+          "max": 10000,
+          "default": 1,
+          "role": "design",
+          "label": "Minimum detected genes"
+        }
+      ],
+      "outputs": {
+        "summary": {
+          "type": "metrics",
+          "label": "Summary"
+        },
+        "analysis": {
+          "type": "rds",
+          "label": "Annotated Xenium analysis"
+        },
+        "fields": {
+          "type": "table",
+          "label": "Per-field quality summary"
+        }
+      },
+      "summaryOutput": "summary",
+      "metrics": [
+        {
+          "key": "n_cells",
+          "label": "cells assessed",
+          "kind": "descriptive"
+        },
+        {
+          "key": "n_review",
+          "label": "cells flagged",
+          "kind": "quality"
+        }
+      ],
+      "resources": {
+        "cpus": 1,
+        "memoryMiB": 16384,
+        "maxWallSeconds": 5400
+      },
+      "accepts": [
+        "trusted:label-clusters",
+        "trusted:recluster-integrate",
+        "trusted:subset-cells",
+        "trusted:annotate-singler",
+        "trusted:spatial-banksy"
+      ]
     }
   ]
 }
