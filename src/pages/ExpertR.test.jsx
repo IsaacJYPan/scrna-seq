@@ -224,8 +224,12 @@ describe('ExpertR', () => {
     );
     fireEvent.click(screen.getByRole('button', { name: /run r analysis/i }));
     expect(await screen.findByText(/run submitted/i)).toBeInTheDocument();
-    const poll = setInterval.mock.calls.find(([, ms]) => ms === 3000)?.[0];
-    expect(poll).toBeTypeOf('function');
+    // The poll starts in an effect after the submitted run renders.
+    const poll = await waitFor(() => {
+      const found = setInterval.mock.calls.find(([, ms]) => ms === 3000)?.[0];
+      expect(found).toBeTypeOf('function');
+      return found;
+    });
     poll();
     expect(await screen.findByText(/run finished/i)).toBeInTheDocument();
     expect(window.electronAPI.getProjectJob).toHaveBeenCalledWith('proj_private_1', 'job_internal_123');
