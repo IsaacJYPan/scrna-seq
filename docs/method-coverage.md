@@ -33,7 +33,7 @@ Run `npm run test:r-trusted-numerics` from a checkout with R and the trusted dep
 ### Open work
 
 - [NicheNet](https://doi.org/10.1038/s41592-019-0667-5) and [MultiNicheNet](https://github.com/saeyslab/multinichenetr) need offline species-specific resources. The comparison workflow below covers descriptive CellChat.
-- Xenium geometry and molecule import, HD segmentation, automatic and deformable tissue registration, external reference files and more general covariate models remain open. Verify input contracts before extending these workflows.
+- Xenium geometry and molecule import, HD 2 µm import and image segmentation, automatic and deformable tissue registration, external reference files and more general covariate models remain open. Verify input contracts before extending these workflows.
 - Reassess RNA velocity, CNV, raw repertoire import and motif-pruned regulatory networks against literature and available data types before declaring coverage complete.
 
 ## Continued verification
@@ -88,7 +88,7 @@ No additional batch adjustment is fitted. Check confounding before use. DESeq2 c
 
 ### xenium-qc · verified on a synthetic Xenium assay
 
-[Seurat imaging tutorial](https://github.com/satijalab/seurat/blob/51b449b477fd3f63593f6c783daaac8d72a06dc6/vignettes/spatial_vignette_2.Rmd#L202-L229). Start from a saved object with a raw Xenium assay. Enter both area columns in the same units to check impossible geometry, or leave both blank. Zero nuclear area alone is not flagged. Review the saved xqc_ metadata and per-field table before subsetting. Density is transcripts per supplied area unit. Flags do not validate actual boundaries, unassigned transcripts or negative controls. Native Xenium import remains a separate gap. The test in `r-backend/tests/test_xenium_qc.R` covers empty cells, missing area inputs, impossible geometry and overwrite protection.
+[Seurat imaging tutorial](https://github.com/satijalab/seurat/blob/51b449b477fd3f63593f6c783daaac8d72a06dc6/vignettes/spatial_vignette_2.Rmd#L202-L229). Start from a saved object with a raw Xenium assay. Enter both area columns in the same units to check impossible geometry, or leave both blank. Zero nuclear area alone is not flagged. Review the saved xqc_ metadata and per-field table before subsetting. Density is transcripts per supplied area unit. Flags do not validate actual boundaries, unassigned transcripts or negative controls. For HDF5 matrices see xenium-controls below. Geometry and molecule import remain open. The test in `r-backend/tests/test_xenium_qc.R` covers empty cells, missing area inputs, impossible geometry and overwrite protection.
 
 ### visium-hd-resolution · verified on two synthetic resolutions
 
@@ -132,7 +132,7 @@ No additional batch adjustment is fitted. Check confounding before use. DESeq2 c
 
 ### visium-hd-sketch · verified with Seurat 5.2.1
 
-[Seurat HD tutorial](https://github.com/satijalab/seurat/blob/51b449b477fd3f63593f6c783daaac8d72a06dc6/vignettes/visiumhd_analysis_vignette.Rmd). Select one raw bin assay from one section after tissue filtering. Leverage sampling can overrepresent unusual profiles. Use full projected bin totals for descriptive coverage. Inspect hd_score, hd_cluster and hd_sketch in metadata. Compare across sketch sizes and confirm small regions in tissue. BANKSY includes neighboring expression, while this workflow uses expression alone. Bins can mix cells. The test samples 200 of 600 bins, checks over 95% cluster purity for planted populations and rejects an oversized sketch. Whole-slide memory use remains untested.
+[Seurat HD tutorial](https://github.com/satijalab/seurat/blob/51b449b477fd3f63593f6c783daaac8d72a06dc6/vignettes/visiumhd_analysis_vignette.Rmd). Select one raw bin assay from one section after tissue filtering. The standard ZIP import names this assay Spatial. Leverage sampling can overrepresent unusual profiles. Use full projected bin totals for descriptive coverage. Inspect hd_score, hd_cluster and hd_sketch in metadata. Compare across sketch sizes and confirm small regions in tissue. BANKSY includes neighboring expression, while this workflow uses expression alone. Bins can mix cells. The test samples 200 of 600 bins, checks over 95% cluster purity for planted populations and rejects an oversized sketch. Whole-slide memory use remains untested.
 
 ### communication-natmi · verified with CellChat 2.1.2
 
@@ -203,3 +203,7 @@ After reviewing barcode calls, run subset-cells on emptydrops_call and keep none
 ### spatial-cross-l · verified with spatstat Kcross
 
 [spicyR paper](https://doi.org/10.1093/bioinformatics/btac268) and [cross-L tutorial](https://github.com/bioc/spicyR/blob/a906b18478d6882e253f6ae5b4355368379f243c/vignettes/spicyR.Rmd#L96-L121). Prespecify one pair and radius. Use unique field IDs with common measured rectangular bounds, common units and comparable sampling. The field statistic is translation-corrected cross-L minus radius. Spatial gradients or holes can bias this homogeneous reference. A positive difference indicates greater relative proximity in the test arm. Fields contribute equally within each donor and arm. The test requires exchangeable donor labels or within-pair swaps. It omits spicyR’s precision weighting and mixed model. Correct across multiple planned comparisons separately. The planted test checks 32 fields from eight paired donors, a separated reference with centered L of −5, a paired p-value of 0.0075 with 1,999 randomizations, independent groups and invalid donor reuse.
+
+### visium-hd-segments · numerically verified on prepared objects, standard import blocked
+
+[Bin2cell paper](https://doi.org/10.1093/bioinformatics/btae546) and [upstream functions](https://github.com/Teichlab/bin2cell/blob/e3b98b19bd928d2dde99e23b671441966ee40605/bin2cell/bin2cell.py). Supply one 2 µm assay with integer array positions and precomputed positive segment IDs, with zero for background. The standard spatial ZIP loader enforces an 8 µm minimum for memory reasons and cannot supply this object. Do not substitute coarser bins. Original labels are kept at radius zero. Optional Euclidean expansion leaves ties between segments unassigned. No histology inference or PCA tie breaking is performed. The new Spatial assay sums raw counts and averages array coordinates in micrometers. Retain the input for donor metadata, image alignment and mask review. A 21-bin fixture checks zero and nonzero radii, ambiguous boundaries, malformed IDs, multiple sections and conservation of 774 assigned plus 129 unassigned UMIs. A second test aggregates 1,600 bins to 400 profiles and recovers a planted gradient with SPARK-X. Whole-slide mask generation and standard end-to-end import remain open.

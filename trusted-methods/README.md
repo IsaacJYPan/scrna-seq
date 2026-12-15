@@ -36,6 +36,7 @@ See the [study-design review](../docs/study-designs.md) for assay-specific examp
 | `variance-scran` | scran variance modelling | sc/snRNA | Select variable genes with optional donor blocks |
 | `annotate-singler` | SingleR book | all | Reference cell-type annotation (celldex references) |
 | `transfer-labels` | Seurat mapping vignette | sc/snRNA | Reference and query subsets in one saved analysis |
+| `visium-hd-segments` | Bin2cell | Visium HD | Requires prepared 2 µm bins with segmentation labels |
 | `spatial-cross-l` | Canete et al. cross-L | imaging | Donor randomization for nested fields |
 | `xenium-controls` | Seurat LoadXenium | imaging | Negative probe and codeword counts by cell and field |
 | `spatial-register` | Zeira et al. Procrustes step | Visium and imaging | Two sections with matched landmarks |

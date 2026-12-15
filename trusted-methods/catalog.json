@@ -5294,7 +5294,7 @@
           "pattern": "column",
           "role": "design",
           "maxLength": 64,
-          "default": "Spatial.008um"
+          "default": "Spatial"
         },
         {
           "key": "sketch-size",
@@ -7001,7 +7001,8 @@
         "trusted:annotate-singler",
         "trusted:spatial-banksy",
         "trusted:spatial-niches",
-        "trusted:visium-hd-sketch"
+        "trusted:visium-hd-sketch",
+        "trusted:visium-hd-segments"
       ]
     },
     {
@@ -7468,6 +7469,131 @@
         "trusted:annotate-singler",
         "trusted:spatial-banksy",
         "trusted:spatial-niches"
+      ]
+    },
+    {
+      "key": "visium-hd-segments",
+      "version": "1.0.0",
+      "title": "Visium HD bins to segmented profiles",
+      "summary": "Requires preannotated 2 µm bins unavailable in the standard ZIP loader. Aggregate by segment with optional nearest-label expansion.",
+      "category": "spatial",
+      "modalities": [
+        "visium"
+      ],
+      "entry": "methods/visium-hd-segments.R",
+      "packages": [
+        "Matrix",
+        "BiocNeighbors",
+        "SeuratObject"
+      ],
+      "provenance": {
+        "kind": "paper-repository",
+        "title": "Bin2cell label expansion and aggregation",
+        "url": "https://github.com/Teichlab/bin2cell/blob/e3b98b19bd928d2dde99e23b671441966ee40605/bin2cell/bin2cell.py",
+        "upstream": "Teichlab/bin2cell expand_labels and bin_to_cell",
+        "citation": "Polański et al. Bin2cell reconstructs cells from high resolution Visium HD data. Bioinformatics, 2024.",
+        "doi": "10.1093/bioinformatics/btae546",
+        "reviewedAgainst": "Teichlab/bin2cell e3b98b19bd928d2dde99e23b671441966ee40605"
+      },
+      "deviations": [
+        "Start from precomputed integer labels in one section. No image segmentation or destriping. Radius zero preserves original assignments.",
+        "Leave ties across objects unassigned instead of using expression PCA. Return a new Spatial object with array-relative centroids in micrometers and no histology image."
+      ],
+      "parameters": [
+        {
+          "key": "assay",
+          "label": "2 µm assay",
+          "type": "text",
+          "pattern": "column",
+          "role": "design",
+          "maxLength": 64,
+          "default": "Spatial.002um"
+        },
+        {
+          "key": "section",
+          "label": "Section ID",
+          "type": "text",
+          "pattern": "column",
+          "role": "design",
+          "maxLength": 64,
+          "default": "section"
+        },
+        {
+          "key": "segment",
+          "label": "Segment ID (0 for unassigned)",
+          "type": "text",
+          "pattern": "column",
+          "role": "design",
+          "maxLength": 64,
+          "default": "segment_id"
+        },
+        {
+          "key": "column",
+          "label": "Integer array column",
+          "type": "text",
+          "pattern": "column",
+          "role": "design",
+          "maxLength": 64,
+          "default": "array_col"
+        },
+        {
+          "key": "row",
+          "label": "Integer array row",
+          "type": "text",
+          "pattern": "column",
+          "role": "design",
+          "maxLength": 64,
+          "default": "array_row"
+        },
+        {
+          "key": "radius",
+          "type": "integer",
+          "min": 0,
+          "max": 5,
+          "default": 0,
+          "role": "design",
+          "label": "Expansion radius in bins"
+        }
+      ],
+      "outputs": {
+        "summary": {
+          "type": "metrics",
+          "label": "Summary"
+        },
+        "analysis": {
+          "type": "rds",
+          "label": "Aggregated segment counts"
+        },
+        "segments": {
+          "type": "table",
+          "label": "Segment size and centroids"
+        }
+      },
+      "summaryOutput": "summary",
+      "metrics": [
+        {
+          "key": "n_segments",
+          "label": "segments",
+          "kind": "quality"
+        },
+        {
+          "key": "n_unassigned",
+          "label": "unassigned bins",
+          "kind": "quality"
+        },
+        {
+          "key": "n_ambiguous",
+          "label": "ambiguous bins",
+          "kind": "quality"
+        }
+      ],
+      "resources": {
+        "cpus": 1,
+        "memoryMiB": 16384,
+        "maxWallSeconds": 5400
+      },
+      "accepts": [
+        "spatial-seurat"
       ]
     }
   ]
