@@ -77,7 +77,7 @@ the same test and a candidate for consolidation. The complete list is generated
 from the catalog in [docs/workflow-releases.md](../docs/workflow-releases.md).
 
 Compositions of methods live in [`workflows.json`](workflows.json): atlas
-cleanup, disease-vs-control atlas, Visium domains, and imaging niches. The builder
+cleanup, disease-vs-control atlas, Visium domains, imaging niches and scran feature selection. The builder
 refuses a chain that a method's `accepts` list does not declare.
 
 ## The trust model, and the trade-off it makes
@@ -135,11 +135,11 @@ an ad hoc script. The library is meant to grow by one reviewed method at a time.
 - **Image-based data (Xenium, CosMx, MERFISH)** has no upload type yet. These
   methods work on such objects in the workbench (for example an uploaded Seurat
   RDS), but agents cannot start from them until a dataset type and release exist.
-- **Two-input methods** are not supported by the job contract yet: label transfer
+- The transfer-labels method can use labeled and unlabeled cells in one saved RNA assay. **Two-input methods** are not supported by the job contract yet: label transfer
   or deconvolution from a separate single-cell reference (Seurat anchors, RCTD),
   and integration of a separately processed object.
 - **Not covered:** RNA velocity (needs spliced/unspliced counts), CNV inference,
-  TCR/BCR, ATAC/multiome, and GRN/regulon analysis. These are candidates for
+  TCR/BCR, ATAC/multiome, and de novo regulatory network inference. These are candidates for
   the next reviewed methods.
 
 ## Runtime requirements

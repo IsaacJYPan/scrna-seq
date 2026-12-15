@@ -1,0 +1,41 @@
+#!/usr/bin/env node
+// Run each numerical fixture in its own R process from the repository root.
+import { spawnSync } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
+const root = fileURLToPath(new URL('../', import.meta.url));
+const fixtures = [
+  'cluster_stability',
+  'compare_cellchat',
+  'design_deseq2',
+  'diffusion_map',
+  'doublets_finder',
+  'longitudinal_voom',
+  'niche_abundance',
+  'normalize_scran',
+  'paired_abundance',
+  'sample_diversity',
+  'sample_dorothea',
+  'sample_gsva',
+  'sample_progeny',
+  'score_aucell',
+  'spatial_cooccurrence',
+  'spatial_enrichment',
+  'spatial_ripley',
+  'transfer_labels',
+  'trusted_batch',
+  'variance_scran',
+  'visium_hd_resolution',
+  'xenium_qc',
+];
+const failed = [];
+for (const name of fixtures) {
+  const path = `r-backend/tests/test_${name}.R`;
+  const result = spawnSync('Rscript', [path], { cwd: root, stdio: 'inherit' });
+  if (result.error) throw result.error;
+  if (result.status !== 0) failed.push(name);
+  console.log(`${result.status === 0 ? 'PASS' : 'FAIL'} ${path}`);
+}
+if (failed.length) {
+  console.error('Failed fixtures', failed.join(', '));
+  process.exitCode = 1;
+}

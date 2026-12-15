@@ -28,8 +28,14 @@ The detection filter and gene cap define the tested family. The default fits up 
 
 - Prior addition · paired-abundance. Two matched samples per donor. Run `npm run test:r-paired-abundance`.
 - Batch 1 · Run `npm run test:r-trusted-batch` with SeuratObject, UCell 2.14.0, miloR 2.6.0 and tradeSeq 1.24.0. Synthetic Seurat inputs exercise rank scores, a directional shift in eight independent samples, gene association along a known trajectory, and invalid inputs. Lineage metadata is simulated. These tests do not establish published-cohort reproduction or deployed sandbox compatibility.
-- Next · review [NicheNet](https://doi.org/10.1038/s41592-019-0667-5), [MultiNicheNet](https://github.com/saeyslab/multinichenetr) and [comparative CellChat](https://github.com/jinworks/CellChat). Check versioned offline priors, licensing and species coverage. Distinguish receiver target prediction, replicated contrasts and descriptive network comparison.
-- Further gaps · repeated measures and covariate models, [RCTD](https://doi.org/10.1038/s41587-021-00830-w) and reference mapping, HD bin versus segmentation sensitivity, Xenium segmentation QC and donor-level neighborhood comparisons. Check evidence and input support for each before implementation. Append references, status and remaining validation after each batch.
+Run `npm run test:r-trusted-numerics` from a checkout with R and the trusted dependencies installed. Each fixture runs in a fresh process. A missing package fails the suite. All 22 fixture scripts through transfer-labels passed in the development environment. Package versions are recorded below where they differ from the target Bioconductor release. The remaining pre-existing methods do not all have numerical fixtures. The production image and end-to-end project approvals need separate validation.
+
+### Open work
+
+- [NicheNet](https://doi.org/10.1038/s41592-019-0667-5) and [MultiNicheNet](https://github.com/saeyslab/multinichenetr) need offline species-specific resources. The comparison workflow below covers descriptive CellChat.
+- Evaluate [RCTD](https://doi.org/10.1038/s41587-021-00830-w) with an embedded reference. The original dmcable/spacexr repository bundles its Q matrices. The Bioconductor implementation normally fetches them into a cache.
+- Native Xenium input, HD segmentation and sketch projection, tissue registration, external reference files and more general covariate models remain open. Verify input contracts before extending these workflows.
+- Reassess RNA velocity, CNV, repertoire analysis and de novo network inference against literature and available data types before declaring coverage complete.
 
 ## Continued verification
 
