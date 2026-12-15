@@ -6732,6 +6732,129 @@
         "trusted:annotate-singler",
         "trusted:score-ucell"
       ]
+    },
+    {
+      "key": "integration-lisi",
+      "version": "1.0.0",
+      "title": "Local batch and cell-type diversity",
+      "summary": "Measure local batch mixing and cell-type separation on a saved embedding using the local inverse Simpson index.",
+      "category": "integration",
+      "modalities": [
+        "scrna",
+        "snrna"
+      ],
+      "entry": "methods/integration-lisi.R",
+      "packages": [
+        "lisi",
+        "SeuratObject"
+      ],
+      "provenance": {
+        "kind": "paper-repository",
+        "title": "LISI compute_lisi",
+        "url": "https://github.com/immunogenomics/LISI/blob/a917556310d8d2c66833dcc35aa3d0f4d1b6e0f4/R/utils.R",
+        "upstream": "immunogenomics/LISI R/utils.R",
+        "citation": "Korsunsky et al. Fast, sensitive and accurate integration of single-cell data with Harmony. Nature Methods, 2019.",
+        "doi": "10.1038/s41592-019-0619-0",
+        "reviewedAgainst": "lisi 1.0 commit a917556310d8d2c66833dcc35aa3d0f4d1b6e0f4"
+      },
+      "deviations": [
+        "Measure raw iLISI and cLISI on the same full embedding with exact neighbor search and report medians per biological type.",
+        "Require at least one biological type across batches. No graph rescaling, correction or ranking of integration algorithms."
+      ],
+      "parameters": [
+        {
+          "key": "reduction",
+          "label": "Embedding",
+          "type": "text",
+          "pattern": "column",
+          "role": "design",
+          "maxLength": 64,
+          "default": "pca"
+        },
+        {
+          "key": "dims",
+          "type": "integer",
+          "min": 2,
+          "max": 100,
+          "default": 20,
+          "role": "design",
+          "label": "Dimensions"
+        },
+        {
+          "key": "batch-column",
+          "label": "Technical batch",
+          "type": "text",
+          "pattern": "column",
+          "role": "design",
+          "maxLength": 64,
+          "default": "batch"
+        },
+        {
+          "key": "label-column",
+          "label": "Independent biological label",
+          "type": "text",
+          "pattern": "column",
+          "role": "design",
+          "maxLength": 64,
+          "default": "cell_type"
+        },
+        {
+          "key": "perplexity",
+          "type": "integer",
+          "min": 3,
+          "max": 100,
+          "default": 30,
+          "role": "design",
+          "label": "Neighborhood perplexity"
+        }
+      ],
+      "outputs": {
+        "summary": {
+          "type": "metrics",
+          "label": "Summary"
+        },
+        "types": {
+          "type": "table",
+          "label": "Per-type diagnostics"
+        },
+        "scores": {
+          "type": "table",
+          "label": "Local diversity by cell"
+        }
+      },
+      "summaryOutput": "summary",
+      "metrics": [
+        {
+          "key": "n_cells",
+          "label": "cells",
+          "kind": "quality"
+        },
+        {
+          "key": "median_ilisi",
+          "label": "median batch diversity",
+          "kind": "descriptive"
+        },
+        {
+          "key": "median_clisi",
+          "label": "median type diversity",
+          "kind": "descriptive"
+        }
+      ],
+      "resources": {
+        "cpus": 1,
+        "memoryMiB": 16384,
+        "maxWallSeconds": 5400
+      },
+      "accepts": [
+        "seurat-multisample",
+        "trusted:subset-cells",
+        "trusted:recluster-integrate",
+        "trusted:label-clusters",
+        "trusted:cell-cycle",
+        "trusted:module-score",
+        "trusted:annotate-singler",
+        "trusted:score-ucell"
+      ]
     }
   ]
 }
