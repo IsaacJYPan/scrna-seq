@@ -4739,6 +4739,101 @@
         "trusted:annotate-singler",
         "trusted:score-ucell"
       ]
+    },
+    {
+      "key": "normalize-scran",
+      "version": "1.0.0",
+      "title": "Pooling normalization (scran)",
+      "summary": "Estimate cell-specific size factors by pooling within preliminary clusters. Save log2-normalized values in a separate scran assay and retain raw RNA.",
+      "category": "normalization",
+      "modalities": [
+        "scrna",
+        "snrna"
+      ],
+      "entry": "methods/normalize-scran.R",
+      "packages": [
+        "scran",
+        "scuttle",
+        "SingleCellExperiment",
+        "SummarizedExperiment",
+        "Matrix",
+        "SeuratObject"
+      ],
+      "provenance": {
+        "kind": "vignette",
+        "title": "scran scran",
+        "url": "https://github.com/bioc/scran/blob/e2abe9b8dc12a5c87bdaff8ecb17bd182f639fc9/vignettes/scran.Rmd",
+        "upstream": "scran vignettes/scran.Rmd",
+        "citation": "Lun et al. Pooling across cells to normalize single-cell RNA sequencing data with many zero counts. Genome Biology, 2016.",
+        "doi": "10.1186/s13059-016-0947-7",
+        "reviewedAgainst": "scran 1.38.1 (Bioconductor 3.22)"
+      },
+      "deviations": [
+        "Use quickCluster unless given existing groups. Require 100 cells and at least 21 cells per pooling group. Save a new assay without changing the default."
+      ],
+      "parameters": [
+        {
+          "key": "cluster-column",
+          "label": "Pooling groups (blank uses quickCluster)",
+          "type": "text",
+          "pattern": "column",
+          "role": "design",
+          "maxLength": 64,
+          "default": ""
+        },
+        {
+          "key": "min-mean",
+          "type": "number",
+          "min": 0.001,
+          "max": 10,
+          "default": 0.1,
+          "role": "design",
+          "label": "Minimum mean count"
+        }
+      ],
+      "outputs": {
+        "summary": {
+          "type": "metrics",
+          "label": "Summary"
+        },
+        "groups": {
+          "type": "table",
+          "label": "Size factor diagnostics by pool"
+        },
+        "analysis": {
+          "type": "rds",
+          "label": "Analysis with scran logcounts"
+        }
+      },
+      "summaryOutput": "summary",
+      "metrics": [
+        {
+          "key": "n_cells",
+          "label": "cells normalized",
+          "kind": "descriptive"
+        },
+        {
+          "key": "n_groups",
+          "label": "pooling groups",
+          "kind": "descriptive"
+        }
+      ],
+      "resources": {
+        "cpus": 1,
+        "memoryMiB": 16384,
+        "maxWallSeconds": 5400
+      },
+      "accepts": [
+        "seurat-qc-cluster",
+        "seurat-multisample",
+        "trusted:subset-cells",
+        "trusted:recluster-integrate",
+        "trusted:label-clusters",
+        "trusted:cell-cycle",
+        "trusted:module-score",
+        "trusted:annotate-singler",
+        "trusted:score-ucell"
+      ]
     }
   ]
 }

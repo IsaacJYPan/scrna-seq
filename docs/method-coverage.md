@@ -104,3 +104,7 @@ No additional batch adjustment is fitted. Check confounding before use. DESeq2 c
 ### cluster-stability · verified with bluster 1.16.0
 
 [bluster diagnostics](https://github.com/bioc/bluster/blob/b47a2df6c8993c280830578fc0bb5d712d8e7f7b/vignettes/diagnostics.Rmd). Compare k-means partitions on the same embedding. The bootstrap resamples cells with replacement and refits clustering. The median adjusted Rand index measures agreement on the sampled cells. Local purity measures same-label neighbors. Broad populations can score highly while hiding rare states, so the workflow does not automatically choose a cluster count. These scores do not assess donor replication or Seurat graph resolution. The synthetic fixture in `r-backend/tests/test_cluster_stability.R` checks isolated populations, repeatability and invalid cluster counts.
+
+### normalize-scran · verified with scran 1.34.0 and scuttle 1.16.0
+
+[Pooling for normalization](https://doi.org/10.1186/s13059-016-0947-7) estimates size factors from pooled counts to reduce sensitivity to sparse profiles. Use raw counts after removing empty cells. Use broad populations for pooling, or leave the column blank to run quickCluster. The new scran assay contains log2-normalized data only. Select it explicitly for downstream steps that support this scale. The default RNA assay and original embeddings are unchanged. The test in `r-backend/tests/test_normalize_scran.R` checks both grouping paths, planted depth, the normalization formula, unchanged RNA counts and invalid columns.
