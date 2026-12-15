@@ -33,7 +33,7 @@ Run `npm run test:r-trusted-numerics` from a checkout with R and the trusted dep
 ### Open work
 
 - [NicheNet](https://doi.org/10.1038/s41592-019-0667-5) and [MultiNicheNet](https://github.com/saeyslab/multinichenetr) need offline species-specific resources. The comparison workflow below covers descriptive CellChat.
-- Native Xenium input, HD segmentation, automatic and deformable tissue registration, external reference files and more general covariate models remain open. Verify input contracts before extending these workflows.
+- Xenium geometry and molecule import, HD segmentation, automatic and deformable tissue registration, external reference files and more general covariate models remain open. Verify input contracts before extending these workflows.
 - Reassess RNA velocity, CNV, raw repertoire import and motif-pruned regulatory networks against literature and available data types before declaring coverage complete.
 
 ## Continued verification
@@ -195,3 +195,7 @@ After reviewing barcode calls, run subset-cells on emptydrops_call and keep none
 ### spatial-register · verified with base R linear algebra
 
 [PASTE](https://doi.org/10.1038/s41592-022-01459-6) and its [Procrustes step](https://github.com/raphael-group/paste/blob/5f0d58c67c7ad2b51ccdf67bad3c31df761fd9bc/src/paste/visualization.py). This supervised adaptation needs two sections in one object, common coordinate units and 4 to 200 unique, spatially distributed landmark pairs. Leave all other landmark entries blank or missing. Inspect held-out errors, especially at tissue borders. Rotation and translation cannot fix local deformation. Allow mirroring only when supported by section orientation. The method adds registered_x and registered_y. It preserves the native coordinates, images and separate sampling units. No transport plan is inferred. The fixture recovers an exact rotation and translation on shuffled pairs and unmarked points, checks reflection opt-in, detects landmark perturbation and rejects duplicate labels.
+
+### xenium-controls · verified with Seurat 5.2.1 and hdf5r
+
+[Seurat assay mapping](https://github.com/satijalab/seurat/blob/51b449b477fd3f63593f6c783daaac8d72a06dc6/R/convenience.R#L258-L281) and [Xenium study](https://doi.org/10.1038/s41467-023-43458-x). Import one cell_feature_matrix.h5 as 10x HDF5. Set minCells and minFeatures to zero, disable filtering and stop after QC. This keeps assigned Gene Expression counts in RNA and negative controls in ControlProbe and ControlCodeword. Use a blank field setting if no field metadata are present. Negative probes and codewords capture different possible sources of background. Compare panels with consistent chemistry. Means divide by both field cell count and panel size. The diagnostics do not estimate a false discovery rate or account for unassigned transcripts. The separate xenium-qc method now accepts this result. Geometry, boundaries, molecule coordinates and quality values require further inputs. A synthetic HDF5 test verifies all 69 control counts, per-feature normalization, one control-only cell, downstream QC and rejection of missing panels.

@@ -3993,7 +3993,8 @@
         "reviewedAgainst": "satijalab/seurat 51b449b477fd3f63593f6c783daaac8d72a06dc6"
       },
       "deviations": [
-        "Save review flags instead of removing empty cells. Optional area checks use precomputed metadata. Field summaries replace violin plots."
+        "Save review flags instead of removing empty cells. Optional area checks use precomputed metadata. Field summaries replace violin plots.",
+        "For 10x Xenium cell feature HDF5 imports use RNA only when both Xenium negative control panels are present."
       ],
       "parameters": [
         {
@@ -4079,7 +4080,9 @@
         "trusted:recluster-integrate",
         "trusted:subset-cells",
         "trusted:annotate-singler",
-        "trusted:spatial-banksy"
+        "trusted:spatial-banksy",
+        "seurat-qc-cluster",
+        "trusted:xenium-controls"
       ]
     },
     {
@@ -7137,6 +7140,88 @@
         "trusted:spatial-banksy",
         "trusted:spatial-niches",
         "trusted:visium-hd-sketch"
+      ]
+    },
+    {
+      "key": "xenium-controls",
+      "version": "1.0.0",
+      "title": "Xenium negative-control diagnostics",
+      "summary": "Summarize negative probes and negative codewords separately by field, cell and control feature.",
+      "category": "qc",
+      "modalities": [
+        "imaging"
+      ],
+      "entry": "methods/xenium-controls.R",
+      "packages": [
+        "Matrix",
+        "SeuratObject"
+      ],
+      "provenance": {
+        "kind": "vignette",
+        "title": "Seurat LoadXenium control assays",
+        "url": "https://github.com/satijalab/seurat/blob/51b449b477fd3f63593f6c783daaac8d72a06dc6/R/convenience.R#L258-L281",
+        "upstream": "satijalab/seurat R/convenience.R LoadXenium",
+        "citation": "Satija Lab. Seurat LoadXenium data import and Xenium analysis.",
+        "reviewedAgainst": "satijalab/seurat 51b449b477fd3f63593f6c783daaac8d72a06dc6"
+      },
+      "deviations": [
+        "Read Seurat control assays or a single Xenium cell feature HDF5 capture. Report mean counts per cell per feature in each panel.",
+        "Use assigned counts only. No molecule coordinates, quality scores, decoding error rate or false discovery estimate."
+      ],
+      "parameters": [
+        {
+          "key": "field-column",
+          "label": "Field ID (blank pools all cells)",
+          "type": "text",
+          "pattern": "column",
+          "role": "design",
+          "maxLength": 64,
+          "default": ""
+        }
+      ],
+      "outputs": {
+        "summary": {
+          "type": "metrics",
+          "label": "Summary"
+        },
+        "analysis": {
+          "type": "rds",
+          "label": "Control counts per cell"
+        },
+        "fields": {
+          "type": "table",
+          "label": "Panel diagnostics by field"
+        },
+        "controls": {
+          "type": "table",
+          "label": "Negative control features"
+        }
+      },
+      "summaryOutput": "summary",
+      "metrics": [
+        {
+          "key": "n_cells",
+          "label": "cells",
+          "kind": "quality"
+        },
+        {
+          "key": "n_control_only",
+          "label": "cells with controls only",
+          "kind": "quality"
+        }
+      ],
+      "resources": {
+        "cpus": 1,
+        "memoryMiB": 16384,
+        "maxWallSeconds": 5400
+      },
+      "accepts": [
+        "seurat-qc-cluster",
+        "trusted:label-clusters",
+        "trusted:recluster-integrate",
+        "trusted:subset-cells",
+        "trusted:annotate-singler",
+        "trusted:spatial-banksy"
       ]
     }
   ]

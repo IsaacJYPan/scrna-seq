@@ -137,7 +137,9 @@ run_seurat_pipeline_core <- function(p, read_gene_expression, output_path,
     obj <- CreateSeuratObject(counts = rna, project = project,
                               min.cells = min_cells, min.features = min_features)
     if (!multi_sample && is.list(layers) && "Gene Expression" %in% names(layers)) {
-      tags <- c("Multiplexing Capture" = "HTO", "Antibody Capture" = "ADT")
+      tags <- c("Multiplexing Capture" = "HTO", "Antibody Capture" = "ADT",
+                "Negative Control Codeword" = "ControlCodeword",
+                "Negative Control Probe" = "ControlProbe")
       for (kind in intersect(names(tags), names(layers))) {
         counts <- layers[[kind]]
         # Read10X_h5 can drop dimensions and the feature ID for a singleton.

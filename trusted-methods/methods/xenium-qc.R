@@ -2,8 +2,12 @@
 # transcript and feature totals. Flag questionable segments without removal.
 analysis <- inputs$analysis
 meta <- analysis[[]]
-if (!"Xenium" %in% SeuratObject::Assays(analysis)) stop("A Xenium assay with raw counts is required.")
-assay <- analysis[["Xenium"]]
+assays <- SeuratObject::Assays(analysis)
+if ("Xenium" %in% assays) {
+  assay <- analysis[["Xenium"]]
+} else if (all(c("RNA","ControlProbe","ControlCodeword") %in% assays)) {
+  assay <- analysis[["RNA"]]
+} else stop("Use a Xenium assay or a Xenium feature matrix with both control assays.")
 if (inherits(assay, "Assay5")) assay <- SeuratObject::JoinLayers(assay, layers = "counts")
 counts <- SeuratObject::LayerData(assay, layer = "counts")
 if (!setequal(colnames(counts), rownames(meta))) stop("Xenium counts must cover every cell.")
