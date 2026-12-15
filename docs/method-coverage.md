@@ -1,0 +1,82 @@
+# Method coverage and verification
+
+Use the [release inventory](workflow-releases.md) to check what is already runnable and the [study design review](study-designs.md) to match assays to questions. The inventory includes nine built-ins, including standard figures and the study workbench. Its spatial release covers Visium and Visium HD. Check existing input support before proposing further import work.
+
+## Batch 1 · scRNA-seq and snRNA-seq
+
+Build with `npm run trusted-workflows:build`. Import the matching file from `trusted-methods/dist` under **Pipelines → Import workflow**. The isolated R image needs the trusted package layer enabled with `INSTALL_TRUSTED_METHOD_PACKAGES=true`. Existing deployments need a rebuild. Agent releases still require project approval. The [catalog](../trusted-methods/catalog.json) pins each reviewed vignette to a source revision and records differences.
+
+### Rank-based signatures · score-ucell
+
+[Andreatta and Carmona, 2021](https://doi.org/10.1016/j.csbj.2021.06.043) describe a within-cell rank statistic. Seurat AddModuleScore uses matched control genes and can change when the dataset composition changes. Choose UCell when comparing the same signature across subsets with a common feature universe and rank cutoff.
+
+Select raw RNA counts and enter unsigned sets such as `Tcell:CD3E,CD3D,CD2;Bcell:CD79A,MS4A1,CD79B`. Inspect coverage before using the saved Tcell_UCell and Bcell_UCell metadata columns. Missing genes are dropped. Scores from different panels can be incomparable. Scores are descriptive and do not test conditions.
+
+### Neighborhood abundance · abundance-milo
+
+[Differential abundance on nearest-neighbor graphs](https://doi.org/10.1038/s41587-021-01033-z) tests overlapping transcriptional neighborhoods. Propeller instead tests predefined populations. Use an existing PCA or integrated embedding and independent biological sample IDs. Set reference and test labels explicitly. At least three samples per arm is a local minimum. Technical captures and repeated donors cannot serve as independent samples. Check batch balance before fitting.
+
+The table gives a representative cell ID, neighborhood size, log fold change and weighted SpatialFDR. Positive logFC indicates enrichment in the test group. SpatialFDR reflects graph overlap in expression space. It does not measure physical proximity. Overlapping rows cannot be summed to estimate affected cells.
+
+### Pseudotime association · trajectory-tradeseq
+
+[Van den Berge et al., 2020](https://doi.org/10.1038/s41467-020-14766-3) fit smooth expression trends. First run Slingshot with a biologically justified root. Select one lineage by number, inspect its support and specify the minimum weight before testing. The method retains finite pseudotimes above or at the weight threshold and assigns retained cells fully to that lineage. It needs 30 cells and enough distinct times for the selected knots.
+
+The detection filter and gene cap define the tested family. The default fits up to 500 widely detected genes, breaking ties by assay order. Normalization uses the full count matrix. Dense fitting is limited to 200 million entries. Inspect convergence and BH-adjusted values. Failed tests remain in the adjustment family. Association can reflect branching, batch or donor structure. Use replicate-aware methods for condition effects.
+
+## Evidence and handoff
+
+- Prior addition · paired-abundance. Two matched samples per donor. Run `npm run test:r-paired-abundance`.
+- Batch 1 · Run `npm run test:r-trusted-batch` with SeuratObject, UCell 2.14.0, miloR 2.6.0 and tradeSeq 1.24.0. Synthetic Seurat inputs exercise rank scores, a directional shift in eight independent samples, gene association along a known trajectory, and invalid inputs. Lineage metadata is simulated. These tests do not establish published-cohort reproduction or deployed sandbox compatibility.
+- Next · review [NicheNet](https://doi.org/10.1038/s41592-019-0667-5), [MultiNicheNet](https://github.com/saeyslab/multinichenetr) and [comparative CellChat](https://github.com/jinworks/CellChat). Check versioned offline priors, licensing and species coverage. Distinguish receiver target prediction, replicated contrasts and descriptive network comparison.
+- Further gaps · repeated measures and covariate models, [RCTD](https://doi.org/10.1038/s41587-021-00830-w) and reference mapping, HD bin versus segmentation sensitivity, Xenium segmentation QC and donor-level neighborhood comparisons. Check evidence and input support for each before implementation. Append references, status and remaining validation after each batch.
+
+## Continued verification
+
+### compare-cellchat · verified on synthetic RNA data
+
+[CellChat comparison tutorial](https://github.com/jinworks/CellChat/blob/a0d3b2d231d46c8787177fffeac908270c253747/tutorial/Comparison_analysis_of_multiple_datasets.Rmd). Select two conditions with the same annotated populations, human or mouse gene symbols and raw RNA counts. This runs the secreted-signaling analysis separately in each arm, then subtracts reference from test for directed interaction counts and aggregate probabilities. A missing population is not a zero interaction. Check sample composition, depth and cell numbers before interpreting an edge. CellChat permutation thresholds are within-network filters. The comparison pools donors and cannot establish a condition effect.
+
+Test with `Rscript r-backend/tests/test_compare_cellchat.R`. The fixture removes a ligand, checks direction and contrast reversal, and rejects underfilled groups. Tested with the app's pinned CellChat 2.1.2 and presto. NicheNet and MultiNicheNet remain open because Zenodo denied reference access. Confirm version, licensing and offline availability before adding them.
+
+### design-deseq2 · verified on synthetic pseudobulks
+
+[DESeq2 vignette](https://github.com/bioc/DESeq2/blob/d90821a3153a27b2a6b727df7188ea7a5b8929fd/vignettes/DESeq2.Rmd). Subset to one population first. All retained cells enter their sample total. This differs from the existing edgeR method that loops over annotated populations. Set unique sample IDs. Technical replicates should share the same biological sample ID.
+
+- Independent and paired contrasts report test versus reference. Paired designs require one sample per donor per arm.
+- A continuous predictor is centered and the slope is per original unit. Use independent samples. Do not encode unordered categories as numbers.
+- A two-by-two independent design tests the difference in exposure log2 fold changes between the test and reference strata. This is an interaction, not a comparison of two p-values.
+
+No additional batch adjustment is fitted. Check confounding before use. DESeq2 can leave adjusted values missing after independent filtering. The fixture in `r-backend/tests/test_design_deseq2.R` checks all four effects and rejects conflicting sample labels and incomplete pairs. Locally tested with DESeq2 1.46.0. The runtime targets Bioconductor 3.22.
+
+### sample-gsva · verified with GSVA 2.0.5
+
+[GSVA vignette](https://github.com/bioc/GSVA/blob/56c55e323a81754c467f95c012438aff2d3b0a85/vignettes/GSVA.Rmd). Use one population, at least three samples, and signatures such as `Tcell:CD3E,CD3D,CD2`. Each sample is scored on TMM-normalized log CPM. GSVA estimates variation across the cohort, while ssGSEA ranks genes within samples and scales the resulting scores across the run. Neither option performs a condition test. Inspect excluded genes and sample size. The three-sample floor is an input check, not evidence that the cohort is sufficiently large for stable estimation. The synthetic test in `r-backend/tests/test_sample_gsva.R` checks both algorithms and missing genes.
+
+### sample-progeny · verified with PROGENy 1.32.0
+
+[PROGENy](https://doi.org/10.1038/s41467-017-02391-6) uses signed weights from perturbation studies. Choose it for downstream responses to specific signaling pathways. GSVA accepts general pathway sets without these weights. Use a single population, select human or mouse symbols, inspect target overlap and compare standardized scores only within this run. Input samples can differ in sequencing depth and cell composition. The offline model is bundled with the package. The EGFR positive-target fixture checks direction, scaling and rejection of insufficient coverage in `r-backend/tests/test_sample_progeny.R`.
+
+### sample-dorothea · verified with DoRothEA 1.22.0 and decoupleR 2.12.0
+
+[DoRothEA](https://github.com/bioc/dorothea/blob/d467b8d0dc753fbab86151fa19d8fb4e29016f9e/vignettes/dorothea.Rmd) supplies signed targets. [decoupleR](https://github.com/bioc/decoupleR/blob/ff3aa1d8dac686c11b8611a840a2b5cf30df6902/vignettes/tf_bk.Rmd) fits a univariate model per regulator and sample. Its activity statistic measures agreement with the signed targets after centering each gene across the cohort. It is not a between-group test or a direct measurement of TF abundance. Use a single population and inspect target overlap. The MYC fixture in `r-backend/tests/test_sample_dorothea.R` checks direction and insufficient coverage.
+
+### score-aucell · verified with AUCell 1.32.0
+
+[AUCell](https://github.com/bioc/AUCell/blob/a57f250c342d048ce388ef5c2c082ad6a354115a/vignettes/AUCell.Rmd) scores how quickly signature genes appear in the top ranks. UCell instead uses a rank-sum statistic. Choose an AUC fraction below the detected-gene fraction of every retained cell to avoid scoring shuffled zero counts. The stored scores are continuous. This step does not infer a new regulatory network. `r-backend/tests/test_score_aucell.R` checks enrichment, reproducibility across blocks, metadata alignment and missing genes.
+
+### spatial-enrichment · verified with BiocNeighbors 2.0.1
+
+[Squidpy neighborhood enrichment](https://github.com/scverse/squidpy/blob/bc94c0c54d0b07d4bc7fcf7d685644e3272d861b/src/squidpy/gr/_nhood.py) adapted to R. Use one Seurat image with x/y centroids or numeric metadata coordinates with globally unique section IDs. Directed nearest-neighbor counts are pooled across fields. Permutations preserve each field's label counts and never join fields. Positive z indicates more edges than expected, with undefined z for invariant counts. The permutation null ignores gradients within fields. This is an exploratory spatial association, not a donor comparison. Visium labels describe spots or bins unless the data were segmented. The test in `r-backend/tests/test_spatial_enrichment.R` checks overlapping sections, reproducibility, duplicate centroids and agreement between metadata and a Seurat FOV.
+
+### spatial-cooccurrence · verified with BiocNeighbors 2.0.1
+
+[Squidpy co-occurrence](https://github.com/scverse/squidpy/blob/bc94c0c54d0b07d4bc7fcf7d685644e3272d861b/src/squidpy/gr/_ppatterns.py) adapted to R. Choose a physical radius after checking x/y units. A radius in pixels is not directly comparable across images with different scales. Each field is evaluated separately. At each cumulative radius the observed ordered pair count is divided by the count expected from the pair margins. A value of one indicates independence under that baseline. Missing ratios indicate no eligible denominator. Pairs exclude self-links. Border and density effects remain. Use spatial-enrichment for a fixed number of neighbors and a permutation baseline. `r-backend/tests/test_spatial_cooccurrence.R` checks exact distances, field separation, pair counts and ratios against a hand-calculated example.
+
+### longitudinal-voom · verified with limma 3.62.2 and edgeR 4.4.2
+
+[limma repeated-measures example](https://github.com/bioc/limma/blob/1c4b97114f1fd662b4a4b609cba4ebab72654822/man/dupcor.Rd). Use one population and unique biological sample IDs. Supply visit time in a common numeric unit and optionally a categorical batch. Requires at least three donors with at least two distinct visits each and three distinct times overall. Visit schedules may differ. Time is centered within each donor. The coefficient estimates a common log2 slope per time unit with a shared within-donor correlation. It cannot capture donor-specific slopes, nonlinear responses or time-dependent correlation decay. For exactly two matched conditions, use the paired DESeq2 design instead. The test in `r-backend/tests/test_longitudinal_voom.R` covers 22 visits in six donors, slopes of both signs, duplicate visits, small samples and invalid times.
+
+### sample-diversity · verified with vegan 2.6-10
+
+[vegan diversity examples](https://github.com/vegandevs/vegan/blob/29d863aa0995c0d563dabffd55a72d1dffe5044d/man/diversity.Rd). Use consistent annotations and comparable sampling depth. Rare types influence richness more than inverse Simpson. Exponentiated natural-log Shannon entropy gives the number of equally abundant types with the same diversity. One type has undefined evenness. Sampling and segmentation differences can shift these summaries. Use composition models for type-specific contrasts. The fixture in `r-backend/tests/test_sample_diversity.R` verifies pure and equal mixtures and missing labels.

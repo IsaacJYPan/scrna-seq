@@ -2116,6 +2116,1850 @@
         "trusted:annotate-singler",
         "trusted:spatial-banksy"
       ]
+    },
+    {
+      "key": "paired-abundance",
+      "version": "1.0.0",
+      "title": "Paired cell-type proportions (limma)",
+      "summary": "Compare two conditions within donor using one sample per donor and condition. Reports test minus reference in percentage points and tests arcsine square-root proportions. Use annotated cells or nuclei only.",
+      "category": "differential",
+      "modalities": [
+        "scrna",
+        "snrna",
+        "imaging"
+      ],
+      "entry": "methods/paired-abundance.R",
+      "packages": [
+        "limma"
+      ],
+      "provenance": {
+        "kind": "vignette",
+        "title": "speckle vignette, pairing and complex designs",
+        "url": "https://github.com/phipsonlab/speckle/blob/3fe9cf41f9c713ad1770510df6db0e1625c3fa09/vignettes/speckle.Rmd#L386-L467",
+        "upstream": "phipsonlab/speckle vignettes/speckle.Rmd",
+        "citation": "Phipson B et al. propeller: testing for differences in cell type proportions in single cell data. Bioinformatics 2022.",
+        "doi": "10.1093/bioinformatics/btac582",
+        "reviewedAgainst": "phipsonlab/speckle 3fe9cf41f9c713ad1770510df6db0e1625c3fa09, including R/getTransformedProps.R"
+      },
+      "deviations": [
+        "Exactly two conditions and complete pairs. The donor is categorical. The second coefficient of the intercept model is test minus reference.",
+        "Compute the speckle asin transform directly and use ordinary limma empirical Bayes moderation instead of robust fitting for small panels.",
+        "Skip constant transformed differences (SD at or below square root of machine epsilon). Count all clusters in the BH family."
+      ],
+      "parameters": [
+        {
+          "key": "cluster-column",
+          "type": "text",
+          "pattern": "column",
+          "maxLength": 64,
+          "default": "cell_type",
+          "role": "design",
+          "label": "Cell type or cluster column"
+        },
+        {
+          "key": "sample-column",
+          "type": "text",
+          "pattern": "column",
+          "maxLength": 64,
+          "default": "sample_id",
+          "role": "design",
+          "label": "Unique sample ID column"
+        },
+        {
+          "key": "condition-column",
+          "type": "text",
+          "pattern": "column",
+          "maxLength": 64,
+          "default": "condition",
+          "role": "design",
+          "label": "Condition column"
+        },
+        {
+          "key": "donor-column",
+          "type": "text",
+          "pattern": "column",
+          "maxLength": 64,
+          "default": "donor",
+          "role": "design",
+          "label": "Donor column"
+        },
+        {
+          "key": "reference",
+          "type": "text",
+          "pattern": "labels",
+          "maxLength": 60,
+          "default": "control",
+          "role": "design",
+          "label": "Reference condition"
+        },
+        {
+          "key": "test",
+          "type": "text",
+          "pattern": "labels",
+          "maxLength": 60,
+          "default": "treated",
+          "role": "design",
+          "label": "Test condition"
+        },
+        {
+          "key": "min-pairs",
+          "type": "integer",
+          "min": 3,
+          "max": 100,
+          "default": 3,
+          "role": "design",
+          "label": "Minimum complete donor pairs"
+        },
+        {
+          "key": "fdr",
+          "type": "number",
+          "min": 0.0001,
+          "max": 0.25,
+          "default": 0.05,
+          "role": "design",
+          "label": "FDR threshold for the summary count"
+        }
+      ],
+      "outputs": {
+        "summary": {
+          "type": "metrics",
+          "label": "Abundance summary"
+        },
+        "results": {
+          "type": "table",
+          "label": "Paired changes and BH-adjusted tests",
+          "help": "Means are fractions. change_pp is test minus reference in percentage points. Inference uses transformed proportions."
+        },
+        "proportions": {
+          "type": "table",
+          "label": "Proportions per sample"
+        }
+      },
+      "summaryOutput": "summary",
+      "metrics": [
+        {
+          "key": "n_significant",
+          "label": "clusters with FDR below threshold",
+          "kind": "inferential"
+        },
+        {
+          "key": "n_pairs",
+          "label": "complete donor pairs",
+          "kind": "quality"
+        }
+      ],
+      "resources": {
+        "cpus": 1,
+        "memoryMiB": 4096,
+        "maxWallSeconds": 900
+      },
+      "accepts": [
+        "seurat-qc-cluster",
+        "seurat-multisample",
+        "trusted:doublets-scdblfinder",
+        "trusted:subset-cells",
+        "trusted:recluster-integrate",
+        "trusted:label-clusters",
+        "trusted:cell-cycle",
+        "trusted:module-score",
+        "trusted:spatial-niches",
+        "trusted:annotate-singler"
+      ]
+    },
+    {
+      "key": "score-ucell",
+      "version": "1.0.0",
+      "title": "Rank-based signatures (UCell)",
+      "summary": "Score unsigned gene sets from RNA counts within each cell or nucleus. Saves one metadata column per signature and reports missing genes.",
+      "category": "scoring",
+      "modalities": [
+        "scrna",
+        "snrna"
+      ],
+      "entry": "methods/score-ucell.R",
+      "packages": [
+        "UCell",
+        "BiocParallel",
+        "SeuratObject",
+        "Matrix"
+      ],
+      "provenance": {
+        "kind": "vignette",
+        "title": "UCell UCell_vignette_basic",
+        "url": "https://github.com/bioc/UCell/blob/4d114560bbd24031448e1984b110267be513df36/vignettes/UCell_vignette_basic.Rmd",
+        "upstream": "UCell vignettes/UCell_vignette_basic.Rmd",
+        "citation": "Andreatta and Carmona. UCell: Robust and scalable single-cell gene signature scoring. Computational and Structural Biotechnology Journal, 2021.",
+        "doi": "10.1016/j.csbj.2021.06.043",
+        "reviewedAgainst": "UCell 2.14.0 (Bioconductor 3.22)"
+      },
+      "deviations": [
+        "Unsigned signatures only. Intersect with the assay before scoring. Cap maximum rank at feature count and use serial execution."
+      ],
+      "parameters": [
+        {
+          "key": "gene-sets",
+          "type": "text",
+          "pattern": "geneSets",
+          "maxLength": 2000,
+          "default": "Tcell:CD3E,CD3D,CD2",
+          "role": "design",
+          "label": "Gene sets (Name:GENE1,GENE2;Other:...)"
+        },
+        {
+          "key": "min-genes",
+          "type": "integer",
+          "min": 1,
+          "max": 200,
+          "default": 3,
+          "role": "design",
+          "label": "Minimum genes present per set"
+        },
+        {
+          "key": "max-rank",
+          "type": "integer",
+          "min": 2,
+          "max": 50000,
+          "default": 1500,
+          "role": "design",
+          "label": "Rank cutoff"
+        },
+        {
+          "key": "assay",
+          "type": "text",
+          "pattern": "column",
+          "maxLength": 64,
+          "default": "RNA",
+          "role": "design",
+          "label": "Raw expression assay"
+        }
+      ],
+      "outputs": {
+        "analysis": {
+          "type": "rds",
+          "label": "Scored analysis",
+          "help": "The saved Seurat object of the result; it becomes the result analysis and can be read in run_r_script with readRDS(input_path(id))."
+        },
+        "summary": {
+          "type": "metrics",
+          "label": "Summary"
+        },
+        "coverage": {
+          "type": "table",
+          "label": "Genes found per set",
+          "help": "For each gene set, how many of its genes were found in the data."
+        }
+      },
+      "summaryOutput": "summary",
+      "metrics": [
+        {
+          "key": "n_signatures",
+          "label": "signatures scored",
+          "kind": "descriptive"
+        },
+        {
+          "key": "min_found",
+          "label": "fewest genes matched",
+          "kind": "quality"
+        }
+      ],
+      "resources": {
+        "cpus": 1,
+        "memoryMiB": 8192,
+        "maxWallSeconds": 1800
+      },
+      "accepts": [
+        "seurat-qc-cluster",
+        "seurat-multisample",
+        "trusted:subset-cells",
+        "trusted:recluster-integrate",
+        "trusted:label-clusters",
+        "trusted:cell-cycle",
+        "trusted:module-score",
+        "trusted:annotate-singler"
+      ]
+    },
+    {
+      "key": "abundance-milo",
+      "version": "1.0.0",
+      "title": "Neighborhood differential abundance (Milo)",
+      "summary": "Test overlapping expression neighborhoods between two independent groups with at least three biological samples each. Positive logFC indicates enrichment in the test group.",
+      "category": "differential",
+      "modalities": [
+        "scrna",
+        "snrna"
+      ],
+      "entry": "methods/abundance-milo.R",
+      "packages": [
+        "miloR",
+        "SingleCellExperiment",
+        "SeuratObject",
+        "Matrix"
+      ],
+      "provenance": {
+        "kind": "vignette",
+        "title": "miloR milo_demo",
+        "url": "https://github.com/bioc/miloR/blob/374663b47d157d474a89da0bf6c6883e263aaaf2/vignettes/milo_demo.Rmd",
+        "upstream": "miloR vignettes/milo_demo.Rmd",
+        "citation": "Dann et al. Differential abundance testing on single-cell data using k-nearest neighbor graphs. Nature Biotechnology, 2022.",
+        "doi": "10.1038/s41587-021-01033-z",
+        "reviewedAgainst": "miloR 2.6.0 (Bioconductor 3.22)"
+      },
+      "deviations": [
+        "Use an existing embedding and independent two-group design. Report neighborhood index cells instead of graph visualization."
+      ],
+      "parameters": [
+        {
+          "key": "sample-column",
+          "type": "text",
+          "pattern": "column",
+          "maxLength": 64,
+          "default": "sample_id",
+          "role": "design",
+          "label": "Sample column (replicate)"
+        },
+        {
+          "key": "condition-column",
+          "type": "text",
+          "pattern": "column",
+          "maxLength": 64,
+          "default": "condition",
+          "role": "design",
+          "label": "Condition column"
+        },
+        {
+          "key": "reference",
+          "type": "text",
+          "pattern": "labels",
+          "maxLength": 60,
+          "default": "control",
+          "role": "design",
+          "label": "Reference condition"
+        },
+        {
+          "key": "test",
+          "type": "text",
+          "pattern": "labels",
+          "maxLength": 60,
+          "default": "treated",
+          "role": "design",
+          "label": "Test condition"
+        },
+        {
+          "key": "reduction",
+          "type": "choice",
+          "options": [
+            "pca",
+            "integrated.cca",
+            "integrated.rpca",
+            "integrated.harmony"
+          ],
+          "default": "pca",
+          "role": "design",
+          "label": "Embedding"
+        },
+        {
+          "key": "dims",
+          "type": "integer",
+          "min": 2,
+          "max": 50,
+          "default": 10,
+          "role": "design",
+          "label": "Dimensions used"
+        },
+        {
+          "key": "neighbors",
+          "type": "integer",
+          "min": 5,
+          "max": 200,
+          "default": 30,
+          "role": "design",
+          "label": "Neighbors"
+        },
+        {
+          "key": "fraction",
+          "type": "number",
+          "min": 0.01,
+          "max": 1,
+          "default": 0.1,
+          "role": "design",
+          "label": "Index sampling fraction"
+        },
+        {
+          "key": "fdr",
+          "type": "number",
+          "min": 0.0001,
+          "max": 0.25,
+          "default": 0.05,
+          "role": "design",
+          "label": "FDR threshold for counts"
+        }
+      ],
+      "outputs": {
+        "summary": {
+          "type": "metrics",
+          "label": "Summary"
+        },
+        "results": {
+          "type": "table",
+          "label": "Neighborhood tests and graph-weighted SpatialFDR"
+        },
+        "samples": {
+          "type": "table",
+          "label": "Sample design and cell totals"
+        }
+      },
+      "summaryOutput": "summary",
+      "metrics": [
+        {
+          "key": "n_samples",
+          "label": "biological samples",
+          "kind": "quality"
+        },
+        {
+          "key": "n_significant",
+          "label": "significant tests",
+          "kind": "inferential"
+        }
+      ],
+      "resources": {
+        "cpus": 1,
+        "memoryMiB": 16384,
+        "maxWallSeconds": 5400
+      },
+      "accepts": [
+        "seurat-multisample",
+        "trusted:subset-cells",
+        "trusted:recluster-integrate",
+        "trusted:label-clusters",
+        "trusted:cell-cycle",
+        "trusted:module-score",
+        "trusted:annotate-singler",
+        "trusted:score-ucell"
+      ]
+    },
+    {
+      "key": "trajectory-tradeseq",
+      "version": "1.0.0",
+      "title": "Pseudotime association (tradeSeq)",
+      "summary": "Test genes along one Slingshot lineage using negative binomial smoothers. Exploratory cell-level association only. Select lineage and detection filters before fitting.",
+      "category": "trajectory",
+      "modalities": [
+        "scrna",
+        "snrna"
+      ],
+      "entry": "methods/trajectory-tradeseq.R",
+      "packages": [
+        "tradeSeq",
+        "SummarizedExperiment",
+        "SeuratObject",
+        "Matrix"
+      ],
+      "provenance": {
+        "kind": "vignette",
+        "title": "tradeSeq tradeSeq",
+        "url": "https://github.com/bioc/tradeSeq/blob/7eea99e915958402e5e9f71b3015d43fe52e20e8/vignettes/tradeSeq.Rmd",
+        "upstream": "tradeSeq vignettes/tradeSeq.Rmd",
+        "citation": "Van den Berge et al. Trajectory-based differential expression analysis for single-cell sequencing data. Nature Communications, 2020.",
+        "doi": "10.1038/s41467-020-14766-3",
+        "reviewedAgainst": "tradeSeq 1.24.0 (Bioconductor 3.22)"
+      },
+      "deviations": [
+        "Hard assignment above or at a minimum lineage weight. Require 30 cells. Use tradeSeq normalization on all genes. Limit dense fitting to 200 million entries.",
+        "Fit the most widely detected genes up to the cap. Suppress failed p-values and include all fitted genes in BH adjustment."
+      ],
+      "parameters": [
+        {
+          "key": "lineage",
+          "type": "integer",
+          "min": 1,
+          "max": 100,
+          "default": 1,
+          "role": "design",
+          "label": "Slingshot lineage number"
+        },
+        {
+          "key": "min-weight",
+          "type": "number",
+          "min": 0.01,
+          "max": 1,
+          "default": 0.5,
+          "role": "design",
+          "label": "Minimum lineage weight"
+        },
+        {
+          "key": "knots",
+          "type": "integer",
+          "min": 3,
+          "max": 10,
+          "default": 6,
+          "role": "design",
+          "label": "Spline knots"
+        },
+        {
+          "key": "min-cells",
+          "type": "integer",
+          "min": 1,
+          "max": 100000,
+          "default": 10,
+          "role": "design",
+          "label": "Minimum expressing cells"
+        },
+        {
+          "key": "max-genes",
+          "type": "integer",
+          "min": 2,
+          "max": 20000,
+          "default": 500,
+          "role": "design",
+          "label": "Most widely detected genes to fit"
+        },
+        {
+          "key": "fdr",
+          "type": "number",
+          "min": 0.0001,
+          "max": 0.25,
+          "default": 0.05,
+          "role": "design",
+          "label": "FDR threshold for counts"
+        }
+      ],
+      "outputs": {
+        "summary": {
+          "type": "metrics",
+          "label": "Summary"
+        },
+        "results": {
+          "type": "table",
+          "label": "Gene association, convergence and BH adjustment"
+        }
+      },
+      "summaryOutput": "summary",
+      "metrics": [
+        {
+          "key": "n_tested",
+          "label": "usable tests",
+          "kind": "quality"
+        },
+        {
+          "key": "n_significant",
+          "label": "significant tests",
+          "kind": "inferential"
+        }
+      ],
+      "resources": {
+        "cpus": 1,
+        "memoryMiB": 16384,
+        "maxWallSeconds": 5400
+      },
+      "accepts": [
+        "trusted:trajectory-slingshot"
+      ]
+    },
+    {
+      "key": "compare-cellchat",
+      "version": "1.0.0",
+      "title": "Compare secreted signals (CellChat)",
+      "summary": "Compare directed interaction counts and weights between two conditions with matching cell types. Pooled descriptive networks only.",
+      "category": "differential",
+      "modalities": [
+        "scrna",
+        "snrna"
+      ],
+      "entry": "methods/compare-cellchat.R",
+      "packages": [
+        "CellChat",
+        "presto",
+        "SeuratObject",
+        "Matrix"
+      ],
+      "provenance": {
+        "kind": "vignette",
+        "title": "CellChat Comparison_analysis_of_multiple_datasets",
+        "url": "https://github.com/jinworks/CellChat/blob/a0d3b2d231d46c8787177fffeac908270c253747/tutorial/Comparison_analysis_of_multiple_datasets.Rmd",
+        "upstream": "tutorial/CellChat-vignette.Rmd and tutorial/Comparison_analysis_of_multiple_datasets.Rmd",
+        "citation": "Jin et al. CellChat for systematic analysis of cell-cell communication from single-cell transcriptomics. Nature Protocols, 2025.",
+        "doi": "10.1038/s41596-024-01045-4",
+        "reviewedAgainst": "CellChat 2.1.2, commit a0d3b2d231d46c8787177fffeac908270c253747"
+      },
+      "deviations": [
+        "Pool cells within condition, log-normalize RNA counts per 10,000 and use secreted signaling only. Align aggregate matrices directly and report test minus reference.",
+        "Require matched groups with a minimum cell count. No donor-level inference."
+      ],
+      "parameters": [
+        {
+          "key": "cell-type-column",
+          "type": "text",
+          "pattern": "column",
+          "maxLength": 64,
+          "default": "cell_type",
+          "role": "design",
+          "label": "Cell type column"
+        },
+        {
+          "key": "condition-column",
+          "type": "text",
+          "pattern": "column",
+          "maxLength": 64,
+          "default": "condition",
+          "role": "design",
+          "label": "Condition column"
+        },
+        {
+          "key": "reference",
+          "type": "text",
+          "pattern": "labels",
+          "maxLength": 60,
+          "default": "control",
+          "role": "design",
+          "label": "Reference condition"
+        },
+        {
+          "key": "test",
+          "type": "text",
+          "pattern": "labels",
+          "maxLength": 60,
+          "default": "treated",
+          "role": "design",
+          "label": "Test condition"
+        },
+        {
+          "key": "species",
+          "label": "Species",
+          "type": "choice",
+          "role": "design",
+          "options": [
+            "human",
+            "mouse"
+          ],
+          "default": "human"
+        },
+        {
+          "key": "min-cells",
+          "type": "integer",
+          "min": 10,
+          "max": 10000,
+          "default": 20,
+          "role": "design",
+          "label": "Minimum cells per type per condition"
+        }
+      ],
+      "outputs": {
+        "summary": {
+          "type": "metrics",
+          "label": "Summary"
+        },
+        "results": {
+          "type": "table",
+          "label": "Directed links and weight changes"
+        },
+        "sizes": {
+          "type": "table",
+          "label": "Cells per type by condition"
+        }
+      },
+      "summaryOutput": "summary",
+      "metrics": [
+        {
+          "key": "n_types",
+          "label": "shared cell types",
+          "kind": "descriptive"
+        },
+        {
+          "key": "min_cells",
+          "label": "smallest group",
+          "kind": "quality"
+        }
+      ],
+      "resources": {
+        "cpus": 1,
+        "memoryMiB": 16384,
+        "maxWallSeconds": 5400
+      },
+      "accepts": [
+        "seurat-multisample",
+        "trusted:subset-cells",
+        "trusted:recluster-integrate",
+        "trusted:label-clusters",
+        "trusted:cell-cycle",
+        "trusted:module-score",
+        "trusted:annotate-singler",
+        "trusted:score-ucell"
+      ]
+    },
+    {
+      "key": "design-deseq2",
+      "version": "1.0.0",
+      "title": "Sample-level expression designs (DESeq2)",
+      "summary": "Start with one preselected population. Sum raw RNA by sample for an independent comparison, paired contrast, continuous slope or two-by-two interaction.",
+      "category": "differential",
+      "modalities": [
+        "scrna",
+        "snrna"
+      ],
+      "entry": "methods/design-deseq2.R",
+      "packages": [
+        "DESeq2",
+        "SeuratObject",
+        "Matrix"
+      ],
+      "provenance": {
+        "kind": "vignette",
+        "title": "DESeq2 DESeq2",
+        "url": "https://github.com/bioc/DESeq2/blob/d90821a3153a27b2a6b727df7188ea7a5b8929fd/vignettes/DESeq2.Rmd",
+        "upstream": "DESeq2 vignettes/DESeq2.Rmd",
+        "citation": "Love, Huber and Anders. Moderated estimation of fold change and dispersion for RNA-seq data with DESeq2. Genome Biology, 2014.",
+        "doi": "10.1186/s13059-014-0550-8",
+        "reviewedAgainst": "DESeq2 1.50.2 (Bioconductor 3.22)"
+      },
+      "deviations": [
+        "Aggregate one population by biological sample. Require 3 samples per group or factorial combination, complete pairs or 6 samples for a continuous trait.",
+        "Use poscounts size factors and a minimum total count of ten. The last model coefficient tests the declared effect."
+      ],
+      "parameters": [
+        {
+          "key": "design",
+          "label": "Design",
+          "type": "choice",
+          "role": "design",
+          "options": [
+            "independent",
+            "paired",
+            "continuous",
+            "interaction"
+          ],
+          "default": "independent"
+        },
+        {
+          "key": "sample-column",
+          "type": "text",
+          "pattern": "column",
+          "maxLength": 64,
+          "default": "sample_id",
+          "role": "design",
+          "label": "Sample column (replicate)"
+        },
+        {
+          "key": "exposure-column",
+          "label": "Condition or numeric exposure",
+          "type": "text",
+          "pattern": "column",
+          "role": "design",
+          "maxLength": 64,
+          "default": "condition"
+        },
+        {
+          "key": "reference",
+          "type": "text",
+          "pattern": "labels",
+          "maxLength": 60,
+          "default": "control",
+          "role": "design",
+          "label": "Reference condition"
+        },
+        {
+          "key": "test",
+          "type": "text",
+          "pattern": "labels",
+          "maxLength": 60,
+          "default": "treated",
+          "role": "design",
+          "label": "Test condition"
+        },
+        {
+          "key": "donor-column",
+          "label": "Paired donor ID",
+          "type": "text",
+          "pattern": "column",
+          "role": "design",
+          "maxLength": 64,
+          "default": "donor"
+        },
+        {
+          "key": "modifier-column",
+          "label": "Interaction factor",
+          "type": "text",
+          "pattern": "column",
+          "role": "design",
+          "maxLength": 64,
+          "default": "genotype"
+        },
+        {
+          "key": "modifier-reference",
+          "type": "text",
+          "pattern": "labels",
+          "maxLength": 60,
+          "default": "WT",
+          "role": "design",
+          "label": "Reference stratum"
+        },
+        {
+          "key": "modifier-test",
+          "type": "text",
+          "pattern": "labels",
+          "maxLength": 60,
+          "default": "KO",
+          "role": "design",
+          "label": "Test stratum"
+        },
+        {
+          "key": "min-cells",
+          "type": "integer",
+          "min": 1,
+          "max": 1000,
+          "default": 10,
+          "role": "design",
+          "label": "Minimum cells in every sample"
+        },
+        {
+          "key": "fdr",
+          "type": "number",
+          "min": 0.0001,
+          "max": 0.25,
+          "default": 0.05,
+          "role": "design",
+          "label": "FDR threshold for counts"
+        }
+      ],
+      "outputs": {
+        "summary": {
+          "type": "metrics",
+          "label": "Summary"
+        },
+        "results": {
+          "type": "table",
+          "label": "DESeq2 coefficients, Wald tests and adjusted p-values"
+        },
+        "samples": {
+          "type": "table",
+          "label": "Sample design and size factors"
+        }
+      },
+      "summaryOutput": "summary",
+      "metrics": [
+        {
+          "key": "min_cells",
+          "label": "smallest cell count",
+          "kind": "quality"
+        },
+        {
+          "key": "n_significant",
+          "label": "significant tests",
+          "kind": "inferential"
+        }
+      ],
+      "resources": {
+        "cpus": 1,
+        "memoryMiB": 16384,
+        "maxWallSeconds": 5400
+      },
+      "accepts": [
+        "seurat-multisample",
+        "trusted:subset-cells",
+        "trusted:recluster-integrate",
+        "trusted:label-clusters",
+        "trusted:cell-cycle",
+        "trusted:module-score",
+        "trusted:annotate-singler",
+        "trusted:score-ucell"
+      ]
+    },
+    {
+      "key": "sample-gsva",
+      "version": "1.0.0",
+      "title": "Sample pathway scores (GSVA or ssGSEA)",
+      "summary": "Score supplied gene sets across sample pseudobulks from one preselected population. Compare scores within this run.",
+      "category": "scoring",
+      "modalities": [
+        "scrna",
+        "snrna"
+      ],
+      "entry": "methods/sample-gsva.R",
+      "packages": [
+        "GSVA",
+        "edgeR",
+        "BiocParallel",
+        "Matrix",
+        "SeuratObject"
+      ],
+      "provenance": {
+        "kind": "vignette",
+        "title": "GSVA GSVA",
+        "url": "https://github.com/bioc/GSVA/blob/56c55e323a81754c467f95c012438aff2d3b0a85/vignettes/GSVA.Rmd",
+        "upstream": "GSVA vignettes/GSVA.Rmd",
+        "citation": "Hänzelmann, Castelo and Guinney. GSVA: gene set variation analysis for microarray and RNA-seq data. BMC Bioinformatics, 2013.",
+        "doi": "10.1186/1471-2105-14-7",
+        "reviewedAgainst": "GSVA 2.4.9 (Bioconductor 3.22)"
+      },
+      "deviations": [
+        "Aggregate by sample, TMM normalize and compute log CPM. Remove undetected or constant genes. Use Gaussian GSVA or normalized ssGSEA with serial execution."
+      ],
+      "parameters": [
+        {
+          "key": "sample-column",
+          "type": "text",
+          "pattern": "column",
+          "maxLength": 64,
+          "default": "sample_id",
+          "role": "design",
+          "label": "Sample column (replicate)"
+        },
+        {
+          "key": "min-cells",
+          "type": "integer",
+          "min": 1,
+          "max": 1000,
+          "default": 10,
+          "role": "design",
+          "label": "Minimum cells per sample"
+        },
+        {
+          "key": "algorithm",
+          "label": "Algorithm",
+          "type": "choice",
+          "role": "design",
+          "options": [
+            "GSVA",
+            "ssGSEA"
+          ],
+          "default": "GSVA"
+        },
+        {
+          "key": "gene-sets",
+          "type": "text",
+          "pattern": "geneSets",
+          "maxLength": 2000,
+          "default": "Tcell:CD3E,CD3D,CD2",
+          "role": "design",
+          "label": "Gene sets (Name:GENE1,GENE2;Other:...)"
+        },
+        {
+          "key": "min-genes",
+          "type": "integer",
+          "min": 1,
+          "max": 200,
+          "default": 3,
+          "role": "design",
+          "label": "Minimum genes present per set"
+        }
+      ],
+      "outputs": {
+        "summary": {
+          "type": "metrics",
+          "label": "Summary"
+        },
+        "scores": {
+          "type": "table",
+          "label": "Sample enrichment scores"
+        },
+        "coverage": {
+          "type": "table",
+          "label": "Signature coverage after filtering"
+        }
+      },
+      "summaryOutput": "summary",
+      "metrics": [
+        {
+          "key": "n_samples",
+          "label": "sample count",
+          "kind": "descriptive"
+        },
+        {
+          "key": "min_found",
+          "label": "fewest genes included",
+          "kind": "quality"
+        }
+      ],
+      "resources": {
+        "cpus": 1,
+        "memoryMiB": 8192,
+        "maxWallSeconds": 1800
+      },
+      "accepts": [
+        "seurat-multisample",
+        "trusted:subset-cells",
+        "trusted:recluster-integrate",
+        "trusted:label-clusters",
+        "trusted:cell-cycle",
+        "trusted:module-score",
+        "trusted:annotate-singler",
+        "trusted:score-ucell"
+      ]
+    },
+    {
+      "key": "sample-progeny",
+      "version": "1.0.0",
+      "title": "Pathway footprint activity (PROGENy)",
+      "summary": "Score human or mouse pathway response footprints across samples from one preselected population. Report standardized activity and model coverage.",
+      "category": "scoring",
+      "modalities": [
+        "scrna",
+        "snrna"
+      ],
+      "entry": "methods/sample-progeny.R",
+      "packages": [
+        "progeny",
+        "edgeR",
+        "SeuratObject",
+        "Matrix"
+      ],
+      "provenance": {
+        "kind": "vignette",
+        "title": "progeny progeny",
+        "url": "https://github.com/bioc/progeny/blob/d29d8132f0ae18c830130a4587a170ea482d3974/vignettes/progeny.Rmd",
+        "upstream": "progeny vignettes/progeny.Rmd",
+        "citation": "Schubert et al. Perturbation-response genes reveal signaling footprints in cancer gene expression. Nature Communications, 2018.",
+        "doi": "10.1038/s41467-017-02391-6",
+        "reviewedAgainst": "progeny 1.32.0 (Bioconductor 3.22)"
+      },
+      "deviations": [
+        "Use sample RNA pseudobulks and TMM log CPM. Exclude pathways with insufficient variable genes or constant scores before standardization."
+      ],
+      "parameters": [
+        {
+          "key": "sample-column",
+          "type": "text",
+          "pattern": "column",
+          "maxLength": 64,
+          "default": "sample_id",
+          "role": "design",
+          "label": "Sample column (replicate)"
+        },
+        {
+          "key": "min-cells",
+          "type": "integer",
+          "min": 1,
+          "max": 1000,
+          "default": 10,
+          "role": "design",
+          "label": "Minimum cells per sample"
+        },
+        {
+          "key": "species",
+          "label": "Species",
+          "type": "choice",
+          "role": "design",
+          "options": [
+            "Human",
+            "Mouse"
+          ],
+          "default": "Human"
+        },
+        {
+          "key": "top",
+          "type": "integer",
+          "min": 10,
+          "max": 1000,
+          "default": 100,
+          "role": "design",
+          "label": "Top targets per pathway"
+        },
+        {
+          "key": "min-genes",
+          "type": "integer",
+          "min": 5,
+          "max": 500,
+          "default": 10,
+          "role": "design",
+          "label": "Minimum variable targets per pathway"
+        }
+      ],
+      "outputs": {
+        "summary": {
+          "type": "metrics",
+          "label": "Summary"
+        },
+        "scores": {
+          "type": "table",
+          "label": "Standardized activities by sample"
+        },
+        "coverage": {
+          "type": "table",
+          "label": "Footprint target coverage"
+        }
+      },
+      "summaryOutput": "summary",
+      "metrics": [
+        {
+          "key": "n_samples",
+          "label": "sample count",
+          "kind": "descriptive"
+        },
+        {
+          "key": "n_pathways",
+          "label": "pathways scored",
+          "kind": "descriptive"
+        }
+      ],
+      "resources": {
+        "cpus": 1,
+        "memoryMiB": 8192,
+        "maxWallSeconds": 1800
+      },
+      "accepts": [
+        "seurat-multisample",
+        "trusted:subset-cells",
+        "trusted:recluster-integrate",
+        "trusted:label-clusters",
+        "trusted:cell-cycle",
+        "trusted:module-score",
+        "trusted:annotate-singler",
+        "trusted:score-ucell"
+      ]
+    },
+    {
+      "key": "sample-dorothea",
+      "version": "1.0.0",
+      "title": "Transcription factor activity (DoRothEA)",
+      "summary": "Use signed human or mouse regulons and decoupleR univariate models on centered sample expression from one population.",
+      "category": "scoring",
+      "modalities": [
+        "scrna",
+        "snrna"
+      ],
+      "entry": "methods/sample-dorothea.R",
+      "packages": [
+        "decoupleR",
+        "dorothea",
+        "edgeR",
+        "SeuratObject",
+        "Matrix"
+      ],
+      "provenance": {
+        "kind": "vignette",
+        "title": "decoupleR tf_bk",
+        "url": "https://github.com/bioc/decoupleR/blob/ff3aa1d8dac686c11b8611a840a2b5cf30df6902/vignettes/tf_bk.Rmd",
+        "upstream": "decoupleR vignettes/tf_bk.Rmd",
+        "citation": "Badia-i-Mompel et al. decoupleR: ensemble of computational methods to infer biological activities from omics data. Bioinformatics Advances, 2022.",
+        "doi": "10.1093/bioadv/vbac016",
+        "reviewedAgainst": "decoupleR 2.16.0 (Bioconductor 3.22)"
+      },
+      "deviations": [
+        "Use bundled DoRothEA regulons instead of a remote network. Filter by confidence, aggregate RNA by sample, compute TMM log CPM and center genes. Report activity t-statistics without condition tests."
+      ],
+      "parameters": [
+        {
+          "key": "sample-column",
+          "type": "text",
+          "pattern": "column",
+          "maxLength": 64,
+          "default": "sample_id",
+          "role": "design",
+          "label": "Sample column (replicate)"
+        },
+        {
+          "key": "min-cells",
+          "type": "integer",
+          "min": 1,
+          "max": 1000,
+          "default": 10,
+          "role": "design",
+          "label": "Minimum cells per sample"
+        },
+        {
+          "key": "species",
+          "label": "Species",
+          "type": "choice",
+          "role": "design",
+          "options": [
+            "Human",
+            "Mouse"
+          ],
+          "default": "Human"
+        },
+        {
+          "key": "confidence",
+          "label": "Evidence tiers",
+          "type": "choice",
+          "role": "design",
+          "options": [
+            "ABC",
+            "AB",
+            "A"
+          ],
+          "default": "ABC"
+        },
+        {
+          "key": "min-genes",
+          "type": "integer",
+          "min": 5,
+          "max": 200,
+          "default": 10,
+          "role": "design",
+          "label": "Minimum matched targets"
+        }
+      ],
+      "outputs": {
+        "summary": {
+          "type": "metrics",
+          "label": "Summary"
+        },
+        "scores": {
+          "type": "table",
+          "label": "Regulator activities by sample"
+        },
+        "coverage": {
+          "type": "table",
+          "label": "Available and detected targets"
+        }
+      },
+      "summaryOutput": "summary",
+      "metrics": [
+        {
+          "key": "n_samples",
+          "label": "sample count",
+          "kind": "descriptive"
+        },
+        {
+          "key": "n_regulators",
+          "label": "regulators scored",
+          "kind": "descriptive"
+        }
+      ],
+      "resources": {
+        "cpus": 1,
+        "memoryMiB": 8192,
+        "maxWallSeconds": 1800
+      },
+      "accepts": [
+        "seurat-multisample",
+        "trusted:subset-cells",
+        "trusted:recluster-integrate",
+        "trusted:label-clusters",
+        "trusted:cell-cycle",
+        "trusted:module-score",
+        "trusted:annotate-singler",
+        "trusted:score-ucell"
+      ]
+    },
+    {
+      "key": "score-aucell",
+      "version": "1.0.0",
+      "title": "Signature recovery (AUCell)",
+      "summary": "Measure enrichment near the top of each cell’s ranked genes. Returns continuous AUC metadata, without automatic thresholds.",
+      "category": "scoring",
+      "modalities": [
+        "scrna",
+        "snrna"
+      ],
+      "entry": "methods/score-aucell.R",
+      "packages": [
+        "AUCell",
+        "BiocParallel",
+        "Matrix",
+        "SeuratObject"
+      ],
+      "provenance": {
+        "kind": "vignette",
+        "title": "AUCell AUCell",
+        "url": "https://github.com/bioc/AUCell/blob/a57f250c342d048ce388ef5c2c082ad6a354115a/vignettes/AUCell.Rmd",
+        "upstream": "AUCell vignettes/AUCell.Rmd",
+        "citation": "Aibar et al. SCENIC: single-cell regulatory network inference and clustering. Nature Methods, 2017.",
+        "doi": "10.1038/nmeth.4463",
+        "reviewedAgainst": "AUCell 1.32.0 (Bioconductor 3.22)"
+      },
+      "deviations": [
+        "Process 250 cells at a time with a fixed seed. Drop unmatched genes and reject cutoffs that include undetected genes. No binary calls."
+      ],
+      "parameters": [
+        {
+          "key": "gene-sets",
+          "type": "text",
+          "pattern": "geneSets",
+          "maxLength": 2000,
+          "default": "Tcell:CD3E,CD3D,CD2",
+          "role": "design",
+          "label": "Gene sets (Name:GENE1,GENE2;Other:...)"
+        },
+        {
+          "key": "min-genes",
+          "type": "integer",
+          "min": 1,
+          "max": 200,
+          "default": 3,
+          "role": "design",
+          "label": "Minimum genes present per set"
+        },
+        {
+          "key": "rank-fraction",
+          "type": "number",
+          "min": 0.001,
+          "max": 0.5,
+          "default": 0.05,
+          "role": "design",
+          "label": "Fraction of top ranks"
+        },
+        {
+          "key": "assay",
+          "type": "text",
+          "pattern": "column",
+          "maxLength": 64,
+          "default": "RNA",
+          "role": "design",
+          "label": "Raw expression assay"
+        }
+      ],
+      "outputs": {
+        "summary": {
+          "type": "metrics",
+          "label": "Summary"
+        },
+        "analysis": {
+          "type": "rds",
+          "label": "Scored analysis",
+          "help": "The saved Seurat object of the result; it becomes the result analysis and can be read in run_r_script with readRDS(input_path(id))."
+        },
+        "coverage": {
+          "type": "table",
+          "label": "Genes found per set",
+          "help": "For each gene set, how many of its genes were found in the data."
+        }
+      },
+      "summaryOutput": "summary",
+      "metrics": [
+        {
+          "key": "min_found",
+          "label": "fewest genes matched",
+          "kind": "quality"
+        },
+        {
+          "key": "n_signatures",
+          "label": "signature count",
+          "kind": "descriptive"
+        }
+      ],
+      "resources": {
+        "cpus": 1,
+        "memoryMiB": 8192,
+        "maxWallSeconds": 1800
+      },
+      "accepts": [
+        "seurat-qc-cluster",
+        "seurat-multisample",
+        "trusted:subset-cells",
+        "trusted:recluster-integrate",
+        "trusted:label-clusters",
+        "trusted:cell-cycle",
+        "trusted:module-score",
+        "trusted:annotate-singler",
+        "trusted:score-ucell"
+      ]
+    },
+    {
+      "key": "spatial-enrichment",
+      "version": "1.0.0",
+      "title": "Spatial neighborhood enrichment",
+      "summary": "Compare directed cell-type neighbor counts to within-field label permutations. Pool edge counts across fields without linking sections.",
+      "category": "spatial",
+      "modalities": [
+        "visium",
+        "imaging"
+      ],
+      "entry": "methods/spatial-enrichment.R",
+      "packages": [
+        "BiocNeighbors",
+        "SeuratObject"
+      ],
+      "provenance": {
+        "kind": "paper-repository",
+        "title": "Squidpy _nhood.py",
+        "url": "https://github.com/scverse/squidpy/blob/bc94c0c54d0b07d4bc7fcf7d685644e3272d861b/src/squidpy/gr/_nhood.py",
+        "upstream": "src/squidpy/gr/_nhood.py",
+        "citation": "Palla et al. Squidpy: a scalable framework for spatial omics analysis. Nature Methods, 2022.",
+        "doi": "10.1038/s41592-021-01358-2",
+        "reviewedAgainst": "scverse/squidpy bc94c0c54d0b07d4bc7fcf7d685644e3272d861b"
+      },
+      "deviations": [
+        "R adaptation using exact Euclidean k-nearest neighbors in each field. Return missing z for invariant pairs."
+      ],
+      "parameters": [
+        {
+          "key": "cell-type-column",
+          "type": "text",
+          "pattern": "column",
+          "maxLength": 64,
+          "default": "cell_type",
+          "role": "design",
+          "label": "Cell type column"
+        },
+        {
+          "key": "coordinates",
+          "label": "Coordinate source",
+          "type": "choice",
+          "role": "design",
+          "options": [
+            "image",
+            "metadata"
+          ],
+          "default": "image"
+        },
+        {
+          "key": "image",
+          "label": "Image name (blank for a single image)",
+          "type": "text",
+          "pattern": "column",
+          "role": "design",
+          "maxLength": 64,
+          "default": ""
+        },
+        {
+          "key": "field-column",
+          "label": "Field or section ID",
+          "type": "text",
+          "pattern": "column",
+          "role": "design",
+          "maxLength": 64,
+          "default": "field"
+        },
+        {
+          "key": "x-column",
+          "label": "Horizontal coordinate",
+          "type": "text",
+          "pattern": "column",
+          "role": "design",
+          "maxLength": 64,
+          "default": "x"
+        },
+        {
+          "key": "y-column",
+          "label": "Vertical coordinate",
+          "type": "text",
+          "pattern": "column",
+          "role": "design",
+          "maxLength": 64,
+          "default": "y"
+        },
+        {
+          "key": "neighbors",
+          "type": "integer",
+          "min": 1,
+          "max": 100,
+          "default": 10,
+          "role": "design",
+          "label": "Nearest neighbors"
+        },
+        {
+          "key": "permutations",
+          "type": "integer",
+          "min": 20,
+          "max": 5000,
+          "default": 1000,
+          "role": "design",
+          "label": "Label permutations"
+        }
+      ],
+      "outputs": {
+        "summary": {
+          "type": "metrics",
+          "label": "Summary"
+        },
+        "results": {
+          "type": "table",
+          "label": "Observed counts, expectations and z-scores"
+        },
+        "fields": {
+          "type": "table",
+          "label": "Field sizes"
+        }
+      },
+      "summaryOutput": "summary",
+      "metrics": [
+        {
+          "key": "n_fields",
+          "label": "fields analyzed",
+          "kind": "descriptive"
+        },
+        {
+          "key": "n_edges",
+          "label": "directed edges",
+          "kind": "descriptive"
+        }
+      ],
+      "resources": {
+        "cpus": 1,
+        "memoryMiB": 16384,
+        "maxWallSeconds": 5400
+      },
+      "accepts": [
+        "spatial-seurat",
+        "trusted:subset-cells",
+        "trusted:recluster-integrate",
+        "trusted:label-clusters",
+        "trusted:module-score",
+        "trusted:annotate-singler",
+        "trusted:spatial-banksy",
+        "trusted:spatial-niches"
+      ]
+    },
+    {
+      "key": "spatial-cooccurrence",
+      "version": "1.0.0",
+      "title": "Spatial co-occurrence across distances",
+      "summary": "Measure relative label co-occurrence at cumulative radii within each field. Set the maximum radius in the coordinate units supplied.",
+      "category": "spatial",
+      "modalities": [
+        "visium",
+        "imaging"
+      ],
+      "entry": "methods/spatial-cooccurrence.R",
+      "packages": [
+        "BiocNeighbors",
+        "SeuratObject"
+      ],
+      "provenance": {
+        "kind": "paper-repository",
+        "title": "Squidpy _ppatterns.py",
+        "url": "https://github.com/scverse/squidpy/blob/bc94c0c54d0b07d4bc7fcf7d685644e3272d861b/src/squidpy/gr/_ppatterns.py",
+        "upstream": "src/squidpy/gr/_ppatterns.py",
+        "citation": "Palla et al. Squidpy: a scalable framework for spatial omics analysis. Nature Methods, 2022.",
+        "doi": "10.1038/s41592-021-01358-2",
+        "reviewedAgainst": "scverse/squidpy bc94c0c54d0b07d4bc7fcf7d685644e3272d861b"
+      },
+      "deviations": [
+        "R adaptation with batched radius queries and one output per field. Undefined ratios are missing."
+      ],
+      "parameters": [
+        {
+          "key": "cell-type-column",
+          "type": "text",
+          "pattern": "column",
+          "maxLength": 64,
+          "default": "cell_type",
+          "role": "design",
+          "label": "Cell type column"
+        },
+        {
+          "key": "coordinates",
+          "label": "Coordinate source",
+          "type": "choice",
+          "role": "design",
+          "options": [
+            "image",
+            "metadata"
+          ],
+          "default": "image"
+        },
+        {
+          "key": "image",
+          "label": "Image name (blank for a single image)",
+          "type": "text",
+          "pattern": "column",
+          "role": "design",
+          "maxLength": 64,
+          "default": ""
+        },
+        {
+          "key": "field-column",
+          "label": "Field or section ID",
+          "type": "text",
+          "pattern": "column",
+          "role": "design",
+          "maxLength": 64,
+          "default": "field"
+        },
+        {
+          "key": "x-column",
+          "label": "Horizontal coordinate",
+          "type": "text",
+          "pattern": "column",
+          "role": "design",
+          "maxLength": 64,
+          "default": "x"
+        },
+        {
+          "key": "y-column",
+          "label": "Vertical coordinate",
+          "type": "text",
+          "pattern": "column",
+          "role": "design",
+          "maxLength": 64,
+          "default": "y"
+        },
+        {
+          "key": "radius",
+          "type": "number",
+          "min": 0.001,
+          "max": 100000,
+          "default": 100,
+          "role": "design",
+          "label": "Maximum radius in coordinate units"
+        },
+        {
+          "key": "steps",
+          "type": "integer",
+          "min": 2,
+          "max": 50,
+          "default": 10,
+          "role": "design",
+          "label": "Number of cumulative radii"
+        }
+      ],
+      "outputs": {
+        "summary": {
+          "type": "metrics",
+          "label": "Summary"
+        },
+        "results": {
+          "type": "table",
+          "label": "Ordered pairs and co-occurrence ratios by field and radius"
+        }
+      },
+      "summaryOutput": "summary",
+      "metrics": [
+        {
+          "key": "n_fields",
+          "label": "fields analyzed",
+          "kind": "descriptive"
+        },
+        {
+          "key": "n_pairs",
+          "label": "ordered pairs at maximum radius",
+          "kind": "descriptive"
+        }
+      ],
+      "resources": {
+        "cpus": 1,
+        "memoryMiB": 16384,
+        "maxWallSeconds": 5400
+      },
+      "accepts": [
+        "spatial-seurat",
+        "trusted:subset-cells",
+        "trusted:recluster-integrate",
+        "trusted:label-clusters",
+        "trusted:module-score",
+        "trusted:annotate-singler",
+        "trusted:spatial-banksy",
+        "trusted:spatial-niches"
+      ]
+    },
+    {
+      "key": "longitudinal-voom",
+      "version": "1.0.0",
+      "title": "Repeated-measures expression (limma-voom)",
+      "summary": "Estimate a common within-donor time slope from sample RNA pseudobulks for one population, optionally adjusting for categorical batch.",
+      "category": "differential",
+      "modalities": [
+        "scrna",
+        "snrna"
+      ],
+      "entry": "methods/longitudinal-voom.R",
+      "packages": [
+        "limma",
+        "edgeR",
+        "statmod",
+        "Matrix",
+        "SeuratObject"
+      ],
+      "provenance": {
+        "kind": "vignette",
+        "title": "limma duplicateCorrelation incomplete-block example",
+        "url": "https://github.com/bioc/limma/blob/1c4b97114f1fd662b4a4b609cba4ebab72654822/man/dupcor.Rd",
+        "upstream": "limma man/dupcor.Rd and man/voom.Rd",
+        "citation": "Ritchie et al. limma powers differential expression analyses for RNA-sequencing and microarray studies. Nucleic Acids Research, 2015.",
+        "doi": "10.1093/nar/gkv007",
+        "reviewedAgainst": "limma 3.66.0 (Bioconductor 3.22)"
+      },
+      "deviations": [
+        "Aggregate by sample and center numeric visit time within donor. Fit a common slope with TMM normalization, voom precision weights and consensus donor correlation."
+      ],
+      "parameters": [
+        {
+          "key": "sample-column",
+          "type": "text",
+          "pattern": "column",
+          "maxLength": 64,
+          "default": "sample_id",
+          "role": "design",
+          "label": "Sample column (replicate)"
+        },
+        {
+          "key": "donor-column",
+          "label": "Donor ID",
+          "type": "text",
+          "pattern": "column",
+          "role": "design",
+          "maxLength": 64,
+          "default": "donor"
+        },
+        {
+          "key": "time-column",
+          "label": "Numeric visit time",
+          "type": "text",
+          "pattern": "column",
+          "role": "design",
+          "maxLength": 64,
+          "default": "time"
+        },
+        {
+          "key": "batch-column",
+          "label": "Batch column (optional)",
+          "type": "text",
+          "pattern": "column",
+          "role": "design",
+          "maxLength": 64,
+          "default": ""
+        },
+        {
+          "key": "min-cells",
+          "type": "integer",
+          "min": 1,
+          "max": 1000,
+          "default": 10,
+          "role": "design",
+          "label": "Minimum cells per sample"
+        },
+        {
+          "key": "fdr",
+          "type": "number",
+          "min": 0.0001,
+          "max": 0.25,
+          "default": 0.05,
+          "role": "design",
+          "label": "FDR threshold for counts"
+        }
+      ],
+      "outputs": {
+        "summary": {
+          "type": "metrics",
+          "label": "Summary"
+        },
+        "results": {
+          "type": "table",
+          "label": "Log2 expression slope per time unit"
+        },
+        "samples": {
+          "type": "table",
+          "label": "Observed visits and donor-centered times"
+        }
+      },
+      "summaryOutput": "summary",
+      "metrics": [
+        {
+          "key": "n_donors",
+          "label": "donor count",
+          "kind": "quality"
+        },
+        {
+          "key": "n_significant",
+          "label": "significant tests",
+          "kind": "inferential"
+        }
+      ],
+      "resources": {
+        "cpus": 1,
+        "memoryMiB": 16384,
+        "maxWallSeconds": 5400
+      },
+      "accepts": [
+        "seurat-multisample",
+        "trusted:subset-cells",
+        "trusted:recluster-integrate",
+        "trusted:label-clusters",
+        "trusted:cell-cycle",
+        "trusted:module-score",
+        "trusted:annotate-singler",
+        "trusted:score-ucell"
+      ]
+    },
+    {
+      "key": "sample-diversity",
+      "version": "1.0.0",
+      "title": "Population diversity by sample",
+      "summary": "Summarize richness, evenness and dominance for cell types or harmonized niches in each sample. Descriptive only.",
+      "category": "scoring",
+      "modalities": [
+        "scrna",
+        "snrna",
+        "imaging"
+      ],
+      "entry": "methods/sample-diversity.R",
+      "packages": [
+        "vegan"
+      ],
+      "provenance": {
+        "kind": "vignette",
+        "title": "vegan diversity examples",
+        "url": "https://github.com/vegandevs/vegan/blob/29d863aa0995c0d563dabffd55a72d1dffe5044d/man/diversity.Rd",
+        "upstream": "vegan man/diversity.Rd",
+        "citation": "Oksanen et al. vegan: Community Ecology Package. Ecological Diversity Indices reference and worked examples.",
+        "reviewedAgainst": "vegandevs/vegan 29d863aa0995c0d563dabffd55a72d1dffe5044d"
+      },
+      "deviations": [
+        "Treat sample by population counts as a community matrix. Report natural-log Shannon entropy, effective types, Simpson indices and Pielou evenness. Single-type evenness is undefined."
+      ],
+      "parameters": [
+        {
+          "key": "sample-column",
+          "type": "text",
+          "pattern": "column",
+          "maxLength": 64,
+          "default": "sample_id",
+          "role": "design",
+          "label": "Sample column (replicate)"
+        },
+        {
+          "key": "cluster-column",
+          "type": "text",
+          "pattern": "column",
+          "maxLength": 64,
+          "default": "cell_type",
+          "role": "design",
+          "label": "Cell type or cluster column"
+        },
+        {
+          "key": "min-cells",
+          "type": "integer",
+          "min": 1,
+          "max": 100000,
+          "default": 10,
+          "role": "design",
+          "label": "Minimum observations per sample"
+        }
+      ],
+      "outputs": {
+        "summary": {
+          "type": "metrics",
+          "label": "Summary"
+        },
+        "results": {
+          "type": "table",
+          "label": "Diversity per sample"
+        },
+        "proportions": {
+          "type": "table",
+          "label": "Counts and fractions including absent populations"
+        }
+      },
+      "summaryOutput": "summary",
+      "metrics": [
+        {
+          "key": "n_samples",
+          "label": "sample count",
+          "kind": "descriptive"
+        },
+        {
+          "key": "min_cells",
+          "label": "smallest sample",
+          "kind": "quality"
+        }
+      ],
+      "resources": {
+        "cpus": 1,
+        "memoryMiB": 8192,
+        "maxWallSeconds": 1800
+      },
+      "accepts": [
+        "seurat-qc-cluster",
+        "seurat-multisample",
+        "trusted:doublets-scdblfinder",
+        "trusted:subset-cells",
+        "trusted:recluster-integrate",
+        "trusted:label-clusters",
+        "trusted:cell-cycle",
+        "trusted:module-score",
+        "trusted:spatial-niches",
+        "trusted:annotate-singler"
+      ]
     }
   ]
 }

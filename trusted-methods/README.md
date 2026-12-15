@@ -19,6 +19,10 @@ from the caller.
 
 ## Methods
 
+[Method coverage and verification](../docs/method-coverage.md) describes the new methods and their input requirements.
+
+See the [study-design review](../docs/study-designs.md) for assay-specific examples, paired workflow instructions and candidate methods.
+
 | Method | Upstream | Modalities | Typical paper use |
 | --- | --- | --- | --- |
 | `ambient-decontx` | celda decontX vignette | sc/snRNA | Ambient RNA correction, especially nuclei |
@@ -29,18 +33,32 @@ from the caller.
 | `annotate-singler` | SingleR book | all | Reference cell-type annotation (celldex references) |
 | `label-clusters` | Seurat pbmc3k tutorial (`RenameIdents`) | all | Manual annotation from marker genes |
 | `module-score` | Seurat `AddModuleScore` (Tirosh 2016) | all | Signature scores (e.g. exhaustion, IFN response) |
+| `score-ucell` | UCell basic vignette | sc/snRNA | Within-cell rank signatures |
+| `score-aucell` | AUCell vignette | sc/snRNA | Per-cell signature recovery AUC |
+| `sample-gsva` | GSVA vignette | sc/snRNA | Sample-level GSVA or ssGSEA enrichment |
+| `sample-progeny` | PROGENy vignette | sc/snRNA | Weighted pathway response footprints by sample |
+| `sample-diversity` | vegan diversity examples | sc/snRNA, imaging | Richness, evenness and dominance by sample |
+| `sample-dorothea` | decoupleR TF vignette | sc/snRNA | Signed regulon activity by sample |
 | `gene-figures` | Seurat visualization vignette | all | Dot, violin, feature and UMAP panels |
 | `characterize-groups` | fgsea vignette + MSigDB (msigdbr) | all | Unbiased pathway characterization of every cluster and within-cluster contrast; the signals table feeds the ledger audit |
 | `pseudobulk-de` | OSCA multi-sample DE / edgeR QL | all | Disease vs control DE within each cell type |
+| `design-deseq2` | DESeq2 vignette | sc/snRNA | Single-population contrasts, slopes and interactions |
+| `longitudinal-voom` | limma duplicateCorrelation example | sc/snRNA | Donor-blocked time slopes with optional batch adjustment |
 | `abundance-propeller` | speckle vignette | all | Cell-type composition changes between conditions |
+| `abundance-milo` | miloR demo | sc/snRNA | Expression neighborhood abundance in independent samples |
+| `compare-cellchat` | CellChat comparison tutorial | sc/snRNA | Descriptive secreted interaction changes across two conditions |
+| `paired-abundance` | speckle paired design and limma | sc/snRNA, segmented imaging | Two conditions matched within donor |
 | `trajectory-slingshot` | slingshot vignette | sc/snRNA | Lineages and pseudotime |
+| `trajectory-tradeseq` | tradeSeq vignette | sc/snRNA | Gene association along one Slingshot lineage |
 | `spatial-svg` | Seurat spatial vignette (Moran's I) | Visium, imaging | Spatially variable genes |
 | `spatial-banksy` | SeuratWrappers BANKSY vignette | Visium, imaging | Tissue domains / spatially informed clusters |
 | `spatial-niches` | Seurat image-based vignette (`BuildNicheAssay`) | imaging (Xenium, CosMx, MERFISH) | Cellular niches |
+| `spatial-enrichment` | Squidpy neighborhood enrichment | Visium, imaging | Within-field permutation z-scores |
+| `spatial-cooccurrence` | Squidpy co-occurrence | Visium, imaging | Label association by radius and field |
 
 Already built in and agent-runnable: Seurat QC/normalization/clustering for
 10x HDF5 (`seurat-qc-cluster`), several 10x captures with a person-fixed sample
-sheet (`seurat-multisample`), classic Visium (`spatial-seurat`), cluster
+sheet (`seurat-multisample`), Visium and Visium HD (`spatial-seurat`), cluster
 markers (`seurat-markers`), ranked GO enrichment (`pathway-gsea`) and
 single-context CellChat (`cellchat-single-context`). The built-in condition
 comparison is also agent-runnable as `condition-pseudobulk`, on a contrast a
