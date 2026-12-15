@@ -44,7 +44,7 @@ async function main() {
     await page.goto(`http://127.0.0.1:${address.port}/scripts/fixtures/plots.html`);
     await page.waitForFunction(() => Boolean(window.chartAcceptance));
     const types = await page.evaluate(() => window.chartAcceptance);
-    assert.equal(types.length, 8);
+    assert.equal(types.length, 6);
     assert.deepEqual(errors, [], 'chart rendering must not log browser errors');
     // Reproduce visiting a chart, leaving its tab, resizing the workspace,
     // and returning without another window resize event.

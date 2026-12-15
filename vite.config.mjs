@@ -63,7 +63,15 @@ function precompressAssets() {
 
 export default defineConfig({
   plugins: [react(), enforceChunkBudgets(), precompressAssets()],
-  resolve: { alias: { buffer: 'buffer/' } },
+  resolve: {
+    alias: {
+      buffer: 'buffer/',
+      // gl-text asks for plain regl, which would ship a second WebGL library
+      // beside Plotly's own fork. Plotly always hands gl-text its regl instance,
+      // so both resolve to the one copy.
+      regl: '@plotly/regl',
+    },
+  },
   define: { global: 'globalThis' },
   base: './',
   server: {

@@ -1,12 +1,12 @@
 import Plotly from 'plotly.js/lib/core';
 import bar from 'plotly.js/lib/bar';
-import box from 'plotly.js/lib/box';
 import heatmap from 'plotly.js/lib/heatmap';
-import histogram from 'plotly.js/lib/histogram';
 import scattergl from 'plotly.js/lib/scattergl';
 import violin from 'plotly.js/lib/violin';
 
-Plotly.register([bar, box, heatmap, histogram, scattergl, violin]);
+// Only the trace types the app draws. Histograms are drawn as bars from
+// server-side bins, and violins carry their own box overlay.
+Plotly.register([bar, heatmap, scattergl, violin]);
 
 // 3D charts need WebGL scene code that only the 3D UMAP uses (about a quarter
 // of this runtime). Load it the first time a figure contains a 3D trace.

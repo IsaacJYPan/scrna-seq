@@ -51,11 +51,22 @@ because its built-in server is reached on the same machine.
   slow the first visit.
 - **List pages.** Runs, versions and projects are each one query.
 
+## Second pass (December 2026)
+
+- **Lineage graph.** The graph and the cycle check read one level of the graph
+  per query, and the graph's nodes in one more query, instead of one query per
+  object. A ten-step chain now takes about two queries per step.
+- **List pages.** Runs, saved analyses, datasets, artifacts, figures, branches,
+  analyses, agent runs and reports, reviews, provenance, samples, conditions,
+  studies, audit events and the project list each make the same number of
+  queries for 2 rows as for 10 (6 to 8 per request), so none read per row.
+- **Chart code.** Box and histogram traces are no longer bundled (the app draws
+  histograms as bars from server-side bins). gl-text's copy of the WebGL
+  library now resolves to Plotly's own, so only one ships. The chart bundle
+  went from 1.60 MB to 1.46 MB (about 520 KB to 496 KB compressed).
+
 ## Open
 
-- **Lineage graph.** Opening the full lineage graph still checks each object it
-  walks to on its own (up to the graph's node limit). Batching it means
-  walking the graph one level at a time.
 - **Measure a real server.** Everything here was measured in a development
   container. An hour of real use on a hosted server, recording each
   container's memory and CPU and the slowest requests, would show what to do

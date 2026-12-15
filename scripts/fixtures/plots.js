@@ -10,8 +10,6 @@ const traces = [
   { type: 'scattergl', x, y, mode: 'markers', marker: { size: 12 } },
   { type: 'scatter3d', x, y, z: [2, 1, 3, 5, 4], mode: 'markers' },
   { type: 'bar', x, y },
-  { type: 'box', y },
-  { type: 'histogram', x: [1, 1, 2, 3, 3, 3, 4] },
   {
     type: 'heatmap',
     z: [
@@ -58,7 +56,7 @@ window.chartAcceptance = (async () => {
   }
   const mixed = document.createElement('div');
   document.getElementById('charts').append(mixed);
-  await Plotly.newPlot(mixed, [traces[7], traces[1]], {
+  await Plotly.newPlot(mixed, [traces.find((t) => t.type === 'violin'), traces[1]], {
     width: 420,
     height: 320,
     title: { text: 'QC mixed traces' },
