@@ -1060,7 +1060,8 @@
       },
       "deviations": [
         "slingshot is run on the embedding matrix and cluster labels rather than a SingleCellExperiment; the algorithm and arguments are the same.",
-        "A weighted mean pseudotime across lineages is added for display."
+        "A weighted mean pseudotime across lineages is added for display.",
+        "Save unmasked curve times alongside masked pseudotime and lineage weights for joint trajectory tests. Reject pre-existing Slingshot annotations."
       ],
       "parameters": [
         {
@@ -7729,6 +7730,106 @@
         "trusted:module-score",
         "trusted:annotate-singler",
         "trusted:score-ucell"
+      ]
+    },
+    {
+      "key": "trajectory-branches",
+      "version": "1.0.0",
+      "title": "Expression differences between two lineages",
+      "summary": "Compare complete gene expression curves between two Slingshot lineages with tradeSeq patternTest.",
+      "category": "trajectory",
+      "modalities": [
+        "scrna",
+        "snrna"
+      ],
+      "entry": "methods/trajectory-branches.R",
+      "packages": [
+        "tradeSeq",
+        "SummarizedExperiment",
+        "SeuratObject",
+        "Matrix"
+      ],
+      "provenance": {
+        "kind": "vignette",
+        "title": "tradeSeq patternTest",
+        "url": "https://github.com/bioc/tradeSeq/blob/7eea99e915958402e5e9f71b3015d43fe52e20e8/vignettes/tradeSeq.Rmd#L170-L187",
+        "upstream": "tradeSeq vignettes/tradeSeq.Rmd",
+        "citation": "Van den Berge et al. Trajectory-based differential expression analysis for single-cell sequencing data. Nature Communications, 2020.",
+        "doi": "10.1038/s41467-020-14766-3",
+        "reviewedAgainst": "tradeSeq 1.24.0 (Bioconductor 3.22)"
+      },
+      "deviations": [
+        "Requires the two unmasked Slingshot curve times and weights. Fit a joint negative binomial GAM and compare at twice the knot count.",
+        "Use all genes passing detection with a hard resource cap. Report BH adjustment across the fitting set. No condition or donor test."
+      ],
+      "parameters": [
+        {
+          "key": "knots",
+          "type": "integer",
+          "min": 3,
+          "max": 10,
+          "default": 6,
+          "role": "design",
+          "label": "Spline knots"
+        },
+        {
+          "key": "min-cells",
+          "type": "integer",
+          "min": 1,
+          "max": 100000,
+          "default": 10,
+          "role": "design",
+          "label": "Minimum expressing cells"
+        },
+        {
+          "key": "max-genes",
+          "type": "integer",
+          "min": 2,
+          "max": 20000,
+          "default": 5000,
+          "role": "design",
+          "label": "Maximum genes allowed after detection filtering"
+        },
+        {
+          "key": "fdr",
+          "type": "number",
+          "min": 0.0001,
+          "max": 0.25,
+          "default": 0.05,
+          "role": "design",
+          "label": "FDR threshold for counts"
+        }
+      ],
+      "outputs": {
+        "summary": {
+          "type": "metrics",
+          "label": "Summary"
+        },
+        "results": {
+          "type": "table",
+          "label": "Two-branch pattern tests"
+        }
+      },
+      "summaryOutput": "summary",
+      "metrics": [
+        {
+          "key": "n_tested",
+          "label": "usable tests",
+          "kind": "quality"
+        },
+        {
+          "key": "n_significant",
+          "label": "significant tests",
+          "kind": "inferential"
+        }
+      ],
+      "resources": {
+        "cpus": 1,
+        "memoryMiB": 16384,
+        "maxWallSeconds": 5400
+      },
+      "accepts": [
+        "trusted:trajectory-slingshot"
       ]
     }
   ]

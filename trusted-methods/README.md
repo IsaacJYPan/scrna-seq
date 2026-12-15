@@ -36,6 +36,7 @@ See the [study-design review](../docs/study-designs.md) for assay-specific examp
 | `variance-scran` | scran variance modelling | sc/snRNA | Select variable genes with optional donor blocks |
 | `annotate-singler` | SingleR book | all | Reference cell-type annotation (celldex references) |
 | `transfer-labels` | Seurat mapping vignette | sc/snRNA | Reference and query subsets in one saved analysis |
+| `trajectory-branches` | Slingshot and tradeSeq patternTest | sc/snRNA | Two-lineage joint curve tests |
 | `pseudobulk-lrt` | DESeq2 LRT vignette | sc/snRNA | Omnibus independent groups or matched visits |
 | `visium-hd-segments` | Bin2cell | Visium HD | Requires prepared 2 µm bins with segmentation labels |
 | `spatial-cross-l` | Canete et al. cross-L | imaging | Donor randomization for nested fields |
@@ -97,7 +98,7 @@ the same test and a candidate for consolidation. The complete list is generated
 from the catalog in [docs/workflow-releases.md](../docs/workflow-releases.md).
 
 Compositions of methods live in [`workflows.json`](workflows.json): atlas
-cleanup, disease-vs-control atlas, Visium domains, imaging niches and scran feature selection. The builder
+cleanup, disease-vs-control atlas, Visium domains, imaging niches, scran feature selection and two-branch expression patterns. The builder
 refuses a chain that a method's `accepts` list does not declare.
 
 ## The trust model, and the trade-off it makes

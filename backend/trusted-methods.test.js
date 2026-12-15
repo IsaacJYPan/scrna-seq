@@ -20,6 +20,17 @@ const sha = (text) => crypto.createHash('sha256').update(text).digest('hex');
 describe('trusted method library', () => {
   const library = trusted.loadLibrary({ fresh: true });
 
+  it('rejects an oversized checked-in library before reading method sources', () => {
+    const catalog = JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'trusted-methods', 'catalog.json'), 'utf8'));
+    catalog.methods = Array(91).fill(catalog.methods[0]);
+    const read = vi.spyOn(fs, 'readFileSync').mockReturnValueOnce(JSON.stringify(catalog));
+    try {
+      expect(() => trusted.loadLibrary({ fresh: true })).toThrow(/at most 90/);
+    } finally {
+      read.mockRestore();
+    }
+  });
+
   it('loads every method with provenance, metrics and existing R source', () => {
     expect(library.methods.length).toBeGreaterThan(0);
     for (const method of library.methods) {

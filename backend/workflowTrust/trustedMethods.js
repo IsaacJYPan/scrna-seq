@@ -221,7 +221,7 @@ function loadLibrary({ fresh = false } = {}) {
   only(catalog, ['format', 'schemaVersion', 'runtimeProfileId', 'methods'], 'Catalog');
   if (catalog.format !== 'cairn-trusted-methods' || catalog.schemaVersion !== 1) fail('unsupported format.');
   if (!/^[a-z0-9][a-z0-9.-]{2,99}$/.test(catalog.runtimeProfileId || '')) fail('runtimeProfileId is invalid.');
-  if (!Array.isArray(catalog.methods) || catalog.methods.length > 60) fail('methods must be a list of at most 60.');
+  if (!Array.isArray(catalog.methods) || catalog.methods.length > 90) fail('methods must be a list of at most 90.');
   const methods = catalog.methods.map((method) => validateMethod(method, catalog));
   if (new Set(methods.map((m) => m.key)).size !== methods.length) fail('duplicate method keys.');
   cached = Object.freeze({ runtimeProfileId: catalog.runtimeProfileId, methods: Object.freeze(methods) });

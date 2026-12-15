@@ -144,6 +144,24 @@
           "label": "Variable genes"
         }
       ]
+    },
+    {
+      "id": "branch-patterns",
+      "name": "Compare two lineage curves",
+      "version": "1.0.0",
+      "description": "Start from a saved embedding with clusters. Set a root and two end clusters to infer branches and compare whole expression patterns.",
+      "steps": [
+        {
+          "id": "curves",
+          "method": "trajectory-slingshot",
+          "label": "Infer lineages"
+        },
+        {
+          "id": "patterns",
+          "method": "trajectory-branches",
+          "label": "Test expression curves"
+        }
+      ]
     }
   ]
 }
