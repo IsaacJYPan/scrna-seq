@@ -34,7 +34,7 @@ Run `npm run test:r-trusted-numerics` from a checkout with R and the trusted dep
 
 - [NicheNet](https://doi.org/10.1038/s41592-019-0667-5) and [MultiNicheNet](https://github.com/saeyslab/multinichenetr) need offline species-specific resources. The comparison workflow below covers descriptive CellChat.
 - Native Xenium input, HD segmentation, tissue registration, external reference files and more general covariate models remain open. Verify input contracts before extending these workflows.
-- Reassess RNA velocity, CNV, repertoire analysis and de novo network inference against literature and available data types before declaring coverage complete.
+- Reassess RNA velocity, CNV, raw repertoire import and de novo network inference against literature and available data types before declaring coverage complete.
 
 ## Continued verification
 
@@ -153,3 +153,7 @@ No additional batch adjustment is fitted. Check confounding before use. DESeq2 c
 ### spatial-gradient · verified with BiocNeighbors 2.0.1
 
 [Squidpy](https://doi.org/10.1038/s41592-021-01358-2) and [var_by_distance](https://github.com/scverse/squidpy/blob/bc94c0c54d0b07d4bc7fcf7d685644e3272d861b/src/squidpy/tl/_var_by_distance.py). Choose two distinct labels and a numeric metadata value such as a signature score. Each query receives the distance to its nearest anchor centroid. Keep units consistent, distinguish pixels from micrometers and avoid fields with disconnected tissue or truncated anchor regions. A field without anchors cannot estimate the distance. Co-occurrence counts pairs at multiple radii. This method measures the nearest distance and reports a within-field rank correlation. Constant values yield an undefined correlation. Summarize sections within donor before condition comparisons. The test checks exact distances, opposing gradients in overlapping coordinate frames, image coordinates, constant values, missing anchors and duplicate coordinates.
+
+### clonotype-overlap · verified with sparse Matrix operations
+
+[scRepertoire 2](https://doi.org/10.1371/journal.pcbi.1012760) and [clonalOverlap code](https://github.com/BorchLab/scRepertoire/blob/5a19277b6439a69ada8820d704a0a3e631835aeb/R/clonalOverlap.R). Select one immune lineage with consistent chain and clonotype definitions across libraries. Local clone numbers can create spurious matches. Check capture depth and assignment coverage. Jaccard compares the sets of observed clones. Morisita–Horn weights their frequencies. Sample diversity summarizes each group separately. Pairwise similarities sharing a donor or sample are dependent. The test checks identical, disjoint and partially shared groups, including hand-calculated similarities of 1/3 and 0.3, cell permutation, missing labels and undersized groups. Raw contig processing and clone inference remain open.

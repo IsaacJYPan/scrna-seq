@@ -6069,6 +6069,106 @@
         "trusted:spatial-niches",
         "trusted:visium-hd-sketch"
       ]
+    },
+    {
+      "key": "clonotype-overlap",
+      "version": "1.0.0",
+      "title": "Clonotype overlap across samples",
+      "summary": "Compare existing harmonized TCR or BCR clonotype assignments across samples using Jaccard and Morisita–Horn similarity.",
+      "category": "scoring",
+      "modalities": [
+        "scrna"
+      ],
+      "entry": "methods/clonotype-overlap.R",
+      "packages": [
+        "Matrix",
+        "SeuratObject"
+      ],
+      "provenance": {
+        "kind": "paper-repository",
+        "title": "scRepertoire clonalOverlap",
+        "url": "https://github.com/BorchLab/scRepertoire/blob/5a19277b6439a69ada8820d704a0a3e631835aeb/R/clonalOverlap.R",
+        "upstream": "BorchLab/scRepertoire R/clonalOverlap.R",
+        "citation": "Yang et al. scRepertoire 2: Enhanced and efficient toolkit for single-cell immune profiling. PLOS Computational Biology, 2025.",
+        "doi": "10.1371/journal.pcbi.1012760",
+        "reviewedAgainst": "BorchLab/scRepertoire 5a19277b6439a69ada8820d704a0a3e631835aeb"
+      },
+      "deviations": [
+        "Use sparse cross-products on one existing clone label per cell. No sequence import or clone calling. Exclude missing, blank, NA, none, unknown and unassigned labels.",
+        "Use one lineage with globally consistent clone IDs. Local per-library clone numbers cannot be compared."
+      ],
+      "parameters": [
+        {
+          "key": "sample-column",
+          "label": "Sample or compartment",
+          "type": "text",
+          "pattern": "column",
+          "role": "design",
+          "maxLength": 64,
+          "default": "sample_id"
+        },
+        {
+          "key": "clone-column",
+          "label": "Harmonized clonotype ID",
+          "type": "text",
+          "pattern": "column",
+          "role": "design",
+          "maxLength": 64,
+          "default": "CTstrict"
+        },
+        {
+          "key": "min-cells",
+          "type": "integer",
+          "min": 2,
+          "max": 10000,
+          "default": 10,
+          "role": "design",
+          "label": "Assigned cells per group"
+        }
+      ],
+      "outputs": {
+        "summary": {
+          "type": "metrics",
+          "label": "Summary"
+        },
+        "results": {
+          "type": "table",
+          "label": "Pairwise clone sharing"
+        },
+        "groups": {
+          "type": "table",
+          "label": "Assignment coverage"
+        }
+      },
+      "summaryOutput": "summary",
+      "metrics": [
+        {
+          "key": "n_groups",
+          "label": "groups",
+          "kind": "descriptive"
+        },
+        {
+          "key": "n_excluded",
+          "label": "unassigned cells",
+          "kind": "quality"
+        }
+      ],
+      "resources": {
+        "cpus": 1,
+        "memoryMiB": 8192,
+        "maxWallSeconds": 1800
+      },
+      "accepts": [
+        "seurat-qc-cluster",
+        "seurat-multisample",
+        "trusted:subset-cells",
+        "trusted:recluster-integrate",
+        "trusted:label-clusters",
+        "trusted:cell-cycle",
+        "trusted:module-score",
+        "trusted:annotate-singler",
+        "trusted:score-ucell"
+      ]
     }
   ]
 }

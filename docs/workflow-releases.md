@@ -23,7 +23,7 @@ used to choose a trial.
 | `condition-pseudobulk` | Replicate-aware condition DE | `condition.pseudobulk_de.v1` | Accepted result of `seurat-qc-cluster`, `seurat-multisample` (cluster stage or later) | `contrastId` | selectable: `sampleCount`, `testedCellTypeCount`, `testedGeneCount`; inferential (not selectable): `significantResultCount` |
 | `study-workbench` | Multi-condition biological investigation and figures | `explore.summarize.v1` | Accepted result of `seurat-qc-cluster`, `seurat-multisample` (cluster stage or later) | `groupMap`, `conditionName`, `contrastId`, `targetGroup`, `species` | selectable: `nCells` |
 
-## Trusted method library (47)
+## Trusted method library (48)
 
 Each method is one R file and one entry in
 [`trusted-methods/catalog.json`](../trusted-methods/README.md), run in the isolated
@@ -78,3 +78,4 @@ sandbox under job type `trusted.method.v1`.
 | `pseudobulk-treat` | Adjusted pseudobulk effect thresholds | `trusted.method.v1` | Accepted result of `seurat-multisample`, `subset-cells`, `recluster-integrate`, `label-clusters`, `cell-cycle`, `module-score`, `annotate-singler`, `score-ucell` | `design`, `sample-column`, `exposure-column`, `reference`, `test`, `batch-column`, `covariate-column`, `threshold`, `min-cells`, `fdr` | selectable: `n_samples`; inferential (not selectable): `n_significant` |
 | `pathway-camera` | Competitive gene set testing with CAMERA | `trusted.method.v1` | Accepted result of `seurat-multisample`, `subset-cells`, `recluster-integrate`, `label-clusters`, `cell-cycle`, `module-score`, `annotate-singler`, `score-ucell` | `design`, `sample-column`, `condition-column`, `donor-column`, `reference`, `test`, `gene-sets`, `min-genes`, `min-cells`, `fdr` | selectable: `n_samples`; inferential (not selectable): `n_significant` |
 | `spatial-gradient` | Distance to spatial anchors | `trusted.method.v1` | Accepted result of `spatial-seurat`, `subset-cells`, `recluster-integrate`, `label-clusters`, `module-score`, `annotate-singler`, `spatial-banksy`, `spatial-niches`, `visium-hd-sketch` | `cell-type-column`, `coordinates`, `image`, `field-column`, `x-column`, `y-column`, `anchor`, `query`, `value-column` | selectable: `n_fields`, `n_query` |
+| `clonotype-overlap` | Clonotype overlap across samples | `trusted.method.v1` | Accepted result of `seurat-qc-cluster`, `seurat-multisample`, `subset-cells`, `recluster-integrate`, `label-clusters`, `cell-cycle`, `module-score`, `annotate-singler`, `score-ucell` | `sample-column`, `clone-column`, `min-cells` | selectable: `n_groups`, `n_excluded` |
