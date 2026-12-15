@@ -8132,6 +8132,122 @@
         "trusted:annotate-singler",
         "trusted:score-ucell"
       ]
+    },
+    {
+      "key": "sample-mds",
+      "version": "1.0.0",
+      "title": "Pseudobulk sample distances",
+      "summary": "Inspect sample separation and potential outliers within one population using leading log fold change distances.",
+      "category": "visualization",
+      "modalities": [
+        "scrna",
+        "snrna"
+      ],
+      "entry": "methods/sample-mds.R",
+      "packages": [
+        "limma",
+        "edgeR",
+        "Matrix",
+        "SeuratObject",
+        "ggplot2"
+      ],
+      "provenance": {
+        "kind": "vignette",
+        "title": "limma plotMDS",
+        "url": "https://github.com/bioc/limma/blob/1c4b97114f1fd662b4a4b609cba4ebab72654822/R/plotMDS.R",
+        "upstream": "limma R/plotMDS.R and man/plotMDS.Rd",
+        "citation": "Ritchie et al. limma powers differential expression analyses for RNA-sequencing and microarray studies. Nucleic Acids Research, 2015.",
+        "doi": "10.1093/nar/gkv007",
+        "reviewedAgainst": "limma 3.66.0 (Bioconductor 3.22)"
+      },
+      "deviations": [
+        "Sum raw counts by sample and use TMM log CPM with prior count two. Return pairwise distances alongside the first two coordinates.",
+        "Use at most 500 samples and one optional categorical label per sample. No automatic outlier exclusions."
+      ],
+      "parameters": [
+        {
+          "key": "sample-column",
+          "label": "Sample ID",
+          "type": "text",
+          "pattern": "column",
+          "role": "design",
+          "maxLength": 64,
+          "default": "sample_id"
+        },
+        {
+          "key": "group-column",
+          "label": "Optional color grouping",
+          "type": "text",
+          "pattern": "column",
+          "role": "design",
+          "maxLength": 64,
+          "default": ""
+        },
+        {
+          "key": "min-cells",
+          "type": "integer",
+          "min": 1,
+          "max": 10000,
+          "default": 10,
+          "role": "design",
+          "label": "Minimum cells per sample"
+        },
+        {
+          "key": "top",
+          "type": "integer",
+          "min": 2,
+          "max": 5000,
+          "default": 500,
+          "role": "design",
+          "label": "Leading genes per sample pair"
+        }
+      ],
+      "outputs": {
+        "summary": {
+          "type": "metrics",
+          "label": "Summary"
+        },
+        "samples": {
+          "type": "table",
+          "label": "Sample coordinates"
+        },
+        "distances": {
+          "type": "table",
+          "label": "Pairwise leading log fold changes"
+        },
+        "figure": {
+          "type": "figure",
+          "label": "Sample distances"
+        }
+      },
+      "summaryOutput": "summary",
+      "metrics": [
+        {
+          "key": "n_samples",
+          "label": "samples",
+          "kind": "quality"
+        },
+        {
+          "key": "n_genes",
+          "label": "variable genes",
+          "kind": "quality"
+        }
+      ],
+      "resources": {
+        "cpus": 1,
+        "memoryMiB": 16384,
+        "maxWallSeconds": 5400
+      },
+      "accepts": [
+        "seurat-multisample",
+        "trusted:subset-cells",
+        "trusted:recluster-integrate",
+        "trusted:label-clusters",
+        "trusted:cell-cycle",
+        "trusted:module-score",
+        "trusted:annotate-singler",
+        "trusted:score-ucell"
+      ]
     }
   ]
 }

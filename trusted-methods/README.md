@@ -64,6 +64,7 @@ See the [study-design review](../docs/study-designs.md) for assay-specific examp
 | `score-ucell` | UCell basic vignette | sc/snRNA | Within-cell rank signatures |
 | `score-aucell` | AUCell vignette | sc/snRNA | Per-cell signature recovery AUC |
 | `sample-gsva` | GSVA vignette | sc/snRNA | Sample-level GSVA or ssGSEA enrichment |
+| `sample-mds` | limma plotMDS | sc/snRNA | Sample distances and ordination |
 | `sample-progeny` | PROGENy vignette | sc/snRNA | Weighted pathway response footprints by sample |
 | `sample-diversity` | vegan diversity examples | sc/snRNA, imaging | Richness, evenness and dominance by sample |
 | `sample-dorothea` | decoupleR TF vignette | sc/snRNA | Signed regulon activity by sample |
