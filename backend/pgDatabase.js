@@ -56,6 +56,7 @@ const {
 const { validateEnrichmentGseaParams } = require('./enrichmentGsea');
 const { validateConditionComparisonParams } = require('./conditionComparison');
 const { codedError } = require('./codedError');
+const { acquireAdvisoryLock } = require('./pg/acquireAdvisoryLock');
 const {
   storedExpertRParams,
   expertRPolicyEnabled,
@@ -738,11 +739,10 @@ async function acquireWebTopologyLock() {
   const onClientError = () => { lost = true; };
   client.on('error', onClientError);
   try {
-    const result = await client.query(
-      'SELECT pg_try_advisory_lock($1, $2) AS acquired',
-      [0x5343524e, 700]
-    );
-    if (!result.rows[0] || result.rows[0].acquired !== true) {
+    const acquired = await acquireAdvisoryLock(client, [0x5343524e, 700], {
+      onWait: () => console.log('[web] waiting for the existing web topology lock.'),
+    });
+    if (!acquired) {
       throw codedError(
         'WEB_TOPOLOGY_LOCKED',
         'Another web process already owns the supported single-web topology.'
