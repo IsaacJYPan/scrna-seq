@@ -6855,6 +6855,151 @@
         "trusted:annotate-singler",
         "trusted:score-ucell"
       ]
+    },
+    {
+      "key": "spatial-sparkx",
+      "version": "1.0.0",
+      "title": "Spatial gene testing with SPARK-X",
+      "summary": "Test for spatial expression patterns within one section or field using eleven spatial kernels.",
+      "category": "spatial",
+      "modalities": [
+        "visium",
+        "imaging"
+      ],
+      "entry": "methods/spatial-sparkx.R",
+      "packages": [
+        "SPARK",
+        "SeuratObject",
+        "Matrix"
+      ],
+      "provenance": {
+        "kind": "paper-repository",
+        "title": "SPARK-X mixture kernels",
+        "url": "https://github.com/xzhoulab/SPARK/blob/a8b4bf27b804604dfda53da42992f100b8e4e727/R/sparkx.R",
+        "upstream": "xzhoulab/SPARK R/sparkx.R",
+        "citation": "Zhu et al. SPARK-X: non-parametric modeling enables scalable and robust detection of spatial expression patterns for large spatial transcriptomic studies. Genome Biology, 2021.",
+        "doi": "10.1186/s13059-021-02404-0",
+        "reviewedAgainst": "SPARK 1.1.1 commit a8b4bf27b804604dfda53da42992f100b8e4e727"
+      },
+      "deviations": [
+        "Use one raw count assay and one coordinate frame with no covariates. Exclude constant and poorly detected genes.",
+        "Combine kernels with ACAT and report the upstream Benjamini–Yekutieli correction. Require 50 noncollinear locations."
+      ],
+      "parameters": [
+        {
+          "key": "assay",
+          "label": "Raw count assay",
+          "type": "text",
+          "pattern": "column",
+          "role": "design",
+          "maxLength": 64,
+          "default": "Spatial"
+        },
+        {
+          "key": "coordinates",
+          "label": "Coordinate source",
+          "type": "choice",
+          "role": "design",
+          "options": [
+            "image",
+            "metadata"
+          ],
+          "default": "image"
+        },
+        {
+          "key": "image",
+          "label": "Image name (blank for a single image)",
+          "type": "text",
+          "pattern": "column",
+          "role": "design",
+          "maxLength": 64,
+          "default": ""
+        },
+        {
+          "key": "field-column",
+          "label": "Field or section ID",
+          "type": "text",
+          "pattern": "column",
+          "role": "design",
+          "maxLength": 64,
+          "default": "field"
+        },
+        {
+          "key": "x-column",
+          "label": "Horizontal coordinate",
+          "type": "text",
+          "pattern": "column",
+          "role": "design",
+          "maxLength": 64,
+          "default": "x"
+        },
+        {
+          "key": "y-column",
+          "label": "Vertical coordinate",
+          "type": "text",
+          "pattern": "column",
+          "role": "design",
+          "maxLength": 64,
+          "default": "y"
+        },
+        {
+          "key": "min-spots",
+          "type": "integer",
+          "min": 3,
+          "max": 10000,
+          "default": 10,
+          "role": "design",
+          "label": "Minimum detections"
+        },
+        {
+          "key": "fdr",
+          "type": "number",
+          "min": 0.0001,
+          "max": 0.25,
+          "default": 0.05,
+          "role": "design",
+          "label": "BY threshold"
+        }
+      ],
+      "outputs": {
+        "summary": {
+          "type": "metrics",
+          "label": "Summary"
+        },
+        "results": {
+          "type": "table",
+          "label": "Spatial tests by gene"
+        }
+      },
+      "summaryOutput": "summary",
+      "metrics": [
+        {
+          "key": "n_spots",
+          "label": "locations",
+          "kind": "quality"
+        },
+        {
+          "key": "n_significant",
+          "label": "significant tests",
+          "kind": "inferential"
+        }
+      ],
+      "resources": {
+        "cpus": 1,
+        "memoryMiB": 16384,
+        "maxWallSeconds": 5400
+      },
+      "accepts": [
+        "spatial-seurat",
+        "trusted:subset-cells",
+        "trusted:recluster-integrate",
+        "trusted:label-clusters",
+        "trusted:module-score",
+        "trusted:annotate-singler",
+        "trusted:spatial-banksy",
+        "trusted:spatial-niches",
+        "trusted:visium-hd-sketch"
+      ]
     }
   ]
 }

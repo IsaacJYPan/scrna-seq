@@ -36,6 +36,7 @@ See the [study-design review](../docs/study-designs.md) for assay-specific examp
 | `variance-scran` | scran variance modelling | sc/snRNA | Select variable genes with optional donor blocks |
 | `annotate-singler` | SingleR book | all | Reference cell-type annotation (celldex references) |
 | `transfer-labels` | Seurat mapping vignette | sc/snRNA | Reference and query subsets in one saved analysis |
+| `spatial-sparkx` | Zhu et al. and SPARK | Visium and imaging | Single-field spatial gene tests |
 | `integration-lisi` | Korsunsky et al. | sc/snRNA | Local batch mixing and type separation |
 | `network-genie3` | Huynh-Thu et al. and GENIE3 | sc/snRNA | Per-target random forest importance |
 | `ambient-soupx` | Young and Behjati | sc/snRNA | Ambient correction after EmptyDrops before subsetting |
