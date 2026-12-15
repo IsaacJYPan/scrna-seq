@@ -36,6 +36,7 @@ See the [study-design review](../docs/study-designs.md) for assay-specific examp
 | `variance-scran` | scran variance modelling | sc/snRNA | Select variable genes with optional donor blocks |
 | `annotate-singler` | SingleR book | all | Reference cell-type annotation (celldex references) |
 | `transfer-labels` | Seurat mapping vignette | sc/snRNA | Reference and query subsets in one saved analysis |
+| `spatial-register` | Zeira et al. Procrustes step | Visium and imaging | Two sections with matched landmarks |
 | `spatial-sparkx` | Zhu et al. and SPARK | Visium and imaging | Single-field spatial gene tests |
 | `integration-lisi` | Korsunsky et al. | sc/snRNA | Local batch mixing and type separation |
 | `network-genie3` | Huynh-Thu et al. and GENIE3 | sc/snRNA | Per-target random forest importance |
@@ -154,7 +155,7 @@ an ad hoc script. The library is meant to grow by one reviewed method at a time.
   or deconvolution from a separate single-cell reference (Seurat anchors, RCTD),
   and integration of a separately processed object.
 - **Not covered:** RNA velocity (needs spliced/unspliced counts), CNV inference,
-  TCR/BCR, ATAC/multiome, and de novo regulatory network inference. These are candidates for
+  raw TCR/BCR import, ATAC/multiome, and motif pruning of candidate networks. These are candidates for
   the next reviewed methods.
 
 ## Runtime requirements

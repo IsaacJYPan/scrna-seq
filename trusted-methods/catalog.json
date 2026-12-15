@@ -7000,6 +7000,144 @@
         "trusted:spatial-niches",
         "trusted:visium-hd-sketch"
       ]
+    },
+    {
+      "key": "spatial-register",
+      "version": "1.0.0",
+      "title": "Rigid section registration by landmarks",
+      "summary": "Align one moving section to a reference using matched landmarks in metadata. Check each landmark by fitting without it.",
+      "category": "spatial",
+      "modalities": [
+        "visium",
+        "imaging"
+      ],
+      "entry": "methods/spatial-register.R",
+      "packages": [
+        "SeuratObject"
+      ],
+      "provenance": {
+        "kind": "paper-repository",
+        "title": "PASTE Procrustes alignment step",
+        "url": "https://github.com/raphael-group/paste/blob/5f0d58c67c7ad2b51ccdf67bad3c31df761fd9bc/src/paste/visualization.py",
+        "upstream": "raphael-group/paste visualization.py generalized_procrustes_analysis",
+        "citation": "Zeira et al. Alignment and integration of spatial transcriptomics data. Nature Methods, 2022.",
+        "doi": "10.1038/s41592-022-01459-6",
+        "reviewedAgainst": "raphael-group/paste 5f0d58c67c7ad2b51ccdf67bad3c31df761fd9bc"
+      },
+      "deviations": [
+        "Apply the Procrustes alignment step only. Replace estimated transport weights with uniform manual pairs. No automatic matching, image warping, scaling or expression integration.",
+        "Map to the reference coordinate frame, test each held-out pair and append coordinates while preserving native images."
+      ],
+      "parameters": [
+        {
+          "key": "field-column",
+          "label": "Field or section ID",
+          "type": "text",
+          "pattern": "column",
+          "role": "design",
+          "maxLength": 64,
+          "default": "field"
+        },
+        {
+          "key": "x-column",
+          "label": "Horizontal coordinate",
+          "type": "text",
+          "pattern": "column",
+          "role": "design",
+          "maxLength": 64,
+          "default": "x"
+        },
+        {
+          "key": "y-column",
+          "label": "Vertical coordinate",
+          "type": "text",
+          "pattern": "column",
+          "role": "design",
+          "maxLength": 64,
+          "default": "y"
+        },
+        {
+          "key": "landmark-column",
+          "label": "Paired landmark IDs",
+          "type": "text",
+          "pattern": "column",
+          "role": "design",
+          "maxLength": 64,
+          "default": "landmark"
+        },
+        {
+          "key": "reference",
+          "label": "Reference field",
+          "type": "text",
+          "pattern": "labels",
+          "role": "design",
+          "maxLength": 40,
+          "default": "A"
+        },
+        {
+          "key": "moving",
+          "label": "Moving field",
+          "type": "text",
+          "pattern": "labels",
+          "role": "design",
+          "maxLength": 40,
+          "default": "B"
+        },
+        {
+          "key": "reflection",
+          "label": "Allow reflection",
+          "type": "choice",
+          "role": "design",
+          "options": [
+            "forbid",
+            "allow"
+          ],
+          "default": "forbid"
+        }
+      ],
+      "outputs": {
+        "summary": {
+          "type": "metrics",
+          "label": "Summary"
+        },
+        "analysis": {
+          "type": "rds",
+          "label": "Registered coordinates"
+        },
+        "landmarks": {
+          "type": "table",
+          "label": "Landmark residuals"
+        }
+      },
+      "summaryOutput": "summary",
+      "metrics": [
+        {
+          "key": "n_pairs",
+          "label": "paired landmarks",
+          "kind": "quality"
+        },
+        {
+          "key": "held_rmse",
+          "label": "held-out RMSE",
+          "kind": "quality"
+        }
+      ],
+      "resources": {
+        "cpus": 1,
+        "memoryMiB": 16384,
+        "maxWallSeconds": 5400
+      },
+      "accepts": [
+        "spatial-seurat",
+        "trusted:subset-cells",
+        "trusted:recluster-integrate",
+        "trusted:label-clusters",
+        "trusted:module-score",
+        "trusted:annotate-singler",
+        "trusted:spatial-banksy",
+        "trusted:spatial-niches",
+        "trusted:visium-hd-sketch"
+      ]
     }
   ]
 }

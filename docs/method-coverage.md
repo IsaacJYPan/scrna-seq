@@ -33,7 +33,7 @@ Run `npm run test:r-trusted-numerics` from a checkout with R and the trusted dep
 ### Open work
 
 - [NicheNet](https://doi.org/10.1038/s41592-019-0667-5) and [MultiNicheNet](https://github.com/saeyslab/multinichenetr) need offline species-specific resources. The comparison workflow below covers descriptive CellChat.
-- Native Xenium input, HD segmentation, tissue registration, external reference files and more general covariate models remain open. Verify input contracts before extending these workflows.
+- Native Xenium input, HD segmentation, automatic and deformable tissue registration, external reference files and more general covariate models remain open. Verify input contracts before extending these workflows.
 - Reassess RNA velocity, CNV, raw repertoire import and motif-pruned regulatory networks against literature and available data types before declaring coverage complete.
 
 ## Continued verification
@@ -191,3 +191,7 @@ After reviewing barcode calls, run subset-cells on emptydrops_call and keep none
 ### spatial-sparkx · verified with SPARK 1.1.1
 
 [SPARK-X](https://doi.org/10.1186/s13059-021-02404-0) combines projection, Gaussian and cosine kernel tests. The existing Moran workflow ranks expression autocorrelation for selected variable genes. SPARK-X here tests raw counts after a detection filter and controls FDR within a single field. Check spatial variation in capture efficiency, cell density and composition before interpreting results. A spatial hit does not establish a condition effect. In a 400-location grid the strongest two hits were the planted gradient and central disk. The fixture checks BY adjustment, exclusion of constant genes, agreement between image and metadata inputs and rejection of mixed fields and collinear coordinates.
+
+### spatial-register · verified with base R linear algebra
+
+[PASTE](https://doi.org/10.1038/s41592-022-01459-6) and its [Procrustes step](https://github.com/raphael-group/paste/blob/5f0d58c67c7ad2b51ccdf67bad3c31df761fd9bc/src/paste/visualization.py). This supervised adaptation needs two sections in one object, common coordinate units and 4 to 200 unique, spatially distributed landmark pairs. Leave all other landmark entries blank or missing. Inspect held-out errors, especially at tissue borders. Rotation and translation cannot fix local deformation. Allow mirroring only when supported by section orientation. The method adds registered_x and registered_y. It preserves the native coordinates, images and separate sampling units. No transport plan is inferred. The fixture recovers an exact rotation and translation on shuffled pairs and unmarked points, checks reflection opt-in, detects landmark perturbation and rejects duplicate labels.
