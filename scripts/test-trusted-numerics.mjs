@@ -4,6 +4,7 @@ import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 const root = fileURLToPath(new URL('../', import.meta.url));
 const fixtures = [
+  'pseudobulk_lrt',
   'visium_hd_segments',
   'spatial_cross_l',
   'xenium_controls',

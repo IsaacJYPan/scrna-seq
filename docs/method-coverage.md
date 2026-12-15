@@ -28,7 +28,24 @@ The detection filter and gene cap define the tested family. The default fits up 
 
 - Prior addition · paired-abundance. Two matched samples per donor. Run `npm run test:r-paired-abundance`.
 - Batch 1 · Run `npm run test:r-trusted-batch` with SeuratObject, UCell 2.14.0, miloR 2.6.0 and tradeSeq 1.24.0. Synthetic Seurat inputs exercise rank scores, a directional shift in eight independent samples, gene association along a known trajectory, and invalid inputs. Lineage metadata is simulated. These tests do not establish published-cohort reproduction or deployed sandbox compatibility.
-Run `npm run test:r-trusted-numerics` from a checkout with R and the trusted dependencies installed. Each fixture runs in a fresh process. A missing package fails the suite. All 22 fixture scripts through transfer-labels passed in the development environment. Package versions are recorded below where they differ from the target Bioconductor release. The remaining pre-existing methods do not all have numerical fixtures. The production image and end-to-end project approvals need separate validation.
+Run `npm run test:r-trusted-numerics` from a checkout with R and the trusted dependencies installed. Each fixture runs in a fresh process. A missing package fails the suite. Package versions are recorded below where they differ from the target Bioconductor release. The remaining pre-existing methods do not all have numerical fixtures. The production image and end-to-end project approvals need separate validation.
+
+## Coverage checkpoints
+
+| Scope | Evidence and status |
+| --- | --- |
+| Initial manual batch | Milo, UCell and tradeSeq passed the joint numerical fixture. Counted once. |
+| Through network-genie3 | All 35 numerical fixtures passed in a single rerun. This includes the authors’ RCTD Visium example and the feature-barcode HDF5 reader test. |
+| Through spatial-cross-l | All 93 tests across approval, trust, release and single- and multi-sample worker suites passed with a 30-second test timeout. The default five-second limit previously timed out on bulk approval. |
+| Other numerical checks | LISI, SPARK-X, rigid registration, Xenium controls, cross-L and HD segment aggregation passed individual numerical fixtures. The HD segment fixture also exercises SPARK-X. |
+| Runtime boundary | Numerical tests used local R and the indicated package versions. No production image or approved project execution is implied. Packages and built-in approvals must be refreshed after code changes. |
+
+### Input limitations to address
+
+- The standard spatial ZIP selects one HD bin size of at least 8 µm. Paired resolutions, supplied 2 µm masks and separate references require prepared objects. RCTD and landmark registration also require additional metadata or assays. Treat their numerical checks separately from standard upload support.
+- Xenium cell feature HDF5 control panels work for assigned counts. Per-transcript quality, cell polygons and image coordinates still need an import path.
+- The authors’ [NicheNet resources](https://doi.org/10.5281/zenodo.7074290) returned HTTP 403 from this workspace. NATMI estimates specificity and CellChat compares inferred networks. Neither substitutes for ligand-to-target activity or MultiNicheNet donor modeling.
+- [CopyKAT](https://github.com/navinlabcode/copykat/blob/01924c0999bb660064da8d3e1561615ac6efb76f/R/copykat.R) writes multiple files directly. Review return-value-only alternatives and reference gene-order requirements before packaging. RNA velocity still needs matched spliced and unspliced counts.
 
 ### Open work
 
@@ -207,3 +224,7 @@ After reviewing barcode calls, run subset-cells on emptydrops_call and keep none
 ### visium-hd-segments · numerically verified on prepared objects, standard import blocked
 
 [Bin2cell paper](https://doi.org/10.1093/bioinformatics/btae546) and [upstream functions](https://github.com/Teichlab/bin2cell/blob/e3b98b19bd928d2dde99e23b671441966ee40605/bin2cell/bin2cell.py). Supply one 2 µm assay with integer array positions and precomputed positive segment IDs, with zero for background. The standard spatial ZIP loader enforces an 8 µm minimum for memory reasons and cannot supply this object. Do not substitute coarser bins. Original labels are kept at radius zero. Optional Euclidean expansion leaves ties between segments unassigned. No histology inference or PCA tie breaking is performed. The new Spatial assay sums raw counts and averages array coordinates in micrometers. Retain the input for donor metadata, image alignment and mask review. A 21-bin fixture checks zero and nonzero radii, ambiguous boundaries, malformed IDs, multiple sections and conservation of 774 assigned plus 129 unassigned UMIs. A second test aggregates 1,600 bins to 400 profiles and recovers a planted gradient with SPARK-X. Whole-slide mask generation and standard end-to-end import remain open.
+
+### pseudobulk-lrt · verified with DESeq2 1.46.0
+
+[DESeq2 guidance](https://github.com/bioc/DESeq2/blob/d90821a3153a27b2a6b727df7188ea7a5b8929fd/vignettes/DESeq2.Rmd#L1642-L1678). Test the full categorical group term against the same model without that term. Use one independent donor per sample with optional batch, or complete visits blocked by donor. Group order does not imply a linear trend. The joint p-value gives neither a direction nor a specific pairwise difference. Report prespecified contrasts separately. The test detects a middle-visit increase in six matched donors and in independent samples with and without adjustment. It rejects missing visits and confounded batches. In a separate stress test with nearly constant background gene means the local dispersion trend extrapolated poorly and the planted gene reached the upper dispersion limit, losing power. Inspect dispersion_at_bound and the mean range before interpreting null results.

@@ -7595,6 +7595,141 @@
       "accepts": [
         "spatial-seurat"
       ]
+    },
+    {
+      "key": "pseudobulk-lrt",
+      "version": "1.0.0",
+      "title": "Multi-group pseudobulk likelihood ratio test",
+      "summary": "Test for any expression change across three or more groups with independent samples or complete donor blocks.",
+      "category": "differential",
+      "modalities": [
+        "scrna",
+        "snrna"
+      ],
+      "entry": "methods/pseudobulk-lrt.R",
+      "packages": [
+        "DESeq2",
+        "Matrix",
+        "SeuratObject"
+      ],
+      "provenance": {
+        "kind": "vignette",
+        "title": "DESeq2 likelihood ratio test",
+        "url": "https://github.com/bioc/DESeq2/blob/d90821a3153a27b2a6b727df7188ea7a5b8929fd/vignettes/DESeq2.Rmd#L1642-L1678",
+        "upstream": "DESeq2 vignettes/DESeq2.Rmd",
+        "citation": "Love, Huber and Anders. Moderated estimation of fold change and dispersion for RNA-seq data with DESeq2. Genome Biology, 2014.",
+        "doi": "10.1186/s13059-014-0550-8",
+        "reviewedAgainst": "DESeq2 1.50.2 (Bioconductor 3.22)"
+      },
+      "deviations": [
+        "Sum counts per biological sample in one preselected population. Compare models with and without the entire categorical group term.",
+        "Retain optional independent-sample batch effects or required matched donor blocks in both models. Omit pairwise log fold changes."
+      ],
+      "parameters": [
+        {
+          "key": "design",
+          "label": "Comparison",
+          "type": "choice",
+          "role": "design",
+          "options": [
+            "independent",
+            "matched"
+          ],
+          "default": "independent"
+        },
+        {
+          "key": "sample-column",
+          "label": "Unique sample ID",
+          "type": "text",
+          "pattern": "column",
+          "role": "design",
+          "maxLength": 64,
+          "default": "sample_id"
+        },
+        {
+          "key": "group-column",
+          "label": "Group or visit",
+          "type": "text",
+          "pattern": "column",
+          "role": "design",
+          "maxLength": 64,
+          "default": "condition"
+        },
+        {
+          "key": "block-column",
+          "label": "Batch if independent, donor if matched",
+          "type": "text",
+          "pattern": "column",
+          "role": "design",
+          "maxLength": 64,
+          "default": ""
+        },
+        {
+          "key": "min-cells",
+          "type": "integer",
+          "min": 1,
+          "max": 1000,
+          "default": 10,
+          "role": "design",
+          "label": "Minimum cells in every sample"
+        },
+        {
+          "key": "fdr",
+          "type": "number",
+          "min": 0.0001,
+          "max": 0.25,
+          "default": 0.05,
+          "role": "design",
+          "label": "FDR threshold for counts"
+        }
+      ],
+      "outputs": {
+        "summary": {
+          "type": "metrics",
+          "label": "Summary"
+        },
+        "results": {
+          "type": "table",
+          "label": "Joint group tests"
+        },
+        "samples": {
+          "type": "table",
+          "label": "Sample metadata and size factors"
+        }
+      },
+      "summaryOutput": "summary",
+      "metrics": [
+        {
+          "key": "n_groups",
+          "label": "groups",
+          "kind": "quality"
+        },
+        {
+          "key": "n_samples",
+          "label": "samples",
+          "kind": "quality"
+        },
+        {
+          "key": "n_significant",
+          "label": "significant tests",
+          "kind": "inferential"
+        }
+      ],
+      "resources": {
+        "cpus": 1,
+        "memoryMiB": 16384,
+        "maxWallSeconds": 5400
+      },
+      "accepts": [
+        "seurat-multisample",
+        "trusted:subset-cells",
+        "trusted:recluster-integrate",
+        "trusted:label-clusters",
+        "trusted:cell-cycle",
+        "trusted:module-score",
+        "trusted:annotate-singler",
+        "trusted:score-ucell"
+      ]
     }
   ]
 }
