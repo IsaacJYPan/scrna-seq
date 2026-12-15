@@ -4,6 +4,7 @@ import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 const root = fileURLToPath(new URL('../', import.meta.url));
 const fixtures = [
+  'spatial_gradient',
   'pathway_camera',
   'pseudobulk_treat',
   'demultiplex_hto',

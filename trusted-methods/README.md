@@ -36,6 +36,7 @@ See the [study-design review](../docs/study-designs.md) for assay-specific examp
 | `variance-scran` | scran variance modelling | sc/snRNA | Select variable genes with optional donor blocks |
 | `annotate-singler` | SingleR book | all | Reference cell-type annotation (celldex references) |
 | `transfer-labels` | Seurat mapping vignette | sc/snRNA | Reference and query subsets in one saved analysis |
+| `spatial-gradient` | Squidpy var_by_distance | Visium and imaging | Within-field distance to a labeled population |
 | `pathway-camera` | Wu and Smyth | sc/snRNA | Competitive gene set tests on independent or paired samples |
 | `pseudobulk-treat` | McCarthy and Smyth | sc/snRNA | Minimum effect tests with additive adjustment |
 | `demultiplex-hto` | Stoeckius et al. and Seurat | scRNA | Single multiplexed capture with hashtag counts |
