@@ -1,7 +1,7 @@
 # Shared Seurat QC -> normalization -> PCA -> clustering -> UMAP computation.
 # Used by the Plumber worker bridge (r-backend/plumber.R) and by the standalone
 # cluster runner (r-backend/hpc-runner.R) so both execute identical analysis code.
-# `read_gene_expression(input)` returns a counts matrix for one input reference;
+# `read_gene_expression(input)` returns a matrix or a named 10x feature-type list;
 # `save_rds(value, path)` writes the checkpoint at `output_path`.
 # Strict parameter contract, mirroring SEURAT_PIPELINE_PARAM_SPEC in
 # backend/seuratPipeline.js. R is the one place the record must match the
@@ -127,17 +127,38 @@ run_seurat_pipeline_core <- function(p, read_gene_expression, output_path,
   umap_neighbors <- effective$umapNeighbors
   umap_min_dist <- effective$umapMinDist
   used_seed <- effective$seed
+  # Prefer RNA for analysis. Preserve auxiliary tags only for a single
+  # capture, since tags and antibody panels can be reused across captures.
+  read_capture <- function(key, project) {
+    layers <- read_gene_expression(key)
+    rna <- if (!is.list(layers)) layers else if ("Gene Expression" %in% names(layers)) {
+      layers[["Gene Expression"]]
+    } else layers[[1]]
+    obj <- CreateSeuratObject(counts = rna, project = project,
+                              min.cells = min_cells, min.features = min_features)
+    if (!multi_sample && is.list(layers) && "Gene Expression" %in% names(layers)) {
+      tags <- c("Multiplexing Capture" = "HTO", "Antibody Capture" = "ADT")
+      for (kind in intersect(names(tags), names(layers))) {
+        counts <- layers[[kind]]
+        # Read10X_h5 can drop dimensions and the feature ID for a singleton.
+        if (is.null(dim(counts))) {
+          warning("Skipping a single auxiliary feature without a feature ID.")
+          next
+        }
+        if (anyDuplicated(colnames(counts)) || !setequal(colnames(counts), colnames(rna))) {
+          stop("Feature barcode IDs do not match RNA.")
+        }
+        obj[[tags[[kind]]]] <- CreateAssay5Object(counts = counts[, colnames(obj), drop = FALSE])
+      }
+    }
+    obj
+  }
   # ---- Load counts ----
   if (multi_sample) {
     sample_objects <- lapply(seq_along(dataset_inputs), function(index) {
       input <- dataset_inputs[[index]]
       sample_name <- sample_names[[index]]
-      sample_obj <- CreateSeuratObject(
-        counts = read_gene_expression(input$storage_key),
-        project = sample_name,
-        min.cells = min_cells,
-        min.features = min_features
-      )
+      sample_obj <- read_capture(input$storage_key, sample_name)
       sample_obj$sample_id <- sample_name
       sample_obj$condition <- condition_names[[index]]
       sample_obj$donor_code <- if (scalar_string(input$donor_code)) as.character(input$donor_code)[1] else NA_character_
@@ -155,11 +176,7 @@ run_seurat_pipeline_core <- function(p, read_gene_expression, output_path,
     # count storage rather than keeping both split and joined count copies.
     obj<-JoinLayers(obj);invisible(gc())
   } else {
-    obj <- CreateSeuratObject(
-      counts = read_gene_expression(single_input),
-      min.cells = min_cells,
-      min.features = min_features
-    )
+    obj <- read_capture(single_input, "SeuratProject")
   }
   raw_obj <- obj
   warnings <- c()
