@@ -45,6 +45,7 @@ See the [study-design review](../docs/study-designs.md) for assay-specific examp
 | `spatial-sparkx` | Zhu et al. and SPARK | Visium and imaging | Single-field spatial gene tests |
 | `integration-lisi` | Korsunsky et al. | sc/snRNA | Local batch mixing and type separation |
 | `network-genie3` | Huynh-Thu et al. and GENIE3 | sc/snRNA | Per-target random forest importance |
+| `chromosome-expression` | Tirosh et al. and inferCNV smoothing | sc/snRNA | Human autosomal RNA shifts |
 | `ambient-soupx` | Young and Behjati | sc/snRNA | Ambient correction after EmptyDrops before subsetting |
 | `qc-emptydrops` | Lun et al. and DropletUtils | sc/snRNA | Single raw unfiltered capture only |
 | `multimodal-wnn` | Hao et al. and Seurat | scRNA with protein | Single-capture RNA and ADT weighted clustering |

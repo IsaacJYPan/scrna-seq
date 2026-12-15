@@ -23,7 +23,7 @@ used to choose a trial.
 | `condition-pseudobulk` | Replicate-aware condition DE | `condition.pseudobulk_de.v1` | Accepted result of `seurat-qc-cluster`, `seurat-multisample` (cluster stage or later) | `contrastId` | selectable: `sampleCount`, `testedCellTypeCount`, `testedGeneCount`; inferential (not selectable): `significantResultCount` |
 | `study-workbench` | Multi-condition biological investigation and figures | `explore.summarize.v1` | Accepted result of `seurat-qc-cluster`, `seurat-multisample` (cluster stage or later) | `groupMap`, `conditionName`, `contrastId`, `targetGroup`, `species` | selectable: `nCells` |
 
-## Trusted method library (61)
+## Trusted method library (62)
 
 Each method is one R file and one entry in
 [`trusted-methods/catalog.json`](../trusted-methods/README.md), run in the isolated
@@ -92,3 +92,4 @@ sandbox under job type `trusted.method.v1`.
 | `visium-hd-segments` | Visium HD bins to segmented profiles | `trusted.method.v1` | Accepted result of `spatial-seurat` | `assay`, `section`, `segment`, `column`, `row`, `radius` | selectable: `n_segments`, `n_unassigned`, `n_ambiguous` |
 | `pseudobulk-lrt` | Multi-group pseudobulk likelihood ratio test | `trusted.method.v1` | Accepted result of `seurat-multisample`, `subset-cells`, `recluster-integrate`, `label-clusters`, `cell-cycle`, `module-score`, `annotate-singler`, `score-ucell` | `design`, `sample-column`, `group-column`, `block-column`, `min-cells`, `fdr` | selectable: `n_groups`, `n_samples`; inferential (not selectable): `n_significant` |
 | `trajectory-branches` | Expression differences between two lineages | `trusted.method.v1` | Accepted result of `trajectory-slingshot` | `knots`, `min-cells`, `max-genes`, `fdr` | selectable: `n_tested`; inferential (not selectable): `n_significant` |
+| `chromosome-expression` | Reference-centered chromosomal expression | `trusted.method.v1` | Accepted result of `seurat-qc-cluster`, `seurat-multisample`, `subset-cells`, `recluster-integrate`, `label-clusters`, `cell-cycle`, `module-score`, `annotate-singler`, `score-ucell` | `group-column`, `reference`, `query`, `half-window`, `cutoff` | selectable: `n_genes`, `n_autosomes` |

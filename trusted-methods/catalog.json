@@ -7831,6 +7831,128 @@
       "accepts": [
         "trusted:trajectory-slingshot"
       ]
+    },
+    {
+      "key": "chromosome-expression",
+      "version": "1.0.0",
+      "title": "Reference-centered chromosomal expression",
+      "summary": "Screen one human specimen for broad chromosome-scale RNA shifts relative to a matched reference population. No DNA copy-number calls.",
+      "category": "scoring",
+      "modalities": [
+        "scrna",
+        "snrna"
+      ],
+      "entry": "methods/chromosome-expression.R",
+      "packages": [
+        "AnnotationDbi",
+        "org.Hs.eg.db",
+        "caTools",
+        "SeuratObject",
+        "Matrix"
+      ],
+      "provenance": {
+        "kind": "paper-repository",
+        "title": "inferCNV chromosome smoothing",
+        "url": "https://github.com/broadinstitute/infercnv/blob/1def6c930335d00ddf251474abb0a31a1c74b0da/R/inferCNV_ops.R#L2679-L2698",
+        "upstream": "broadinstitute/infercnv R/inferCNV_ops.R",
+        "citation": "Tirosh et al. Dissecting the multicellular ecosystem of metastatic melanoma by single-cell RNA-seq. Science, 2016.",
+        "doi": "10.1126/science.aad0501",
+        "reviewedAgainst": "infercnv 1def6c930335d00ddf251474abb0a31a1c74b0da"
+      },
+      "deviations": [
+        "Use inferCNV running means on mapped autosomes with one reference population. Exclude ambiguous symbols and short chromosomes. Order genes by the smallest absolute annotated start.",
+        "Report centered log2 profiles and chromosome means. No HMM, segmentation, malignancy classification or statistical test."
+      ],
+      "parameters": [
+        {
+          "key": "group-column",
+          "label": "Reference and query role",
+          "type": "text",
+          "pattern": "column",
+          "role": "design",
+          "maxLength": 64,
+          "default": "role"
+        },
+        {
+          "key": "reference",
+          "label": "Reference label",
+          "type": "text",
+          "pattern": "labels",
+          "role": "design",
+          "maxLength": 40,
+          "default": "reference"
+        },
+        {
+          "key": "query",
+          "label": "Query label",
+          "type": "text",
+          "pattern": "labels",
+          "role": "design",
+          "maxLength": 40,
+          "default": "query"
+        },
+        {
+          "key": "half-window",
+          "type": "integer",
+          "min": 10,
+          "max": 150,
+          "default": 50,
+          "role": "design",
+          "label": "Genes on each side"
+        },
+        {
+          "key": "cutoff",
+          "type": "number",
+          "min": 0.01,
+          "max": 10,
+          "default": 0.1,
+          "role": "design",
+          "label": "Minimum mean reference count"
+        }
+      ],
+      "outputs": {
+        "summary": {
+          "type": "metrics",
+          "label": "Summary"
+        },
+        "profiles": {
+          "type": "table",
+          "label": "Smoothed query shifts by gene"
+        },
+        "cells": {
+          "type": "table",
+          "label": "Mean chromosome shifts by cell"
+        }
+      },
+      "summaryOutput": "summary",
+      "metrics": [
+        {
+          "key": "n_genes",
+          "label": "ordered genes",
+          "kind": "quality"
+        },
+        {
+          "key": "n_autosomes",
+          "label": "autosomes",
+          "kind": "quality"
+        }
+      ],
+      "resources": {
+        "cpus": 1,
+        "memoryMiB": 8192,
+        "maxWallSeconds": 1800
+      },
+      "accepts": [
+        "seurat-qc-cluster",
+        "seurat-multisample",
+        "trusted:subset-cells",
+        "trusted:recluster-integrate",
+        "trusted:label-clusters",
+        "trusted:cell-cycle",
+        "trusted:module-score",
+        "trusted:annotate-singler",
+        "trusted:score-ucell"
+      ]
     }
   ]
 }
