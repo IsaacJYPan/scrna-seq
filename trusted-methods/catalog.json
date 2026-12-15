@@ -7953,6 +7953,185 @@
         "trusted:annotate-singler",
         "trusted:score-ucell"
       ]
+    },
+    {
+      "key": "communication-pseudobulk",
+      "version": "1.0.0",
+      "title": "Differential ligand and receptor expression",
+      "summary": "Map sample-level edgeR tests to secreted ligand and receptor pairs in independent or paired donors.",
+      "category": "differential",
+      "modalities": [
+        "scrna",
+        "snrna"
+      ],
+      "entry": "methods/communication-pseudobulk.R",
+      "packages": [
+        "CellChat",
+        "SeuratObject",
+        "Matrix",
+        "edgeR",
+        "statmod"
+      ],
+      "provenance": {
+        "kind": "paper-repository",
+        "title": "LIANA+ differential expression mapping",
+        "url": "https://github.com/saezlab/liana-py/blob/148323c95f68f3598c53e623d15c8673a7f776b5/src/liana/method/df_to_lr.py",
+        "upstream": "saezlab/liana-py src/liana/method/df_to_lr.py",
+        "citation": "Dimitrov et al. LIANA+ provides an all-in-one framework for cell–cell communication inference. Nature Cell Biology, 2024.",
+        "doi": "10.1038/s41556-024-01469-w",
+        "reviewedAgainst": "saezlab/liana-py 148323c95f68f3598c53e623d15c8673a7f776b5"
+      },
+      "deviations": [
+        "Adapt the LIANA+ DE mapping strategy to R with separate robust edgeR quasi-likelihood models. Use single-gene secreted pairs from CellChatDB.",
+        "Adjust across tested genes in each population separately. No interaction p-value, target activity or signaling probability."
+      ],
+      "parameters": [
+        {
+          "key": "design",
+          "label": "Design",
+          "type": "choice",
+          "role": "design",
+          "options": [
+            "independent",
+            "paired"
+          ],
+          "default": "independent"
+        },
+        {
+          "key": "sample-column",
+          "label": "Sample ID",
+          "type": "text",
+          "pattern": "column",
+          "role": "design",
+          "maxLength": 64,
+          "default": "sample_id"
+        },
+        {
+          "key": "donor-column",
+          "label": "Donor ID",
+          "type": "text",
+          "pattern": "column",
+          "role": "design",
+          "maxLength": 64,
+          "default": "donor"
+        },
+        {
+          "key": "condition-column",
+          "label": "Condition",
+          "type": "text",
+          "pattern": "column",
+          "role": "design",
+          "maxLength": 64,
+          "default": "condition"
+        },
+        {
+          "key": "reference",
+          "type": "text",
+          "pattern": "labels",
+          "maxLength": 60,
+          "default": "control",
+          "role": "design",
+          "label": "Reference condition"
+        },
+        {
+          "key": "test",
+          "type": "text",
+          "pattern": "labels",
+          "maxLength": 60,
+          "default": "treated",
+          "role": "design",
+          "label": "Test condition"
+        },
+        {
+          "key": "cell-type-column",
+          "label": "Cell type",
+          "type": "text",
+          "pattern": "column",
+          "role": "design",
+          "maxLength": 64,
+          "default": "cell_type"
+        },
+        {
+          "key": "sender",
+          "label": "Sender label",
+          "type": "text",
+          "pattern": "labels",
+          "role": "design",
+          "maxLength": 40,
+          "default": "A"
+        },
+        {
+          "key": "receiver",
+          "label": "Receiver label",
+          "type": "text",
+          "pattern": "labels",
+          "role": "design",
+          "maxLength": 40,
+          "default": "B"
+        },
+        {
+          "key": "species",
+          "label": "Gene symbol species",
+          "type": "choice",
+          "role": "design",
+          "options": [
+            "human",
+            "mouse"
+          ],
+          "default": "human"
+        },
+        {
+          "key": "min-cells",
+          "type": "integer",
+          "min": 2,
+          "max": 10000,
+          "default": 10,
+          "role": "design",
+          "label": "Minimum cells per type per sample"
+        }
+      ],
+      "outputs": {
+        "summary": {
+          "type": "metrics",
+          "label": "Summary"
+        },
+        "results": {
+          "type": "table",
+          "label": "Marginal ligand and receptor tests"
+        },
+        "samples": {
+          "type": "table",
+          "label": "Sample coverage"
+        }
+      },
+      "summaryOutput": "summary",
+      "metrics": [
+        {
+          "key": "n_donors",
+          "label": "donors",
+          "kind": "quality"
+        },
+        {
+          "key": "n_pairs",
+          "label": "measured pairs",
+          "kind": "descriptive"
+        }
+      ],
+      "resources": {
+        "cpus": 1,
+        "memoryMiB": 16384,
+        "maxWallSeconds": 5400
+      },
+      "accepts": [
+        "seurat-multisample",
+        "trusted:subset-cells",
+        "trusted:recluster-integrate",
+        "trusted:label-clusters",
+        "trusted:cell-cycle",
+        "trusted:module-score",
+        "trusted:annotate-singler",
+        "trusted:score-ucell"
+      ]
     }
   ]
 }
