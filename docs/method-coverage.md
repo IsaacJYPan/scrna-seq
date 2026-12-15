@@ -33,7 +33,7 @@ Run `npm run test:r-trusted-numerics` from a checkout with R and the trusted dep
 ### Open work
 
 - [NicheNet](https://doi.org/10.1038/s41592-019-0667-5) and [MultiNicheNet](https://github.com/saeyslab/multinichenetr) need offline species-specific resources. The comparison workflow below covers descriptive CellChat.
-- Native Xenium input, HD segmentation and sketch projection, tissue registration, external reference files and more general covariate models remain open. Verify input contracts before extending these workflows.
+- Native Xenium input, HD segmentation, tissue registration, external reference files and more general covariate models remain open. Verify input contracts before extending these workflows.
 - Reassess RNA velocity, CNV, repertoire analysis and de novo network inference against literature and available data types before declaring coverage complete.
 
 ## Continued verification
@@ -129,3 +129,7 @@ No additional batch adjustment is fitted. Check confounding before use. DESeq2 c
 ### spatial-rctd · verified with spacexr 2.2.1
 
 [Cable et al.](https://doi.org/10.1038/s41587-021-00830-w) and [Visium tutorial](https://github.com/dmcable/spacexr/blob/6be49015228d19aa293c92d615beabe90be56a97/vignettes/visium_full_regions.Rmd). Full mode estimates relative mixture weights per retained spot. BANKSY clusters spatial domains. Supply raw counts with shared genes, distinct spot and reference IDs, one section with coordinates in metadata and labeled reference cells in a second assay. For marker-only references supply original total UMIs. Missing types can distort all weights. Avoid interpreting weights as cell counts or independent replicates. The pinned GitHub build bundles offline likelihood matrices. The numerical test recovered all 30 pure profiles, checked 10 half mixtures and rejected incomplete labels. The authors’ example retained 313 spots across 17 reference types with normalized weights. This checks execution and normalization on real data, without ground truth for that section.
+
+### visium-hd-sketch · verified with Seurat 5.2.1
+
+[Seurat HD tutorial](https://github.com/satijalab/seurat/blob/51b449b477fd3f63593f6c783daaac8d72a06dc6/vignettes/visiumhd_analysis_vignette.Rmd). Select one raw bin assay from one section after tissue filtering. Leverage sampling can overrepresent unusual profiles. Use full projected bin totals for descriptive coverage. Inspect hd_score, hd_cluster and hd_sketch in metadata. Compare across sketch sizes and confirm small regions in tissue. BANKSY includes neighboring expression, while this workflow uses expression alone. Bins can mix cells. The test samples 200 of 600 bins, checks over 95% cluster purity for planted populations and rejects an oversized sketch. Whole-slide memory use remains untested.

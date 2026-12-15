@@ -26,6 +26,7 @@ const fixtures = [
   'trusted_batch',
   'variance_scran',
   'visium_hd_resolution',
+  'visium_hd_sketch',
   'xenium_qc',
 ];
 const failed = [];

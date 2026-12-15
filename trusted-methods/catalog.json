@@ -5247,6 +5247,106 @@
       "accepts": [
         "spatial-seurat"
       ]
+    },
+    {
+      "key": "visium-hd-sketch",
+      "version": "1.0.0",
+      "title": "Visium HD sketch clustering and projection",
+      "summary": "Sample bins by leverage score, cluster the sketch and project labels to every bin of one chosen resolution.",
+      "category": "spatial",
+      "modalities": [
+        "visium"
+      ],
+      "entry": "methods/visium-hd-sketch.R",
+      "packages": [
+        "Seurat",
+        "SeuratObject",
+        "Matrix"
+      ],
+      "provenance": {
+        "kind": "vignette",
+        "title": "Seurat Visium HD analysis",
+        "url": "https://github.com/satijalab/seurat/blob/51b449b477fd3f63593f6c783daaac8d72a06dc6/vignettes/visiumhd_analysis_vignette.Rmd",
+        "upstream": "satijalab/seurat vignettes/visiumhd_analysis_vignette.Rmd",
+        "citation": "Satija Lab. Visium HD analysis vignette. Seurat.",
+        "reviewedAgainst": "satijalab/seurat 51b449b477fd3f63593f6c783daaac8d72a06dc6"
+      },
+      "deviations": [
+        "Log-normalize a temporary assay and use Louvain clustering. Save projected labels, scores and sketch membership without embeddings or UMAP."
+      ],
+      "parameters": [
+        {
+          "key": "assay",
+          "label": "Spatial bin assay",
+          "type": "text",
+          "pattern": "column",
+          "role": "design",
+          "maxLength": 64,
+          "default": "Spatial.008um"
+        },
+        {
+          "key": "sketch-size",
+          "type": "integer",
+          "min": 100,
+          "max": 100000,
+          "default": 50000,
+          "role": "design",
+          "label": "Bins to sample"
+        },
+        {
+          "key": "dims",
+          "type": "integer",
+          "min": 2,
+          "max": 50,
+          "default": 30,
+          "role": "design",
+          "label": "Principal components"
+        },
+        {
+          "key": "resolution",
+          "type": "number",
+          "min": 0.01,
+          "max": 5,
+          "default": 1,
+          "role": "design",
+          "label": "Louvain resolution"
+        }
+      ],
+      "outputs": {
+        "summary": {
+          "type": "metrics",
+          "label": "Summary"
+        },
+        "analysis": {
+          "type": "rds",
+          "label": "Projected bin labels"
+        },
+        "clusters": {
+          "type": "table",
+          "label": "Cluster sizes"
+        }
+      },
+      "summaryOutput": "summary",
+      "metrics": [
+        {
+          "key": "n_bins",
+          "label": "bins projected",
+          "kind": "descriptive"
+        },
+        {
+          "key": "n_sampled",
+          "label": "sampled bins",
+          "kind": "descriptive"
+        }
+      ],
+      "resources": {
+        "cpus": 1,
+        "memoryMiB": 16384,
+        "maxWallSeconds": 5400
+      },
+      "accepts": [
+        "spatial-seurat"
+      ]
     }
   ]
 }
