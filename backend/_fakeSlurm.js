@@ -48,6 +48,18 @@ elif grep -q 'hpc-condition.R' "$script"; then
 JSON
   fi
   echo COMPLETED > "$FAKE_SLURM_STATE/$n"
+elif grep -q 'hpc-cellchat.R' "$script"; then
+  if [ "$mode" = absent ]; then
+    echo '{"ok":false,"code":"CELLCHAT_MIN_GROUP_CELLS"}' > "$run_dir/output/result.json"
+  else
+    printf 'source,target,interaction,pathway,probability,p_value\nGroup 1,Group 2,MIF_CD74_CXCR4,MIF,0.12,0.001\n' > "$run_dir/output/cellchat.csv"
+    sum=$(sha256sum "$run_dir/output/cellchat.csv" | cut -d' ' -f1)
+    size=$(stat -c %s "$run_dir/output/cellchat.csv")
+    cat > "$run_dir/output/result.json" <<JSON
+{"ok":true,"summary":{"method":"CellChat","analysis_intent":"single_context","group_by":"seurat_clusters","assay":"RNA","species":"human","database_category":"secreted_signaling","p_value_cutoff":0.05,"input_cell_count":120,"analyzed_cell_count":120,"input_group_count":2,"analyzed_group_count":2,"excluded_group_count":0,"candidate_interaction_count":4,"retained_interaction_count":1,"retained_pathway_count":1,"groups":[{"group":"Group 1","input_cells":60,"analyzed_cells":60},{"group":"Group 2","input_cells":60,"analyzed_cells":60}],"excluded_groups":[],"package_versions":{"r":"4.4.1","seurat":"5.1.0","cellchat":"2.1.2","cellchat_db":"human"},"top_interactions":[{"source":"Group 1","target":"Group 2","interaction":"MIF_CD74_CXCR4","pathway":"MIF","probability":0.12,"p_value":0.001,"category":"secreted_signaling"}],"top_pathways":[{"source":"Group 1","target":"Group 2","pathway":"MIF","probability":0.12,"p_value":0.001}],"warnings":[]},"result":{"saved":true,"checksum_sha256":"$sum","size_bytes":$size,"n_rows":1}}
+JSON
+  fi
+  echo COMPLETED > "$FAKE_SLURM_STATE/$n"
 elif grep -q 'hpc-enrichment.R' "$script"; then
   printf 'pathway_id,pathway_name,normalized_enrichment_score\nGO:0006955,immune response,2.1\n' > "$run_dir/output/enrichment.csv"
   sum=$(sha256sum "$run_dir/output/enrichment.csv" | cut -d' ' -f1)

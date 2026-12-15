@@ -24,11 +24,14 @@ const { removeRetryOrphanOutput, discardUnrecordedProjectOutput } = require('./c
 const {
   sanitizeDegSummary, sanitizeDegResultInfo, sanitizeEnrichmentSummary, sanitizeEnrichmentResultInfo,
   sanitizeConditionComparisonSummary, conditionDesignBody,
+  sanitizeCellChatSummary, sanitizeCellChatResultInfo,
 } = require('../rWorkerBridge');
+const { isCompleteCellChatSummary } = require('../rBridge/summaries');
 const { R_BRIDGE_OPERATIONS } = require('../rBridge/operations');
 const DEG_OPERATION = R_BRIDGE_OPERATIONS['r.deg.find_markers.v1'];
 const ENRICHMENT_OPERATION = R_BRIDGE_OPERATIONS['r.enrichment.gsea.v1'];
 const CONDITION_OPERATION = R_BRIDGE_OPERATIONS['r.condition.pseudobulk_de.v1'];
+const CELLCHAT_OPERATION = R_BRIDGE_OPERATIONS['r.cellchat.infer.v1'];
 
 const UNSUPPORTED_CONDITION_MODEL_MESSAGE =
   'Only the sample batch can be added to a comparison model for now. Other covariates and blocking factors are not supported yet.';
@@ -498,9 +501,10 @@ async function cellChatInferenceHandler(ctx) {
       'Cell-communication job is missing its input analysis object.'
     );
   }
+  const onSlurm = job.executionTarget === 'slurm';
   if (
     typeof ctx.getOwnedAnalysisObject !== 'function' ||
-    typeof ctx.deriveRObjectStateKey !== 'function' ||
+    (!onSlurm && typeof ctx.deriveRObjectStateKey !== 'function') ||
     typeof ctx.completeCellChatInferenceResult !== 'function'
   ) {
     throw codedHandlerError('R_BRIDGE_MISCONFIGURED', 'R bridge is not configured.');
@@ -510,6 +514,10 @@ async function cellChatInferenceHandler(ctx) {
     throw codedHandlerError('R_OBJECT_NOT_FOUND', 'Analysis object not found.');
   }
   const { params, defaultsApplied } = validateCellChatInferenceParams(job.parameters);
+  if (onSlurm) {
+    const { descriptor, resultStorageKey } = await cellChatInferenceOnSlurm(ctx, { objectId, params });
+    return recordCellChatInferenceResult(ctx, { params, defaultsApplied, descriptor, resultStorageKey });
+  }
   const stateKey = await hydrateIsolatedAnalysisObject(ctx, objectId);
   if (typeof stateKey !== 'string' || stateKey === '') {
     throw codedHandlerError('R_BRIDGE_MISCONFIGURED', 'R bridge is not configured.');
@@ -540,7 +548,63 @@ async function cellChatInferenceHandler(ctx) {
     await discardUnrecordedProjectOutput(ctx, resultStorageKey, err);
     throw err;
   }
+  return recordCellChatInferenceResult(ctx, { params, defaultsApplied, descriptor, resultStorageKey });
+}
 
+// CellChat on the Slurm target: runs from the saved checkpoint with the same
+// lib/cellChatInference.R, and its summary passes the same sanitizer and
+// completeness check as the R service's answer.
+async function cellChatInferenceOnSlurm(ctx, { objectId, params }) {
+  const job = ctx.job;
+  if (!ctx.slurm || typeof ctx.slurm.runTableAnalysis !== 'function'
+      || typeof ctx.resolveStorageWritePath !== 'function' || typeof ctx.getHydrationCheckpoint !== 'function') {
+    throw codedHandlerError('SLURM_UNAVAILABLE', 'The Slurm execution target is not configured.');
+  }
+  const checkpoint = await ctx.getHydrationCheckpoint();
+  if (!checkpoint || checkpoint.analysisObjectId !== objectId || typeof checkpoint.internalStorageKey !== 'string') {
+    throw codedHandlerError('NO_CHECKPOINT_ARTIFACT', 'This analysis requires a durable checkpoint.');
+  }
+  const resultStorageKey = allocateCellChatInferenceResultStorageKey(job.projectId, job.id);
+  await removeRetryOrphanOutput(ctx, resultStorageKey);
+  await ctx.log({ level: 'info', message: 'cellchat.infer.v1 handler: submitting the CellChat workflow to the Slurm cluster.' });
+  try {
+    const { body } = await ctx.slurm.runTableAnalysis({
+      kind: 'cellchat',
+      jobId: job.id,
+      checkpoint,
+      provider: ctx.storageProvider,
+      params,
+      resources: (typeof ctx.getSlurmResources === 'function' && await ctx.getSlurmResources()) || { cpus: 1, memoryMiB: 8192, maxWallSeconds: 3600 },
+      tablePath: ctx.resolveStorageWritePath(resultStorageKey),
+      heartbeat: () => ctx.heartbeat(),
+      log: (entry) => ctx.log(entry),
+      isCanceled: () => (typeof ctx.isCanceled === 'function' ? ctx.isCanceled() : false),
+    });
+    const summary = sanitizeCellChatSummary(body);
+    if (!isCompleteCellChatSummary(summary)) {
+      throw codedHandlerError('CELLCHAT_RESULT_WRITE_FAILED', 'Cell-communication inference did not produce a valid durable result table.');
+    }
+    return {
+      resultStorageKey,
+      descriptor: {
+        artifactType: CELLCHAT_OPERATION.artifactType,
+        name: CELLCHAT_OPERATION.artifactName,
+        description: CELLCHAT_OPERATION.artifactDescription,
+        result: sanitizeCellChatResultInfo(body),
+        metadata: {
+          operation: 'r.cellchat.infer.v1', kind: 'cellchat_summary', scientific_output: true, downloadable: false,
+          ranAt: new Date().toISOString(), objectId, executionTarget: 'slurm', summary,
+        },
+      },
+    };
+  } catch (err) {
+    await ctx.log({ level: 'error', message: `cellchat.infer.v1 handler: Slurm execution failed (${err.code || 'ERROR'}).` });
+    await discardUnrecordedProjectOutput(ctx, resultStorageKey, err);
+    throw err;
+  }
+}
+
+async function recordCellChatInferenceResult(ctx, { params, defaultsApplied, descriptor, resultStorageKey }) {
   const result = descriptor.result || {};
   if (
     descriptor.artifactType !== 'cellchat_summary' ||

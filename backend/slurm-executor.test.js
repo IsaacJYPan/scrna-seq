@@ -171,6 +171,40 @@ describe.skipIf(!CONFIGURED || !FAKE_SLURM_SUPPORTED)('Slurm target through the 
     expect(meta.executionTarget).toBe('slurm');
   });
 
+  it('runs CellChat on Slurm from the saved checkpoint and passes on an input report', async () => {
+    const { proj, job: pipeline } = await seedSlurmJob();
+    await drain();
+    const ownerId = (await dbmod.query('SELECT owner_user_id FROM jobs')).rows[0].owner_user_id;
+    const result = await dbmod.getProjectJob(ownerId, proj.id, pipeline.id);
+    const start = () => dbmod.createProjectJob(ownerId, proj.id, {
+      jobType: 'cellchat.infer.v1', analysisObjectId: result.resultAnalysisObjectId,
+      parameters: { groupBy: 'seurat_clusters', species: 'human', databaseCategory: 'secreted_signaling', analysisIntent: 'single_context', minCellsPerGroup: 10, maxCellsPerGroup: 1000, maxTotalCells: 5000 },
+      executionTarget: 'slurm',
+    });
+    const cellchat = await start();
+    await drain();
+    const done = await dbmod.getProjectJob(ownerId, proj.id, cellchat.id);
+    expect(done.status, JSON.stringify(done.error)).toBe('completed');
+    const runDir = path.join(fake.remote, cellchat.id);
+    expect(fs.readFileSync(path.join(runDir, 'job.sh'), 'utf8')).toMatch(/exec Rscript .*hpc-cellchat\.R /);
+    expect(fs.readFileSync(path.join(runDir, 'lib', 'cellChatInference.R'), 'utf8')).toContain('run_cellchat_inference_analysis');
+    const table = (await dbmod.query("SELECT * FROM job_artifacts WHERE job_id = $1 AND artifact_type = 'cellchat_results'", [cellchat.id])).rows[0];
+    const local = provider.resolveKey(table.storage_uri);
+    expect(fs.readFileSync(local, 'utf8')).toContain('MIF_CD74_CXCR4');
+    expect(crypto.createHash('sha256').update(fs.readFileSync(local)).digest('hex')).toBe(table.checksum_sha256);
+    const summary = (await dbmod.query("SELECT metadata_json FROM job_artifacts WHERE job_id = $1 AND artifact_type = 'cellchat_summary'", [cellchat.id])).rows[0];
+    const meta = JSON.parse(summary.metadata_json);
+    expect(meta.summary.topInteractions[0].pathway).toBe('MIF');
+    expect(meta.executionTarget).toBe('slurm');
+
+    process.env.FAKE_SLURM_MODE = 'absent';
+    const tooSmall = await start();
+    await drain();
+    const failed = await dbmod.getProjectJob(ownerId, proj.id, tooSmall.id);
+    expect(failed.status).toBe('failed');
+    expect(JSON.stringify(failed.error)).toContain('CELLCHAT_MIN_GROUP_CELLS');
+  });
+
   it('runs the condition comparison runner and passes on a missing-column report', async () => {
     const { alice, proj, job: pipeline } = await seedSlurmJob();
     await drain();

@@ -12,6 +12,8 @@ import { useTabParams } from '../hooks/useTabParams';
 import { hasAttachedLiveRObject } from '../liveRState';
 import { isTransientComputeBusy, publicErrorMessage } from '../publicError';
 import PageHeader from '../components/PageHeader';
+import RunTargetSelect from '../components/RunTargetSelect';
+import { useSlurmTarget } from '../hooks/useSlurmTarget';
 import ChangedSinceRun from '../components/ChangedSinceRun';
 import useProjectAnalysisJob from '../hooks/useProjectAnalysisJob';
 import { changesSince } from '../versionHistory';
@@ -422,7 +424,11 @@ export default function CellChat({
   const safeParams = useMemo(() => buildCellChatParams(params), [params]);
   // Only an explicit "not installed" report blocks the run; an unknown report
   // still lets the job queue and fail with its own message.
-  const cellChatMissing = computeStatus?.capabilities?.cellChat === false;
+  // A run sent to the Slurm cluster uses the cluster's R installation instead.
+  const slurmTarget = useSlurmTarget(activeProjectId);
+  const [runTarget, setRunTarget] = useState('local');
+  const executionTarget = slurmTarget && runTarget === 'slurm' ? 'slurm' : 'local';
+  const cellChatMissing = executionTarget === 'local' && computeStatus?.capabilities?.cellChat === false;
   const canLaunch = Boolean(
     !cellChatMissing
       && userEmail
@@ -536,12 +542,15 @@ export default function CellChat({
         {},
         { useCache: false }
       );
-      if (preflight?.ready !== true) {
+      // The group check runs on this server's R; on the cluster only its
+      // package report does not apply.
+      const packagesOnlyMissingHere = executionTarget === 'slurm' && preflight?.code === 'CELLCHAT_PACKAGES_UNAVAILABLE';
+      if (preflight?.ready !== true && !packagesOnlyMissingHere) {
         throw Object.assign(new Error(cellChatReasonMessage(preflight?.code) || 'This dataset could not be checked for cell communication.'), {
           code: preflight?.code,
         });
       }
-      const created = await api.createCellChatInferenceJob(activeProjectId, selectedObjectId, safeParams);
+      const created = await api.createCellChatInferenceJob(activeProjectId, selectedObjectId, safeParams, { executionTarget });
       return created;
     });
     return undefined;
@@ -549,6 +558,7 @@ export default function CellChat({
     activeProjectId,
     callApi,
     canWriteProject,
+    executionTarget,
     isDbBackedObject,
     liveObjectAttached,
     ownsPrivateLiveObject,
@@ -711,6 +721,11 @@ export default function CellChat({
             </div>
             <p className="mt-3 text-xs text-textMuted">Large groups are randomly sampled down to these limits. The random seed makes that sampling repeatable.</p>
           </details>
+          {slurmTarget && (
+            <div className="mt-4 max-w-xs">
+              <RunTargetSelect slurmTarget={slurmTarget} value={runTarget} onChange={setRunTarget} />
+            </div>
+          )}
         </section>
 
         {job && job.status !== 'completed' && (

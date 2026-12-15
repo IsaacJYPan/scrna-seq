@@ -116,7 +116,7 @@ export function buildEnrichmentGseaJobPayload(objectId, params = {}, { execution
   };
 }
 
-export function buildCellChatInferenceJobPayload(objectId, params = {}) {
+export function buildCellChatInferenceJobPayload(objectId, params = {}, { executionTarget } = {}) {
   const safeParams = {};
   const rawParams = params && typeof params === 'object' && !Array.isArray(params) ? params : {};
   for (const [key, value] of Object.entries(rawParams)) {
@@ -126,6 +126,7 @@ export function buildCellChatInferenceJobPayload(objectId, params = {}) {
     jobType: CELLCHAT_INFERENCE_JOB_TYPE,
     analysisObjectId: objectId,
     parameters: safeParams,
+    ...(executionTarget === 'slurm' ? { executionTarget } : {}),
   };
 }
 
@@ -888,10 +889,10 @@ export const electronAPI = {
       method: 'POST',
       body: JSON.stringify(buildEnrichmentGseaJobPayload(objectId, params, options)),
     }),
-  createCellChatInferenceJob: async (projectId, objectId, params = {}) =>
+  createCellChatInferenceJob: async (projectId, objectId, params = {}, options = {}) =>
     postProjectJob(projectId, {
       method: 'POST',
-      body: JSON.stringify(buildCellChatInferenceJobPayload(objectId, params)),
+      body: JSON.stringify(buildCellChatInferenceJobPayload(objectId, params, options)),
     }),
   createExploratoryAnalysisJob: async (projectId, objectId, params = {}) =>
     postProjectJob(projectId, {

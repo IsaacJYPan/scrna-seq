@@ -184,7 +184,8 @@ describe('CellChat durable worker UI', () => {
         topInteractions: 25,
         topPathways: 15,
         randomSeed: 1,
-      }
+      },
+      { executionTarget: 'local' }
     );
     expect(window.electronAPI.apiRequest).not.toHaveBeenCalled();
 

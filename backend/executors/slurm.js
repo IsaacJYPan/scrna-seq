@@ -39,9 +39,18 @@ const TABLE_ANALYSES = {
     runner: 'hpc-condition.R', lib: 'conditionComparison.R', table: 'condition.csv',
     errorCode: 'CONDITION_COMPARISON_WRITE_FAILED', label: 'condition comparison table',
   },
+  cellchat: {
+    runner: 'hpc-cellchat.R', lib: 'cellChatInference.R', table: 'cellchat.csv',
+    errorCode: 'CELLCHAT_RESULT_WRITE_FAILED', label: 'cell-communication candidate table',
+  },
 };
 // Input problems a runner reports in result.json (ok: false) instead of a table.
-const TABLE_ANALYSIS_REPORTED_CODES = new Set(['CONDITION_METADATA_ABSENT']);
+const TABLE_ANALYSIS_REPORTED_CODES = new Set([
+  'CONDITION_METADATA_ABSENT',
+  'CELLCHAT_ASSAY_UNAVAILABLE', 'CELLCHAT_DATABASE_OVERLAP_LOW', 'CELLCHAT_GROUPING_UNAVAILABLE',
+  'CELLCHAT_GROUP_COUNT_INVALID', 'CELLCHAT_MIN_GROUP_CELLS', 'CELLCHAT_NORMALIZED_DATA_REQUIRED',
+  'CELLCHAT_NO_ELIGIBLE_INTERACTIONS', 'CELLCHAT_PACKAGES_UNAVAILABLE', 'CELLCHAT_INPUT_INVALID',
+]);
 const SAFE_TOKEN = /^[A-Za-z0-9_.,:=@%+/-]+$/;
 const SAFE_PATH = /^\/[A-Za-z0-9_./-]+$/;
 const JOB_ID = /^job_[0-9a-f]+$/;
@@ -407,7 +416,8 @@ function createSlurmExecutor({ db, env = process.env, transport: injected } = {}
     return { body, slurmJobId };
   }
 
-  // A table analysis (cluster markers, pathway enrichment) on the cluster: the
+  // A table analysis (cluster markers, pathway enrichment, condition comparison,
+  // CellChat) on the cluster: the
   // saved checkpoint is verified and copied up, the same analysis library the
   // R service uses runs there, and the table comes back to `tablePath` only
   // after its checksum matches what the runner recorded.
