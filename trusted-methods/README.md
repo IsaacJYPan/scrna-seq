@@ -35,6 +35,7 @@ See the [study-design review](../docs/study-designs.md) for assay-specific examp
 | `normalize-scran` | scran workflow | sc/snRNA | Pool-based normalization with automatic or saved groups |
 | `variance-scran` | scran variance modelling | sc/snRNA | Select variable genes with optional donor blocks |
 | `annotate-singler` | SingleR book | all | Reference cell-type annotation (celldex references) |
+| `transfer-labels` | Seurat mapping vignette | sc/snRNA | Reference and query subsets in one saved analysis |
 | `label-clusters` | Seurat pbmc3k tutorial (`RenameIdents`) | all | Manual annotation from marker genes |
 | `module-score` | Seurat `AddModuleScore` (Tirosh 2016) | all | Signature scores (e.g. exhaustion, IFN response) |
 | `score-ucell` | UCell basic vignette | sc/snRNA | Within-cell rank signatures |

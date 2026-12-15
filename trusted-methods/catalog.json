@@ -5017,6 +5017,116 @@
         "seurat-multisample",
         "trusted:subset-cells"
       ]
+    },
+    {
+      "key": "transfer-labels",
+      "version": "1.0.0",
+      "title": "Seurat reference label transfer",
+      "summary": "Classify query cells from labeled reference cells in one saved RNA object. Set role values to reference and query. Query labels are ignored.",
+      "category": "annotation",
+      "modalities": [
+        "scrna",
+        "snrna"
+      ],
+      "entry": "methods/transfer-labels.R",
+      "packages": [
+        "Seurat",
+        "SeuratObject",
+        "Matrix"
+      ],
+      "provenance": {
+        "kind": "vignette",
+        "title": "Seurat reference mapping",
+        "url": "https://github.com/satijalab/seurat/blob/51b449b477fd3f63593f6c783daaac8d72a06dc6/vignettes/integration_mapping.Rmd",
+        "upstream": "satijalab/seurat vignettes/integration_mapping.Rmd",
+        "citation": "Stuart et al. Comprehensive Integration of Single-Cell Data. Cell, 2019.",
+        "doi": "10.1016/j.cell.2019.05.031",
+        "reviewedAgainst": "satijalab/seurat 51b449b477fd3f63593f6c783daaac8d72a06dc6"
+      },
+      "deviations": [
+        "Split the saved object by explicit roles and refit reference PCA from raw counts. Require 100 cells per role. Retain scores and omit labels below the cutoff."
+      ],
+      "parameters": [
+        {
+          "key": "role-column",
+          "label": "Role column (reference or query)",
+          "type": "text",
+          "pattern": "column",
+          "role": "design",
+          "maxLength": 64,
+          "default": "role"
+        },
+        {
+          "key": "label-column",
+          "label": "Reference cell type column",
+          "type": "text",
+          "pattern": "column",
+          "role": "design",
+          "maxLength": 64,
+          "default": "cell_type"
+        },
+        {
+          "key": "dims",
+          "type": "integer",
+          "min": 2,
+          "max": 50,
+          "default": 30,
+          "role": "design",
+          "label": "PCA dimensions"
+        },
+        {
+          "key": "min-score",
+          "type": "number",
+          "min": 0,
+          "max": 1,
+          "default": 0.5,
+          "role": "design",
+          "label": "Minimum prediction score to assign"
+        }
+      ],
+      "outputs": {
+        "summary": {
+          "type": "metrics",
+          "label": "Summary"
+        },
+        "analysis": {
+          "type": "rds",
+          "label": "Analysis with transfer labels and scores"
+        },
+        "predictions": {
+          "type": "table",
+          "label": "Query classifications and score checks"
+        }
+      },
+      "summaryOutput": "summary",
+      "metrics": [
+        {
+          "key": "n_query",
+          "label": "query cells",
+          "kind": "descriptive"
+        },
+        {
+          "key": "n_accepted",
+          "label": "query scores above cutoff",
+          "kind": "quality"
+        }
+      ],
+      "resources": {
+        "cpus": 1,
+        "memoryMiB": 16384,
+        "maxWallSeconds": 5400
+      },
+      "accepts": [
+        "seurat-qc-cluster",
+        "seurat-multisample",
+        "trusted:subset-cells",
+        "trusted:recluster-integrate",
+        "trusted:label-clusters",
+        "trusted:cell-cycle",
+        "trusted:module-score",
+        "trusted:annotate-singler",
+        "trusted:score-ucell"
+      ]
     }
   ]
 }
