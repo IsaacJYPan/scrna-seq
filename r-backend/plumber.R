@@ -1072,10 +1072,11 @@ function(req, res) {
     safe_label <- function(value) {
       nchar(value) >= 1 && nchar(value) <= 80 && grepl("^[A-Za-z0-9][A-Za-z0-9 ._-]*$", value)
     }
+    # Several donors may share one condition. Contrasts are validated by the
+    # comparison workflows, and integrating by condition checks its own levels.
     if (!all(valid_input) || anyDuplicated(tolower(sample_names)) ||
         !all(vapply(sample_names, safe_label, logical(1))) ||
-        !all(vapply(condition_names, safe_label, logical(1))) ||
-        length(unique(tolower(condition_names))) < 2) {
+        !all(vapply(condition_names, safe_label, logical(1)))) {
       res$status <- 400
       return(list(error = "Invalid multi-sample inputs."))
     }
