@@ -5347,6 +5347,142 @@
       "accepts": [
         "spatial-seurat"
       ]
+    },
+    {
+      "key": "communication-natmi",
+      "version": "1.0.0",
+      "title": "NATMI ligand–receptor specificity",
+      "summary": "Measure expression product and cell-type specificity for one directed pair of cell types within each sample.",
+      "category": "scoring",
+      "modalities": [
+        "scrna",
+        "snrna"
+      ],
+      "entry": "methods/communication-natmi.R",
+      "packages": [
+        "CellChat",
+        "SeuratObject",
+        "Matrix"
+      ],
+      "provenance": {
+        "kind": "paper-repository",
+        "title": "LIANA NATMI scoring",
+        "url": "https://github.com/saezlab/liana/blob/6cab46c54234f861ea176c3de77c4b8aa45ecb3d/R/nonperm_funs.R",
+        "upstream": "saezlab/liana R/nonperm_funs.R natmi_score",
+        "citation": "Hou et al. Predicting cell-to-cell communication networks using NATMI. Nature Communications, 2020.",
+        "doi": "10.1038/s41467-020-18873-z",
+        "reviewedAgainst": "saezlab/liana 6cab46c54234f861ea176c3de77c4b8aa45ecb3d and CellChat 2.1.2"
+      },
+      "deviations": [
+        "Implement LIANA’s NATMI equations with log-normalized counts and single-gene secreted pairs from CellChatDB. Exclude complexes.",
+        "Require a common set of types. Keep below-threshold pairs flagged. No permutation tests or donor contrasts."
+      ],
+      "parameters": [
+        {
+          "key": "sample-column",
+          "label": "Sample ID (blank for one specimen)",
+          "type": "text",
+          "pattern": "column",
+          "role": "design",
+          "maxLength": 64,
+          "default": "sample"
+        },
+        {
+          "key": "cell-type-column",
+          "label": "Cell type",
+          "type": "text",
+          "pattern": "column",
+          "role": "design",
+          "maxLength": 64,
+          "default": "cell_type"
+        },
+        {
+          "key": "sender",
+          "label": "Sender label",
+          "type": "text",
+          "pattern": "column",
+          "role": "design",
+          "maxLength": 64,
+          "default": "A"
+        },
+        {
+          "key": "receiver",
+          "label": "Receiver label",
+          "type": "text",
+          "pattern": "column",
+          "role": "design",
+          "maxLength": 64,
+          "default": "B"
+        },
+        {
+          "key": "species",
+          "label": "Gene symbol species",
+          "type": "choice",
+          "role": "design",
+          "options": [
+            "human",
+            "mouse"
+          ],
+          "default": "human"
+        },
+        {
+          "key": "min-cells",
+          "type": "integer",
+          "min": 2,
+          "max": 10000,
+          "default": 10,
+          "role": "design",
+          "label": "Minimum cells per type per sample"
+        },
+        {
+          "key": "min-fraction",
+          "type": "number",
+          "min": 0.001,
+          "max": 1,
+          "default": 0.1,
+          "role": "design",
+          "label": "Detection fraction in each partner"
+        }
+      ],
+      "outputs": {
+        "summary": {
+          "type": "metrics",
+          "label": "Summary"
+        },
+        "results": {
+          "type": "table",
+          "label": "Sample-specific ligand and receptor scores"
+        }
+      },
+      "summaryOutput": "summary",
+      "metrics": [
+        {
+          "key": "n_pairs",
+          "label": "measured pairs",
+          "kind": "descriptive"
+        },
+        {
+          "key": "n_samples",
+          "label": "samples",
+          "kind": "descriptive"
+        }
+      ],
+      "resources": {
+        "cpus": 1,
+        "memoryMiB": 8192,
+        "maxWallSeconds": 1800
+      },
+      "accepts": [
+        "seurat-qc-cluster",
+        "seurat-multisample",
+        "trusted:subset-cells",
+        "trusted:recluster-integrate",
+        "trusted:label-clusters",
+        "trusted:cell-cycle",
+        "trusted:module-score",
+        "trusted:annotate-singler",
+        "trusted:score-ucell"
+      ]
     }
   ]
 }

@@ -36,6 +36,7 @@ See the [study-design review](../docs/study-designs.md) for assay-specific examp
 | `variance-scran` | scran variance modelling | sc/snRNA | Select variable genes with optional donor blocks |
 | `annotate-singler` | SingleR book | all | Reference cell-type annotation (celldex references) |
 | `transfer-labels` | Seurat mapping vignette | sc/snRNA | Reference and query subsets in one saved analysis |
+| `communication-natmi` | Hou et al. and LIANA | sc/snRNA | Per-sample single-gene secreted interaction scores |
 | `spatial-rctd` | Cable et al. Visium vignette | Visium | Full mixture weights using a labeled assay in the same object |
 | `visium-hd-sketch` | Seurat HD vignette | Visium HD | Cluster sampled bins and project across one resolution |
 | `label-clusters` | Seurat pbmc3k tutorial (`RenameIdents`) | all | Manual annotation from marker genes |

@@ -23,7 +23,7 @@ used to choose a trial.
 | `condition-pseudobulk` | Replicate-aware condition DE | `condition.pseudobulk_de.v1` | Accepted result of `seurat-qc-cluster`, `seurat-multisample` (cluster stage or later) | `contrastId` | selectable: `sampleCount`, `testedCellTypeCount`, `testedGeneCount`; inferential (not selectable): `significantResultCount` |
 | `study-workbench` | Multi-condition biological investigation and figures | `explore.summarize.v1` | Accepted result of `seurat-qc-cluster`, `seurat-multisample` (cluster stage or later) | `groupMap`, `conditionName`, `contrastId`, `targetGroup`, `species` | selectable: `nCells` |
 
-## Trusted method library (42)
+## Trusted method library (43)
 
 Each method is one R file and one entry in
 [`trusted-methods/catalog.json`](../trusted-methods/README.md), run in the isolated
@@ -73,3 +73,4 @@ sandbox under job type `trusted.method.v1`.
 | `transfer-labels` | Seurat reference label transfer | `trusted.method.v1` | Accepted result of `seurat-qc-cluster`, `seurat-multisample`, `subset-cells`, `recluster-integrate`, `label-clusters`, `cell-cycle`, `module-score`, `annotate-singler`, `score-ucell` | `role-column`, `label-column`, `dims`, `min-score` | selectable: `n_query`, `n_accepted` |
 | `spatial-rctd` | Visium mixture estimation (RCTD) | `trusted.method.v1` | Accepted result of `spatial-seurat` | `reference-assay`, `spatial-assay`, `label-column`, `depth-column`, `x-column`, `y-column` | selectable: `n_spots`, `n_filtered` |
 | `visium-hd-sketch` | Visium HD sketch clustering and projection | `trusted.method.v1` | Accepted result of `spatial-seurat` | `assay`, `sketch-size`, `dims`, `resolution` | selectable: `n_bins`, `n_sampled` |
+| `communication-natmi` | NATMI ligand–receptor specificity | `trusted.method.v1` | Accepted result of `seurat-qc-cluster`, `seurat-multisample`, `subset-cells`, `recluster-integrate`, `label-clusters`, `cell-cycle`, `module-score`, `annotate-singler`, `score-ucell` | `sample-column`, `cell-type-column`, `sender`, `receiver`, `species`, `min-cells`, `min-fraction` | selectable: `n_pairs`, `n_samples` |
