@@ -1,5 +1,5 @@
 import { describe, it, expect, vi } from 'vitest';
-import { copySavedVersionToServer } from './savedVersionCopy';
+import { copySavedVersionToComputer, copySavedVersionToServer } from './savedVersionCopy';
 
 describe('copySavedVersionToServer', () => {
   it('waits until the server holds the saved version', async () => {
@@ -29,5 +29,27 @@ describe('copySavedVersionToServer', () => {
     };
     await expect(copySavedVersionToServer(api, 'p1', 'ao_1')).rejects.toMatchObject({ code: 'RUNNER_OFFLINE' });
     expect(api.getAnalysisObjectPlacement).not.toHaveBeenCalled();
+  });
+});
+
+describe('copySavedVersionToComputer', () => {
+  it('waits until the default computer holds the saved version', async () => {
+    const copying = { location: 'computer', computerTransfer: { state: 'copying' } };
+    const api = {
+      copyAnalysisObjectToComputer: vi.fn().mockResolvedValue(copying),
+      getAnalysisObjectPlacement: vi.fn()
+        .mockResolvedValueOnce(copying)
+        .mockResolvedValueOnce({ location: 'computer', copies: [{ name: 'desktop' }], computerTransfer: { state: 'done' } }),
+    };
+    await expect(copySavedVersionToComputer(api, 'p1', 'ao_1', { intervalMs: 1 })).resolves.toMatchObject({ copies: [{ name: 'desktop' }] });
+    expect(api.getAnalysisObjectPlacement).toHaveBeenCalledTimes(2);
+  });
+
+  it('says why a copy failed', async () => {
+    const api = {
+      copyAnalysisObjectToComputer: vi.fn().mockResolvedValue({ location: 'computer', computerTransfer: { state: 'copying' } }),
+      getAnalysisObjectPlacement: vi.fn().mockResolvedValue({ location: 'computer', computerTransfer: { state: 'failed', error: 'Check that both computers are running.' } }),
+    };
+    await expect(copySavedVersionToComputer(api, 'p1', 'ao_1', { intervalMs: 1 })).rejects.toThrow('both computers');
   });
 });

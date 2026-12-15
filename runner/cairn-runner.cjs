@@ -1187,6 +1187,17 @@ async function handleTask(config, r, task) {
       return readFileRange(payload.key, payload.offset, payload.length);
     case 'storage.upload':
       return uploadFile(config, task.id, payload);
+    case 'storage.fetch': {
+      // A saved version another of the owner's computers wrote, relayed
+      // through the server. Kept here after the server drops its copy.
+      const key = String(payload.key || '');
+      const sizeBytes = Number(payload.sizeBytes);
+      if (!isCheckpointKey(key) || !Number.isSafeInteger(sizeBytes) || sizeBytes <= 0) {
+        throw storageError('FETCH_INVALID', 'That saved version cannot be fetched.');
+      }
+      await syncFromServer(config, [{ key, sizeBytes }]);
+      return inspectFile(key);
+    }
     case 'imports.list':
       return listImportFiles(payload);
     case 'imports.copy':

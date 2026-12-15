@@ -50,7 +50,12 @@ function sendProjectResourceError(res, e, context) {
     case 'SAMPLE_ALREADY_BOUND':
     case 'DATA_ON_OTHER_COMPUTER':
     case 'ANALYSIS_OBJECT_IN_USE':
-      return res.status(409).json({ error: e.message, code: e.code, ...(e.canCopyToServer ? { canCopyToServer: true } : {}) });
+      return res.status(409).json({
+        error: e.message,
+        code: e.code,
+        ...(e.canCopyToServer ? { canCopyToServer: true } : {}),
+        ...(e.copyToComputer ? { copyToComputer: { name: e.copyToComputer.name || null } } : {}),
+      });
     case 'INVALID_OBJECT_TYPE':
     case 'INVALID_METADATA':
     case 'INVALID_JOB_TYPE':

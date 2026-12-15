@@ -52,6 +52,16 @@ Browser ──HTTPS──> App server (auth, projects, metadata, job queue)
   they differ. Once the server holds it, any computer (or the server's own R)
   can open the saved version; a runner fetches it the first time it needs it.
   Copies up to 64 GB are accepted by default (`CAIRN_CHECKPOINT_TRANSFER_MAX_BYTES`).
+- It can also be copied to the computer your new analyses run on (your default
+  computer on the Compute page): choose **Copy to <computer name>** in the same
+  place, or call `POST …/placement/copy-to-computer`. Computers only connect
+  out to the server, so the version passes through it: the computer holding it
+  sends the pieces the server lacks, the default computer downloads it and
+  checks its size and checksum, and the server drops its copy again in a
+  project with no other members (shared projects keep it for the others).
+  Analyses on the default computer then open its own copy. Both computers must
+  be online and yours. `GET …/placement` lists the computers holding copies
+  (`copies`) and the copy's progress (`computerTransfer`).
 - Result files of runner jobs (tables, summaries, plots up to 64 MB) are copied
   back to the server when the job records them, so previews, downloads and
   agents can read them while the runner is offline. If a copy fails, the server

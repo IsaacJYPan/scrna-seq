@@ -328,6 +328,9 @@ async function performRequest(endpoint, options = {}) {
     error.status = res.status;
     if (body && typeof body.code === 'string') error.code = body.code;
     if (body && body.canCopyToServer === true) error.canCopyToServer = true;
+    if (body && body.copyToComputer && typeof body.copyToComputer === 'object') {
+      error.copyToComputer = { name: typeof body.copyToComputer.name === 'string' ? body.copyToComputer.name : null };
+    }
     throw error;
   }
   if (res.status === 204) return null;
@@ -861,6 +864,8 @@ export const electronAPI = {
     req(`/api/projects/${projectId}/analysis-objects/${objectId}/placement`),
   copyAnalysisObjectToServer: async (projectId, objectId) =>
     req(`/api/projects/${projectId}/analysis-objects/${objectId}/placement/copy-to-server`, { method: 'POST', body: '{}' }),
+  copyAnalysisObjectToComputer: async (projectId, objectId) =>
+    req(`/api/projects/${projectId}/analysis-objects/${objectId}/placement/copy-to-computer`, { method: 'POST', body: '{}' }),
   createProjectJob: async (projectId, payload) =>
     postProjectJob(projectId, { method: 'POST', body: JSON.stringify(payload || {}) }),
   listProjectJobs: async (projectId, filters = {}) => {

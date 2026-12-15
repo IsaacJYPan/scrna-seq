@@ -53,9 +53,9 @@ describe.skipIf(!CONFIGURED)('saved versions copied from a connected computer', 
   });
 
   // The runner's own task handling, without R.
-  function startAgent() {
-    const link = { server: `http://127.0.0.1:${server.address().port}`, runnerToken: computer.runnerToken };
-    const headers = { Authorization: `Bearer ${computer.runnerToken}` };
+  function startAgent(paired = computer, { before = null } = {}) {
+    const link = { server: `http://127.0.0.1:${server.address().port}`, runnerToken: paired.runnerToken };
+    const headers = { Authorization: `Bearer ${paired.runnerToken}` };
     const answers = [];
     let stopped = false;
     const loop = (async () => {
@@ -64,7 +64,10 @@ describe.skipIf(!CONFIGURED)('saved versions copied from a connected computer', 
         if (res.status !== 200) continue;
         const { task } = res.data;
         let result;
-        try { result = { ok: true, value: await runnerAgent.handleTask(link, null, task) }; } catch (error) { result = { ok: false, error: { code: error.code, message: error.message } }; }
+        try {
+          if (before) await before(task);
+          result = { ok: true, value: await runnerAgent.handleTask(link, null, task) };
+        } catch (error) { result = { ok: false, error: { code: error.code, message: error.message } }; }
         answers.push({ kind: task.kind, ...result });
         await api(server, `/api/runner/v1/tasks/${task.id}/result`, { method: 'POST', headers, body: result });
       }
@@ -128,6 +131,39 @@ describe.skipIf(!CONFIGURED)('saved versions copied from a connected computer', 
     // Nothing is sent twice.
     await integration().copySharedVersions(computer.runnerId);
     expect(uploads()).toHaveLength(2);
+  });
+
+  it('copies a version to the owner’s other computer through the server, without keeping it there', async () => {
+    const saved = await saveOnComputer(version('a'));
+    const pairing = await store.startPairing({ name: 'desktop', platform: 'test' });
+    await store.approvePairing(alice.user.id, pairing.userCode);
+    const desktop = await store.pollPairing(pairing.deviceCode);
+    await dbmod.query('UPDATE users SET default_runner_id = $1 WHERE id = $2', [desktop.runnerId, alice.user.id]);
+    // Both agents share this process's storage, so the desktop starts without the version.
+    const other = startAgent(desktop, { before: (task) => { if (task.kind === 'storage.fetch') runnerAgent.removeFile(task.payload.key); } });
+    try {
+      await vi.waitFor(async () => expect(await store.listActiveRunnerIds()).toContain(desktop.runnerId));
+      const runners = integration();
+      await expect(runners.checkObjectPlacement(alice.user.id, project.id, saved.objectId))
+        .rejects.toMatchObject({ code: 'DATA_ON_OTHER_COMPUTER', copyToComputer: { name: 'desktop' } });
+      await expect(runners.startCopyToComputer(bob.user.id, project.id, saved.objectId)).rejects.toMatchObject({ code: 'RUNNER_REQUIRED' });
+
+      const started = await runners.startCopyToComputer(alice.user.id, project.id, saved.objectId);
+      expect(started.computerTransfer).toMatchObject({ state: 'copying', to: { name: 'desktop' } });
+      await runners.awaitCheckpointTransfers();
+      const placement = await runners.describeCheckpointPlacement(project.id, saved.objectId, alice.user.id);
+      expect(placement).toMatchObject({ location: 'computer', copies: [{ name: 'desktop' }], computerTransfer: { state: 'done' } });
+      expect(other.answers.find((answer) => answer.kind === 'storage.fetch')).toMatchObject({ ok: true, value: saved.record });
+      expect(await runnerAgent.inspectFile(saved.key)).toMatchObject(saved.record);
+      // Single-member project: the relay copy is gone from the server again.
+      expect(local.sizeOf(saved.key)).toBeNull();
+      await expect(runners.checkObjectPlacement(alice.user.id, project.id, saved.objectId)).resolves.toBeUndefined();
+      // Asking again does nothing more.
+      await runners.startCopyToComputer(alice.user.id, project.id, saved.objectId);
+      expect(other.answers.filter((answer) => answer.kind === 'storage.fetch')).toHaveLength(1);
+    } finally {
+      await other.stop();
+    }
   });
 
   it('does not copy once the computer’s owner has left the project', async () => {

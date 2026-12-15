@@ -35,6 +35,9 @@ function projectAnalysisObjectRoutes({ db, checkpointPlacement = null }) {
     checkpointPlacement.describe(req.params.projectId, req.params.objectId, req.user.id))));
   router.post('/analysis-objects/:objectId/placement/copy-to-server', placementRoute((req) => (
     checkpointPlacement.copyToServer(req.user.id, req.params.projectId, req.params.objectId))));
+  // To the person's default computer, relayed through the server.
+  router.post('/analysis-objects/:objectId/placement/copy-to-computer', placementRoute((req) => (
+    checkpointPlacement.copyToComputer(req.user.id, req.params.projectId, req.params.objectId))));
 
   router.post('/analysis-objects', async (req, res) => {
     const body = req.body && typeof req.body === 'object' ? req.body : {};

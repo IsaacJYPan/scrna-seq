@@ -1,4 +1,4 @@
-import { copySavedVersionToServer } from './savedVersionCopy';
+import { copySavedVersionToComputer, copySavedVersionToServer } from './savedVersionCopy';
 import React, { useState, useEffect, useCallback, useRef } from 'react';
 import ExecutionTargetIndicator from './components/ExecutionTargetIndicator';
 import LiveUnavailable from './components/LiveUnavailable';
@@ -247,7 +247,13 @@ async function reopenSavedVersion(api, projectId, objectId, { intervalMs = 2500,
   } catch (error) {
     // A saved version kept on another computer says which one.
     const elsewhere = error?.code === 'DATA_ON_OTHER_COMPUTER';
-    return { ok: false, message: elsewhere ? publicErrorMessage(error, '') : '', onOtherComputer: elsewhere, canCopyToServer: elsewhere && error?.canCopyToServer === true };
+    return {
+      ok: false,
+      message: elsewhere ? publicErrorMessage(error, '') : '',
+      onOtherComputer: elsewhere,
+      canCopyToServer: elsewhere && error?.canCopyToServer === true,
+      copyToComputer: elsewhere && error?.copyToComputer ? error.copyToComputer : null,
+    };
   }
 }
 
@@ -756,15 +762,18 @@ export default function App() {
 
   // Copies a saved version kept on another of the person's computers to the
   // server, then reopens it here once the copy is in place.
-  const handleCopySavedVersion = useCallback(async () => {
+  const handleCopySavedVersion = useCallback(async (destination = 'server') => {
     const target = liveRecoveryCopy;
     const api = window.electronAPI || {};
-    if (!target || !api.copyAnalysisObjectToServer || !api.getAnalysisObjectPlacement) return;
+    const toComputer = destination === 'computer';
+    if (!target || !api.getAnalysisObjectPlacement
+        || !(toComputer ? api.copyAnalysisObjectToComputer : api.copyAnalysisObjectToServer)) return;
     setLiveRecoveryCopy(null);
     setLiveReopening(true);
-    setLiveRecoveryNotice('Copying this saved version to the server. Large analyses can take several minutes…');
+    const place = toComputer ? (target.computer?.name ? `"${target.computer.name}"` : 'your computer') : 'the server';
+    setLiveRecoveryNotice(`Copying this saved version to ${place}. Large analyses can take several minutes…`);
     try {
-      await copySavedVersionToServer(api, target.projectId, target.objectId);
+      await (toComputer ? copySavedVersionToComputer : copySavedVersionToServer)(api, target.projectId, target.objectId);
       setLiveRecoveryOnOtherComputer(false);
       setLiveRecoveryNotice('Loading this saved version into your live session…');
       liveReopenTriedRef.current.delete(target.objectId);
@@ -1461,10 +1470,10 @@ export default function App() {
           liveReopenTriedRef.current.add(objectId);
           setLiveReopening(true);
           setLiveRecoveryNotice('Loading this saved version into your live session…');
-          reopenSavedVersion(api, projectId, objectId).then(({ ok, message, onOtherComputer, canCopyToServer }) => {
+          reopenSavedVersion(api, projectId, objectId).then(({ ok, message, onOtherComputer, canCopyToServer, copyToComputer }) => {
             setLiveReopening(false);
             setLiveRecoveryOnOtherComputer(Boolean(onOtherComputer));
-            setLiveRecoveryCopy(canCopyToServer ? { projectId, objectId } : null);
+            setLiveRecoveryCopy(canCopyToServer ? { projectId, objectId, computer: copyToComputer } : null);
             finishLiveReload(Boolean(ok));
             if (ok) {
               setLiveRecoveryNotice('');
@@ -1824,7 +1833,14 @@ export default function App() {
             <div role="status" className="pointer-events-auto rounded-lg border border-border bg-surface px-4 py-2 text-xs text-text shadow-lg">
               {liveRecoveryNotice}
               {liveRecoveryCopy && (
-                <button type="button" className="ml-2 font-bold underline" onClick={() => void handleCopySavedVersion()}>Copy to server</button>
+                <>
+                  {liveRecoveryCopy.computer && (
+                    <button type="button" className="ml-2 font-bold underline" onClick={() => void handleCopySavedVersion('computer')}>
+                      Copy to {liveRecoveryCopy.computer.name || 'this computer'}
+                    </button>
+                  )}
+                  <button type="button" className="ml-2 font-bold underline" onClick={() => void handleCopySavedVersion('server')}>Copy to server</button>
+                </>
               )}
               {(liveRecoveryOnOtherComputer
                 ? <button type="button" className="ml-2 font-bold underline" onClick={() => setActiveTab('compute')}>Open Compute</button>

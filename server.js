@@ -769,6 +769,7 @@ app.use('/api/projects/:projectId', require('./backend/projectPipelineRoutes').p
 app.use('/api/projects/:projectId', require('./backend/projectAnalysisObjectRoutes').projectAnalysisObjectRoutes({ db, checkpointPlacement: runnerIntegration.enabled ? {
   describe: runnerIntegration.describeCheckpointPlacement,
   copyToServer: runnerIntegration.startCheckpointTransfer,
+  copyToComputer: runnerIntegration.startCopyToComputer,
 } : null }));
 
 // Project-scoped study design (backend/experimentalDesignRoutes.js).
