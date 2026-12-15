@@ -32,7 +32,7 @@ function expertRRoutes({ db, config, durableStorage, uploadDir }) {
       let runtime = config.demoMode() ? { state: 'not-configured' } : await probeExpertRRuntime();
       // Without the server sandbox, custom R can still run on the user's runner.
       if (runtime.state !== 'ready' && !config.demoMode()) {
-        const placement = await expertRPlacement(db.query, req.user.id);
+        const placement = await expertRPlacement(db.query, req.user.id, { byPerson: true });
         if (placement.onRunner) runtime = { state: 'ready', location: 'runner', computer: placement.runner.name };
       }
       const { canExecuteExpertR, expertRAccessRevoked } = await db.getExpertRCapabilities(req.user.id, projectId || null);
@@ -88,7 +88,7 @@ function expertRRoutes({ db, config, durableStorage, uploadDir }) {
 
   async function requireExpertRInputWriter(req, res, next) {
     try {
-      const placement = await expertRPlacement(db.query, req.user.id);
+      const placement = await expertRPlacement(db.query, req.user.id, { byPerson: true });
       if (!placement.available) return res.status(403).json({ error: placement.reason });
       await db.requireProjectRole(req.user.id, req.params.projectId, ['owner', 'admin', 'analyst']);
       if (!(await db.hasExpertRExecuteCapability(req.user.id, req.params.projectId))) {

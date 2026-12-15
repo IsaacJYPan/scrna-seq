@@ -214,6 +214,14 @@ function createJobWorker(options = {}) {
       maxWallSeconds: positive(env.SLURM_METHOD_WALL_SECONDS, 3600),
     };
   }
+  // R the person wrote in the R console, not an agent: a connected computer
+  // whose owner allowed it may run that without write confinement.
+  async function writtenByPerson(jobId, jobType) {
+    if (jobType !== 'expert.r.v1') return false;
+    const { rows } = await db.query(
+      `SELECT 1 FROM agent_runs WHERE job_id = $1 UNION ALL SELECT 1 FROM agent_sandbox_runs WHERE job_id = $1 LIMIT 1`, [jobId]);
+    return rows.length === 0;
+  }
   async function slurmCancelRequested(jobId) {
     const { rows } = await db.query(
       `SELECT (j.status = 'canceled' OR ar.cancel_requested_at IS NOT NULL OR sr.cancel_requested_at IS NOT NULL) AS canceled
@@ -520,6 +528,7 @@ function createJobWorker(options = {}) {
         (typeof runExpertSandbox === 'function'
           ? async (input) => {
               const receipt = await recordExecutionDispatch(jobType, 'sandbox-r');
+              if (input && !input.workflowOutputs && await writtenByPerson(jobId, jobType)) input = { ...input, personAuthored: true };
               // Stopping the job closes the sandbox request, which removes its container.
               const stop = new AbortController();
               const watch = setInterval(() => {

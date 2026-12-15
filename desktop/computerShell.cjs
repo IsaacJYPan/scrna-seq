@@ -104,6 +104,13 @@ function installComputer({ app, BrowserWindow, Tray, Menu, ipcMain, shell, nativ
     return app.getLoginItemSettings().openAtLogin;
   });
 
+  // Linux confines R by itself; elsewhere the owner may allow their own R.
+  ipcMain.handle('computer:get-unconfined-r', (event) => {
+    trustedComputerFrame(event);
+    return { offered: process.platform !== 'linux', allowed: runner.unconfinedR() };
+  });
+  ipcMain.handle('computer:set-unconfined-r', (event, value) => { trustedComputerFrame(event); return runner.setUnconfinedR(Boolean(value)); });
+
   function trayIcon() {
     const image = nativeImage.createFromPath(path.join(__dirname, 'tray.png'));
     const retina = path.join(__dirname, 'tray@2x.png');

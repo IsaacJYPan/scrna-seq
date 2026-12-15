@@ -23,6 +23,15 @@ describe('where custom R runs', () => {
     expect(refused.reason).toContain('"lab-laptop" is not a Linux computer');
   });
 
+  it('runs a person\'s own R on a non-Linux computer only where its owner allowed it', async () => {
+    const allowed = async () => ({ rows: [{ id: 'run_1', name: 'lab-laptop', platform: 'win32-x64', allows_unconfined_r: true }] });
+    expect(await expertRPlacement(allowed, 1, { env: SANDBOX, byPerson: true })).toMatchObject({ available: true, onRunner: true });
+    expect(await expertRPlacement(allowed, 1, { env: SANDBOX })).toMatchObject({ available: true, onRunner: false });
+    expect((await expertRPlacement(allowed, 1, { env: POLICY })).available).toBe(false);
+    const refused = await expertRPlacement(withRunner('win32-x64'), 1, { env: POLICY, byPerson: true });
+    expect(refused.reason).toContain('allow-unconfined-r');
+  });
+
   it('falls back to the server sandbox, and explains when neither exists', async () => {
     expect(await expertRPlacement(withRunner(null), 1, { env: SANDBOX })).toMatchObject({ available: true, onRunner: false, runner: null });
     const none = await expertRPlacement(withRunner(null), 1, { env: POLICY });

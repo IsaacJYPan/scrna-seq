@@ -13,3 +13,7 @@ CREATE INDEX IF NOT EXISTS checkpoint_runner_copies_runner_idx ON checkpoint_run
 ALTER TABLE compute_runner_tasks DROP CONSTRAINT IF EXISTS compute_runner_tasks_kind_check;
 ALTER TABLE compute_runner_tasks ADD CONSTRAINT compute_runner_tasks_kind_check
   CHECK (kind IN ('r.http', 'storage.inspect', 'storage.remove', 'storage.read', 'storage.readRange', 'storage.upload', 'storage.fetch', 'sandbox.run', 'imports.list', 'imports.copy'));
+
+-- The computer's owner let their own R console code run there without write
+-- confinement (cairn-runner allow-unconfined-r), reported on each request.
+ALTER TABLE compute_runners ADD COLUMN IF NOT EXISTS allows_unconfined_r boolean NOT NULL DEFAULT false;

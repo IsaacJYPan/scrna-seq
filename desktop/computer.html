@@ -28,6 +28,8 @@
       <div id="actions" class="actions"></div>
       <div class="computer-foot">
         <label class="checkbox-label"><input id="open-at-login" type="checkbox" /> Start when I sign in to this computer</label>
+        <label id="unconfined-r-row" class="checkbox-label" hidden><input id="unconfined-r" type="checkbox" /> Run my own R console code here with my account's access</label>
+        <p id="unconfined-r-note" class="computer-note" hidden>This computer cannot limit which files R changes. Code an agent wrote still runs only where it can be limited.</p>
         <button id="show-log" type="button" class="link">Show log</button>
       </div>
     </main>

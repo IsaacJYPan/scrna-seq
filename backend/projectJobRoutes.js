@@ -200,7 +200,7 @@ function projectJobRoutes({ db, guidedDemoMode, checkObjectPlacement = null, che
         await db.requireProjectRole(req.user.id, req.params.projectId, ['owner', 'admin', 'analyst']);
         const access = await db.getExpertRCapabilities(req.user.id, req.params.projectId);
         if (!access.canExecuteExpertR) return res.status(403).json({ error: 'The R console is not turned on for your account in this project. Ask a project owner.' });
-        const placement = await require('./expertRPlacement').expertRPlacement(db.query, req.user.id);
+        const placement = await require('./expertRPlacement').expertRPlacement(db.query, req.user.id, { byPerson: true });
         if (!placement.available) return res.status(403).json({ error: placement.reason });
         let validated;
         try { validated = require('./expertR').validateExpertRParams(body.parameters).params; }
@@ -235,7 +235,7 @@ function projectJobRoutes({ db, guidedDemoMode, checkObjectPlacement = null, che
         parameters: jobParameters,
         ...(body.executionTarget === undefined ? {} : { executionTarget: body.executionTarget }),
         ...(body.requestId === undefined ? {} : { requestId: body.requestId }),
-      }, submissionHash);
+      }, submissionHash, { byPerson: true });
       res.setHeader('Cache-Control', 'no-store');
       res.status(created.submissionCreated === false ? 200 : 201).json(db.toPublicJob(created));
     } catch (e) {

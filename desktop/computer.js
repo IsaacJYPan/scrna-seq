@@ -70,4 +70,10 @@ api.onStatus(render);
 api.getStatus().then(render);
 api.getOpenAtLogin().then((value) => { $('open-at-login').checked = value; });
 $('open-at-login').addEventListener('change', (event) => api.setOpenAtLogin(event.target.checked));
+api.getUnconfinedR().then(({ offered, allowed }) => {
+  $('unconfined-r-row').hidden = !offered;
+  $('unconfined-r-note').hidden = !offered;
+  $('unconfined-r').checked = allowed;
+});
+$('unconfined-r').addEventListener('change', async (event) => { event.target.checked = await api.setUnconfinedR(event.target.checked); });
 $('show-log').addEventListener('click', () => api.act('show-log'));

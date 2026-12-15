@@ -212,10 +212,11 @@ function createRunnerStore({ query, connect }) {
           SET last_seen_at = now(),
               agent_version = COALESCE($2, agent_version),
               r_version = COALESCE($3, r_version),
-              platform = COALESCE($4, platform)
+              platform = COALESCE($4, platform),
+              allows_unconfined_r = $5
         WHERE token_hash = $1 AND revoked_at IS NULL
         RETURNING id, owner_user_id, name`,
-      [sha256(token), cleanLabel(meta.agentVersion, 40), cleanLabel(meta.rVersion, 40), cleanLabel(meta.platform, 80)]
+      [sha256(token), cleanLabel(meta.agentVersion, 40), cleanLabel(meta.rVersion, 40), cleanLabel(meta.platform, 80), meta.unconfinedR === true]
     );
     if (!rows[0]) return null;
     return { id: rows[0].id, ownerUserId: Number(rows[0].owner_user_id), name: rows[0].name };

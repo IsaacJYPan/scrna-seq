@@ -336,6 +336,9 @@ function createRunnerSandbox({ store, runnerId, callR, localProvider, timeoutMs 
         sync,
         outputStorageKey: input.outputStorageKey,
         timeoutMs,
+        // Only the person's own R may run unconfined, and only where the
+        // computer's owner allowed it (cairn-runner allow-unconfined-r).
+        ...(input.personAuthored === true ? { personAuthored: true } : {}),
       }, timeoutMs);
     } catch (error) {
       if (error.code === 'CONFINEMENT_UNAVAILABLE' || RUNNER_SANDBOX_EXPLANATIONS.has(error.message)) {

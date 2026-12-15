@@ -1864,7 +1864,7 @@ async function getProjectJobSubmission(userId, projectId, rawRequestId) {
     createdAt: toCanonicalTs(row.created_at), startedAt: toCanonicalTs(row.started_at),
     finishedAt: toCanonicalTs(row.completed_at || row.canceled_at || (row.status === 'failed' ? row.updated_at : null)) } };
 }
-async function createProjectJobInternal(userId, projectId, input = {}, retryOfJobId = null, originalRequestHash = null) {
+async function createProjectJobInternal(userId, projectId, input = {}, retryOfJobId = null, originalRequestHash = null, { byPerson = false } = {}) {
   const membership = await requireProjectRole(userId, projectId, PROJECT_JOB_WRITE_ROLES);
   const owner = membership.userId;
   const pid = String(projectId);
@@ -2083,7 +2083,7 @@ async function createProjectJobInternal(userId, projectId, input = {}, retryOfJo
   }
   if (jobType === 'expert.r.v1') {
     storedParameters = storedExpertRParams(parameters);
-    expertPlacement = await expertRPlacement(query, owner, { demoMode: config.demoMode() });
+    expertPlacement = await expertRPlacement(query, owner, { demoMode: config.demoMode(), byPerson });
     if (!expertPlacement.available) throw codedError('EXPERT_R_UNAVAILABLE', expertPlacement.reason);
     if (expertPlacement.onRunner && storedParameters.environment) {
       throw codedError('INVALID_PARAMETERS', 'Pinned container environments do not apply to compute runners.');
@@ -2159,11 +2159,11 @@ async function createProjectJobInternal(userId, projectId, input = {}, retryOfJo
   } } : {});
 }
 
-async function createProjectJob(userId, projectId, input = {}, originalRequestHash = null) {
+async function createProjectJob(userId, projectId, input = {}, originalRequestHash = null, options = {}) {
   if (input.retryOfJobId !== undefined || input.retry_of_job_id !== undefined) {
     throw codedError('INVALID_PARAMETERS', 'Job retry linkage is server-managed.');
   }
-  return createProjectJobInternal(userId, projectId, input, null, originalRequestHash);
+  return createProjectJobInternal(userId, projectId, input, null, originalRequestHash, { byPerson: options.byPerson === true });
 }
 
 async function retryProjectJob(userId, projectId, jobId) {

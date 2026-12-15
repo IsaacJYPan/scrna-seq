@@ -214,6 +214,30 @@ for name in $(cat "$here/outputs"); do printf '{"ok":true}' > "$work/output/$nam
     }
   });
 
+  it('runs the owner\'s own R unconfined only after they allow it, and never agent R', async () => {
+    // Home holds no confinement helper, as on Windows or macOS.
+    steer('outputs', 'result.csv');
+    const free = (extra) => ({ freeForm: true, script: 'cat(1)', inputs: [], timeoutMs: 60000,
+      ...stageCheckpoint('projects/proj_1/checkpoints/ck_u/object.rds'),
+      outputStorageKey: 'projects/proj_1/artifacts/art_u/expert-r-outputs.tar.gz', ...extra });
+    const refused = await runner.runSandbox(home, free({ personAuthored: true })).catch((e) => e);
+    expect(refused).toMatchObject({ code: 'CONFINEMENT_UNAVAILABLE' });
+    expect(refused.message).toContain('allow-unconfined-r');
+    fs.writeFileSync(path.join(home, 'runner.json'), JSON.stringify({ serverUrl: 'http://127.0.0.1:1', runnerToken: 'x' }));
+    try {
+      runner.setUnconfinedR(true);
+      const result = await runner.runSandbox(home, free({ personAuthored: true }));
+      expect(result.confinement).toEqual({ mechanism: 'none', allowedBy: 'owner' });
+      expect(result.files.map((f) => f.name)).toEqual(['result.csv']);
+      await expect(runner.runSandbox(home, free({}))).rejects.toMatchObject({ code: 'CONFINEMENT_UNAVAILABLE' });
+      runner.setUnconfinedR(false);
+      await expect(runner.runSandbox(home, free({ personAuthored: true }))).rejects.toMatchObject({ code: 'CONFINEMENT_UNAVAILABLE' });
+    } finally {
+      fs.rmSync(path.join(home, 'runner.json'), { force: true });
+      steer('outputs', '');
+    }
+  });
+
   it('explains a failed script and keeps its console output', async () => {
     steer('fail', 'Error in library(edgeR): there is no package called edgeR');
     const staged = stageCheckpoint('projects/proj_1/checkpoints/ck_c/object.rds');

@@ -232,8 +232,21 @@ function createLocalRunner({
     stopChild();
   }
 
+  // The owner's choice to let their own R console code run here unconfined
+  // (see cairn-runner allow-unconfined-r). Read by the runner on each run.
+  function unconfinedR() { return readConfig()?.allowUnconfinedR === true; }
+  function setUnconfinedR(allowed) {
+    const config = readConfig();
+    if (!config) return false;
+    const file = path.join(homeDir, 'runner.json');
+    const tmp = `${file}.${process.pid}.tmp`;
+    fs.writeFileSync(tmp, JSON.stringify({ ...config, allowUnconfinedR: allowed === true }, null, 2), { mode: 0o600 });
+    fs.renameSync(tmp, file);
+    return unconfinedR();
+  }
+
   return {
-    status: snapshot, setServer, check, start, stop, pair, cancelPairing, install, dispose,
+    status: snapshot, setServer, check, start, stop, pair, cancelPairing, install, dispose, unconfinedR, setUnconfinedR,
     isRunning: () => childKind === 'start',
     recentLog: () => logLines.slice(-60).join('\n'),
     logPath: () => path.join(homeDir, 'runner.log'),

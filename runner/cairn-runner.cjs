@@ -115,6 +115,8 @@ async function api(config, method, route, { body, headers = {}, timeoutMs = 6000
         ...(config.runnerToken ? { Authorization: `Bearer ${config.runnerToken}` } : {}),
         'X-Runner-Agent-Version': AGENT_VERSION,
         'X-Runner-Platform': `${os.platform()}-${os.arch()}`,
+        // Read each time, so a change on the desktop takes effect without a restart.
+        ...(config.runnerToken && unconfinedRAllowed() ? { 'X-Runner-Options': 'unconfined-r' } : {}),
         ...(config.rVersion ? { 'X-Runner-R-Version': config.rVersion } : {}),
         ...(body !== undefined ? { 'Content-Type': 'application/json' } : {}),
         ...headers,
@@ -487,6 +489,22 @@ function allowFolder(dir) {
   if (folders.some((f) => path.basename(f) === path.basename(real))) fail('Another shared folder has the same name. Rename one of them first.', 'FOLDER_NAME_TAKEN');
   writeConfig({ ...config, importFolders: [...folders, real] });
   log(`The app can now import files from ${real}.`);
+}
+
+// The owner may let their own R console code run on this computer without
+// write confinement where the computer cannot confine it (Windows, macOS).
+// Agent-written R is never run unconfined.
+function unconfinedRAllowed() {
+  return readConfig()?.allowUnconfinedR === true;
+}
+
+function setUnconfinedR(allowed) {
+  const config = readConfig();
+  if (!config) fail('Connect this computer first: pair --server <address>', 'NOT_PAIRED');
+  writeConfig({ ...config, allowUnconfinedR: allowed === true });
+  log(allowed
+    ? 'R you write in the app\'s R console can now run on this computer with your account\'s access. Agent-written R still needs confinement.'
+    : 'R console code now runs on this computer only where its writes can be confined.');
 }
 
 function forgetFolder(dir) {
@@ -947,7 +965,7 @@ function confinement(rBackend) {
   let confinementCache;
   const helper = path.join(rBackend, 'confine.py');
   if (process.platform !== 'linux') {
-    confinementCache = { confined: false, reason: 'Write confinement for agent-written R needs Linux (Landlock) on this computer.' };
+    confinementCache = { confined: false, reason: 'Write confinement for custom R needs Linux (Landlock) on this computer.' };
   } else if (!fs.existsSync(helper)) {
     confinementCache = { confined: false, reason: 'The confinement helper is missing from this runner.' };
   } else {
@@ -1092,8 +1110,11 @@ async function stageInputs(workDir, inputs, onStaged) {
 
 async function runFreeFormSandbox(rBackend, payload) {
   const conf = confinement(rBackend);
-  if (!conf.confined) {
-    throw storageError('CONFINEMENT_UNAVAILABLE', `Agent-written R was not run: ${conf.reason} Writes could not be confined to the run's scratch folder.`);
+  const unconfined = !conf.confined && payload.personAuthored === true && unconfinedRAllowed();
+  if (!conf.confined && !unconfined) {
+    throw storageError('CONFINEMENT_UNAVAILABLE', payload.personAuthored === true
+      ? `Your R was not run: ${conf.reason} To run your own R console code here anyway, run "cairn-runner allow-unconfined-r" on this computer.`
+      : `Agent-written R was not run: ${conf.reason} Writes could not be confined to the run's scratch folder.`);
   }
   if (typeof payload.script !== 'string' || !payload.script || !Array.isArray(payload.inputs) || payload.inputs.length > 15) {
     throw storageError('SANDBOX_REQUEST_INVALID', 'The R request is malformed.');
@@ -1118,8 +1139,12 @@ async function runFreeFormSandbox(rBackend, payload) {
     fs.writeFileSync(path.join(workDir, 'input', 'analysis.R'), payload.script);
     fs.writeFileSync(path.join(workDir, 'input', 'input-manifest.json'), JSON.stringify(manifest));
     const timeoutMs = Math.min(Math.max(Number(payload.timeoutMs) || 0, 60000), SANDBOX_MAX_RUNTIME_MS);
-    const run = await runConfinedRscript(conf, workDir, [path.join(rBackend, 'expert-runner.R'), workDir],
-      { env: sandboxEnv(workDir, { confined: true }), timeoutMs });
+    const runnerArgs = [path.join(rBackend, 'expert-runner.R'), workDir];
+    // Unconfined, R still works in its scratch folder with read-only inputs,
+    // which are checked again below.
+    const run = unconfined
+      ? await runRscript(runnerArgs, { cwd: workDir, env: sandboxEnv(workDir), timeoutMs })
+      : await runConfinedRscript(conf, workDir, runnerArgs, { env: sandboxEnv(workDir, { confined: true }), timeoutMs });
     const consoleTail = run.output.slice(-4000);
     if (run.code === 78) throw Object.assign(storageError('CONFINEMENT_UNAVAILABLE', 'Write confinement could not be applied, so the R script was not run.'), { consoleTail });
     if (run.timedOut) throw Object.assign(storageError('EXPERT_R_TIMEOUT', 'The R script ran longer than its time limit.'), { consoleTail });
@@ -1156,7 +1181,8 @@ async function runFreeFormSandbox(rBackend, payload) {
     const tar = require('child_process').spawnSync('tar', ['-czf', bundle, '-C', outputDir, '.'], { encoding: 'utf8', timeout: 300000 });
     if (tar.status !== 0) throw Object.assign(storageError('EXPERT_R_RESULT_INVALID', 'The outputs could not be archived.'), { consoleTail });
     const inspected = await inspectFile(bundleKey);
-    return { bundle: inspected, files, outputBytes: total, consoleTail, confinement: { mechanism: 'landlock', abi: conf.abi } };
+    return { bundle: inspected, files, outputBytes: total, consoleTail,
+      confinement: unconfined ? { mechanism: 'none', allowedBy: 'owner' } : { mechanism: 'landlock', abi: conf.abi } };
   } finally {
     fs.rmSync(workDir, { recursive: true, force: true });
   }
@@ -1339,6 +1365,8 @@ async function main() {
   if (command === 'status') return status();
   if (command === 'allow-folder') return allowFolder(args._[1]);
   if (command === 'forget-folder') return forgetFolder(args._[1]);
+  if (command === 'allow-unconfined-r') return setUnconfinedR(true);
+  if (command === 'confine-r') return setUnconfinedR(false);
   if (command === 'folders') {
     const folders = importFolders();
     log(folders.length ? folders.join('\n') : 'No folders are shared with the app. Add one with: allow-folder <folder>');
@@ -1350,7 +1378,7 @@ async function main() {
     log('Disconnected. Click Disconnect on the Compute page to revoke it on the server too.');
     return undefined;
   }
-  process.stdout.write('Usage: cairn-runner pair --server <url> [--name <label>] | start [--r-backend <dir>] | status | unpair | allow-folder <dir> | forget-folder <dir> | folders | install-r-packages [--required]\n');
+  process.stdout.write('Usage: cairn-runner pair --server <url> [--name <label>] | start [--r-backend <dir>] | status | unpair | allow-folder <dir> | forget-folder <dir> | folders | allow-unconfined-r | confine-r | install-r-packages [--required]\n');
   return undefined;
 }
 
@@ -1358,4 +1386,4 @@ if (require.main === module) {
   main().catch((error) => fail(error && error.message ? error.message : String(error)));
 }
 
-module.exports = { tidySavedVersions, computerKey, rChildEnv, describeRExit, confinedRServiceCommand, rServiceConfinement, listImportFiles, importCopy, allowFolder, forgetFolder, findWindowsRscript, compareVersions, rscriptPath, EVENT_PREFIX, resolveKey, relayToR, handleTask, inspectFile, removeFile, readSmallFile, readFileRange, syncFromServer, uploadFile, runSandbox, confinement, freePort };
+module.exports = { tidySavedVersions, computerKey, rChildEnv, describeRExit, confinedRServiceCommand, rServiceConfinement, listImportFiles, importCopy, allowFolder, forgetFolder, setUnconfinedR, findWindowsRscript, compareVersions, rscriptPath, EVENT_PREFIX, resolveKey, relayToR, handleTask, inspectFile, removeFile, readSmallFile, readFileRange, syncFromServer, uploadFile, runSandbox, confinement, freePort };

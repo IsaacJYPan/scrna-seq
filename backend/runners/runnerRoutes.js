@@ -64,6 +64,7 @@ function runnerApiRoutes({ store, localProvider }) {
         agentVersion: req.headers['x-runner-agent-version'],
         rVersion: req.headers['x-runner-r-version'],
         platform: req.headers['x-runner-platform'],
+        unconfinedR: String(req.headers['x-runner-options'] || '').split(',').map((v) => v.trim()).includes('unconfined-r'),
         touch: req.path !== '/whoami',
       }) : null;
       if (!runner) return res.status(401).json({ error: 'Runner credential is missing or revoked.', code: 'RUNNER_UNAUTHORIZED' });

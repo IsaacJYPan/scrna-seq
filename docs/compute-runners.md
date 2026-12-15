@@ -291,7 +291,12 @@ seconds rather than waiting out open connections.
   agent R, reviewed methods and workflow steps, with private input files and
   earlier steps' outputs) runs on a runner without any server sandbox when
   `EXPERT_R_ENABLED=true`: free-form R only on a Linux runner, where its
-  writes are confined; reviewed code on any runner. The interactive console
+  writes are confined; reviewed code on any runner. On Windows or macOS the
+  owner can let R they write themselves in the R console run without that
+  confinement, with their account's access: turn on "Run my own R console
+  code here" in the desktop app's This computer window, or run
+  `cairn-runner allow-unconfined-r` (undo with `cairn-runner confine-r`).
+  Agent-written R is never run unconfined. The interactive console
   (a persistent R session) still needs the server's container sandbox, and
   pinned container environments do not apply on runners.
 - Downloading R-written checkpoints from the app while they live on a runner is
