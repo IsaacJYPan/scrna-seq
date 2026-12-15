@@ -5579,6 +5579,173 @@
         "trusted:annotate-singler",
         "trusted:score-ucell"
       ]
+    },
+    {
+      "key": "pseudobulk-treat",
+      "version": "1.0.0",
+      "title": "Adjusted pseudobulk effect thresholds",
+      "summary": "Test whether an independent donor contrast or numeric slope exceeds a minimum absolute log2 change with optional batch and numeric adjustment.",
+      "category": "differential",
+      "modalities": [
+        "scrna",
+        "snrna"
+      ],
+      "entry": "methods/pseudobulk-treat.R",
+      "packages": [
+        "limma",
+        "edgeR",
+        "SeuratObject",
+        "Matrix"
+      ],
+      "provenance": {
+        "kind": "vignette",
+        "title": "limma TREAT",
+        "url": "https://github.com/bioc/limma/blob/1c4b97114f1fd662b4a4b609cba4ebab72654822/man/ebayes.Rd",
+        "upstream": "limma man/ebayes.Rd and man/voom.Rd",
+        "citation": "McCarthy and Smyth. Testing significance relative to a fold-change threshold is a TREAT. Bioinformatics, 2009.",
+        "doi": "10.1093/bioinformatics/btp053",
+        "reviewedAgainst": "limma 3.66.0 (Bioconductor 3.22)"
+      },
+      "deviations": [
+        "Sum raw counts within donor for one preselected cell population. Use TMM, voom and a fixed additive design.",
+        "One independent observation per donor. For continuous exposure the threshold applies per unit."
+      ],
+      "parameters": [
+        {
+          "key": "design",
+          "label": "Exposure",
+          "type": "choice",
+          "role": "design",
+          "options": [
+            "groups",
+            "continuous"
+          ],
+          "default": "groups"
+        },
+        {
+          "key": "sample-column",
+          "label": "Independent donor ID",
+          "type": "text",
+          "pattern": "column",
+          "role": "design",
+          "maxLength": 64,
+          "default": "donor"
+        },
+        {
+          "key": "exposure-column",
+          "label": "Exposure",
+          "type": "text",
+          "pattern": "column",
+          "role": "design",
+          "maxLength": 64,
+          "default": "condition"
+        },
+        {
+          "key": "reference",
+          "type": "text",
+          "pattern": "labels",
+          "maxLength": 60,
+          "default": "control",
+          "role": "design",
+          "label": "Reference condition"
+        },
+        {
+          "key": "test",
+          "type": "text",
+          "pattern": "labels",
+          "maxLength": 60,
+          "default": "treated",
+          "role": "design",
+          "label": "Test condition"
+        },
+        {
+          "key": "batch-column",
+          "label": "Categorical batch (optional)",
+          "type": "text",
+          "pattern": "column",
+          "role": "design",
+          "maxLength": 64,
+          "default": ""
+        },
+        {
+          "key": "covariate-column",
+          "label": "Numeric covariate (optional)",
+          "type": "text",
+          "pattern": "column",
+          "role": "design",
+          "maxLength": 64,
+          "default": ""
+        },
+        {
+          "key": "threshold",
+          "type": "number",
+          "min": 0.001,
+          "max": 10,
+          "default": 0.5,
+          "role": "design",
+          "label": "Minimum absolute log2 change"
+        },
+        {
+          "key": "min-cells",
+          "type": "integer",
+          "min": 1,
+          "max": 1000,
+          "default": 10,
+          "role": "design",
+          "label": "Minimum cells in every sample"
+        },
+        {
+          "key": "fdr",
+          "type": "number",
+          "min": 0.0001,
+          "max": 0.25,
+          "default": 0.05,
+          "role": "design",
+          "label": "FDR threshold for counts"
+        }
+      ],
+      "outputs": {
+        "summary": {
+          "type": "metrics",
+          "label": "Summary"
+        },
+        "results": {
+          "type": "table",
+          "label": "TREAT gene tests"
+        },
+        "samples": {
+          "type": "table",
+          "label": "Donor design"
+        }
+      },
+      "summaryOutput": "summary",
+      "metrics": [
+        {
+          "key": "n_samples",
+          "label": "independent donors",
+          "kind": "quality"
+        },
+        {
+          "key": "n_significant",
+          "label": "significant tests",
+          "kind": "inferential"
+        }
+      ],
+      "resources": {
+        "cpus": 1,
+        "memoryMiB": 16384,
+        "maxWallSeconds": 5400
+      },
+      "accepts": [
+        "seurat-multisample",
+        "trusted:subset-cells",
+        "trusted:recluster-integrate",
+        "trusted:label-clusters",
+        "trusted:cell-cycle",
+        "trusted:module-score",
+        "trusted:annotate-singler",
+        "trusted:score-ucell"
+      ]
     }
   ]
 }

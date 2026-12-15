@@ -36,6 +36,7 @@ See the [study-design review](../docs/study-designs.md) for assay-specific examp
 | `variance-scran` | scran variance modelling | sc/snRNA | Select variable genes with optional donor blocks |
 | `annotate-singler` | SingleR book | all | Reference cell-type annotation (celldex references) |
 | `transfer-labels` | Seurat mapping vignette | sc/snRNA | Reference and query subsets in one saved analysis |
+| `pseudobulk-treat` | McCarthy and Smyth | sc/snRNA | Minimum effect tests with additive adjustment |
 | `demultiplex-hto` | Stoeckius et al. and Seurat | scRNA | Single multiplexed capture with hashtag counts |
 | `communication-natmi` | Hou et al. and LIANA | sc/snRNA | Per-sample single-gene secreted interaction scores |
 | `spatial-rctd` | Cable et al. Visium vignette | Visium | Full mixture weights using a labeled assay in the same object |
