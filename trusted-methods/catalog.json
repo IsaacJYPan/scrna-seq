@@ -4912,6 +4912,111 @@
       "accepts": [
         "trusted:normalize-scran"
       ]
+    },
+    {
+      "key": "doublets-finder",
+      "version": "1.0.0",
+      "title": "DoubletFinder by capture",
+      "summary": "Estimate artificial-neighbor fractions from RNA counts separately per capture. Set the expected doublet rate and pK for this experiment before running.",
+      "category": "qc",
+      "modalities": [
+        "scrna",
+        "snrna"
+      ],
+      "entry": "methods/doublets-finder.R",
+      "packages": [
+        "DoubletFinder",
+        "Seurat",
+        "SeuratObject",
+        "Matrix"
+      ],
+      "provenance": {
+        "kind": "paper-repository",
+        "title": "DoubletFinder standard workflow",
+        "url": "https://github.com/chris-mcginnis-ucsf/DoubletFinder/blob/1b244d8f0d54b4b1cb4365639931bbb16f01e1cd/README.md",
+        "upstream": "README.md and R/doubletFinder.R",
+        "citation": "McGinnis, Murrow and Gartner. DoubletFinder: Doublet Detection in Single-Cell RNA Sequencing Data Using Artificial Nearest Neighbors. Cell Systems, 2019.",
+        "doi": "10.1016/j.cels.2019.03.003",
+        "reviewedAgainst": "DoubletFinder 2.0.6, 1b244d8f0d54b4b1cb4365639931bbb16f01e1cd"
+      },
+      "deviations": [
+        "Reprocess each physical capture independently with Seurat log normalization and PCA. User supplies pK and expected rate. No homotypic adjustment, no removal. Limit captures to 100–15000 cells due to dense distances."
+      ],
+      "parameters": [
+        {
+          "key": "capture-column",
+          "label": "Physical capture ID",
+          "type": "text",
+          "pattern": "column",
+          "role": "design",
+          "maxLength": 64,
+          "default": "orig.ident"
+        },
+        {
+          "key": "expected-rate",
+          "type": "number",
+          "min": 0.001,
+          "max": 0.4,
+          "default": 0.075,
+          "role": "design",
+          "label": "Expected doublet fraction"
+        },
+        {
+          "key": "pk",
+          "type": "number",
+          "min": 0.001,
+          "max": 0.3,
+          "default": 0.09,
+          "role": "design",
+          "label": "Neighborhood proportion pK"
+        },
+        {
+          "key": "dims",
+          "type": "integer",
+          "min": 2,
+          "max": 50,
+          "default": 10,
+          "role": "design",
+          "label": "Principal components"
+        }
+      ],
+      "outputs": {
+        "summary": {
+          "type": "metrics",
+          "label": "Summary"
+        },
+        "analysis": {
+          "type": "rds",
+          "label": "Analysis with df_pANN and df_class"
+        },
+        "captures": {
+          "type": "table",
+          "label": "Doublet calls by capture"
+        }
+      },
+      "summaryOutput": "summary",
+      "metrics": [
+        {
+          "key": "n_cells",
+          "label": "cells assessed",
+          "kind": "descriptive"
+        },
+        {
+          "key": "n_doublets",
+          "label": "expected-rate calls",
+          "kind": "descriptive"
+        }
+      ],
+      "resources": {
+        "cpus": 1,
+        "memoryMiB": 16384,
+        "maxWallSeconds": 5400
+      },
+      "accepts": [
+        "seurat-qc-cluster",
+        "seurat-multisample",
+        "trusted:subset-cells"
+      ]
     }
   ]
 }

@@ -27,6 +27,7 @@ See the [study-design review](../docs/study-designs.md) for assay-specific examp
 | --- | --- | --- | --- |
 | `ambient-decontx` | celda decontX vignette | sc/snRNA | Ambient RNA correction, especially nuclei |
 | `doublets-scdblfinder` | scDblFinder vignette | sc/snRNA | Doublet calling before clustering |
+| `doublets-finder` | DoubletFinder repository | sc/snRNA | Artificial nearest-neighbor scores by physical capture |
 | `subset-cells` | Seurat pbmc3k tutorial (`subset`) | all | Drop doublets or low-quality clusters; select a lineage for sub-clustering |
 | `recluster-integrate` | Seurat v5 integration vignette (`IntegrateLayers`) | all | Sample/donor integration (CCA, RPCA, Harmony), re-clustering, UMAP |
 | `cluster-stability` | bluster diagnostics | sc/snRNA | Bootstrap a range of k-means partitions |
