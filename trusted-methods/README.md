@@ -32,6 +32,7 @@ See the [study-design review](../docs/study-designs.md) for assay-specific examp
 | `cluster-stability` | bluster diagnostics | sc/snRNA | Bootstrap a range of k-means partitions |
 | `cell-cycle` | Seurat cell-cycle vignette | sc/snRNA | Phase scoring and regression |
 | `normalize-scran` | scran workflow | sc/snRNA | Pool-based normalization with automatic or saved groups |
+| `variance-scran` | scran variance modelling | sc/snRNA | Select variable genes with optional donor blocks |
 | `annotate-singler` | SingleR book | all | Reference cell-type annotation (celldex references) |
 | `label-clusters` | Seurat pbmc3k tutorial (`RenameIdents`) | all | Manual annotation from marker genes |
 | `module-score` | Seurat `AddModuleScore` (Tirosh 2016) | all | Signature scores (e.g. exhaustion, IFN response) |

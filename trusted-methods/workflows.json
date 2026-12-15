@@ -126,6 +126,24 @@
           "from": "annotate"
         }
       ]
+    },
+    {
+      "id": "scran-features",
+      "name": "Pooling normalization and variable genes",
+      "version": "1.0.0",
+      "description": "Estimate RNA size factors and select variable genes in a separate scran assay, optionally blocking variance modelling by donor.",
+      "steps": [
+        {
+          "id": "normalize",
+          "method": "normalize-scran",
+          "label": "Pooling normalization"
+        },
+        {
+          "id": "variance",
+          "method": "variance-scran",
+          "label": "Variable genes"
+        }
+      ]
     }
   ]
 }

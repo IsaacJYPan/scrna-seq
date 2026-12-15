@@ -4834,6 +4834,84 @@
         "trusted:annotate-singler",
         "trusted:score-ucell"
       ]
+    },
+    {
+      "key": "variance-scran",
+      "version": "1.0.0",
+      "title": "Variable gene selection (scran)",
+      "summary": "Decompose log-expression variance after pooling normalization. Optionally block by donor and record selected features in the scran assay.",
+      "category": "normalization",
+      "modalities": [
+        "scrna",
+        "snrna"
+      ],
+      "entry": "methods/variance-scran.R",
+      "packages": [
+        "scran",
+        "SeuratObject"
+      ],
+      "provenance": {
+        "kind": "vignette",
+        "title": "scran variance modelling",
+        "url": "https://github.com/bioc/scran/blob/e2abe9b8dc12a5c87bdaff8ecb17bd182f639fc9/vignettes/scran.Rmd",
+        "upstream": "scran vignettes/scran.Rmd",
+        "citation": "Lun et al. A step-by-step workflow for low-level analysis of single-cell RNA-seq data with Bioconductor. F1000Research, 2016.",
+        "doi": "10.12688/f1000research.9501.2",
+        "reviewedAgainst": "scran 1.38.1 (Bioconductor 3.22)"
+      },
+      "deviations": [
+        "Require the scran logcounts assay. Select genes with positive biological variance up to the cap. Require ten cells per block."
+      ],
+      "parameters": [
+        {
+          "key": "block-column",
+          "label": "Block column (blank pools all cells)",
+          "type": "text",
+          "pattern": "column",
+          "role": "design",
+          "maxLength": 64,
+          "default": ""
+        },
+        {
+          "key": "top",
+          "type": "integer",
+          "min": 10,
+          "max": 5000,
+          "default": 2000,
+          "role": "design",
+          "label": "Maximum variable features"
+        }
+      ],
+      "outputs": {
+        "summary": {
+          "type": "metrics",
+          "label": "Summary"
+        },
+        "features": {
+          "type": "table",
+          "label": "Selected genes and variance components"
+        },
+        "analysis": {
+          "type": "rds",
+          "label": "Analysis with scran variable features"
+        }
+      },
+      "summaryOutput": "summary",
+      "metrics": [
+        {
+          "key": "n_selected",
+          "label": "selected features",
+          "kind": "descriptive"
+        }
+      ],
+      "resources": {
+        "cpus": 1,
+        "memoryMiB": 16384,
+        "maxWallSeconds": 5400
+      },
+      "accepts": [
+        "trusted:normalize-scran"
+      ]
     }
   ]
 }

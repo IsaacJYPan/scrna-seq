@@ -108,3 +108,7 @@ No additional batch adjustment is fitted. Check confounding before use. DESeq2 c
 ### normalize-scran · verified with scran 1.34.0 and scuttle 1.16.0
 
 [Pooling for normalization](https://doi.org/10.1186/s13059-016-0947-7) estimates size factors from pooled counts to reduce sensitivity to sparse profiles. Use raw counts after removing empty cells. Use broad populations for pooling, or leave the column blank to run quickCluster. The new scran assay contains log2-normalized data only. Select it explicitly for downstream steps that support this scale. The default RNA assay and original embeddings are unchanged. The test in `r-backend/tests/test_normalize_scran.R` checks both grouping paths, planted depth, the normalization formula, unchanged RNA counts and invalid columns.
+
+### variance-scran · verified with scran 1.34.0
+
+[Variance modelling](https://github.com/bioc/scran/blob/e2abe9b8dc12a5c87bdaff8ecb17bd182f639fc9/vignettes/scran.Rmd#L78-L130) fits the mean–variance trend and ranks genes by excess variance. Run the combined scran-features workflow to normalize and select genes. Blocking by donor favors variation within donors. Leave blank when donor differences are the signal of interest. These are feature-selection statistics, not tests of treatment effects. The fixture in `r-backend/tests/test_variance_scran.R` distinguishes a donor-only shift from a within-donor signal.
