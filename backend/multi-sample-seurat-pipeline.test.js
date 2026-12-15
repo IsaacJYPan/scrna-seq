@@ -132,7 +132,18 @@ describe('seurat.multisample.v1 parameter contract', () => {
     expect(validated.params.normalizationMethod).toBe('LogNormalize');
   });
 
-  it('rejects duplicate datasets/names, unsafe labels, one condition, and oversized input lists', () => {
+  it('preserves separate donors in a single-condition multi-sample run', () => {
+    const samples = validSamples().map((row, index) => ({
+      ...row, conditionName: 'unassigned', donorCode: `D${index + 1}`,
+    }));
+    const validated = validateMultiSampleSeuratParams({ samples, stopAfter: 'qc' });
+    expect(validated.samples.map(row => row.conditionName)).toEqual(Array(4).fill('unassigned'));
+    expect(validated.samples.map(row => row.donorCode)).toEqual(['D1', 'D2', 'D3', 'D4']);
+    expect(validated.samples.map(row => row.datasetId)).toEqual(samples.map(row => row.datasetId));
+    expect(() => validateMultiSampleSeuratParams({ samples: [samples[0]] })).toThrow(/2-48/);
+  });
+
+  it('rejects duplicate datasets/names, unsafe labels, and oversized input lists', () => {
     const duplicateDataset = validSamples();
     duplicateDataset[1].datasetId = duplicateDataset[0].datasetId;
     expect(() => validateMultiSampleSeuratParams({ samples: duplicateDataset })).toThrow(/only once/);
@@ -144,10 +155,6 @@ describe('seurat.multisample.v1 parameter contract', () => {
     const unsafe = validSamples();
     unsafe[0].sampleName = '../../sample';
     expect(() => validateMultiSampleSeuratParams({ samples: unsafe })).toThrow(/must be 1-80/);
-
-    expect(() => validateMultiSampleSeuratParams({
-      samples: validSamples().map(row => ({ ...row, conditionName: 'control' })),
-    })).toThrow(/two distinct conditions/);
 
     const tooMany = Array.from({ length: MAX_MULTI_SAMPLE_INPUTS + 1 }, (_, index) => (
       sample(`ds_${(index + 100).toString(16)}`, `sample ${index}`, index % 2 ? 'a' : 'b')
