@@ -4162,6 +4162,164 @@
       "accepts": [
         "spatial-seurat"
       ]
+    },
+    {
+      "key": "niche-abundance",
+      "version": "1.0.0",
+      "title": "Donor-level niche abundance across fields",
+      "summary": "Average niche fractions equally across fields within donor and condition, then test two independent or paired conditions. Use harmonized niche labels and comparable fields.",
+      "category": "differential",
+      "modalities": [
+        "imaging",
+        "visium"
+      ],
+      "entry": "methods/niche-abundance.R",
+      "packages": [
+        "limma"
+      ],
+      "provenance": {
+        "kind": "vignette",
+        "title": "speckle vignette, pairing and complex designs",
+        "url": "https://github.com/phipsonlab/speckle/blob/3fe9cf41f9c713ad1770510df6db0e1625c3fa09/vignettes/speckle.Rmd#L386-L467",
+        "upstream": "phipsonlab/speckle vignettes/speckle.Rmd",
+        "citation": "Phipson B et al. propeller: testing for differences in cell type proportions in single cell data. Bioinformatics 2022.",
+        "doi": "10.1093/bioinformatics/btac582",
+        "reviewedAgainst": "phipsonlab/speckle 3fe9cf41f9c713ad1770510df6db0e1625c3fa09, including R/getTransformedProps.R"
+      },
+      "deviations": [
+        "Compute per-field proportions including absent niches. Give each field equal weight within donor and condition. Test arcsine square-root donor means with ordinary empirical Bayes and BH adjustment."
+      ],
+      "parameters": [
+        {
+          "key": "niche-column",
+          "label": "Harmonized niche label",
+          "type": "text",
+          "pattern": "column",
+          "role": "design",
+          "maxLength": 64,
+          "default": "niches"
+        },
+        {
+          "key": "field-column",
+          "label": "Unique field ID",
+          "type": "text",
+          "pattern": "column",
+          "role": "design",
+          "maxLength": 64,
+          "default": "field"
+        },
+        {
+          "key": "donor-column",
+          "label": "Donor ID",
+          "type": "text",
+          "pattern": "column",
+          "role": "design",
+          "maxLength": 64,
+          "default": "donor"
+        },
+        {
+          "key": "condition-column",
+          "type": "text",
+          "pattern": "column",
+          "maxLength": 64,
+          "default": "condition",
+          "role": "design",
+          "label": "Condition column"
+        },
+        {
+          "key": "design",
+          "label": "Design",
+          "type": "choice",
+          "role": "design",
+          "options": [
+            "independent",
+            "paired"
+          ],
+          "default": "independent"
+        },
+        {
+          "key": "reference",
+          "type": "text",
+          "pattern": "labels",
+          "maxLength": 60,
+          "default": "control",
+          "role": "design",
+          "label": "Reference condition"
+        },
+        {
+          "key": "test",
+          "type": "text",
+          "pattern": "labels",
+          "maxLength": 60,
+          "default": "treated",
+          "role": "design",
+          "label": "Test condition"
+        },
+        {
+          "key": "min-cells",
+          "type": "integer",
+          "min": 1,
+          "max": 100000,
+          "default": 10,
+          "role": "design",
+          "label": "Minimum observations per field"
+        },
+        {
+          "key": "fdr",
+          "type": "number",
+          "min": 0.0001,
+          "max": 0.25,
+          "default": 0.05,
+          "role": "design",
+          "label": "FDR threshold for counts"
+        }
+      ],
+      "outputs": {
+        "summary": {
+          "type": "metrics",
+          "label": "Summary"
+        },
+        "results": {
+          "type": "table",
+          "label": "Niche changes and BH adjustment"
+        },
+        "donors": {
+          "type": "table",
+          "label": "Donor mean fractions"
+        },
+        "fields": {
+          "type": "table",
+          "label": "Field sizes and design"
+        }
+      },
+      "summaryOutput": "summary",
+      "metrics": [
+        {
+          "key": "n_donors",
+          "label": "independent donors",
+          "kind": "quality"
+        },
+        {
+          "key": "n_significant",
+          "label": "significant tests",
+          "kind": "inferential"
+        }
+      ],
+      "resources": {
+        "cpus": 1,
+        "memoryMiB": 16384,
+        "maxWallSeconds": 5400
+      },
+      "accepts": [
+        "spatial-seurat",
+        "trusted:subset-cells",
+        "trusted:recluster-integrate",
+        "trusted:label-clusters",
+        "trusted:module-score",
+        "trusted:annotate-singler",
+        "trusted:spatial-banksy",
+        "trusted:spatial-niches"
+      ]
     }
   ]
 }

@@ -54,6 +54,7 @@ See the [study-design review](../docs/study-designs.md) for assay-specific examp
 | `visium-hd-resolution` | Seurat Visium HD vignette | Visium HD | Compare 8 and 16 µm assays from the same section |
 | `spatial-banksy` | SeuratWrappers BANKSY vignette | Visium, imaging | Tissue domains / spatially informed clusters |
 | `spatial-niches` | Seurat image-based vignette (`BuildNicheAssay`) | imaging (Xenium, CosMx, MERFISH) | Cellular niches |
+| `niche-abundance` | speckle complex designs | Visium, imaging | Compare field-averaged niche fractions between conditions |
 | `xenium-qc` | Seurat Xenium tutorial | imaging | Review transcript counts and segmentation metadata |
 | `spatial-enrichment` | Squidpy neighborhood enrichment | Visium, imaging | Within-field permutation z-scores |
 | `spatial-cooccurrence` | Squidpy co-occurrence | Visium, imaging | Label association by radius and field |
