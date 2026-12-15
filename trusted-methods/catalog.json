@@ -4613,6 +4613,132 @@
         "trusted:annotate-singler",
         "trusted:score-ucell"
       ]
+    },
+    {
+      "key": "cluster-stability",
+      "version": "1.0.0",
+      "title": "Bootstrap cluster stability (bluster)",
+      "summary": "Compare a range of k-means partitions on a saved embedding. Report bootstrap adjusted Rand index, silhouette widths and local purity. Leaves the current clusters unchanged.",
+      "category": "clustering",
+      "modalities": [
+        "scrna",
+        "snrna"
+      ],
+      "entry": "methods/cluster-stability.R",
+      "packages": [
+        "bluster",
+        "SeuratObject"
+      ],
+      "provenance": {
+        "kind": "vignette",
+        "title": "bluster diagnostics",
+        "url": "https://github.com/bioc/bluster/blob/b47a2df6c8993c280830578fc0bb5d712d8e7f7b/vignettes/diagnostics.Rmd",
+        "upstream": "bluster vignettes/diagnostics.Rmd",
+        "citation": "Lun A. Assorted clustering diagnostics, Bioconductor bluster vignette.",
+        "reviewedAgainst": "bluster 1.20.0 (Bioconductor 3.22)"
+      },
+      "deviations": [
+        "Combine a k-means sweep with bootstrap stability on a fixed embedding. Use five starts per fit and median adjusted Rand index."
+      ],
+      "parameters": [
+        {
+          "key": "reduction",
+          "type": "choice",
+          "options": [
+            "pca",
+            "integrated.cca",
+            "integrated.rpca",
+            "integrated.harmony"
+          ],
+          "default": "pca",
+          "role": "tuning",
+          "label": "Embedding"
+        },
+        {
+          "key": "dims",
+          "type": "integer",
+          "min": 2,
+          "max": 50,
+          "default": 10,
+          "role": "tuning",
+          "label": "Dimensions used"
+        },
+        {
+          "key": "neighbors",
+          "type": "integer",
+          "min": 2,
+          "max": 100,
+          "default": 10,
+          "role": "design",
+          "label": "Neighbors for purity"
+        },
+        {
+          "key": "min-clusters",
+          "type": "integer",
+          "min": 2,
+          "max": 50,
+          "default": 2,
+          "role": "design",
+          "label": "Minimum centers"
+        },
+        {
+          "key": "max-clusters",
+          "type": "integer",
+          "min": 2,
+          "max": 50,
+          "default": 8,
+          "role": "design",
+          "label": "Maximum centers"
+        },
+        {
+          "key": "iterations",
+          "type": "integer",
+          "min": 5,
+          "max": 200,
+          "default": 20,
+          "role": "design",
+          "label": "Bootstraps per partition"
+        }
+      ],
+      "outputs": {
+        "summary": {
+          "type": "metrics",
+          "label": "Summary"
+        },
+        "results": {
+          "type": "table",
+          "label": "Stability and separation by cluster count"
+        }
+      },
+      "summaryOutput": "summary",
+      "metrics": [
+        {
+          "key": "n_cells",
+          "label": "cells analyzed",
+          "kind": "descriptive"
+        },
+        {
+          "key": "median_ari",
+          "label": "median stability across partitions",
+          "kind": "quality"
+        }
+      ],
+      "resources": {
+        "cpus": 1,
+        "memoryMiB": 16384,
+        "maxWallSeconds": 5400
+      },
+      "accepts": [
+        "seurat-qc-cluster",
+        "seurat-multisample",
+        "trusted:subset-cells",
+        "trusted:recluster-integrate",
+        "trusted:label-clusters",
+        "trusted:cell-cycle",
+        "trusted:module-score",
+        "trusted:annotate-singler",
+        "trusted:score-ucell"
+      ]
     }
   ]
 }

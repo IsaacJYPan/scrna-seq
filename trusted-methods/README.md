@@ -29,6 +29,7 @@ See the [study-design review](../docs/study-designs.md) for assay-specific examp
 | `doublets-scdblfinder` | scDblFinder vignette | sc/snRNA | Doublet calling before clustering |
 | `subset-cells` | Seurat pbmc3k tutorial (`subset`) | all | Drop doublets or low-quality clusters; select a lineage for sub-clustering |
 | `recluster-integrate` | Seurat v5 integration vignette (`IntegrateLayers`) | all | Sample/donor integration (CCA, RPCA, Harmony), re-clustering, UMAP |
+| `cluster-stability` | bluster diagnostics | sc/snRNA | Bootstrap a range of k-means partitions |
 | `cell-cycle` | Seurat cell-cycle vignette | sc/snRNA | Phase scoring and regression |
 | `annotate-singler` | SingleR book | all | Reference cell-type annotation (celldex references) |
 | `label-clusters` | Seurat pbmc3k tutorial (`RenameIdents`) | all | Manual annotation from marker genes |

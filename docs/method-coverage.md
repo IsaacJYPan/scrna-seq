@@ -100,3 +100,7 @@ No additional batch adjustment is fitted. Check confounding before use. DESeq2 c
 ### diffusion-map · verified with destiny 3.20.0
 
 [destiny](https://doi.org/10.1093/bioinformatics/btv715) estimates diffusion coordinates on an existing embedding. Check the neighborhood scale, spectrum, connectivity and batch effects. Eigenvectors have arbitrary signs. Their ordering and direction do not establish developmental time. Use Slingshot for explicit lineage paths. `r-backend/tests/test_diffusion_map.R` recovers a noisy linear continuum up to sign and checks cell order, eigenvalue ordering, invalid k and overwrite protection.
+
+### cluster-stability · verified with bluster 1.16.0
+
+[bluster diagnostics](https://github.com/bioc/bluster/blob/b47a2df6c8993c280830578fc0bb5d712d8e7f7b/vignettes/diagnostics.Rmd). Compare k-means partitions on the same embedding. The bootstrap resamples cells with replacement and refits clustering. The median adjusted Rand index measures agreement on the sampled cells. Local purity measures same-label neighbors. Broad populations can score highly while hiding rare states, so the workflow does not automatically choose a cluster count. These scores do not assess donor replication or Seurat graph resolution. The synthetic fixture in `r-backend/tests/test_cluster_stability.R` checks isolated populations, repeatability and invalid cluster counts.
