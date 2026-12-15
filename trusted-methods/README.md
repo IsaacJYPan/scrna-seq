@@ -58,6 +58,7 @@ See the [study-design review](../docs/study-designs.md) for assay-specific examp
 | `xenium-qc` | Seurat Xenium tutorial | imaging | Review transcript counts and segmentation metadata |
 | `spatial-enrichment` | Squidpy neighborhood enrichment | Visium, imaging | Within-field permutation z-scores |
 | `spatial-cooccurrence` | Squidpy co-occurrence | Visium, imaging | Label association by radius and field |
+| `spatial-ripley` | spatstat Kest | imaging | Translation-corrected spatial clustering curves |
 
 Already built in and agent-runnable: Seurat QC/normalization/clustering for
 10x HDF5 (`seurat-qc-cluster`), several 10x captures with a person-fixed sample

@@ -23,7 +23,7 @@ used to choose a trial.
 | `condition-pseudobulk` | Replicate-aware condition DE | `condition.pseudobulk_de.v1` | Accepted result of `seurat-qc-cluster`, `seurat-multisample` (cluster stage or later) | `contrastId` | selectable: `sampleCount`, `testedCellTypeCount`, `testedGeneCount`; inferential (not selectable): `significantResultCount` |
 | `study-workbench` | Multi-condition biological investigation and figures | `explore.summarize.v1` | Accepted result of `seurat-qc-cluster`, `seurat-multisample` (cluster stage or later) | `groupMap`, `conditionName`, `contrastId`, `targetGroup`, `species` | selectable: `nCells` |
 
-## Trusted method library (33)
+## Trusted method library (34)
 
 Each method is one R file and one entry in
 [`trusted-methods/catalog.json`](../trusted-methods/README.md), run in the isolated
@@ -64,3 +64,4 @@ sandbox under job type `trusted.method.v1`.
 | `xenium-qc` | Xenium transcript and segmentation QC | `trusted.method.v1` | Accepted result of `label-clusters`, `recluster-integrate`, `subset-cells`, `annotate-singler`, `spatial-banksy` | `field-column`, `area-column`, `nucleus-column`, `min-counts`, `min-genes` | selectable: `n_cells`, `n_review` |
 | `visium-hd-resolution` | Visium HD bin resolution QC | `trusted.method.v1` | Accepted result of `spatial-seurat` | `fine-assay`, `coarse-assay` | selectable: `fine_bins`, `coarse_bins` |
 | `niche-abundance` | Donor-level niche abundance across fields | `trusted.method.v1` | Accepted result of `spatial-seurat`, `subset-cells`, `recluster-integrate`, `label-clusters`, `module-score`, `annotate-singler`, `spatial-banksy`, `spatial-niches` | `niche-column`, `field-column`, `donor-column`, `condition-column`, `design`, `reference`, `test`, `min-cells`, `fdr` | selectable: `n_donors`; inferential (not selectable): `n_significant` |
+| `spatial-ripley` | Ripley K and centered L | `trusted.method.v1` | Accepted result of `spatial-seurat`, `subset-cells`, `recluster-integrate`, `label-clusters`, `module-score`, `annotate-singler`, `spatial-banksy`, `spatial-niches` | `cell-type-column`, `coordinates`, `image`, `field-column`, `x-column`, `y-column`, `xmin`, `xmax`, `ymin`, `ymax`, `radius`, `steps`, `min-cells` | selectable: `n_types` |

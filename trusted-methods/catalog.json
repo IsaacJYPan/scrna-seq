@@ -4320,6 +4320,191 @@
         "trusted:spatial-banksy",
         "trusted:spatial-niches"
       ]
+    },
+    {
+      "key": "spatial-ripley",
+      "version": "1.0.0",
+      "title": "Ripley K and centered L",
+      "summary": "Estimate translation-corrected clustering curves for segmented cell populations in one complete rectangular observation window. Enter actual acquisition bounds.",
+      "category": "spatial",
+      "modalities": [
+        "imaging"
+      ],
+      "entry": "methods/spatial-ripley.R",
+      "packages": [
+        "spatstat.explore",
+        "spatstat.geom",
+        "SeuratObject"
+      ],
+      "provenance": {
+        "kind": "book",
+        "citation": "Baddeley, Rubak and Turner. Spatial Point Patterns: Methodology and Applications with R. Chapman and Hall/CRC, 2015.",
+        "title": "spatstat Kest reference and examples",
+        "url": "https://github.com/spatstat/spatstat.explore/blob/c69c8cbd905ab7a9299d4210fc5cbb6653bf44d8/man/Kest.Rd",
+        "upstream": "spatstat.explore man/Kest.Rd",
+        "reviewedAgainst": "spatstat.explore c69c8cbd905ab7a9299d4210fc5cbb6653bf44d8"
+      },
+      "deviations": [
+        "One rectangular field only. Evaluate each sufficiently abundant type separately. Report K and L minus radius, without a significance envelope."
+      ],
+      "parameters": [
+        {
+          "key": "cell-type-column",
+          "type": "text",
+          "pattern": "column",
+          "maxLength": 64,
+          "default": "cell_type",
+          "role": "design",
+          "label": "Cell type column"
+        },
+        {
+          "key": "coordinates",
+          "label": "Coordinate source",
+          "type": "choice",
+          "role": "design",
+          "options": [
+            "image",
+            "metadata"
+          ],
+          "default": "image"
+        },
+        {
+          "key": "image",
+          "label": "Image name (blank for a single image)",
+          "type": "text",
+          "pattern": "column",
+          "role": "design",
+          "maxLength": 64,
+          "default": ""
+        },
+        {
+          "key": "field-column",
+          "label": "Field or section ID",
+          "type": "text",
+          "pattern": "column",
+          "role": "design",
+          "maxLength": 64,
+          "default": "field"
+        },
+        {
+          "key": "x-column",
+          "label": "Horizontal coordinate",
+          "type": "text",
+          "pattern": "column",
+          "role": "design",
+          "maxLength": 64,
+          "default": "x"
+        },
+        {
+          "key": "y-column",
+          "label": "Vertical coordinate",
+          "type": "text",
+          "pattern": "column",
+          "role": "design",
+          "maxLength": 64,
+          "default": "y"
+        },
+        {
+          "key": "xmin",
+          "type": "number",
+          "min": -100000000,
+          "max": 100000000,
+          "default": 0,
+          "role": "design",
+          "label": "Measured xmin"
+        },
+        {
+          "key": "xmax",
+          "type": "number",
+          "min": -100000000,
+          "max": 100000000,
+          "default": 0,
+          "role": "design",
+          "label": "Measured xmax"
+        },
+        {
+          "key": "ymin",
+          "type": "number",
+          "min": -100000000,
+          "max": 100000000,
+          "default": 0,
+          "role": "design",
+          "label": "Measured ymin"
+        },
+        {
+          "key": "ymax",
+          "type": "number",
+          "min": -100000000,
+          "max": 100000000,
+          "default": 0,
+          "role": "design",
+          "label": "Measured ymax"
+        },
+        {
+          "key": "radius",
+          "type": "number",
+          "min": 0.001,
+          "max": 100000,
+          "default": 100,
+          "role": "design",
+          "label": "Maximum radius"
+        },
+        {
+          "key": "steps",
+          "type": "integer",
+          "min": 4,
+          "max": 200,
+          "default": 30,
+          "role": "design",
+          "label": "Radius intervals"
+        },
+        {
+          "key": "min-cells",
+          "type": "integer",
+          "min": 3,
+          "max": 10000,
+          "default": 30,
+          "role": "design",
+          "label": "Minimum cells per population"
+        }
+      ],
+      "outputs": {
+        "summary": {
+          "type": "metrics",
+          "label": "Summary"
+        },
+        "curves": {
+          "type": "table",
+          "label": "Ripley K and centered L by population"
+        },
+        "coverage": {
+          "type": "table",
+          "label": "Populations and eligibility"
+        }
+      },
+      "summaryOutput": "summary",
+      "metrics": [
+        {
+          "key": "n_types",
+          "label": "eligible populations",
+          "kind": "descriptive"
+        }
+      ],
+      "resources": {
+        "cpus": 1,
+        "memoryMiB": 16384,
+        "maxWallSeconds": 5400
+      },
+      "accepts": [
+        "spatial-seurat",
+        "trusted:subset-cells",
+        "trusted:recluster-integrate",
+        "trusted:label-clusters",
+        "trusted:module-score",
+        "trusted:annotate-singler",
+        "trusted:spatial-banksy",
+        "trusted:spatial-niches"
+      ]
     }
   ]
 }
