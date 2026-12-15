@@ -739,7 +739,9 @@ async function acquireWebTopologyLock() {
   const onClientError = () => { lost = true; };
   client.on('error', onClientError);
   try {
+    const configuredWait = Number.parseInt(process.env.WEB_TOPOLOGY_LOCK_WAIT_MS || '', 10);
     const acquired = await acquireAdvisoryLock(client, [0x5343524e, 700], {
+      waitMs: Number.isInteger(configuredWait) && configuredWait >= 0 ? Math.min(configuredWait, 600000) : 60000,
       onWait: () => console.log('[web] waiting for the existing web topology lock.'),
     });
     if (!acquired) {

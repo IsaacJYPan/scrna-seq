@@ -397,11 +397,14 @@ async function main() {
     });
     assert(project.status === 201 && project.data?.id, 'Authenticated project creation failed.');
 
-    secondary = spawnWeb({ ...commonEnv, PORT: String(secondPort) });
+    // A replacement web process waits for the lock before refusing; keep that wait short here.
+    secondary = spawnWeb({ ...commonEnv, PORT: String(secondPort), WEB_TOPOLOGY_LOCK_WAIT_MS: '1500' });
     const secondExit = await waitForExit(secondary.child);
     assert(secondExit.code === 1, 'A second production web process bypassed the singleton topology fence.');
     assert(/WEB_TOPOLOGY_LOCKED/.test(secondary.output.stderr),
       'Second-web refusal did not report the stable topology code.');
+    assert(/waiting for the existing web topology lock/.test(secondary.output.stdout),
+      'Second web process did not wait for the topology lock before refusing.');
     secondary = null;
 
     await closeServer(fakeR);
