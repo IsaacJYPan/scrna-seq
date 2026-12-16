@@ -320,3 +320,7 @@ Verified researcher-supplied many-to-one labels, both unmatched-cluster policies
 The Seurat wrapper failed on a centroid field with an Assay5 layer error and nonnumeric coordinate coercion. Selected two numeric coordinates explicitly and called ape 5.8-1 directly using Seurat's inverse-square weights. Added the explicit image dependency. Dense weights limit use to 5000 locations. Check normalized expression and field selection before drawing conclusions.
 
 On 400 locations the planted gradient and disk ranked first and second. Verified the leading Moran statistic of 0.61088 against a centered vector and row-normalized weight matrix to 1e-8. Checked feature metadata and rejection of absent coordinates. A simulated VisiumV2 image gave identical statistics and rendered to PDF.
+
+### gene-figures · existing workflow verification
+
+Rendered dot, violin, feature and group plots to PDF. Two markers restricted to opposite groups gave exactly 0% and 100% detection in the expected groups. Verified deduplication, partial gene coverage and failure on absent genes or a missing UMAP. Dot scaling over very few groups can exaggerate differences. Inspect detection fractions separately.
