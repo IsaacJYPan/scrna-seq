@@ -23,7 +23,7 @@ used to choose a trial.
 | `condition-pseudobulk` | Replicate-aware condition DE | `condition.pseudobulk_de.v1` | Accepted result of `seurat-qc-cluster`, `seurat-multisample` (cluster stage or later) | `contrastId` | selectable: `sampleCount`, `testedCellTypeCount`, `testedGeneCount`; inferential (not selectable): `significantResultCount` |
 | `study-workbench` | Multi-condition biological investigation and figures | `explore.summarize.v1` | Accepted result of `seurat-qc-cluster`, `seurat-multisample` (cluster stage or later) | `groupMap`, `conditionName`, `contrastId`, `targetGroup`, `species` | selectable: `nCells` |
 
-## Trusted method library (75)
+## Trusted method library (76)
 
 Each method is one R file and one entry in
 [`trusted-methods/catalog.json`](../trusted-methods/README.md), run in the isolated
@@ -106,3 +106,4 @@ sandbox under job type `trusted.method.v1`.
 | `communication-permutation` | Complex-aware ligand–receptor permutation test | `trusted.method.v1` | Accepted result of `seurat-qc-cluster`, `seurat-multisample`, `subset-cells`, `recluster-integrate`, `label-clusters`, `cell-cycle`, `module-score`, `annotate-singler`, `score-ucell` | `sample-column`, `cell-type-column`, `sender`, `receiver`, `species`, `min-cells`, `min-fraction`, `permutations` | selectable: `n_pairs`, `n_eligible`; inferential (not selectable): `n_significant` |
 | `spatial-centrality` | Spatial cell-type graph centrality | `trusted.method.v1` | Accepted result of `spatial-seurat`, `subset-cells`, `recluster-integrate`, `label-clusters`, `module-score`, `annotate-singler`, `spatial-banksy`, `spatial-niches` | `cell-type-column`, `coordinates`, `image`, `field-column`, `x-column`, `y-column`, `radius` | selectable: `n_fields`, `n_types`, `n_locations` |
 | `clonotype-expansion` | Clonotype expansion and repertoire occupancy | `trusted.method.v1` | Accepted result of `seurat-qc-cluster`, `seurat-multisample`, `subset-cells`, `recluster-integrate`, `label-clusters`, `cell-cycle`, `module-score`, `annotate-singler`, `score-ucell` | `sample-column`, `clone-column`, `min-cells` | selectable: `n_samples`, `n_assigned`, `n_excluded` |
+| `differential-mast` | Donor-aware hurdle testing with MAST | `trusted.method.v1` | Accepted result of `seurat-multisample`, `subset-cells`, `recluster-integrate`, `label-clusters`, `cell-cycle`, `module-score`, `annotate-singler`, `score-ucell` | `sample-column`, `condition-column`, `donor-column`, `reference`, `test`, `genes` | selectable: `n_samples`, `n_cells`; inferential (not selectable): `n_significant` |

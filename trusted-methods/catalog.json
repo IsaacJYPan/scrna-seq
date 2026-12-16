@@ -9830,6 +9830,136 @@
         "trusted:annotate-singler",
         "trusted:score-ucell"
       ]
+    },
+    {
+      "key": "differential-mast",
+      "version": "1.0.0",
+      "title": "Donor-aware hurdle testing with MAST",
+      "summary": "Separate detection and positive expression changes for a prespecified RNA panel in one cell population across independent donors.",
+      "category": "differential",
+      "modalities": [
+        "scrna",
+        "snrna"
+      ],
+      "entry": "methods/differential-mast.R",
+      "packages": [
+        "MAST",
+        "lme4",
+        "Matrix",
+        "SeuratObject"
+      ],
+      "provenance": {
+        "kind": "vignette",
+        "title": "MAST MAST-Intro.Rmd",
+        "url": "https://github.com/bioc/MAST/blob/be3599932da0acecaf88391350f55cc354c1dccd/vignettes/MAST-Intro.Rmd.Rmd",
+        "upstream": "MAST vignettes/MAST-Intro.Rmd.Rmd",
+        "citation": "Finak et al. MAST: a flexible statistical framework for assessing transcriptional changes and characterizing heterogeneity in single-cell RNA sequencing data. Genome Biology, 2015.",
+        "doi": "10.1186/s13059-015-0844-5",
+        "reviewedAgainst": "MAST 1.36.0 (Bioconductor 3.22)"
+      },
+      "deviations": [
+        "Two arms with at least four independent donors each. One sample per donor. Use 20 or more cells per sample, at most 20000 cells total and 1–50 measured genes. Each target must have three positive and three negative cells per donor.",
+        "Use log2 counts per 10000 plus one, scaled detection rate outside the panel, donor random intercepts and no empirical Bayes shrinkage. Joint likelihood ratio tests with BH across selected genes. Small donor counts and singular fits can make estimates unstable. Use pseudobulk for genome-wide screening."
+      ],
+      "parameters": [
+        {
+          "key": "sample-column",
+          "label": "Sample ID",
+          "type": "text",
+          "pattern": "column",
+          "role": "design",
+          "maxLength": 64,
+          "default": "sample_id"
+        },
+        {
+          "key": "condition-column",
+          "label": "Condition",
+          "type": "text",
+          "pattern": "column",
+          "role": "design",
+          "maxLength": 64,
+          "default": "condition"
+        },
+        {
+          "key": "donor-column",
+          "label": "Independent donor ID",
+          "type": "text",
+          "pattern": "column",
+          "role": "design",
+          "maxLength": 64,
+          "default": "donor"
+        },
+        {
+          "key": "reference",
+          "type": "text",
+          "pattern": "labels",
+          "maxLength": 60,
+          "default": "control",
+          "role": "design",
+          "label": "Reference condition"
+        },
+        {
+          "key": "test",
+          "type": "text",
+          "pattern": "labels",
+          "maxLength": 60,
+          "default": "treated",
+          "role": "design",
+          "label": "Test condition"
+        },
+        {
+          "key": "genes",
+          "type": "text",
+          "pattern": "genes",
+          "maxLength": 2000,
+          "default": "CD3E,CD4",
+          "role": "design",
+          "label": "Genes (comma-separated)"
+        }
+      ],
+      "outputs": {
+        "summary": {
+          "type": "metrics",
+          "label": "Summary"
+        },
+        "results": {
+          "type": "table",
+          "label": "Hurdle coefficients and joint tests"
+        }
+      },
+      "summaryOutput": "summary",
+      "metrics": [
+        {
+          "key": "n_samples",
+          "label": "independent samples",
+          "kind": "quality"
+        },
+        {
+          "key": "n_cells",
+          "label": "cells",
+          "kind": "quality"
+        },
+        {
+          "key": "n_significant",
+          "label": "significant tests",
+          "kind": "inferential"
+        }
+      ],
+      "resources": {
+        "cpus": 1,
+        "memoryMiB": 16384,
+        "maxWallSeconds": 5400
+      },
+      "accepts": [
+        "seurat-multisample",
+        "trusted:subset-cells",
+        "trusted:recluster-integrate",
+        "trusted:label-clusters",
+        "trusted:cell-cycle",
+        "trusted:module-score",
+        "trusted:annotate-singler",
+        "trusted:score-ucell"
+      ]
     }
   ]
 }
