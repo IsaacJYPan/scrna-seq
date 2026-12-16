@@ -61,10 +61,14 @@ describe('trusted method library', () => {
 
 describe('trusted method releases', () => {
   it('registers one digest-pinned release per method and the Visium pipeline', () => {
-    const keys = currentReleases().map((r) => r.key);
-    expect(keys).toContain('spatial-seurat');
+    // Inspect one catalog snapshot. Each releaseByKey call rebuilds every digest.
+    const releases = currentReleases();
+    const byKey = new Map(releases.map((release) => [release.key, release]));
+    expect(byKey.size).toBe(releases.length);
+    expect(byKey.has('spatial-seurat')).toBe(true);
     for (const method of trusted.loadLibrary().methods) {
-      const release = releaseByKey(method.key);
+      const release = byKey.get(method.key);
+      expect(release.digest).toMatch(/^[0-9a-f]{64}$/);
       expect(release.jobType).toBe('trusted.method.v1');
       expect(release.definition.handler.map((h) => h.path)).toContain(`trusted-methods/${method.entry}`);
       expect(release.definition.method.provenance.citation).toBe(method.provenance.citation);
