@@ -65,6 +65,7 @@ See the [study-design review](../docs/study-designs.md) for assay-specific examp
 | `score-aucell` | AUCell vignette | sc/snRNA | Per-cell signature recovery AUC |
 | `sample-gsva` | GSVA vignette | sc/snRNA | Sample-level GSVA or ssGSEA enrichment |
 | `sample-mds` | limma plotMDS | sc/snRNA | Sample distances and ordination |
+| `pathway-go-ora` | Ritchie et al. | sc/snRNA | Human symbols and replicated pseudobulks |
 | `pathway-fry` | Wu et al. | sc/snRNA | Self-contained directional and mixed tests |
 | `abundance-trend` | Phipson et al. | sc/snRNA | Continuous predictor across independent samples |
 | `integration-fastmnn` | Haghverdi et al. | sc/snRNA | Overlapping batches with raw counts |

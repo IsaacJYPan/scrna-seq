@@ -293,3 +293,9 @@ A negative-binomial fixture with 200 genes and 400 cells recovered the planted l
 [ROAST](https://doi.org/10.1093/bioinformatics/btq401) and the [limma FRY guidance](https://github.com/bioc/limma/blob/1c4b97114f1fd662b4a4b609cba4ebab72654822/man/roast.Rd) motivate testing activity within a set. CAMERA asks whether the set stands out against other genes. FRY reports a directional approximation and a separate mixed test. BH adjustment covers both alternatives together.
 
 In six paired donors, two simulated programs shifted in opposite directions. Their union had directional P = 0.31 and mixed FDR below 1e-8. Verified independent samples, joint adjustment and rejection of incomplete pairs and absent genes.
+
+### pathway-go-ora · verified with offline human annotations
+
+[limma](https://doi.org/10.1093/nar/gkv007) and [goana](https://github.com/bioc/limma/blob/1c4b97114f1fd662b4a4b609cba4ebab72654822/man/goana.Rd) support thresholded enrichment. The existing GSEA workflow ranks genes. Selection and detection bias can affect over-representation ([Young et al.](https://doi.org/10.1186/gb-2010-11-2-r14)). Report the chosen direction, ontology, set-size limits and annotation releases. Mouse coverage remains open.
+
+A paired simulation mapped 732 of 766 tested features and recovered ribosome GO:0005840 with 32 hits. Verified the equivalent hypergeometric calculation with margins swapped and BH including terms with no hits. Reversing the comparison recovered the term in the independent downregulated test. Unmapped identifiers and broken pairs failed.

@@ -8921,6 +8921,209 @@
         "trusted:annotate-singler",
         "trusted:score-ucell"
       ]
+    },
+    {
+      "key": "pathway-go-ora",
+      "version": "1.0.0",
+      "title": "GO over-representation in human pseudobulks",
+      "summary": "Test enrichment among upregulated or downregulated human genes in a single selected cell population.",
+      "category": "differential",
+      "modalities": [
+        "scrna",
+        "snrna"
+      ],
+      "entry": "methods/pathway-go-ora.R",
+      "packages": [
+        "limma",
+        "edgeR",
+        "SeuratObject",
+        "Matrix",
+        "org.Hs.eg.db",
+        "AnnotationDbi",
+        "GO.db"
+      ],
+      "provenance": {
+        "kind": "vignette",
+        "title": "limma goana hypergeometric enrichment",
+        "url": "https://github.com/bioc/limma/blob/1c4b97114f1fd662b4a4b609cba4ebab72654822/man/goana.Rd",
+        "upstream": "limma man/goana.Rd and R/goana.R",
+        "citation": "Ritchie et al. limma powers differential expression analyses for RNA-sequencing and microarray studies. Nucleic Acids Research, 2015.",
+        "doi": "10.1093/nar/gkv007",
+        "reviewedAgainst": "limma 3.66.0 (Bioconductor 3.22)"
+      },
+      "deviations": [
+        "Fit TMM and voom on independent or paired specimens. Adjust gene tests over all filtered features and select one direction by gene FDR. Require unique human symbol to Entrez mappings for at least half of tested genes and at least 100 mapped features.",
+        "Adapt the unweighted goana hypergeometric test using local GOALL annotations. Include zero-overlap terms and adjust over all size-eligible terms within one ontology at 5%. No length or expression bias adjustment. Use ranked enrichment for diffuse responses."
+      ],
+      "parameters": [
+        {
+          "key": "design",
+          "label": "Study design",
+          "type": "choice",
+          "role": "design",
+          "options": [
+            "independent",
+            "paired"
+          ],
+          "default": "independent"
+        },
+        {
+          "key": "sample-column",
+          "label": "Sample ID",
+          "type": "text",
+          "pattern": "column",
+          "role": "design",
+          "maxLength": 64,
+          "default": "sample_id"
+        },
+        {
+          "key": "condition-column",
+          "label": "Condition",
+          "type": "text",
+          "pattern": "column",
+          "role": "design",
+          "maxLength": 64,
+          "default": "condition"
+        },
+        {
+          "key": "donor-column",
+          "label": "Donor ID for pairs",
+          "type": "text",
+          "pattern": "column",
+          "role": "design",
+          "maxLength": 64,
+          "default": "donor"
+        },
+        {
+          "key": "reference",
+          "type": "text",
+          "pattern": "labels",
+          "maxLength": 60,
+          "default": "control",
+          "role": "design",
+          "label": "Reference condition"
+        },
+        {
+          "key": "test",
+          "type": "text",
+          "pattern": "labels",
+          "maxLength": 60,
+          "default": "treated",
+          "role": "design",
+          "label": "Test condition"
+        },
+        {
+          "key": "min-cells",
+          "type": "integer",
+          "min": 1,
+          "max": 1000,
+          "default": 10,
+          "role": "design",
+          "label": "Minimum cells in every sample"
+        },
+        {
+          "key": "fdr",
+          "type": "number",
+          "min": 0.0001,
+          "max": 0.25,
+          "default": 0.05,
+          "role": "design",
+          "label": "Gene selection FDR"
+        },
+        {
+          "key": "direction",
+          "label": "Selected genes",
+          "type": "choice",
+          "role": "design",
+          "options": [
+            "up",
+            "down"
+          ],
+          "default": "up"
+        },
+        {
+          "key": "ontology",
+          "label": "GO ontology",
+          "type": "choice",
+          "role": "design",
+          "options": [
+            "BP",
+            "CC",
+            "MF"
+          ],
+          "default": "BP"
+        },
+        {
+          "key": "min-size",
+          "type": "integer",
+          "min": 3,
+          "max": 100,
+          "default": 10,
+          "role": "design",
+          "label": "Minimum measured term size"
+        },
+        {
+          "key": "max-size",
+          "type": "integer",
+          "min": 100,
+          "max": 2000,
+          "default": 500,
+          "role": "design",
+          "label": "Maximum measured term size"
+        }
+      ],
+      "outputs": {
+        "summary": {
+          "type": "metrics",
+          "label": "Summary"
+        },
+        "results": {
+          "type": "table",
+          "label": "Enriched and background GO terms"
+        },
+        "genes": {
+          "type": "table",
+          "label": "Mapped universe and selected genes"
+        }
+      },
+      "summaryOutput": "summary",
+      "metrics": [
+        {
+          "key": "n_tested",
+          "label": "gene tests",
+          "kind": "quality"
+        },
+        {
+          "key": "n_mapped",
+          "label": "mapped genes",
+          "kind": "quality"
+        },
+        {
+          "key": "n_selected",
+          "label": "selected genes",
+          "kind": "quality"
+        },
+        {
+          "key": "n_significant",
+          "label": "significant tests",
+          "kind": "inferential"
+        }
+      ],
+      "resources": {
+        "cpus": 1,
+        "memoryMiB": 16384,
+        "maxWallSeconds": 5400
+      },
+      "accepts": [
+        "seurat-multisample",
+        "trusted:subset-cells",
+        "trusted:recluster-integrate",
+        "trusted:label-clusters",
+        "trusted:cell-cycle",
+        "trusted:module-score",
+        "trusted:annotate-singler",
+        "trusted:score-ucell"
+      ]
     }
   ]
 }
