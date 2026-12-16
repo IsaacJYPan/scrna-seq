@@ -75,6 +75,7 @@ See the [study-design review](../docs/study-designs.md) for assay-specific examp
 | `spatial-spanorm` | SpaNorm | Visium, imaging | Spatially varying library size adjustment |
 | `spatial-tps` | Bookstein thin-plate splines | Visium, imaging | Nonlinear registration with matched landmarks |
 | `donor-variance` | variancePartition | sc/snRNA | Estimate donor and technical variance fractions |
+| `niche-glmm` | diffcyt GLMM | Segmented spatial fields | Conditional niche odds with nested fields |
 | `sample-mds` | limma plotMDS | sc/snRNA | Sample distances and ordination |
 | `xenium-marker-purity` | Marco Salas et al. benchmark | Xenium | Compare rare joint detections with a matching cellular reference |
 | `donor-dream` | variancePartition dream | scRNA, snRNA | Gene-specific random intercepts for repeated specimens |

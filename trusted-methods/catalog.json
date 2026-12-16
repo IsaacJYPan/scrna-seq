@@ -13719,6 +13719,173 @@
         "trusted:annotate-singler",
         "trusted:score-ucell"
       ]
+    },
+    {
+      "key": "niche-glmm",
+      "version": "1.0.0",
+      "title": "Nested field abundance with a binomial mixed model",
+      "summary": "Compare the odds of one prespecified niche against all others, retaining field denominators and donor dependence.",
+      "category": "differential",
+      "modalities": [
+        "imaging",
+        "visium"
+      ],
+      "entry": "methods/niche-glmm.R",
+      "packages": [
+        "SeuratObject",
+        "lme4"
+      ],
+      "provenance": {
+        "kind": "paper-repository",
+        "title": "diffcyt observation-level random effects",
+        "url": "https://github.com/bioc/diffcyt/blob/d8003b36f12c7319a596d9959b53941ea57737c6/R/testDA_GLMM.R",
+        "upstream": "diffcyt R/testDA_GLMM.R",
+        "reviewedAgainst": "diffcyt Bioconductor 3.22 d8003b36f12c7319a596d9959b53941ea57737c6",
+        "citation": "Weber et al. diffcyt: Differential discovery in high-dimensional cytometry via high-resolution clustering. Communications Biology, 2019.",
+        "doi": "10.1038/s42003-019-0415-5"
+      },
+      "deviations": [
+        "Adapt cluster count modeling to one prespecified spatial label. Use donor and field random intercepts with at least two distinct fields per donor-condition. Require six donors per independent arm or eight matched pairs.",
+        "Return a conditional odds ratio and asymptotic Wald interval and test. No adjustment for searching labels. Reject singular fits. Fields need comparable sampling and no overlap. A field intercept does not model spatial dependence between fields."
+      ],
+      "parameters": [
+        {
+          "key": "niche-column",
+          "label": "Harmonized niche label",
+          "type": "text",
+          "pattern": "column",
+          "role": "design",
+          "maxLength": 64,
+          "default": "niches"
+        },
+        {
+          "key": "field-column",
+          "label": "Unique field ID",
+          "type": "text",
+          "pattern": "column",
+          "role": "design",
+          "maxLength": 64,
+          "default": "field"
+        },
+        {
+          "key": "donor-column",
+          "label": "Donor ID",
+          "type": "text",
+          "pattern": "column",
+          "role": "design",
+          "maxLength": 64,
+          "default": "donor_code"
+        },
+        {
+          "key": "condition-column",
+          "type": "text",
+          "pattern": "column",
+          "maxLength": 64,
+          "default": "condition",
+          "role": "design",
+          "label": "Condition column"
+        },
+        {
+          "key": "design",
+          "label": "Design",
+          "type": "choice",
+          "role": "design",
+          "options": [
+            "independent",
+            "paired"
+          ],
+          "default": "independent"
+        },
+        {
+          "key": "reference",
+          "type": "text",
+          "pattern": "labels",
+          "maxLength": 60,
+          "default": "control",
+          "role": "design",
+          "label": "Reference condition"
+        },
+        {
+          "key": "test",
+          "type": "text",
+          "pattern": "labels",
+          "maxLength": 60,
+          "default": "treated",
+          "role": "design",
+          "label": "Test condition"
+        },
+        {
+          "key": "min-cells",
+          "type": "integer",
+          "min": 1,
+          "max": 100000,
+          "default": 10,
+          "role": "design",
+          "label": "Minimum observations per field"
+        },
+        {
+          "key": "target",
+          "type": "text",
+          "pattern": "labels",
+          "maxLength": 60,
+          "default": "1",
+          "role": "design",
+          "label": "Prespecified niche label"
+        }
+      ],
+      "outputs": {
+        "summary": {
+          "type": "metrics",
+          "label": "Summary"
+        },
+        "contrast": {
+          "type": "table",
+          "label": "Conditional odds ratio and 95% interval"
+        },
+        "fields": {
+          "type": "table",
+          "label": "Counts and denominators by field"
+        }
+      },
+      "summaryOutput": "summary",
+      "metrics": [
+        {
+          "key": "n_donors",
+          "label": "independent donors",
+          "kind": "quality"
+        },
+        {
+          "key": "n_fields",
+          "label": "fields",
+          "kind": "quality"
+        },
+        {
+          "key": "odds_ratio",
+          "label": "conditional odds ratio",
+          "kind": "inferential"
+        },
+        {
+          "key": "p_value",
+          "label": "Wald p value",
+          "kind": "inferential"
+        }
+      ],
+      "resources": {
+        "cpus": 1,
+        "memoryMiB": 16384,
+        "maxWallSeconds": 5400
+      },
+      "accepts": [
+        "spatial-seurat",
+        "trusted:subset-cells",
+        "trusted:recluster-integrate",
+        "trusted:label-clusters",
+        "trusted:module-score",
+        "trusted:annotate-singler",
+        "trusted:spatial-banksy",
+        "trusted:spatial-niches",
+        "seurat-multisample"
+      ]
     }
   ]
 }

@@ -587,3 +587,7 @@ The [author sample table](https://github.com/saeyslab/multinichenetr/blob/f1db92
 ### donor-variance · verified with variancePartition 1.36.3
 
 [Hoffman and Schadt](https://doi.org/10.1186/s12859-016-1323-z) and the [author tutorial](https://github.com/bioc/variancePartition/blob/c06d832b214f9a753c44565d40844e8c23d7a0d6/vignettes/variancePartition.Rmd#L348-L349) partition variability across sources. Use one population and crossed donor and batch IDs. Unlike dream contrasts this describes heterogeneity without testing a condition effect. In 40 libraries from ten donors across four batches the planted genes had donor fraction 0.988 and batch fraction 0.995 respectively. All 60 rows summed to one. Confounding and within-sample label changes failed. Local version differs from the target image.
+
+### niche-glmm · verified locally
+
+[Weber et al.](https://doi.org/10.1038/s42003-019-0415-5) and [diffcyt](https://github.com/bioc/diffcyt/blob/d8003b36f12c7319a596d9959b53941ea57737c6/R/testDA_GLMM.R#L19-L35) motivate binomial models with sample overdispersion. Spatial adaptation uses separate field and donor intercepts. Field-averaged proportions in niche-abundance provide an alternative estimand. Prespecify one common label, use unique nonoverlapping fields and avoid additional unmodeled specimen nesting. With 144 fields the conditional odds ratios were 2.966 paired and 2.959 under independent labels against an injected log odds ratio of 1.2. Reusing paired donors as independent units and conflicting field IDs failed. Wald inference is approximate.

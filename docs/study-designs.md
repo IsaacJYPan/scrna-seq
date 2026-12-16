@@ -51,3 +51,8 @@ To check the implementation, run `npm run test:r-paired-abundance` with R and li
 3. **[RCTD](https://doi.org/10.1038/s41587-021-00830-w)** uses a labeled reference to estimate cell mixtures in spatial data. BANKSY instead clusters locations with neighborhood information. Use spatial-rctd with disjoint spatial and labeled reference assays in one saved object. Check shared markers and validate with held-out mixtures. For raw files use [local reference preparation](../trusted-methods/README.md#reference-and-query-preparation) with a spot coordinate table.
 
 Milo and descriptive comparative CellChat are available. Check [method coverage](method-coverage.md) for offline reference requirements, supported designs and outstanding work.
+### Crossed technical batches and nested fields
+
+Use `donor-variance` when a donor contributes libraries in multiple batches and batches contain multiple donors. Donor and batch variance become indistinguishable in a one-batch-per-donor design. Restrict to one cell type. These fractions describe the observed cohort and do not remove batch effects.
+
+For several nonoverlapping spatial fields per donor and condition, `niche-abundance` gives equal weight to each field within the donor. Use `niche-glmm` when field denominators vary and the question concerns one prespecified niche versus the remaining cells. Its conditional odds ratio depends on a random-intercept model with donor and field terms. Require consistent niche definitions across all fields. Independently clustering each section can assign the same numeric ID to different neighborhoods. Do not pool those IDs without matching their identities. If several sections come from the same specimen in each donor, model that additional nesting separately.
