@@ -1,5 +1,5 @@
 # Extract a bounded labeled 2 um region locally. No full-slide count matrix is loaded.
-prepare_hd_region <- function(matrix_path,mask_path,output_path) {
+prepare_hd_region <- function(matrix_path,mask_path,output_path,shared_path=NULL) {
   if (file.exists(output_path)) stop("Choose a new output path.")
   mask <- utils::read.csv(mask_path,colClasses="character",check.names=FALSE,
                           stringsAsFactors=FALSE,row.names=NULL,nrows=100001L)
@@ -16,6 +16,19 @@ prepare_hd_region <- function(matrix_path,mask_path,output_path) {
   positions <- match(mask$barcode,ids)
   if (anyNA(positions) || anyDuplicated(ids)) stop("Check mask against filtered barcodes.")
   mask <- mask[order(positions),]
+  if (!is.null(shared_path)) {
+    parts <- utils::read.csv(shared_path,colClasses="character",check.names=FALSE,nrows=500001L)
+    if (!all(c("barcode","segment_id","fraction") %in% names(parts)) || anyDuplicated(names(parts)) ||
+        !nrow(parts) || nrow(parts)>500000 || anyDuplicated(parts[c("barcode","segment_id")]))
+      stop("Supply up to 500000 unique barcode and segment pairs with overlap fractions.")
+    bins <- match(parts$barcode,mask$barcode)
+    fraction <- as.numeric(parts$fraction)
+    if (anyNA(bins) || any(mask$segment_id[bins]!="0") || min(table(bins))<2 ||
+        any(!parts$segment_id %in% setdiff(mask$segment_id,"0")) ||
+        any(!is.finite(fraction)) || any(fraction<=0) || any(rowsum(fraction,bins)>1+1e-10))
+      stop("Shared bins require two or more known segments with positive fractions summing to at most one.")
+    shared <- cbind(bins,as.integer(parts$segment_id),fraction)
+  }
   positions <- sort(positions)
   ptr <- as.numeric(m[["indptr"]][])
   if (length(ptr)!=length(ids)+1 || ptr[1]!=0 || any(diff(ptr)<0)) stop("Invalid column pointers.")
@@ -43,6 +56,7 @@ prepare_hd_region <- function(matrix_path,mask_path,output_path) {
     dest[["shape"]] <- as.integer(c(m[["shape"]][1],nrow(mask)))
     dest[["indices"]] <- read_selected("indices")
     dest[["data"]] <- read_selected("data")
+    if (!is.null(shared_path)) dest[["cairn_hd_shared_v1"]] <- shared
     dest[["cairn_hd_segments_v1"]] <- as.integer(mask$segment_id)
   },finally=out$close_all())
   if (!file.copy(temp,output_path,overwrite=FALSE)) stop("Cannot write output matrix.")
@@ -50,6 +64,6 @@ prepare_hd_region <- function(matrix_path,mask_path,output_path) {
 }
 if (sys.nframe()==0L) {
   args <- commandArgs(trailingOnly=TRUE)
-  if (length(args)!=3) stop("Usage: Rscript scripts/prepare-hd-region.R matrix.h5 labels.csv region.h5")
-  prepare_hd_region(args[1],args[2],args[3])
+  if (!length(args) %in% 3:4) stop("Usage: Rscript scripts/prepare-hd-region.R matrix.h5 labels.csv region.h5 [shared.csv]")
+  do.call(prepare_hd_region,as.list(args))
 }

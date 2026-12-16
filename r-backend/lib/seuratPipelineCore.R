@@ -174,6 +174,7 @@ run_seurat_pipeline_core <- function(p, read_gene_expression, output_path,
     if (!is.null(hd)) {
       if (multi_sample) stop("Analyze one 2 um region per capture.")
       obj <- SeuratObject::AddMetaData(obj,hd[colnames(obj),,drop=FALSE])
+      obj@misc$hd_shared <- attr(layers,"hd_shared",exact=TRUE)
     }
     paired_clone <- attr(layers,"paired_clonotype",exact=TRUE)
     if (!is.null(paired_clone)) obj$paired_clonotype <- unname(paired_clone[colnames(obj)])
@@ -590,6 +591,17 @@ read_capture_h5 <- function(filename) {
       stop("Invalid 2 um segment labels.")
     grid <- data.frame(array_row=as.integer(substr(cells,9,13)),array_col=as.integer(substr(cells,15,19)))
     if (anyDuplicated(grid)) stop("Duplicate HD bin coordinates.")
+    if (file$exists("matrix/cairn_hd_shared_v1")) {
+      parts <- file[["matrix/cairn_hd_shared_v1"]]
+      shape <- parts$dims
+      if (length(shape)!=2 || shape[2]!=3 || shape[1]<2 || shape[1]>500000) stop("Invalid HD overlap dimensions.")
+      v <- parts[,]
+      if (!is.numeric(v) || any(!is.finite(v)) || any(v<=0) || any(v[,1:2]!=floor(v[,1:2])) ||
+          any(v[,1]>length(ids)) || any(ids[v[,1]]!=0) || any(!v[,2] %in% ids) ||
+          anyDuplicated(v[,1:2]) || min(table(v[,1]))<2 || any(rowsum(v[,3],v[,1])>1+1e-10))
+        stop("Invalid HD overlap assignments.")
+      attr(layers,"hd_shared") <- data.frame(barcode=cells[v[,1]],segment=v[,2],fraction=v[,3])
+    }
     attr(layers,"hd_segments") <- data.frame(grid,segment_id=as.integer(ids),section="hd",row.names=cells)
   }
   if (file$exists("matrix") && file$exists("matrix/cairn_vdj_v1")) {

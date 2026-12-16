@@ -13118,6 +13118,90 @@
         "trusted:spatial-niches",
         "trusted:annotate-singler"
       ]
+    },
+    {
+      "key": "visium-hd-enact",
+      "version": "1.0.0",
+      "title": "ENACT area-weighted HD bin assignment",
+      "summary": "Allocate a shared 2 µm bin to segmented cells by polygon overlap. Audit unassigned mass and return fractional estimates for selected genes.",
+      "category": "spatial",
+      "modalities": [
+        "visium"
+      ],
+      "entry": "methods/visium-hd-enact.R",
+      "packages": [
+        "Matrix",
+        "SeuratObject"
+      ],
+      "provenance": {
+        "kind": "paper-repository",
+        "title": "ENACT weight_by_area_assignment",
+        "url": "https://github.com/Sanofi-Public/enact-pipeline/blob/5cf6f2a3612589cecdfabaafd682005c5166f8f1/src/enact/assignment_methods/weight_by_area.py",
+        "upstream": "Sanofi-Public/enact-pipeline src/enact/assignment_methods/weight_by_area.py",
+        "reviewedAgainst": "ENACT 5cf6f2a3612589cecdfabaafd682005c5166f8f1",
+        "citation": "ENACT spatial transcriptomics pipeline. Bioinformatics, 2025.",
+        "doi": "10.1093/bioinformatics/btaf094"
+      },
+      "deviations": [
+        "Provide external cell intersections via prepare-hd-region.R. Give each unique bin full weight. Each shared bin uses intersection area divided by full bin area without renormalizing uncovered tissue. Require one unique bin per segment.",
+        "Report all-gene totals and up to 100 selected genes as estimates. No integer count assay, image segmentation or gene-based weighting. Use a single unfiltered prepared region."
+      ],
+      "parameters": [
+        {
+          "key": "genes",
+          "type": "text",
+          "pattern": "genes",
+          "maxLength": 2000,
+          "default": "EPCAM,CD3D",
+          "role": "design",
+          "label": "Measured markers (comma-separated)"
+        }
+      ],
+      "outputs": {
+        "summary": {
+          "type": "metrics",
+          "label": "Summary"
+        },
+        "estimates": {
+          "type": "table",
+          "label": "Fractional marker estimates"
+        },
+        "segments": {
+          "type": "table",
+          "label": "Per-segment mass and effective bin count"
+        }
+      },
+      "summaryOutput": "summary",
+      "metrics": [
+        {
+          "key": "n_segments",
+          "label": "segments",
+          "kind": "quality"
+        },
+        {
+          "key": "n_shared",
+          "label": "shared bins",
+          "kind": "quality"
+        },
+        {
+          "key": "assigned_umi",
+          "label": "assigned UMI mass",
+          "kind": "quality"
+        },
+        {
+          "key": "unassigned_umi",
+          "label": "unassigned UMI mass",
+          "kind": "quality"
+        }
+      ],
+      "resources": {
+        "cpus": 1,
+        "memoryMiB": 16384,
+        "maxWallSeconds": 5400
+      },
+      "accepts": [
+        "seurat-qc-cluster"
+      ]
     }
   ]
 }

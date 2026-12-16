@@ -70,6 +70,7 @@ See the [study-design review](../docs/study-designs.md) for assay-specific examp
 | `communication-target-correlation` | MultiNicheNet | sc/snRNA | Independent donor associations with receiver targets |
 | `spatial-spotsweeper` | SpotSweeper | Visium v1 and HD | Local QC flags within each section |
 | `composition-crumblr` | crumblr | sc/snRNA, segmented imaging | Weighted log ratios across independent or paired donors |
+| `visium-hd-enact` | ENACT | Visium HD | Fractional assignment of shared bins |
 | `sample-mds` | limma plotMDS | sc/snRNA | Sample distances and ordination |
 | `xenium-marker-purity` | Marco Salas et al. benchmark | Xenium | Compare rare joint detections with a matching cellular reference |
 | `donor-dream` | variancePartition dream | scRNA, snRNA | Gene-specific random intercepts for repeated specimens |
@@ -231,6 +232,8 @@ Upload the prepared HDF5 copies using the single- or multi-sample workflow. Sele
 ## Labeled Visium HD regions
 
 With R and hdf5r, run `Rscript scripts/prepare-hd-region.R filtered_feature_bc_matrix.h5 labels.csv region.h5` in a local copy of the repository. Use the square_002um matrix and one section. Supply CSV columns `barcode,segment_id` for every selected bin, including zero for background and at least two positive integer labels. Include whole segments and enough surrounding bins for expansion. Omitted bins cannot contribute counts. The extractor reads the barcode list and column pointers for the section and copies at most 100,000 bins and ten million stored entries. Review edge truncation and mask quality before interpreting results.
+
+For `visium-hd-enact`, supply the optional fourth argument `shared.csv`. Mark each bin that intersects multiple cells with segment_id 0 in labels.csv. In shared.csv provide one row per intersection with columns `barcode,segment_id,fraction`. Use a positive integer segment ID also represented by a unique bin. Divide the intersection area by the **full** bin area. Fractions must sum to at most one per bin. Background bins stay at zero without any entries in shared.csv. Bins intersecting one segment get full weight in labels.csv. Use nonoverlapping cell polygons aligned to the same section. Keep every bin through QC. The result contains fractional estimates for selected genes and totals across the measured panel. Do not use these estimates as raw counts.
 
 Upload region.h5 as a single capture, set minCells and minFeatures to zero, disable QC filtering and stop after QC. Run `visium-hd-segments` with assay RNA. Coordinates are array positions scaled to µm and lack image registration. This local path leaves the 8 µm spatial ZIP minimum intact.
 
