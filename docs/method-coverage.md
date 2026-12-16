@@ -310,3 +310,7 @@ Twelve donors at days 0, 2 and 10 recovered the arm-specific transient log2 chan
 ### spatial-niches · existing workflow verification
 
 Seurat BuildNicheAssay separated two regions of 100 cells each using ten neighbors. Checked the neighborhood totals, original assay restoration and rejection of missing labels, excessive neighbor counts and existing niche assignments. Restrict analysis to one field, aligned in centroid order. The niche assay remains available for inspection.
+
+### label-clusters · existing workflow verification
+
+Verified researcher-supplied many-to-one labels, both unmatched-cluster policies and the resulting identities and counts on 60 cells. Reject existing target names, blank mappings, repeated source IDs and unknown clusters. Marker interpretation remains a human decision.

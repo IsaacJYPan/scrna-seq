@@ -4,6 +4,7 @@ import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 const root = fileURLToPath(new URL('../', import.meta.url));
 const fixtures = [
+  'label_clusters',
   'spatial_niches',
   'timecourse_interaction',
   'pathway_go_ora',

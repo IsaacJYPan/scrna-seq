@@ -10,12 +10,14 @@ source_column <- params[["cluster-column"]]
 target_column <- params[["label-column"]]
 if (!source_column %in% colnames(analysis[[]])) stop("The cluster column is not in the cell metadata.")
 
+if (target_column %in% c(names(analysis[[]]), names(analysis))) stop("Choose an unused label column.")
 pairs <- strsplit(strsplit(params[["mapping"]], ";", fixed = TRUE)[[1]], "=", fixed = TRUE)
 if (!length(pairs) || any(lengths(pairs) != 2)) stop("Write the mapping as cluster=label pairs separated by semicolons.")
 new_ids <- setNames(trimws(vapply(pairs, `[[`, "", 2)), trimws(vapply(pairs, `[[`, "", 1)))
 if (anyDuplicated(names(new_ids))) stop("A cluster appears twice in the mapping.")
 
 clusters <- as.character(analysis[[source_column, drop = TRUE]])
+if (anyNA(clusters) || any(!nzchar(trimws(clusters))) || any(!nzchar(new_ids)) || any(!nzchar(names(new_ids)))) stop("Cluster IDs and labels must be complete.")
 unknown <- setdiff(names(new_ids), unique(clusters))
 if (length(unknown)) stop(sprintf("Mapping names clusters that do not exist: %s", paste(head(unknown, 5), collapse = ", ")))
 labels <- unname(new_ids[clusters])
