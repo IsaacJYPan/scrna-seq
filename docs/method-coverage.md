@@ -677,3 +677,9 @@ Using 75 genes from the first motif in the [ctxcore test database](https://githu
 ### clonotype-coverage · verified locally with iNEXT 3.0.2
 
 [scRepertoire](https://github.com/BorchLab/scRepertoire/blob/5a19277b6439a69ada8820d704a0a3e631835aeb/R/clonalDiversity.R) motivates accounting for unequal repertoire sampling. [iNEXT](https://doi.org/10.1111/2041-210X.12613) compares at equal completeness using [estimateD](https://github.com/cran/iNEXT/blob/4a545055d54b91bfff3f70e39ad13bb826111685/man/estimateD.Rd). Expansion describes concentration and overlap measures sharing. Here two samples reached 75% estimated coverage at depths 36.75 and 25.16. Richness 23.34184 agreed with interpolation of hypergeometric expectations to 0.001. Verified single-specimen use, unassigned exclusion, rejection of all singletons and rejection of extrapolation.
+
+### donor-nebula · verified locally with nebula 1.5.9
+
+[He et al.](https://doi.org/10.1038/s42003-021-02146-6), the [author vignette](https://github.com/cran/nebula/blob/47b39a4421a98648a6814766f09eeb38b1c68106/vignettes/nebula_example.Rmd) and [SEA-AD code](https://github.com/AllenInstitute/SEA-AD_2024/blob/126b3cf77095c4e0ac851ff579895b0e02c2d790/Single%20nucleus%20omics/04_Differential%20expression%20analysis/run_nebula.py#L178-L190) support cell-level count modeling with donor random effects. Use donor-dream for repeated sample pseudobulks. Tested using future 1.83.0 and parallelly 1.50.0 because the older local versions lacked required plan support. TBB libraries warned locally during loading. Single-worker fits converged.
+
+Fifty donors with shuffled cells, batch and a numeric adjustment gave natural-log effects +0.919 and −0.974 for +1 and −1. One simulated null gene was a false positive (BH 0.0034). Its log2 slope 0.202 also appeared in the per-donor log proportion fit (0.213, p 0.0051). This is an implementation check, not evidence of calibration. Thirty donors and collinear covariates failed.

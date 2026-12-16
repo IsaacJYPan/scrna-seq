@@ -15199,6 +15199,150 @@
         "trusted:annotate-singler",
         "trusted:score-ucell"
       ]
+    },
+    {
+      "key": "donor-nebula",
+      "version": "1.0.0",
+      "title": "NEBULA mixed model for continuous donor traits",
+      "summary": "Test a preselected gene panel with cell counts nested within independent donors.",
+      "category": "differential",
+      "modalities": [
+        "scrna",
+        "snrna"
+      ],
+      "entry": "methods/donor-nebula.R",
+      "packages": [
+        "nebula",
+        "parallelly",
+        "future",
+        "SeuratObject",
+        "Matrix"
+      ],
+      "provenance": {
+        "kind": "vignette",
+        "title": "NEBULA author tutorial",
+        "url": "https://github.com/cran/nebula/blob/47b39a4421a98648a6814766f09eeb38b1c68106/vignettes/nebula_example.Rmd",
+        "upstream": "nebula vignettes/nebula_example.Rmd",
+        "citation": "He et al. NEBULA is a fast negative binomial mixed model for differential or co-expression analysis of large-scale multi-subject single-cell data. Communications Biology, 2021.",
+        "doi": "10.1038/s42003-021-02146-6",
+        "reviewedAgainst": "nebula 1.5.9"
+      },
+      "deviations": [
+        "Select one population with raw RNA counts from over 30 independent donors, 10 donors per coefficient and 30 cells per donor. Use one capture per donor, with optional additive batch and numeric covariate. Limit to 100000 cells.",
+        "Use a negative binomial gamma mixed model with h-likelihood, full library offsets and 2 to 100 predeclared genes detected in at least 80 percent of donors. BH covers this panel only. Log2 slopes are per trait unit. Check unusual results with donor pseudobulks."
+      ],
+      "parameters": [
+        {
+          "key": "sample-column",
+          "label": "Independent donor ID",
+          "type": "text",
+          "pattern": "column",
+          "role": "design",
+          "maxLength": 64,
+          "default": "donor"
+        },
+        {
+          "key": "exposure-column",
+          "label": "Continuous donor trait",
+          "type": "text",
+          "pattern": "column",
+          "role": "design",
+          "maxLength": 64,
+          "default": "severity"
+        },
+        {
+          "key": "batch-column",
+          "label": "Categorical batch (optional)",
+          "type": "text",
+          "pattern": "column",
+          "role": "design",
+          "maxLength": 64,
+          "default": ""
+        },
+        {
+          "key": "covariate-column",
+          "label": "Numeric covariate (optional)",
+          "type": "text",
+          "pattern": "column",
+          "role": "design",
+          "maxLength": 64,
+          "default": ""
+        },
+        {
+          "key": "min-cells",
+          "type": "integer",
+          "min": 30,
+          "max": 1000,
+          "default": 30,
+          "role": "design",
+          "label": "Minimum cells in every sample"
+        },
+        {
+          "key": "genes",
+          "label": "Target genes",
+          "type": "text",
+          "pattern": "genes",
+          "role": "design",
+          "maxLength": 1500,
+          "default": "GATA3,TBX21,FOXP3"
+        },
+        {
+          "key": "fdr",
+          "type": "number",
+          "min": 0.0001,
+          "max": 0.25,
+          "default": 0.05,
+          "role": "design",
+          "label": "FDR threshold for counts"
+        }
+      ],
+      "outputs": {
+        "summary": {
+          "type": "metrics",
+          "label": "Summary"
+        },
+        "results": {
+          "type": "table",
+          "label": "Donor trait associations"
+        },
+        "samples": {
+          "type": "table",
+          "label": "Donor design"
+        }
+      },
+      "summaryOutput": "summary",
+      "metrics": [
+        {
+          "key": "n_samples",
+          "label": "donors",
+          "kind": "quality"
+        },
+        {
+          "key": "n_cells",
+          "label": "cells",
+          "kind": "quality"
+        },
+        {
+          "key": "n_significant",
+          "label": "significant tests",
+          "kind": "inferential"
+        }
+      ],
+      "resources": {
+        "cpus": 1,
+        "memoryMiB": 16384,
+        "maxWallSeconds": 5400
+      },
+      "accepts": [
+        "seurat-multisample",
+        "trusted:subset-cells",
+        "trusted:recluster-integrate",
+        "trusted:label-clusters",
+        "trusted:cell-cycle",
+        "trusted:module-score",
+        "trusted:annotate-singler",
+        "trusted:score-ucell"
+      ]
     }
   ]
 }

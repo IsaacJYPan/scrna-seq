@@ -23,7 +23,7 @@ used to choose a trial.
 | `condition-pseudobulk` | Replicate-aware condition DE | `condition.pseudobulk_de.v1` | Accepted result of `seurat-qc-cluster`, `seurat-multisample` (cluster stage or later) | `contrastId` | selectable: `sampleCount`, `testedCellTypeCount`, `testedGeneCount`; inferential (not selectable): `significantResultCount` |
 | `study-workbench` | Multi-condition biological investigation and figures | `explore.summarize.v1` | Accepted result of `seurat-qc-cluster`, `seurat-multisample` (cluster stage or later) | `groupMap`, `conditionName`, `contrastId`, `targetGroup`, `species` | selectable: `nCells` |
 
-## Trusted method library (117)
+## Trusted method library (118)
 
 Each method is one R file and one entry in
 [`trusted-methods/catalog.json`](../trusted-methods/README.md), run in the isolated
@@ -148,3 +148,4 @@ sandbox under job type `trusted.method.v1`.
 | `visium-hd-watershed` | Watershed segmentation of registered HD nuclei | `trusted.method.v1` | Accepted result of `seurat-qc-cluster` | `threshold`, `tolerance`, `min-area`, `max-area` | selectable: `n_segments`, `n_assigned`, `n_background` |
 | `network-cistarget` | cisTarget motif pruning | `trusted.method.v1` | Accepted result of `seurat-qc-cluster` | `nes` | selectable: `n_motifs`, `n_enriched`, `n_targets` |
 | `clonotype-coverage` | Coverage-standardized clonotype diversity | `trusted.method.v1` | Accepted result of `seurat-qc-cluster`, `seurat-multisample`, `subset-cells`, `recluster-integrate`, `label-clusters`, `cell-cycle`, `module-score`, `annotate-singler`, `score-ucell` | `sample-column`, `clone-column`, `coverage` | selectable: `n_samples`, `coverage`, `n_assigned` |
+| `donor-nebula` | NEBULA mixed model for continuous donor traits | `trusted.method.v1` | Accepted result of `seurat-multisample`, `subset-cells`, `recluster-integrate`, `label-clusters`, `cell-cycle`, `module-score`, `annotate-singler`, `score-ucell` | `sample-column`, `exposure-column`, `batch-column`, `covariate-column`, `min-cells`, `genes`, `fdr` | selectable: `n_samples`, `n_cells`; inferential (not selectable): `n_significant` |
