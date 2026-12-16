@@ -621,3 +621,9 @@ Catalog review during spatial CellChat uncovered an incorrect cell-type selector
 ### transfer-scmap · verified locally with scmap 1.32.0
 
 [Kiselev et al.](https://doi.org/10.1038/nmeth.4644), the [author vignette](https://github.com/bioc/scmap/blob/8fee1fcd119b066e3d9322f633b5d686b90cca47/vignettes/scmap.Rmd#L70-L104) and [independent classification benchmark](https://doi.org/10.1186/s13059-019-1795-z) support centroid projection for reference annotation. Use the same HDF5 bundle as transfer-labels. Seurat transfers through shared anchors. scmap-cluster uses agreement between similarity measures on reference dropout features. The interleaved 200-cell query matched both planted classes at threshold 0.7 and rejected all at 1. Missing reference labels failed. Scores are descriptive and dropout features may be sensitive to platform changes.
+
+### Offline communication prior checkpoint
+
+The [local exporter](../scripts/prepare-cellchat-links.R) restricts [CellChatDB](https://github.com/jinworks/CellChat/blob/a0d3b2d231d46c8787177fffeac908270c253747/tutorial/CellChat-vignette.Rmd) to single-gene secreted pairs. CellChat 2.1.2 yielded 624 human and 628 mouse links and refused overwrite. This alternative omits complexes and cofactors. It changes eligibility and does not replace a ligand-target matrix.
+
+Set NICHENET_TEST_LINKS=cellchat alongside the existing NICHENET_TEST_MATRIX and NICHENET_TEST_SOURCE paths for both communication tests. Six real human links were matched to the authors’ target subset. With planted counts, MIF–ACKR3 ranked first in paired and independent group analyses, and the single-capture activity metrics agreed with upstream within 6.2e-16. Full-network and independent patient validation remain open. No extra method counted.

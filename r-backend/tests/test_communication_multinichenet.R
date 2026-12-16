@@ -10,6 +10,11 @@ if (nzchar(file)) {
 }
 # Synthetic edges isolate receptor filtering from activity scoring.
 lr <- data.frame(from=colnames(prior),to=paste0("REC",seq_len(ncol(prior))))
+if (identical(Sys.getenv("NICHENET_TEST_LINKS"),"cellchat")) {
+  source("r-backend/tests/nichenet_links_fixture.R")
+  lr <- curated_links(prior)
+  prior <- prior[,lr$from,drop=FALSE]
+}
 genes <- unique(c(rownames(prior),lr$from,lr$to))
 sample_id <- rep(1:12,each=60)
 type <- rep(c("A","B"),360)
