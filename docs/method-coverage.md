@@ -46,6 +46,7 @@ Run `npm run test:r-trusted-numerics` from a checkout with R and the trusted dep
 | Through visium-hd-enact | 101 methods and six combined packages built. All 157 tests in 11 suites passed with PostgreSQL. |
 | Through transfer-expression and MultiNicheNet 2.0.0 | All 157 checks in 11 suites passed with local PostgreSQL, including worker, approval, release, runtime, trust, output inspection and Parquet fixtures. |
 | Through donor-influence | At 90 entries all 94 approval, worker, inspection, trust and release tests passed with PostgreSQL and a 30-second timeout. |
+| Numerical rerun at 94 methods | All 94 numerical fixtures selected at launch passed together, including the original batch. Later additions were checked individually. |
 | Numerical rerun through pseudobulk-quality-weights | All 83 R scripts selected at launch passed, including study metadata, reduced MultiNicheNet and the original manual batch. Subsequent fixtures were tested separately. |
 | Numerical rerun through communication-permutation | All 69 R fixtures passed together. Subsequent fixtures were run individually. |
 | Other numerical checks | LISI, SPARK-X, rigid registration, Xenium controls, cross-L and HD segment aggregation passed individual numerical fixtures. The HD segment fixture also exercises SPARK-X. |
@@ -569,3 +570,7 @@ The [author sample table](https://github.com/saeyslab/multinichenetr/blob/f1db92
 ### trajectory-paga · verified locally
 
 [Wolf et al.](https://doi.org/10.1186/s13059-019-1663-x) and [Scanpy 1.11.5](https://github.com/scverse/scanpy/blob/cf8b46dea735c35a629abfaa2e1bab9047281e34/src/scanpy/tools/_paga.py#L177-L211) test graph connectivity against expected edges. Use before choosing a root for Slingshot. The R implementation uses a fixed number of directed neighbors excluding self and an undirected spanning forest of positive links. On 60 synthetic cells it matched 55 independently counted edges and connectivity 0.81125, retaining a disconnected third group. Mixed labels produced a connected tree and capped scores. Single-state and duplicate-point inputs failed. Graph topology alone cannot establish differentiation direction.
+
+### spatial-spanorm · verified locally with SpaNorm 1.4.0
+
+[Salim et al.](https://doi.org/10.1101/2024.05.31.596908) and the [DLPFC vignette](https://github.com/bioc/SpaNorm/blob/3627d0d79e8fe58885854bd7ac9b94922eaff84e/vignettes/SpaNorm.Rmd#L115-L139) address location-dependent library effects. Simple total-count scaling applies a common factor across genes at each location. Inspect both approaches when anatomy tracks depth. On a 400-spot section, the planted domain contrast remained 2.377 log2 units and background expression correlation with simulated depth was −0.210. Raw counts were unchanged, a zero gene was removed and multiple fields were rejected. The small fixture emitted an SVD efficiency warning. The new assay is data-only.

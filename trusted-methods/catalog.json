@@ -13325,6 +13325,139 @@
         "trusted:module-score",
         "trusted:annotate-singler"
       ]
+    },
+    {
+      "key": "spatial-spanorm",
+      "version": "1.0.0",
+      "title": "Spatial library-size normalization with SpaNorm",
+      "summary": "Estimate spatially varying library effects in one section and retain log percentile-adjusted counts in a separate expression assay.",
+      "category": "spatial",
+      "modalities": [
+        "visium",
+        "imaging"
+      ],
+      "entry": "methods/spatial-spanorm.R",
+      "packages": [
+        "SpaNorm",
+        "SpatialExperiment",
+        "SummarizedExperiment",
+        "Matrix",
+        "SeuratObject"
+      ],
+      "provenance": {
+        "kind": "vignette",
+        "title": "SpaNorm DLPFC normalization",
+        "url": "https://github.com/bioc/SpaNorm/blob/3627d0d79e8fe58885854bd7ac9b94922eaff84e/vignettes/SpaNorm.Rmd",
+        "upstream": "SpaNorm vignettes/SpaNorm.Rmd",
+        "reviewedAgainst": "SpaNorm 1.4.0 (Bioconductor 3.22)",
+        "citation": "Salim et al. SpaNorm: spatially-aware normalisation for spatial transcriptomics data. Bioconductor author tutorial and 2024 preprint.",
+        "doi": "10.1101/2024.05.31.596908"
+      },
+      "deviations": [
+        "Use one field with 200 to 10000 spots, retaining genes detected in at least ten percent of locations. Require 100 retained genes and at most ten million entries. Fit on up to 3000 spots.",
+        "Return a data-only SpaNorm assay with log2 percentile-adjusted counts. Preserve the original assay. Inspect biological gradients for overcorrection. Do not use adjusted values for raw count inference."
+      ],
+      "parameters": [
+        {
+          "key": "cell-type-column",
+          "type": "text",
+          "pattern": "column",
+          "maxLength": 64,
+          "default": "cell_type",
+          "role": "design",
+          "label": "Cell type column"
+        },
+        {
+          "key": "coordinates",
+          "label": "Coordinate source",
+          "type": "choice",
+          "role": "design",
+          "options": [
+            "image",
+            "metadata"
+          ],
+          "default": "image"
+        },
+        {
+          "key": "image",
+          "label": "Image name (blank for a single image)",
+          "type": "text",
+          "pattern": "column",
+          "role": "design",
+          "maxLength": 64,
+          "default": ""
+        },
+        {
+          "key": "field-column",
+          "label": "Field or section ID",
+          "type": "text",
+          "pattern": "column",
+          "role": "design",
+          "maxLength": 64,
+          "default": "field"
+        },
+        {
+          "key": "x-column",
+          "label": "Horizontal coordinate",
+          "type": "text",
+          "pattern": "column",
+          "role": "design",
+          "maxLength": 64,
+          "default": "x"
+        },
+        {
+          "key": "y-column",
+          "label": "Vertical coordinate",
+          "type": "text",
+          "pattern": "column",
+          "role": "design",
+          "maxLength": 64,
+          "default": "y"
+        }
+      ],
+      "outputs": {
+        "analysis": {
+          "type": "rds",
+          "label": "Analysis with transfer labels and scores"
+        },
+        "summary": {
+          "type": "metrics",
+          "label": "Summary"
+        }
+      },
+      "summaryOutput": "summary",
+      "metrics": [
+        {
+          "key": "n_spots",
+          "label": "locations",
+          "kind": "quality"
+        },
+        {
+          "key": "n_genes",
+          "label": "retained genes",
+          "kind": "quality"
+        },
+        {
+          "key": "n_filtered",
+          "label": "genes removed",
+          "kind": "quality"
+        }
+      ],
+      "resources": {
+        "cpus": 1,
+        "memoryMiB": 16384,
+        "maxWallSeconds": 5400
+      },
+      "accepts": [
+        "spatial-seurat",
+        "trusted:subset-cells",
+        "trusted:recluster-integrate",
+        "trusted:label-clusters",
+        "trusted:module-score",
+        "trusted:annotate-singler",
+        "trusted:spatial-banksy",
+        "trusted:spatial-niches"
+      ]
     }
   ]
 }
