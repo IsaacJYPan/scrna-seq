@@ -65,6 +65,7 @@ See the [study-design review](../docs/study-designs.md) for assay-specific examp
 | `score-aucell` | AUCell vignette | sc/snRNA | Per-cell signature recovery AUC |
 | `sample-gsva` | GSVA vignette | sc/snRNA | Sample-level GSVA or ssGSEA enrichment |
 | `sample-mds` | limma plotMDS | sc/snRNA | Sample distances and ordination |
+| `abundance-trend` | Phipson et al. | sc/snRNA | Continuous predictor across independent samples |
 | `integration-fastmnn` | Haghverdi et al. | sc/snRNA | Overlapping batches with raw counts |
 | `velocity-kinetics` | La Manno et al. | scRNA | Matched spliced and unspliced raw counts |
 | `spatial-ligand-receptor` | LIANA+ bivariate Moran | Visium and imaging | Spatial association of one measured pair |

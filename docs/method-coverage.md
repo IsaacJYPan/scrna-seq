@@ -37,6 +37,7 @@ Run `npm run test:r-trusted-numerics` from a checkout with R and the trusted dep
 | Initial manual batch | Milo, UCell and tradeSeq passed the joint numerical fixture. Counted once. |
 | Through network-genie3 | All 35 numerical fixtures passed in a single rerun. This includes the authors’ RCTD Visium example and the feature-barcode HDF5 reader test. |
 | Through spatial-cross-l | All 93 tests across approval, trust, release and single- and multi-sample worker suites passed with a 30-second test timeout. The default five-second limit previously timed out on bulk approval. |
+| Through integration-fastmnn | All 94 approval, trust, worker, inspection and release tests passed with temporary PostgreSQL and a 30-second test timeout. |
 | Other numerical checks | LISI, SPARK-X, rigid registration, Xenium controls, cross-L and HD segment aggregation passed individual numerical fixtures. The HD segment fixture also exercises SPARK-X. |
 | Runtime boundary | Numerical tests used local R and the indicated package versions. No production image or approved project execution is implied. Packages and built-in approvals must be refreshed after code changes. |
 
@@ -270,3 +271,9 @@ batchelor 1.26.0 returned 332 pairs across 240 simulated cells. Batch-to-type ce
 ### cell-cycle · existing workflow verification
 
 The [Seurat regression tutorial](https://satijalab.org/seurat/articles/cell_cycle_vignette) separates phase difference regression from removing both scores. On a synthetic 150-cell RNA object, phase scoring recovered all three planted classes while preserving identities. Both regression modes removed linear correlation with their respective regressors to within 1e-5 and regenerated PCA, UMAP and cluster assignments. A mismatched species setting failed. This adds numerical coverage only.
+
+### abundance-trend · verified on 20 specimens
+
+[Propeller](https://doi.org/10.1093/bioinformatics/btac582) and the [continuous variable tutorial](https://github.com/phipsonlab/speckle/blob/3fe9cf41f9c713ad1770510df6db0e1625c3fa09/vignettes/speckle.Rmd#L444-L488) support linear trends across independent specimens. Use paired abundance for matched two-state comparisons. One optional categorical adjustment is supported. A donor field checks independence when supplied. No longitudinal inference or absolute cell density.
+
+Recovered simulated changes of +2.03 and −2.08 percentage points per unit with adjusted FDR below 0.001 on transformed data. Verified a raw slope against lm, retained a sample-level zero and tested without adjustment. Rejected repeated donors, inconsistent predictors, nonnumeric input and collinearity. Official NicheNet matrix and human network downloads remain blocked by HTTP 403.

@@ -8624,6 +8624,135 @@
         "trusted:annotate-singler",
         "trusted:score-ucell"
       ]
+    },
+    {
+      "key": "abundance-trend",
+      "version": "1.0.0",
+      "title": "Cell-type proportion trends",
+      "summary": "Test linear trends in cell-type proportions across independent specimens along a numeric predictor, with optional categorical adjustment.",
+      "category": "differential",
+      "modalities": [
+        "scrna",
+        "snrna"
+      ],
+      "entry": "methods/abundance-trend.R",
+      "packages": [
+        "limma",
+        "statmod",
+        "SeuratObject"
+      ],
+      "provenance": {
+        "kind": "vignette",
+        "title": "speckle continuous predictor models",
+        "url": "https://github.com/phipsonlab/speckle/blob/3fe9cf41f9c713ad1770510df6db0e1625c3fa09/vignettes/speckle.Rmd#L444-L488",
+        "upstream": "phipsonlab/speckle vignettes/speckle.Rmd",
+        "citation": "Phipson B et al. propeller: testing for differences in cell type proportions in single cell data. Bioinformatics 2022.",
+        "doi": "10.1093/bioinformatics/btac582",
+        "reviewedAgainst": "phipsonlab/speckle 3fe9cf41f9c713ad1770510df6db0e1625c3fa09, including R/getTransformedProps.R"
+      },
+      "deviations": [
+        "One independent specimen per donor. Supply donor IDs to check independence. Require six specimens, three predictor values and at least three variable types. Retain sample-level zeros.",
+        "Robust empirical Bayes tests on arcsine square-root proportions with BH correction across tested types at 5%. Report separate descriptive percentage-point slopes from raw proportions. Relative changes depend on the captured composition."
+      ],
+      "parameters": [
+        {
+          "key": "cluster-column",
+          "type": "text",
+          "pattern": "column",
+          "maxLength": 64,
+          "default": "cell_type",
+          "role": "design",
+          "label": "Cell type or cluster column"
+        },
+        {
+          "key": "sample-column",
+          "type": "text",
+          "pattern": "column",
+          "maxLength": 64,
+          "default": "sample_id",
+          "role": "design",
+          "label": "Unique sample ID column"
+        },
+        {
+          "key": "predictor-column",
+          "label": "Numeric predictor",
+          "type": "text",
+          "pattern": "column",
+          "role": "design",
+          "maxLength": 64,
+          "default": "age"
+        },
+        {
+          "key": "adjust-column",
+          "label": "Categorical adjustment (optional)",
+          "type": "text",
+          "pattern": "column",
+          "role": "design",
+          "maxLength": 64,
+          "default": ""
+        },
+        {
+          "key": "donor-column",
+          "label": "Donor ID to check independence (optional)",
+          "type": "text",
+          "pattern": "column",
+          "role": "design",
+          "maxLength": 64,
+          "default": ""
+        }
+      ],
+      "outputs": {
+        "summary": {
+          "type": "metrics",
+          "label": "Summary"
+        },
+        "results": {
+          "type": "table",
+          "label": "Moderated trends"
+        },
+        "proportions": {
+          "type": "table",
+          "label": "Sample proportions"
+        }
+      },
+      "summaryOutput": "summary",
+      "metrics": [
+        {
+          "key": "n_samples",
+          "label": "independent specimens",
+          "kind": "quality"
+        },
+        {
+          "key": "n_tested",
+          "label": "tested types",
+          "kind": "quality"
+        },
+        {
+          "key": "n_excluded",
+          "label": "excluded types",
+          "kind": "quality"
+        },
+        {
+          "key": "n_significant",
+          "label": "significant tests",
+          "kind": "inferential"
+        }
+      ],
+      "resources": {
+        "cpus": 1,
+        "memoryMiB": 16384,
+        "maxWallSeconds": 5400
+      },
+      "accepts": [
+        "seurat-multisample",
+        "trusted:subset-cells",
+        "trusted:recluster-integrate",
+        "trusted:label-clusters",
+        "trusted:cell-cycle",
+        "trusted:module-score",
+        "trusted:annotate-singler",
+        "trusted:score-ucell"
+      ]
     }
   ]
 }
