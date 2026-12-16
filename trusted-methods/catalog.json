@@ -12809,6 +12809,159 @@
         "trusted:annotate-singler",
         "trusted:score-ucell"
       ]
+    },
+    {
+      "key": "spatial-spotsweeper",
+      "version": "1.0.0",
+      "title": "Local spatial QC with SpotSweeper statistics",
+      "summary": "Flag unusually low counts or gene detection and high mitochondrial fractions relative to nearby spots within the same field.",
+      "category": "spatial",
+      "modalities": [
+        "visium"
+      ],
+      "entry": "methods/spatial-spotsweeper.R",
+      "packages": [
+        "BiocNeighbors",
+        "SeuratObject",
+        "Matrix"
+      ],
+      "provenance": {
+        "kind": "paper-repository",
+        "title": "SpotSweeper localOutliers",
+        "url": "https://github.com/bioc/SpotSweeper/blob/2a9e4a7ebccffe29682abfd49d0cc3e047d49806/R/localOutliers.R",
+        "upstream": "SpotSweeper R/localOutliers.R and vignettes/getting_started.Rmd",
+        "reviewedAgainst": "SpotSweeper 1.6.0 2a9e4a7ebccffe29682abfd49d0cc3e047d49806",
+        "citation": "Totty et al. SpotSweeper: spatially-aware quality control for spatial transcriptomics. Bioconductor 3.22.",
+        "doi": "10.18129/B9.bioc.SpotSweeper"
+      },
+      "deviations": [
+        "Implement localOutliers on Seurat counts with BiocNeighbors and the spatialEco modified z formula. Analyze at most 100000 positive-depth spots and at least 50 locations per field. Equidistant grid neighbors at the cutoff may be selected arbitrarily.",
+        "Compute log1p UMI and detected gene scores. Include untransformed mitochondrial percentage only for MT- symbols ignoring case. Return zero for zero MAD and count these metrics separately. Review anatomy before removing flagged spots. No artifact-region inference."
+      ],
+      "parameters": [
+        {
+          "key": "cell-type-column",
+          "type": "text",
+          "pattern": "column",
+          "maxLength": 64,
+          "default": "cell_type",
+          "role": "design",
+          "label": "Cell type column"
+        },
+        {
+          "key": "coordinates",
+          "label": "Coordinate source",
+          "type": "choice",
+          "role": "design",
+          "options": [
+            "image",
+            "metadata"
+          ],
+          "default": "image"
+        },
+        {
+          "key": "image",
+          "label": "Image name (blank for a single image)",
+          "type": "text",
+          "pattern": "column",
+          "role": "design",
+          "maxLength": 64,
+          "default": ""
+        },
+        {
+          "key": "field-column",
+          "label": "Field or section ID",
+          "type": "text",
+          "pattern": "column",
+          "role": "design",
+          "maxLength": 64,
+          "default": "field"
+        },
+        {
+          "key": "x-column",
+          "label": "Horizontal coordinate",
+          "type": "text",
+          "pattern": "column",
+          "role": "design",
+          "maxLength": 64,
+          "default": "x"
+        },
+        {
+          "key": "y-column",
+          "label": "Vertical coordinate",
+          "type": "text",
+          "pattern": "column",
+          "role": "design",
+          "maxLength": 64,
+          "default": "y"
+        },
+        {
+          "key": "neighbors",
+          "type": "integer",
+          "min": 6,
+          "max": 100,
+          "default": 36,
+          "role": "design",
+          "label": "Neighbors within each section"
+        },
+        {
+          "key": "cutoff",
+          "type": "number",
+          "min": 1,
+          "max": 10,
+          "default": 3,
+          "role": "design",
+          "label": "Modified z cutoff"
+        }
+      ],
+      "outputs": {
+        "summary": {
+          "type": "metrics",
+          "label": "Summary"
+        },
+        "spots": {
+          "type": "table",
+          "label": "Local QC scores and review flags"
+        }
+      },
+      "summaryOutput": "summary",
+      "metrics": [
+        {
+          "key": "n_fields",
+          "label": "fields",
+          "kind": "quality"
+        },
+        {
+          "key": "n_flagged",
+          "label": "spots flagged",
+          "kind": "quality"
+        },
+        {
+          "key": "n_flat",
+          "label": "spots with zero local MAD",
+          "kind": "quality"
+        },
+        {
+          "key": "n_mito",
+          "label": "mitochondrial features",
+          "kind": "quality"
+        }
+      ],
+      "resources": {
+        "cpus": 1,
+        "memoryMiB": 16384,
+        "maxWallSeconds": 5400
+      },
+      "accepts": [
+        "spatial-seurat",
+        "trusted:subset-cells",
+        "trusted:recluster-integrate",
+        "trusted:label-clusters",
+        "trusted:module-score",
+        "trusted:annotate-singler",
+        "trusted:spatial-banksy",
+        "trusted:spatial-niches"
+      ]
     }
   ]
 }

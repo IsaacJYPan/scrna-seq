@@ -68,6 +68,7 @@ See the [study-design review](../docs/study-designs.md) for assay-specific examp
 | `spatial-geary` | Squidpy | Visium, imaging | Local expression differences by field |
 | `transfer-expression` | Seurat TransferData | sc/snRNA, single-cell imaging | Held-out expression predictions |
 | `communication-target-correlation` | MultiNicheNet | sc/snRNA | Independent donor associations with receiver targets |
+| `spatial-spotsweeper` | SpotSweeper | Visium v1 and HD | Local QC flags within each section |
 | `sample-mds` | limma plotMDS | sc/snRNA | Sample distances and ordination |
 | `xenium-marker-purity` | Marco Salas et al. benchmark | Xenium | Compare rare joint detections with a matching cellular reference |
 | `donor-dream` | variancePartition dream | scRNA, snRNA | Gene-specific random intercepts for repeated specimens |
