@@ -617,3 +617,7 @@ Preserve explicit part_id through Parquet projection, CSV, HDF5 and the worker. 
 ### Spatial assay parameter correction
 
 Catalog review during spatial CellChat uncovered an incorrect cell-type selector where Geary, SpotSweeper and SpaNorm expected an assay. The direct R fixtures had supplied that field independently. Rebuild all three at 1.0.1 and replace any 1.0.0 imports. Corrected the forms, added a catalog-wide test for literal R parameter lookups and passed 15 focused checks. Replayed all four spatial fixtures with resolved form values and their respective numerical test overrides. All passed.
+
+### transfer-scmap · verified locally with scmap 1.32.0
+
+[Kiselev et al.](https://doi.org/10.1038/nmeth.4644), the [author vignette](https://github.com/bioc/scmap/blob/8fee1fcd119b066e3d9322f633b5d686b90cca47/vignettes/scmap.Rmd#L70-L104) and [independent classification benchmark](https://doi.org/10.1186/s13059-019-1795-z) support centroid projection for reference annotation. Use the same HDF5 bundle as transfer-labels. Seurat transfers through shared anchors. scmap-cluster uses agreement between similarity measures on reference dropout features. The interleaved 200-cell query matched both planted classes at threshold 0.7 and rejected all at 1. Missing reference labels failed. Scores are descriptive and dropout features may be sensitive to platform changes.

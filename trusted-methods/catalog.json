@@ -14176,6 +14176,115 @@
         "seurat-multisample",
         "seurat-qc-cluster"
       ]
+    },
+    {
+      "key": "transfer-scmap",
+      "version": "1.0.0",
+      "title": "Reference annotation with scmap-cluster",
+      "summary": "Project query cells onto reference cell-type medians using consensus between cosine, Pearson and Spearman similarity.",
+      "category": "annotation",
+      "modalities": [
+        "scrna",
+        "snrna"
+      ],
+      "entry": "methods/transfer-scmap.R",
+      "packages": [
+        "scmap",
+        "SingleCellExperiment",
+        "S4Vectors",
+        "SeuratObject",
+        "Matrix"
+      ],
+      "provenance": {
+        "kind": "vignette",
+        "title": "scmap scmap",
+        "url": "https://github.com/bioc/scmap/blob/8fee1fcd119b066e3d9322f633b5d686b90cca47/vignettes/scmap.Rmd",
+        "upstream": "scmap vignettes/scmap.Rmd",
+        "citation": "Kiselev, Yiu and Hemberg. scmap: projection of single-cell RNA-seq data across data sets. Nature Methods, 2018.",
+        "doi": "10.1038/nmeth.4644",
+        "reviewedAgainst": "scmap 1.32.0 (Bioconductor 3.22)"
+      },
+      "deviations": [
+        "Use a prepared common-gene capture, log2 library normalization and reference dropout features. Require 20 cells per reference type, 50 variable detection features and at least ten query cells.",
+        "Use one local index and up to 500 features. Unassigned queries receive missing labels. Similarities are not calibrated probabilities. Check rare cell resolution and validate against held-out labels."
+      ],
+      "parameters": [
+        {
+          "key": "role-column",
+          "label": "Role column (reference or query)",
+          "type": "text",
+          "pattern": "column",
+          "role": "design",
+          "maxLength": 64,
+          "default": "role"
+        },
+        {
+          "key": "label-column",
+          "label": "Reference cell type column",
+          "type": "text",
+          "pattern": "column",
+          "role": "design",
+          "maxLength": 64,
+          "default": "cell_type"
+        },
+        {
+          "key": "threshold",
+          "type": "number",
+          "min": 0,
+          "max": 1,
+          "default": 0.7,
+          "role": "design",
+          "label": "Minimum consensus similarity"
+        }
+      ],
+      "outputs": {
+        "summary": {
+          "type": "metrics",
+          "label": "Summary"
+        },
+        "analysis": {
+          "type": "rds",
+          "label": "Analysis with transfer labels and scores"
+        },
+        "predictions": {
+          "type": "table",
+          "label": "Query predictions and assignment status"
+        }
+      },
+      "summaryOutput": "summary",
+      "metrics": [
+        {
+          "key": "n_features",
+          "label": "reference features",
+          "kind": "quality"
+        },
+        {
+          "key": "n_query",
+          "label": "query cells",
+          "kind": "quality"
+        },
+        {
+          "key": "n_assigned",
+          "label": "assigned queries",
+          "kind": "quality"
+        }
+      ],
+      "resources": {
+        "cpus": 1,
+        "memoryMiB": 16384,
+        "maxWallSeconds": 5400
+      },
+      "accepts": [
+        "seurat-qc-cluster",
+        "seurat-multisample",
+        "trusted:subset-cells",
+        "trusted:recluster-integrate",
+        "trusted:label-clusters",
+        "trusted:cell-cycle",
+        "trusted:module-score",
+        "trusted:annotate-singler",
+        "trusted:score-ucell"
+      ]
     }
   ]
 }
