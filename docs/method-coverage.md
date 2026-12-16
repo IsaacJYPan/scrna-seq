@@ -443,3 +443,7 @@ The existing visium-hd-resolution method now accepts one standard 8 µm Space Ra
 [Liu et al.](https://doi.org/10.1093/nar/gkv412) and the [limma example](https://github.com/bioc/limma/blob/1c4b97114f1fd662b4a4b609cba4ebab72654822/man/voomWithQualityWeights.Rd) address heterogeneous library quality. Aggregate one population by independent donor with optional batch and numeric adjustment. Check that quality is not confounded with condition and compare against unweighted analyses. Biological outliers can be downweighted. Use longitudinal-voom for repeated donors and pseudobulk-treat for a minimum effect test. Numeric covariates must be present in metadata.
 
 Among 20 donors the deliberately noisy specimen received the lowest weight (0.019). All 15 planted fourfold effects had FDR below 0.001 with estimates between 1.85 and 2.12 log2. Tests checked contrast reversal, continuous predictors, conflicting labels and confounded batch.
+
+### Study metadata checkpoint
+
+[Local study preparation](../trusted-methods/README.md#sample-covariates-for-multi-sample-analysis) adds explicit numeric and categorical design fields to multi-sample HDF5 imports. Verified on three captures with repeated donor, signed fractional time, age and genotype. All 27 retained cells after feature filtering had their expected sample values. Swapped names, missing fields across files, duplicate IDs, nonfinite times, empty labels and unsupported fields failed. This supports existing models and does not add another method. Users must still verify sample identity and units.

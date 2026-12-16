@@ -27,7 +27,7 @@ This targeted review uses study repositories and author tutorials. It maps examp
 | Independent numeric predictor | Use `abundance-trend` for relative cell-type changes and `design-deseq2` for a continuous expression slope. Use pseudobulk-curvature to test departures from a straight line on the log scale. Use pseudobulk-quality-weights for heterogeneous precision with optional numeric and batch adjustment. Record units and use independent specimens. |
 | Treatment by genotype or dose series | Use design-deseq2 for a two-by-two interaction or simple continuous slope. Check design rank, coefficient direction and uncertainty. Comparing two lists of significant genes cannot test an interaction. See the [speckle complex designs](https://github.com/phipsonlab/speckle/blob/3fe9cf41f9c713ad1770510df6db0e1625c3fa09/vignettes/speckle.Rmd#L442-L630). |
 
-For all designs, document exclusions, denominators, library versions and seeds. [Squair et al., Nature Communications](https://doi.org/10.1038/s41467-021-25960-2) motivates retaining biological replication in differential expression.
+For multi-sample HDF5 runs, [attach sample covariates](../trusted-methods/README.md#sample-covariates-for-multi-sample-analysis) to supply visit time, numeric predictors and factorial labels. Choose donor_code for the app’s donor field. For all designs, document exclusions, denominators, library versions and seeds. [Squair et al., Nature Communications](https://doi.org/10.1038/s41467-021-25960-2) motivates retaining biological replication in differential expression.
 
 ## First addition — paired cell-type proportions
 

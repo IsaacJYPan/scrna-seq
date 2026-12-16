@@ -220,6 +220,20 @@ For `communication-multinichenet`, prepare **exactly one** of the captures with 
 
 The reduced score averages ligand and receptor differential expression evidence, scaled ligand activity and the fraction of test specimens detecting both partners. Detection must pass in at least half of test specimens. Expression specificity across other cell types and per-sample ranking are omitted. The activity offset of 0.001 allows priorities slightly above one. Interpret priorities as relative rankings within this analysis. Only receiver gene tests have reported FDRs.
 
+## Sample covariates for multi-sample analysis
+
+Create a CSV with one row per capture. Use the exact sample names entered in the app. The example shows two visits for one donor. Use enough donors for your selected model.
+
+```csv
+sample_id,time,age,genotype
+D01pre,0,51,WT
+D01post,7,51,WT
+```
+
+Run `Rscript scripts/prepare-study.R capture.h5 design.csv D01pre D01pre.h5` locally with hdf5r. Repeat with the corresponding input and ID for each capture. Upload the new HDF5 files together in a multi-sample job. Each copy contains only the selected row. The script accepts numeric time, age, exposure and adjustment and categorical genotype and stratum. Omit unused columns. Use the same fields and units across captures. Values are stored in cell metadata and may appear in exports, so use coded sample IDs and avoid identifying information.
+
+Enter condition, donor and batch through the app. In trusted methods use `sample_id`, `condition`, `donor_code` and `batch` for these fields. Select the extra columns explicitly. For example, choose time for longitudinal-voom, genotype as the modifier in design-deseq2, or age for numeric adjustment in pseudobulk-quality-weights. This preparation step does not modify the built-in condition comparison model.
+
 ## Known gaps
 
 - Xenium molecule positions, boundary polygons, histology and multi-section import still need support. CosMx and MERFISH require prepared objects.

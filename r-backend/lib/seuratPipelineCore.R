@@ -154,6 +154,12 @@ run_seurat_pipeline_core <- function(p, read_gene_expression, output_path,
         obj[[tags[[kind]]]] <- CreateAssay5Object(counts = counts[, colnames(obj), drop = FALSE])
       }
     }
+    fields <- attr(layers,"study_fields",exact=TRUE)
+    if (!is.null(fields)) {
+      if (!multi_sample || !identical(fields$sample_id,project))
+        stop("Prepared study sample ID must match its multi-sample name.")
+      for (key in setdiff(names(fields),"sample_id")) obj[[key]] <- rep(fields[[key]],ncol(obj))
+    }
     nn <- attr(layers,"nichenet",exact=TRUE)
     if (!is.null(nn)) {
       if (multi_sample && min_cells!=0) stop("Set minCells to zero to compare NicheNet feature sets.")
@@ -190,6 +196,10 @@ run_seurat_pipeline_core <- function(p, read_gene_expression, output_path,
       sample_obj$batch <- if (scalar_string(input$batch)) as.character(input$batch)[1] else NA_character_
       sample_obj
     })
+    study_fields <- lapply(sample_objects,function(z)
+      intersect(c("time","age","exposure","adjustment","genotype","stratum"),names(z[[]])))
+    if (!all(vapply(study_fields,identical,logical(1),study_fields[[1]])))
+      stop("Supply the same study fields on all captures.")
     prepared <- which(vapply(sample_objects,function(z) !is.null(z@misc$nichenet),logical(1)))
     if (length(prepared)>1) stop("Prepare exactly one capture with the common NicheNet prior.")
     if (length(prepared) && !all(vapply(sample_objects,function(z)
@@ -459,6 +469,27 @@ read_capture_h5 <- function(filename) {
   paired <- c("spliced","unspliced")
   file <- hdf5r::H5File$new(filename,mode="r")
   on.exit(file$close_all())
+  if (file$exists("matrix") && file$exists("matrix/cairn_study_v1")) {
+    dataset <- file[["matrix/cairn_study_v1"]]
+    if (!identical(as.integer(dataset$dims),7L)) stop("Invalid study metadata dimensions.")
+    values <- dataset[]
+    if (!is.character(values) || anyNA(values) || any(nchar(values)>40) ||
+        !grepl("^[A-Za-z0-9][A-Za-z0-9 ._-]{0,39}$",values[1]) || !any(nzchar(values[-1])))
+      stop("Invalid study metadata.")
+    fields <- list(sample_id=values[1])
+    keys <- c("sample_id","time","age","exposure","adjustment","genotype","stratum")
+    for (i in which(nzchar(values) & seq_along(values)>1)) {
+      if (i<=5) {
+        value <- suppressWarnings(as.numeric(values[i]))
+        if (!is.finite(value)) stop("Invalid numeric study value.")
+      } else {
+        value <- values[i]
+        if (!grepl("^[A-Za-z0-9][A-Za-z0-9_.-]{0,39}$",value)) stop("Invalid study group.")
+      }
+      fields[[keys[i]]] <- value
+    }
+    attr(layers,"study_fields") <- fields
+  }
   if (file$exists("matrix") && file$exists("matrix/cairn_nichenet_v1")) {
     prior <- file[["matrix/cairn_nichenet_v1"]]
     typ <- file[["matrix/features/feature_type"]][]
