@@ -57,7 +57,7 @@ estimate <- function(pop) {
   test <- edgeR::glmQLFTest(model,coef=ncol(design))$table
   test$fdr <- p.adjust(test$PValue,"BH")
   fractions <- as.matrix((counts[rownames(test),,drop=FALSE]>0)%*%map)
-  list(test=test,n=n,expression=group_means,detected=sweep(fractions,2,n,"/")>=params[["min-fraction"]])
+  list(test=test,n=n,log_cpm=log_cpm,expression=group_means,detected=sweep(fractions,2,n,"/")>=params[["min-fraction"]])
 }
 s <- estimate(sender)
 r <- estimate(receiver)
@@ -116,6 +116,40 @@ pairs$priority_four <- (pairs$ligand_de+pairs$receptor_de+pairs$support+pairs$ac
 pairs$priority <- (4*pairs$priority_four+pairs$ligand_specificity+pairs$receptor_specificity)/6
 pairs$ligand_logFC <- s$test[pairs$ligand,"logFC"]
 pairs$receptor_logFC <- r$test[pairs$receptor,"logFC"]
+# MultiNicheNet sample table. Priority belongs to the group comparison.
+selected <- head(pairs[order(-pairs$priority),],min(100L,floor(50000/nrow(info))))
+if (!nrow(selected)) stop("Reduce the number of samples.")
+products <- function(population,genes) {
+  cells <- which(m$population==population)
+  group <- match(m$sample_id[cells],info$sample_id)
+  map <- Matrix::sparseMatrix(i=seq_along(cells),j=group,x=1/tabulate(group,nrow(info))[group],
+                              dims=c(length(cells),nrow(info)))
+  x <- counts[unique(genes),cells,drop=FALSE]
+  # Cell library factors centered across the full capture set, as in logNormCounts.
+  norm <- x %*% Matrix::Diagonal(x=mean(depth)/depth[cells])
+  avg <- as.matrix((log1p(norm)/log(2)) %*% map)
+  fraction <- as.matrix((x>0) %*% map)
+  list(avg=avg[genes,,drop=FALSE],fraction=fraction[genes,,drop=FALSE])
+}
+lig <- products(sender,selected$ligand)
+rec <- products(receiver,selected$receptor)
+detail <- data.frame(ligand=rep(selected$ligand,each=nrow(info)),
+                     receptor=rep(selected$receptor,each=nrow(info)),
+                     sample_id=rep(info$sample_id,nrow(selected)),
+                     group_priority=rep(selected$priority,each=nrow(info)))
+add_product <- function(table,key,values) {
+  centered <- values-rowMeans(values)
+  spread <- apply(values,1,stats::sd)
+  spread[spread==0] <- 1
+  table[[key]] <- as.vector(t(values))
+  table[[paste0(key,"_z")]] <- as.vector(t(centered/spread))
+  table
+}
+detail <- add_product(detail,"average_product",lig$avg*rec$avg)
+detail <- add_product(detail,"fraction_product",lig$fraction*rec$fraction)
+detail <- add_product(detail,"pseudobulk_product",
+                      s$log_cpm[selected$ligand,,drop=FALSE]*r$log_cpm[selected$receptor,,drop=FALSE])
+write_output("specimens",detail)
 write_output("results",pairs[order(-pairs$priority),])
 write_output("targets",data.frame(gene=background,logFC=targets$logFC,FDR=targets$fdr,induced=positive))
 write_output("samples",data.frame(info,sender_cells=s$n,receiver_cells=r$n))

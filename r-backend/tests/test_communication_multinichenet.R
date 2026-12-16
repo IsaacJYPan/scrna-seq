@@ -76,6 +76,19 @@ stopifnot(abs(r$ligand_specificity[1]-1.001)<1e-10,
           all(abs(r$priority-rowMeans(r[c("ligand_de","receptor_de","support","activity",
                                          "ligand_specificity","receptor_specificity")]))<1e-10))
 print(z$summary)
+detail <- z$specimens[1:12,]
+i <- match(detail$sample_id,paste0("s",1:12))
+avg <- function(g,p) {
+  cells <- type==p
+  depth <- colSums(x)[cells]
+  tapply(log2(1+x[g,cells]*mean(colSums(x))/depth),sample_id[cells],mean)[i]
+}
+expected <- avg(lr$from[1],"A")*avg(lr$to[1],"B")
+stopifnot(max(abs(detail$average_product-expected))<1e-9,
+          max(abs(detail$average_product_z-as.numeric(scale(expected))))<1e-9,
+          abs(sd(detail$pseudobulk_product_z)-1)<1e-9,
+          all(detail$group_priority==r$priority[1]),
+          nrow(z$specimens)==12*min(100,nrow(r)))
 stopifnot(r$ligand[1]==lr$from[1],r$receptor[1]==lr$to[1],r$priority[1]>.99,
           abs(r$corrected_aupr[1]-(1-15/nrow(prior)))<1e-6,
           setequal(top,z$targets$gene[z$targets$induced]),

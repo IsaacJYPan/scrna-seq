@@ -43,6 +43,7 @@ Run `npm run test:r-trusted-numerics` from a checkout with R and the trusted dep
 | Through communication-permutation | All 94 approval, worker, inspection, trust and release tests passed against temporary PostgreSQL. |
 | Through xenium-transcripts | All 94 approval, worker, inspection, trust and release tests passed against temporary PostgreSQL with a 30-second timeout. |
 | Through communication-multinichenet | All 94 approval, worker, inspection, trust and release tests passed with PostgreSQL and a 30-second timeout. |
+| Through visium-hd-enact | 101 methods and six combined packages built. All 157 tests in 11 suites passed with PostgreSQL. |
 | Through transfer-expression and MultiNicheNet 2.0.0 | All 157 checks in 11 suites passed with local PostgreSQL, including worker, approval, release, runtime, trust, output inspection and Parquet fixtures. |
 | Through donor-influence | At 90 entries all 94 approval, worker, inspection, trust and release tests passed with PostgreSQL and a 30-second timeout. |
 | Numerical rerun through pseudobulk-quality-weights | All 83 R scripts selected at launch passed, including study metadata, reduced MultiNicheNet and the original manual batch. Subsequent fixtures were tested separately. |
@@ -59,7 +60,7 @@ Run `npm run test:r-trusted-numerics` from a checkout with R and the trusted dep
 
 ### Open work
 
-- [NicheNet](https://doi.org/10.1038/s41592-019-0667-5) and [MultiNicheNet](https://github.com/saeyslab/multinichenetr) need offline species-specific resources. Single-ligand NicheNet accepts local priors. Two-population MultiNicheNet group ranking includes expression specificity. Full-resource validation, broader population panels and per-sample MultiNicheNet ranking remain open. The comparison workflow below covers descriptive CellChat.
+- [NicheNet](https://doi.org/10.1038/s41592-019-0667-5) and [MultiNicheNet](https://github.com/saeyslab/multinichenetr) need offline species-specific resources. Single-ligand NicheNet accepts local priors. Two-population MultiNicheNet group ranking includes expression specificity. Specimen profiles are available. Full-resource validation and broader population panels remain open. The comparison workflow below covers descriptive CellChat.
 - Xenium multi-part polygons, whole-slide HD 2 µm import and image segmentation, deformable tissue registration, direct two-input reference jobs and more general covariate models remain open. Verify input contracts before extending these workflows.
 - Reassess RNA velocity, CNV, raw repertoire import and motif-pruned regulatory networks against literature and available data types before declaring coverage complete.
 
@@ -560,3 +561,7 @@ The [SpotSweeper tutorial](https://github.com/bioc/SpotSweeper/blob/2a9e4a7ebccf
 ### visium-hd-enact · verified on a synthetic 2 µm region
 
 [ENACT](https://doi.org/10.1093/bioinformatics/btaf094) assigns [overlap weights](https://github.com/Sanofi-Public/enact-pipeline/blob/5cf6f2a3612589cecdfabaafd682005c5166f8f1/src/enact/assignment_methods/weight_by_area.py) to ambiguous bins. This complements hard label expansion. The [region extractor](../scripts/prepare-hd-region.R) takes precomputed fractions and preserves their barcode mapping through HDF5. One shuffled region with half and quarter intersections assigned 2646.25 UMIs and left 213.75 unassigned. Marker and segment totals agreed exactly. Overfull, single-entry and conflicting shared bins failed. The existing hard assignment fixture also passed. Full image segmentation and independent clinical validation remain open.
+
+### communication-multinichenet 2.1.0 · specimen evidence
+
+The [author sample table](https://github.com/saeyslab/multinichenetr/blob/f1db92cf1ef72fee6edfa570d0bd6055d943a064/R/prioritization.R#L205-L210) joins group priority to specimen data. It standardizes [three products per pair](https://github.com/saeyslab/nichenetr/blob/66f90d5eeafef280b2b2f339b3fd70ffec1781dd/R/utils.R#L17-L28). Use these to inspect heterogeneity without treating the repeated group score as independent evidence. Mean expression uses library-size normalized log2 counts across the full capture set. Both 12-capture fixtures passed with 10 simulated and 104 author-subset ligands. An independent calculation matched mean products and z scores within 1e-9. The larger fixture verified the 100-pair cap. Synthetic receptors and a single sender-receiver combination remain limitations. No new method counted.

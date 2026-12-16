@@ -10715,7 +10715,7 @@
     },
     {
       "key": "communication-multinichenet",
-      "version": "2.0.0",
+      "version": "2.1.0",
       "title": "MultiNicheNet group prioritization for two populations",
       "summary": "Prioritize ligand-receptor pairs with induced receiver targets across independent or paired donors in two conditions.",
       "category": "differential",
@@ -10743,7 +10743,8 @@
       },
       "deviations": [
         "Prepare exactly one capture with the shared NicheNet priors. Use identical feature sets and minCells zero. One sender and receiver with at least three donors per arm or three complete pairs.",
-        "Fit robust edgeR pseudobulks. Score induced targets only. Average two DE ranks, scaled activity, joint support and two expression specificity scores over the selected populations and conditions. Also return the original four-term mean. Omit sample-level ranking. No composite significance test or full package equivalence."
+        "Fit robust edgeR pseudobulks. Score induced targets only. Average two DE ranks, scaled activity, joint support and two expression specificity scores over the selected populations and conditions. Also return the original four-term mean. No composite significance test or full package equivalence.",
+        "Return descriptive sample profiles for up to 100 top interactions and 50000 interaction-sample rows. Standardize each product across all samples. Group priority summarizes the contrast and is not a donor-level test."
       ],
       "parameters": [
         {
@@ -10886,6 +10887,10 @@
         "resources": {
           "type": "table",
           "label": "Reported prior SHA-256 fingerprints"
+        },
+        "specimens": {
+          "type": "table",
+          "label": "Specimen products for top interactions"
         }
       },
       "summaryOutput": "summary",
