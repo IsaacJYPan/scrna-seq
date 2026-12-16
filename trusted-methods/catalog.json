@@ -1387,7 +1387,8 @@
       ],
       "entry": "methods/ambient-decontx.R",
       "packages": [
-        "celda"
+        "celda",
+        "Matrix"
       ],
       "provenance": {
         "kind": "vignette",
@@ -1400,7 +1401,8 @@
       },
       "deviations": [
         "No empty-droplet background is available after upload, so the ambient profile is estimated from the cells (the vignette's default).",
-        "With replace-counts, original counts are kept in an <assay>_original assay."
+        "With replace-counts, original counts are kept in an <assay>_original assay.",
+        "Require nonempty raw libraries and multiple populations per capture when providing cluster labels. Recompute downstream embeddings and clusters after replacing counts. Existing reductions describe the original data."
       ],
       "parameters": [
         {

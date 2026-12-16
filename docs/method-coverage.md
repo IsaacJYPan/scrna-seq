@@ -328,3 +328,7 @@ Rendered dot, violin, feature and group plots to PDF. Two markers restricted to 
 ### spatial-banksy · existing workflow verification
 
 With Banksy 1.6.0 and the pinned SeuratWrappers source, the sparse expression path failed on unsupported complex matrix multiplication. Passing a bounded dense copy of normalized features fixed it. Recovered both planted 150-location regions with all 300 locations correctly separated and unchanged counts. Checked missing images, oversized neighborhoods and rerun protection. Review the [BANKSY license](https://github.com/prabhakarlab/Banksy/blob/main/LICENSE) before commercial use.
+
+### ambient-decontx · existing workflow verification
+
+celda 1.26.0 simulateContamination with three populations and 300 cells gave correlations above 0.998 between known and estimated contamination in one capture and two interleaved captures. Corrected counts reduced total absolute error against native counts. Verified both output modes preserve the raw matrix and rejected reruns and a one-population input. Clustering and embeddings should be recomputed on corrected counts before interpretation.
