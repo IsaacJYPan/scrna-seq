@@ -12028,6 +12028,164 @@
         "trusted:score-ucell",
         "trusted:integration-fastmnn"
       ]
+    },
+    {
+      "key": "donor-dream",
+      "version": "1.0.0",
+      "title": "Repeated specimens with dream",
+      "summary": "Compare two donor groups within a population using gene-specific random donor intercepts and optional region adjustment.",
+      "category": "differential",
+      "modalities": [
+        "scrna",
+        "snrna"
+      ],
+      "entry": "methods/donor-dream.R",
+      "packages": [
+        "variancePartition",
+        "BiocParallel",
+        "edgeR",
+        "SeuratObject",
+        "Matrix"
+      ],
+      "provenance": {
+        "kind": "vignette",
+        "title": "variancePartition dream",
+        "url": "https://github.com/bioc/variancePartition/blob/c06d832b214f9a753c44565d40844e8c23d7a0d6/vignettes/dream.Rmd",
+        "upstream": "variancePartition vignettes/dream.Rmd",
+        "citation": "Hoffman and Roussos. Dream: powerful differential expression analysis for repeated measures designs. Bioinformatics, 2021.",
+        "doi": "10.1093/bioinformatics/btaa687",
+        "reviewedAgainst": "variancePartition 1.40.2 (Bioconductor 3.22)"
+      },
+      "deviations": [
+        "Aggregate one population by specimen. Require four independent donors per arm, one condition per donor and multiple specimens per donor. Optional shared region categories are fixed effects. No paired condition switches.",
+        "Use voomWithDreamWeights, Satterthwaite degrees of freedom, serial estimation and moderated tests. Limit to 300 samples and 20000 expressed genes. Review unestimated genes."
+      ],
+      "parameters": [
+        {
+          "key": "sample-column",
+          "type": "text",
+          "pattern": "column",
+          "maxLength": 64,
+          "default": "sample_id",
+          "role": "design",
+          "label": "Sample column (replicate)"
+        },
+        {
+          "key": "donor-column",
+          "label": "Donor ID",
+          "type": "text",
+          "pattern": "column",
+          "role": "design",
+          "maxLength": 64,
+          "default": "donor_code"
+        },
+        {
+          "key": "condition-column",
+          "label": "Condition",
+          "type": "text",
+          "pattern": "column",
+          "role": "design",
+          "maxLength": 64,
+          "default": "condition"
+        },
+        {
+          "key": "reference",
+          "type": "text",
+          "pattern": "labels",
+          "maxLength": 60,
+          "default": "control",
+          "role": "design",
+          "label": "Reference condition"
+        },
+        {
+          "key": "test",
+          "type": "text",
+          "pattern": "labels",
+          "maxLength": 60,
+          "default": "treated",
+          "role": "design",
+          "label": "Test condition"
+        },
+        {
+          "key": "region-column",
+          "label": "Shared region (optional, one sample per region per donor)",
+          "type": "text",
+          "pattern": "column",
+          "role": "design",
+          "maxLength": 64,
+          "default": ""
+        },
+        {
+          "key": "min-cells",
+          "type": "integer",
+          "min": 1,
+          "max": 1000,
+          "default": 10,
+          "role": "design",
+          "label": "Minimum cells per sample"
+        },
+        {
+          "key": "fdr",
+          "type": "number",
+          "min": 0.0001,
+          "max": 0.25,
+          "default": 0.05,
+          "role": "design",
+          "label": "FDR threshold for counts"
+        }
+      ],
+      "outputs": {
+        "summary": {
+          "type": "metrics",
+          "label": "Summary"
+        },
+        "results": {
+          "type": "table",
+          "label": "Moderated group tests"
+        },
+        "samples": {
+          "type": "table",
+          "label": "Specimen and donor assignments"
+        }
+      },
+      "summaryOutput": "summary",
+      "metrics": [
+        {
+          "key": "n_donors",
+          "label": "independent donors",
+          "kind": "quality"
+        },
+        {
+          "key": "n_samples",
+          "label": "specimens",
+          "kind": "quality"
+        },
+        {
+          "key": "n_unestimated",
+          "label": "unestimated genes",
+          "kind": "quality"
+        },
+        {
+          "key": "n_significant",
+          "label": "significant tests",
+          "kind": "inferential"
+        }
+      ],
+      "resources": {
+        "cpus": 1,
+        "memoryMiB": 16384,
+        "maxWallSeconds": 5400
+      },
+      "accepts": [
+        "seurat-multisample",
+        "trusted:subset-cells",
+        "trusted:recluster-integrate",
+        "trusted:label-clusters",
+        "trusted:cell-cycle",
+        "trusted:module-score",
+        "trusted:annotate-singler",
+        "trusted:score-ucell"
+      ]
     }
   ]
 }

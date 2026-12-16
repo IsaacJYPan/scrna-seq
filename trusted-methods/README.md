@@ -65,6 +65,7 @@ See the [study-design review](../docs/study-designs.md) for assay-specific examp
 | `score-aucell` | AUCell vignette | sc/snRNA | Per-cell signature recovery AUC |
 | `sample-gsva` | GSVA vignette | sc/snRNA | Sample-level GSVA or ssGSEA enrichment |
 | `sample-mds` | limma plotMDS | sc/snRNA | Sample distances and ordination |
+| `donor-dream` | variancePartition dream | scRNA, snRNA | Gene-specific random intercepts for repeated specimens |
 | `integration-kbet` | Büttner et al. kBET | scRNA, snRNA | Test batch mixing within annotated populations |
 | `network-wgcna` | WGCNA blockwiseModules | scRNA, snRNA | Detect signed modules from independent donor profiles |
 | `donor-influence` | DESeq2 Cook’s distance | scRNA, snRNA | Assess donor influence and leverage before interpretation |

@@ -44,6 +44,7 @@ Run `npm run test:r-trusted-numerics` from a checkout with R and the trusted dep
 | Through xenium-transcripts | All 94 approval, worker, inspection, trust and release tests passed against temporary PostgreSQL with a 30-second timeout. |
 | Through communication-multinichenet | All 94 approval, worker, inspection, trust and release tests passed with PostgreSQL and a 30-second timeout. |
 | Through donor-influence | At 90 entries all 94 approval, worker, inspection, trust and release tests passed with PostgreSQL and a 30-second timeout. |
+| Numerical rerun through pseudobulk-quality-weights | All 83 R scripts selected at launch passed, including study metadata, reduced MultiNicheNet and the original manual batch. Subsequent fixtures were tested separately. |
 | Numerical rerun through communication-permutation | All 69 R fixtures passed together. Subsequent fixtures were run individually. |
 | Other numerical checks | LISI, SPARK-X, rigid registration, Xenium controls, cross-L and HD segment aggregation passed individual numerical fixtures. The HD segment fixture also exercises SPARK-X. |
 | Runtime boundary | Numerical tests used local R and the indicated package versions. No production image or approved project execution is implied. Packages and built-in approvals must be refreshed after code changes. |
@@ -502,3 +503,9 @@ Power 8 recovered two of three planted modules among 40 donors. At power 12 all 
 [Büttner et al.](https://doi.org/10.1038/s41592-018-0254-1), [upstream code](https://github.com/theislab/kBET/blob/afc5f431bcbefd73267acc066a0f2e4eaa10a355/R/kBET.R) and [Luecken et al. integration benchmark](https://doi.org/10.1038/s41592-021-01336-8) motivate checking batch mixing alongside biological conservation. Use technical batches within shared populations. Fix neighborhood size and compare observed rejection with shuffled labels across embeddings. This uses original kBET on supplied coordinates. The benchmark’s graph-specific adjustments are omitted. LISI summarizes local diversity, while kBET measures departures from population-level batch proportions. Do not optimize removal of real donor or disease effects.
 
 Two populations of 400 cells had rejection rates of 0.0275 under mixing and 1.0 under complete separation. Shuffled rates were below 0.06. Verified seeded repeats and rejection of missing batch coverage.
+
+### donor-dream · verified with variancePartition 1.36.3
+
+[Dream](https://doi.org/10.1093/bioinformatics/btaa687) and the [author tutorial](https://github.com/bioc/variancePartition/blob/c06d832b214f9a753c44565d40844e8c23d7a0d6/vignettes/dream.Rmd#L138-L168) address repeated measurements. To compare disease groups with multiple regions per donor, aggregate one selected population per specimen. Use donor_code as a random intercept and optionally stratum as the shared anatomical region. Require independent donors between arms and at least two specimens per donor. Fixed region effects assume a common group difference across regions. Gene-specific donor variances differ from longitudinal-voom’s consensus correlation. Use paired pseudobulk for within-donor condition switches.
+
+The fixture recovered all six planted group changes at FDR below 0.001 across 24 specimens from 12 donors while separating region effects. Tested with and without region adjustment. Rejected donors assigned to both conditions, confounded region and singleton donor. The reviewed Bioconductor 3.22 vignette targets 1.40.2. Deployment dependencies still need an image build.
