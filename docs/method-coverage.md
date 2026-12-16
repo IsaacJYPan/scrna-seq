@@ -314,3 +314,9 @@ Seurat BuildNicheAssay separated two regions of 100 cells each using ten neighbo
 ### label-clusters · existing workflow verification
 
 Verified researcher-supplied many-to-one labels, both unmatched-cluster policies and the resulting identities and counts on 60 cells. Reject existing target names, blank mappings, repeated source IDs and unknown clusters. Marker interpretation remains a human decision.
+
+### spatial-svg · existing workflow verification
+
+The Seurat wrapper failed on a centroid field with an Assay5 layer error and nonnumeric coordinate coercion. Selected two numeric coordinates explicitly and called ape 5.8-1 directly using Seurat's inverse-square weights. Added the explicit image dependency. Dense weights limit use to 5000 locations. Check normalized expression and field selection before drawing conclusions.
+
+On 400 locations the planted gradient and disk ranked first and second. Verified the leading Moran statistic of 0.61088 against a centered vector and row-normalized weight matrix to 1e-8. Checked feature metadata and rejection of absent coordinates. A simulated VisiumV2 image gave identical statistics and rendered to PDF.

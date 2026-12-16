@@ -1175,7 +1175,8 @@
       ],
       "entry": "methods/spatial-svg.R",
       "packages": [
-        "Seurat"
+        "Seurat",
+        "ape"
       ],
       "provenance": {
         "kind": "vignette",
@@ -1187,8 +1188,8 @@
         "reviewedAgainst": "Seurat 5.x"
       },
       "deviations": [
-        "Benjamini-Hochberg FDR is added to the reported Moran's I p-values.",
-        "The first image or field of view is used."
+        "Use the Seurat inverse squared distance weights and call ape Moran.I directly on normalized data or SCT residuals. Store observed statistics and p-values in feature metadata and apply BH within tested genes.",
+        "The first image must cover the full analysis with 5 to 5000 distinct locations. Preselect a smaller region for larger images."
       ],
       "parameters": [
         {
