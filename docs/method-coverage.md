@@ -453,3 +453,9 @@ Among 20 donors the deliberately noisy specimen received the lowest weight (0.01
 [Local preparation](../trusted-methods/README.md#reference-and-query-preparation) joins raw reference and query HDF5 files on unique shared gene symbols. The server still takes one upload. Original reference depth includes excluded genes, so spacexr may warn about larger supplied totals. Confirm that the difference is entirely attributable to gene matching. Separate image and query files are needed for visualization.
 
 A synthetic barcode and gene ordering test recovered 200/200 held-out Seurat labels. RCTD recovered all 30 pure profiles and the expected first-type mean within 0.15 of half on ten mixtures. All 40 rows of weights summed to one. Incomplete annotations and duplicate coordinates failed. The package build and 39 focused checks passed. No extra method counted.
+
+### spatial-mclust · verified with mclust 6.1.1
+
+[GraphST](https://doi.org/10.1038/s41467-023-36796-3) uses [EEE classification](https://github.com/JinmiaoChenLab/GraphST/blob/d62b0b7b6cd38ee285f3ac8cd67b7341a10bcc74/GraphST/utils.py#L9-L70), as does [STAGATE](https://github.com/QIFEIDKN/STAGATE_pyG/blob/ae1158ca8cf1eb6bb8ee198298552d44c9ac21db/STAGATE_pyG/utils.py#L202-L227). This imports the classification step only. Select a prespecified component count and an existing reduction. Use pca.banksy for spatial context. Plain PCA ignores proximity. BANKSY graph clustering uses a resolution parameter. The mixture instead assumes equal within-component covariance and returns membership uncertainty. Avoid inferring anatomical certainty from a high posterior or treating domains as biological replicates.
+
+A simulated 300-location section recovered both 150-location regions exactly. Repeated runs matched. Missing image and excessive embedding dimensions were rejected.

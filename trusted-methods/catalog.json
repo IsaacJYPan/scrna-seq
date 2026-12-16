@@ -11085,6 +11085,125 @@
         "trusted:annotate-singler",
         "trusted:score-ucell"
       ]
+    },
+    {
+      "key": "spatial-mclust",
+      "version": "1.0.0",
+      "title": "Gaussian mixture domains with mclust",
+      "summary": "Assign a fixed number of domains and estimate classification uncertainty in an existing embedding of one section.",
+      "category": "spatial",
+      "modalities": [
+        "visium",
+        "imaging"
+      ],
+      "entry": "methods/spatial-mclust.R",
+      "packages": [
+        "mclust",
+        "SeuratObject"
+      ],
+      "provenance": {
+        "kind": "paper-repository",
+        "title": "GraphST downstream Gaussian mixture classification",
+        "url": "https://github.com/JinmiaoChenLab/GraphST/blob/d62b0b7b6cd38ee285f3ac8cd67b7341a10bcc74/GraphST/utils.py#L9-L70",
+        "upstream": "GraphST/utils.py mclust_R and clustering",
+        "reviewedAgainst": "JinmiaoChenLab/GraphST d62b0b7b6cd38ee285f3ac8cd67b7341a10bcc74",
+        "citation": "Long et al. Spatially informed clustering, integration, and deconvolution of spatial transcriptomics with GraphST. Nature Communications, 2023.",
+        "doi": "10.1038/s41467-023-36796-3"
+      },
+      "deviations": [
+        "Use a saved embedding from one field. Fit the EEE Gaussian mixture with a prespecified number of components. Limit to 100000 locations. The model shares one covariance matrix across components.",
+        "Only the downstream classification step is performed. Use pca.banksy to incorporate local context or pca for expression only. No graph encoder, boundary smoothing or guarantee of spatial contiguity. Uncertainty is one minus the largest fitted membership probability."
+      ],
+      "parameters": [
+        {
+          "key": "reduction",
+          "label": "Embedding name",
+          "type": "text",
+          "pattern": "column",
+          "role": "design",
+          "maxLength": 64,
+          "default": "pca"
+        },
+        {
+          "key": "domains",
+          "type": "integer",
+          "min": 2,
+          "max": 40,
+          "default": 7,
+          "role": "design",
+          "label": "Prespecified domain count"
+        },
+        {
+          "key": "dims",
+          "type": "integer",
+          "min": 2,
+          "max": 50,
+          "default": 10,
+          "role": "design",
+          "label": "Embedding dimensions"
+        },
+        {
+          "key": "seed",
+          "type": "integer",
+          "min": 0,
+          "max": 2147483647,
+          "default": 1,
+          "role": "tuning",
+          "label": "Random seed"
+        }
+      ],
+      "outputs": {
+        "summary": {
+          "type": "metrics",
+          "label": "Summary"
+        },
+        "analysis": {
+          "type": "rds",
+          "label": "Analysis with domains",
+          "help": "The saved Seurat object of the result; it becomes the result analysis and can be read in run_r_script with readRDS(input_path(id))."
+        },
+        "assignments": {
+          "type": "table",
+          "label": "Domain and uncertainty per location"
+        },
+        "centers": {
+          "type": "table",
+          "label": "Embedding centers and counts"
+        }
+      },
+      "summaryOutput": "summary",
+      "metrics": [
+        {
+          "key": "n_locations",
+          "label": "locations",
+          "kind": "quality"
+        },
+        {
+          "key": "n_domains",
+          "label": "domains",
+          "kind": "descriptive"
+        },
+        {
+          "key": "mean_uncertainty",
+          "label": "mean uncertainty",
+          "kind": "descriptive"
+        }
+      ],
+      "resources": {
+        "cpus": 1,
+        "memoryMiB": 16384,
+        "maxWallSeconds": 5400
+      },
+      "accepts": [
+        "spatial-seurat",
+        "trusted:subset-cells",
+        "trusted:recluster-integrate",
+        "trusted:label-clusters",
+        "trusted:spatial-svg",
+        "trusted:spatial-banksy",
+        "trusted:visium-hd-sketch",
+        "seurat-qc-cluster"
+      ]
     }
   ]
 }
