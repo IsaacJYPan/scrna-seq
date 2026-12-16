@@ -14285,6 +14285,107 @@
         "trusted:annotate-singler",
         "trusted:score-ucell"
       ]
+    },
+    {
+      "key": "communication-roles",
+      "version": "1.0.0",
+      "title": "CellChat pathway centrality",
+      "summary": "Identify senders, receivers and intermediaries in directed pathway networks for one annotated specimen.",
+      "category": "differential",
+      "modalities": [
+        "scrna",
+        "snrna"
+      ],
+      "entry": "methods/communication-roles.R",
+      "packages": [
+        "CellChat",
+        "presto",
+        "SeuratObject",
+        "Matrix"
+      ],
+      "provenance": {
+        "kind": "vignette",
+        "title": "CellChat signaling roles tutorial",
+        "url": "https://github.com/jinworks/CellChat/blob/a0d3b2d231d46c8787177fffeac908270c253747/tutorial/CellChat-vignette.Rmd",
+        "upstream": "tutorial/CellChat-vignette.Rmd",
+        "citation": "Jin et al. CellChat for systematic analysis of cell-cell communication from single-cell transcriptomics. Nature Protocols, 2025.",
+        "doi": "10.1038/s41596-024-01045-4",
+        "reviewedAgainst": "CellChat 2.1.2, commit a0d3b2d231d46c8787177fffeac908270c253747"
+      },
+      "deviations": [
+        "Use RNA counts and the human or mouse secreted database with 3 to 30 populations of at least 20 cells each. Limit to 10000 cells from one specimen.",
+        "Aggregate trimean probabilities with nominal p below 0.05 over 100 permutations. Report weighted strengths, betweenness and PageRank per pathway. Descriptive only. Roles depend on annotations and network density."
+      ],
+      "parameters": [
+        {
+          "key": "cell-type-column",
+          "type": "text",
+          "pattern": "column",
+          "maxLength": 64,
+          "default": "cell_type",
+          "role": "design",
+          "label": "Cell type column"
+        },
+        {
+          "key": "species",
+          "label": "Species",
+          "type": "choice",
+          "role": "design",
+          "options": [
+            "human",
+            "mouse"
+          ],
+          "default": "human"
+        },
+        {
+          "key": "seed",
+          "type": "integer",
+          "min": 0,
+          "max": 2147483647,
+          "default": 1,
+          "role": "tuning",
+          "label": "Random seed"
+        }
+      ],
+      "outputs": {
+        "summary": {
+          "type": "metrics",
+          "label": "Summary"
+        },
+        "roles": {
+          "type": "table",
+          "label": "Population roles by pathway"
+        }
+      },
+      "summaryOutput": "summary",
+      "metrics": [
+        {
+          "key": "n_types",
+          "label": "cell types",
+          "kind": "quality"
+        },
+        {
+          "key": "n_pathways",
+          "label": "retained pathways",
+          "kind": "descriptive"
+        }
+      ],
+      "resources": {
+        "cpus": 1,
+        "memoryMiB": 16384,
+        "maxWallSeconds": 5400
+      },
+      "accepts": [
+        "seurat-qc-cluster",
+        "seurat-multisample",
+        "trusted:subset-cells",
+        "trusted:recluster-integrate",
+        "trusted:label-clusters",
+        "trusted:cell-cycle",
+        "trusted:module-score",
+        "trusted:annotate-singler",
+        "trusted:score-ucell"
+      ]
     }
   ]
 }
