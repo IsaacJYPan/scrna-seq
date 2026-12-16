@@ -1107,7 +1107,7 @@ function(req, res) {
     read_gene_expression <- function(input_key) {
       dataset_path <- resolve_internal_storage_key(input_key)
       if (!file.exists(dataset_path)) stop("Dataset file not found.")
-      Read10X_h5(filename = dataset_path)
+      read_capture_h5(filename = dataset_path)
     }
 
     response_out <- run_seurat_pipeline_core(

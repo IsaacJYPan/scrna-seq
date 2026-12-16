@@ -138,6 +138,7 @@ run_seurat_pipeline_core <- function(p, read_gene_expression, output_path,
                               min.cells = min_cells, min.features = min_features)
     if (!multi_sample && is.list(layers) && "Gene Expression" %in% names(layers)) {
       tags <- c("Multiplexing Capture" = "HTO", "Antibody Capture" = "ADT",
+                "spliced" = "spliced", "unspliced" = "unspliced",
                 "Negative Control Codeword" = "ControlCodeword",
                 "Negative Control Probe" = "ControlProbe")
       for (kind in intersect(names(tags), names(layers))) {
@@ -418,4 +419,23 @@ run_seurat_pipeline_core <- function(p, read_gene_expression, output_path,
     )
   )
   response_out
+}
+
+# Read10X_h5 makes names unique across all feature types. Recover the
+# original gene names for paired velocity matrices before matching by name.
+read_capture_h5 <- function(filename) {
+  layers <- Seurat::Read10X_h5(filename)
+  paired <- c("spliced","unspliced")
+  if (!is.list(layers) || !all(c("Gene Expression",paired) %in% names(layers))) return(layers)
+  file <- hdf5r::H5File$new(filename,mode="r")
+  on.exit(file$close_all())
+  kinds <- file[["matrix/features/feature_type"]][]
+  genes <- file[["matrix/features/name"]][]
+  for (kind in paired) {
+    ids <- genes[kinds==kind]
+    if (length(ids)<2 || anyNA(ids) || any(!nzchar(ids)) || anyDuplicated(gsub("[_|]","-",ids)))
+      stop("Velocity assays require unique, nonempty feature names.")
+    rownames(layers[[kind]]) <- ids
+  }
+  layers
 }

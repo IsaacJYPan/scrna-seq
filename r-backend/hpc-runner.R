@@ -49,7 +49,7 @@ resolve_input <- function(relative) {
   path
 }
 read_gene_expression <- function(relative) {
-  Read10X_h5(filename = resolve_input(relative))
+  read_capture_h5(filename = resolve_input(relative))
 }
 
 output_dir <- file.path(run_dir, "output")

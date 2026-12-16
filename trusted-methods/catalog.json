@@ -8417,6 +8417,86 @@
         "trusted:visium-hd-sketch",
         "trusted:visium-hd-segments"
       ]
+    },
+    {
+      "key": "velocity-kinetics",
+      "version": "1.0.0",
+      "title": "Steady-state RNA velocity",
+      "summary": "Estimate signed per-gene changes from a single capture with matched spliced and unspliced counts.",
+      "category": "trajectory",
+      "modalities": [
+        "scrna"
+      ],
+      "entry": "methods/velocity-kinetics.R",
+      "packages": [
+        "velocyto.R",
+        "Matrix",
+        "SeuratObject"
+      ],
+      "provenance": {
+        "kind": "paper-repository",
+        "title": "velocyto.R relative velocity estimates",
+        "url": "https://github.com/velocyto-team/velocyto.R/blob/83e6ed92c2d9c9640122dcebf8ebbb5788165a21/R/momentum_routines.R",
+        "upstream": "velocyto.R gene.relative.velocity.estimates",
+        "citation": "La Manno et al. RNA velocity of single cells. Nature, 2018.",
+        "doi": "10.1038/s41586-018-0414-6",
+        "reviewedAgainst": "velocyto.R 0.6 83e6ed92c2d9c9640122dcebf8ebbb5788165a21"
+      },
+      "deviations": [
+        "Supply a 10x HDF5 matrix with Gene Expression, spliced and unspliced feature types. Use 50–3000 cells. Require detection in ten cells per layer and cap retained matrices at eight million entries each.",
+        "Single-core relative steady-state model. Set neighbors to one to disable pooling. Velocity data contains signed deltaE at unit step. Kinetics depend on coverage and steady-state sampling. Avoid lineage or absolute time claims."
+      ],
+      "parameters": [
+        {
+          "key": "neighbors",
+          "type": "integer",
+          "min": 1,
+          "max": 30,
+          "default": 10,
+          "role": "design",
+          "label": "Cell pooling neighbors"
+        }
+      ],
+      "outputs": {
+        "summary": {
+          "type": "metrics",
+          "label": "Summary"
+        },
+        "analysis": {
+          "type": "rds",
+          "label": "Signed Velocity assay"
+        },
+        "kinetics": {
+          "type": "table",
+          "label": "Fitted kinetic coefficients"
+        }
+      },
+      "summaryOutput": "summary",
+      "metrics": [
+        {
+          "key": "n_cells",
+          "label": "cells",
+          "kind": "quality"
+        },
+        {
+          "key": "n_supported",
+          "label": "supported genes",
+          "kind": "quality"
+        },
+        {
+          "key": "n_fitted",
+          "label": "fitted genes",
+          "kind": "descriptive"
+        }
+      ],
+      "resources": {
+        "cpus": 1,
+        "memoryMiB": 16384,
+        "maxWallSeconds": 5400
+      },
+      "accepts": [
+        "seurat-qc-cluster"
+      ]
     }
   ]
 }

@@ -45,7 +45,7 @@ Run `npm run test:r-trusted-numerics` from a checkout with R and the trusted dep
 - The standard spatial ZIP selects one HD bin size of at least 8 µm. Paired resolutions, supplied 2 µm masks and separate references require prepared objects. RCTD and landmark registration also require additional metadata or assays. Treat their numerical checks separately from standard upload support.
 - Xenium cell feature HDF5 control panels work for assigned counts. Per-transcript quality, cell polygons and image coordinates still need an import path.
 - The authors’ [NicheNet resources](https://doi.org/10.5281/zenodo.7074290) returned HTTP 403 from this workspace. NATMI estimates specificity and CellChat compares inferred networks. Neither substitutes for ligand-to-target activity or MultiNicheNet donor modeling.
-- [CopyKAT](https://github.com/navinlabcode/copykat/blob/01924c0999bb660064da8d3e1561615ac6efb76f/R/copykat.R) writes multiple files directly. Review return-value-only alternatives and reference gene-order requirements before packaging. RNA velocity still needs matched spliced and unspliced counts.
+- [CopyKAT](https://github.com/navinlabcode/copykat/blob/01924c0999bb660064da8d3e1561615ac6efb76f/R/copykat.R) writes multiple files directly. Review return-value-only alternatives and reference gene-order requirements before packaging. RNA velocity now accepts matched spliced and unspliced feature types in one capture.
 
 ### Open work
 
@@ -254,3 +254,9 @@ The Seurat matched-control fixture scored two opposing five-gene signatures acro
 ### spatial-ligand-receptor · verified with BiocNeighbors 2.0.1
 
 [LIANA+](https://doi.org/10.1038/s41556-024-01469-w) and [global statistic](https://github.com/saezlab/liana-py/blob/148323c95f68f3598c53e623d15c8673a7f776b5/src/liana/method/sp/_bivariate/_global_functions.py). Specify one known single-gene pair and a radius in the units of the coordinates. The symmetric statistic measures association across adjacent locations. Joint shuffling preserves same-location co-expression but destroys spatial structure. Shared tissue domains can produce strong association without signaling. This test cannot determine direction or compare donors. Adjust for multiplicity across separately requested pairs. The 100-location fixture verifies 180 undirected edges, statistics ±8/9, a two-sided p-value of 0.001, matching image coordinates, and rejection of mixed sections, identical genes and an empty graph.
+
+### velocity-kinetics · verified on synthetic HDF5
+
+[La Manno et al.](https://doi.org/10.1038/s41586-018-0414-6) and [Bergen et al.](https://doi.org/10.1038/s41587-020-0591-3) motivate distinct steady-state and dynamical approaches. The former estimates relative changes under steady-state sampling. Slingshot orders cells by geometry. Neither establishes lineage. Dynamical fitting remains open. Supply a single 10x v3 HDF5 with Gene Expression, spliced and unspliced feature types. No loom, ordinary RNA-only or nuclear kinetics support.
+
+velocyto.R 0.6 built locally with a literal warning format and unused Boost linkage removed. Tested actual QC import with reversed feature order, 120 cells and 100 genes. Recovered both shift signs and median slope near one. Checked pooling and rejected absent, unmatched and fractional counts. Image build pending.
