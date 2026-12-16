@@ -39,6 +39,7 @@ Run `npm run test:r-trusted-numerics` from a checkout with R and the trusted dep
 | Through spatial-cross-l | All 93 tests across approval, trust, release and single- and multi-sample worker suites passed with a 30-second test timeout. The default five-second limit previously timed out on bulk approval. |
 | Through integration-fastmnn | All 94 approval, trust, worker, inspection and release tests passed with temporary PostgreSQL and a 30-second test timeout. |
 | Through timecourse-interaction | All 94 tests passed with temporary PostgreSQL, including catalog approval and both Seurat worker suites. |
+| Numerical rerun through timecourse-interaction | All 57 R fixture scripts passed in one run, including RCTD, the manual batch, and trajectories. Later changes are tested separately. |
 | Other numerical checks | LISI, SPARK-X, rigid registration, Xenium controls, cross-L and HD segment aggregation passed individual numerical fixtures. The HD segment fixture also exercises SPARK-X. |
 | Runtime boundary | Numerical tests used local R and the indicated package versions. No production image or approved project execution is implied. Packages and built-in approvals must be refreshed after code changes. |
 
@@ -346,3 +347,7 @@ Ran SingleR 2.8.0 with a real serialized synthetic reference at a fixture-only d
 [Anselin](https://doi.org/10.1111/j.1538-4632.1995.tb00338.x), [Voyager spatial omics tutorial](https://github.com/bioc/Voyager/blob/d689ab87e12f2ea69d39e3352058afec727aa702/R/univariate.R#L191-L203) and [spdep](https://github.com/r-spatial/spdep/blob/8985a1106bedb52cae3a06e57e7ffd471c942b04/R/localmoran.R) motivate location-specific analysis alongside global Moran screening. Use spatial units consistently. The conditional normal approximation is exploratory, especially for small neighborhoods. BH covers the chosen gene within one field. No donor-level inference.
 
 On 100 locations, computed all 4851 possible two-neighbor means for one corner. Conditional expectation and variance matched enumeration within 1e-8. Checked a discordant low location, two coherent regions, image/metadata equality, BH and rejection of disconnected, complete or mixed-field inputs.
+
+### characterize-groups · existing workflow verification
+
+Verified real fgsea 1.36.2 against offline msigdbr 7.5.1 Hallmark data. Recovered E2F group markers and the planted interferon response in both condition contrasts (NES 2.43 and 4.00). Confirmed the all-groups ranking and rejection of a single group. Fixed condition labels lost during table combination and marker prefiltering. Stouffer scores are descriptive when donors overlap. Use sample-level models for inference. The numerical fixture covers human Hallmark only.

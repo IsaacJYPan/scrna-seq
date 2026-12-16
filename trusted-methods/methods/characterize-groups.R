@@ -21,6 +21,7 @@ collection_spec <- list(
   hallmark = c("H", ""), "go-bp" = c("C5", "GO:BP"), reactome = c("C2", "CP:REACTOME"),
   kegg = c("C2", "CP:KEGG"), immunologic = c("C7", "IMMUNESIGDB")
 )
+if (!length(collection_keys) || anyDuplicated(collection_keys)) stop("Supply distinct collections.")
 unknown <- setdiff(collection_keys, names(collection_spec))
 if (length(unknown)) stop("Unknown collections: ", paste(unknown, collapse = ", "))
 pathways <- list()
@@ -37,6 +38,7 @@ set.seed(seed)
 DefaultAssay(analysis) <- if ("RNA" %in% names(analysis@assays)) "RNA" else DefaultAssay(analysis)
 analysis <- tryCatch(JoinLayers(analysis), error = function(e) analysis)
 groups <- as.character(analysis[[group_column, drop = TRUE]])
+if (anyNA(groups) || any(!nzchar(trimws(groups)))) stop("Missing group labels.")
 counts <- table(groups)
 kept <- names(counts)[counts >= params[["min-cells"]]]
 if (length(kept) < 2) stop("Fewer than two groups have enough cells.")
@@ -53,23 +55,28 @@ rank_stat <- function(table) {
 
 run_gsea <- function(ranks, group, contrast) {
   ranks <- ranks[!duplicated(names(ranks))]
-  result <- suppressWarnings(fgsea(pathways, ranks, minSize = params[["min-set-size"]], maxSize = 500, eps = 0))
+  result <- suppressWarnings(fgsea(pathways, ranks, minSize = params[["min-set-size"]], maxSize = 500, eps = 1e-10, nproc = 1))
+  result <- result[is.finite(result$padj) & is.finite(result$NES), ]
   if (!nrow(result)) return(NULL)
   data.frame(group = group, contrast = contrast, collection = sub(":.*$", "", result$pathway),
-             pathway = sub("^[^:]*:", "", result$pathway), NES = round(result$NES, 4), pval = signif(result$pval, 4), padj = signif(result$padj, 4),
+             pathway = sub("^[^:]*:", "", result$pathway), NES = round(result$NES, 4), pval = result$pval, padj = result$padj,
              size = result$size, leading_edge = vapply(result$leadingEdge, function(g) paste(head(g, 12), collapse = ","), ""))
 }
 
 markers <- FindAllMarkers(analysis, logfc.threshold = 0, min.pct = 0.05, max.cells.per.ident = max_cells,
-                          random.seed = seed, verbose = FALSE)
+                          random.seed = seed, return.thresh = Inf, verbose = FALSE)
+if (!nrow(markers)) stop("No eligible genes for marker ranking.")
+markers$contrast <- "group_vs_rest"
 markers$group <- as.character(markers$cluster)
 enrichment <- do.call(rbind, lapply(kept, function(g) run_gsea(rank_stat(markers[markers$group == g, ]), g, "group_vs_rest")))
 
+if (is.null(enrichment)) stop("No gene sets overlap the ranked genes sufficiently.")
 contrast_column <- params[["condition-column"]]
 if (nzchar(contrast_column)) {
   if (!contrast_column %in% colnames(analysis[[]])) stop("The condition column is not in the cell metadata.")
   reference <- params[["reference"]]
   conditions <- as.character(analysis[[contrast_column, drop = TRUE]])
+  if (anyNA(conditions) || any(!nzchar(trimws(conditions)))) stop("Incomplete conditions.")
   if (!reference %in% conditions) stop("The reference condition is not in the condition column.")
   for (g in kept) {
     in_group <- as.character(Idents(analysis)) == g
@@ -80,6 +87,7 @@ if (nzchar(contrast_column)) {
       a <- if (length(a) > max_cells) sample(a, max_cells) else a
       b <- if (length(b) > max_cells) sample(b, max_cells) else b
       de <- FindMarkers(analysis, ident.1 = a, ident.2 = b, logfc.threshold = 0, min.pct = 0.05, verbose = FALSE)
+      if (!nrow(de)) next
       de$gene <- rownames(de)
       contrast <- paste0(test, "_vs_", reference)
       de$group <- g
@@ -89,9 +97,6 @@ if (nzchar(contrast_column)) {
     }
   }
 }
-if (!"contrast" %in% colnames(markers)) markers$contrast <- "group_vs_rest"
-markers$contrast[is.na(markers$contrast)] <- "group_vs_rest"
-
 # The strongest signals per group and contrast, in the shape the ledger audit reads.
 top_n <- params[["top-signals"]]
 signal_rows <- list()
@@ -110,26 +115,21 @@ for (key in unique(paste(markers$group, markers$contrast, sep = "\r"))) {
     source = "characterize-groups", group = parts[[1]], contrast = parts[[2]], kind = "pathway",
     name = e$pathway, score = e$NES, padj = e$padj)
 }
-# A contrast effect that points the same way in every group can be real even
-# when no single group reaches significance (few cells per group). For each
-# pathway with the same NES sign in every group, the per-group p-values are
-# combined (Stouffer, one-sided in the shared direction) and corrected across
-# pathways; those with combined FDR < 0.05 and median |NES| >= consistent-nes
-# are reported as one "all groups" signal, the strongest first within each
-# collection so a large collection cannot crowd out a small one.
+# Preserve the descriptive Stouffer ranking. Shared donors invalidate
+# independence for inference. Count all candidate pathways in the BH family.
 for (contrast in setdiff(unique(enrichment$contrast), "group_vs_rest")) {
   e <- enrichment[enrichment$contrast == contrast, ]
-  n_groups <- length(unique(e$group))
+  n_groups <- length(kept)
   if (n_groups < 2) next
   by_path <- split(e, paste(e$collection, e$pathway, sep = "\r"))
   consistent <- do.call(rbind, lapply(by_path, function(d) {
     if (nrow(d) < n_groups || length(unique(sign(d$NES))) != 1) return(NULL)
-    z <- sum(qnorm(pmin(pmax(d$pval / 2, 1e-300), 0.5), lower.tail = FALSE)) / sqrt(nrow(d))
-    data.frame(collection = d$collection[[1]], pathway = d$pathway[[1]], score = round(median(d$NES), 4),
-               p = pnorm(z, lower.tail = FALSE))
+    z <- sum(qnorm(pmin(pmax(d$pval/2, 1e-300), 0.5), lower.tail=FALSE))/sqrt(nrow(d))
+    data.frame(collection=d$collection[[1]], pathway=d$pathway[[1]],
+               score=median(d$NES), p=2*pnorm(z, lower.tail=FALSE))
   }))
   if (is.null(consistent) || !nrow(consistent)) next
-  consistent$padj <- signif(p.adjust(consistent$p, "BH"), 4)
+  consistent$padj <- p.adjust(consistent$p, method="BH", n=length(by_path))
   consistent <- consistent[consistent$padj < 0.05 & abs(consistent$score) >= params[["consistent-nes"]], ]
   if (nrow(consistent)) {
     consistent <- do.call(rbind, lapply(split(consistent, consistent$collection), function(d) head(d[order(d$padj, -abs(d$score)), ], top_n * 2)))
