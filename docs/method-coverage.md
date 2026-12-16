@@ -646,3 +646,7 @@ The [author workflow](https://github.com/jinworks/CellChat/blob/a0d3b2d231d46c87
 [Coherent point drift](https://doi.org/10.1109/TPAMI.2010.46) estimates a smooth displacement field without the matched landmarks of TPS. Use rigid ICP first for rotation and inspect comparable tissue masks. [Spateo](https://github.com/aristoteleo/spateo-release/blob/1bd8a35e6e7b0dfc712d76b1c32987dc06652774/spateo/alignment/methods/morpho_class.py) also models molecular features. Here geometry alone can erase real biological differences. Sampled Jacobians cannot exclude folds elsewhere.
 
 On a shuffled 120-point nonlinear warp, the 15th update matched [pycpd](https://github.com/siavashk/pycpd/blob/e5ca02d2501fb4b633c1664de939c336ffa2349e/pycpd/deformable_registration.py) to 8.4e-15 normalized units. Final bidirectional RMSE was 0.000012 with complete coverage. Collinear coordinates failed.
+
+### pseudobulk-slopes · verified locally with edgeR 4.4.2
+
+[OSCA](https://bioconductor.org/books/release/OSCA.multisample/multi-sample-comparisons.html) motivates donor-level aggregation. The [QL F-test](https://github.com/bioc/edgeR/blob/af0343acbb3998d2d2bb3e3d259bbee17a2c8a7e/man/glmQLFTest.Rd) targets the difference of slopes for independent donors. Use timecourse-interaction for repeated visits or design-deseq2 for categorical interactions. On 24 donors adjusting for batch and another numeric predictor, planted differences +1 and −1 yielded +0.950 and −0.935 with BH below 0.01, while a shared trend gave −0.014 with BH 0.986. Confounded batch and disjoint ranges failed.

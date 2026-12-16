@@ -14737,6 +14737,162 @@
         "seurat-multisample",
         "trusted:spatial-icp"
       ]
+    },
+    {
+      "key": "pseudobulk-slopes",
+      "version": "1.0.0",
+      "title": "Compare continuous donor trends with edgeR",
+      "summary": "Test whether a continuous trait has different expression slopes in two independent groups after optional batch and numeric adjustment.",
+      "category": "differential",
+      "modalities": [
+        "scrna",
+        "snrna"
+      ],
+      "entry": "methods/pseudobulk-slopes.R",
+      "packages": [
+        "edgeR",
+        "statmod",
+        "Matrix",
+        "SeuratObject"
+      ],
+      "provenance": {
+        "kind": "vignette",
+        "title": "edgeR quasi-likelihood F-tests",
+        "url": "https://github.com/bioc/edgeR/blob/af0343acbb3998d2d2bb3e3d259bbee17a2c8a7e/man/glmQLFTest.Rd",
+        "upstream": "edgeR man/glmQLFTest.Rd and man/glmQLFit.Rd",
+        "citation": "Amezquita RA et al. Orchestrating single-cell analysis with Bioconductor. Nat Methods 2020; Chen Y et al. edgeR 4.0. Nucleic Acids Res 2025.",
+        "doi": "10.1038/s41592-019-0654-x",
+        "reviewedAgainst": "Bioconductor 3.22 release"
+      },
+      "deviations": [
+        "Select one cell population and one sample per donor. Require four independent donors and three trait values per group with overlapping ranges. Optional additive batch and numeric terms share effects across groups.",
+        "Use TMM-normalized pseudobulks and robust quasi-likelihood tests. Report test minus reference log2 slope per trait unit with BH correction. Verify linearity and common support. No repeated measures."
+      ],
+      "parameters": [
+        {
+          "key": "sample-column",
+          "label": "Independent donor ID",
+          "type": "text",
+          "pattern": "column",
+          "role": "design",
+          "maxLength": 64,
+          "default": "donor"
+        },
+        {
+          "key": "exposure-column",
+          "label": "Group column",
+          "type": "text",
+          "pattern": "column",
+          "role": "design",
+          "maxLength": 64,
+          "default": "condition"
+        },
+        {
+          "key": "trait-column",
+          "label": "Continuous trait",
+          "type": "text",
+          "pattern": "column",
+          "role": "design",
+          "maxLength": 64,
+          "default": "age"
+        },
+        {
+          "key": "reference",
+          "type": "text",
+          "pattern": "labels",
+          "maxLength": 60,
+          "default": "control",
+          "role": "design",
+          "label": "Reference condition"
+        },
+        {
+          "key": "test",
+          "type": "text",
+          "pattern": "labels",
+          "maxLength": 60,
+          "default": "treated",
+          "role": "design",
+          "label": "Test condition"
+        },
+        {
+          "key": "batch-column",
+          "label": "Categorical batch (optional)",
+          "type": "text",
+          "pattern": "column",
+          "role": "design",
+          "maxLength": 64,
+          "default": ""
+        },
+        {
+          "key": "covariate-column",
+          "label": "Numeric covariate (optional)",
+          "type": "text",
+          "pattern": "column",
+          "role": "design",
+          "maxLength": 64,
+          "default": ""
+        },
+        {
+          "key": "min-cells",
+          "type": "integer",
+          "min": 1,
+          "max": 1000,
+          "default": 10,
+          "role": "design",
+          "label": "Minimum cells in every sample"
+        },
+        {
+          "key": "fdr",
+          "type": "number",
+          "min": 0.0001,
+          "max": 0.25,
+          "default": 0.05,
+          "role": "design",
+          "label": "FDR threshold for counts"
+        }
+      ],
+      "outputs": {
+        "summary": {
+          "type": "metrics",
+          "label": "Summary"
+        },
+        "samples": {
+          "type": "table",
+          "label": "Donor design"
+        },
+        "results": {
+          "type": "table",
+          "label": "Trait slopes and interaction tests"
+        }
+      },
+      "summaryOutput": "summary",
+      "metrics": [
+        {
+          "key": "n_samples",
+          "label": "donors",
+          "kind": "quality"
+        },
+        {
+          "key": "n_significant",
+          "label": "significant tests",
+          "kind": "inferential"
+        }
+      ],
+      "resources": {
+        "cpus": 1,
+        "memoryMiB": 16384,
+        "maxWallSeconds": 5400
+      },
+      "accepts": [
+        "seurat-multisample",
+        "trusted:subset-cells",
+        "trusted:recluster-integrate",
+        "trusted:label-clusters",
+        "trusted:cell-cycle",
+        "trusted:module-score",
+        "trusted:annotate-singler",
+        "trusted:score-ucell"
+      ]
     }
   ]
 }
