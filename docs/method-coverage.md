@@ -50,14 +50,14 @@ Run `npm run test:r-trusted-numerics` from a checkout with R and the trusted dep
 ### Input limitations to address
 
 - The standard spatial ZIP selects one HD bin size of at least 8 µm. Independently filtered paired resolutions, supplied 2 µm masks and separate references require prepared objects. A matched-area 16 µm comparison can be derived from one 8 µm capture. RCTD and landmark registration also require additional metadata or assays. Treat their numerical checks separately from standard upload support.
-- Xenium cell feature HDF5 control panels work for assigned counts. Single-section centroid and area import is available through the preparation script. Q20 and nuclear overlap summaries are available for matched CSV files. Individual positions, cell polygons and image coordinates still need an import path.
+- Xenium cell feature HDF5 control panels work for assigned counts. Single-section centroid and area import is available through the preparation script. Q20 and nuclear overlap summaries are available for matched CSV files. Simple cell polygons are supported. Individual molecule positions and full segmentation masks still need an import path.
 - The authors’ [NicheNet resources](https://doi.org/10.5281/zenodo.7074290) returned HTTP 403 from this workspace. NATMI estimates specificity and CellChat compares inferred networks. Neither substitutes for ligand-to-target activity or MultiNicheNet donor modeling.
 - [CopyKAT](https://github.com/navinlabcode/copykat/blob/01924c0999bb660064da8d3e1561615ac6efb76f/R/copykat.R) writes multiple files directly. Review return-value-only alternatives and reference gene-order requirements before packaging. RNA velocity now accepts matched spliced and unspliced feature types in one capture.
 
 ### Open work
 
 - [NicheNet](https://doi.org/10.1038/s41592-019-0667-5) and [MultiNicheNet](https://github.com/saeyslab/multinichenetr) need offline species-specific resources. Single-ligand NicheNet accepts local priors. Reduced MultiNicheNet group ranking is available. Full-resource validation, expression specificity and per-sample MultiNicheNet ranking remain open. The comparison workflow below covers descriptive CellChat.
-- Xenium polygon and molecule import, whole-slide HD 2 µm import and image segmentation, deformable tissue registration, direct two-input reference jobs and more general covariate models remain open. Verify input contracts before extending these workflows.
+- Xenium multi-part polygon and molecule position import, whole-slide HD 2 µm import and image segmentation, deformable tissue registration, direct two-input reference jobs and more general covariate models remain open. Verify input contracts before extending these workflows.
 - Reassess RNA velocity, CNV, raw repertoire import and motif-pruned regulatory networks against literature and available data types before declaring coverage complete.
 
 ## Continued verification
@@ -459,3 +459,9 @@ A synthetic barcode and gene ordering test recovered 200/200 held-out Seurat lab
 [GraphST](https://doi.org/10.1038/s41467-023-36796-3) uses [EEE classification](https://github.com/JinmiaoChenLab/GraphST/blob/d62b0b7b6cd38ee285f3ac8cd67b7341a10bcc74/GraphST/utils.py#L9-L70), as does [STAGATE](https://github.com/QIFEIDKN/STAGATE_pyG/blob/ae1158ca8cf1eb6bb8ee198298552d44c9ac21db/STAGATE_pyG/utils.py#L202-L227). This imports the classification step only. Select a prespecified component count and an existing reduction. Use pca.banksy for spatial context. Plain PCA ignores proximity. BANKSY graph clustering uses a resolution parameter. The mixture instead assumes equal within-component covariance and returns membership uncertainty. Avoid inferring anatomical certainty from a high posterior or treating domains as biological replicates.
 
 A simulated 300-location section recovered both 150-location regions exactly. Repeated runs matched. Missing image and excessive embedding dimensions were rejected.
+
+### xenium-morphology · verified on ordered boundaries
+
+[QuPath](https://doi.org/10.1038/s41598-017-17204-5) and [shape formulas](https://github.com/qupath/qupath/blob/4e6bfc31904be7ee39c10d457149cb962002e1f2/qupath-core-processing/src/main/java/qupath/lib/analysis/features/ObjectMeasurements.java#L368-L387) define circularity as 4π times area divided by squared perimeter and solidity as area divided by convex hull area. [Seurat](https://github.com/satijalab/seurat/blob/51b449b477fd3f63593f6c783daaac8d72a06dc6/R/preprocessing.R#L2750-L2793) supports Xenium cell boundaries. Compare with xenium-qc for nuclear and reported cell areas. Simplified polygons can deviate from pixel masks.
+
+Checked reverse barcode ordering, a filtered cell, clockwise concave and closed square boundaries, exact areas and perimeters, solidity 3/3.5, circularity π/4 and one flagged discrepancy among nine cells. Missing barcodes and a self-intersection failed. Real-section validation remains open.

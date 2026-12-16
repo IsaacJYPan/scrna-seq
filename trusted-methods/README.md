@@ -65,6 +65,7 @@ See the [study-design review](../docs/study-designs.md) for assay-specific examp
 | `score-aucell` | AUCell vignette | sc/snRNA | Per-cell signature recovery AUC |
 | `sample-gsva` | GSVA vignette | sc/snRNA | Sample-level GSVA or ssGSEA enrichment |
 | `sample-mds` | limma plotMDS | sc/snRNA | Sample distances and ordination |
+| `xenium-morphology` | QuPath shape measurements | Xenium | Measure simple cell polygons and flag area discrepancies |
 | `spatial-mclust` | GraphST and STAGATE clustering step | Visium, imaging | Estimate mixture domains and membership uncertainty |
 | `pseudobulk-quality-weights` | limma voomWithQualityWeights | scRNA, snRNA | Estimate donor precision and test adjusted effects |
 | `communication-multinichenet` | MultiNicheNet group prioritization, reduced | scRNA, snRNA | Rank signaling changes in one directed population pair across donors |
@@ -187,6 +188,8 @@ For `xenium-transcripts`, append `transcripts.csv.gz` as a fourth argument. Use 
 
 Upload `section.h5` as a single 10x HDF5 capture. Set QC thresholds for the targeted panel. Bulk RNA defaults may remove most cells. The loader creates a centroid field named `xenium`. For `xenium-qc`, choose `field`, `cell_area` and `nucleus_area`. For neighborhood analysis after labeling, choose the centroid image or metadata columns `x`, `y` and `field`. Coordinates retain Xenium micrometers and areas retain square micrometers. The field label is local to this section. Preserve the run and section identifiers separately.
 
+For `xenium-morphology`, run `Rscript scripts/prepare-boundaries.R section.h5 cell_boundaries.csv.gz shapes.h5` after geometry preparation and upload shapes.h5. Keep the native vertex order within each cell and use cell_id, vertex_x and vertex_y in µm. Supply every barcode, one simple polygon per cell with 3 to 128 distinct corners and optional closing vertex. For datasets over one million vertex rows prepare a matched subset of all inputs first. The worker rejects crossing edges and duplicate corners. The default review flag denotes an absolute area difference above 20% of the reported area. Inspect the original mask before excluding any cell.
+
 ## Paired V(D)J assignments
 
 Run the local preparation script with R, hdf5r and digest once per capture. Use the matching Cell Ranger filtered contig annotations and expression matrix. Barcode names can recur across runs, so verify the source pairing.
@@ -253,7 +256,7 @@ Upload the prepared file as one capture. Set minCells and minFeatures to zero, d
 
 ## Known gaps
 
-- Xenium molecule positions, boundary polygons, histology and multi-section import still need support. CosMx and MERFISH require prepared objects.
+- Xenium molecule positions, multi-part polygons, histology and multi-section import still need support. CosMx and MERFISH require prepared objects.
 - References can be combined locally from raw gene matrices. Direct two-file jobs and integration of separately processed objects remain unsupported.
 - **Not covered:** Dynamical RNA velocity, CNV inference,
   raw repertoire assembly, ATAC/multiome, and motif pruning of candidate networks. These are candidates for

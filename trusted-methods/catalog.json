@@ -11204,6 +11204,91 @@
         "trusted:visium-hd-sketch",
         "seurat-qc-cluster"
       ]
+    },
+    {
+      "key": "xenium-morphology",
+      "version": "1.0.0",
+      "title": "Xenium cell polygon morphology",
+      "summary": "Measure area, perimeter, circularity and solidity from ordered cell boundaries and flag differences from reported areas.",
+      "category": "qc",
+      "modalities": [
+        "imaging"
+      ],
+      "entry": "methods/xenium-morphology.R",
+      "packages": [
+        "SeuratObject"
+      ],
+      "provenance": {
+        "kind": "paper-repository",
+        "title": "QuPath polygon shape measurements",
+        "url": "https://github.com/qupath/qupath/blob/4e6bfc31904be7ee39c10d457149cb962002e1f2/qupath-core-processing/src/main/java/qupath/lib/analysis/features/ObjectMeasurements.java#L368-L387",
+        "upstream": "QuPath ObjectMeasurements.java shape features",
+        "reviewedAgainst": "qupath/qupath 4e6bfc31904be7ee39c10d457149cb962002e1f2",
+        "citation": "Bankhead et al. QuPath: Open source software for digital pathology image analysis. Scientific Reports, 2017.",
+        "doi": "10.1038/s41598-017-17204-5"
+      },
+      "deviations": [
+        "Prepare one Xenium section with geometry and ordered cell polygons in micrometers. Only simple single-part boundaries without holes, 3 to 128 distinct vertices and at most one million input rows are supported.",
+        "Use direct polygon formulas in R. Compare simplified polygon areas to original reported areas as a diagnostic. A discrepancy alone does not establish segmentation error or justify removing cells."
+      ],
+      "parameters": [
+        {
+          "key": "tolerance",
+          "type": "number",
+          "min": 0,
+          "max": 5,
+          "default": 0.2,
+          "role": "design",
+          "label": "Relative area discrepancy for review"
+        }
+      ],
+      "outputs": {
+        "summary": {
+          "type": "metrics",
+          "label": "Summary"
+        },
+        "cells": {
+          "type": "table",
+          "label": "Shape measurements and area review flags"
+        }
+      },
+      "summaryOutput": "summary",
+      "metrics": [
+        {
+          "key": "n_cells",
+          "label": "measured cells",
+          "kind": "quality"
+        },
+        {
+          "key": "n_review",
+          "label": "cells for review",
+          "kind": "quality"
+        },
+        {
+          "key": "median_circularity",
+          "label": "median circularity",
+          "kind": "descriptive"
+        },
+        {
+          "key": "median_solidity",
+          "label": "median solidity",
+          "kind": "descriptive"
+        }
+      ],
+      "resources": {
+        "cpus": 1,
+        "memoryMiB": 16384,
+        "maxWallSeconds": 5400
+      },
+      "accepts": [
+        "trusted:label-clusters",
+        "trusted:recluster-integrate",
+        "trusted:subset-cells",
+        "trusted:annotate-singler",
+        "trusted:spatial-banksy",
+        "seurat-qc-cluster",
+        "trusted:xenium-controls"
+      ]
     }
   ]
 }

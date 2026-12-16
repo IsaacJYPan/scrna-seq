@@ -184,6 +184,12 @@ run_seurat_pipeline_core <- function(p, read_gene_expression, output_path,
       obj <- SeuratObject::AddMetaData(obj,geometry)
       if (!is.null(attr(layers,"unassigned",exact=TRUE)))
         obj@misc$xenium_unassigned <- attr(layers,"unassigned",exact=TRUE)
+      boundaries <- attr(layers,"boundaries",exact=TRUE)
+      if (!is.null(boundaries)) {
+        boundaries[,1] <- match(colnames(rna)[boundaries[,1]],colnames(obj))
+        obj@misc$xenium_boundaries <- boundaries[!is.na(boundaries[,1]),,drop=FALSE]
+        obj@misc$xenium_boundary_ids <- colnames(obj)
+      }
       obj$field <- "xenium"
       obj[["xenium"]] <- SeuratObject::CreateFOV(geometry[c("x","y")],type="centroids",assay="RNA")
     }
@@ -600,6 +606,18 @@ read_capture_h5 <- function(filename) {
       colnames(q) <- c("gene_calls","gene_q20","nuclear_q20")
       values <- cbind(values,q)
       attr(layers,"unassigned") <- c(u,length(cells))
+    }
+    if (file$exists("matrix/cairn_boundaries_v1")) {
+      vertices <- file[["matrix/cairn_boundaries_v1"]]
+      dims <- vertices$dims
+      if (length(dims)!=2 || dims[2]!=3 || dims[1]>1e6 || dims[1]<3*length(cells))
+        stop("Invalid Xenium polygon dimensions.")
+      v <- vertices[,]
+      if (!is.numeric(v) || any(!is.finite(v)) || any(v[,1]!=floor(v[,1]) | v[,1]<1 | v[,1]>length(cells)))
+        stop("Invalid Xenium vertices.")
+      n <- tabulate(v[,1],length(cells))
+      if (any(n<3 | n>129)) stop("Check Xenium vertex counts.")
+      attr(layers,"boundaries") <- v
     }
     attr(layers,"xenium_geometry") <- as.data.frame(values)
   }
