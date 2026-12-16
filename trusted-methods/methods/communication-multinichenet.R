@@ -45,6 +45,10 @@ estimate <- function(pop) {
   bulk <- as.matrix(counts %*% map)
   colnames(bulk) <- info$sample_id
   y <- edgeR::DGEList(bulk)
+  # MultiNicheNet expression processing uses all genes for TMM before the DE filter.
+  log_cpm <- log2(edgeR::cpm(edgeR::calcNormFactors(y),log=FALSE)+1)
+  group_means <- cbind(control=rowMeans(log_cpm[,info$treated==0,drop=FALSE]),
+                       test=rowMeans(log_cpm[,info$treated==1,drop=FALSE]))
   keep <- edgeR::filterByExpr(y,design=design)
   if (sum(keep)<20) stop("Insufficient expressed genes for normalization.")
   y <- edgeR::calcNormFactors(y[keep,,keep.lib.sizes=FALSE])
@@ -53,7 +57,7 @@ estimate <- function(pop) {
   test <- edgeR::glmQLFTest(model,coef=ncol(design))$table
   test$fdr <- p.adjust(test$PValue,"BH")
   fractions <- as.matrix((counts[rownames(test),,drop=FALSE]>0)%*%map)
-  list(test=test,n=n,detected=sweep(fractions,2,n,"/")>=params[["min-fraction"]])
+  list(test=test,n=n,expression=group_means,detected=sweep(fractions,2,n,"/")>=params[["min-fraction"]])
 }
 s <- estimate(sender)
 r <- estimate(receiver)
@@ -98,7 +102,18 @@ pairs$ligand_de <- de_score(s$test,pairs$ligand)
 pairs$receptor_de <- de_score(r$test,pairs$receptor)
 pairs$corrected_aupr <- activity[pairs$ligand]
 pairs$activity <- scaled[match(pairs$ligand,ligands)]
-pairs$priority <- (pairs$ligand_de+pairs$receptor_de+pairs$support+pairs$activity)/4
+# Define the specificity universe explicitly as the two populations in both conditions.
+specificity <- function(genes,selected) {
+  values <- cbind(s$expression[genes,,drop=FALSE],r$expression[genes,,drop=FALSE])
+  low <- apply(values,1,min)
+  span <- apply(values,1,max)-low
+  if (any(!is.finite(span) | span<=0)) stop("Constant expression across all population-condition means.")
+  .001+(selected[genes,"test"]-low)/span
+}
+pairs$ligand_specificity <- specificity(pairs$ligand,s$expression)
+pairs$receptor_specificity <- specificity(pairs$receptor,r$expression)
+pairs$priority_four <- (pairs$ligand_de+pairs$receptor_de+pairs$support+pairs$activity)/4
+pairs$priority <- (4*pairs$priority_four+pairs$ligand_specificity+pairs$receptor_specificity)/6
 pairs$ligand_logFC <- s$test[pairs$ligand,"logFC"]
 pairs$receptor_logFC <- r$test[pairs$receptor,"logFC"]
 write_output("results",pairs[order(-pairs$priority),])

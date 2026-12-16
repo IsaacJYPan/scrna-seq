@@ -79,7 +79,7 @@ See the [study-design review](../docs/study-designs.md) for assay-specific examp
 | `xenium-morphology` | QuPath shape measurements | Xenium | Measure simple cell polygons and flag area discrepancies |
 | `spatial-mclust` | GraphST and STAGATE clustering step | Visium, imaging | Estimate mixture domains and membership uncertainty |
 | `pseudobulk-quality-weights` | limma voomWithQualityWeights | scRNA, snRNA | Estimate donor precision and test adjusted effects |
-| `communication-multinichenet` | MultiNicheNet group prioritization, reduced | scRNA, snRNA | Rank signaling changes in one directed population pair across donors |
+| `communication-multinichenet` | MultiNicheNet group prioritization, two populations | scRNA, snRNA | Rank signaling changes in one directed population pair across donors |
 | `communication-nichenet` | NicheNet · Browaeys et al. | scRNA, snRNA | Rank single ligands against a receiver response with offline priors |
 | `spatial-icp` | STUtility iterative closest points | Visium, imaging | Align two overlapping sections from tissue coordinates |
 | `composition-permanova` | vegan adonis2 | scRNA, snRNA, imaging | Test overall composition with independent or paired specimens |
@@ -245,7 +245,7 @@ Upload prepared.h5 as a single capture, cluster and label populations. In `commu
 
 For `communication-multinichenet`, prepare **exactly one** of the captures with the shared prior and include it in a multi-sample run. Supply identical measured gene symbols across all captures, set minCells to zero and record sample, condition and donor IDs. Label both populations in every specimen. Use at least three independent donors per condition or three complete pairs. Specify the two conditions in order. Only targets induced in the test condition contribute positive labels. At least three induced targets, ten remaining targets, 20 background genes and three eligible ligands are required.
 
-The reduced score averages ligand and receptor differential expression evidence, scaled ligand activity and the fraction of test specimens detecting both partners. Detection must pass in at least half of test specimens. Expression specificity across other cell types and per-sample ranking are omitted. The activity offset of 0.001 allows priorities slightly above one. Interpret priorities as relative rankings within this analysis. Only receiver gene tests have reported FDRs.
+Version 2 averages ligand and receptor differential expression evidence, scaled ligand activity, joint detection support and two expression specificity terms. Detection must pass in at least half of test specimens. Each specificity term compares the test population’s mean log2(TMM CPM + 1) against the range of that gene across both populations and both conditions. The 0.001 offsets allow priorities slightly above one. The earlier mean is retained in `priority_four`. Other populations and sample-level ranking are omitted. Interpret priorities as relative rankings within this analysis. Only receiver gene tests have reported FDRs.
 
 ## Sample covariates for multi-sample analysis
 

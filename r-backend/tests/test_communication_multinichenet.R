@@ -71,6 +71,10 @@ stopifnot(isTRUE(a@misc$nichenet$multi_sample))
 z <- run(a)
 r <- z$results
 print(head(r,3))
+stopifnot(abs(r$ligand_specificity[1]-1.001)<1e-10,
+          abs(r$receptor_specificity[1]-1.001)<1e-10,
+          all(abs(r$priority-rowMeans(r[c("ligand_de","receptor_de","support","activity",
+                                         "ligand_specificity","receptor_specificity")]))<1e-10))
 print(z$summary)
 stopifnot(r$ligand[1]==lr$from[1],r$receptor[1]==lr$to[1],r$priority[1]>.99,
           abs(r$corrected_aupr[1]-(1-15/nrow(prior)))<1e-6,

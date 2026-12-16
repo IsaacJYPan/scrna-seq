@@ -58,7 +58,7 @@ Run `npm run test:r-trusted-numerics` from a checkout with R and the trusted dep
 
 ### Open work
 
-- [NicheNet](https://doi.org/10.1038/s41592-019-0667-5) and [MultiNicheNet](https://github.com/saeyslab/multinichenetr) need offline species-specific resources. Single-ligand NicheNet accepts local priors. Reduced MultiNicheNet group ranking is available. Full-resource validation, expression specificity and per-sample MultiNicheNet ranking remain open. The comparison workflow below covers descriptive CellChat.
+- [NicheNet](https://doi.org/10.1038/s41592-019-0667-5) and [MultiNicheNet](https://github.com/saeyslab/multinichenetr) need offline species-specific resources. Single-ligand NicheNet accepts local priors. Two-population MultiNicheNet group ranking includes expression specificity. Full-resource validation, broader population panels and per-sample MultiNicheNet ranking remain open. The comparison workflow below covers descriptive CellChat.
 - Xenium multi-part polygons, whole-slide HD 2 µm import and image segmentation, deformable tissue registration, direct two-input reference jobs and more general covariate models remain open. Verify input contracts before extending these workflows.
 - Reassess RNA velocity, CNV, raw repertoire import and motif-pruned regulatory networks against literature and available data types before declaring coverage complete.
 
@@ -537,3 +537,9 @@ The private scientific image now passes the velocity source copy step. Both loca
 ### transfer-expression · verified on a synthetic reference bundle
 
 [Stuart et al.](https://doi.org/10.1016/j.cell.2019.05.031) and [continuous transfer](https://github.com/satijalab/seurat/blob/51b449b477fd3f63593f6c783daaac8d72a06dc6/R/integration.R#L3269-L3274) support feature imputation alongside classification. One held-out marker projected onto 200 query cells with correlation 0.9999998 against simulated class on well-separated populations. The HDF5 test covered shuffled feature order, barcode alignment, target exclusion, missing genes and leakage rejection. Synthetic separation does not estimate real cross-platform accuracy. Keep predictions out of count-based tests.
+
+### communication-multinichenet 2.0.0 · six-term group ranking
+
+Added the two missing expression terms using [TMM log CPM and group averaging](https://github.com/saeyslab/multinichenetr/blob/f1db92cf1ef72fee6edfa570d0bd6055d943a064/R/expression_processing.R#L270-L278) and [population-condition scaling](https://github.com/saeyslab/multinichenetr/blob/f1db92cf1ef72fee6edfa570d0bd6055d943a064/R/prioritization.R#L131-L138). The comparison set is explicitly limited to the two populations and two conditions. Retained the original mean in priority_four. Rebuild and review the updated package before use. This extends one existing method.
+
+Both 12-capture fixtures passed with simulated priors and the authors’ 104-ligand target subset using synthetic receptor edges. Both planted specificity terms were 1.001, the six-term priority was 1.0005 and the planted pair ranked first for paired and independent fits. Invalid designs still failed. The subset cannot establish performance on a full prior or clinical cohort.

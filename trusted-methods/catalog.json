@@ -10715,8 +10715,8 @@
     },
     {
       "key": "communication-multinichenet",
-      "version": "1.0.0",
-      "title": "Reduced MultiNicheNet group prioritization",
+      "version": "2.0.0",
+      "title": "MultiNicheNet group prioritization for two populations",
       "summary": "Prioritize ligand-receptor pairs with induced receiver targets across independent or paired donors in two conditions.",
       "category": "differential",
       "modalities": [
@@ -10743,7 +10743,7 @@
       },
       "deviations": [
         "Prepare exactly one capture with the shared NicheNet priors. Use identical feature sets and minCells zero. One sender and receiver with at least three donors per arm or three complete pairs.",
-        "Fit robust edgeR pseudobulks. Score induced targets only. Average two differential expression ranks, scaled ligand activity and joint detection support across test specimens. Omit expression specificity and sample-level ranking. No composite significance test or full package equivalence."
+        "Fit robust edgeR pseudobulks. Score induced targets only. Average two DE ranks, scaled activity, joint support and two expression specificity scores over the selected populations and conditions. Also return the original four-term mean. Omit sample-level ranking. No composite significance test or full package equivalence."
       ],
       "parameters": [
         {
