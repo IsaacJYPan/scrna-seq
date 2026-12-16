@@ -23,7 +23,7 @@ used to choose a trial.
 | `condition-pseudobulk` | Replicate-aware condition DE | `condition.pseudobulk_de.v1` | Accepted result of `seurat-qc-cluster`, `seurat-multisample` (cluster stage or later) | `contrastId` | selectable: `sampleCount`, `testedCellTypeCount`, `testedGeneCount`; inferential (not selectable): `significantResultCount` |
 | `study-workbench` | Multi-condition biological investigation and figures | `explore.summarize.v1` | Accepted result of `seurat-qc-cluster`, `seurat-multisample` (cluster stage or later) | `groupMap`, `conditionName`, `contrastId`, `targetGroup`, `species` | selectable: `nCells` |
 
-## Trusted method library (64)
+## Trusted method library (65)
 
 Each method is one R file and one entry in
 [`trusted-methods/catalog.json`](../trusted-methods/README.md), run in the isolated
@@ -95,3 +95,4 @@ sandbox under job type `trusted.method.v1`.
 | `chromosome-expression` | Reference-centered chromosomal expression | `trusted.method.v1` | Accepted result of `seurat-qc-cluster`, `seurat-multisample`, `subset-cells`, `recluster-integrate`, `label-clusters`, `cell-cycle`, `module-score`, `annotate-singler`, `score-ucell` | `group-column`, `reference`, `query`, `half-window`, `cutoff` | selectable: `n_genes`, `n_autosomes` |
 | `communication-pseudobulk` | Differential ligand and receptor expression | `trusted.method.v1` | Accepted result of `seurat-multisample`, `subset-cells`, `recluster-integrate`, `label-clusters`, `cell-cycle`, `module-score`, `annotate-singler`, `score-ucell` | `design`, `sample-column`, `donor-column`, `condition-column`, `reference`, `test`, `cell-type-column`, `sender`, `receiver`, `species`, `min-cells` | selectable: `n_donors`, `n_pairs` |
 | `sample-mds` | Pseudobulk sample distances | `trusted.method.v1` | Accepted result of `seurat-multisample`, `subset-cells`, `recluster-integrate`, `label-clusters`, `cell-cycle`, `module-score`, `annotate-singler`, `score-ucell` | `sample-column`, `group-column`, `min-cells`, `top` | selectable: `n_samples`, `n_genes` |
+| `spatial-ligand-receptor` | Spatial ligand–receptor association | `trusted.method.v1` | Accepted result of `spatial-seurat`, `subset-cells`, `recluster-integrate`, `label-clusters`, `module-score`, `annotate-singler`, `spatial-banksy`, `spatial-niches`, `visium-hd-sketch`, `visium-hd-segments` | `assay`, `coordinates`, `image`, `field-column`, `x-column`, `y-column`, `ligand`, `receptor`, `radius`, `permutations` | selectable: `n_locations`, `n_edges`; inferential (not selectable): `p_value` |

@@ -65,6 +65,7 @@ See the [study-design review](../docs/study-designs.md) for assay-specific examp
 | `score-aucell` | AUCell vignette | sc/snRNA | Per-cell signature recovery AUC |
 | `sample-gsva` | GSVA vignette | sc/snRNA | Sample-level GSVA or ssGSEA enrichment |
 | `sample-mds` | limma plotMDS | sc/snRNA | Sample distances and ordination |
+| `spatial-ligand-receptor` | LIANA+ bivariate Moran | Visium and imaging | Spatial association of one measured pair |
 | `sample-progeny` | PROGENy vignette | sc/snRNA | Weighted pathway response footprints by sample |
 | `sample-diversity` | vegan diversity examples | sc/snRNA, imaging | Richness, evenness and dominance by sample |
 | `sample-dorothea` | decoupleR TF vignette | sc/snRNA | Signed regulon activity by sample |

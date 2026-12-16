@@ -250,3 +250,7 @@ The checked-in catalog reached its previous 60-method limit. The library loader 
 ### module-score · existing workflow correction and numerical check
 
 The Seurat matched-control fixture scored two opposing five-gene signatures across 100 cells. Both group means favored the planted group. An existing score column was previously overwritten. The method now rejects output and temporary column collisions, missing group labels, insufficient gene coverage and incomplete scores. This correction does not add a method. The database-backed and release suites passed 94 tests through communication-pseudobulk with a 30-second test timeout.
+
+### spatial-ligand-receptor · verified with BiocNeighbors 2.0.1
+
+[LIANA+](https://doi.org/10.1038/s41556-024-01469-w) and [global statistic](https://github.com/saezlab/liana-py/blob/148323c95f68f3598c53e623d15c8673a7f776b5/src/liana/method/sp/_bivariate/_global_functions.py). Specify one known single-gene pair and a radius in the units of the coordinates. The symmetric statistic measures association across adjacent locations. Joint shuffling preserves same-location co-expression but destroys spatial structure. Shared tissue domains can produce strong association without signaling. This test cannot determine direction or compare donors. Adjust for multiplicity across separately requested pairs. The 100-location fixture verifies 180 undirected edges, statistics ±8/9, a two-sided p-value of 0.001, matching image coordinates, and rejection of mixed sections, identical genes and an empty graph.

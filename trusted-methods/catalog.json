@@ -8248,6 +8248,175 @@
         "trusted:annotate-singler",
         "trusted:score-ucell"
       ]
+    },
+    {
+      "key": "spatial-ligand-receptor",
+      "version": "1.0.0",
+      "title": "Spatial ligand–receptor association",
+      "summary": "Test a prespecified gene pair for spatial association in one field using a global bivariate Moran statistic.",
+      "category": "spatial",
+      "modalities": [
+        "visium",
+        "imaging"
+      ],
+      "entry": "methods/spatial-ligand-receptor.R",
+      "packages": [
+        "BiocNeighbors",
+        "SeuratObject",
+        "Matrix"
+      ],
+      "provenance": {
+        "kind": "paper-repository",
+        "title": "LIANA+ global bivariate Moran",
+        "url": "https://github.com/saezlab/liana-py/blob/148323c95f68f3598c53e623d15c8673a7f776b5/src/liana/method/sp/_bivariate/_global_functions.py",
+        "upstream": "liana/method/sp/_bivariate/_global_functions.py and sp/_utils.py",
+        "citation": "Dimitrov et al. LIANA+ provides an all-in-one framework for cell–cell communication inference. Nature Cell Biology, 2024.",
+        "doi": "10.1038/s41556-024-01469-w",
+        "reviewedAgainst": "saezlab/liana-py 148323c95f68f3598c53e623d15c8673a7f776b5"
+      },
+      "deviations": [
+        "Use log counts per 10,000 and a binary Euclidean radius graph without self edges. Require every location to have a neighbor.",
+        "Shuffle paired profiles together and use a two-sided Monte Carlo test with plus-one correction. No automatic interaction lookup or complex scoring."
+      ],
+      "parameters": [
+        {
+          "key": "assay",
+          "label": "Raw count assay",
+          "type": "text",
+          "pattern": "column",
+          "role": "design",
+          "maxLength": 64,
+          "default": "Spatial"
+        },
+        {
+          "key": "coordinates",
+          "label": "Coordinate source",
+          "type": "choice",
+          "role": "design",
+          "options": [
+            "image",
+            "metadata"
+          ],
+          "default": "image"
+        },
+        {
+          "key": "image",
+          "label": "Image name (blank for a single image)",
+          "type": "text",
+          "pattern": "column",
+          "role": "design",
+          "maxLength": 64,
+          "default": ""
+        },
+        {
+          "key": "field-column",
+          "label": "Field or section ID",
+          "type": "text",
+          "pattern": "column",
+          "role": "design",
+          "maxLength": 64,
+          "default": "field"
+        },
+        {
+          "key": "x-column",
+          "label": "Horizontal coordinate",
+          "type": "text",
+          "pattern": "column",
+          "role": "design",
+          "maxLength": 64,
+          "default": "x"
+        },
+        {
+          "key": "y-column",
+          "label": "Vertical coordinate",
+          "type": "text",
+          "pattern": "column",
+          "role": "design",
+          "maxLength": 64,
+          "default": "y"
+        },
+        {
+          "key": "ligand",
+          "label": "Ligand symbol",
+          "type": "text",
+          "pattern": "genes",
+          "role": "design",
+          "maxLength": 40,
+          "default": "CXCL12"
+        },
+        {
+          "key": "receptor",
+          "label": "Receptor symbol",
+          "type": "text",
+          "pattern": "genes",
+          "role": "design",
+          "maxLength": 40,
+          "default": "CXCR4"
+        },
+        {
+          "key": "radius",
+          "type": "number",
+          "min": 0.001,
+          "max": 100000,
+          "default": 100,
+          "role": "design",
+          "label": "Radius in coordinate units"
+        },
+        {
+          "key": "permutations",
+          "type": "integer",
+          "min": 99,
+          "max": 10000,
+          "default": 999,
+          "role": "design",
+          "label": "Permutations"
+        }
+      ],
+      "outputs": {
+        "summary": {
+          "type": "metrics",
+          "label": "Summary"
+        },
+        "results": {
+          "type": "table",
+          "label": "Global bivariate association"
+        }
+      },
+      "summaryOutput": "summary",
+      "metrics": [
+        {
+          "key": "n_locations",
+          "label": "locations",
+          "kind": "quality"
+        },
+        {
+          "key": "n_edges",
+          "label": "neighbor pairs",
+          "kind": "quality"
+        },
+        {
+          "key": "p_value",
+          "label": "permutation p-value",
+          "kind": "inferential"
+        }
+      ],
+      "resources": {
+        "cpus": 1,
+        "memoryMiB": 16384,
+        "maxWallSeconds": 5400
+      },
+      "accepts": [
+        "spatial-seurat",
+        "trusted:subset-cells",
+        "trusted:recluster-integrate",
+        "trusted:label-clusters",
+        "trusted:module-score",
+        "trusted:annotate-singler",
+        "trusted:spatial-banksy",
+        "trusted:spatial-niches",
+        "trusted:visium-hd-sketch",
+        "trusted:visium-hd-segments"
+      ]
     }
   ]
 }
