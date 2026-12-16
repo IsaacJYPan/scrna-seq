@@ -66,7 +66,7 @@ Run `npm run test:r-trusted-numerics` from a checkout with R and the trusted dep
 ### Open work
 
 - [NicheNet](https://doi.org/10.1038/s41592-019-0667-5) and [MultiNicheNet](https://github.com/saeyslab/multinichenetr) need offline species-specific resources. Single-ligand NicheNet accepts local priors. Two-population MultiNicheNet group ranking includes expression specificity. Specimen profiles are available. Full-resource validation and broader population panels remain open. The comparison workflow below covers descriptive CellChat.
-- Xenium polygons with holes, whole-slide HD 2 µm import and image segmentation, landmark-free deformable tissue registration, direct two-input reference jobs and more general covariate models remain open. Verify input contracts before extending these workflows.
+- Xenium polygons with holes, whole-slide HD 2 µm import and image segmentation, full-resolution deformable image registration, direct two-input reference jobs and more general covariate models remain open. Verify input contracts before extending these workflows.
 - Reassess RNA velocity, CNV, raw repertoire import and motif-pruned regulatory networks against literature and available data types before declaring coverage complete.
 
 ## Continued verification
@@ -640,3 +640,9 @@ The [author workflow](https://github.com/jinworks/CellChat/blob/a0d3b2d231d46c87
 ### normalize-adt · verified locally with dsb 2.0.1
 
 [Mulè et al.](https://doi.org/10.1038/s41467-022-29356-8) and the [no-empty-droplet tutorial](https://github.com/cran/dsb/blob/c69aafaa537361762969aae8793dec9ffdaaa987/vignettes/no_empty_drops.Rmd#L30-L40) support a filtered capture with a separate ADT assay. Use measured empty droplets when possible. The empirical negative population assumption can fail for ubiquitous proteins. The DSB data layer preserves the original ADT counts used by CLR-based WNN. In 400 cells with 32 proteins, two opposing markers separated by over 1.5 units both with two isotypes and without controls. Missing control names failed.
+
+### spatial-cpd · verified locally against pycpd
+
+[Coherent point drift](https://doi.org/10.1109/TPAMI.2010.46) estimates a smooth displacement field without the matched landmarks of TPS. Use rigid ICP first for rotation and inspect comparable tissue masks. [Spateo](https://github.com/aristoteleo/spateo-release/blob/1bd8a35e6e7b0dfc712d76b1c32987dc06652774/spateo/alignment/methods/morpho_class.py) also models molecular features. Here geometry alone can erase real biological differences. Sampled Jacobians cannot exclude folds elsewhere.
+
+On a shuffled 120-point nonlinear warp, the 15th update matched [pycpd](https://github.com/siavashk/pycpd/blob/e5ca02d2501fb4b633c1664de939c336ffa2349e/pycpd/deformable_registration.py) to 8.4e-15 normalized units. Final bidirectional RMSE was 0.000012 with complete coverage. Collinear coordinates failed.

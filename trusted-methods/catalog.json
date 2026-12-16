@@ -14593,6 +14593,150 @@
         "trusted:subset-cells",
         "trusted:demultiplex-hto"
       ]
+    },
+    {
+      "key": "spatial-cpd",
+      "version": "1.0.0",
+      "title": "Nonrigid coherent point drift",
+      "summary": "Register two already oriented tissue masks using smooth displacements without matched landmarks.",
+      "category": "spatial",
+      "modalities": [
+        "visium",
+        "imaging"
+      ],
+      "entry": "methods/spatial-cpd.R",
+      "packages": [
+        "RANN",
+        "SeuratObject"
+      ],
+      "provenance": {
+        "kind": "paper-repository",
+        "title": "Deformable CPD",
+        "upstream": "pycpd/deformable_registration.py",
+        "url": "https://github.com/siavashk/pycpd/blob/e5ca02d2501fb4b633c1664de939c336ffa2349e/pycpd/deformable_registration.py",
+        "reviewedAgainst": "pycpd e5ca02d2501fb4b633c1664de939c336ffa2349e",
+        "citation": "Myronenko and Song. Point set registration: coherent point drift. IEEE TPAMI, 2010.",
+        "doi": "10.1109/TPAMI.2010.46"
+      },
+      "deviations": [
+        "R implementation of full Gaussian CPD. Use 20 to 400 representative points per field in common units with similar coverage and orientation. Center both and scale by reference RMS spread. No outlier component.",
+        "Inspect warped_x and warped_y, coverage and sampled Jacobians. No guarantee against folds between points. Nearest neighbors do not establish cell identity. No expression or image information used."
+      ],
+      "parameters": [
+        {
+          "key": "field-column",
+          "label": "Field or section ID",
+          "type": "text",
+          "pattern": "column",
+          "role": "design",
+          "maxLength": 64,
+          "default": "field"
+        },
+        {
+          "key": "x-column",
+          "label": "Horizontal coordinate",
+          "type": "text",
+          "pattern": "column",
+          "role": "design",
+          "maxLength": 64,
+          "default": "x"
+        },
+        {
+          "key": "y-column",
+          "label": "Vertical coordinate",
+          "type": "text",
+          "pattern": "column",
+          "role": "design",
+          "maxLength": 64,
+          "default": "y"
+        },
+        {
+          "key": "reference",
+          "label": "Reference field",
+          "type": "text",
+          "pattern": "labels",
+          "role": "design",
+          "maxLength": 40,
+          "default": "A"
+        },
+        {
+          "key": "moving",
+          "label": "Moving field",
+          "type": "text",
+          "pattern": "labels",
+          "role": "design",
+          "maxLength": 40,
+          "default": "B"
+        },
+        {
+          "key": "width",
+          "type": "number",
+          "min": 0.1,
+          "max": 3,
+          "default": 0.6,
+          "role": "design",
+          "label": "Kernel width in reference spread units"
+        },
+        {
+          "key": "penalty",
+          "type": "number",
+          "min": 0.1,
+          "max": 100,
+          "default": 3,
+          "role": "design",
+          "label": "Smoothness penalty"
+        }
+      ],
+      "outputs": {
+        "summary": {
+          "type": "metrics",
+          "label": "Summary"
+        },
+        "analysis": {
+          "type": "rds",
+          "label": "Analysis with warped coordinates"
+        },
+        "matches": {
+          "type": "table",
+          "label": "Local displacements and matches"
+        }
+      },
+      "summaryOutput": "summary",
+      "metrics": [
+        {
+          "key": "rmse",
+          "label": "bidirectional RMSE",
+          "kind": "quality"
+        },
+        {
+          "key": "iterations",
+          "label": "iterations",
+          "kind": "quality"
+        },
+        {
+          "key": "coverage",
+          "label": "fraction of reference points selected",
+          "kind": "quality"
+        }
+      ],
+      "resources": {
+        "cpus": 1,
+        "memoryMiB": 16384,
+        "maxWallSeconds": 5400
+      },
+      "accepts": [
+        "spatial-seurat",
+        "trusted:subset-cells",
+        "trusted:recluster-integrate",
+        "trusted:label-clusters",
+        "trusted:module-score",
+        "trusted:annotate-singler",
+        "trusted:spatial-banksy",
+        "trusted:spatial-niches",
+        "trusted:visium-hd-sketch",
+        "seurat-multisample",
+        "trusted:spatial-icp"
+      ]
     }
   ]
 }

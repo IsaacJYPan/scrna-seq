@@ -82,6 +82,7 @@ See the [study-design review](../docs/study-designs.md) for assay-specific examp
 | `communication-roles` | CellChat | sc/snRNA | Pathway centrality |
 | `programs-nmf` | RcppML | sc/snRNA | Overlapping gene programs |
 | `normalize-adt` | dsb | scRNA + ADT | Filtered CITE-seq background correction |
+| `spatial-cpd` | Coherent point drift | Visium, imaging | Nonrigid point registration |
 | `sample-mds` | limma plotMDS | sc/snRNA | Sample distances and ordination |
 | `xenium-marker-purity` | Marco Salas et al. benchmark | Xenium | Compare rare joint detections with a matching cellular reference |
 | `donor-dream` | variancePartition dream | scRNA, snRNA | Gene-specific random intercepts for repeated specimens |
