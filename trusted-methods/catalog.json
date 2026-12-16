@@ -12273,6 +12273,117 @@
       "accepts": [
         "seurat-qc-cluster"
       ]
+    },
+    {
+      "key": "integration-asw",
+      "version": "1.0.0",
+      "title": "Cell identity and batch silhouettes",
+      "summary": "Measure biological label separation and within-label batch mixing separately on the same saved embedding.",
+      "category": "integration",
+      "modalities": [
+        "scrna",
+        "snrna"
+      ],
+      "entry": "methods/integration-asw.R",
+      "packages": [
+        "cluster",
+        "SeuratObject"
+      ],
+      "provenance": {
+        "kind": "paper-repository",
+        "title": "scIB silhouette and silhouette_batch",
+        "url": "https://github.com/theislab/scib/blob/cd67913396b4c0430710b3d90f1d1841f5fa4468/scib/metrics/silhouette.py",
+        "upstream": "theislab/scib scib/metrics/silhouette.py",
+        "reviewedAgainst": "scIB cd67913396b4c0430710b3d90f1d1841f5fa4468",
+        "citation": "Luecken et al. Benchmarking atlas-level data integration in single-cell genomics. Nature Methods, 2022.",
+        "doi": "10.1038/s41592-021-01336-8"
+      },
+      "deviations": [
+        "Compute exact Euclidean silhouettes in R for at most 5000 cells. Require two or more independently annotated populations and two cells per batch in every population. Reject collapsed embeddings.",
+        "Average scaled label widths across cells and one minus absolute batch widths equally across populations. Higher is better for both. Batch mixing can obscure biology in confounded designs."
+      ],
+      "parameters": [
+        {
+          "key": "reduction",
+          "label": "Embedding",
+          "type": "text",
+          "pattern": "column",
+          "role": "design",
+          "maxLength": 64,
+          "default": "pca"
+        },
+        {
+          "key": "dims",
+          "type": "integer",
+          "min": 2,
+          "max": 100,
+          "default": 20,
+          "role": "design",
+          "label": "Dimensions"
+        },
+        {
+          "key": "batch-column",
+          "label": "Technical batch",
+          "type": "text",
+          "pattern": "column",
+          "role": "design",
+          "maxLength": 64,
+          "default": "batch"
+        },
+        {
+          "key": "label-column",
+          "label": "Independent biological label",
+          "type": "text",
+          "pattern": "column",
+          "role": "design",
+          "maxLength": 64,
+          "default": "cell_type"
+        }
+      ],
+      "outputs": {
+        "summary": {
+          "type": "metrics",
+          "label": "Summary"
+        },
+        "groups": {
+          "type": "table",
+          "label": "Silhouette scores by population"
+        }
+      },
+      "summaryOutput": "summary",
+      "metrics": [
+        {
+          "key": "n_groups",
+          "label": "populations",
+          "kind": "quality"
+        },
+        {
+          "key": "label_asw",
+          "label": "scaled label silhouette",
+          "kind": "quality"
+        },
+        {
+          "key": "batch_asw",
+          "label": "batch mixing silhouette",
+          "kind": "quality"
+        }
+      ],
+      "resources": {
+        "cpus": 1,
+        "memoryMiB": 16384,
+        "maxWallSeconds": 5400
+      },
+      "accepts": [
+        "seurat-multisample",
+        "trusted:subset-cells",
+        "trusted:recluster-integrate",
+        "trusted:label-clusters",
+        "trusted:cell-cycle",
+        "trusted:module-score",
+        "trusted:annotate-singler",
+        "trusted:score-ucell",
+        "trusted:integration-fastmnn"
+      ]
     }
   ]
 }

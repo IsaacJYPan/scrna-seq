@@ -525,3 +525,7 @@ A clean reference match scored one. Ten extra joint detections yielded directed 
 The [offline adapter](../scripts/prepare-xenium-parquet.mjs) projects cells, transcripts and ordered boundaries into the existing CSV workflows in 65,536-row batches. Four Vitest cases passed including multi-group reads, leading zeros, quoted features, boolean overlap, unassigned molecules, missing columns, malformed overlap and overwrite refusal. No new method counted. Vendor-scale memory and codec coverage remain unverified.
 
 The private scientific image now passes the velocity source copy step. Both local build attempts stopped at BiocManager because the CRAN index was inaccessible (HTTP 403 on the host). Rebuild on a network with CRAN and Bioconductor access before deployment.
+
+### integration-asw · verified locally
+
+[Luecken et al.](https://doi.org/10.1038/s41592-021-01336-8) compare integration methods on both goals. The [scIB implementation](https://github.com/theislab/scib/blob/cd67913396b4c0430710b3d90f1d1841f5fa4468/scib/metrics/silhouette.py) uses global distances for labels and within-label distances for batches. kBET instead tests local batch composition. Supply independent labels, balanced coverage and at most 5,000 cells. Exact eight-cell geometry matched hand calculations for both scores (0.9154322 and 0.5333333) within 1e-12 using cluster 2.1.8.1. Complete confounding and one label failed.

@@ -64,6 +64,7 @@ See the [study-design review](../docs/study-designs.md) for assay-specific examp
 | `score-ucell` | UCell basic vignette | sc/snRNA | Within-cell rank signatures |
 | `score-aucell` | AUCell vignette | sc/snRNA | Per-cell signature recovery AUC |
 | `sample-gsva` | GSVA vignette | sc/snRNA | Sample-level GSVA or ssGSEA enrichment |
+| `integration-asw` | scIB | sc/snRNA | Biological separation and batch mixing |
 | `sample-mds` | limma plotMDS | sc/snRNA | Sample distances and ordination |
 | `xenium-marker-purity` | Marco Salas et al. benchmark | Xenium | Compare rare joint detections with a matching cellular reference |
 | `donor-dream` | variancePartition dream | scRNA, snRNA | Gene-specific random intercepts for repeated specimens |
