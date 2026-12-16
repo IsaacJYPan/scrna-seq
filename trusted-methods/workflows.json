@@ -106,7 +106,7 @@
     {
       "id": "imaging-niches",
       "name": "Imaging spatial niches",
-      "version": "1.0.0",
+      "version": "1.1.0",
       "description": "Reference annotation, cellular niches, and spatially variable genes for an image-based (Xenium, CosMx, MERFISH) analysis.",
       "steps": [
         {

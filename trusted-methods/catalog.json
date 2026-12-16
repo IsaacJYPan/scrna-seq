@@ -1263,16 +1263,20 @@
     },
     {
       "key": "spatial-niches",
-      "version": "1.0.0",
+      "version": "1.1.0",
       "title": "Cellular niches (Seurat BuildNicheAssay)",
-      "summary": "Groups cells into niches by k-means on the cell-type composition of their spatial neighbors, as in Seurat's image-based (Xenium) vignette.",
+      "summary": "Cluster cell-type neighborhoods in one image or across prepared fields, keeping nearest-neighbor searches within field.",
       "category": "spatial",
       "modalities": [
         "imaging"
       ],
       "entry": "methods/spatial-niches.R",
       "packages": [
-        "Seurat"
+        "Seurat",
+        "SeuratObject",
+        "Matrix",
+        "RANN",
+        "ggplot2"
       ],
       "provenance": {
         "kind": "vignette",
@@ -1284,7 +1288,8 @@
         "reviewedAgainst": "Seurat 5.x"
       },
       "deviations": [
-        "Store character niche labels and restore the original default assay. Require a single complete field with distinct, aligned cell centroids."
+        "Image mode uses a single complete field with aligned centroids. Restore the default assay and store character labels.",
+        "Metadata mode uses x, y and field from prepared sections. Construct exact nearest-neighbor counts separately within each field including the focal cell. Jointly scale profiles and cluster across all fields. Larger fields contribute more observations. No donor hypothesis test."
       ],
       "parameters": [
         {
@@ -1295,6 +1300,17 @@
           "default": "cell_type",
           "role": "design",
           "label": "Cell type column"
+        },
+        {
+          "key": "coordinates",
+          "label": "Coordinate source",
+          "type": "choice",
+          "role": "design",
+          "options": [
+            "image",
+            "metadata"
+          ],
+          "default": "image"
         },
         {
           "key": "fov",
@@ -1375,7 +1391,8 @@
         "trusted:recluster-integrate",
         "trusted:subset-cells",
         "trusted:annotate-singler",
-        "trusted:spatial-banksy"
+        "trusted:spatial-banksy",
+        "seurat-multisample"
       ]
     },
     {
@@ -4357,7 +4374,8 @@
         "trusted:module-score",
         "trusted:annotate-singler",
         "trusted:spatial-banksy",
-        "trusted:spatial-niches"
+        "trusted:spatial-niches",
+        "seurat-multisample"
       ]
     },
     {

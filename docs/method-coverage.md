@@ -595,3 +595,7 @@ The [author sample table](https://github.com/saeyslab/multinichenetr/blob/f1db92
 ### Nested spatial input checkpoint
 
 The section adapter now carries optional cell_type and niches labels from per-barcode CSV files. The merged HDF5 fixture preserved labels including spaces and plus signs in two shuffled sections. Empty labels and inconsistent columns failed. Use consistent annotation definitions across sections. No additional method counted.
+
+### spatial-niches 1.1.0 · shared niche definitions
+
+Extended the [Seurat neighborhood workflow](https://satijalab.org/seurat/articles/seurat5_spatial_vignette_2) to independently construct field graphs and jointly scale and cluster profiles. Prepare [annotated sections](../trusted-methods/README.md#section-coordinates-and-registration) with common cell labels. Original FOV tests passed. Two coincident fields occupied by different populations showed no cross-field contributions. Swapping two domains between fields retained consistent niche identity with 50 observations per domain per field. Duplicate centroids within a field failed. Rebuild the imaging-niches combination at 1.1.0. No extra method counted.

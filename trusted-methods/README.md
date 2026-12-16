@@ -209,6 +209,8 @@ Upload both outputs in a multi-sample run. Name the samples A and B. Keep minCel
 
 For nested field analyses, run the same converter on each independent field with optional `cell_type` and `niches` columns. Supply the same columns throughout. Keep the landmark column blank if unused. Use unique sample names for fields and record the donor_code and condition of every field. With common labels across all sections, run `niche-glmm` directly on the multi-sample result. Use field IDs globally unique to donor and condition.
 
+To discover comparable niches instead, provide `cell_type` and omit `niches`. Run `spatial-niches` in metadata mode on the combined checkpoint. Nearest-neighbor search stays within each field, including the focal cell as in Seurat. A single clustering defines labels across fields. Large fields contribute more cells to the clustering. Inspect each field before selecting the niche-abundance or niche-glmm comparison. Avoid selecting a niche for a confirmatory test from observed condition separation.
+
 ## Xenium cell coordinates and areas
 
 For [Xenium Onboard Analysis Parquet tables](https://www.10xgenomics.com/support/software/xenium-onboard-analysis/latest/analysis/outputs/xoa-output-understanding-outputs), run the relevant conversions from the repository root with Node 24 and npm dependencies installed.
