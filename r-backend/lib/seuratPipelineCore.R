@@ -179,6 +179,7 @@ run_seurat_pipeline_core <- function(p, read_gene_expression, output_path,
     if (!is.null(hd)) {
       if (multi_sample) stop("Analyze one 2 um region per capture.")
       obj <- SeuratObject::AddMetaData(obj,hd[colnames(obj),,drop=FALSE])
+      obj@misc$hd_stain <- attr(layers,"hd_stain",exact=TRUE)
       obj@misc$hd_shared <- attr(layers,"hd_shared",exact=TRUE)
     }
     paired_clone <- attr(layers,"paired_clonotype",exact=TRUE)
@@ -628,6 +629,15 @@ read_capture_h5 <- function(filename) {
       stop("Invalid 2 um segment labels.")
     grid <- data.frame(array_row=as.integer(substr(cells,9,13)),array_col=as.integer(substr(cells,15,19)))
     if (anyDuplicated(grid)) stop("Duplicate HD bin coordinates.")
+    if (file$exists("matrix/cairn_hd_stain_v1")) {
+      ds <- file[["matrix/cairn_hd_stain_v1"]]
+      if (length(ds$dims)!=2 || prod(ds$dims)>4000000 || any(ids!=0) ||
+          file$exists("matrix/cairn_hd_shared_v1")) stop("Invalid HD stain dimensions or conflicting labels.")
+      pixels <- ds[,]
+      if (!is.numeric(pixels) || any(!is.finite(pixels)) || any(pixels<0 | pixels>1))
+        stop("Use normalized grayscale intensities.")
+      attr(layers,"hd_stain") <- list(image=pixels,barcodes=cells)
+    }
     if (file$exists("matrix/cairn_hd_shared_v1")) {
       parts <- file[["matrix/cairn_hd_shared_v1"]]
       shape <- parts$dims

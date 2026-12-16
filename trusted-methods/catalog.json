@@ -7522,7 +7522,7 @@
     },
     {
       "key": "visium-hd-segments",
-      "version": "1.0.0",
+      "version": "1.1.0",
       "title": "Visium HD bins to segmented profiles",
       "summary": "Requires preannotated 2 µm bins unavailable in the standard ZIP loader. Aggregate by segment with optional nearest-label expansion.",
       "category": "spatial",
@@ -7644,7 +7644,8 @@
       },
       "accepts": [
         "spatial-seurat",
-        "seurat-qc-cluster"
+        "seurat-qc-cluster",
+        "trusted:visium-hd-watershed"
       ]
     },
     {
@@ -14903,6 +14904,116 @@
         "trusted:module-score",
         "trusted:annotate-singler",
         "trusted:score-ucell"
+      ]
+    },
+    {
+      "key": "visium-hd-watershed",
+      "version": "1.0.0",
+      "title": "Watershed segmentation of registered HD nuclei",
+      "summary": "Separate bright nuclei on an aligned grayscale stain and assign 2 micrometer bins by their centers.",
+      "category": "spatial",
+      "modalities": [
+        "visium"
+      ],
+      "entry": "methods/visium-hd-watershed.R",
+      "packages": [
+        "EBImage",
+        "SeuratObject"
+      ],
+      "provenance": {
+        "kind": "vignette",
+        "title": "EBImage EBImage-introduction",
+        "url": "https://github.com/bioc/EBImage/blob/6f9e0ab7863da69645a0c341a7a1e4aba631132b/vignettes/EBImage-introduction.Rmd",
+        "upstream": "EBImage vignettes/EBImage-introduction.Rmd",
+        "citation": "Pau et al. EBImage, an R package for image processing with applications to cellular phenotypes. Bioinformatics, 2010.",
+        "doi": "10.1093/bioinformatics/btq046",
+        "reviewedAgainst": "EBImage 4.52.0 (Bioconductor 3.22)"
+      },
+      "deviations": [
+        "Use one aligned bright nuclear stain PNG at 1 to 20 pixels per bin with up to four million pixels. Keep every prepared barcode. Registration must be verified externally. This does not process H&E or identify cell membranes.",
+        "Threshold intensities and watershed the foreground distance map. Filter by area and sample the central pixel, choosing lower right for even scales. Border objects can be truncated. Review calls before running visium-hd-segments on RNA."
+      ],
+      "parameters": [
+        {
+          "key": "threshold",
+          "type": "number",
+          "min": 0.001,
+          "max": 0.999,
+          "default": 0.5,
+          "role": "design",
+          "label": "Foreground intensity above"
+        },
+        {
+          "key": "tolerance",
+          "type": "number",
+          "min": 0.1,
+          "max": 10,
+          "default": 1,
+          "role": "design",
+          "label": "Peak tolerance in micrometers"
+        },
+        {
+          "key": "min-area",
+          "type": "integer",
+          "min": 1,
+          "max": 1000,
+          "default": 10,
+          "role": "design",
+          "label": "Minimum nuclear area in square micrometers"
+        },
+        {
+          "key": "max-area",
+          "type": "integer",
+          "min": 2,
+          "max": 2000,
+          "default": 150,
+          "role": "design",
+          "label": "Maximum nuclear area in square micrometers"
+        }
+      ],
+      "outputs": {
+        "summary": {
+          "type": "metrics",
+          "label": "Summary"
+        },
+        "analysis": {
+          "type": "rds",
+          "label": "Bins with segment IDs"
+        },
+        "nuclei": {
+          "type": "table",
+          "label": "Detected nuclei"
+        },
+        "assignments": {
+          "type": "table",
+          "label": "Bin labels"
+        }
+      },
+      "summaryOutput": "summary",
+      "metrics": [
+        {
+          "key": "n_segments",
+          "label": "nuclei",
+          "kind": "quality"
+        },
+        {
+          "key": "n_assigned",
+          "label": "assigned bins",
+          "kind": "quality"
+        },
+        {
+          "key": "n_background",
+          "label": "background bins",
+          "kind": "quality"
+        }
+      ],
+      "resources": {
+        "cpus": 1,
+        "memoryMiB": 16384,
+        "maxWallSeconds": 5400
+      },
+      "accepts": [
+        "seurat-qc-cluster"
       ]
     }
   ]

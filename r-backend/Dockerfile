@@ -18,6 +18,7 @@ RUN apt-get update -qq && apt-get install -y --no-install-recommends \
     libfribidi-dev \
     libpng-dev \
     libtiff5-dev \
+    libfftw3-dev \
     libjpeg-dev \
     patch \
     && rm -rf /var/lib/apt/lists/*
@@ -97,7 +98,7 @@ ARG INSTALL_TRUSTED_METHOD_PACKAGES=false
 COPY install-velocity.R /tmp/install-velocity.R
 RUN if [ "$INSTALL_TRUSTED_METHOD_PACKAGES" = "true" ]; then \
       install-r-packages trusted-method-cran -e "install.packages(c('harmony', 'lme4', 'ape', 'RANN', 'mclust', 'flexmix', 'ROCR', 'caTools', 'spatstat.explore', 'spatstat.geom', 'vegan', 'babelgene'), repos='https://cloud.r-project.org/'); install.packages('https://cloud.r-project.org/src/contrib/Archive/msigdbr/msigdbr_7.5.1.tar.gz', repos=NULL, type='source'); stopifnot(as.character(packageVersion('msigdbr')) == '7.5.1')" \
-      && install-r-packages trusted-method-bioconductor -e "BiocManager::install(c('SingleCellExperiment', 'scDblFinder', 'scmap', 'SPOTlight', 'SpaNorm', 'SpatialExperiment', 'SummarizedExperiment', 'crumblr', 'variancePartition', 'WGCNA', 'miQC', 'DNAcopy', 'MAST', 'celda', 'speckle', 'miloR', 'UCell', 'tradeSeq', 'destiny', 'bluster', 'scran', 'scuttle', 'GENIE3', 'DropletUtils', 'DESeq2', 'GSVA', 'progeny', 'decoupleR', 'dorothea', 'statmod', 'AUCell', 'slingshot', 'SingleR', 'celldex', 'pcaMethods', 'batchelor', 'Banksy'), ask=FALSE, update=FALSE)" \
+      && install-r-packages trusted-method-bioconductor -e "BiocManager::install(c('SingleCellExperiment', 'scDblFinder', 'EBImage', 'scmap', 'SPOTlight', 'SpaNorm', 'SpatialExperiment', 'SummarizedExperiment', 'crumblr', 'variancePartition', 'WGCNA', 'miQC', 'DNAcopy', 'MAST', 'celda', 'speckle', 'miloR', 'UCell', 'tradeSeq', 'destiny', 'bluster', 'scran', 'scuttle', 'GENIE3', 'DropletUtils', 'DESeq2', 'GSVA', 'progeny', 'decoupleR', 'dorothea', 'statmod', 'AUCell', 'slingshot', 'SingleR', 'celldex', 'pcaMethods', 'batchelor', 'Banksy'), ask=FALSE, update=FALSE)" \
       && install-r-packages trusted-method-rcppml -e "remotes::install_github('cran/RcppML@10d0c0f9a7706a18036186d50b21b7600b6e08a3', upgrade='never')" \
       && install-r-packages trusted-method-dsb -e "remotes::install_github('cran/dsb@c69aafaa537361762969aae8793dec9ffdaaa987', upgrade='never')" \
       && install-r-packages trusted-method-doubletfinder -e "remotes::install_github('chris-mcginnis-ucsf/DoubletFinder@1b244d8f0d54b4b1cb4365639931bbb16f01e1cd', upgrade='never')" \
@@ -112,7 +113,7 @@ RUN if [ "$INSTALL_TRUSTED_METHOD_PACKAGES" = "true" ]; then \
       && Rscript -e "loc <- AnnotationDbi::select(org.Hs.eg.db::org.Hs.eg.db, keys='TP53', keytype='SYMBOL', columns='CHRLOC'); stopifnot(any(loc[['CHRLOCCHR']]=='17' & is.finite(loc[['CHRLOC']])))" \
       && install-r-packages trusted-method-references -e "dir.create('/opt/cairn/references', recursive=TRUE); for (name in c('HumanPrimaryCellAtlasData', 'BlueprintEncodeData', 'MonacoImmuneData', 'DatabaseImmuneCellExpressionData', 'MouseRNAseqData', 'ImmGenData')) saveRDS(getExportedValue('celldex', name)(), file.path('/opt/cairn/references', paste0(name, '.rds')))" \
       && chmod -R a+rX /opt/cairn/references \
-      && Rscript -e "required <- c('cluster', 'dsb', 'RcppML', 'kBET', 'harmony', 'lme4', 'ape', 'RANN', 'mclust', 'flexmix', 'ROCR', 'caTools', 'spatstat.explore', 'spatstat.geom', 'vegan', 'msigdbr', 'SingleCellExperiment', 'scDblFinder', 'scmap', 'SPOTlight', 'SpaNorm', 'SpatialExperiment', 'SummarizedExperiment', 'crumblr', 'variancePartition', 'WGCNA', 'miQC', 'DNAcopy', 'MAST', 'celda', 'speckle', 'miloR', 'UCell', 'tradeSeq', 'destiny', 'bluster', 'scran', 'scuttle', 'GENIE3', 'DropletUtils', 'DESeq2', 'GSVA', 'progeny', 'decoupleR', 'dorothea', 'statmod', 'AUCell', 'slingshot', 'SingleR', 'celldex', 'batchelor', 'Banksy', 'DoubletFinder', 'velocyto.R', 'SPARK', 'lisi', 'SoupX', 'spacexr', 'SeuratWrappers'); missing <- required[!vapply(required, requireNamespace, logical(1), quietly=TRUE)]; if (length(missing)) stop('Missing trusted-method packages: ', paste(missing, collapse=', '))"; \
+      && Rscript -e "required <- c('cluster', 'dsb', 'RcppML', 'kBET', 'harmony', 'lme4', 'ape', 'RANN', 'mclust', 'flexmix', 'ROCR', 'caTools', 'spatstat.explore', 'spatstat.geom', 'vegan', 'msigdbr', 'SingleCellExperiment', 'scDblFinder', 'EBImage', 'scmap', 'SPOTlight', 'SpaNorm', 'SpatialExperiment', 'SummarizedExperiment', 'crumblr', 'variancePartition', 'WGCNA', 'miQC', 'DNAcopy', 'MAST', 'celda', 'speckle', 'miloR', 'UCell', 'tradeSeq', 'destiny', 'bluster', 'scran', 'scuttle', 'GENIE3', 'DropletUtils', 'DESeq2', 'GSVA', 'progeny', 'decoupleR', 'dorothea', 'statmod', 'AUCell', 'slingshot', 'SingleR', 'celldex', 'batchelor', 'Banksy', 'DoubletFinder', 'velocyto.R', 'SPARK', 'lisi', 'SoupX', 'spacexr', 'SeuratWrappers'); missing <- required[!vapply(required, requireNamespace, logical(1), quietly=TRUE)]; if (length(missing)) stop('Missing trusted-method packages: ', paste(missing, collapse=', '))"; \
     else \
       echo "Skipping trusted-method packages. Set INSTALL_TRUSTED_METHOD_PACKAGES=true to include them."; \
     fi

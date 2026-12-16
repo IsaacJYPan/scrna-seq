@@ -84,6 +84,7 @@ See the [study-design review](../docs/study-designs.md) for assay-specific examp
 | `normalize-adt` | dsb | scRNA + ADT | Filtered CITE-seq background correction |
 | `spatial-cpd` | Coherent point drift | Visium, imaging | Nonrigid point registration |
 | `pseudobulk-slopes` | edgeR | sc/snRNA | Group by continuous trait interaction |
+| `visium-hd-watershed` | EBImage | Visium HD | Registered nuclear segmentation |
 | `sample-mds` | limma plotMDS | sc/snRNA | Sample distances and ordination |
 | `xenium-marker-purity` | Marco Salas et al. benchmark | Xenium | Compare rare joint detections with a matching cellular reference |
 | `donor-dream` | variancePartition dream | scRNA, snRNA | Gene-specific random intercepts for repeated specimens |
@@ -339,3 +340,9 @@ each catalog entry's `packages` field.
 Run `Rscript scripts/prepare-hd-cells.R filtered_feature_bc_matrix.h5 labels.csv cells.h5` on the square_002um matrix locally with hdf5r and Matrix. Provide barcode and segment_id columns covering **every filtered barcode**, one positive integer per segment (up to nine digits) or 0 for background. Use one library and 2 to 200000 nonempty segments with distinct centroids. Inspect assigned and background UMI totals. This streams counts and sums hard assignments with no expansion. Keep enough RAM for all barcode labels, column pointers and the final sparse segment matrix. For fractional or ambiguous labels use the regional workflow.
 
 Upload cells.h5 as a single 10x capture or one per sample. Segment identifiers become barcodes. Coordinates are unweighted bin centers in array micrometers (x, y and field metadata). Select RNA and metadata coordinates. For spatial methods accepting `trusted:subset-cells`, first select the field or annotated population with subset-cells. Check each method's size limit. No tissue image accompanies these data.
+
+### Segment a registered HD nuclear stain
+
+With the local R package png installed, run `Rscript scripts/prepare-hd-region.R filtered.h5 barcodes.csv region.h5 stain.png`. Supply a barcode column without segment_id for a single region of up to 100000 bins. Align the grayscale bright nuclear stain to the array first. The top left pixel starts at the top left edge of the minimum row and column. Rows increase downwards and columns to the right. Crop through the far edges of the maximum row and column, including any gaps. Use a common integer 1 to 20 pixels per bin on both axes and at most four million pixels. Check orientation using known landmarks.
+
+Upload as one capture and keep all bins through QC. Run `visium-hd-watershed`. Review assigned barcodes and nuclear areas against the original stain, especially at image boundaries. Run `visium-hd-segments` 1.1.0 on this output with RNA and radius zero for nuclear counts. A positive radius approximates expansion around nuclei.

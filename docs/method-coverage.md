@@ -66,7 +66,7 @@ Run `npm run test:r-trusted-numerics` from a checkout with R and the trusted dep
 ### Open work
 
 - [NicheNet](https://doi.org/10.1038/s41592-019-0667-5) and [MultiNicheNet](https://github.com/saeyslab/multinichenetr) need offline species-specific resources. Single-ligand NicheNet accepts local priors. Two-population MultiNicheNet group ranking includes expression specificity. Specimen profiles are available. Full-resource validation and broader population panels remain open. The comparison workflow below covers descriptive CellChat.
-- Raw whole-slide HD bin upload and image segmentation, full-resolution deformable image registration, direct two-input reference jobs and more general covariate models remain open. Verify input contracts before extending these workflows.
+- Raw whole-slide HD bin upload and whole-slide image segmentation, full-resolution deformable image registration, direct two-input reference jobs and more general covariate models remain open. Verify input contracts before extending these workflows.
 - Reassess RNA velocity, CNV, raw repertoire import and motif-pruned regulatory networks against literature and available data types before declaring coverage complete.
 
 ## Continued verification
@@ -660,3 +660,9 @@ Use the [even-odd rule](https://www.w3.org/TR/SVG2/painting.html#FillRulePropert
 [Bin2cell](https://doi.org/10.1093/bioinformatics/btae546) motivates collapsing bins before analysis. The [local converter](../scripts/prepare-hd-cells.R) streams sparse counts for all filtered 2 µm bins with supplied hard labels. It keeps the barcode map and cell totals in memory. The worker accepts validated section coordinates on single captures as well as multi-section jobs. Raw whole-slide bin upload remains outside the server contract.
 
 With shuffled labels and six blocks, 5100 assigned and 1665 background UMIs reconciled exactly, including the loaded coordinates. Missing and duplicated barcodes failed. The multi-section regression passed. A separate sparse simulation of one million bins and 50000 segments returned 500000 entries of two UMIs each. This tests scale on synthetic data only. No additional method counted.
+
+### visium-hd-watershed · verified locally with EBImage 4.52.0
+
+[Pau et al.](https://doi.org/10.1093/bioinformatics/btq046) and the [EBImage tutorial](https://github.com/bioc/EBImage/blob/6f9e0ab7863da69645a0c341a7a1e4aba631132b/vignettes/EBImage-introduction.Rmd#L550-L557) describe distance-map watershed. This uses a calibrated threshold on a registered bright nuclear stain. Bin2cell also supports learned segmentation. Stain alignment, H&E processing and whole-cell boundaries remain separate questions.
+
+A simulated 600-bin HDF5 region with a 4-pixel-per-bin PNG passed through QC, segmentation and aggregation. Two touching nuclei separated, a third was retained, a tiny artifact was removed and 55 assigned bins reconciled with excluded UMIs. Dropped bins failed. Reimport visium-hd-segments 1.1.0 to chain both workflows.
