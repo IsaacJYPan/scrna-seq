@@ -1,6 +1,55 @@
+# Keep only aggregate diagnostics. Match assigned Q20 gene totals to the matrix.
+summarize_xenium <- function(path, matrix_group, ids, chunk=100000L) {
+  features <- matrix_group[["features/name"]][]
+  types <- matrix_group[["features/feature_type"]][]
+  if (anyDuplicated(features) || !any(types=="Gene Expression")) stop("Expected unique Xenium features.")
+  con <- if (grepl("[.]gz$",path)) gzfile(path,"rt") else file(path,"rt")
+  on.exit(close(con))
+  header <- readLines(con,n=1L)
+  headers <- names(read.csv(text=header,check.names=FALSE))
+  fields <- c("feature_name","cell_id","qv","overlaps_nucleus")
+  if (anyDuplicated(headers) || !all(fields %in% headers)) stop("Missing Xenium transcript fields.")
+  totals <- matrix(0,length(ids),3)
+  unassigned <- c(0,0)
+  repeat {
+    lines <- readLines(con,n=chunk)
+    if (!length(lines)) break
+    d <- read.csv(text=c(header,lines),colClasses=ifelse(headers %in% fields,"character","NULL"),
+                  check.names=FALSE,na.strings=character())
+    gene <- match(d$feature_name,features)
+    if (anyNA(gene)) stop("Unrecognized feature in transcripts.")
+    d <- d[types[gene]=="Gene Expression",,drop=FALSE]
+    cell <- match(d$cell_id,ids)
+    q <- as.numeric(d$qv)
+    if (any(!is.finite(q) | q<0) || any(!d$overlaps_nucleus %in% c("0","1")) ||
+        any(is.na(cell) & d$cell_id!="UNASSIGNED")) stop("Check QV, nuclear overlap and cell IDs.")
+    high <- q>=20
+    unassigned <- unassigned+c(sum(is.na(cell)),sum(is.na(cell) & high))
+    totals <- totals+cbind(tabulate(cell,length(ids)),tabulate(cell[high],length(ids)),
+                           tabulate(cell[high & d$overlaps_nucleus=="1"],length(ids)))
+  }
+  ptr <- as.numeric(matrix_group[["indptr"]][])
+  indices <- matrix_group[["indices"]]
+  data <- matrix_group[["data"]]
+  for (start in seq.int(1,length(ids),by=5000L)) {
+    rows <- start:min(start+4999L,length(ids))
+    p <- ptr[c(rows,max(rows)+1)]
+    if (p[1]==tail(p,1)) {
+      expected <- rep(0,length(rows))
+    } else {
+      i <- (p[1]+1):tail(p,1)
+      sums <- c(0,cumsum(data[i]*(types[indices[i]+1]=="Gene Expression")))
+      expected <- diff(sums[p-p[1]+1])
+    }
+    if (any(expected!=totals[rows,2])) stop("Q20 gene totals differ from the cell matrix.")
+  }
+  matrix_group[["cairn_xenium_q20"]] <- totals
+  matrix_group[["cairn_xenium_unassigned"]] <- unassigned
+}
+
 # Add Xenium cell geometry in barcode order to a copy of a 10x v3 feature H5.
 # This preparation runs locally before upload, outside the analysis worker.
-prepare_xenium <- function(matrix_path, cells_path, output_path) {
+prepare_xenium <- function(matrix_path, cells_path, output_path, transcripts=NULL) {
   if (file.exists(output_path)) stop("Choose a new output path.")
   cells <- utils::read.csv(cells_path, colClasses="character", check.names=FALSE,
                           stringsAsFactors=FALSE, row.names=NULL)
@@ -22,12 +71,13 @@ prepare_xenium <- function(matrix_path, cells_path, output_path) {
     if (any(!is.finite(geo)) || anyDuplicated(geo[,1:2,drop=FALSE]))
       stop("Use finite areas and distinct finite centroids.")
     h5[["matrix/cairn_xenium_v1"]] <- geo
+    if (!is.null(transcripts)) summarize_xenium(transcripts,h5[["matrix"]],ids)
   },finally=h5$close_all())
   if (!file.copy(temp,output_path,overwrite=FALSE)) stop("Could not write new output file.")
   invisible(output_path)
 }
 if (sys.nframe()==0L) {
   args <- commandArgs(trailingOnly=TRUE)
-  if (length(args)!=3) stop("Usage: Rscript scripts/prepare-xenium.R cell_feature_matrix.h5 cells.csv.gz output.h5")
-  prepare_xenium(args[1],args[2],args[3])
+  if (!length(args) %in% 3:4) stop("Usage: Rscript scripts/prepare-xenium.R cell_feature_matrix.h5 cells.csv.gz output.h5 [transcripts.csv.gz]")
+  do.call(prepare_xenium,as.list(args))
 }

@@ -41,13 +41,14 @@ Run `npm run test:r-trusted-numerics` from a checkout with R and the trusted dep
 | Through timecourse-interaction | All 94 tests passed with temporary PostgreSQL, including catalog approval and both Seurat worker suites. |
 | Numerical rerun through timecourse-interaction | All 57 R fixture scripts passed in one run, including RCTD, the manual batch, and trajectories. Later changes are tested separately. |
 | Through communication-permutation | All 94 approval, worker, inspection, trust and release tests passed against temporary PostgreSQL. |
+| Numerical rerun through communication-permutation | All 69 R fixtures passed together. Subsequent fixtures were run individually. |
 | Other numerical checks | LISI, SPARK-X, rigid registration, Xenium controls, cross-L and HD segment aggregation passed individual numerical fixtures. The HD segment fixture also exercises SPARK-X. |
 | Runtime boundary | Numerical tests used local R and the indicated package versions. No production image or approved project execution is implied. Packages and built-in approvals must be refreshed after code changes. |
 
 ### Input limitations to address
 
 - The standard spatial ZIP selects one HD bin size of at least 8 µm. Paired resolutions, supplied 2 µm masks and separate references require prepared objects. RCTD and landmark registration also require additional metadata or assays. Treat their numerical checks separately from standard upload support.
-- Xenium cell feature HDF5 control panels work for assigned counts. Single-section centroid and area import is available through the preparation script. Per-transcript quality, cell polygons and image coordinates still need an import path.
+- Xenium cell feature HDF5 control panels work for assigned counts. Single-section centroid and area import is available through the preparation script. Q20 and nuclear overlap summaries are available for matched CSV files. Individual positions, cell polygons and image coordinates still need an import path.
 - The authors’ [NicheNet resources](https://doi.org/10.5281/zenodo.7074290) returned HTTP 403 from this workspace. NATMI estimates specificity and CellChat compares inferred networks. Neither substitutes for ligand-to-target activity or MultiNicheNet donor modeling.
 - [CopyKAT](https://github.com/navinlabcode/copykat/blob/01924c0999bb660064da8d3e1561615ac6efb76f/R/copykat.R) writes multiple files directly. Review return-value-only alternatives and reference gene-order requirements before packaging. RNA velocity now accepts matched spliced and unspliced feature types in one capture.
 
@@ -396,3 +397,7 @@ On 1280 simulated cells across 16 donors, recovered detection log odds of 2.61 f
 [Olshen et al.](https://doi.org/10.1093/biostatistics/kxh008) and [DNAcopy code](https://github.com/bioc/DNAcopy/blob/174ee6180959d73ddcdd2eaf91cd656dacf96383/R/segment.R) establish CBS for DNA arrays. [Tirosh et al.](https://doi.org/10.1126/science.aad0501) motivate spatial ordering of genes in single-cell expression. This local adaptation estimates change points in median-centered pooled log2 CPM ratios. Use one human specimen and a matched diploid reference with at least 20 cells per group. Inspect the per-cell chromosome-expression workflow for heterogeneity hidden by pooling. Lineage programs, dropout and annotation gaps confound interpretation. Validate with DNA data. The deprecated CHRLOC annotation must remain available and coordinates depend on the installed database.
 
 The test recovered 61 genes around a planted 60-gene doubling (0.984 log2), a chromosome-wide decrease (−1.005), and shifts under 0.15 on five unaffected autosomes. It rejected sparse groups and insufficient loci. CopyKAT and single-cell clone calls remain open.
+
+### xenium-transcripts · verified with matched CSV and HDF5
+
+[Seurat QV convention](https://github.com/satijalab/seurat/blob/51b449b477fd3f63593f6c783daaac8d72a06dc6/R/preprocessing.R#L2574-L2576) and [Janesick et al.](https://doi.org/10.1038/s41467-023-43458-x) motivate reviewing molecular quality alongside cell-level diagnostics. This local summary includes unassigned gene calls. Negative probes and codewords remain separate in xenium-controls. Assignment and nuclear fractions reflect segmentation and cell biology as well as assay performance. Preserve all cells and genes. A chunked fixture recovered 46/48 calls at Q20, 45/46 assigned and 18/45 nuclear, ignored a control and returned an undefined fraction for an empty cell. Mismatched totals, unknown barcodes, invalid overlap, negative QV and filtered sections failed. Parquet, molecule positions and boundary polygons remain open.

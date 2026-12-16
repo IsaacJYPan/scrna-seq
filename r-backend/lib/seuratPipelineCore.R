@@ -166,6 +166,8 @@ run_seurat_pipeline_core <- function(p, read_gene_expression, output_path,
       if (multi_sample) stop("Use one Xenium section at a time.")
       geometry <- geometry[colnames(obj),,drop=FALSE]
       obj <- SeuratObject::AddMetaData(obj,geometry)
+      if (!is.null(attr(layers,"unassigned",exact=TRUE)))
+        obj@misc$xenium_unassigned <- attr(layers,"unassigned",exact=TRUE)
       obj$field <- "xenium"
       obj[["xenium"]] <- SeuratObject::CreateFOV(geometry[c("x","y")],type="centroids",assay="RNA")
     }
@@ -474,6 +476,21 @@ read_capture_h5 <- function(filename) {
     if (!is.numeric(values) || any(!is.finite(values)) || anyDuplicated(values[,1:2,drop=FALSE]))
       stop("Invalid Xenium geometry.")
     dimnames(values) <- list(cells,c("x","y","cell_area","nucleus_area"))
+    if (file$exists("matrix/cairn_xenium_q20")) {
+      q <- file[["matrix/cairn_xenium_q20"]]
+      u <- file[["matrix/cairn_xenium_unassigned"]]
+      if (!identical(as.integer(q$dims),c(length(cells),3L)) || !identical(as.integer(u$dims),2L))
+        stop("Invalid Xenium transcript dimensions.")
+      q <- q[,]
+      u <- u[]
+      if (!is.numeric(q) || !is.numeric(u) || any(!is.finite(c(q,u))) ||
+          any(c(q,u)<0 | c(q,u)!=floor(c(q,u))) || u[2]>u[1] ||
+          any(q[,3]>q[,2] | q[,2]>q[,1]) || any(q[,2]!=Matrix::colSums(layers[["Gene Expression"]])))
+        stop("Invalid Xenium transcript summaries.")
+      colnames(q) <- c("gene_calls","gene_q20","nuclear_q20")
+      values <- cbind(values,q)
+      attr(layers,"unassigned") <- c(u,length(cells))
+    }
     attr(layers,"xenium_geometry") <- as.data.frame(values)
   }
   if (!is.list(layers) || !all(c("Gene Expression",paired) %in% names(layers))) return(layers)

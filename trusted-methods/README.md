@@ -65,6 +65,7 @@ See the [study-design review](../docs/study-designs.md) for assay-specific examp
 | `score-aucell` | AUCell vignette | sc/snRNA | Per-cell signature recovery AUC |
 | `sample-gsva` | GSVA vignette | sc/snRNA | Sample-level GSVA or ssGSEA enrichment |
 | `sample-mds` | limma plotMDS | sc/snRNA | Sample distances and ordination |
+| `xenium-transcripts` | Seurat ReadXenium QV convention | Xenium | Check Q20 retention, assignment and nuclear overlap |
 | `expression-cbs` | DNAcopy · Olshen et al. | human scRNA, snRNA | Segment pooled chromosome expression ratios within one specimen |
 | `differential-mast` | Finak et al. | sc/snRNA | Independent donor mixed effects on a target panel |
 | `clonotype-expansion` | scRepertoire | scRNA | Per-specimen clonal occupancy and expansion |
@@ -174,6 +175,8 @@ For a single section, use R with hdf5r on the original Xenium outputs. The matri
 ```sh
 Rscript scripts/prepare-xenium.R cell_feature_matrix.h5 cells.csv.gz section.h5
 ```
+
+For `xenium-transcripts`, append `transcripts.csv.gz` as a fourth argument. Use the complete, unfiltered table from the same run with feature_name, cell_id (including UNASSIGNED), qv and overlaps_nucleus (0 or 1). Match feature names exactly. Files containing additional feature names require harmonization first. The script streams CSV rows, skips non-gene features and checks each cell’s assigned Q20 total against its matrix column. Only summaries are uploaded. Set minCells and minFeatures to zero, disable filtering and stop after QC. Nuclear overlap fractions are undefined for cells without assigned Q20 calls. Preserve the complete section for the assignment denominator.
 
 Upload `section.h5` as a single 10x HDF5 capture. Set QC thresholds for the targeted panel. Bulk RNA defaults may remove most cells. The loader creates a centroid field named `xenium`. For `xenium-qc`, choose `field`, `cell_area` and `nucleus_area`. For neighborhood analysis after labeling, choose the centroid image or metadata columns `x`, `y` and `field`. Coordinates retain Xenium micrometers and areas retain square micrometers. The field label is local to this section. Preserve the run and section identifiers separately.
 

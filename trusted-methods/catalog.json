@@ -10080,6 +10080,76 @@
         "trusted:annotate-singler",
         "trusted:score-ucell"
       ]
+    },
+    {
+      "key": "xenium-transcripts",
+      "version": "1.0.0",
+      "title": "Xenium molecule quality and assignment",
+      "summary": "Measure Q20 retention, assignment to cells and nuclear overlap from a complete section prepared with transcripts.",
+      "category": "qc",
+      "modalities": [
+        "imaging"
+      ],
+      "entry": "methods/xenium-transcripts.R",
+      "packages": [
+        "Matrix",
+        "SeuratObject"
+      ],
+      "provenance": {
+        "kind": "vignette",
+        "title": "Seurat ReadXenium QV convention",
+        "url": "https://github.com/satijalab/seurat/blob/51b449b477fd3f63593f6c783daaac8d72a06dc6/R/preprocessing.R#L2574-L2576",
+        "upstream": "satijalab/seurat R/preprocessing.R ReadXenium documentation",
+        "citation": "Janesick et al. High resolution mapping of the tumor microenvironment using integrated single-cell, spatial and in situ analysis. Nature Communications, 2023.",
+        "reviewedAgainst": "satijalab/seurat 51b449b477fd3f63593f6c783daaac8d72a06dc6",
+        "doi": "10.1038/s41467-023-43458-x"
+      },
+      "deviations": [
+        "Summarize Gene Expression calls only from a complete transcripts CSV with UNASSIGNED IDs and binary overlaps_nucleus. Prepare with scripts/prepare-xenium.R and disable all filtering.",
+        "Use QV at least 20. Report assignment among high-quality calls and nuclear overlap among assigned high-quality calls. No individual coordinates, control calls, resegmentation or inference."
+      ],
+      "parameters": [],
+      "outputs": {
+        "summary": {
+          "type": "metrics",
+          "label": "Summary"
+        },
+        "cells": {
+          "type": "table",
+          "label": "Assigned gene calls by cell"
+        }
+      },
+      "summaryOutput": "summary",
+      "metrics": [
+        {
+          "key": "n_calls",
+          "label": "gene calls",
+          "kind": "quality"
+        },
+        {
+          "key": "q20_fraction",
+          "label": "Q20 fraction",
+          "kind": "quality"
+        },
+        {
+          "key": "assignment_fraction",
+          "label": "Q20 assigned fraction",
+          "kind": "quality"
+        },
+        {
+          "key": "nuclear_fraction",
+          "label": "nuclear fraction of assigned Q20",
+          "kind": "quality"
+        }
+      ],
+      "resources": {
+        "cpus": 1,
+        "memoryMiB": 16384,
+        "maxWallSeconds": 5400
+      },
+      "accepts": [
+        "seurat-qc-cluster"
+      ]
     }
   ]
 }
