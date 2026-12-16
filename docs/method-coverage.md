@@ -374,3 +374,9 @@ Two coincident five-node fields each yielded five independent edges. Degree 1/3,
 [Janesick et al.](https://doi.org/10.1038/s41467-023-43458-x) and the [Seurat Xenium tutorial](https://github.com/satijalab/seurat/blob/master/vignettes/spatial_vignette_2.Rmd) use spatial context for measured cells. The [local preparation script](../trusted-methods/README.md#xenium-cell-coordinates-and-areas) joins centroids and areas by barcode before upload. Only one section per capture is supported. This is a prerequisite for existing methods and does not add a method.
 
 Verified with synthetic HDF5 and gzipped CSV in reverse order. One of ten cells failed feature filtering. All nine retained coordinates and QC ratios matched their barcodes. Checked original file preservation, malformed dimensions, missing IDs, duplicates and invalid coordinates. Plain HDF5 and paired velocity imports still passed. No human specimen or production image was tested.
+
+### clonotype-expansion · verified across two captures
+
+[Yost et al.](https://doi.org/10.1038/s41591-019-0522-3) illustrate tracking clone frequencies across samples. [scRepertoire 2](https://doi.org/10.1371/journal.pcbi.1012760) and [clonalProportion](https://github.com/BorchLab/scRepertoire/blob/5a19277b6439a69ada8820d704a0a3e631835aeb/R/clonalProportion.R) motivate ranked occupancy. Overlap measures sharing instead. The [preparation script](../trusted-methods/README.md#paired-vdj-assignments) joins filtered Cell Ranger contigs before merging captures. Exact pairs are sensitive to sequence and gene calls. No raw read assembly, lineage reconstruction or depth correction.
+
+Two 24-cell HDF5 captures with reversed annotation order each yielded 22 assigned cells, 13 clones, top-ten occupancy 19/22 and inverse Simpson 484/112. Verified perfect overlap, BCR identifier generation, duplicate calls, exclusion of ambiguous and incomplete pairs, and rejection of unassigned-only samples.

@@ -154,6 +154,8 @@ run_seurat_pipeline_core <- function(p, read_gene_expression, output_path,
         obj[[tags[[kind]]]] <- CreateAssay5Object(counts = counts[, colnames(obj), drop = FALSE])
       }
     }
+    paired_clone <- attr(layers,"paired_clonotype",exact=TRUE)
+    if (!is.null(paired_clone)) obj$paired_clonotype <- unname(paired_clone[colnames(obj)])
     geometry <- attr(layers,"xenium_geometry",exact=TRUE)
     if (!is.null(geometry)) {
       if (multi_sample) stop("Use one Xenium section at a time.")
@@ -436,6 +438,15 @@ read_capture_h5 <- function(filename) {
   paired <- c("spliced","unspliced")
   file <- hdf5r::H5File$new(filename,mode="r")
   on.exit(file$close_all())
+  if (file$exists("matrix") && file$exists("matrix/cairn_vdj_v1")) {
+    cells <- if (is.list(layers)) colnames(layers[["Gene Expression"]]) else colnames(layers)
+    ds <- file[["matrix/cairn_vdj_v1"]]
+    if (!length(cells) || !identical(as.integer(ds$dims),length(cells))) stop("Invalid paired clonotype dimensions.")
+    clones <- ds[]
+    if (!is.character(clones) || anyNA(clones) || !all(grepl("^(unassigned|[TB]CR-[a-f0-9]{64})$",clones)))
+      stop("Invalid paired clonotype identifiers.")
+    attr(layers,"paired_clonotype") <- setNames(clones,cells)
+  }
   if (file$exists("matrix") && file$exists("matrix/cairn_xenium_v1")) {
     if (!is.list(layers) || !all(c("Gene Expression","Negative Control Probe","Negative Control Codeword") %in% names(layers)))
       stop("Expected Xenium gene and control feature types.")

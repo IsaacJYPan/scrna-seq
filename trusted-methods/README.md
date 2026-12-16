@@ -65,6 +65,7 @@ See the [study-design review](../docs/study-designs.md) for assay-specific examp
 | `score-aucell` | AUCell vignette | sc/snRNA | Per-cell signature recovery AUC |
 | `sample-gsva` | GSVA vignette | sc/snRNA | Sample-level GSVA or ssGSEA enrichment |
 | `sample-mds` | limma plotMDS | sc/snRNA | Sample distances and ordination |
+| `clonotype-expansion` | scRepertoire | scRNA | Per-specimen clonal occupancy and expansion |
 | `spatial-centrality` | Squidpy | Visium, imaging | Cell-type reach and clustering per field |
 | `communication-permutation` | Efremova et al. | sc/snRNA | Within-specimen cell-label permutations for multi-subunit pairs |
 | `spatial-local-moran` | Anselin and Voyager | Visium, imaging | Local autocorrelation within one tissue field |
@@ -174,6 +175,18 @@ Rscript scripts/prepare-xenium.R cell_feature_matrix.h5 cells.csv.gz section.h5
 
 Upload `section.h5` as a single 10x HDF5 capture. Set QC thresholds for the targeted panel. Bulk RNA defaults may remove most cells. The loader creates a centroid field named `xenium`. For `xenium-qc`, choose `field`, `cell_area` and `nucleus_area`. For neighborhood analysis after labeling, choose the centroid image or metadata columns `x`, `y` and `field`. Coordinates retain Xenium micrometers and areas retain square micrometers. The field label is local to this section. Preserve the run and section identifiers separately.
 
+## Paired V(D)J assignments
+
+Run the local preparation script with R, hdf5r and digest once per capture. Use the matching Cell Ranger filtered contig annotations and expression matrix. Barcode names can recur across runs, so verify the source pairing.
+
+```sh
+Rscript scripts/prepare-vdj.R filtered_feature_bc_matrix.h5 filtered_contig_annotations.csv TCR capture.h5
+```
+
+Use TCR for one TRA and one TRB, or BCR for one IGH and one IGK or IGL. Only productive, high-confidence cell contigs contribute. Duplicate annotations count once. Missing and ambiguous pairs stay unassigned. The identifier uses the chain, V and J calls and exact CDR3 nucleotide annotation of each partner. The copy stores stable SHA-256 identifiers, which permit cross-sample linkage and should still be treated as sensitive data.
+
+Upload the prepared HDF5 copies using the single- or multi-sample workflow. Select `paired_clonotype` in `clonotype-expansion` or `clonotype-overlap`. Compare samples using one consistent calling convention. This exact definition can split related B-cell families.
+
 ## Known gaps
 
 - Xenium molecule positions, boundary polygons, histology and multi-section import still need support. CosMx and MERFISH require prepared objects.
@@ -181,7 +194,7 @@ Upload `section.h5` as a single 10x HDF5 capture. Set QC thresholds for the targ
   or deconvolution from a separate single-cell reference (Seurat anchors, RCTD),
   and integration of a separately processed object.
 - **Not covered:** Dynamical RNA velocity, CNV inference,
-  raw TCR/BCR import, ATAC/multiome, and motif pruning of candidate networks. These are candidates for
+  raw repertoire assembly, ATAC/multiome, and motif pruning of candidate networks. These are candidates for
   the next reviewed methods.
 
 ## Runtime requirements

@@ -9730,6 +9730,106 @@
         "trusted:spatial-banksy",
         "trusted:spatial-niches"
       ]
+    },
+    {
+      "key": "clonotype-expansion",
+      "version": "1.0.0",
+      "title": "Clonotype expansion and repertoire occupancy",
+      "summary": "Measure the fraction of assigned cells occupied by top-ranked clonotypes within each specimen.",
+      "category": "scoring",
+      "modalities": [
+        "scrna"
+      ],
+      "entry": "methods/clonotype-expansion.R",
+      "packages": [
+        "SeuratObject"
+      ],
+      "provenance": {
+        "kind": "paper-repository",
+        "title": "scRepertoire clonalProportion",
+        "url": "https://github.com/BorchLab/scRepertoire/blob/5a19277b6439a69ada8820d704a0a3e631835aeb/R/clonalProportion.R",
+        "upstream": "BorchLab/scRepertoire R/clonalProportion.R",
+        "citation": "Yang et al. scRepertoire 2: Enhanced and efficient toolkit for single-cell immune profiling. PLOS Computational Biology, 2025.",
+        "doi": "10.1371/journal.pcbi.1012760",
+        "reviewedAgainst": "BorchLab/scRepertoire 5a19277b6439a69ada8820d704a0a3e631835aeb"
+      },
+      "deviations": [
+        "Count exact clonotype identifiers within each sample. Use one immune lineage. Exclude missing and unassigned cells and report the excluded total. Blank sample selection uses sample_id when available.",
+        "Report rank intervals 1–10, 11–100, 101–1000 and the remaining fraction alongside singleton share and inverse Simpson diversity. Results depend on depth and clonotype definition. No lineage reconstruction or statistical inference."
+      ],
+      "parameters": [
+        {
+          "key": "sample-column",
+          "label": "Specimen column (blank for sample_id or one capture)",
+          "type": "text",
+          "pattern": "column",
+          "role": "design",
+          "maxLength": 64,
+          "default": ""
+        },
+        {
+          "key": "clone-column",
+          "label": "Harmonized clonotype ID",
+          "type": "text",
+          "pattern": "column",
+          "role": "design",
+          "maxLength": 64,
+          "default": "paired_clonotype"
+        },
+        {
+          "key": "min-cells",
+          "type": "integer",
+          "min": 2,
+          "max": 10000,
+          "default": 10,
+          "role": "design",
+          "label": "Assigned cells per group"
+        }
+      ],
+      "outputs": {
+        "summary": {
+          "type": "metrics",
+          "label": "Summary"
+        },
+        "samples": {
+          "type": "table",
+          "label": "Ranked repertoire fractions"
+        }
+      },
+      "summaryOutput": "summary",
+      "metrics": [
+        {
+          "key": "n_samples",
+          "label": "specimens",
+          "kind": "quality"
+        },
+        {
+          "key": "n_assigned",
+          "label": "assigned cells",
+          "kind": "quality"
+        },
+        {
+          "key": "n_excluded",
+          "label": "excluded cells",
+          "kind": "quality"
+        }
+      ],
+      "resources": {
+        "cpus": 1,
+        "memoryMiB": 8192,
+        "maxWallSeconds": 1800
+      },
+      "accepts": [
+        "seurat-qc-cluster",
+        "seurat-multisample",
+        "trusted:subset-cells",
+        "trusted:recluster-integrate",
+        "trusted:label-clusters",
+        "trusted:cell-cycle",
+        "trusted:module-score",
+        "trusted:annotate-singler",
+        "trusted:score-ucell"
+      ]
     }
   ]
 }
