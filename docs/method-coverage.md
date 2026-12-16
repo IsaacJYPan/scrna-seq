@@ -287,3 +287,9 @@ Verified the logit two-group and arcsine three-group paths with speckle 0.99.7 f
 The OSCA sample-level quasi-likelihood workflow now checks complete metadata, integer counts and unique donor-condition samples. After filtering, paired inference uses complete pairs within each cell type. A type found in just one sample is reported as skipped. FDR decisions use unrounded values.
 
 A negative-binomial fixture with 200 genes and 400 cells recovered the planted log2 change of two in both designs (2.00 across seven complete pairs, 2.03 unpaired). All seven donors agreed in direction. Checked sample expression alignment and invalid metadata. An initial nearly constant-mean Poisson simulation triggered an edgeR locfit vertex-space error. Such degenerate inputs can still fail and no alternative smoothing model is substituted.
+
+### pathway-fry · verified on opposing gene responses
+
+[ROAST](https://doi.org/10.1093/bioinformatics/btq401) and the [limma FRY guidance](https://github.com/bioc/limma/blob/1c4b97114f1fd662b4a4b609cba4ebab72654822/man/roast.Rd) motivate testing activity within a set. CAMERA asks whether the set stands out against other genes. FRY reports a directional approximation and a separate mixed test. BH adjustment covers both alternatives together.
+
+In six paired donors, two simulated programs shifted in opposite directions. Their union had directional P = 0.31 and mixed FDR below 1e-8. Verified independent samples, joint adjustment and rejection of incomplete pairs and absent genes.

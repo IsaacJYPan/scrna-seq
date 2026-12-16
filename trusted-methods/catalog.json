@@ -8754,6 +8754,173 @@
         "trusted:annotate-singler",
         "trusted:score-ucell"
       ]
+    },
+    {
+      "key": "pathway-fry",
+      "version": "1.0.0",
+      "title": "Directional and mixed gene set responses",
+      "summary": "Test for changes within a pathway, including opposing responses among its members, using FRY on independent or paired pseudobulks.",
+      "category": "differential",
+      "modalities": [
+        "scrna",
+        "snrna"
+      ],
+      "entry": "methods/pathway-fry.R",
+      "packages": [
+        "limma",
+        "edgeR",
+        "SeuratObject",
+        "Matrix"
+      ],
+      "provenance": {
+        "kind": "vignette",
+        "title": "limma self-contained gene set tests",
+        "url": "https://github.com/bioc/limma/blob/1c4b97114f1fd662b4a4b609cba4ebab72654822/man/roast.Rd",
+        "upstream": "limma man/roast.Rd and R/geneset-fry.R",
+        "citation": "Wu et al. ROAST: rotation gene set tests for complex microarray experiments. Bioinformatics, 2010.",
+        "doi": "10.1093/bioinformatics/btq401",
+        "reviewedAgainst": "limma 3.66.0 (Bioconductor 3.22)"
+      },
+      "deviations": [
+        "Analyze one preselected population. Aggregate raw counts per sample, apply expression filtering, TMM and voom. FRY approximates directional rotation tests and uses a separate mixed test.",
+        "Adjust jointly across both alternatives and all supplied sets. Direction describes the directional test only. Use CAMERA to compare responses against background genes."
+      ],
+      "parameters": [
+        {
+          "key": "design",
+          "label": "Study design",
+          "type": "choice",
+          "role": "design",
+          "options": [
+            "independent",
+            "paired"
+          ],
+          "default": "independent"
+        },
+        {
+          "key": "sample-column",
+          "label": "Sample ID",
+          "type": "text",
+          "pattern": "column",
+          "role": "design",
+          "maxLength": 64,
+          "default": "sample_id"
+        },
+        {
+          "key": "condition-column",
+          "label": "Condition",
+          "type": "text",
+          "pattern": "column",
+          "role": "design",
+          "maxLength": 64,
+          "default": "condition"
+        },
+        {
+          "key": "donor-column",
+          "label": "Donor ID for pairs",
+          "type": "text",
+          "pattern": "column",
+          "role": "design",
+          "maxLength": 64,
+          "default": "donor"
+        },
+        {
+          "key": "reference",
+          "type": "text",
+          "pattern": "labels",
+          "maxLength": 60,
+          "default": "control",
+          "role": "design",
+          "label": "Reference condition"
+        },
+        {
+          "key": "test",
+          "type": "text",
+          "pattern": "labels",
+          "maxLength": 60,
+          "default": "treated",
+          "role": "design",
+          "label": "Test condition"
+        },
+        {
+          "key": "gene-sets",
+          "type": "text",
+          "pattern": "geneSets",
+          "maxLength": 2000,
+          "default": "Tcell:CD3E,CD3D,CD2",
+          "role": "design",
+          "label": "Gene sets (Name:GENE1,GENE2;Other:...)"
+        },
+        {
+          "key": "min-genes",
+          "type": "integer",
+          "min": 1,
+          "max": 200,
+          "default": 3,
+          "role": "design",
+          "label": "Minimum genes present per set"
+        },
+        {
+          "key": "min-cells",
+          "type": "integer",
+          "min": 1,
+          "max": 1000,
+          "default": 10,
+          "role": "design",
+          "label": "Minimum cells in every sample"
+        },
+        {
+          "key": "fdr",
+          "type": "number",
+          "min": 0.0001,
+          "max": 0.25,
+          "default": 0.05,
+          "role": "design",
+          "label": "FDR threshold for counts"
+        }
+      ],
+      "outputs": {
+        "summary": {
+          "type": "metrics",
+          "label": "Summary"
+        },
+        "results": {
+          "type": "table",
+          "label": "Directional and mixed tests"
+        },
+        "samples": {
+          "type": "table",
+          "label": "Sample design"
+        }
+      },
+      "summaryOutput": "summary",
+      "metrics": [
+        {
+          "key": "n_samples",
+          "label": "samples",
+          "kind": "quality"
+        },
+        {
+          "key": "n_significant",
+          "label": "significant tests",
+          "kind": "inferential"
+        }
+      ],
+      "resources": {
+        "cpus": 1,
+        "memoryMiB": 16384,
+        "maxWallSeconds": 5400
+      },
+      "accepts": [
+        "seurat-multisample",
+        "trusted:subset-cells",
+        "trusted:recluster-integrate",
+        "trusted:label-clusters",
+        "trusted:cell-cycle",
+        "trusted:module-score",
+        "trusted:annotate-singler",
+        "trusted:score-ucell"
+      ]
     }
   ]
 }
