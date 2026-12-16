@@ -533,3 +533,7 @@ The private scientific image now passes the velocity source copy step. Both loca
 ### spatial-geary · verified locally
 
 [Squidpy](https://doi.org/10.1038/s41592-021-01358-2) supports [Geary’s C](https://github.com/scverse/squidpy/blob/bc94c0c54d0b07d4bc7fcf7d685644e3272d861b/src/squidpy/gr/_ppatterns.py) alongside Moran’s I. Squared neighbor differences emphasize abrupt changes. Use a prespecified gene and radius in consistent units. The row-standardized grid statistic matched 0.1056 within 1e-12 with permutation p=0.001. FOV and metadata agreed, splitting the grid removed all ten cross-field edges, and absent genes, duplicates and empty graphs failed. Field tests cannot establish donor effects.
+
+### transfer-expression · verified on a synthetic reference bundle
+
+[Stuart et al.](https://doi.org/10.1016/j.cell.2019.05.031) and [continuous transfer](https://github.com/satijalab/seurat/blob/51b449b477fd3f63593f6c783daaac8d72a06dc6/R/integration.R#L3269-L3274) support feature imputation alongside classification. One held-out marker projected onto 200 query cells with correlation 0.9999998 against simulated class on well-separated populations. The HDF5 test covered shuffled feature order, barcode alignment, target exclusion, missing genes and leakage rejection. Synthetic separation does not estimate real cross-platform accuracy. Keep predictions out of count-based tests.

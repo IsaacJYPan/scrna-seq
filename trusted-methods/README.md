@@ -66,6 +66,7 @@ See the [study-design review](../docs/study-designs.md) for assay-specific examp
 | `sample-gsva` | GSVA vignette | sc/snRNA | Sample-level GSVA or ssGSEA enrichment |
 | `integration-asw` | scIB | sc/snRNA | Biological separation and batch mixing |
 | `spatial-geary` | Squidpy | Visium, imaging | Local expression differences by field |
+| `transfer-expression` | Seurat TransferData | sc/snRNA, single-cell imaging | Held-out expression predictions |
 | `sample-mds` | limma plotMDS | sc/snRNA | Sample distances and ordination |
 | `xenium-marker-purity` | Marco Salas et al. benchmark | Xenium | Compare rare joint detections with a matching cellular reference |
 | `donor-dream` | variancePartition dream | scRNA, snRNA | Gene-specific random intercepts for repeated specimens |
@@ -266,8 +267,11 @@ For raw 10x HDF5 inputs from the same genome, install Seurat, Matrix and hdf5r l
 
 ```sh
 Rscript scripts/prepare-reference.R reference.h5 query.h5 labels.csv mapping.h5
+Rscript scripts/prepare-reference.R reference.h5 query.h5 labels.csv projection.h5 - CXCL12
 Rscript scripts/prepare-reference.R reference.h5 spots.h5 labels.csv mixture.h5 positions.csv
 ```
+
+For `transfer-expression`, replace CXCL12 with a single reference gene. The dash skips coordinates. The converter removes that gene from the shared panel even if measured in the query, and stores only reference values in metadata. Keep the original query for validation. Select a single-cell query with matching biology and compare predicted values to held-out measured markers before interpreting absent genes. Predictions are exploratory and remain separate from the RNA matrix.
 
 The script creates a new gene-expression matrix from the intersection of gene names. It requires at least 100 shared genes. Review marker coverage, genome annotations and technical compatibility. It prefixes cell IDs with ref- and query- and retains original reference library sizes. Use full count matrices. Other feature types, images and existing metadata are omitted. The resulting upload contains both datasets. Check that both can be shared with the project.
 

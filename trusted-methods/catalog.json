@@ -12537,6 +12537,100 @@
         "trusted:spatial-banksy",
         "trusted:spatial-niches"
       ]
+    },
+    {
+      "key": "transfer-expression",
+      "version": "1.0.0",
+      "title": "Predict held-out gene expression with Seurat",
+      "summary": "Project one reference gene onto single-cell queries through shared-gene anchors. Export estimates separately from measured counts.",
+      "category": "annotation",
+      "modalities": [
+        "scrna",
+        "snrna"
+      ],
+      "entry": "methods/transfer-expression.R",
+      "packages": [
+        "Seurat",
+        "SeuratObject",
+        "Matrix"
+      ],
+      "provenance": {
+        "kind": "paper-repository",
+        "title": "Seurat continuous TransferData",
+        "url": "https://github.com/satijalab/seurat/blob/51b449b477fd3f63593f6c783daaac8d72a06dc6/R/integration.R",
+        "upstream": "satijalab/seurat R/integration.R",
+        "citation": "Stuart et al. Comprehensive Integration of Single-Cell Data. Cell, 2019.",
+        "doi": "10.1016/j.cell.2019.05.031",
+        "reviewedAgainst": "satijalab/seurat 51b449b477fd3f63593f6c783daaac8d72a06dc6"
+      },
+      "deviations": [
+        "Use prepare-reference.R with a held-out gene, at least 100 remaining shared features and 100 cells per role. Fit PCA anchors on the shared panel only.",
+        "Transfer one log-normalized reference value per cell using original reference depth. Check held-out measured markers before interpreting predictions. Never use these estimates as measured expression for differential testing or communication."
+      ],
+      "parameters": [
+        {
+          "key": "role-column",
+          "label": "Role column (reference or query)",
+          "type": "text",
+          "pattern": "column",
+          "role": "design",
+          "maxLength": 64,
+          "default": "role"
+        },
+        {
+          "key": "dims",
+          "type": "integer",
+          "min": 2,
+          "max": 50,
+          "default": 30,
+          "role": "design",
+          "label": "PCA dimensions"
+        }
+      ],
+      "outputs": {
+        "summary": {
+          "type": "metrics",
+          "label": "Summary"
+        },
+        "predictions": {
+          "type": "table",
+          "label": "Query expression predictions"
+        }
+      },
+      "summaryOutput": "summary",
+      "metrics": [
+        {
+          "key": "n_reference",
+          "label": "reference cells",
+          "kind": "quality"
+        },
+        {
+          "key": "n_query",
+          "label": "query cells",
+          "kind": "quality"
+        },
+        {
+          "key": "mean_prediction",
+          "label": "mean predicted expression",
+          "kind": "descriptive"
+        }
+      ],
+      "resources": {
+        "cpus": 1,
+        "memoryMiB": 16384,
+        "maxWallSeconds": 5400
+      },
+      "accepts": [
+        "seurat-qc-cluster",
+        "seurat-multisample",
+        "trusted:subset-cells",
+        "trusted:recluster-integrate",
+        "trusted:label-clusters",
+        "trusted:cell-cycle",
+        "trusted:module-score",
+        "trusted:annotate-singler",
+        "trusted:score-ucell"
+      ]
     }
   ]
 }

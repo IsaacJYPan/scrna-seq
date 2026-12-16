@@ -506,6 +506,20 @@ read_capture_h5 <- function(filename) {
     fields <- data.frame(role=rep(c("reference","query"),c(nr,nq)),
                          cell_type=c(labels,rep(NA_character_,nq)),
                          reference_depth=c(depth,rep(NA_real_,nq)),row.names=ids)
+    if (annot$exists("projection_gene") || annot$exists("projection_counts")) {
+      symbol <- annot[["projection_gene"]]
+      observed <- annot[["projection_counts"]]
+      if (prod(as.numeric(symbol$dims))!=1 || !identical(as.integer(observed$dims),nr))
+        stop("Invalid projection dimensions.")
+      symbol <- symbol[]
+      observed <- observed[]
+      if (!is.character(symbol) || is.na(symbol) || !grepl("^[A-Za-z0-9][A-Za-z0-9.-]{0,63}$",symbol) ||
+          symbol %in% rownames(layers) || !is.numeric(observed) || any(!is.finite(observed)) ||
+          any(observed<0 | observed!=floor(observed) | observed+Matrix::colSums(layers)[seq_len(nr)]>depth))
+        stop("Invalid held-out reference data.")
+      fields$projection_gene <- symbol
+      fields$projection_counts <- c(observed,rep(NA_real_,nq))
+    }
     if (annot$exists("xy")) {
       xy <- annot[["xy"]]
       if (!identical(as.integer(xy$dims),c(nq,2L))) stop("Invalid query coordinate dimensions.")

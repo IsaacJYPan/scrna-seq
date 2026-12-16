@@ -1,5 +1,5 @@
 # Construct a new common-gene capture from two local 10x HDF5 matrices.
-prepare_reference <- function(reference_path,query_path,label_csv,output,positions_csv=NULL) {
+prepare_reference <- function(reference_path,query_path,label_csv,output,positions_csv=NULL,projection_gene=NULL) {
   if (file.exists(output)) stop("Choose a new output path.")
   if (normalizePath(reference_path)==normalizePath(query_path)) stop("Use distinct reference and query inputs.")
   read_counts <- function(path) {
@@ -29,11 +29,17 @@ prepare_reference <- function(reference_path,query_path,label_csv,output,positio
   query <- read_counts(query_path)
   if (!identical(ref$genome,query$genome)) stop("Reference and query genome names differ.")
   genes <- intersect(rownames(ref$x),rownames(query$x))
+  if (!is.null(projection_gene)) {
+    if (length(projection_gene)!=1 || !grepl("^[A-Za-z0-9][A-Za-z0-9.-]{0,63}$",projection_gene) ||
+        !projection_gene %in% rownames(ref$x)) stop("Choose one reference gene for projection.")
+    genes <- setdiff(genes,projection_gene)
+  }
   if (length(genes)<100) stop("Require at least 100 shared gene symbols.")
   labels <- read_meta(label_csv,"cell_type",colnames(ref$x))$cell_type
   if (length(unique(labels))<2 || anyNA(labels) || any(!grepl("^[A-Za-z0-9][A-Za-z0-9 ._+-]{0,63}$",labels)))
     stop("Use at least two complete cell type labels.")
   depth <- Matrix::colSums(ref$x)
+  if (identical(positions_csv,"-")) positions_csv <- NULL
   if (!is.null(positions_csv)) {
     coords <- read_meta(positions_csv,c("x","y"),colnames(query$x))
     xy <- cbind(as.numeric(coords$x),as.numeric(coords$y))
@@ -57,6 +63,10 @@ prepare_reference <- function(reference_path,query_path,label_csv,output,positio
     m[["indptr"]] <- counts@p
     m[["shape"]] <- dim(counts)
     annot <- m$create_group("cairn_reference_v1")
+    if (!is.null(projection_gene)) {
+      annot[["projection_gene"]] <- projection_gene
+      annot[["projection_counts"]] <- as.numeric(ref$x[projection_gene,])
+    }
     annot[["labels"]] <- labels
     annot[["depth"]] <- unname(depth)
     if (!is.null(positions_csv)) annot[["xy"]] <- xy
@@ -65,6 +75,6 @@ prepare_reference <- function(reference_path,query_path,label_csv,output,positio
 }
 if (sys.nframe()==0L) {
   args <- commandArgs(trailingOnly=TRUE)
-  if (!length(args) %in% 4:5) stop("Supply reference.h5 query.h5 labels.csv output.h5 [positions.csv]")
+  if (!length(args) %in% 4:6) stop("Supply reference.h5 query.h5 labels.csv output.h5 [positions.csv|-] [projection_gene]")
   do.call(prepare_reference,as.list(args))
 }
