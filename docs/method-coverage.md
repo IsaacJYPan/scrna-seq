@@ -277,3 +277,7 @@ The [Seurat regression tutorial](https://satijalab.org/seurat/articles/cell_cycl
 [Propeller](https://doi.org/10.1093/bioinformatics/btac582) and the [continuous variable tutorial](https://github.com/phipsonlab/speckle/blob/3fe9cf41f9c713ad1770510df6db0e1625c3fa09/vignettes/speckle.Rmd#L444-L488) support linear trends across independent specimens. Use paired abundance for matched two-state comparisons. One optional categorical adjustment is supported. A donor field checks independence when supplied. No longitudinal inference or absolute cell density.
 
 Recovered simulated changes of +2.03 and −2.08 percentage points per unit with adjusted FDR below 0.001 on transformed data. Verified a raw slope against lm, retained a sample-level zero and tested without adjustment. Rejected repeated donors, inconsistent predictors, nonnumeric input and collinearity. Official NicheNet matrix and human network downloads remain blocked by HTTP 403.
+
+### abundance-propeller · existing workflow verification
+
+Verified the logit two-group and arcsine three-group paths with speckle 0.99.7 from the [author repository](https://github.com/phipsonlab/speckle/tree/3fe9cf41f9c713ad1770510df6db0e1625c3fa09). Both detected the planted shift with FDR below 0.001. Added checks for missing labels, one type, inconsistent conditions and insufficient replicates. Retained full numerical precision for FDR decisions. Rebuild and approve the new digest before use.
