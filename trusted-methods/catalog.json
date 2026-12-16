@@ -11890,6 +11890,144 @@
         "trusted:annotate-singler",
         "trusted:score-ucell"
       ]
+    },
+    {
+      "key": "integration-kbet",
+      "version": "1.0.0",
+      "title": "Within-population batch mixing with kBET",
+      "summary": "Check whether local neighborhoods in a saved embedding reflect batch proportions within each shared cell population.",
+      "category": "integration",
+      "modalities": [
+        "scrna",
+        "snrna"
+      ],
+      "entry": "methods/integration-kbet.R",
+      "packages": [
+        "kBET",
+        "SeuratObject"
+      ],
+      "provenance": {
+        "kind": "paper-repository",
+        "title": "kBET neighborhood rejection rates",
+        "url": "https://github.com/theislab/kBET/blob/afc5f431bcbefd73267acc066a0f2e4eaa10a355/R/kBET.R",
+        "upstream": "theislab/kBET R/kBET.R",
+        "reviewedAgainst": "kBET 0.99.6 afc5f431bcbefd73267acc066a0f2e4eaa10a355",
+        "citation": "Büttner et al. A test metric for assessing single-cell RNA-seq batch correction. Nature Methods, 2019.",
+        "doi": "10.1038/s41592-018-0254-1"
+      },
+      "deviations": [
+        "Run fixed neighborhoods separately within each independently annotated population. Require every batch, 100 cells, at least three times the requested neighborhood size and expected counts of five per batch in each population.",
+        "Use saved dimensions without internal PCA, adaptation or neighborhood search. Report rejection rates and shuffled controls, averaging populations equally. Good mixing alone cannot rule out biological overcorrection."
+      ],
+      "parameters": [
+        {
+          "key": "reduction",
+          "label": "Embedding",
+          "type": "text",
+          "pattern": "column",
+          "role": "design",
+          "maxLength": 64,
+          "default": "pca"
+        },
+        {
+          "key": "dims",
+          "type": "integer",
+          "min": 2,
+          "max": 100,
+          "default": 20,
+          "role": "design",
+          "label": "Dimensions"
+        },
+        {
+          "key": "batch-column",
+          "label": "Technical batch",
+          "type": "text",
+          "pattern": "column",
+          "role": "design",
+          "maxLength": 64,
+          "default": "batch"
+        },
+        {
+          "key": "label-column",
+          "label": "Independent biological label",
+          "type": "text",
+          "pattern": "column",
+          "role": "design",
+          "maxLength": 64,
+          "default": "cell_type"
+        },
+        {
+          "key": "neighbors",
+          "type": "integer",
+          "min": 10,
+          "max": 200,
+          "default": 40,
+          "role": "design",
+          "label": "Neighborhood size"
+        },
+        {
+          "key": "repeats",
+          "type": "integer",
+          "min": 10,
+          "max": 100,
+          "default": 50,
+          "role": "design",
+          "label": "Subsampling repetitions"
+        },
+        {
+          "key": "seed",
+          "type": "integer",
+          "min": 0,
+          "max": 2147483647,
+          "default": 1,
+          "role": "tuning",
+          "label": "Random seed"
+        }
+      ],
+      "outputs": {
+        "summary": {
+          "type": "metrics",
+          "label": "Summary"
+        },
+        "groups": {
+          "type": "table",
+          "label": "Observed and shuffled rejection by population"
+        }
+      },
+      "summaryOutput": "summary",
+      "metrics": [
+        {
+          "key": "n_groups",
+          "label": "populations",
+          "kind": "quality"
+        },
+        {
+          "key": "mean_rejection",
+          "label": "mean rejection rate",
+          "kind": "inferential"
+        },
+        {
+          "key": "mean_shuffled",
+          "label": "mean shuffled rejection rate",
+          "kind": "inferential"
+        }
+      ],
+      "resources": {
+        "cpus": 1,
+        "memoryMiB": 16384,
+        "maxWallSeconds": 5400
+      },
+      "accepts": [
+        "seurat-multisample",
+        "trusted:subset-cells",
+        "trusted:recluster-integrate",
+        "trusted:label-clusters",
+        "trusted:cell-cycle",
+        "trusted:module-score",
+        "trusted:annotate-singler",
+        "trusted:score-ucell",
+        "trusted:integration-fastmnn"
+      ]
     }
   ]
 }
