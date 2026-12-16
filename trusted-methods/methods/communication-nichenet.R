@@ -1,6 +1,7 @@
 # NicheNet single-ligand evaluation for a prespecified receiver response.
 obj <- inputs$analysis
 prior <- obj@misc$nichenet
+if (isTRUE(prior$multi_sample)) stop("Use a single capture for single-ligand activity.")
 if (is.null(prior)) stop("Prepare one capture with the matched NicheNet resources.")
 m <- obj[[]]
 column <- params[["cell-type-column"]]

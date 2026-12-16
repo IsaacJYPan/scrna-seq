@@ -156,7 +156,7 @@ run_seurat_pipeline_core <- function(p, read_gene_expression, output_path,
     }
     nn <- attr(layers,"nichenet",exact=TRUE)
     if (!is.null(nn)) {
-      if (multi_sample) stop("Use a single capture for NicheNet ligand activity.")
+      if (multi_sample && min_cells!=0) stop("Set minCells to zero to compare NicheNet feature sets.")
       obj@misc$nichenet <- nn
     }
     hd <- attr(layers,"hd_segments",exact=TRUE)
@@ -190,12 +190,21 @@ run_seurat_pipeline_core <- function(p, read_gene_expression, output_path,
       sample_obj$batch <- if (scalar_string(input$batch)) as.character(input$batch)[1] else NA_character_
       sample_obj
     })
+    prepared <- which(vapply(sample_objects,function(z) !is.null(z@misc$nichenet),logical(1)))
+    if (length(prepared)>1) stop("Prepare exactly one capture with the common NicheNet prior.")
+    if (length(prepared) && !all(vapply(sample_objects,function(z)
+        setequal(rownames(z),rownames(sample_objects[[1]])),logical(1))))
+      stop("Use the same measured gene universe in every NicheNet capture.")
     obj <- merge(
       x = sample_objects[[1]],
       y = sample_objects[-1],
       add.cell.ids = sprintf("sample%02d", seq_along(sample_objects)),
       merge.data = FALSE
     )
+    if (length(prepared)) {
+      obj@misc$nichenet <- sample_objects[[prepared]]@misc$nichenet
+      obj@misc$nichenet$multi_sample <- TRUE
+    }
     rm(sample_objects);invisible(gc())
     # Join before retaining the raw snapshot so raw/global can share immutable
     # count storage rather than keeping both split and joined count copies.

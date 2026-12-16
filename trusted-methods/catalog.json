@@ -10692,6 +10692,215 @@
         "trusted:annotate-singler",
         "trusted:score-ucell"
       ]
+    },
+    {
+      "key": "communication-multinichenet",
+      "version": "1.0.0",
+      "title": "Reduced MultiNicheNet group prioritization",
+      "summary": "Prioritize ligand-receptor pairs with induced receiver targets across independent or paired donors in two conditions.",
+      "category": "differential",
+      "modalities": [
+        "scrna",
+        "snrna"
+      ],
+      "entry": "methods/communication-multinichenet.R",
+      "packages": [
+        "SeuratObject",
+        "Matrix",
+        "edgeR",
+        "statmod",
+        "ROCR",
+        "caTools"
+      ],
+      "provenance": {
+        "kind": "paper-repository",
+        "title": "MultiNicheNet group prioritization",
+        "url": "https://github.com/saeyslab/multinichenetr/blob/f1db92cf1ef72fee6edfa570d0bd6055d943a064/R/prioritization.R#L119-L201",
+        "upstream": "multinichenetr generate_prioritization_tables and ligand_activities.R",
+        "reviewedAgainst": "saeyslab/multinichenetr f1db92cf1ef72fee6edfa570d0bd6055d943a064",
+        "citation": "Browaeys et al. MultiNicheNet, 2023 preprint and author implementation, version 2.1.0.",
+        "doi": "10.1101/2023.06.13.544751"
+      },
+      "deviations": [
+        "Prepare exactly one capture with the shared NicheNet priors. Use identical feature sets and minCells zero. One sender and receiver with at least three donors per arm or three complete pairs.",
+        "Fit robust edgeR pseudobulks. Score induced targets only. Average two differential expression ranks, scaled ligand activity and joint detection support across test specimens. Omit expression specificity and sample-level ranking. No composite significance test or full package equivalence."
+      ],
+      "parameters": [
+        {
+          "key": "design",
+          "label": "Design",
+          "type": "choice",
+          "role": "design",
+          "options": [
+            "independent",
+            "paired"
+          ],
+          "default": "independent"
+        },
+        {
+          "key": "sample-column",
+          "label": "Sample ID",
+          "type": "text",
+          "pattern": "column",
+          "role": "design",
+          "maxLength": 64,
+          "default": "sample_id"
+        },
+        {
+          "key": "donor-column",
+          "label": "Donor ID",
+          "type": "text",
+          "pattern": "column",
+          "role": "design",
+          "maxLength": 64,
+          "default": "donor_code"
+        },
+        {
+          "key": "condition-column",
+          "label": "Condition",
+          "type": "text",
+          "pattern": "column",
+          "role": "design",
+          "maxLength": 64,
+          "default": "condition"
+        },
+        {
+          "key": "reference",
+          "type": "text",
+          "pattern": "labels",
+          "maxLength": 60,
+          "default": "control",
+          "role": "design",
+          "label": "Reference condition"
+        },
+        {
+          "key": "test",
+          "type": "text",
+          "pattern": "labels",
+          "maxLength": 60,
+          "default": "treated",
+          "role": "design",
+          "label": "Test condition"
+        },
+        {
+          "key": "cell-type-column",
+          "label": "Cell type",
+          "type": "text",
+          "pattern": "column",
+          "role": "design",
+          "maxLength": 64,
+          "default": "cell_type"
+        },
+        {
+          "key": "sender",
+          "label": "Sender label",
+          "type": "text",
+          "pattern": "labels",
+          "role": "design",
+          "maxLength": 40,
+          "default": "A"
+        },
+        {
+          "key": "receiver",
+          "label": "Receiver label",
+          "type": "text",
+          "pattern": "labels",
+          "role": "design",
+          "maxLength": 40,
+          "default": "B"
+        },
+        {
+          "key": "min-cells",
+          "type": "integer",
+          "min": 2,
+          "max": 10000,
+          "default": 10,
+          "role": "design",
+          "label": "Minimum cells per type per sample"
+        },
+        {
+          "key": "min-fraction",
+          "type": "number",
+          "min": 0.001,
+          "max": 1,
+          "default": 0.1,
+          "role": "design",
+          "label": "Detection fraction in each partner"
+        },
+        {
+          "key": "fdr",
+          "type": "number",
+          "min": 0.0001,
+          "max": 0.25,
+          "default": 0.05,
+          "role": "design",
+          "label": "Receiver gene FDR threshold"
+        },
+        {
+          "key": "logfc",
+          "type": "number",
+          "min": 0.01,
+          "max": 10,
+          "default": 1,
+          "role": "design",
+          "label": "Minimum receiver log2 increase"
+        }
+      ],
+      "outputs": {
+        "summary": {
+          "type": "metrics",
+          "label": "Summary"
+        },
+        "results": {
+          "type": "table",
+          "label": "Pair priorities and components"
+        },
+        "targets": {
+          "type": "table",
+          "label": "Receiver background and induction"
+        },
+        "samples": {
+          "type": "table",
+          "label": "Partner counts per sample"
+        },
+        "resources": {
+          "type": "table",
+          "label": "Reported prior SHA-256 fingerprints"
+        }
+      },
+      "summaryOutput": "summary",
+      "metrics": [
+        {
+          "key": "n_samples",
+          "label": "biological samples",
+          "kind": "quality"
+        },
+        {
+          "key": "n_targets",
+          "label": "induced receiver genes",
+          "kind": "inferential"
+        },
+        {
+          "key": "n_pairs",
+          "label": "supported pairs",
+          "kind": "quality"
+        }
+      ],
+      "resources": {
+        "cpus": 1,
+        "memoryMiB": 16384,
+        "maxWallSeconds": 5400
+      },
+      "accepts": [
+        "seurat-multisample",
+        "trusted:subset-cells",
+        "trusted:recluster-integrate",
+        "trusted:label-clusters",
+        "trusted:cell-cycle",
+        "trusted:module-score",
+        "trusted:annotate-singler",
+        "trusted:score-ucell"
+      ]
     }
   ]
 }

@@ -65,6 +65,7 @@ See the [study-design review](../docs/study-designs.md) for assay-specific examp
 | `score-aucell` | AUCell vignette | sc/snRNA | Per-cell signature recovery AUC |
 | `sample-gsva` | GSVA vignette | sc/snRNA | Sample-level GSVA or ssGSEA enrichment |
 | `sample-mds` | limma plotMDS | sc/snRNA | Sample distances and ordination |
+| `communication-multinichenet` | MultiNicheNet group prioritization, reduced | scRNA, snRNA | Rank signaling changes in one directed population pair across donors |
 | `communication-nichenet` | NicheNet · Browaeys et al. | scRNA, snRNA | Rank single ligands against a receiver response with offline priors |
 | `spatial-icp` | STUtility iterative closest points | Visium, imaging | Align two overlapping sections from tissue coordinates |
 | `composition-permanova` | vegan adonis2 | scRNA, snRNA, imaging | Test overall composition with independent or paired specimens |
@@ -212,7 +213,11 @@ Rscript scripts/prepare-nichenet.R capture.h5 ligand_target_matrix_nsga2r_final.
 
 Supply one candidate symbol per line, selected independently of the receiver response. Omit the last argument if the matched matrix fits within ten million scores. Use targets as rows, more targets than ligands, and a network with from and to columns. The script copies measured scores and edges into a fresh capture and records the two file fingerprints. Preserve the candidate list, reference release, species and checksums separately. Uploaded fingerprints are user-supplied provenance, not authentication.
 
-Upload prepared.h5 as a single capture, cluster and label populations. In `communication-nichenet`, choose distinct sender and receiver labels and replace the example genes with a prespecified receiver response. Examine overlap and discarded genes. The measured, detected receiver genes in the prior form the background. A high score means the ligand ranks the response genes well. A ligand can rank highly because it shares targets with another ligand. Use independent evidence for validation. MultiNicheNet comparisons and sparse targeted panels are outside this workflow.
+Upload prepared.h5 as a single capture, cluster and label populations. In `communication-nichenet`, choose distinct sender and receiver labels and replace the example genes with a prespecified receiver response. Examine overlap and discarded genes. The measured, detected receiver genes in the prior form the background. A high score means the ligand ranks the response genes well. A ligand can rank highly because it shares targets with another ligand. Use independent evidence for validation. Avoid sparse targeted panels.
+
+For `communication-multinichenet`, prepare **exactly one** of the captures with the shared prior and include it in a multi-sample run. Supply identical measured gene symbols across all captures, set minCells to zero and record sample, condition and donor IDs. Label both populations in every specimen. Use at least three independent donors per condition or three complete pairs. Specify the two conditions in order. Only targets induced in the test condition contribute positive labels. At least three induced targets, ten remaining targets, 20 background genes and three eligible ligands are required.
+
+The reduced score averages ligand and receptor differential expression evidence, scaled ligand activity and the fraction of test specimens detecting both partners. Detection must pass in at least half of test specimens. Expression specificity across other cell types and per-sample ranking are omitted. The activity offset of 0.001 allows priorities slightly above one. Interpret priorities as relative rankings within this analysis. Only receiver gene tests have reported FDRs.
 
 ## Known gaps
 
