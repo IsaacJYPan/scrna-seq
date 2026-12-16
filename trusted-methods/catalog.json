@@ -14502,6 +14502,97 @@
         "trusted:annotate-singler",
         "trusted:score-ucell"
       ]
+    },
+    {
+      "key": "normalize-adt",
+      "version": "1.0.0",
+      "title": "Denoise CITE-seq proteins with dsb",
+      "summary": "Estimate protein background and cell-level technical effects in one filtered capture without empty droplets.",
+      "category": "normalization",
+      "modalities": [
+        "scrna"
+      ],
+      "entry": "methods/normalize-adt.R",
+      "packages": [
+        "dsb",
+        "Matrix",
+        "SeuratObject"
+      ],
+      "provenance": {
+        "kind": "vignette",
+        "title": "dsb no_empty_drops",
+        "url": "https://github.com/cran/dsb/blob/c69aafaa537361762969aae8793dec9ffdaaa987/vignettes/no_empty_drops.Rmd",
+        "upstream": "dsb vignettes/no_empty_drops.Rmd",
+        "citation": "Mulè et al. Normalizing and denoising protein expression data from droplet-based single cell profiling. Nature Communications, 2022.",
+        "doi": "10.1038/s41467-022-29356-8",
+        "reviewedAgainst": "dsb 2.0.1"
+      },
+      "deviations": [
+        "ModelNegativeADTnorm uses filtered raw ADT counts for 200 to 10000 cells and 20 to 300 proteins. Provide isotype names when available. Use a single capture and remove hashing tags before fitting.",
+        "Fit two components per protein and use fast k-means for cell background. Ubiquitous proteins may be centered away. Prefer directly measured empty droplets where available. DSB is a separate data layer for export. WNN still computes CLR on raw ADT."
+      ],
+      "parameters": [
+        {
+          "key": "isotypes",
+          "label": "Isotype control names separated by commas (blank if absent)",
+          "type": "text",
+          "pattern": "genes",
+          "role": "design",
+          "maxLength": 1500,
+          "default": ""
+        },
+        {
+          "key": "seed",
+          "type": "integer",
+          "min": 0,
+          "max": 2147483647,
+          "default": 1,
+          "role": "tuning",
+          "label": "Random seed"
+        }
+      ],
+      "outputs": {
+        "summary": {
+          "type": "metrics",
+          "label": "Summary"
+        },
+        "analysis": {
+          "type": "rds",
+          "label": "Analysis with DSB assay"
+        },
+        "proteins": {
+          "type": "table",
+          "label": "Protein diagnostics"
+        }
+      },
+      "summaryOutput": "summary",
+      "metrics": [
+        {
+          "key": "n_cells",
+          "label": "cells",
+          "kind": "quality"
+        },
+        {
+          "key": "n_proteins",
+          "label": "proteins",
+          "kind": "quality"
+        },
+        {
+          "key": "n_controls",
+          "label": "controls",
+          "kind": "quality"
+        }
+      ],
+      "resources": {
+        "cpus": 1,
+        "memoryMiB": 16384,
+        "maxWallSeconds": 5400
+      },
+      "accepts": [
+        "seurat-qc-cluster",
+        "trusted:subset-cells",
+        "trusted:demultiplex-hto"
+      ]
     }
   ]
 }

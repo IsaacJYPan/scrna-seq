@@ -636,3 +636,7 @@ The [author workflow](https://github.com/jinworks/CellChat/blob/a0d3b2d231d46c87
 ### programs-nmf · verified locally with RcppML 0.3.7
 
 [Kotliar et al.](https://doi.org/10.7554/eLife.43803) motivate mixed program usage within cells. This [RcppML fit](https://github.com/cran/RcppML/blob/10d0c0f9a7706a18036186d50b21b7600b6e08a3/R/nmf.R) is a single fixed-rank decomposition. For consensus stability use [cNMF](https://github.com/dylkot/cNMF). WGCNA groups correlated genes and UCell scores predefined sets. In 180 cells with two planted programs the estimated usage correlated above 0.99 with truth, mixed cells averaged within 0.05 of half, top 20 genes matched, relative error was 0.1523 and mixed specimens failed. Check other ranks and seeds before interpretation.
+
+### normalize-adt · verified locally with dsb 2.0.1
+
+[Mulè et al.](https://doi.org/10.1038/s41467-022-29356-8) and the [no-empty-droplet tutorial](https://github.com/cran/dsb/blob/c69aafaa537361762969aae8793dec9ffdaaa987/vignettes/no_empty_drops.Rmd#L30-L40) support a filtered capture with a separate ADT assay. Use measured empty droplets when possible. The empirical negative population assumption can fail for ubiquitous proteins. The DSB data layer preserves the original ADT counts used by CLR-based WNN. In 400 cells with 32 proteins, two opposing markers separated by over 1.5 units both with two isotypes and without controls. Missing control names failed.
