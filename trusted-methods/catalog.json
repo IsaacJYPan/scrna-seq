@@ -11250,6 +11250,10 @@
         "cells": {
           "type": "table",
           "label": "Shape measurements and area review flags"
+        },
+        "analysis": {
+          "type": "rds",
+          "label": "Section with polygon centroids and second moments"
         }
       },
       "summaryOutput": "summary",
@@ -11288,6 +11292,84 @@
         "trusted:spatial-banksy",
         "seurat-qc-cluster",
         "trusted:xenium-controls"
+      ]
+    },
+    {
+      "key": "xenium-dispersion",
+      "version": "1.0.0",
+      "title": "Subcellular RNA dispersion",
+      "summary": "Compare each gene’s squared distance to the cell center against the expectation under uniform distribution within the cell polygon.",
+      "category": "qc",
+      "modalities": [
+        "imaging"
+      ],
+      "entry": "methods/xenium-dispersion.R",
+      "packages": [
+        "SeuratObject"
+      ],
+      "provenance": {
+        "kind": "paper-repository",
+        "title": "Bento ShapeDispersionNorm",
+        "url": "https://github.com/YeoLab/bento-tools/blob/7ca49cdb7070c5f25f4fdd90bc145bd9676d595e/bento/tools/_point_features.py#L481-L537",
+        "upstream": "bento.tools ShapeDispersionNorm",
+        "reviewedAgainst": "YeoLab/bento-tools 7ca49cdb7070c5f25f4fdd90bc145bd9676d595e",
+        "citation": "Bento authors. Subcellular spatial transcriptomics analysis with Bento. Author implementation and preprint.",
+        "doi": "10.1101/2022.06.10.495510"
+      },
+      "deviations": [
+        "Use selected assigned Q20 molecules in one section. Run xenium-morphology first. Integrate the reference second moment over a simple polygon analytically in place of pixel raster sampling.",
+        "Summarize observed cell-gene groups above the molecule threshold with equal weight per cell. No z coordinates, reassignment, localization classifier or test across cells."
+      ],
+      "parameters": [
+        {
+          "key": "min-molecules",
+          "type": "integer",
+          "min": 3,
+          "max": 1000,
+          "default": 5,
+          "role": "design",
+          "label": "Minimum assigned Q20 molecules per cell and gene"
+        }
+      ],
+      "outputs": {
+        "summary": {
+          "type": "metrics",
+          "label": "Summary"
+        },
+        "cells": {
+          "type": "table",
+          "label": "Normalized dispersion by cell and gene"
+        },
+        "genes": {
+          "type": "table",
+          "label": "Gene medians across eligible cells"
+        }
+      },
+      "summaryOutput": "summary",
+      "metrics": [
+        {
+          "key": "n_cells",
+          "label": "eligible cells",
+          "kind": "quality"
+        },
+        {
+          "key": "n_genes",
+          "label": "eligible genes",
+          "kind": "quality"
+        },
+        {
+          "key": "n_molecules",
+          "label": "included molecules",
+          "kind": "quality"
+        }
+      ],
+      "resources": {
+        "cpus": 1,
+        "memoryMiB": 16384,
+        "maxWallSeconds": 5400
+      },
+      "accepts": [
+        "trusted:xenium-morphology"
       ]
     }
   ]

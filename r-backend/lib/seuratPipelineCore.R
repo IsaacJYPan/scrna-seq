@@ -184,6 +184,11 @@ run_seurat_pipeline_core <- function(p, read_gene_expression, output_path,
       obj <- SeuratObject::AddMetaData(obj,geometry)
       if (!is.null(attr(layers,"unassigned",exact=TRUE)))
         obj@misc$xenium_unassigned <- attr(layers,"unassigned",exact=TRUE)
+      molecules <- attr(layers,"molecules",exact=TRUE)
+      if (!is.null(molecules)) {
+        obj@misc$xenium_molecules <- molecules
+        obj@misc$xenium_molecule_ids <- colnames(rna)
+      }
       boundaries <- attr(layers,"boundaries",exact=TRUE)
       if (!is.null(boundaries)) {
         boundaries[,1] <- match(colnames(rna)[boundaries[,1]],colnames(obj))
@@ -606,6 +611,29 @@ read_capture_h5 <- function(filename) {
       colnames(q) <- c("gene_calls","gene_q20","nuclear_q20")
       values <- cbind(values,q)
       attr(layers,"unassigned") <- c(u,length(cells))
+    }
+    if (file$exists("matrix/cairn_molecules_v1")) {
+      dataset <- file[["matrix/cairn_molecules_v1"]]
+      dims <- dataset$dims
+      if (length(dims)!=2 || dims[2]!=4 || dims[1]>1e6 || dims[1]<3)
+        stop("Invalid Xenium molecule dimensions.")
+      pts <- dataset[,]
+      features <- file[["matrix/features/name"]][]
+      types <- file[["matrix/features/feature_type"]][]
+      if (!is.numeric(pts) || any(!is.finite(pts)) || any(pts[,1:2]!=floor(pts[,1:2])) ||
+          any(pts[,1:2]<1) || any(pts[,1]>length(cells)) || any(pts[,2]>length(features)) ||
+          length(unique(pts[,2]))>100 || !all(types[pts[,2]]=="Gene Expression"))
+        stop("Check assigned Xenium molecules.")
+      genes <- unique(pts[,2])
+      names <- gsub("[_|]","-",features[genes])
+      if (anyDuplicated(names) || !all(names %in% rownames(layers[["Gene Expression"]])))
+        stop("Ambiguous molecule symbols.")
+      for (i in seq_along(genes)) {
+        counts <- tabulate(pts[pts[,2]==genes[i],1],length(cells))
+        if (any(counts!=layers[["Gene Expression"]][names[i],])) stop("Molecule counts disagree with gene totals.")
+      }
+      attr(layers,"molecules") <- data.frame(index=pts[,1],gene=factor(pts[,2],levels=genes,labels=names),
+                                             x=pts[,3],y=pts[,4])
     }
     if (file$exists("matrix/cairn_boundaries_v1")) {
       vertices <- file[["matrix/cairn_boundaries_v1"]]

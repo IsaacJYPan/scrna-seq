@@ -41,14 +41,23 @@ measure <- function(id) {
   if (!is.finite(a) || a<=0) stop("Degenerate polygon.")
   perimeter <- sum(sqrt(dx^2+dy^2))
   hull <- grDevices::chull(x,y)
-  c(area_um2=a,perimeter_um=perimeter,circularity=4*pi*a/perimeter^2,
+  # Integrate squared radius over the polygon by signed triangle decomposition.
+  cross <- x*y[next_id]-x[next_id]*y
+  center <- function(u) sum((u+u[next_id])*cross)/(3*sum(cross))
+  second <- function(u) sum((u^2+u*u[next_id]+u[next_id]^2)*cross)/(6*sum(cross))
+  inertia <- second(x)+second(y)-center(x)^2-center(y)^2
+  if (!is.finite(inertia) || inertia<=0) stop("Invalid polygon second moment.")
+  c(center_x=center(x)+xy[1,1],center_y=center(y)+xy[1,2],moment_um2=inertia,
+    area_um2=a,perimeter_um=perimeter,circularity=4*pi*a/perimeter^2,
     solidity=a/area(x[hull],y[hull]))
 }
-shape <- t(vapply(match(rownames(meta),ids),measure,numeric(4)))
+shape <- t(vapply(match(rownames(meta),ids),measure,numeric(7)))
 if (any(!is.finite(shape))) stop("Check polygon scale.")
 results <- data.frame(cell=rownames(meta),shape,reported_area=meta$cell_area)
 results$relative_error <- abs(results$area_um2-results$reported_area)/results$reported_area
 results$review <- results$relative_error>params[["tolerance"]]
+obj@misc$xenium_shape_moments <- data.frame(shape[,1:3],row.names=rownames(meta))
+write_output("analysis",obj)
 write_output("cells",results)
 write_output("summary",list(n_cells=nrow(results),n_review=sum(results$review),
   median_circularity=stats::median(results$circularity),median_solidity=stats::median(results$solidity)))
