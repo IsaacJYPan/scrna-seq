@@ -336,3 +336,7 @@ celda 1.26.0 simulateContamination with three populations and 300 cells gave cor
 ### recluster-integrate · existing workflow verification
 
 Exercised the unintegrated, Harmony 2.0.5, CCA and RPCA paths on two batches of 300 cells. All yielded finite coordinates and recovered the three planted cell types without changing counts. The unintegrated path split two types by batch. Each integration returned three pure clusters on this fixture. Rejected incomplete labels and single-batch integration. This simulation does not establish preservation of rare population structure.
+
+### annotate-singler · existing workflow verification
+
+Ran SingleR 2.8.0 with a real serialized synthetic reference at a fixture-only directory. All 75 cells were assigned the expected broad label and all three clusters received the correct fine label. Rejected fewer than 500 overlapping genes and an existing output column. Production celldex resources were unavailable here. Their content, labels and image packaging remain unverified.
