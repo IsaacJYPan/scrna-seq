@@ -234,12 +234,26 @@ Run `Rscript scripts/prepare-study.R capture.h5 design.csv D01pre D01pre.h5` loc
 
 Enter condition, donor and batch through the app. In trusted methods use `sample_id`, `condition`, `donor_code` and `batch` for these fields. Select the extra columns explicitly. For example, choose time for longitudinal-voom, genotype as the modifier in design-deseq2, or age for numeric adjustment in pseudobulk-quality-weights. This preparation step does not modify the built-in condition comparison model.
 
+## Reference and query preparation
+
+For raw 10x HDF5 inputs from the same genome, install Seurat, Matrix and hdf5r locally. Use gene symbols that are unique after Seurat name conversion. Check the reference for doublets, annotation quality and expected populations before combining. Supply a CSV with columns `barcode,cell_type` covering the entire reference exactly once. For RCTD also supply `barcode,x,y` for every query spot from one section in a single coordinate system.
+
+```sh
+Rscript scripts/prepare-reference.R reference.h5 query.h5 labels.csv mapping.h5
+Rscript scripts/prepare-reference.R reference.h5 spots.h5 labels.csv mixture.h5 positions.csv
+```
+
+The script creates a new gene-expression matrix from the intersection of gene names. It requires at least 100 shared genes. Review marker coverage, genome annotations and technical compatibility. It prefixes cell IDs with ref- and query- and retains original reference library sizes. Use full count matrices. Other feature types, images and existing metadata are omitted. The resulting upload contains both datasets. Check that both can be shared with the project.
+
+Upload the prepared file as one capture. Set minCells and minFeatures to zero, disable QC filtering and stop after QC. Choose the following settings.
+
+- For `transfer-labels`, use role and cell_type. Keep query cells separate from the labeled reference when summarizing results. Each role requires 100 cells.
+- For `spatial-rctd`, set both assay names to RNA, select reference_depth and keep cell_type, x and y. Use the query- prefix when joining output weights to the original map. This is a table of mixtures without histology.
+
 ## Known gaps
 
 - Xenium molecule positions, boundary polygons, histology and multi-section import still need support. CosMx and MERFISH require prepared objects.
-- The transfer-labels method can use labeled and unlabeled cells in one saved RNA assay. **Two-input methods** are not supported by the job contract yet: label transfer
-  or deconvolution from a separate single-cell reference (Seurat anchors, RCTD),
-  and integration of a separately processed object.
+- References can be combined locally from raw gene matrices. Direct two-file jobs and integration of separately processed objects remain unsupported.
 - **Not covered:** Dynamical RNA velocity, CNV inference,
   raw repertoire assembly, ATAC/multiome, and motif pruning of candidate networks. These are candidates for
   the next reviewed methods.

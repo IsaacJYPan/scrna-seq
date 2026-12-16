@@ -16,7 +16,16 @@ read_counts <- function(name) {
   counts
 }
 reference <- read_counts(params[["reference-assay"]])
-spatial <- read_counts(params[["spatial-assay"]])
+if (identical(params[["reference-assay"]],params[["spatial-assay"]])) {
+  roles <- meta[colnames(reference),"role"]
+  if (!setequal(roles,c("reference","query")) || !"reference_depth" %in% names(meta) ||
+      !identical(params[["depth-column"]],"reference_depth"))
+    stop("Use the prepared reference bundle and select reference_depth for matched assays.")
+  spatial <- reference[,roles=="query",drop=FALSE]
+  reference <- reference[,roles=="reference",drop=FALSE]
+} else {
+  spatial <- read_counts(params[["spatial-assay"]])
+}
 if (length(intersect(colnames(reference), colnames(spatial)))) stop("Reference and spatial IDs must be disjoint.")
 if (length(intersect(rownames(reference), rownames(spatial))) < 10) stop("Insufficient shared genes.")
 cols <- c(params[["x-column"]], params[["y-column"]], params[["label-column"]])

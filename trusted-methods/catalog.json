@@ -5083,7 +5083,8 @@
         "reviewedAgainst": "satijalab/seurat 51b449b477fd3f63593f6c783daaac8d72a06dc6"
       },
       "deviations": [
-        "Split the saved object by explicit roles and refit reference PCA from raw counts. Require 100 cells per role. Retain scores and omit labels below the cutoff."
+        "Split the saved object by explicit roles and refit reference PCA from raw counts. Require 100 cells per role. Retain scores and omit labels below the cutoff.",
+        "Local reference preparation retains only shared gene symbols and prefixes IDs. Check marker coverage and restrict downstream summaries to query cells."
       ],
       "parameters": [
         {
@@ -5193,7 +5194,8 @@
       },
       "deviations": [
         "Read separate raw count assays and coordinates from one object. Use full mode with one core, encode class labels and normalize spot weights to sum to one.",
-        "Optionally provide original reference UMI totals for a feature-restricted reference. Default reference filtering requires 100 UMIs and at least 25 cells per class."
+        "Optionally provide original reference UMI totals for a feature-restricted reference. Default reference filtering requires 100 UMIs and at least 25 cells per class.",
+        "For a locally prepared one-section reference bundle, select RNA for both assays and reference_depth for original library sizes. Split the joined counts using the imported role column."
       ],
       "parameters": [
         {
@@ -5284,7 +5286,8 @@
         "maxWallSeconds": 5400
       },
       "accepts": [
-        "spatial-seurat"
+        "spatial-seurat",
+        "seurat-qc-cluster"
       ]
     },
     {

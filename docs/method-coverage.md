@@ -57,7 +57,7 @@ Run `npm run test:r-trusted-numerics` from a checkout with R and the trusted dep
 ### Open work
 
 - [NicheNet](https://doi.org/10.1038/s41592-019-0667-5) and [MultiNicheNet](https://github.com/saeyslab/multinichenetr) need offline species-specific resources. Single-ligand NicheNet accepts local priors. Reduced MultiNicheNet group ranking is available. Full-resource validation, expression specificity and per-sample MultiNicheNet ranking remain open. The comparison workflow below covers descriptive CellChat.
-- Xenium polygon and molecule import, whole-slide HD 2 µm import and image segmentation, deformable tissue registration, external reference files and more general covariate models remain open. Verify input contracts before extending these workflows.
+- Xenium polygon and molecule import, whole-slide HD 2 µm import and image segmentation, deformable tissue registration, direct two-input reference jobs and more general covariate models remain open. Verify input contracts before extending these workflows.
 - Reassess RNA velocity, CNV, raw repertoire import and motif-pruned regulatory networks against literature and available data types before declaring coverage complete.
 
 ## Continued verification
@@ -148,7 +148,7 @@ No additional batch adjustment is fitted. Check confounding before use. DESeq2 c
 
 ### transfer-labels · verified with Seurat 5.2.1
 
-[Seurat mapping tutorial](https://github.com/satijalab/seurat/blob/51b449b477fd3f63593f6c783daaac8d72a06dc6/vignettes/integration_mapping.Rmd#L65-L102). Supply two disjoint subsets in one RNA assay with a common measured gene universe. Enter literal reference and query role values. Labels must be present in the reference. PCA and variable features are fitted on the reference only. The original metadata stays intact. transfer_label holds the original reference classes and high-scoring query assignments. transfer_score is missing for the reference. Scores are not calibrated probabilities. Missing reference populations can force inappropriate matches. Assess held-out donors before interpreting labels. SingleR offers a bundled external reference instead. Separate-file mapping and cross-panel mapping remain open. The test in `r-backend/tests/test_transfer_labels.R` checks interleaved reference and query cells, held-out labels, accuracy and incomplete reference rejection.
+[Seurat mapping tutorial](https://github.com/satijalab/seurat/blob/51b449b477fd3f63593f6c783daaac8d72a06dc6/vignettes/integration_mapping.Rmd#L65-L102). Supply two disjoint subsets in one RNA assay with a common measured gene universe. Enter literal reference and query role values. Labels must be present in the reference. PCA and variable features are fitted on the reference only. The original metadata stays intact. transfer_label holds the original reference classes and high-scoring query assignments. transfer_score is missing for the reference. Scores are not calibrated probabilities. Missing reference populations can force inappropriate matches. Assess held-out donors before interpreting labels. SingleR offers a bundled external reference instead. Use local reference preparation for distinct files. Cross-panel calibration remains open. The test in `r-backend/tests/test_transfer_labels.R` checks interleaved reference and query cells, held-out labels, accuracy and incomplete reference rejection.
 
 ### spatial-rctd · verified with spacexr 2.2.1
 
@@ -447,3 +447,9 @@ Among 20 donors the deliberately noisy specimen received the lowest weight (0.01
 ### Study metadata checkpoint
 
 [Local study preparation](../trusted-methods/README.md#sample-covariates-for-multi-sample-analysis) adds explicit numeric and categorical design fields to multi-sample HDF5 imports. Verified on three captures with repeated donor, signed fractional time, age and genotype. All 27 retained cells after feature filtering had their expected sample values. Swapped names, missing fields across files, duplicate IDs, nonfinite times, empty labels and unsupported fields failed. This supports existing models and does not add another method. Users must still verify sample identity and units.
+
+### Reference input checkpoint
+
+[Local preparation](../trusted-methods/README.md#reference-and-query-preparation) joins raw reference and query HDF5 files on unique shared gene symbols. The server still takes one upload. Original reference depth includes excluded genes, so spacexr may warn about larger supplied totals. Confirm that the difference is entirely attributable to gene matching. Separate image and query files are needed for visualization.
+
+A synthetic barcode and gene ordering test recovered 200/200 held-out Seurat labels. RCTD recovered all 30 pure profiles and the expected first-type mean within 0.15 of half on ten mixtures. All 40 rows of weights summed to one. Incomplete annotations and duplicate coordinates failed. The package build and 39 focused checks passed. No extra method counted.

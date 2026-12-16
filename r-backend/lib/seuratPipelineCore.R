@@ -154,6 +154,11 @@ run_seurat_pipeline_core <- function(p, read_gene_expression, output_path,
         obj[[tags[[kind]]]] <- CreateAssay5Object(counts = counts[, colnames(obj), drop = FALSE])
       }
     }
+    ref <- attr(layers,"reference_fields",exact=TRUE)
+    if (!is.null(ref)) {
+      if (multi_sample) stop("Use reference bundles as single captures.")
+      obj <- SeuratObject::AddMetaData(obj,ref[colnames(obj),,drop=FALSE])
+    }
     fields <- attr(layers,"study_fields",exact=TRUE)
     if (!is.null(fields)) {
       if (!multi_sample || !identical(fields$sample_id,project))
@@ -469,6 +474,37 @@ read_capture_h5 <- function(filename) {
   paired <- c("spliced","unspliced")
   file <- hdf5r::H5File$new(filename,mode="r")
   on.exit(file$close_all())
+  if (file$exists("matrix") && file$exists("matrix/cairn_reference_v1")) {
+    if (is.list(layers)) stop("Use a reference bundle with gene expression only.")
+    annot <- file[["matrix/cairn_reference_v1"]]
+    labels <- annot[["labels"]]
+    depth <- annot[["depth"]]
+    nr <- as.integer(labels$dims)
+    if (length(nr)!=1 || nr<2 || nr>=ncol(layers) || !identical(as.integer(depth$dims),nr))
+      stop("Invalid reference dimensions.")
+    nq <- ncol(layers)-nr
+    labels <- labels[]
+    depth <- depth[]
+    ids <- colnames(layers)
+    if (!is.character(labels) || anyNA(labels) || length(unique(labels))<2 ||
+        !all(grepl("^[A-Za-z0-9][A-Za-z0-9 ._+-]{0,63}$",labels)) ||
+        !is.numeric(depth) || any(!is.finite(depth)) || any(depth!=floor(depth)) ||
+        any(depth<Matrix::colSums(layers)[seq_len(nr)]) ||
+        !all(startsWith(ids,c(rep("ref-",nr),rep("query-",nq)))))
+      stop("Invalid reference labels, library sizes or roles.")
+    fields <- data.frame(role=rep(c("reference","query"),c(nr,nq)),
+                         cell_type=c(labels,rep(NA_character_,nq)),
+                         reference_depth=c(depth,rep(NA_real_,nq)),row.names=ids)
+    if (annot$exists("xy")) {
+      xy <- annot[["xy"]]
+      if (!identical(as.integer(xy$dims),c(nq,2L))) stop("Invalid query coordinate dimensions.")
+      xy <- xy[,]
+      if (!is.numeric(xy) || any(!is.finite(xy)) || anyDuplicated(xy)) stop("Invalid query coordinates.")
+      fields$x <- c(rep(NA_real_,nr),xy[,1])
+      fields$y <- c(rep(NA_real_,nr),xy[,2])
+    }
+    attr(layers,"reference_fields") <- fields
+  }
   if (file$exists("matrix") && file$exists("matrix/cairn_study_v1")) {
     dataset <- file[["matrix/cairn_study_v1"]]
     if (!identical(as.integer(dataset$dims),7L)) stop("Invalid study metadata dimensions.")
