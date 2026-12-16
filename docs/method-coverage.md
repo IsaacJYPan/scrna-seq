@@ -351,3 +351,7 @@ On 100 locations, computed all 4851 possible two-neighbor means for one corner. 
 ### characterize-groups · existing workflow verification
 
 Verified real fgsea 1.36.2 against offline msigdbr 7.5.1 Hallmark data. Recovered E2F group markers and the planted interferon response in both condition contrasts (NES 2.43 and 4.00). Confirmed the all-groups ranking and rejection of a single group. Fixed condition labels lost during table combination and marker prefiltering. Stouffer scores are descriptive when donors overlap. Use sample-level models for inference. The numerical fixture covers human Hallmark only.
+
+### doublets-scdblfinder · existing workflow verification
+
+scDblFinder 1.24.10 with XGBoost 3.2.1.1 recovered all 40 planted mixed profiles with one false positive across two interleaved captures. An initial positional test incorrectly assumed Seurat had reordered a subset. The fixture now builds an interleaved matrix and scores by barcode. Verified per-capture totals, preserved cell order, missing labels and rerun protection. This test covers random artificial doublets. Homotypic doublets can remain undetected.

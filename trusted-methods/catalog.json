@@ -16,7 +16,9 @@
       "entry": "methods/doublets-scdblfinder.R",
       "packages": [
         "scDblFinder",
-        "SingleCellExperiment"
+        "SingleCellExperiment",
+        "Matrix",
+        "BiocParallel"
       ],
       "provenance": {
         "kind": "vignette",
@@ -29,7 +31,8 @@
       },
       "deviations": [
         "Seurat v5 count layers are joined on a copy before scoring so every cell is scored once.",
-        "Doublets are only annotated; removal is a separate Subset cells step."
+        "Doublets are only annotated; removal is a separate Subset cells step.",
+        "Use a seeded serial BiocParallel backend for capture-specific simulations and align predictions by barcode."
       ],
       "parameters": [
         {

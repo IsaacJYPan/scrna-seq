@@ -15,15 +15,23 @@ if (is.na(assay)) stop("No count assay (RNA, Spatial or Xenium) is present.")
 
 # scDblFinder works on raw counts. Seurat v5 may hold one counts layer per
 # sample; join them on a copy so every cell is scored once.
-joined <- JoinLayers(analysis[[assay]])
+if (any(c("scDblFinder.class","scDblFinder.score") %in% names(analysis[[]]))) stop("Use the original analysis before doublet detection.")
+joined <- analysis[[assay]]
+if (inherits(joined,"Assay5")) joined <- JoinLayers(joined,layers="counts")
 counts <- SeuratObject::LayerData(joined, layer = "counts")
 
+if (!setequal(colnames(counts),colnames(analysis))) stop("Counts must cover all cells.")
+counts <- counts[,colnames(analysis),drop=FALSE]
+v <- if (inherits(counts,"sparseMatrix")) counts@x else counts
+if (any(!is.finite(v)) || any(v<0) || any(v!=floor(v)) || any(Matrix::colSums(counts)==0))
+  stop("Use raw nonempty integer libraries.")
 sample_column <- params[["sample-column"]]
 samples <- NULL
 if (nzchar(sample_column)) {
   if (!sample_column %in% colnames(analysis[[]])) stop("The sample column is not in the cell metadata.")
   samples <- as.character(analysis[[sample_column, drop = TRUE]])
 }
+if (!is.null(samples) && (anyNA(samples) || any(!nzchar(trimws(samples))))) stop("Incomplete capture IDs.")
 dbr <- params[["expected-doublet-rate"]]
 
 # --- vignette: Usage -----------------------------------------------------
@@ -32,11 +40,15 @@ set.seed(seed)
 sce <- scDblFinder::scDblFinder(
   sce,
   samples = samples,
+  BPPARAM = BiocParallel::SerialParam(RNGseed=seed),
   clusters = identical(params[["artificial-doublets"]], "cluster-based"),
   dbr = if (dbr > 0) dbr else NULL
 )
 # -------------------------------------------------------------------------
 
+if (!setequal(colnames(sce),colnames(analysis))) stop("Incomplete doublet predictions.")
+sce <- sce[,colnames(analysis)]
+if (any(!is.finite(sce$scDblFinder.score)) || any(!sce$scDblFinder.class %in% c("singlet","doublet"))) stop("Invalid doublet predictions.")
 analysis$scDblFinder.class <- as.character(sce$scDblFinder.class)
 analysis$scDblFinder.score <- as.numeric(sce$scDblFinder.score)
 
