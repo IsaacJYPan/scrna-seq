@@ -54,7 +54,7 @@ Run `npm run test:r-trusted-numerics` from a checkout with R and the trusted dep
 ### Open work
 
 - [NicheNet](https://doi.org/10.1038/s41592-019-0667-5) and [MultiNicheNet](https://github.com/saeyslab/multinichenetr) need offline species-specific resources. The comparison workflow below covers descriptive CellChat.
-- Xenium polygon and molecule import, HD 2 µm import and image segmentation, automatic and deformable tissue registration, external reference files and more general covariate models remain open. Verify input contracts before extending these workflows.
+- Xenium polygon and molecule import, whole-slide HD 2 µm import and image segmentation, automatic and deformable tissue registration, external reference files and more general covariate models remain open. Verify input contracts before extending these workflows.
 - Reassess RNA velocity, CNV, raw repertoire import and motif-pruned regulatory networks against literature and available data types before declaring coverage complete.
 
 ## Continued verification
@@ -225,7 +225,7 @@ After reviewing barcode calls, run subset-cells on emptydrops_call and keep none
 
 [spicyR paper](https://doi.org/10.1093/bioinformatics/btac268) and [cross-L tutorial](https://github.com/bioc/spicyR/blob/a906b18478d6882e253f6ae5b4355368379f243c/vignettes/spicyR.Rmd#L96-L121). Prespecify one pair and radius. Use unique field IDs with common measured rectangular bounds, common units and comparable sampling. The field statistic is translation-corrected cross-L minus radius. Spatial gradients or holes can bias this homogeneous reference. A positive difference indicates greater relative proximity in the test arm. Fields contribute equally within each donor and arm. The test requires exchangeable donor labels or within-pair swaps. It omits spicyR’s precision weighting and mixed model. Correct across multiple planned comparisons separately. The planted test checks 32 fields from eight paired donors, a separated reference with centered L of −5, a paired p-value of 0.0075 with 1,999 randomizations, independent groups and invalid donor reuse.
 
-### visium-hd-segments · numerically verified on prepared objects, standard import blocked
+### visium-hd-segments · verified on prepared objects and locally extracted regions
 
 [Bin2cell paper](https://doi.org/10.1093/bioinformatics/btae546) and [upstream functions](https://github.com/Teichlab/bin2cell/blob/e3b98b19bd928d2dde99e23b671441966ee40605/bin2cell/bin2cell.py). Supply one 2 µm assay with integer array positions and precomputed positive segment IDs, with zero for background. The standard spatial ZIP loader enforces an 8 µm minimum for memory reasons and cannot supply this object. Do not substitute coarser bins. Original labels are kept at radius zero. Optional Euclidean expansion leaves ties between segments unassigned. No histology inference or PCA tie breaking is performed. The new Spatial assay sums raw counts and averages array coordinates in micrometers. Retain the input for donor metadata, image alignment and mask review. A 21-bin fixture checks zero and nonzero radii, ambiguous boundaries, malformed IDs, multiple sections and conservation of 774 assigned plus 129 unassigned UMIs. A second test aggregates 1,600 bins to 400 profiles and recovers a planted gradient with SPARK-X. Whole-slide mask generation and standard end-to-end import remain open.
 
@@ -386,3 +386,7 @@ Two 24-cell HDF5 captures with reversed annotation order each yielded 22 assigne
 [MAST](https://doi.org/10.1186/s13059-015-0844-5), the [author mixed model example](https://github.com/bioc/MAST/blob/be3599932da0acecaf88391350f55cc354c1dccd/vignettes/MAST-Intro.Rmd#L234) and [Zimmerman et al.](https://doi.org/10.1038/s41467-021-21038-1) motivate donor-aware two-part analysis. Fit independent donors in two groups with one random intercept per donor in each component. Use the same prespecified gene panel to reproduce the detection covariate. The joint likelihood ratio tests require both components. Pseudobulk remains the scalable alternative. Do not apply this design to repeated samples.
 
 On 1280 simulated cells across 16 donors, recovered detection log odds of 2.61 for the first gene and positive log2 change of 1.76 for the second. The other coefficient was near zero in both cases. Checked single-gene fitting, reversed direction and invalid replication, donor IDs and conflicting sample labels. Docker build pending.
+
+### Visium HD input checkpoint
+
+[Local extraction](../trusted-methods/README.md#labeled-visium-hd-regions) connects labeled 2 µm bins to the existing segment method. The synthetic HDF5 test exercises noncontiguous sparse columns, reordered labels, single-capture QC, exact segment sums, centroids and background UMIs. Duplicate, wrong-resolution, missing and all-background masks fail. No additional method counted. Whole-slide segmentation and testing on a real section remain open.

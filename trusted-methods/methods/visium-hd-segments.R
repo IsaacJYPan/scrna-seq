@@ -5,6 +5,7 @@ if (!assay %in% SeuratObject::Assays(analysis)) stop("Select the 2 micrometer bi
 a <- analysis[[assay]]
 if (inherits(a,"Assay5") && length(SeuratObject::Layers(a,search="^counts"))!=1) stop("Use one count layer.")
 counts <- SeuratObject::LayerData(a,layer="counts")
+if (assay=="RNA" && !all(grepl("^s_002um_[0-9]{5}_[0-9]{5}-[0-9]+$",colnames(counts)))) stop("Use the prepared HD region for RNA.")
 values <- if (inherits(counts,"sparseMatrix")) counts@x else counts
 if (any(!is.finite(values)) || any(values<0) || any(values!=floor(values))) stop("Use raw UMI counts.")
 cols <- c(params[["column"]],params[["row"]],params[["segment"]],params[["section"]])

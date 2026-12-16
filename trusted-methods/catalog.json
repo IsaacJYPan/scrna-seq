@@ -7507,7 +7507,8 @@
       },
       "deviations": [
         "Start from precomputed integer labels in one section. No image segmentation or destriping. Radius zero preserves original assignments.",
-        "Leave ties across objects unassigned instead of using expression PCA. Return a new Spatial object with array-relative centroids in micrometers and no histology image."
+        "Leave ties across objects unassigned instead of using expression PCA. Return a new Spatial object with array-relative centroids in micrometers and no histology image.",
+        "For a locally extracted 2 µm region select RNA after single-capture QC without filtering. Supply precomputed segment labels."
       ],
       "parameters": [
         {
@@ -7603,7 +7604,8 @@
         "maxWallSeconds": 5400
       },
       "accepts": [
-        "spatial-seurat"
+        "spatial-seurat",
+        "seurat-qc-cluster"
       ]
     },
     {

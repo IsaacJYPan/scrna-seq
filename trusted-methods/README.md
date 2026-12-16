@@ -188,6 +188,12 @@ Use TCR for one TRA and one TRB, or BCR for one IGH and one IGK or IGL. Only pro
 
 Upload the prepared HDF5 copies using the single- or multi-sample workflow. Select `paired_clonotype` in `clonotype-expansion` or `clonotype-overlap`. Compare samples using one consistent calling convention. This exact definition can split related B-cell families.
 
+## Labeled Visium HD regions
+
+With R and hdf5r, run `Rscript scripts/prepare-hd-region.R filtered_feature_bc_matrix.h5 labels.csv region.h5` in a local copy of the repository. Use the square_002um matrix and one section. Supply CSV columns `barcode,segment_id` for every selected bin, including zero for background and at least two positive integer labels. Include whole segments and enough surrounding bins for expansion. Omitted bins cannot contribute counts. The extractor reads the barcode list and column pointers for the section and copies at most 100,000 bins and ten million stored entries. Review edge truncation and mask quality before interpreting results.
+
+Upload region.h5 as a single capture, set minCells and minFeatures to zero, disable QC filtering and stop after QC. Run `visium-hd-segments` with assay RNA. Coordinates are array positions scaled to µm and lack image registration. This local path leaves the 8 µm spatial ZIP minimum intact.
+
 ## Known gaps
 
 - Xenium molecule positions, boundary polygons, histology and multi-section import still need support. CosMx and MERFISH require prepared objects.

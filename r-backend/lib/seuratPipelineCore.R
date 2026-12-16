@@ -154,6 +154,11 @@ run_seurat_pipeline_core <- function(p, read_gene_expression, output_path,
         obj[[tags[[kind]]]] <- CreateAssay5Object(counts = counts[, colnames(obj), drop = FALSE])
       }
     }
+    hd <- attr(layers,"hd_segments",exact=TRUE)
+    if (!is.null(hd)) {
+      if (multi_sample) stop("Analyze one 2 um region per capture.")
+      obj <- SeuratObject::AddMetaData(obj,hd[colnames(obj),,drop=FALSE])
+    }
     paired_clone <- attr(layers,"paired_clonotype",exact=TRUE)
     if (!is.null(paired_clone)) obj$paired_clonotype <- unname(paired_clone[colnames(obj)])
     geometry <- attr(layers,"xenium_geometry",exact=TRUE)
@@ -438,6 +443,18 @@ read_capture_h5 <- function(filename) {
   paired <- c("spliced","unspliced")
   file <- hdf5r::H5File$new(filename,mode="r")
   on.exit(file$close_all())
+  if (file$exists("matrix") && file$exists("matrix/cairn_hd_segments_v1")) {
+    cells <- if (is.list(layers)) colnames(layers[["Gene Expression"]]) else colnames(layers)
+    ds <- file[["matrix/cairn_hd_segments_v1"]]
+    if (length(cells)>100000 || !identical(as.integer(ds$dims),length(cells)) ||
+        !all(grepl("^s_002um_[0-9]{5}_[0-9]{5}-[0-9]+$",cells))) stop("Invalid 2 um region.")
+    ids <- ds[]
+    if (!is.numeric(ids) || any(!is.finite(ids)) || any(ids<0 | ids>999999999 | ids!=floor(ids)))
+      stop("Invalid 2 um segment labels.")
+    grid <- data.frame(array_row=as.integer(substr(cells,9,13)),array_col=as.integer(substr(cells,15,19)))
+    if (anyDuplicated(grid)) stop("Duplicate HD bin coordinates.")
+    attr(layers,"hd_segments") <- data.frame(grid,segment_id=as.integer(ids),section="hd",row.names=cells)
+  }
   if (file$exists("matrix") && file$exists("matrix/cairn_vdj_v1")) {
     cells <- if (is.list(layers)) colnames(layers[["Gene Expression"]]) else colnames(layers)
     ds <- file[["matrix/cairn_vdj_v1"]]

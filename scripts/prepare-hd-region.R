@@ -1,0 +1,55 @@
+# Extract a bounded labeled 2 um region locally. No full-slide count matrix is loaded.
+prepare_hd_region <- function(matrix_path,mask_path,output_path) {
+  if (file.exists(output_path)) stop("Choose a new output path.")
+  mask <- utils::read.csv(mask_path,colClasses="character",check.names=FALSE,
+                          stringsAsFactors=FALSE,row.names=NULL,nrows=100001L)
+  if (!all(c("barcode","segment_id") %in% names(mask)) || anyDuplicated(names(mask)) ||
+      nrow(mask)<2 || nrow(mask)>100000 || anyDuplicated(mask$barcode) ||
+      !all(grepl("^s_002um_[0-9]{5}_[0-9]{5}-[0-9]+$",mask$barcode)) ||
+      !all(grepl("^(0|[1-9][0-9]{0,8})$",mask$segment_id)) ||
+      length(setdiff(unique(mask$segment_id),"0"))<2)
+    stop("Use 2 to 100000 unique 2 um barcodes with integer segment IDs, including at least two segments.")
+  input <- hdf5r::H5File$new(matrix_path,mode="r")
+  on.exit(input$close_all())
+  m <- input[["matrix"]]
+  ids <- m[["barcodes"]][]
+  positions <- match(mask$barcode,ids)
+  if (anyNA(positions) || anyDuplicated(ids)) stop("Check mask against filtered barcodes.")
+  mask <- mask[order(positions),]
+  positions <- sort(positions)
+  ptr <- as.numeric(m[["indptr"]][])
+  if (length(ptr)!=length(ids)+1 || ptr[1]!=0 || any(diff(ptr)<0)) stop("Invalid column pointers.")
+  sizes <- ptr[positions+1]-ptr[positions]
+  if (sum(sizes)>1e7 || !sum(sizes)) stop("Use a smaller nonempty region with up to ten million stored values.")
+  # Span adjacent columns together and skip large gaps between selected rows.
+  blocks <- split(seq_along(positions),cumsum(c(TRUE,diff(positions)>1)))
+  read_selected <- function(key) {
+    ds <- m[[key]]
+    unlist(lapply(blocks,function(ii) {
+      start <- ptr[positions[min(ii)]]
+      end <- ptr[positions[max(ii)]+1]
+      if (end>start) ds[seq.int(start+1,end)] else integer()
+    }),use.names=FALSE)
+  }
+  temp <- tempfile(tmpdir=dirname(output_path),fileext=".h5")
+  on.exit(unlink(temp),add=TRUE)
+  out <- hdf5r::H5File$new(temp,mode="w")
+  tryCatch({
+    dest <- out$create_group("matrix")
+    features <- dest$create_group("features")
+    for (key in c("name","id","feature_type","genome")) features[[key]] <- m[[paste0("features/",key)]][]
+    dest[["barcodes"]] <- mask$barcode
+    dest[["indptr"]] <- as.integer(c(0,cumsum(sizes)))
+    dest[["shape"]] <- as.integer(c(m[["shape"]][1],nrow(mask)))
+    dest[["indices"]] <- read_selected("indices")
+    dest[["data"]] <- read_selected("data")
+    dest[["cairn_hd_segments_v1"]] <- as.integer(mask$segment_id)
+  },finally=out$close_all())
+  if (!file.copy(temp,output_path,overwrite=FALSE)) stop("Cannot write output matrix.")
+  invisible(output_path)
+}
+if (sys.nframe()==0L) {
+  args <- commandArgs(trailingOnly=TRUE)
+  if (length(args)!=3) stop("Usage: Rscript scripts/prepare-hd-region.R matrix.h5 labels.csv region.h5")
+  prepare_hd_region(args[1],args[2],args[3])
+}
