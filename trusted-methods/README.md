@@ -65,6 +65,7 @@ See the [study-design review](../docs/study-designs.md) for assay-specific examp
 | `score-aucell` | AUCell vignette | sc/snRNA | Per-cell signature recovery AUC |
 | `sample-gsva` | GSVA vignette | sc/snRNA | Sample-level GSVA or ssGSEA enrichment |
 | `sample-mds` | limma plotMDS | sc/snRNA | Sample distances and ordination |
+| `spatial-local-moran` | Anselin and Voyager | Visium, imaging | Local autocorrelation within one tissue field |
 | `timecourse-interaction` | Ritchie et al. | sc/snRNA | Two fixed arms and complete repeated visits |
 | `pathway-go-ora` | Ritchie et al. | sc/snRNA | Human symbols and replicated pseudobulks |
 | `pathway-fry` | Wu et al. | sc/snRNA | Self-contained directional and mixed tests |

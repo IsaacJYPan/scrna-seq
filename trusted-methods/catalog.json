@@ -9285,6 +9285,157 @@
         "trusted:annotate-singler",
         "trusted:score-ucell"
       ]
+    },
+    {
+      "key": "spatial-local-moran",
+      "version": "1.0.0",
+      "title": "Local Moran spatial patterns",
+      "summary": "Locate high and low expression neighborhoods and discordant locations for a single gene within one tissue field.",
+      "category": "spatial",
+      "modalities": [
+        "visium",
+        "imaging"
+      ],
+      "entry": "methods/spatial-local-moran.R",
+      "packages": [
+        "BiocNeighbors",
+        "SeuratObject",
+        "Matrix"
+      ],
+      "provenance": {
+        "kind": "paper-repository",
+        "title": "spdep conditional local Moran statistics",
+        "url": "https://github.com/r-spatial/spdep/blob/8985a1106bedb52cae3a06e57e7ffd471c942b04/R/localmoran.R",
+        "upstream": "spdep R/localmoran.R and Voyager R/SFEMethod-spdep.R",
+        "citation": "Anselin L. Local Indicators of Spatial Association—LISA. Geographical Analysis, 1995.",
+        "doi": "10.1111/j.1538-4632.1995.tb00338.x",
+        "reviewedAgainst": "r-spatial/spdep 8985a1106bedb52cae3a06e57e7ffd471c942b04"
+      },
+      "deviations": [
+        "One gene in a single field with at least 50 locations. Use log counts per 10,000 and row-standardized uniform weights within a fixed Euclidean radius. Exclude self, isolated and fully connected designs. Cap at two million edges.",
+        "Use conditional randomization moments and approximate two-sided normal tails. Adjust across locations within this field by BH. Zero variance receives P=1. Quadrant labels are descriptive. Sparse neighborhoods and skew can give poorly calibrated P values."
+      ],
+      "parameters": [
+        {
+          "key": "assay",
+          "label": "Raw count assay",
+          "type": "text",
+          "pattern": "column",
+          "role": "design",
+          "maxLength": 64,
+          "default": "Spatial"
+        },
+        {
+          "key": "coordinates",
+          "label": "Coordinate source",
+          "type": "choice",
+          "role": "design",
+          "options": [
+            "image",
+            "metadata"
+          ],
+          "default": "image"
+        },
+        {
+          "key": "image",
+          "label": "Image name (blank for a single image)",
+          "type": "text",
+          "pattern": "column",
+          "role": "design",
+          "maxLength": 64,
+          "default": ""
+        },
+        {
+          "key": "field-column",
+          "label": "Field or section ID",
+          "type": "text",
+          "pattern": "column",
+          "role": "design",
+          "maxLength": 64,
+          "default": "field"
+        },
+        {
+          "key": "x-column",
+          "label": "Horizontal coordinate",
+          "type": "text",
+          "pattern": "column",
+          "role": "design",
+          "maxLength": 64,
+          "default": "x"
+        },
+        {
+          "key": "y-column",
+          "label": "Vertical coordinate",
+          "type": "text",
+          "pattern": "column",
+          "role": "design",
+          "maxLength": 64,
+          "default": "y"
+        },
+        {
+          "key": "gene",
+          "label": "Measured gene",
+          "type": "text",
+          "pattern": "genes",
+          "role": "design",
+          "maxLength": 40,
+          "default": "CXCL12"
+        },
+        {
+          "key": "radius",
+          "type": "number",
+          "min": 0.001,
+          "max": 100000,
+          "default": 100,
+          "role": "design",
+          "label": "Radius in coordinate units"
+        }
+      ],
+      "outputs": {
+        "summary": {
+          "type": "metrics",
+          "label": "Summary"
+        },
+        "locations": {
+          "type": "table",
+          "label": "Local statistics and quadrant labels"
+        }
+      },
+      "summaryOutput": "summary",
+      "metrics": [
+        {
+          "key": "n_locations",
+          "label": "locations",
+          "kind": "quality"
+        },
+        {
+          "key": "n_edges",
+          "label": "neighbor pairs",
+          "kind": "quality"
+        },
+        {
+          "key": "n_significant",
+          "label": "significant tests",
+          "kind": "inferential"
+        }
+      ],
+      "resources": {
+        "cpus": 1,
+        "memoryMiB": 16384,
+        "maxWallSeconds": 5400
+      },
+      "accepts": [
+        "spatial-seurat",
+        "trusted:subset-cells",
+        "trusted:recluster-integrate",
+        "trusted:label-clusters",
+        "trusted:module-score",
+        "trusted:annotate-singler",
+        "trusted:spatial-banksy",
+        "trusted:spatial-niches",
+        "trusted:visium-hd-sketch",
+        "trusted:visium-hd-segments"
+      ]
     }
   ]
 }

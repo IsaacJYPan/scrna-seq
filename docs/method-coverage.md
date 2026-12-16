@@ -340,3 +340,9 @@ Exercised the unintegrated, Harmony 2.0.5, CCA and RPCA paths on two batches of 
 ### annotate-singler · existing workflow verification
 
 Ran SingleR 2.8.0 with a real serialized synthetic reference at a fixture-only directory. All 75 cells were assigned the expected broad label and all three clusters received the correct fine label. Rejected fewer than 500 overlapping genes and an existing output column. Production celldex resources were unavailable here. Their content, labels and image packaging remain unverified.
+
+### spatial-local-moran · verified against enumerated neighborhoods
+
+[Anselin](https://doi.org/10.1111/j.1538-4632.1995.tb00338.x), [Voyager spatial omics tutorial](https://github.com/bioc/Voyager/blob/d689ab87e12f2ea69d39e3352058afec727aa702/R/univariate.R#L191-L203) and [spdep](https://github.com/r-spatial/spdep/blob/8985a1106bedb52cae3a06e57e7ffd471c942b04/R/localmoran.R) motivate location-specific analysis alongside global Moran screening. Use spatial units consistently. The conditional normal approximation is exploratory, especially for small neighborhoods. BH covers the chosen gene within one field. No donor-level inference.
+
+On 100 locations, computed all 4851 possible two-neighbor means for one corner. Conditional expectation and variance matched enumeration within 1e-8. Checked a discordant low location, two coherent regions, image/metadata equality, BH and rejection of disconnected, complete or mixed-field inputs.
