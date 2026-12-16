@@ -65,6 +65,7 @@ See the [study-design review](../docs/study-designs.md) for assay-specific examp
 | `score-aucell` | AUCell vignette | sc/snRNA | Per-cell signature recovery AUC |
 | `sample-gsva` | GSVA vignette | sc/snRNA | Sample-level GSVA or ssGSEA enrichment |
 | `sample-mds` | limma plotMDS | sc/snRNA | Sample distances and ordination |
+| `spatial-centrality` | Squidpy | Visium, imaging | Cell-type reach and clustering per field |
 | `communication-permutation` | Efremova et al. | sc/snRNA | Within-specimen cell-label permutations for multi-subunit pairs |
 | `spatial-local-moran` | Anselin and Voyager | Visium, imaging | Local autocorrelation within one tissue field |
 | `timecourse-interaction` | Ritchie et al. | sc/snRNA | Two fixed arms and complete repeated visits |

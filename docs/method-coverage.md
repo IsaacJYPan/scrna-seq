@@ -40,6 +40,7 @@ Run `npm run test:r-trusted-numerics` from a checkout with R and the trusted dep
 | Through integration-fastmnn | All 94 approval, trust, worker, inspection and release tests passed with temporary PostgreSQL and a 30-second test timeout. |
 | Through timecourse-interaction | All 94 tests passed with temporary PostgreSQL, including catalog approval and both Seurat worker suites. |
 | Numerical rerun through timecourse-interaction | All 57 R fixture scripts passed in one run, including RCTD, the manual batch, and trajectories. Later changes are tested separately. |
+| Through communication-permutation | All 94 approval, worker, inspection, trust and release tests passed against temporary PostgreSQL. |
 | Other numerical checks | LISI, SPARK-X, rigid registration, Xenium controls, cross-L and HD segment aggregation passed individual numerical fixtures. The HD segment fixture also exercises SPARK-X. |
 | Runtime boundary | Numerical tests used local R and the indicated package versions. No production image or approved project execution is implied. Packages and built-in approvals must be refreshed after code changes. |
 
@@ -361,3 +362,9 @@ scDblFinder 1.24.10 with XGBoost 3.2.1.1 recovered all 40 planted mixed profiles
 [CellPhoneDB](https://doi.org/10.1038/s41596-020-0292-x), [Squidpy](https://github.com/scverse/squidpy/blob/bc94c0c54d0b07d4bc7fcf7d685644e3272d861b/src/squidpy/gr/_ligrec.py) and the [LIANA benchmark](https://doi.org/10.1038/s41467-022-30755-0) distinguish cell-label specificity from magnitude. This adaptation uses the offline CellChatDB secreted catalog, not the CellPhoneDB database. Take the lowest subunit mean within each permuted cell type. NATMI uses single-gene products. Use communication-pseudobulk for replicated comparisons. This test assumes exchangeable cells in a single specimen. Use a true specimen column when available. Blank falls back to sample_id.
 
 On 120 synthetic cells, TGFB1 and the two-subunit TGFBR1/TGFBR2 complex matched the hand-calculated limiting-subunit score of 7.076955. With 199 shuffles, P was 0.005 and BH 0.01 across two measured pairs. A silent ligand received P=1. Rejected a missing subunit and pooled samples, including automatic sample_id detection. Permutation count limits resolution. No target prediction or causal interpretation.
+
+### spatial-centrality · verified on separate tissue graphs
+
+[Squidpy](https://doi.org/10.1038/s41592-021-01358-2) and its [centrality implementation](https://github.com/scverse/squidpy/blob/bc94c0c54d0b07d4bc7fcf7d685644e3272d861b/src/squidpy/gr/_nhood.py) summarize graph structure per cell type. Neighborhood enrichment tests label adjacency under permutations. Centrality describes reach, shortest distances and clustering without a test. Use comparable spatial units, sampling and density across fields. Disconnected graphs require separate regions.
+
+Two coincident five-node fields each yielded five independent edges. Degree 1/3, closeness 1/2 and local clustering 1 matched a triangle with a two-node tail. Checked clustering at a bridge and leaf, metadata and image coordinates, disconnected graphs and duplicate positions.

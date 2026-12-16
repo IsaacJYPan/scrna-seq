@@ -23,7 +23,7 @@ used to choose a trial.
 | `condition-pseudobulk` | Replicate-aware condition DE | `condition.pseudobulk_de.v1` | Accepted result of `seurat-qc-cluster`, `seurat-multisample` (cluster stage or later) | `contrastId` | selectable: `sampleCount`, `testedCellTypeCount`, `testedGeneCount`; inferential (not selectable): `significantResultCount` |
 | `study-workbench` | Multi-condition biological investigation and figures | `explore.summarize.v1` | Accepted result of `seurat-qc-cluster`, `seurat-multisample` (cluster stage or later) | `groupMap`, `conditionName`, `contrastId`, `targetGroup`, `species` | selectable: `nCells` |
 
-## Trusted method library (73)
+## Trusted method library (74)
 
 Each method is one R file and one entry in
 [`trusted-methods/catalog.json`](../trusted-methods/README.md), run in the isolated
@@ -104,3 +104,4 @@ sandbox under job type `trusted.method.v1`.
 | `timecourse-interaction` | Longitudinal arm-by-visit interaction | `trusted.method.v1` | Accepted result of `seurat-multisample`, `subset-cells`, `recluster-integrate`, `label-clusters`, `cell-cycle`, `module-score`, `annotate-singler`, `score-ucell` | `sample-column`, `donor-column`, `time-column`, `condition-column`, `reference`, `test`, `min-cells`, `fdr` | selectable: `n_donors`, `n_visits`; inferential (not selectable): `n_significant` |
 | `spatial-local-moran` | Local Moran spatial patterns | `trusted.method.v1` | Accepted result of `spatial-seurat`, `subset-cells`, `recluster-integrate`, `label-clusters`, `module-score`, `annotate-singler`, `spatial-banksy`, `spatial-niches`, `visium-hd-sketch`, `visium-hd-segments` | `assay`, `coordinates`, `image`, `field-column`, `x-column`, `y-column`, `gene`, `radius` | selectable: `n_locations`, `n_edges`; inferential (not selectable): `n_significant` |
 | `communication-permutation` | Complex-aware ligand–receptor permutation test | `trusted.method.v1` | Accepted result of `seurat-qc-cluster`, `seurat-multisample`, `subset-cells`, `recluster-integrate`, `label-clusters`, `cell-cycle`, `module-score`, `annotate-singler`, `score-ucell` | `sample-column`, `cell-type-column`, `sender`, `receiver`, `species`, `min-cells`, `min-fraction`, `permutations` | selectable: `n_pairs`, `n_eligible`; inferential (not selectable): `n_significant` |
+| `spatial-centrality` | Spatial cell-type graph centrality | `trusted.method.v1` | Accepted result of `spatial-seurat`, `subset-cells`, `recluster-integrate`, `label-clusters`, `module-score`, `annotate-singler`, `spatial-banksy`, `spatial-niches` | `cell-type-column`, `coordinates`, `image`, `field-column`, `x-column`, `y-column`, `radius` | selectable: `n_fields`, `n_types`, `n_locations` |

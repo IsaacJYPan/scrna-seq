@@ -9590,6 +9590,146 @@
         "trusted:annotate-singler",
         "trusted:score-ucell"
       ]
+    },
+    {
+      "key": "spatial-centrality",
+      "version": "1.0.0",
+      "title": "Spatial cell-type graph centrality",
+      "summary": "Measure the reach and local clustering of each annotated cell type within a tissue field.",
+      "category": "spatial",
+      "modalities": [
+        "visium",
+        "imaging"
+      ],
+      "entry": "methods/spatial-centrality.R",
+      "packages": [
+        "BiocNeighbors",
+        "igraph",
+        "SeuratObject"
+      ],
+      "provenance": {
+        "kind": "paper-repository",
+        "title": "Squidpy centrality_scores",
+        "url": "https://github.com/scverse/squidpy/blob/bc94c0c54d0b07d4bc7fcf7d685644e3272d861b/src/squidpy/gr/_nhood.py",
+        "upstream": "squidpy gr._nhood.centrality_scores",
+        "citation": "Palla et al. Squidpy: a scalable framework for spatial omics analysis. Nature Methods, 2022.",
+        "doi": "10.1038/s41592-021-01358-2",
+        "reviewedAgainst": "scverse/squidpy bc94c0c54d0b07d4bc7fcf7d685644e3272d861b"
+      },
+      "deviations": [
+        "Construct undirected Euclidean radius graphs separately per field. Require connected graphs and at least two types per field. Limit each to one million edges and 100 million squared-degree contributions.",
+        "Report the fraction of nonmembers reached directly, reciprocal mean distance from nonmembers to the nearest member and mean local clustering. Nodes of degree one have zero clustering. Scores depend on geometry and abundance. No condition-level inference."
+      ],
+      "parameters": [
+        {
+          "key": "cell-type-column",
+          "type": "text",
+          "pattern": "column",
+          "maxLength": 64,
+          "default": "cell_type",
+          "role": "design",
+          "label": "Cell type column"
+        },
+        {
+          "key": "coordinates",
+          "label": "Coordinate source",
+          "type": "choice",
+          "role": "design",
+          "options": [
+            "image",
+            "metadata"
+          ],
+          "default": "image"
+        },
+        {
+          "key": "image",
+          "label": "Image name (blank for a single image)",
+          "type": "text",
+          "pattern": "column",
+          "role": "design",
+          "maxLength": 64,
+          "default": ""
+        },
+        {
+          "key": "field-column",
+          "label": "Field or section ID",
+          "type": "text",
+          "pattern": "column",
+          "role": "design",
+          "maxLength": 64,
+          "default": "field"
+        },
+        {
+          "key": "x-column",
+          "label": "Horizontal coordinate",
+          "type": "text",
+          "pattern": "column",
+          "role": "design",
+          "maxLength": 64,
+          "default": "x"
+        },
+        {
+          "key": "y-column",
+          "label": "Vertical coordinate",
+          "type": "text",
+          "pattern": "column",
+          "role": "design",
+          "maxLength": 64,
+          "default": "y"
+        },
+        {
+          "key": "radius",
+          "type": "number",
+          "min": 0.001,
+          "max": 100000,
+          "default": 100,
+          "role": "design",
+          "label": "Radius in coordinate units"
+        }
+      ],
+      "outputs": {
+        "summary": {
+          "type": "metrics",
+          "label": "Summary"
+        },
+        "centrality": {
+          "type": "table",
+          "label": "Cell-type centrality by field"
+        }
+      },
+      "summaryOutput": "summary",
+      "metrics": [
+        {
+          "key": "n_fields",
+          "label": "fields",
+          "kind": "quality"
+        },
+        {
+          "key": "n_types",
+          "label": "cell types",
+          "kind": "quality"
+        },
+        {
+          "key": "n_locations",
+          "label": "locations",
+          "kind": "quality"
+        }
+      ],
+      "resources": {
+        "cpus": 1,
+        "memoryMiB": 16384,
+        "maxWallSeconds": 5400
+      },
+      "accepts": [
+        "spatial-seurat",
+        "trusted:subset-cells",
+        "trusted:recluster-integrate",
+        "trusted:label-clusters",
+        "trusted:module-score",
+        "trusted:annotate-singler",
+        "trusted:spatial-banksy",
+        "trusted:spatial-niches"
+      ]
     }
   ]
 }
