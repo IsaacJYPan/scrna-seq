@@ -41,6 +41,7 @@ Run `npm run test:r-trusted-numerics` from a checkout with R and the trusted dep
 | Through timecourse-interaction | All 94 tests passed with temporary PostgreSQL, including catalog approval and both Seurat worker suites. |
 | Numerical rerun through timecourse-interaction | All 57 R fixture scripts passed in one run, including RCTD, the manual batch, and trajectories. Later changes are tested separately. |
 | Through communication-permutation | All 94 approval, worker, inspection, trust and release tests passed against temporary PostgreSQL. |
+| Through xenium-transcripts | All 94 approval, worker, inspection, trust and release tests passed against temporary PostgreSQL with a 30-second timeout. |
 | Numerical rerun through communication-permutation | All 69 R fixtures passed together. Subsequent fixtures were run individually. |
 | Other numerical checks | LISI, SPARK-X, rigid registration, Xenium controls, cross-L and HD segment aggregation passed individual numerical fixtures. The HD segment fixture also exercises SPARK-X. |
 | Runtime boundary | Numerical tests used local R and the indicated package versions. No production image or approved project execution is implied. Packages and built-in approvals must be refreshed after code changes. |
@@ -401,3 +402,9 @@ The test recovered 61 genes around a planted 60-gene doubling (0.984 log2), a ch
 ### xenium-transcripts · verified with matched CSV and HDF5
 
 [Seurat QV convention](https://github.com/satijalab/seurat/blob/51b449b477fd3f63593f6c783daaac8d72a06dc6/R/preprocessing.R#L2574-L2576) and [Janesick et al.](https://doi.org/10.1038/s41467-023-43458-x) motivate reviewing molecular quality alongside cell-level diagnostics. This local summary includes unassigned gene calls. Negative probes and codewords remain separate in xenium-controls. Assignment and nuclear fractions reflect segmentation and cell biology as well as assay performance. Preserve all cells and genes. A chunked fixture recovered 46/48 calls at Q20, 45/46 assigned and 18/45 nuclear, ignored a control and returned an undefined fraction for an empty cell. Mismatched totals, unknown barcodes, invalid overlap, negative QV and filtered sections failed. Parquet, molecule positions and boundary polygons remain open.
+
+### pseudobulk-curvature · verified with edgeR 4.4.2
+
+[SEA-AD](https://doi.org/10.1038/s41593-024-01774-5) motivates continuous donor-level progression. This adaptation uses the [edgeR joint QL test](https://github.com/bioc/edgeR/blob/af0343acbb3998d2d2bb3e3d259bbee17a2c8a7e/man/glmQLFTest.Rd) and [natural splines](https://stat.ethz.ch/R-manual/R-devel/library/splines/html/ns.html). Choose one population and independent samples with optional batch. Test only the two spline components beyond a log-linear trend. For a slope use design-deseq2, for repeated visits use longitudinal-voom, for cell pseudotime use tradeSeq. Avoid sparsely sampled extremes. Peak estimates are descriptive and assume a measured exposure without error.
+
+In 36 synthetic specimens all eight planted peaks were recovered at zero, the median linear-control FDR exceeded 0.05, and one background gene passed 0.05. Tested with and without batch. Rejected confounding, inconsistent sample metadata and too few specimens.

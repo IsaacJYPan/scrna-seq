@@ -10150,6 +10150,136 @@
       "accepts": [
         "seurat-qc-cluster"
       ]
+    },
+    {
+      "key": "pseudobulk-curvature",
+      "version": "1.0.0",
+      "title": "Nonlinear exposure response with edgeR",
+      "summary": "Test whether a natural spline improves on a log-linear exposure trend in one population across independent specimens.",
+      "category": "differential",
+      "modalities": [
+        "scrna",
+        "snrna"
+      ],
+      "entry": "methods/pseudobulk-curvature.R",
+      "packages": [
+        "edgeR",
+        "SeuratObject",
+        "Matrix",
+        "splines",
+        "statmod"
+      ],
+      "provenance": {
+        "kind": "vignette",
+        "title": "edgeR joint quasi-likelihood F tests",
+        "url": "https://github.com/bioc/edgeR/blob/af0343acbb3998d2d2bb3e3d259bbee17a2c8a7e/man/glmQLFTest.Rd",
+        "upstream": "edgeR man/glmQLFTest.Rd",
+        "citation": "Amezquita RA et al. Orchestrating single-cell analysis with Bioconductor. Nat Methods 2020; Chen Y et al. edgeR 4.0. Nucleic Acids Res 2025.",
+        "doi": "10.1038/s41592-019-0654-x",
+        "reviewedAgainst": "edgeR af0343acbb3998d2d2bb3e3d259bbee17a2c8a7e"
+      },
+      "deviations": [
+        "Aggregate one population by independent sample. Require twelve samples, six exposure values and five residual degrees of freedom. Optionally adjust for one replicated categorical batch.",
+        "Place natural spline knots at tertiles of distinct exposures. Test the two components beyond a linear trend with robust edgeR QL and BH correction. Predicted shifts from the minimum include the slope. Peak and trough use up to 200 observed values. No repeated donors or extrapolation."
+      ],
+      "parameters": [
+        {
+          "key": "sample-column",
+          "type": "text",
+          "pattern": "column",
+          "maxLength": 64,
+          "default": "sample_id",
+          "role": "design",
+          "label": "Sample column (replicate)"
+        },
+        {
+          "key": "exposure-column",
+          "label": "Numeric exposure",
+          "type": "text",
+          "pattern": "column",
+          "role": "design",
+          "maxLength": 64,
+          "default": "exposure"
+        },
+        {
+          "key": "batch-column",
+          "label": "Optional categorical batch",
+          "type": "text",
+          "pattern": "column",
+          "role": "design",
+          "maxLength": 64,
+          "default": ""
+        },
+        {
+          "key": "min-cells",
+          "type": "integer",
+          "min": 1,
+          "max": 1000,
+          "default": 10,
+          "role": "design",
+          "label": "Minimum cells in every sample"
+        },
+        {
+          "key": "fdr",
+          "type": "number",
+          "min": 0.0001,
+          "max": 0.25,
+          "default": 0.05,
+          "role": "design",
+          "label": "FDR threshold for counts"
+        }
+      ],
+      "outputs": {
+        "summary": {
+          "type": "metrics",
+          "label": "Summary"
+        },
+        "results": {
+          "type": "table",
+          "label": "Tests of nonlinearity"
+        },
+        "profiles": {
+          "type": "table",
+          "label": "Fitted shifts for the top 50 genes"
+        },
+        "samples": {
+          "type": "table",
+          "label": "Samples and TMM factors"
+        }
+      },
+      "summaryOutput": "summary",
+      "metrics": [
+        {
+          "key": "n_samples",
+          "label": "independent samples",
+          "kind": "quality"
+        },
+        {
+          "key": "n_genes",
+          "label": "genes tested",
+          "kind": "quality"
+        },
+        {
+          "key": "n_significant",
+          "label": "significant tests",
+          "kind": "inferential"
+        }
+      ],
+      "resources": {
+        "cpus": 1,
+        "memoryMiB": 16384,
+        "maxWallSeconds": 5400
+      },
+      "accepts": [
+        "seurat-multisample",
+        "trusted:subset-cells",
+        "trusted:recluster-integrate",
+        "trusted:label-clusters",
+        "trusted:cell-cycle",
+        "trusted:module-score",
+        "trusted:annotate-singler",
+        "trusted:score-ucell"
+      ]
     }
   ]
 }
