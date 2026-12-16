@@ -324,3 +324,7 @@ On 400 locations the planted gradient and disk ranked first and second. Verified
 ### gene-figures · existing workflow verification
 
 Rendered dot, violin, feature and group plots to PDF. Two markers restricted to opposite groups gave exactly 0% and 100% detection in the expected groups. Verified deduplication, partial gene coverage and failure on absent genes or a missing UMAP. Dot scaling over very few groups can exaggerate differences. Inspect detection fractions separately.
+
+### spatial-banksy · existing workflow verification
+
+With Banksy 1.6.0 and the pinned SeuratWrappers source, the sparse expression path failed on unsupported complex matrix multiplication. Passing a bounded dense copy of normalized features fixed it. Recovered both planted 150-location regions with all 300 locations correctly separated and unchanged counts. Checked missing images, oversized neighborhoods and rerun protection. Review the [BANKSY license](https://github.com/prabhakarlab/Banksy/blob/main/LICENSE) before commercial use.

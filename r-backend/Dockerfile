@@ -105,7 +105,7 @@ RUN if [ "$INSTALL_TRUSTED_METHOD_PACKAGES" = "true" ]; then \
       && install-r-packages trusted-method-lisi -e "remotes::install_github('immunogenomics/LISI@a917556310d8d2c66833dcc35aa3d0f4d1b6e0f4', upgrade='never')" \
       && install-r-packages trusted-method-rctd -e "remotes::install_github('dmcable/spacexr@6be49015228d19aa293c92d615beabe90be56a97', upgrade='never')" \
       && Rscript -e "stopifnot(all(c('Reference','SpatialRNA','create.RCTD','run.RCTD') %in% getNamespaceExports('spacexr')), all(file.exists(file.path(system.file('extdata','Qmat',package='spacexr',mustWork=TRUE), c(sprintf('Q_mat_%d.rds',1:5),'X_vals.rds')))))" \
-      && install-r-packages trusted-method-seurat-wrappers -e "remotes::install_github('satijalab/seurat-wrappers', upgrade='never')" \
+      && install-r-packages trusted-method-seurat-wrappers -e "remotes::install_github('satijalab/seurat-wrappers@8728711e325f6561f4bde164e37953eb8f100e58', upgrade='never')" \
       && Rscript -e "loc <- AnnotationDbi::select(org.Hs.eg.db::org.Hs.eg.db, keys='TP53', keytype='SYMBOL', columns='CHRLOC'); stopifnot(any(loc[['CHRLOCCHR']]=='17' & is.finite(loc[['CHRLOC']])))" \
       && install-r-packages trusted-method-references -e "dir.create('/opt/cairn/references', recursive=TRUE); for (name in c('HumanPrimaryCellAtlasData', 'BlueprintEncodeData', 'MonacoImmuneData', 'DatabaseImmuneCellExpressionData', 'MouseRNAseqData', 'ImmGenData')) saveRDS(getExportedValue('celldex', name)(), file.path('/opt/cairn/references', paste0(name, '.rds')))" \
       && chmod -R a+rX /opt/cairn/references \

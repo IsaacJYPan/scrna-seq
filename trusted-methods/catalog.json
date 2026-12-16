@@ -1829,15 +1829,16 @@
       "provenance": {
         "kind": "vignette",
         "title": "Running BANKSY with Seurat",
-        "url": "https://github.com/satijalab/seurat-wrappers/blob/master/docs/banksy.md",
+        "url": "https://github.com/satijalab/seurat-wrappers/blob/8728711e325f6561f4bde164e37953eb8f100e58/docs/banksy.md",
         "upstream": "satijalab/seurat-wrappers docs/banksy.Rmd",
         "citation": "Singhal V et al. BANKSY unifies cell typing and tissue domain segmentation for scalable spatial omics data analysis. Nat Genet 2024.",
         "doi": "10.1038/s41588-024-01664-3",
-        "reviewedAgainst": "Banksy (Bioconductor 3.22) with SeuratWrappers"
+        "reviewedAgainst": "Banksy 1.6.0 and SeuratWrappers 8728711e325f6561f4bde164e37953eb8f100e58"
       },
       "deviations": [
         "BANKSY clusters are written to banksy_cluster; seurat_clusters is left unchanged.",
-        "The first image or field of view is used for plotting."
+        "The first image or field of view is used for plotting.",
+        "Use one complete aligned field. Pass a temporary dense copy of normalized variable features through scale.data for complex arithmetic, then restore the original expression assay. Limit the copy to 20 million entries."
       ],
       "parameters": [
         {
