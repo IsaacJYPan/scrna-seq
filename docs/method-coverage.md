@@ -34,6 +34,7 @@ Run `npm run test:r-trusted-numerics` from a checkout with R and the trusted dep
 
 | Scope | Evidence and status |
 | --- | --- |
+| Through network-cistarget | 171 checks in 13 suites passed with temporary PostgreSQL. A prior run detected a source edit during approval. The rerun held workflow sources fixed. |
 | Through communication-roles | 171 checks passed across 13 Vitest suites with temporary PostgreSQL, covering trust, approval, release, inspection, Parquet preparation and workers. |
 | Initial manual batch | Milo, UCell and tradeSeq passed the joint numerical fixture. Counted once. |
 | Through network-genie3 | All 35 numerical fixtures passed in a single rerun. This includes the authors’ RCTD Visium example and the feature-barcode HDF5 reader test. |
@@ -672,3 +673,7 @@ A simulated 600-bin HDF5 region with a 4-pixel-per-bin PNG passed through QC, se
 [SCENIC](https://doi.org/10.1038/nmeth.4463) prunes coexpression modules with motif evidence. The [author tutorial](https://github.com/bioc/RcisTarget/blob/20d91a8eceeffca65179578c181990cb82ef3ac6/vignettes/RcisTarget_MainTutorial.Rmd) and [exact recovery algorithm](https://github.com/bioc/RcisTarget/blob/20d91a8eceeffca65179578c181990cb82ef3ac6/R/priv_calcErn.R) guide the R implementation. GENIE3 predicts expression and AUCell scores activity. Here one fixed module is evaluated against a complete ranking background with user-supplied direct motif IDs. No automatic network construction.
 
 Using 75 genes from the first motif in the [ctxcore test database](https://github.com/aertslab/ctxcore/tree/f76e0cf48d3262889646fb2d2fabb1df3b87f5df/src/resources/tests), recovery AUC and NES agreed with the original R functions within 2e-16 and all five peak ranks agreed. This tiny background was used only for arithmetic checks. A synthetic 200-motif Feather file with 1000 genes passed through the Python converter and R loader, recovered exactly 20 supported targets at peak 19, and lost support after changing the direct annotation. Missing prior and overwrite failed. Full human ranking download returned HTTP 403. Full database verification remains open.
+
+### clonotype-coverage · verified locally with iNEXT 3.0.2
+
+[scRepertoire](https://github.com/BorchLab/scRepertoire/blob/5a19277b6439a69ada8820d704a0a3e631835aeb/R/clonalDiversity.R) motivates accounting for unequal repertoire sampling. [iNEXT](https://doi.org/10.1111/2041-210X.12613) compares at equal completeness using [estimateD](https://github.com/cran/iNEXT/blob/4a545055d54b91bfff3f70e39ad13bb826111685/man/estimateD.Rd). Expansion describes concentration and overlap measures sharing. Here two samples reached 75% estimated coverage at depths 36.75 and 25.16. Richness 23.34184 agreed with interpolation of hypergeometric expectations to 0.001. Verified single-specimen use, unassigned exclusion, rejection of all singletons and rejection of extrapolation.

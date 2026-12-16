@@ -15098,6 +15098,107 @@
       "accepts": [
         "seurat-qc-cluster"
       ]
+    },
+    {
+      "key": "clonotype-coverage",
+      "version": "1.0.0",
+      "title": "Coverage-standardized clonotype diversity",
+      "summary": "Estimate effective clonotype counts at the same sampling completeness in each specimen.",
+      "category": "scoring",
+      "modalities": [
+        "scrna"
+      ],
+      "entry": "methods/clonotype-coverage.R",
+      "packages": [
+        "iNEXT",
+        "SeuratObject"
+      ],
+      "provenance": {
+        "kind": "paper-repository",
+        "title": "iNEXT coverage-based diversity",
+        "url": "https://github.com/cran/iNEXT/blob/4a545055d54b91bfff3f70e39ad13bb826111685/man/estimateD.Rd",
+        "upstream": "man/estimateD.Rd",
+        "citation": "Hsieh, Ma and Chao. iNEXT: an R package for rarefaction and extrapolation of species diversity. Methods in Ecology and Evolution, 2016.",
+        "doi": "10.1111/2041-210X.12613",
+        "reviewedAgainst": "iNEXT 3.0.2"
+      },
+      "deviations": [
+        "One consistently defined receptor lineage and at least 30 assigned cells with two or more clones and a repeated clone per specimen. Select up to 100 samples and 200000 cells. Exclude unassigned calls.",
+        "Interpolate Hill numbers at equal estimated coverage. Orders zero, one and two represent richness, exponential Shannon and inverse Simpson. No extrapolation, bootstrap intervals or group tests. Unequal capture and missing chains remain potential biases."
+      ],
+      "parameters": [
+        {
+          "key": "sample-column",
+          "label": "Specimen column (blank for sample_id or one capture)",
+          "type": "text",
+          "pattern": "column",
+          "role": "design",
+          "maxLength": 64,
+          "default": ""
+        },
+        {
+          "key": "clone-column",
+          "label": "Harmonized clonotype ID",
+          "type": "text",
+          "pattern": "column",
+          "role": "design",
+          "maxLength": 64,
+          "default": "paired_clonotype"
+        },
+        {
+          "key": "coverage",
+          "type": "number",
+          "min": 0.01,
+          "max": 0.999,
+          "default": 0.75,
+          "role": "design",
+          "label": "Common sampling coverage"
+        }
+      ],
+      "outputs": {
+        "summary": {
+          "type": "metrics",
+          "label": "Summary"
+        },
+        "results": {
+          "type": "table",
+          "label": "Interpolated Hill diversity"
+        }
+      },
+      "summaryOutput": "summary",
+      "metrics": [
+        {
+          "key": "n_samples",
+          "label": "specimens",
+          "kind": "quality"
+        },
+        {
+          "key": "coverage",
+          "label": "target coverage",
+          "kind": "quality"
+        },
+        {
+          "key": "n_assigned",
+          "label": "assigned cells",
+          "kind": "quality"
+        }
+      ],
+      "resources": {
+        "cpus": 1,
+        "memoryMiB": 8192,
+        "maxWallSeconds": 1800
+      },
+      "accepts": [
+        "seurat-qc-cluster",
+        "seurat-multisample",
+        "trusted:subset-cells",
+        "trusted:recluster-integrate",
+        "trusted:label-clusters",
+        "trusted:cell-cycle",
+        "trusted:module-score",
+        "trusted:annotate-singler",
+        "trusted:score-ucell"
+      ]
     }
   ]
 }
