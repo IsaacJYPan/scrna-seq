@@ -15343,6 +15343,104 @@
         "trusted:annotate-singler",
         "trusted:score-ucell"
       ]
+    },
+    {
+      "key": "replication-metaneighbor",
+      "version": "1.0.0",
+      "title": "Cross-study population replicability",
+      "summary": "Compare two independently labeled datasets by reciprocal neighbor voting on shared variable genes.",
+      "category": "annotation",
+      "modalities": [
+        "scrna",
+        "snrna"
+      ],
+      "entry": "methods/replication-metaneighbor.R",
+      "packages": [
+        "MetaNeighbor",
+        "Matrix",
+        "SeuratObject",
+        "SummarizedExperiment"
+      ],
+      "provenance": {
+        "kind": "vignette",
+        "title": "MetaNeighbor MetaNeighbor",
+        "url": "https://github.com/bioc/MetaNeighbor/blob/294c0f5571a3bf4444cb0cb23358ee81d2c45535/vignettes/MetaNeighbor.Rmd",
+        "upstream": "MetaNeighbor vignettes/MetaNeighbor.Rmd",
+        "citation": "Crow et al. Characterizing the replicability of cell types defined by single cell RNA-sequencing data using MetaNeighbor. Nature Communications, 2018.",
+        "doi": "10.1038/s41467-018-03282-0",
+        "reviewedAgainst": "MetaNeighbor 1.30.0 (Bioconductor 3.22)"
+      },
+      "deviations": [
+        "Two independent studies with at least two populations per study and 20 cells per population. Use raw RNA counts with at most 50 million entries before filtering. Exclude genes detected in fewer than ten cells in either study.",
+        "Use log-normalized RNA and the fast symmetric MetaNeighborUS algorithm. A unique reciprocal best hit can still have low AUROC. Avoid circular labels trained jointly across both studies. No cell-level predictions or group inference."
+      ],
+      "parameters": [
+        {
+          "key": "study-column",
+          "label": "Dataset identifier",
+          "type": "text",
+          "pattern": "column",
+          "role": "design",
+          "maxLength": 64,
+          "default": "sample_id"
+        },
+        {
+          "key": "cell-type-column",
+          "type": "text",
+          "pattern": "column",
+          "maxLength": 64,
+          "default": "cell_type",
+          "role": "design",
+          "label": "Cell type column"
+        }
+      ],
+      "outputs": {
+        "summary": {
+          "type": "metrics",
+          "label": "Summary"
+        },
+        "results": {
+          "type": "table",
+          "label": "Cross-study AUROC"
+        },
+        "genes": {
+          "type": "table",
+          "label": "Shared variable genes"
+        }
+      },
+      "summaryOutput": "summary",
+      "metrics": [
+        {
+          "key": "n_cells",
+          "label": "cells",
+          "kind": "quality"
+        },
+        {
+          "key": "n_genes",
+          "label": "variable genes",
+          "kind": "quality"
+        },
+        {
+          "key": "n_matches",
+          "label": "reciprocal hits",
+          "kind": "descriptive"
+        }
+      ],
+      "resources": {
+        "cpus": 1,
+        "memoryMiB": 16384,
+        "maxWallSeconds": 5400
+      },
+      "accepts": [
+        "seurat-multisample",
+        "trusted:subset-cells",
+        "trusted:recluster-integrate",
+        "trusted:label-clusters",
+        "trusted:cell-cycle",
+        "trusted:module-score",
+        "trusted:annotate-singler",
+        "trusted:score-ucell"
+      ]
     }
   ]
 }

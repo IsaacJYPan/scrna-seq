@@ -88,6 +88,7 @@ See the [study-design review](../docs/study-designs.md) for assay-specific examp
 | `network-cistarget` | cisTarget | sc/snRNA | Motif support for a candidate regulon |
 | `clonotype-coverage` | iNEXT | scRNA + V(D)J | Coverage-standardized diversity |
 | `donor-nebula` | NEBULA | sc/snRNA | Continuous donor mixed model |
+| `replication-metaneighbor` | MetaNeighbor | sc/snRNA | Cross-study replicability |
 | `sample-mds` | limma plotMDS | sc/snRNA | Sample distances and ordination |
 | `xenium-marker-purity` | Marco Salas et al. benchmark | Xenium | Compare rare joint detections with a matching cellular reference |
 | `donor-dream` | variancePartition dream | scRNA, snRNA | Gene-specific random intercepts for repeated specimens |
