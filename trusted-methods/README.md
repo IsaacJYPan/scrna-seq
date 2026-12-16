@@ -186,6 +186,16 @@ an ad hoc script. The library is meant to grow by one reviewed method at a time.
 
 ## Xenium cell coordinates and areas
 
+For [Xenium Onboard Analysis Parquet tables](https://www.10xgenomics.com/support/software/xenium-onboard-analysis/latest/analysis/outputs/xoa-output-understanding-outputs), run the relevant conversions from the repository root with Node 24 and npm dependencies installed.
+
+```sh
+node scripts/prepare-xenium-parquet.mjs cells cells.parquet cells.csv.gz
+node scripts/prepare-xenium-parquet.mjs transcripts transcripts.parquet transcripts.csv.gz
+node scripts/prepare-xenium-parquet.mjs cell_boundaries cell_boundaries.parquet cell_boundaries.csv.gz
+```
+
+These files contain only the fields needed below. The converter preserves row order and unassigned molecules, requires both transcript coordinates and refuses to overwrite an existing file. Keep the originals. The downstream single-polygon and vertex limits still apply.
+
 For a single section, use R with hdf5r on the original Xenium outputs. The matrix must contain Gene Expression, Negative Control Probe and Negative Control Codeword features. The preparation script copies the matrix, checks exact barcode membership against the compressed CSV, aligns cells and adds a numeric dataset named `matrix/cairn_xenium_v1`. It refuses to overwrite existing files.
 
 ```sh

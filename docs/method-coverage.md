@@ -59,7 +59,7 @@ Run `npm run test:r-trusted-numerics` from a checkout with R and the trusted dep
 ### Open work
 
 - [NicheNet](https://doi.org/10.1038/s41592-019-0667-5) and [MultiNicheNet](https://github.com/saeyslab/multinichenetr) need offline species-specific resources. Single-ligand NicheNet accepts local priors. Reduced MultiNicheNet group ranking is available. Full-resource validation, expression specificity and per-sample MultiNicheNet ranking remain open. The comparison workflow below covers descriptive CellChat.
-- Xenium multi-part polygons and transcript Parquet import, whole-slide HD 2 µm import and image segmentation, deformable tissue registration, direct two-input reference jobs and more general covariate models remain open. Verify input contracts before extending these workflows.
+- Xenium multi-part polygons, whole-slide HD 2 µm import and image segmentation, deformable tissue registration, direct two-input reference jobs and more general covariate models remain open. Verify input contracts before extending these workflows.
 - Reassess RNA velocity, CNV, raw repertoire import and motif-pruned regulatory networks against literature and available data types before declaring coverage complete.
 
 ## Continued verification
@@ -519,3 +519,9 @@ The first scientific-base build failed at COPY because the velocity installer wa
 The [independent Xenium benchmark](https://github.com/Moldia/Xenium_benchmarking/tree/50249f7d03d9cfc1453c4b81ef3b1053c4d23052) covers 25 datasets and includes [directed co-expression purity](https://github.com/Moldia/Xenium_benchmarking/blob/50249f7d03d9cfc1453c4b81ef3b1053c4d23052/xb/calculating.py#L200-L319). [Combine matching raw files locally](../trusted-methods/README.md#reference-and-query-preparation). Condition on cells expressing each gene in turn. For reference probabilities below 5%, subtract the mean positive excess in the imaging assay from one. Require minimum detection in both assays. Compare with xenium-controls for technical background and morphology for boundary quality. Cell composition and detection sensitivity can alter this score without segmentation error. Never use multi-cell Visium spots as segmented cells.
 
 A clean reference match scored one. Ten extra joint detections yielded directed probabilities 10/50 and 10/60 and the expected purity 0.816667. Excluded an unmeasured gene. Missing negative pairs and insufficient cells failed.
+
+### Xenium Parquet input and image checkpoint
+
+The [offline adapter](../scripts/prepare-xenium-parquet.mjs) projects cells, transcripts and ordered boundaries into the existing CSV workflows in 65,536-row batches. Four Vitest cases passed including multi-group reads, leading zeros, quoted features, boolean overlap, unassigned molecules, missing columns, malformed overlap and overwrite refusal. No new method counted. Vendor-scale memory and codec coverage remain unverified.
+
+The private scientific image now passes the velocity source copy step. Both local build attempts stopped at BiocManager because the CRAN index was inaccessible (HTTP 403 on the host). Rebuild on a network with CRAN and Bioconductor access before deployment.
