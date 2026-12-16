@@ -582,7 +582,7 @@ The [author sample table](https://github.com/saeyslab/multinichenetr/blob/f1db92
 
 ### Registration input checkpoint
 
-[Prepare section metadata](../trusted-methods/README.md#two-section-registration) for an original 10x expression matrix and one coordinate CSV per section. The multi-sample checkpoint accepts reused barcodes across fields and carries landmark identities through merging. Rigid landmark alignment, thin-plate spline registration and unlabeled ICP all recovered a known translation within 1e-8 after two shuffled CSV imports. Missing barcodes, reused landmarks and incomplete section preparation failed. Processing is coordinate-only. No extra method counted.
+[Prepare section metadata](../trusted-methods/README.md#section-coordinates-and-registration) for an original 10x expression matrix and one coordinate CSV per section. The multi-sample checkpoint accepts reused barcodes across fields and carries landmark identities through merging. Rigid landmark alignment, thin-plate spline registration and unlabeled ICP all recovered a known translation within 1e-8 after two shuffled CSV imports. Missing barcodes, reused landmarks and incomplete section preparation failed. Processing is coordinate-only. No extra method counted.
 
 ### donor-variance · verified with variancePartition 1.36.3
 
@@ -591,3 +591,7 @@ The [author sample table](https://github.com/saeyslab/multinichenetr/blob/f1db92
 ### niche-glmm · verified locally
 
 [Weber et al.](https://doi.org/10.1038/s42003-019-0415-5) and [diffcyt](https://github.com/bioc/diffcyt/blob/d8003b36f12c7319a596d9959b53941ea57737c6/R/testDA_GLMM.R#L19-L35) motivate binomial models with sample overdispersion. Spatial adaptation uses separate field and donor intercepts. Field-averaged proportions in niche-abundance provide an alternative estimand. Prespecify one common label, use unique nonoverlapping fields and avoid additional unmodeled specimen nesting. With 144 fields the conditional odds ratios were 2.966 paired and 2.959 under independent labels against an injected log odds ratio of 1.2. Reusing paired donors as independent units and conflicting field IDs failed. Wald inference is approximate.
+
+### Nested spatial input checkpoint
+
+The section adapter now carries optional cell_type and niches labels from per-barcode CSV files. The merged HDF5 fixture preserved labels including spaces and plus signs in two shuffled sections. Empty labels and inconsistent columns failed. Use consistent annotation definitions across sections. No additional method counted.

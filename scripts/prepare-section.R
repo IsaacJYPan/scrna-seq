@@ -24,6 +24,12 @@ prepare_section <- function(capture,positions,output) {
     group <- m$create_group("cairn_section_v1")
     group[["xy"]] <- xy[order,,drop=FALSE]
     group[["landmark"]] <- labels[order]
+    for (key in intersect(c("cell_type","niches"),names(tab))) {
+      values <- trimws(tab[[key]])
+      if (anyNA(values) || any(!grepl("^[A-Za-z0-9][A-Za-z0-9 ._+-]{0,63}$",values)))
+        stop("Supply complete short labels for ",key," or omit the column.")
+      group[[key]] <- values[order]
+    }
   },finally=h$close_all())
   if (!file.copy(temp,output,overwrite=FALSE)) stop("Cannot write output.")
 }

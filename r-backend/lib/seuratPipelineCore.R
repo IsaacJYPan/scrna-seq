@@ -221,6 +221,11 @@ run_seurat_pipeline_core <- function(p, read_gene_expression, output_path,
     })
     sections <- vapply(sample_objects,function(z) "landmark" %in% names(z[[]]),logical(1))
     if (any(sections) && !all(sections)) stop("Prepare positions for all sections.")
+    if (all(sections)) {
+      annotations <- lapply(sample_objects,function(z) intersect(c("cell_type","niches"),names(z[[]])))
+      if (!all(vapply(annotations,identical,logical(1),annotations[[1]])))
+        stop("Use the same annotation columns for every section.")
+    }
     study_fields <- lapply(sample_objects,function(z)
       intersect(c("time","age","exposure","adjustment","genotype","stratum"),names(z[[]])))
     if (!all(vapply(study_fields,identical,logical(1),study_fields[[1]])))
@@ -507,7 +512,17 @@ read_capture_h5 <- function(filename) {
     if (!is.numeric(xy) || any(!is.finite(xy)) || anyDuplicated(xy) || !is.character(marks) ||
         anyNA(marks) || any(!grepl("^[A-Za-z0-9_.-]{0,64}$",marks)) || anyDuplicated(marks[nzchar(marks)]))
       stop("Invalid section landmarks or coordinates.")
-    attr(layers,"section_fields") <- data.frame(x=xy[,1],y=xy[,2],landmark=marks,row.names=ids)
+    section <- data.frame(x=xy[,1],y=xy[,2],landmark=marks,row.names=ids)
+    for (key in c("cell_type","niches")) {
+      if (!group$exists(key)) next
+      values <- group[[key]]
+      if (!identical(as.integer(values$dims),n)) stop("Invalid section annotation dimensions.")
+      values <- values[]
+      if (!is.character(values) || anyNA(values) ||
+          any(!grepl("^[A-Za-z0-9][A-Za-z0-9 ._+-]{0,63}$",values))) stop("Invalid section labels.")
+      section[[key]] <- values
+    }
+    attr(layers,"section_fields") <- section
   }
   if (file$exists("matrix") && file$exists("matrix/cairn_reference_v1")) {
     if (is.list(layers)) stop("Use a reference bundle with gene expression only.")

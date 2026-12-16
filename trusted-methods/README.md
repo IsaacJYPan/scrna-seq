@@ -196,7 +196,7 @@ an ad hoc script. The library is meant to grow by one reviewed method at a time.
    `r-backend/Dockerfile` in the trusted-method layer. Methods fail with a
    clear message when a package is missing.
 
-## Two-section registration
+## Section coordinates and registration
 
 For each original 10x HDF5 capture prepare a CSV with `barcode,x,y,landmark`. Supply every barcode exactly once and distinct centroids in matching physical units. Mark the same anatomical points with matching IDs in the two files. Leave remaining landmark entries blank. Keep each section at or below 200,000 points.
 
@@ -206,6 +206,8 @@ Rscript scripts/prepare-section.R second.h5 second.csv sectionB.h5
 ```
 
 Upload both outputs in a multi-sample run. Name the samples A and B. Keep minCells and minFeatures at zero, disable filtering and stop after QC. Each sample name becomes the field ID. The copies provide coordinates without image registration or segmentation masks. Choose `spatial-register` for rigid landmark alignment (4–200 pairs), `spatial-tps` for smooth deformation (6–80 pairs) or `spatial-icp` for overlapping unlabeled point clouds (20–20,000 per section). Compare held-out landmark error and inspect extrapolation for splines. Use registered_x and registered_y for aligned coordinates. Retain separate field IDs and donor assignments.
+
+For nested field analyses, run the same converter on each independent field with optional `cell_type` and `niches` columns. Supply the same columns throughout. Keep the landmark column blank if unused. Use unique sample names for fields and record the donor_code and condition of every field. With common labels across all sections, run `niche-glmm` directly on the multi-sample result. Use field IDs globally unique to donor and condition.
 
 ## Xenium cell coordinates and areas
 

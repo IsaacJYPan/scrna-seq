@@ -55,3 +55,11 @@ run("spatial-icp")
 stopifnot(inherits(try(prepare(tab[-1,]),silent=TRUE),"try-error"),
           inherits(try(prepare(transform(tab,landmark="X")),silent=TRUE),"try-error"),
           inherits(try(load_sections(list(items[[1]],list(storage_key=path))),silent=TRUE),"try-error"))
+annotated <- transform(tab,cell_type=rep(c("CD4+ T","B"),15),niches=rep(c("rim","core"),each=15))
+one <- prepare(annotated)
+two <- prepare(transform(annotated,x=x+1))
+o <- load_sections(list(one,two))
+stopifnot(identical(unname(o$cell_type),rep(annotated$cell_type,2)),
+          identical(unname(o$niches),rep(annotated$niches,2)),
+          inherits(try(load_sections(list(one,items[[2]])),silent=TRUE),"try-error"),
+          inherits(try(prepare(transform(annotated,niches="")),silent=TRUE),"try-error"))
