@@ -332,3 +332,7 @@ With Banksy 1.6.0 and the pinned SeuratWrappers source, the sparse expression pa
 ### ambient-decontx · existing workflow verification
 
 celda 1.26.0 simulateContamination with three populations and 300 cells gave correlations above 0.998 between known and estimated contamination in one capture and two interleaved captures. Corrected counts reduced total absolute error against native counts. Verified both output modes preserve the raw matrix and rejected reruns and a one-population input. Clustering and embeddings should be recomputed on corrected counts before interpretation.
+
+### recluster-integrate · existing workflow verification
+
+Exercised the unintegrated, Harmony 2.0.5, CCA and RPCA paths on two batches of 300 cells. All yielded finite coordinates and recovered the three planted cell types without changing counts. The unintegrated path split two types by batch. Each integration returned three pure clusters on this fixture. Rejected incomplete labels and single-batch integration. This simulation does not establish preservation of rare population structure.

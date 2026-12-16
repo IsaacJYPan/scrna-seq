@@ -28,6 +28,7 @@ if (method != "none") {
   batch_column <- params[["batch-column"]]
   if (!batch_column %in% colnames(analysis[[]])) stop("The batch column is not in the cell metadata.")
   batches <- as.character(analysis[[batch_column, drop = TRUE]])
+  if (anyNA(batches) || any(!nzchar(trimws(batches)))) stop("Batch assignments must be complete.")
   n_batches <- length(unique(batches))
   if (n_batches < 2) stop("Integration needs at least two batches in the batch column.")
   if (method == "Harmony" && !requireNamespace("harmony", quietly = TRUE)) stop("harmony is not installed in this R runtime.")
