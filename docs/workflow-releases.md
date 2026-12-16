@@ -23,7 +23,7 @@ used to choose a trial.
 | `condition-pseudobulk` | Replicate-aware condition DE | `condition.pseudobulk_de.v1` | Accepted result of `seurat-qc-cluster`, `seurat-multisample` (cluster stage or later) | `contrastId` | selectable: `sampleCount`, `testedCellTypeCount`, `testedGeneCount`; inferential (not selectable): `significantResultCount` |
 | `study-workbench` | Multi-condition biological investigation and figures | `explore.summarize.v1` | Accepted result of `seurat-qc-cluster`, `seurat-multisample` (cluster stage or later) | `groupMap`, `conditionName`, `contrastId`, `targetGroup`, `species` | selectable: `nCells` |
 
-## Trusted method library (79)
+## Trusted method library (80)
 
 Each method is one R file and one entry in
 [`trusted-methods/catalog.json`](../trusted-methods/README.md), run in the isolated
@@ -110,3 +110,4 @@ sandbox under job type `trusted.method.v1`.
 | `expression-cbs` | Chromosomal expression segments with DNAcopy | `trusted.method.v1` | Accepted result of `seurat-qc-cluster`, `seurat-multisample`, `subset-cells`, `recluster-integrate`, `label-clusters`, `cell-cycle`, `module-score`, `annotate-singler`, `score-ucell` | `group-column`, `reference`, `query`, `cutoff` | selectable: `n_genes`, `n_autosomes`, `n_segments` |
 | `xenium-transcripts` | Xenium molecule quality and assignment | `trusted.method.v1` | Accepted result of `seurat-qc-cluster` | — | selectable: `n_calls`, `q20_fraction`, `assignment_fraction`, `nuclear_fraction` |
 | `pseudobulk-curvature` | Nonlinear exposure response with edgeR | `trusted.method.v1` | Accepted result of `seurat-multisample`, `subset-cells`, `recluster-integrate`, `label-clusters`, `cell-cycle`, `module-score`, `annotate-singler`, `score-ucell` | `sample-column`, `exposure-column`, `batch-column`, `min-cells`, `fdr` | selectable: `n_samples`, `n_genes`; inferential (not selectable): `n_significant` |
+| `composition-permanova` | Overall cell composition with PERMANOVA | `trusted.method.v1` | Accepted result of `seurat-qc-cluster`, `seurat-multisample`, `doublets-scdblfinder`, `subset-cells`, `recluster-integrate`, `label-clusters`, `cell-cycle`, `module-score`, `spatial-niches`, `annotate-singler` | `sample-column`, `cluster-column`, `condition-column`, `donor-column`, `min-cells` | selectable: `n_samples`, `permutations`, `r_squared`; inferential (not selectable): `pseudo_f`, `p_value` |

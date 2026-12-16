@@ -10280,6 +10280,143 @@
         "trusted:annotate-singler",
         "trusted:score-ucell"
       ]
+    },
+    {
+      "key": "composition-permanova",
+      "version": "1.0.0",
+      "title": "Overall cell composition with PERMANOVA",
+      "summary": "Compare whole cell-type profiles by Bray-Curtis dissimilarity across independent groups or matched pairs.",
+      "category": "differential",
+      "modalities": [
+        "scrna",
+        "snrna",
+        "imaging"
+      ],
+      "entry": "methods/composition-permanova.R",
+      "packages": [
+        "vegan",
+        "permute",
+        "SeuratObject"
+      ],
+      "provenance": {
+        "kind": "vignette",
+        "title": "vegan adonis2 and blocked permutations",
+        "url": "https://github.com/vegandevs/vegan/blob/29d863aa0995c0d563dabffd55a72d1dffe5044d/man/adonis.Rd",
+        "upstream": "vegan man/adonis.Rd",
+        "citation": "Anderson MJ. A new method for non-parametric multivariate analysis of variance. Austral Ecology, 2001.",
+        "reviewedAgainst": "vegandevs/vegan 29d863aa0995c0d563dabffd55a72d1dffe5044d",
+        "doi": "10.1111/j.1442-9993.2001.01070.pp.x"
+      },
+      "deviations": [
+        "Use sample proportions and at least four specimens per group. Supply donor for two conditions with six or more complete pairs. Fit donor before group and permute only within donor.",
+        "Use up to 999 permutations with a fixed seed. Examine bias-adjusted distances to group spatial medians for dispersion differences. No cell-specific tests or adjustment for multiple study questions."
+      ],
+      "parameters": [
+        {
+          "key": "sample-column",
+          "type": "text",
+          "pattern": "column",
+          "maxLength": 64,
+          "default": "sample_id",
+          "role": "design",
+          "label": "Sample column (replicate)"
+        },
+        {
+          "key": "cluster-column",
+          "type": "text",
+          "pattern": "column",
+          "maxLength": 64,
+          "default": "cell_type",
+          "role": "design",
+          "label": "Cell type or cluster column"
+        },
+        {
+          "key": "condition-column",
+          "type": "text",
+          "pattern": "column",
+          "maxLength": 64,
+          "default": "condition",
+          "role": "design",
+          "label": "Condition column"
+        },
+        {
+          "key": "donor-column",
+          "type": "text",
+          "pattern": "column",
+          "maxLength": 64,
+          "default": "",
+          "role": "design",
+          "label": "Donor column for pairs (blank if independent)"
+        },
+        {
+          "key": "min-cells",
+          "type": "integer",
+          "min": 1,
+          "max": 100000,
+          "default": 10,
+          "role": "design",
+          "label": "Minimum observations per sample"
+        }
+      ],
+      "outputs": {
+        "summary": {
+          "type": "metrics",
+          "label": "Summary"
+        },
+        "samples": {
+          "type": "table",
+          "label": "Specimen distances to group medians"
+        },
+        "dispersion": {
+          "type": "table",
+          "label": "Group dispersion diagnostics"
+        }
+      },
+      "summaryOutput": "summary",
+      "metrics": [
+        {
+          "key": "n_samples",
+          "label": "specimens",
+          "kind": "quality"
+        },
+        {
+          "key": "permutations",
+          "label": "permutations",
+          "kind": "quality"
+        },
+        {
+          "key": "pseudo_f",
+          "label": "group pseudo-F",
+          "kind": "inferential"
+        },
+        {
+          "key": "r_squared",
+          "label": "group fraction of total variation",
+          "kind": "descriptive"
+        },
+        {
+          "key": "p_value",
+          "label": "permutation P value",
+          "kind": "inferential"
+        }
+      ],
+      "resources": {
+        "cpus": 1,
+        "memoryMiB": 8192,
+        "maxWallSeconds": 1800
+      },
+      "accepts": [
+        "seurat-qc-cluster",
+        "seurat-multisample",
+        "trusted:doublets-scdblfinder",
+        "trusted:subset-cells",
+        "trusted:recluster-integrate",
+        "trusted:label-clusters",
+        "trusted:cell-cycle",
+        "trusted:module-score",
+        "trusted:spatial-niches",
+        "trusted:annotate-singler"
+      ]
     }
   ]
 }
