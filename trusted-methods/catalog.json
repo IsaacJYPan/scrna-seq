@@ -13904,6 +13904,97 @@
         "trusted:spatial-niches",
         "seurat-multisample"
       ]
+    },
+    {
+      "key": "spatial-spotlight",
+      "version": "1.0.0",
+      "title": "Spot deconvolution with SPOTlight",
+      "summary": "Estimate relative cell-type contributions to spatial spots using marker-seeded nonnegative matrix factorization and a labeled single-cell reference.",
+      "category": "spatial",
+      "modalities": [
+        "visium"
+      ],
+      "entry": "methods/spatial-spotlight.R",
+      "packages": [
+        "SPOTlight",
+        "scran",
+        "BiocParallel",
+        "SeuratObject",
+        "Matrix"
+      ],
+      "provenance": {
+        "kind": "vignette",
+        "title": "SPOTlight mouse kidney deconvolution",
+        "url": "https://github.com/bioc/SPOTlight/blob/fb783eb6f77ff1eac00c5885bd6b79c5ffd1f7bd/vignettes/SPOTlight_kidney.Rmd",
+        "upstream": "SPOTlight vignettes/SPOTlight_kidney.Rmd",
+        "reviewedAgainst": "SPOTlight 1.14.0 (Bioconductor 3.22)",
+        "citation": "Elosua-Bayes et al. SPOTlight: seeded NMF regression to deconvolute spatial transcriptomics spots with single-cell transcriptomes. Nucleic Acids Research, 2021.",
+        "doi": "10.1093/nar/gkab043"
+      },
+      "deviations": [
+        "Use a shared-gene bundle from prepare-reference.R with 2 to 30 cell types and 20 or more cells per type. Sample up to 100 cells per type and use up to 50 markers above mean AUC 0.8 per type. Exclude genes detected in fewer than five selected reference cells or two spots.",
+        "Fit marker-only topics serially for 10 to 20000 spots. Require five markers per type. Relative transcript contributions depend on reference completeness and cannot establish absolute cell counts."
+      ],
+      "parameters": [
+        {
+          "key": "role-column",
+          "label": "Role column (reference or query)",
+          "type": "text",
+          "pattern": "column",
+          "role": "design",
+          "maxLength": 64,
+          "default": "role"
+        },
+        {
+          "key": "label-column",
+          "label": "Reference cell type column",
+          "type": "text",
+          "pattern": "column",
+          "role": "design",
+          "maxLength": 64,
+          "default": "cell_type"
+        }
+      ],
+      "outputs": {
+        "summary": {
+          "type": "metrics",
+          "label": "Summary"
+        },
+        "weights": {
+          "type": "table",
+          "label": "Estimated contributions by spot"
+        },
+        "markers": {
+          "type": "table",
+          "label": "Marker genes and mean AUC"
+        }
+      },
+      "summaryOutput": "summary",
+      "metrics": [
+        {
+          "key": "n_spots",
+          "label": "spots",
+          "kind": "quality"
+        },
+        {
+          "key": "n_types",
+          "label": "cell types",
+          "kind": "quality"
+        },
+        {
+          "key": "median_error",
+          "label": "median relative reconstruction error",
+          "kind": "quality"
+        }
+      ],
+      "resources": {
+        "cpus": 1,
+        "memoryMiB": 16384,
+        "maxWallSeconds": 5400
+      },
+      "accepts": [
+        "seurat-qc-cluster"
+      ]
     }
   ]
 }

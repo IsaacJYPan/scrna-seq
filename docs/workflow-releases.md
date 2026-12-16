@@ -23,7 +23,7 @@ used to choose a trial.
 | `condition-pseudobulk` | Replicate-aware condition DE | `condition.pseudobulk_de.v1` | Accepted result of `seurat-qc-cluster`, `seurat-multisample` (cluster stage or later) | `contrastId` | selectable: `sampleCount`, `testedCellTypeCount`, `testedGeneCount`; inferential (not selectable): `significantResultCount` |
 | `study-workbench` | Multi-condition biological investigation and figures | `explore.summarize.v1` | Accepted result of `seurat-qc-cluster`, `seurat-multisample` (cluster stage or later) | `groupMap`, `conditionName`, `contrastId`, `targetGroup`, `species` | selectable: `nCells` |
 
-## Trusted method library (106)
+## Trusted method library (107)
 
 Each method is one R file and one entry in
 [`trusted-methods/catalog.json`](../trusted-methods/README.md), run in the isolated
@@ -137,3 +137,4 @@ sandbox under job type `trusted.method.v1`.
 | `spatial-tps` | Deformable registration with landmark splines | `trusted.method.v1` | Accepted result of `spatial-seurat`, `subset-cells`, `recluster-integrate`, `label-clusters`, `module-score`, `annotate-singler`, `spatial-banksy`, `spatial-niches`, `visium-hd-sketch`, `seurat-multisample` | `field-column`, `x-column`, `y-column`, `landmark-column`, `reference`, `moving` | selectable: `n_pairs`, `held_rmse`, `n_outside` |
 | `donor-variance` | Partition donor and batch variation | `trusted.method.v1` | Accepted result of `seurat-multisample`, `subset-cells`, `recluster-integrate`, `label-clusters`, `cell-cycle`, `module-score`, `annotate-singler`, `score-ucell` | `sample-column`, `donor-column`, `batch-column`, `min-cells` | selectable: `n_genes`, `median_donor`, `median_batch`, `n_failed` |
 | `niche-glmm` | Nested field abundance with a binomial mixed model | `trusted.method.v1` | Accepted result of `spatial-seurat`, `subset-cells`, `recluster-integrate`, `label-clusters`, `module-score`, `annotate-singler`, `spatial-banksy`, `spatial-niches`, `seurat-multisample` | `niche-column`, `field-column`, `donor-column`, `condition-column`, `design`, `reference`, `test`, `min-cells`, `target` | selectable: `n_donors`, `n_fields`; inferential (not selectable): `odds_ratio`, `p_value` |
+| `spatial-spotlight` | Spot deconvolution with SPOTlight | `trusted.method.v1` | Accepted result of `seurat-qc-cluster` | `role-column`, `label-column` | selectable: `n_spots`, `n_types`, `median_error` |

@@ -76,6 +76,7 @@ See the [study-design review](../docs/study-designs.md) for assay-specific examp
 | `spatial-tps` | Bookstein thin-plate splines | Visium, imaging | Nonlinear registration with matched landmarks |
 | `donor-variance` | variancePartition | sc/snRNA | Estimate donor and technical variance fractions |
 | `niche-glmm` | diffcyt GLMM | Segmented spatial fields | Conditional niche odds with nested fields |
+| `spatial-spotlight` | SPOTlight | Visium | Marker-seeded spot deconvolution |
 | `sample-mds` | limma plotMDS | sc/snRNA | Sample distances and ordination |
 | `xenium-marker-purity` | Marco Salas et al. benchmark | Xenium | Compare rare joint detections with a matching cellular reference |
 | `donor-dream` | variancePartition dream | scRNA, snRNA | Gene-specific random intercepts for repeated specimens |
@@ -300,6 +301,8 @@ Rscript scripts/prepare-reference.R reference.h5 spots.h5 labels.csv mixture.h5 
 For `transfer-expression`, replace CXCL12 with a single reference gene. The dash skips coordinates. The converter removes that gene from the shared panel even if measured in the query, and stores only reference values in metadata. Keep the original query for validation. Select a single-cell query with matching biology and compare predicted values to held-out measured markers before interpreting absent genes. Predictions are exploratory and remain separate from the RNA matrix.
 
 The script creates a new gene-expression matrix from the intersection of gene names. It requires at least 100 shared genes. Review marker coverage, genome annotations and technical compatibility. It prefixes cell IDs with ref- and query- and retains original reference library sizes. Use full count matrices. Other feature types, images and existing metadata are omitted. The resulting upload contains both datasets. Check that both can be shared with the project.
+
+For `spatial-spotlight`, use the mapping command with spots as the query. Coordinates are optional. Supply a reference containing all expected cell types with at least 20 cells each. SPOTlight uses marker-seeded topics. RCTD fits count mixtures with platform correction. Check marker specificity, residuals and missing reference populations before interpreting either method.
 
 Upload the prepared file as one capture. Set minCells and minFeatures to zero, disable QC filtering and stop after QC. Choose the following settings.
 

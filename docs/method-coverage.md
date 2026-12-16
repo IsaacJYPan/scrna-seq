@@ -43,6 +43,7 @@ Run `npm run test:r-trusted-numerics` from a checkout with R and the trusted dep
 | Through communication-permutation | All 94 approval, worker, inspection, trust and release tests passed against temporary PostgreSQL. |
 | Through xenium-transcripts | All 94 approval, worker, inspection, trust and release tests passed against temporary PostgreSQL with a 30-second timeout. |
 | Through communication-multinichenet | All 94 approval, worker, inspection, trust and release tests passed with PostgreSQL and a 30-second timeout. |
+| Through spatial-niches 1.1.0 | 106 methods and six combinations built. All 169 tests in 13 suites passed with PostgreSQL. All 15 new or changed R fixtures passed in a separate rerun. |
 | Through spatial-tps and registration inputs | All 169 tests across 13 PostgreSQL, worker, trust, runtime, input and release suites passed. Built 104 methods and six combinations. |
 | Through visium-hd-enact | 101 methods and six combined packages built. All 157 tests in 11 suites passed with PostgreSQL. |
 | Through transfer-expression and MultiNicheNet 2.0.0 | All 157 checks in 11 suites passed with local PostgreSQL, including worker, approval, release, runtime, trust, output inspection and Parquet fixtures. |
@@ -599,3 +600,7 @@ The section adapter now carries optional cell_type and niches labels from per-ba
 ### spatial-niches 1.1.0 · shared niche definitions
 
 Extended the [Seurat neighborhood workflow](https://satijalab.org/seurat/articles/seurat5_spatial_vignette_2) to independently construct field graphs and jointly scale and cluster profiles. Prepare [annotated sections](../trusted-methods/README.md#section-coordinates-and-registration) with common cell labels. Original FOV tests passed. Two coincident fields occupied by different populations showed no cross-field contributions. Swapping two domains between fields retained consistent niche identity with 50 observations per domain per field. Duplicate centroids within a field failed. Rebuild the imaging-niches combination at 1.1.0. No extra method counted.
+
+### spatial-spotlight · verified locally with SPOTlight 1.14.0
+
+[Elosua-Bayes et al.](https://doi.org/10.1093/nar/gkab043) and the [kidney vignette](https://github.com/bioc/SPOTlight/blob/fb783eb6f77ff1eac00c5885bd6b79c5ffd1f7bd/vignettes/SPOTlight_kidney.Rmd#L196-L217) use reference markers to initialize nonnegative matrix factorization. RCTD instead fits mixtures with platform correction. This marker-only fit requires sufficient coverage of every reference class. On the shared HDF5 fixture with reordered features, 30 pure spots matched their dominant type. Ten equal mixtures averaged 0.49690, 0.50127 and 0.00183. Weights summed to one and rare or missing reference labels failed. Independent tissue validation remains open.
