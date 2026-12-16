@@ -67,6 +67,7 @@ See the [study-design review](../docs/study-designs.md) for assay-specific examp
 | `integration-asw` | scIB | sc/snRNA | Biological separation and batch mixing |
 | `spatial-geary` | Squidpy | Visium, imaging | Local expression differences by field |
 | `transfer-expression` | Seurat TransferData | sc/snRNA, single-cell imaging | Held-out expression predictions |
+| `communication-target-correlation` | MultiNicheNet | sc/snRNA | Independent donor associations with receiver targets |
 | `sample-mds` | limma plotMDS | sc/snRNA | Sample distances and ordination |
 | `xenium-marker-purity` | Marco Salas et al. benchmark | Xenium | Compare rare joint detections with a matching cellular reference |
 | `donor-dream` | variancePartition dream | scRNA, snRNA | Gene-specific random intercepts for repeated specimens |

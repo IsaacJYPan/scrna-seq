@@ -12631,6 +12631,184 @@
         "trusted:annotate-singler",
         "trusted:score-ucell"
       ]
+    },
+    {
+      "key": "communication-target-correlation",
+      "version": "1.0.0",
+      "title": "Ligand–receptor and target correlations across donors",
+      "summary": "Test whether a prespecified sender ligand and receiver receptor expression product tracks receiver targets across independent donors in one condition.",
+      "category": "differential",
+      "modalities": [
+        "scrna",
+        "snrna"
+      ],
+      "entry": "methods/communication-target-correlation.R",
+      "packages": [
+        "SeuratObject",
+        "Matrix",
+        "edgeR"
+      ],
+      "provenance": {
+        "kind": "paper-repository",
+        "title": "MultiNicheNet ligand–receptor target correlation",
+        "url": "https://github.com/saeyslab/multinichenetr/blob/f1db92cf1ef72fee6edfa570d0bd6055d943a064/R/lr_target_correlation.R#L104-L188",
+        "upstream": "multinichenetr lr_target_prior_cor_inference and expression_processing.R",
+        "reviewedAgainst": "saeyslab/multinichenetr f1db92cf1ef72fee6edfa570d0bd6055d943a064",
+        "citation": "Browaeys et al. MultiNicheNet, 2023 preprint and author implementation, version 2.1.0.",
+        "doi": "10.1101/2023.06.13.544751"
+      },
+      "deviations": [
+        "Use one prespecified measured pair and up to 100 distinct receiver targets without prior filtering or DE selection. Require one condition, eight or more independent donors and one sample each. Exclude repeated measures.",
+        "Use products of population-specific log2(TMM CPM + 1) values. Report two-sided Pearson tests and permutation Spearman tests with BH over both families together. Correlation may reflect shared donor effects and cannot establish signaling."
+      ],
+      "parameters": [
+        {
+          "key": "sample-column",
+          "label": "Sample ID",
+          "type": "text",
+          "pattern": "column",
+          "role": "design",
+          "maxLength": 64,
+          "default": "sample_id"
+        },
+        {
+          "key": "donor-column",
+          "label": "Donor ID",
+          "type": "text",
+          "pattern": "column",
+          "role": "design",
+          "maxLength": 64,
+          "default": "donor_code"
+        },
+        {
+          "key": "condition-column",
+          "label": "Condition",
+          "type": "text",
+          "pattern": "column",
+          "role": "design",
+          "maxLength": 64,
+          "default": "condition"
+        },
+        {
+          "key": "cell-type-column",
+          "label": "Cell type",
+          "type": "text",
+          "pattern": "column",
+          "role": "design",
+          "maxLength": 64,
+          "default": "cell_type"
+        },
+        {
+          "key": "sender",
+          "label": "Sender label",
+          "type": "text",
+          "pattern": "labels",
+          "role": "design",
+          "maxLength": 40,
+          "default": "A"
+        },
+        {
+          "key": "receiver",
+          "label": "Receiver label",
+          "type": "text",
+          "pattern": "labels",
+          "role": "design",
+          "maxLength": 40,
+          "default": "B"
+        },
+        {
+          "key": "min-cells",
+          "type": "integer",
+          "min": 2,
+          "max": 10000,
+          "default": 10,
+          "role": "design",
+          "label": "Minimum cells per type per sample"
+        },
+        {
+          "key": "ligand",
+          "label": "Ligand symbol",
+          "type": "text",
+          "pattern": "genes",
+          "role": "design",
+          "maxLength": 40,
+          "default": "CXCL12"
+        },
+        {
+          "key": "receptor",
+          "label": "Receptor symbol",
+          "type": "text",
+          "pattern": "genes",
+          "role": "design",
+          "maxLength": 40,
+          "default": "CXCR4"
+        },
+        {
+          "key": "genes",
+          "type": "text",
+          "pattern": "genes",
+          "maxLength": 2000,
+          "default": "ISG15,MX1,IFIT1,STAT1",
+          "role": "design",
+          "label": "Receiver response genes (comma-separated)"
+        },
+        {
+          "key": "permutations",
+          "type": "integer",
+          "min": 99,
+          "max": 10000,
+          "default": 999,
+          "role": "design",
+          "label": "Permutations"
+        }
+      ],
+      "outputs": {
+        "summary": {
+          "type": "metrics",
+          "label": "Summary"
+        },
+        "results": {
+          "type": "table",
+          "label": "Target correlations and adjusted tests"
+        },
+        "samples": {
+          "type": "table",
+          "label": "Partner expression and product by donor"
+        }
+      },
+      "summaryOutput": "summary",
+      "metrics": [
+        {
+          "key": "n_samples",
+          "label": "independent donors",
+          "kind": "quality"
+        },
+        {
+          "key": "n_targets",
+          "label": "targets",
+          "kind": "quality"
+        },
+        {
+          "key": "n_significant",
+          "label": "significant tests",
+          "kind": "inferential"
+        }
+      ],
+      "resources": {
+        "cpus": 1,
+        "memoryMiB": 16384,
+        "maxWallSeconds": 5400
+      },
+      "accepts": [
+        "seurat-multisample",
+        "trusted:subset-cells",
+        "trusted:recluster-integrate",
+        "trusted:label-clusters",
+        "trusted:cell-cycle",
+        "trusted:module-score",
+        "trusted:annotate-singler",
+        "trusted:score-ucell"
+      ]
     }
   ]
 }

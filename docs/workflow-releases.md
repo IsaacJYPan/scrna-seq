@@ -23,7 +23,7 @@ used to choose a trial.
 | `condition-pseudobulk` | Replicate-aware condition DE | `condition.pseudobulk_de.v1` | Accepted result of `seurat-qc-cluster`, `seurat-multisample` (cluster stage or later) | `contrastId` | selectable: `sampleCount`, `testedCellTypeCount`, `testedGeneCount`; inferential (not selectable): `significantResultCount` |
 | `study-workbench` | Multi-condition biological investigation and figures | `explore.summarize.v1` | Accepted result of `seurat-qc-cluster`, `seurat-multisample` (cluster stage or later) | `groupMap`, `conditionName`, `contrastId`, `targetGroup`, `species` | selectable: `nCells` |
 
-## Trusted method library (97)
+## Trusted method library (98)
 
 Each method is one R file and one entry in
 [`trusted-methods/catalog.json`](../trusted-methods/README.md), run in the isolated
@@ -128,3 +128,4 @@ sandbox under job type `trusted.method.v1`.
 | `integration-asw` | Cell identity and batch silhouettes | `trusted.method.v1` | Accepted result of `seurat-multisample`, `subset-cells`, `recluster-integrate`, `label-clusters`, `cell-cycle`, `module-score`, `annotate-singler`, `score-ucell`, `integration-fastmnn` | `reduction`, `dims`, `batch-column`, `label-column` | selectable: `n_groups`, `label_asw`, `batch_asw` |
 | `spatial-geary` | Local expression differences with Geary’s C | `trusted.method.v1` | Accepted result of `spatial-seurat`, `subset-cells`, `recluster-integrate`, `label-clusters`, `module-score`, `annotate-singler`, `spatial-banksy`, `spatial-niches` | `cell-type-column`, `coordinates`, `image`, `field-column`, `x-column`, `y-column`, `gene`, `radius`, `permutations` | selectable: `n_fields`; inferential (not selectable): `n_significant` |
 | `transfer-expression` | Predict held-out gene expression with Seurat | `trusted.method.v1` | Accepted result of `seurat-qc-cluster`, `seurat-multisample`, `subset-cells`, `recluster-integrate`, `label-clusters`, `cell-cycle`, `module-score`, `annotate-singler`, `score-ucell` | `role-column`, `dims` | selectable: `n_reference`, `n_query`, `mean_prediction` |
+| `communication-target-correlation` | Ligand–receptor and target correlations across donors | `trusted.method.v1` | Accepted result of `seurat-multisample`, `subset-cells`, `recluster-integrate`, `label-clusters`, `cell-cycle`, `module-score`, `annotate-singler`, `score-ucell` | `sample-column`, `donor-column`, `condition-column`, `cell-type-column`, `sender`, `receiver`, `min-cells`, `ligand`, `receptor`, `genes`, `permutations` | selectable: `n_samples`, `n_targets`; inferential (not selectable): `n_significant` |
