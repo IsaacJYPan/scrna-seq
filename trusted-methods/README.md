@@ -65,6 +65,7 @@ See the [study-design review](../docs/study-designs.md) for assay-specific examp
 | `score-aucell` | AUCell vignette | sc/snRNA | Per-cell signature recovery AUC |
 | `sample-gsva` | GSVA vignette | sc/snRNA | Sample-level GSVA or ssGSEA enrichment |
 | `sample-mds` | limma plotMDS | sc/snRNA | Sample distances and ordination |
+| `expression-cbs` | DNAcopy · Olshen et al. | human scRNA, snRNA | Segment pooled chromosome expression ratios within one specimen |
 | `differential-mast` | Finak et al. | sc/snRNA | Independent donor mixed effects on a target panel |
 | `clonotype-expansion` | scRepertoire | scRNA | Per-specimen clonal occupancy and expansion |
 | `spatial-centrality` | Squidpy | Visium, imaging | Cell-type reach and clustering per field |

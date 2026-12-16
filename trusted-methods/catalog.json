@@ -9962,6 +9962,124 @@
         "trusted:annotate-singler",
         "trusted:score-ucell"
       ]
+    },
+    {
+      "key": "expression-cbs",
+      "version": "1.0.0",
+      "title": "Chromosomal expression segments with DNAcopy",
+      "summary": "Find change points in autosomal RNA ratios between two pooled populations from one human specimen.",
+      "category": "scoring",
+      "modalities": [
+        "scrna",
+        "snrna"
+      ],
+      "entry": "methods/expression-cbs.R",
+      "packages": [
+        "DNAcopy",
+        "AnnotationDbi",
+        "org.Hs.eg.db",
+        "SeuratObject",
+        "Matrix"
+      ],
+      "provenance": {
+        "kind": "paper-repository",
+        "title": "DNAcopy circular binary segmentation",
+        "url": "https://github.com/bioc/DNAcopy/blob/174ee6180959d73ddcdd2eaf91cd656dacf96383/R/segment.R",
+        "upstream": "bioc/DNAcopy R/segment.R",
+        "reviewedAgainst": "DNAcopy 174ee6180959d73ddcdd2eaf91cd656dacf96383",
+        "citation": "Olshen et al. Circular binary segmentation for the analysis of array-based DNA copy number data. Biostatistics, 2004.",
+        "doi": "10.1093/biostatistics/kxh008"
+      },
+      "deviations": [
+        "Use one specimen, a putative diploid reference and one query. Pool raw RNA counts, then median-center log2 ratios with one CPM added to each group. Retain one human symbol per annotated start on autosomes with at least 50 loci.",
+        "Apply DNAcopy outlier smoothing and CBS with minimum width five to RNA ratios. Segment means can reflect cell identity or transcriptional programs. These exploratory changes do not establish DNA copy number or absolute ploidy."
+      ],
+      "parameters": [
+        {
+          "key": "group-column",
+          "label": "Reference and query role",
+          "type": "text",
+          "pattern": "column",
+          "role": "design",
+          "maxLength": 64,
+          "default": "role"
+        },
+        {
+          "key": "reference",
+          "label": "Reference label",
+          "type": "text",
+          "pattern": "labels",
+          "role": "design",
+          "maxLength": 40,
+          "default": "reference"
+        },
+        {
+          "key": "query",
+          "label": "Query label",
+          "type": "text",
+          "pattern": "labels",
+          "role": "design",
+          "maxLength": 40,
+          "default": "query"
+        },
+        {
+          "key": "cutoff",
+          "type": "number",
+          "min": 0.01,
+          "max": 10,
+          "default": 0.1,
+          "role": "design",
+          "label": "Minimum mean reference count"
+        }
+      ],
+      "outputs": {
+        "summary": {
+          "type": "metrics",
+          "label": "Summary"
+        },
+        "segments": {
+          "type": "table",
+          "label": "Expression segments"
+        },
+        "loci": {
+          "type": "table",
+          "label": "Unsmoothed ratios with segment IDs"
+        }
+      },
+      "summaryOutput": "summary",
+      "metrics": [
+        {
+          "key": "n_genes",
+          "label": "ordered genes",
+          "kind": "quality"
+        },
+        {
+          "key": "n_autosomes",
+          "label": "autosomes",
+          "kind": "quality"
+        },
+        {
+          "key": "n_segments",
+          "label": "segments",
+          "kind": "quality"
+        }
+      ],
+      "resources": {
+        "cpus": 1,
+        "memoryMiB": 8192,
+        "maxWallSeconds": 1800
+      },
+      "accepts": [
+        "seurat-qc-cluster",
+        "seurat-multisample",
+        "trusted:subset-cells",
+        "trusted:recluster-integrate",
+        "trusted:label-clusters",
+        "trusted:cell-cycle",
+        "trusted:module-score",
+        "trusted:annotate-singler",
+        "trusted:score-ucell"
+      ]
     }
   ]
 }

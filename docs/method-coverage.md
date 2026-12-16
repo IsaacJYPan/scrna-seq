@@ -390,3 +390,9 @@ On 1280 simulated cells across 16 donors, recovered detection log odds of 2.61 f
 ### Visium HD input checkpoint
 
 [Local extraction](../trusted-methods/README.md#labeled-visium-hd-regions) connects labeled 2 µm bins to the existing segment method. The synthetic HDF5 test exercises noncontiguous sparse columns, reordered labels, single-capture QC, exact segment sums, centroids and background UMIs. Duplicate, wrong-resolution, missing and all-background masks fail. No additional method counted. Whole-slide segmentation and testing on a real section remain open.
+
+### expression-cbs · verified with DNAcopy 1.80.0
+
+[Olshen et al.](https://doi.org/10.1093/biostatistics/kxh008) and [DNAcopy code](https://github.com/bioc/DNAcopy/blob/174ee6180959d73ddcdd2eaf91cd656dacf96383/R/segment.R) establish CBS for DNA arrays. [Tirosh et al.](https://doi.org/10.1126/science.aad0501) motivate spatial ordering of genes in single-cell expression. This local adaptation estimates change points in median-centered pooled log2 CPM ratios. Use one human specimen and a matched diploid reference with at least 20 cells per group. Inspect the per-cell chromosome-expression workflow for heterogeneity hidden by pooling. Lineage programs, dropout and annotation gaps confound interpretation. Validate with DNA data. The deprecated CHRLOC annotation must remain available and coordinates depend on the installed database.
+
+The test recovered 61 genes around a planted 60-gene doubling (0.984 log2), a chromosome-wide decrease (−1.005), and shifts under 0.15 on five unaffected autosomes. It rejected sparse groups and insufficient loci. CopyKAT and single-cell clone calls remain open.
