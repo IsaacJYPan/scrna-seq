@@ -299,3 +299,9 @@ In six paired donors, two simulated programs shifted in opposite directions. The
 [limma](https://doi.org/10.1093/nar/gkv007) and [goana](https://github.com/bioc/limma/blob/1c4b97114f1fd662b4a4b609cba4ebab72654822/man/goana.Rd) support thresholded enrichment. The existing GSEA workflow ranks genes. Selection and detection bias can affect over-representation ([Young et al.](https://doi.org/10.1186/gb-2010-11-2-r14)). Report the chosen direction, ontology, set-size limits and annotation releases. Mouse coverage remains open.
 
 A paired simulation mapped 732 of 766 tested features and recovered ribosome GO:0005840 with 32 hits. Verified the equivalent hypergeometric calculation with margins swapped and BH including terms with no hits. Reversing the comparison recovered the term in the independent downregulated test. Unmapped identifiers and broken pairs failed.
+
+### timecourse-interaction · verified on a transient response
+
+Serial sampling can capture transient immune programs, as in [Arunachalam et al.](https://doi.org/10.1038/s41586-021-03791-x). The two-arm extension here uses [limma joint F tests](https://github.com/bioc/limma/blob/1c4b97114f1fd662b4a4b609cba4ebab72654822/man/toptable.Rd). A donor intercept absorbs baseline differences. Compare with longitudinal-voom for a common linear trend or pseudobulk-lrt for a main group effect. Requires comparable collection times and no unmodeled arm-specific batch changes.
+
+Twelve donors at days 0, 2 and 10 recovered the arm-specific transient log2 change of 2.15. Shared time effects and baseline arm differences were nonsignificant. Reversing arms reversed the coefficient. Missing visits, too few donors and assignment changes failed.

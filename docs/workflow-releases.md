@@ -23,7 +23,7 @@ used to choose a trial.
 | `condition-pseudobulk` | Replicate-aware condition DE | `condition.pseudobulk_de.v1` | Accepted result of `seurat-qc-cluster`, `seurat-multisample` (cluster stage or later) | `contrastId` | selectable: `sampleCount`, `testedCellTypeCount`, `testedGeneCount`; inferential (not selectable): `significantResultCount` |
 | `study-workbench` | Multi-condition biological investigation and figures | `explore.summarize.v1` | Accepted result of `seurat-qc-cluster`, `seurat-multisample` (cluster stage or later) | `groupMap`, `conditionName`, `contrastId`, `targetGroup`, `species` | selectable: `nCells` |
 
-## Trusted method library (70)
+## Trusted method library (71)
 
 Each method is one R file and one entry in
 [`trusted-methods/catalog.json`](../trusted-methods/README.md), run in the isolated
@@ -101,3 +101,4 @@ sandbox under job type `trusted.method.v1`.
 | `abundance-trend` | Cell-type proportion trends | `trusted.method.v1` | Accepted result of `seurat-multisample`, `subset-cells`, `recluster-integrate`, `label-clusters`, `cell-cycle`, `module-score`, `annotate-singler`, `score-ucell` | `cluster-column`, `sample-column`, `predictor-column`, `adjust-column`, `donor-column` | selectable: `n_samples`, `n_tested`, `n_excluded`; inferential (not selectable): `n_significant` |
 | `pathway-fry` | Directional and mixed gene set responses | `trusted.method.v1` | Accepted result of `seurat-multisample`, `subset-cells`, `recluster-integrate`, `label-clusters`, `cell-cycle`, `module-score`, `annotate-singler`, `score-ucell` | `design`, `sample-column`, `condition-column`, `donor-column`, `reference`, `test`, `gene-sets`, `min-genes`, `min-cells`, `fdr` | selectable: `n_samples`; inferential (not selectable): `n_significant` |
 | `pathway-go-ora` | GO over-representation in human pseudobulks | `trusted.method.v1` | Accepted result of `seurat-multisample`, `subset-cells`, `recluster-integrate`, `label-clusters`, `cell-cycle`, `module-score`, `annotate-singler`, `score-ucell` | `design`, `sample-column`, `condition-column`, `donor-column`, `reference`, `test`, `min-cells`, `fdr`, `direction`, `ontology`, `min-size`, `max-size` | selectable: `n_tested`, `n_mapped`, `n_selected`; inferential (not selectable): `n_significant` |
+| `timecourse-interaction` | Longitudinal arm-by-visit interaction | `trusted.method.v1` | Accepted result of `seurat-multisample`, `subset-cells`, `recluster-integrate`, `label-clusters`, `cell-cycle`, `module-score`, `annotate-singler`, `score-ucell` | `sample-column`, `donor-column`, `time-column`, `condition-column`, `reference`, `test`, `min-cells`, `fdr` | selectable: `n_donors`, `n_visits`; inferential (not selectable): `n_significant` |
