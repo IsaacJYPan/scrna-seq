@@ -55,7 +55,7 @@ Run `npm run test:r-trusted-numerics` from a checkout with R and the trusted dep
 
 ### Open work
 
-- [NicheNet](https://doi.org/10.1038/s41592-019-0667-5) and [MultiNicheNet](https://github.com/saeyslab/multinichenetr) need offline species-specific resources. The comparison workflow below covers descriptive CellChat.
+- [NicheNet](https://doi.org/10.1038/s41592-019-0667-5) and [MultiNicheNet](https://github.com/saeyslab/multinichenetr) need offline species-specific resources. Single-ligand NicheNet accepts local priors. Full-resource verification and replicated MultiNicheNet remain open. The comparison workflow below covers descriptive CellChat.
 - Xenium polygon and molecule import, whole-slide HD 2 µm import and image segmentation, deformable tissue registration, external reference files and more general covariate models remain open. Verify input contracts before extending these workflows.
 - Reassess RNA velocity, CNV, raw repertoire import and motif-pruned regulatory networks against literature and available data types before declaring coverage complete.
 
@@ -65,7 +65,7 @@ Run `npm run test:r-trusted-numerics` from a checkout with R and the trusted dep
 
 [CellChat comparison tutorial](https://github.com/jinworks/CellChat/blob/a0d3b2d231d46c8787177fffeac908270c253747/tutorial/Comparison_analysis_of_multiple_datasets.Rmd). Select two conditions with the same annotated populations, human or mouse gene symbols and raw RNA counts. This runs the secreted-signaling analysis separately in each arm, then subtracts reference from test for directed interaction counts and aggregate probabilities. A missing population is not a zero interaction. Check sample composition, depth and cell numbers before interpreting an edge. CellChat permutation thresholds are within-network filters. The comparison pools donors and cannot establish a condition effect.
 
-Test with `Rscript r-backend/tests/test_compare_cellchat.R`. The fixture removes a ligand, checks direction and contrast reversal, and rejects underfilled groups. Tested with the app's pinned CellChat 2.1.2 and presto. NicheNet and MultiNicheNet remain open because Zenodo denied reference access. Confirm version, licensing and offline availability before adding them.
+Test with `Rscript r-backend/tests/test_compare_cellchat.R`. The fixture removes a ligand, checks direction and contrast reversal, and rejects underfilled groups. Tested with the app's pinned CellChat 2.1.2 and presto. See communication-nichenet below for offline single-ligand scoring. MultiNicheNet remains open.
 
 ### design-deseq2 · verified on synthetic pseudobulks
 
@@ -420,3 +420,9 @@ Eight synthetic pairs yielded 255 nonidentity permutations and P = 2/256 for a p
 [STUtility point alignment](https://github.com/jbergenstrahle/STUtility/blob/9a8f421499e58b13340ee386db07b0eba923c88c/R/Rigid_transformation.R) and [ICP](https://doi.org/10.1109/34.121791). Supply two sections in one prepared object with comparably sampled, asymmetric tissue masks and common physical units. Prefer spatial-register when matched landmarks exist. Inspect registered_x and registered_y against anatomical features before use. For a moving row vector p, compute p R + (dx, dy) using the returned matrix. Native coordinates and images are unchanged. Symmetry, tissue loss, differences in scale and deformation can invalidate an apparently close match. No expression or image alignment is performed.
 
 The test recovered all 120 shuffled correspondences after rotation and translation, with RMSE below 1e-9. Adding coordinate noise gave RMSE 0.0146 and 119/120 reference coverage. Duplicate coordinates, collinear points and a single section were rejected.
+
+### communication-nichenet · single-ligand metrics verified against author code
+
+[NicheNet](https://doi.org/10.1038/s41592-019-0667-5) scores prediction of receiver response genes. [Prepare matched local priors](../trusted-methods/README.md#nichenet-offline-resources). Use a single labeled capture, explicit sender and receiver and independent response genes. Both ligand and receptor must pass detection. Check matched target counts. Subtract the matched response fraction from trapezoidal AUPR. Compare NATMI specificity, CellChat pathway summaries and communication-pseudobulk for donor-level expression contrasts. None establish causal transmission.
+
+The HDF5 fixture tested expression filtering, perfect ranking, reversed matrix orientation, missing priors, too few targets and duplicate populations. For an optional reference check set NICHENET_TEST_MATRIX to the [authors’ 1,673 × 104 subset](https://github.com/saeyslab/multinichenetr/blob/f1db92cf1ef72fee6edfa570d0bd6055d943a064/data/ligand_target_matrix_test.rda) and NICHENET_TEST_SOURCE to [supporting_functions.R](https://github.com/saeyslab/nichenetr/blob/66f90d5eeafef280b2b2f339b3fd70ffec1781dd/R/supporting_functions.R). The test pins both hashes. With synthetic edges and 15 planted MMP2 targets, 102 eligible ligands matched upstream AUROC, AUPR, corrected AUPR and Pearson scores within 8e-16. The full Zenodo pair was unavailable here. No full-network, patient-cohort or MultiNicheNet validation claimed.

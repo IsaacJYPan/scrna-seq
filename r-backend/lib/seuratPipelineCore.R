@@ -154,6 +154,11 @@ run_seurat_pipeline_core <- function(p, read_gene_expression, output_path,
         obj[[tags[[kind]]]] <- CreateAssay5Object(counts = counts[, colnames(obj), drop = FALSE])
       }
     }
+    nn <- attr(layers,"nichenet",exact=TRUE)
+    if (!is.null(nn)) {
+      if (multi_sample) stop("Use a single capture for NicheNet ligand activity.")
+      obj@misc$nichenet <- nn
+    }
     hd <- attr(layers,"hd_segments",exact=TRUE)
     if (!is.null(hd)) {
       if (multi_sample) stop("Analyze one 2 um region per capture.")
@@ -445,6 +450,35 @@ read_capture_h5 <- function(filename) {
   paired <- c("spliced","unspliced")
   file <- hdf5r::H5File$new(filename,mode="r")
   on.exit(file$close_all())
+  if (file$exists("matrix") && file$exists("matrix/cairn_nichenet_v1")) {
+    prior <- file[["matrix/cairn_nichenet_v1"]]
+    typ <- file[["matrix/features/feature_type"]][]
+    genes <- file[["matrix/features/name"]][][typ=="Gene Expression"]
+    if (anyNA(genes) || anyDuplicated(gsub("[_|]","-",genes))) stop("Ambiguous NicheNet genes.")
+    dims <- prior[["scores"]]$dims
+    edges <- prior[["pairs"]]$dims
+    if (length(dims)!=2 || dims[1]<20 || dims[2]<2 || prod(dims)>1e7 ||
+        length(edges)!=2 || edges[2]!=2 || edges[1]<2 || edges[1]>1e5 ||
+        !identical(as.integer(prior[["targets"]]$dims),as.integer(dims[1])) ||
+        !identical(as.integer(prior[["ligands"]]$dims),as.integer(dims[2])) ||
+        !identical(as.integer(prior[["sha256"]]$dims),2L)) stop("Invalid NicheNet dimensions.")
+    ids <- function(x) {
+      if (!is.numeric(x) || any(!is.finite(x)) || any(x<1 | x>length(genes) | x!=floor(x)))
+        stop("Invalid gene indices.")
+      gsub("[_|]","-",genes[x])
+    }
+    targets <- ids(prior[["targets"]][])
+    ligands <- ids(prior[["ligands"]][])
+    pairs <- prior[["pairs"]][,]
+    scores <- prior[["scores"]][,]
+    hashes <- prior[["sha256"]][]
+    network <- data.frame(ligand=ids(pairs[,1]),receptor=ids(pairs[,2]))
+    if (anyDuplicated(targets) || anyDuplicated(ligands) || !setequal(network$ligand,ligands) ||
+        !all(grepl("^[0-9a-f]{64}$",hashes)) || !is.numeric(scores) ||
+        any(!is.finite(scores)) || any(scores<0)) stop("Invalid NicheNet resource.")
+    dimnames(scores) <- list(targets,ligands)
+    attr(layers,"nichenet") <- list(scores=scores,network=unique(network),sha256=hashes)
+  }
   if (file$exists("matrix") && file$exists("matrix/cairn_hd_segments_v1")) {
     cells <- if (is.list(layers)) colnames(layers[["Gene Expression"]]) else colnames(layers)
     ds <- file[["matrix/cairn_hd_segments_v1"]]

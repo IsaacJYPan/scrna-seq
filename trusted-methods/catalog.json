@@ -10545,6 +10545,153 @@
         "trusted:spatial-niches",
         "trusted:visium-hd-sketch"
       ]
+    },
+    {
+      "key": "communication-nichenet",
+      "version": "1.0.0",
+      "title": "NicheNet single-ligand activity",
+      "summary": "Rank expressed sender ligands by prediction of a receiver gene set using offline NicheNet priors.",
+      "category": "scoring",
+      "modalities": [
+        "scrna",
+        "snrna"
+      ],
+      "entry": "methods/communication-nichenet.R",
+      "packages": [
+        "SeuratObject",
+        "Matrix",
+        "ROCR",
+        "caTools"
+      ],
+      "provenance": {
+        "kind": "paper-repository",
+        "title": "NicheNet ligand activity scoring",
+        "url": "https://github.com/saeyslab/nichenetr/blob/66f90d5eeafef280b2b2f339b3fd70ffec1781dd/R/supporting_functions.R#L457-L602",
+        "upstream": "nichenetr predict_ligand_activities and classification_evaluation_continuous_pred",
+        "reviewedAgainst": "saeyslab/nichenetr 66f90d5eeafef280b2b2f339b3fd70ffec1781dd",
+        "citation": "Browaeys, Saelens and Saeys. NicheNet: modeling intercellular communication by linking ligands to target genes. Nature Methods, 2020.",
+        "doi": "10.1038/s41592-019-0667-5"
+      },
+      "deviations": [
+        "Use scripts/prepare-nichenet.R with trusted, species-matched local RDS files before single-capture import. Use one labeled specimen and a prespecified receiver gene set. Only targets detected in the receiver serve as background.",
+        "Reimplement the single-ligand metrics with ROCR and caTools. Rank by trapezoidal AUPR minus response prevalence. Return up to 20 response targets by prior potential per top 20 ligands. No multi-ligand model, significance test, automatic DE or replicated comparison."
+      ],
+      "parameters": [
+        {
+          "key": "cell-type-column",
+          "label": "Cell type",
+          "type": "text",
+          "pattern": "column",
+          "role": "design",
+          "maxLength": 64,
+          "default": "cell_type"
+        },
+        {
+          "key": "sender",
+          "label": "Sender label",
+          "type": "text",
+          "pattern": "labels",
+          "role": "design",
+          "maxLength": 40,
+          "default": "A"
+        },
+        {
+          "key": "receiver",
+          "label": "Receiver label",
+          "type": "text",
+          "pattern": "labels",
+          "role": "design",
+          "maxLength": 40,
+          "default": "B"
+        },
+        {
+          "key": "genes",
+          "type": "text",
+          "pattern": "genes",
+          "maxLength": 2000,
+          "default": "ISG15,MX1,IFIT1,STAT1",
+          "role": "design",
+          "label": "Receiver response genes (comma-separated)"
+        },
+        {
+          "key": "min-cells",
+          "type": "integer",
+          "min": 2,
+          "max": 10000,
+          "default": 10,
+          "role": "design",
+          "label": "Minimum cells per type per sample"
+        },
+        {
+          "key": "min-fraction",
+          "type": "number",
+          "min": 0.001,
+          "max": 1,
+          "default": 0.1,
+          "role": "design",
+          "label": "Detection fraction in each partner"
+        }
+      ],
+      "outputs": {
+        "summary": {
+          "type": "metrics",
+          "label": "Summary"
+        },
+        "activities": {
+          "type": "table",
+          "label": "Single-ligand prediction metrics"
+        },
+        "links": {
+          "type": "table",
+          "label": "Top response gene regulatory potentials"
+        },
+        "pairs": {
+          "type": "table",
+          "label": "Eligible ligand-receptor pairs"
+        },
+        "resources": {
+          "type": "table",
+          "label": "Reported prior file SHA-256 fingerprints"
+        }
+      },
+      "summaryOutput": "summary",
+      "metrics": [
+        {
+          "key": "n_ligands",
+          "label": "ranked ligands",
+          "kind": "quality"
+        },
+        {
+          "key": "n_background",
+          "label": "background targets",
+          "kind": "quality"
+        },
+        {
+          "key": "n_response",
+          "label": "matched response targets",
+          "kind": "quality"
+        },
+        {
+          "key": "n_unmatched",
+          "label": "unmatched response genes",
+          "kind": "quality"
+        }
+      ],
+      "resources": {
+        "cpus": 1,
+        "memoryMiB": 8192,
+        "maxWallSeconds": 1800
+      },
+      "accepts": [
+        "seurat-qc-cluster",
+        "trusted:subset-cells",
+        "trusted:recluster-integrate",
+        "trusted:label-clusters",
+        "trusted:cell-cycle",
+        "trusted:module-score",
+        "trusted:annotate-singler",
+        "trusted:score-ucell"
+      ]
     }
   ]
 }

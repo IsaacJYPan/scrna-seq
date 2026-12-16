@@ -65,6 +65,7 @@ See the [study-design review](../docs/study-designs.md) for assay-specific examp
 | `score-aucell` | AUCell vignette | sc/snRNA | Per-cell signature recovery AUC |
 | `sample-gsva` | GSVA vignette | sc/snRNA | Sample-level GSVA or ssGSEA enrichment |
 | `sample-mds` | limma plotMDS | sc/snRNA | Sample distances and ordination |
+| `communication-nichenet` | NicheNet · Browaeys et al. | scRNA, snRNA | Rank single ligands against a receiver response with offline priors |
 | `spatial-icp` | STUtility iterative closest points | Visium, imaging | Align two overlapping sections from tissue coordinates |
 | `composition-permanova` | vegan adonis2 | scRNA, snRNA, imaging | Test overall composition with independent or paired specimens |
 | `pseudobulk-curvature` | edgeR joint QL test | scRNA, snRNA | Test departures from log-linear trends across independent samples |
@@ -200,6 +201,18 @@ Upload the prepared HDF5 copies using the single- or multi-sample workflow. Sele
 With R and hdf5r, run `Rscript scripts/prepare-hd-region.R filtered_feature_bc_matrix.h5 labels.csv region.h5` in a local copy of the repository. Use the square_002um matrix and one section. Supply CSV columns `barcode,segment_id` for every selected bin, including zero for background and at least two positive integer labels. Include whole segments and enough surrounding bins for expansion. Omitted bins cannot contribute counts. The extractor reads the barcode list and column pointers for the section and copies at most 100,000 bins and ten million stored entries. Review edge truncation and mask quality before interpreting results.
 
 Upload region.h5 as a single capture, set minCells and minFeatures to zero, disable QC filtering and stop after QC. Run `visium-hd-segments` with assay RNA. Coordinates are array positions scaled to µm and lack image registration. This local path leaves the 8 µm spatial ZIP minimum intact.
+
+## NicheNet offline resources
+
+Use the [authors’ matching matrix and network](https://github.com/saeyslab/nichenetr/blob/66f90d5eeafef280b2b2f339b3fd70ffec1781dd/vignettes/seurat_wrapper.Rmd#L59-L64) for the organism. Obtain both [Zenodo resources](https://doi.org/10.5281/zenodo.7074291) locally and check their published checksums and usage terms. Only deserialize trusted RDS files. The local script requires R, hdf5r and digest. Use a single 10x HDF5 capture with unique gene symbols. For human data, run
+
+```sh
+Rscript scripts/prepare-nichenet.R capture.h5 ligand_target_matrix_nsga2r_final.rds lr_network_human_21122021.rds prepared.h5 ligands.txt
+```
+
+Supply one candidate symbol per line, selected independently of the receiver response. Omit the last argument if the matched matrix fits within ten million scores. Use targets as rows, more targets than ligands, and a network with from and to columns. The script copies measured scores and edges into a fresh capture and records the two file fingerprints. Preserve the candidate list, reference release, species and checksums separately. Uploaded fingerprints are user-supplied provenance, not authentication.
+
+Upload prepared.h5 as a single capture, cluster and label populations. In `communication-nichenet`, choose distinct sender and receiver labels and replace the example genes with a prespecified receiver response. Examine overlap and discarded genes. The measured, detected receiver genes in the prior form the background. A high score means the ligand ranks the response genes well. A ligand can rank highly because it shares targets with another ligand. Use independent evidence for validation. MultiNicheNet comparisons and sparse targeted panels are outside this workflow.
 
 ## Known gaps
 
