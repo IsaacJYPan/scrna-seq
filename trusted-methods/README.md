@@ -77,6 +77,7 @@ See the [study-design review](../docs/study-designs.md) for assay-specific examp
 | `donor-variance` | variancePartition | sc/snRNA | Estimate donor and technical variance fractions |
 | `niche-glmm` | diffcyt GLMM | Segmented spatial fields | Conditional niche odds with nested fields |
 | `spatial-spotlight` | SPOTlight | Visium | Marker-seeded spot deconvolution |
+| `communication-spatial-cellchat` | CellChat spatial | Visium, imaging | Distance-filtered secreted communication |
 | `sample-mds` | limma plotMDS | sc/snRNA | Sample distances and ordination |
 | `xenium-marker-purity` | Marco Salas et al. benchmark | Xenium | Compare rare joint detections with a matching cellular reference |
 | `donor-dream` | variancePartition dream | scRNA, snRNA | Gene-specific random intercepts for repeated specimens |

@@ -12412,7 +12412,7 @@
     },
     {
       "key": "spatial-geary",
-      "version": "1.0.0",
+      "version": "1.0.1",
       "title": "Local expression differences with Geary’s C",
       "summary": "Compare neighboring expression of one measured gene to random labeling separately within each tissue field.",
       "category": "spatial",
@@ -12441,13 +12441,13 @@
       ],
       "parameters": [
         {
-          "key": "cell-type-column",
+          "key": "assay",
+          "label": "Raw count assay",
           "type": "text",
           "pattern": "column",
-          "maxLength": 64,
-          "default": "cell_type",
           "role": "design",
-          "label": "Cell type column"
+          "maxLength": 64,
+          "default": "Spatial"
         },
         {
           "key": "coordinates",
@@ -12837,7 +12837,7 @@
     },
     {
       "key": "spatial-spotsweeper",
-      "version": "1.0.0",
+      "version": "1.0.1",
       "title": "Local spatial QC with SpotSweeper statistics",
       "summary": "Flag unusually low counts or gene detection and high mitochondrial fractions relative to nearby spots within the same field.",
       "category": "spatial",
@@ -12865,13 +12865,13 @@
       ],
       "parameters": [
         {
-          "key": "cell-type-column",
+          "key": "assay",
+          "label": "Raw count assay",
           "type": "text",
           "pattern": "column",
-          "maxLength": 64,
-          "default": "cell_type",
           "role": "design",
-          "label": "Cell type column"
+          "maxLength": 64,
+          "default": "Spatial"
         },
         {
           "key": "coordinates",
@@ -13348,7 +13348,7 @@
     },
     {
       "key": "spatial-spanorm",
-      "version": "1.0.0",
+      "version": "1.0.1",
       "title": "Spatial library-size normalization with SpaNorm",
       "summary": "Estimate spatially varying library effects in one section and retain log percentile-adjusted counts in a separate expression assay.",
       "category": "spatial",
@@ -13379,13 +13379,13 @@
       ],
       "parameters": [
         {
-          "key": "cell-type-column",
+          "key": "assay",
+          "label": "Raw count assay",
           "type": "text",
           "pattern": "column",
-          "maxLength": 64,
-          "default": "cell_type",
           "role": "design",
-          "label": "Cell type column"
+          "maxLength": 64,
+          "default": "Spatial"
         },
         {
           "key": "coordinates",
@@ -13993,6 +13993,187 @@
         "maxWallSeconds": 5400
       },
       "accepts": [
+        "seurat-qc-cluster"
+      ]
+    },
+    {
+      "key": "communication-spatial-cellchat",
+      "version": "1.0.0",
+      "title": "Spatial CellChat with a physical range",
+      "summary": "Estimate directed secreted signaling networks in one tissue field using calibrated distances and annotated populations.",
+      "category": "differential",
+      "modalities": [
+        "visium",
+        "imaging"
+      ],
+      "entry": "methods/communication-spatial-cellchat.R",
+      "packages": [
+        "CellChat",
+        "presto",
+        "SeuratObject",
+        "Matrix"
+      ],
+      "provenance": {
+        "kind": "vignette",
+        "title": "CellChat spatial transcriptomics tutorial",
+        "url": "https://github.com/jinworks/CellChat/blob/a0d3b2d231d46c8787177fffeac908270c253747/tutorial/CellChat_analysis_of_spatial_transcriptomics_data.Rmd",
+        "upstream": "tutorial/CellChat_analysis_of_spatial_transcriptomics_data.Rmd",
+        "citation": "Jin et al. CellChat for systematic analysis of cell-cell communication from single-cell transcriptomics. Nature Protocols, 2025.",
+        "doi": "10.1038/s41596-024-01045-4",
+        "reviewedAgainst": "CellChat 2.1.2, commit a0d3b2d231d46c8787177fffeac908270c253747"
+      },
+      "deviations": [
+        "Use the bundled human or mouse secreted signaling database on one field. Require 20 cells per label and 2 to 30 groups. Limit to 10000 locations. Calibrate coordinates in micrometers. Pure spot annotations may obscure mixed populations.",
+        "Use truncated means, ten nearest partner hits, zero tolerance and hard range filtering without inverse distance weighting. Sum probabilities with nominal permutation p below 0.05 over 100 bootstraps. No donor inference, multiplicity correction or physical contact claim."
+      ],
+      "parameters": [
+        {
+          "key": "assay",
+          "label": "Raw count assay",
+          "type": "text",
+          "pattern": "column",
+          "role": "design",
+          "maxLength": 64,
+          "default": "Spatial"
+        },
+        {
+          "key": "coordinates",
+          "label": "Coordinate source",
+          "type": "choice",
+          "role": "design",
+          "options": [
+            "image",
+            "metadata"
+          ],
+          "default": "image"
+        },
+        {
+          "key": "image",
+          "label": "Image name (blank for a single image)",
+          "type": "text",
+          "pattern": "column",
+          "role": "design",
+          "maxLength": 64,
+          "default": ""
+        },
+        {
+          "key": "field-column",
+          "label": "Field or section ID",
+          "type": "text",
+          "pattern": "column",
+          "role": "design",
+          "maxLength": 64,
+          "default": "field"
+        },
+        {
+          "key": "x-column",
+          "label": "Horizontal coordinate",
+          "type": "text",
+          "pattern": "column",
+          "role": "design",
+          "maxLength": 64,
+          "default": "x"
+        },
+        {
+          "key": "y-column",
+          "label": "Vertical coordinate",
+          "type": "text",
+          "pattern": "column",
+          "role": "design",
+          "maxLength": 64,
+          "default": "y"
+        },
+        {
+          "key": "cell-type-column",
+          "type": "text",
+          "pattern": "column",
+          "maxLength": 64,
+          "default": "cell_type",
+          "role": "design",
+          "label": "Cell type column"
+        },
+        {
+          "key": "species",
+          "label": "Species",
+          "type": "choice",
+          "role": "design",
+          "options": [
+            "human",
+            "mouse"
+          ],
+          "default": "human"
+        },
+        {
+          "key": "ratio",
+          "type": "number",
+          "min": 0.0001,
+          "max": 10000,
+          "default": 1,
+          "role": "design",
+          "label": "Micrometers per coordinate unit"
+        },
+        {
+          "key": "range",
+          "type": "number",
+          "min": 1,
+          "max": 10000,
+          "default": 250,
+          "role": "design",
+          "label": "Secreted signal range in micrometers"
+        },
+        {
+          "key": "seed",
+          "type": "integer",
+          "min": 0,
+          "max": 2147483647,
+          "default": 1,
+          "role": "tuning",
+          "label": "Random seed"
+        }
+      ],
+      "outputs": {
+        "summary": {
+          "type": "metrics",
+          "label": "Summary"
+        },
+        "results": {
+          "type": "table",
+          "label": "Directed network within range"
+        }
+      },
+      "summaryOutput": "summary",
+      "metrics": [
+        {
+          "key": "n_types",
+          "label": "cell types",
+          "kind": "quality"
+        },
+        {
+          "key": "n_interactions",
+          "label": "interactions evaluated",
+          "kind": "quality"
+        },
+        {
+          "key": "n_edges",
+          "label": "positive directed edges",
+          "kind": "descriptive"
+        }
+      ],
+      "resources": {
+        "cpus": 1,
+        "memoryMiB": 16384,
+        "maxWallSeconds": 5400
+      },
+      "accepts": [
+        "spatial-seurat",
+        "trusted:subset-cells",
+        "trusted:recluster-integrate",
+        "trusted:label-clusters",
+        "trusted:module-score",
+        "trusted:annotate-singler",
+        "trusted:spatial-banksy",
+        "trusted:spatial-niches",
+        "seurat-multisample",
         "seurat-qc-cluster"
       ]
     }

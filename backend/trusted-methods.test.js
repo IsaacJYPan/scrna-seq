@@ -41,6 +41,15 @@ describe('trusted method library', () => {
     }
   });
 
+  it('declares every literal R parameter lookup in the method form', () => {
+    for (const method of library.methods) {
+      const keys = method.parameters.map(p => p.key);
+      for (const [, key] of method.source.matchAll(/params\s*\[\[\s*["']([^"']+)["']\s*\]\]/g)) {
+        expect(keys, method.key).toContain(key);
+      }
+    }
+  });
+
   it('keeps gene lists, columns and label maps out of the agent search space', () => {
     for (const method of library.methods) {
       for (const parameter of method.parameters.filter((p) => p.type === 'text')) expect(parameter.role).toBe('design');

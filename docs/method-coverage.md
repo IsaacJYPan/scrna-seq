@@ -43,6 +43,7 @@ Run `npm run test:r-trusted-numerics` from a checkout with R and the trusted dep
 | Through communication-permutation | All 94 approval, worker, inspection, trust and release tests passed against temporary PostgreSQL. |
 | Through xenium-transcripts | All 94 approval, worker, inspection, trust and release tests passed against temporary PostgreSQL with a 30-second timeout. |
 | Through communication-multinichenet | All 94 approval, worker, inspection, trust and release tests passed with PostgreSQL and a 30-second timeout. |
+| Through SPOTlight and polygon parts | 107 methods and six combinations built. All 170 tests in 13 PostgreSQL, worker, runtime, input and release suites passed. |
 | Through spatial-niches 1.1.0 | 106 methods and six combinations built. All 169 tests in 13 suites passed with PostgreSQL. All 15 new or changed R fixtures passed in a separate rerun. |
 | Through spatial-tps and registration inputs | All 169 tests across 13 PostgreSQL, worker, trust, runtime, input and release suites passed. Built 104 methods and six combinations. |
 | Through visium-hd-enact | 101 methods and six combined packages built. All 157 tests in 11 suites passed with PostgreSQL. |
@@ -608,3 +609,11 @@ Extended the [Seurat neighborhood workflow](https://satijalab.org/seurat/article
 ### xenium-morphology 1.1.0 · disconnected cell outlines
 
 Preserve explicit part_id through Parquet projection, CSV, HDF5 and the worker. Aggregate disjoint outer rings by area, use the parallel-axis theorem for the second moment and a common convex hull for solidity. Two 2 µm squares four micrometers apart gave area 8 µm², perimeter 16 µm, solidity 2/3 and second moment 14/3 µm². Touching, crossing and nested rings failed. Both morphology and downstream dispersion fixtures passed, as did all five Parquet cases. Holes and full segmentation masks remain open. No extra method counted.
+
+### communication-spatial-cellchat · verified locally with CellChat 2.1.2
+
+[Jin et al.](https://doi.org/10.1038/s41596-024-01045-4) and the [spatial tutorial](https://github.com/jinworks/CellChat/blob/a0d3b2d231d46c8787177fffeac908270c253747/tutorial/CellChat_analysis_of_spatial_transcriptomics_data.Rmd#L175-L184) model communication under distance constraints. Use one annotated field. Convert native coordinates to micrometers with ratio, using 1 for native Xenium µm and a measured pixel scale for images. This uses the hard distance gate alone. Comparative CellChat instead contrasts two pooled networks without geometry. Testing 80 synthetic cells with the same expression found seven A-to-B signals at 5 µm and none at 50 µm with a 20 µm radius. No reverse signal was called and mixed fields failed. Nominal permutation screening cannot establish signaling or population-level effects.
+
+### Spatial assay parameter correction
+
+Catalog review during spatial CellChat uncovered an incorrect cell-type selector where Geary, SpotSweeper and SpaNorm expected an assay. The direct R fixtures had supplied that field independently. Rebuild all three at 1.0.1 and replace any 1.0.0 imports. Corrected the forms, added a catalog-wide test for literal R parameter lookups and passed 15 focused checks. Replayed all four spatial fixtures with resolved form values and their respective numerical test overrides. All passed.
