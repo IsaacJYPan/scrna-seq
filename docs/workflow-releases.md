@@ -23,7 +23,7 @@ used to choose a trial.
 | `condition-pseudobulk` | Replicate-aware condition DE | `condition.pseudobulk_de.v1` | Accepted result of `seurat-qc-cluster`, `seurat-multisample` (cluster stage or later) | `contrastId` | selectable: `sampleCount`, `testedCellTypeCount`, `testedGeneCount`; inferential (not selectable): `significantResultCount` |
 | `study-workbench` | Multi-condition biological investigation and figures | `explore.summarize.v1` | Accepted result of `seurat-qc-cluster`, `seurat-multisample` (cluster stage or later) | `groupMap`, `conditionName`, `contrastId`, `targetGroup`, `species` | selectable: `nCells` |
 
-## Trusted method library (93)
+## Trusted method library (94)
 
 Each method is one R file and one entry in
 [`trusted-methods/catalog.json`](../trusted-methods/README.md), run in the isolated
@@ -124,3 +124,4 @@ sandbox under job type `trusted.method.v1`.
 | `network-wgcna` | Donor co-expression modules with WGCNA | `trusted.method.v1` | Accepted result of `seurat-multisample`, `subset-cells`, `recluster-integrate`, `label-clusters`, `cell-cycle`, `module-score`, `annotate-singler`, `score-ucell` | `donor-column`, `min-cells`, `max-genes`, `module-size`, `power` | selectable: `n_donors`, `n_modules`, `n_unassigned` |
 | `integration-kbet` | Within-population batch mixing with kBET | `trusted.method.v1` | Accepted result of `seurat-multisample`, `subset-cells`, `recluster-integrate`, `label-clusters`, `cell-cycle`, `module-score`, `annotate-singler`, `score-ucell`, `integration-fastmnn` | `reduction`, `dims`, `batch-column`, `label-column`, `neighbors`, `repeats` | selectable: `n_groups`; inferential (not selectable): `mean_rejection`, `mean_shuffled` |
 | `donor-dream` | Repeated specimens with dream | `trusted.method.v1` | Accepted result of `seurat-multisample`, `subset-cells`, `recluster-integrate`, `label-clusters`, `cell-cycle`, `module-score`, `annotate-singler`, `score-ucell` | `sample-column`, `donor-column`, `condition-column`, `reference`, `test`, `region-column`, `min-cells`, `fdr` | selectable: `n_donors`, `n_samples`, `n_unestimated`; inferential (not selectable): `n_significant` |
+| `xenium-marker-purity` | Negative marker co-expression purity | `trusted.method.v1` | Accepted result of `seurat-qc-cluster` | `min-positive` | selectable: `n_genes`, `n_pairs`, `purity` |

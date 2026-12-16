@@ -12186,6 +12186,93 @@
         "trusted:annotate-singler",
         "trusted:score-ucell"
       ]
+    },
+    {
+      "key": "xenium-marker-purity",
+      "version": "1.0.0",
+      "title": "Negative marker co-expression purity",
+      "summary": "Compare directed gene co-detection in a single-cell reference and a segmented imaging assay.",
+      "category": "qc",
+      "modalities": [
+        "imaging"
+      ],
+      "entry": "methods/xenium-marker-purity.R",
+      "packages": [
+        "SeuratObject",
+        "Matrix"
+      ],
+      "provenance": {
+        "kind": "paper-repository",
+        "title": "Xenium benchmarking negative marker purity",
+        "url": "https://github.com/Moldia/Xenium_benchmarking/blob/50249f7d03d9cfc1453c4b81ef3b1053c4d23052/xb/calculating.py#L200-L319",
+        "upstream": "xb.calculating negative_marker_purity_coexpression",
+        "reviewedAgainst": "Moldia/Xenium_benchmarking 50249f7d03d9cfc1453c4b81ef3b1053c4d23052",
+        "citation": "Marco Salas et al. Optimizing Xenium In Situ data utility by quality assessment and best practice analysis workflows. Author benchmarking repository."
+      },
+      "deviations": [
+        "Prepare one reference and one imaging query with raw shared gene counts. Use all cells in each role and exclude unsupported genes before testing the 5% reference threshold. Limit to 2000 supported genes.",
+        "Report one minus the mean positive increase in conditional co-detection. Shifts can reflect biology, panel depth or measurement sensitivity as well as segmentation. Avoid mixed spots or unmatched tissues."
+      ],
+      "parameters": [
+        {
+          "key": "min-positive",
+          "type": "integer",
+          "min": 10,
+          "max": 10000,
+          "default": 25,
+          "role": "design",
+          "label": "Minimum positive cells per gene in each assay"
+        },
+        {
+          "key": "top",
+          "type": "integer",
+          "min": 1,
+          "max": 2000,
+          "default": 100,
+          "role": "display",
+          "label": "Number of pairs to display"
+        }
+      ],
+      "outputs": {
+        "summary": {
+          "type": "metrics",
+          "label": "Summary"
+        },
+        "pairs": {
+          "type": "table",
+          "label": "Largest excess co-detection"
+        },
+        "genes": {
+          "type": "table",
+          "label": "Purity by conditioning gene"
+        }
+      },
+      "summaryOutput": "summary",
+      "metrics": [
+        {
+          "key": "n_genes",
+          "label": "supported shared genes",
+          "kind": "quality"
+        },
+        {
+          "key": "n_pairs",
+          "label": "negative marker pairs",
+          "kind": "quality"
+        },
+        {
+          "key": "purity",
+          "label": "co-expression purity",
+          "kind": "quality"
+        }
+      ],
+      "resources": {
+        "cpus": 1,
+        "memoryMiB": 16384,
+        "maxWallSeconds": 5400
+      },
+      "accepts": [
+        "seurat-qc-cluster"
+      ]
     }
   ]
 }

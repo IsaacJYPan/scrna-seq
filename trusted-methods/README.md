@@ -65,6 +65,7 @@ See the [study-design review](../docs/study-designs.md) for assay-specific examp
 | `score-aucell` | AUCell vignette | sc/snRNA | Per-cell signature recovery AUC |
 | `sample-gsva` | GSVA vignette | sc/snRNA | Sample-level GSVA or ssGSEA enrichment |
 | `sample-mds` | limma plotMDS | sc/snRNA | Sample distances and ordination |
+| `xenium-marker-purity` | Marco Salas et al. benchmark | Xenium | Compare rare joint detections with a matching cellular reference |
 | `donor-dream` | variancePartition dream | scRNA, snRNA | Gene-specific random intercepts for repeated specimens |
 | `integration-kbet` | Büttner et al. kBET | scRNA, snRNA | Test batch mixing within annotated populations |
 | `network-wgcna` | WGCNA blockwiseModules | scRNA, snRNA | Detect signed modules from independent donor profiles |
@@ -260,6 +261,7 @@ The script creates a new gene-expression matrix from the intersection of gene na
 
 Upload the prepared file as one capture. Set minCells and minFeatures to zero, disable QC filtering and stop after QC. Choose the following settings.
 
+- For `xenium-marker-purity`, use a whole-cell single-cell reference and the matching segmented imaging query with mapping.h5. Keep both roles. The method uses all shared supported genes.
 - For `transfer-labels`, use role and cell_type. Keep query cells separate from the labeled reference when summarizing results. Each role requires 100 cells.
 - For `spatial-rctd`, set both assay names to RNA, select reference_depth and keep cell_type, x and y. Use the query- prefix when joining output weights to the original map. This is a table of mixtures without histology.
 

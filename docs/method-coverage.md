@@ -513,3 +513,9 @@ The fixture recovered all six planted group changes at FDR below 0.001 across 24
 ### Private image build checkpoint
 
 The first scientific-base build failed at COPY because the velocity installer was excluded from the Docker context. Updated the allowlist and added a private-profile trusted package option to the image builder. The builder test verifies that changing the option or installer changes the cache key without contacting a registry. The local Docker retry is separate from the successful workflow package builds. No deployment or registry publication.
+
+### xenium-marker-purity · verified with sparse synthetic counts
+
+The [independent Xenium benchmark](https://github.com/Moldia/Xenium_benchmarking/tree/50249f7d03d9cfc1453c4b81ef3b1053c4d23052) covers 25 datasets and includes [directed co-expression purity](https://github.com/Moldia/Xenium_benchmarking/blob/50249f7d03d9cfc1453c4b81ef3b1053c4d23052/xb/calculating.py#L200-L319). [Combine matching raw files locally](../trusted-methods/README.md#reference-and-query-preparation). Condition on cells expressing each gene in turn. For reference probabilities below 5%, subtract the mean positive excess in the imaging assay from one. Require minimum detection in both assays. Compare with xenium-controls for technical background and morphology for boundary quality. Cell composition and detection sensitivity can alter this score without segmentation error. Never use multi-cell Visium spots as segmented cells.
+
+A clean reference match scored one. Ten extra joint detections yielded directed probabilities 10/50 and 10/60 and the expected purity 0.816667. Excluded an unmeasured gene. Missing negative pairs and insufficient cells failed.
