@@ -12962,6 +12962,162 @@
         "trusted:spatial-banksy",
         "trusted:spatial-niches"
       ]
+    },
+    {
+      "key": "composition-crumblr",
+      "version": "1.0.0",
+      "title": "Precision-weighted composition with crumblr",
+      "summary": "Test changes in cell-type counts relative to the geometric mean of all populations with independent donors or complete donor pairs.",
+      "category": "differential",
+      "modalities": [
+        "scrna",
+        "snrna",
+        "imaging"
+      ],
+      "entry": "methods/composition-crumblr.R",
+      "packages": [
+        "SeuratObject",
+        "crumblr",
+        "limma"
+      ],
+      "provenance": {
+        "kind": "vignette",
+        "title": "crumblr precision-weighted analyses",
+        "url": "https://github.com/bioc/crumblr/blob/7537bb36fa9e8caa25c5cf593ccc5e0a2248578f/vignettes/crumblr.Rmd",
+        "upstream": "crumblr vignettes/crumblr.Rmd",
+        "reviewedAgainst": "crumblr 1.2.0 (Bioconductor 3.22)",
+        "citation": "Hoffman and Roussos. Fast, flexible analysis of differences in cellular composition with crumblr. Author vignette and preprint, 2025.",
+        "doi": "10.1101/2025.01.29.635498"
+      },
+      "deviations": [
+        "Use 3 to 200 cell types detected in at least three samples each. Require 50 cells per sample and four donors per arm. Retain zeros with the default 0.5 pseudocount. Use the same annotation universe across all samples.",
+        "Fit limma on precision-weighted natural-log centered ratios, with a fixed donor term for paired observations. Adjust across populations with BH. Changes are relative and cannot establish absolute cell gain or loss."
+      ],
+      "parameters": [
+        {
+          "key": "design",
+          "label": "Design",
+          "type": "choice",
+          "role": "design",
+          "options": [
+            "independent",
+            "paired"
+          ],
+          "default": "independent"
+        },
+        {
+          "key": "cluster-column",
+          "type": "text",
+          "pattern": "column",
+          "maxLength": 64,
+          "default": "cell_type",
+          "role": "design",
+          "label": "Cell type or cluster column"
+        },
+        {
+          "key": "sample-column",
+          "type": "text",
+          "pattern": "column",
+          "maxLength": 64,
+          "default": "sample_id",
+          "role": "design",
+          "label": "Unique sample ID column"
+        },
+        {
+          "key": "condition-column",
+          "type": "text",
+          "pattern": "column",
+          "maxLength": 64,
+          "default": "condition",
+          "role": "design",
+          "label": "Condition column"
+        },
+        {
+          "key": "donor-column",
+          "type": "text",
+          "pattern": "column",
+          "maxLength": 64,
+          "default": "donor",
+          "role": "design",
+          "label": "Donor column"
+        },
+        {
+          "key": "reference",
+          "type": "text",
+          "pattern": "labels",
+          "maxLength": 60,
+          "default": "control",
+          "role": "design",
+          "label": "Reference condition"
+        },
+        {
+          "key": "test",
+          "type": "text",
+          "pattern": "labels",
+          "maxLength": 60,
+          "default": "treated",
+          "role": "design",
+          "label": "Test condition"
+        },
+        {
+          "key": "fdr",
+          "type": "number",
+          "min": 0.0001,
+          "max": 0.25,
+          "default": 0.05,
+          "role": "design",
+          "label": "FDR threshold for the summary count"
+        }
+      ],
+      "outputs": {
+        "summary": {
+          "type": "metrics",
+          "label": "Summary"
+        },
+        "results": {
+          "type": "table",
+          "label": "Relative population changes"
+        },
+        "observations": {
+          "type": "table",
+          "label": "Counts, centered log ratios and precision weights"
+        }
+      },
+      "summaryOutput": "summary",
+      "metrics": [
+        {
+          "key": "n_samples",
+          "label": "specimens",
+          "kind": "quality"
+        },
+        {
+          "key": "n_types",
+          "label": "populations",
+          "kind": "quality"
+        },
+        {
+          "key": "n_significant",
+          "label": "significant tests",
+          "kind": "inferential"
+        }
+      ],
+      "resources": {
+        "cpus": 1,
+        "memoryMiB": 4096,
+        "maxWallSeconds": 900
+      },
+      "accepts": [
+        "seurat-qc-cluster",
+        "seurat-multisample",
+        "trusted:doublets-scdblfinder",
+        "trusted:subset-cells",
+        "trusted:recluster-integrate",
+        "trusted:label-clusters",
+        "trusted:cell-cycle",
+        "trusted:module-score",
+        "trusted:spatial-niches",
+        "trusted:annotate-singler"
+      ]
     }
   ]
 }
