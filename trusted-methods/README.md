@@ -164,15 +164,23 @@ an ad hoc script. The library is meant to grow by one reviewed method at a time.
    `r-backend/Dockerfile` in the trusted-method layer. Methods fail with a
    clear message when a package is missing.
 
+## Xenium cell coordinates and areas
+
+For a single section, use R with hdf5r on the original Xenium outputs. The matrix must contain Gene Expression, Negative Control Probe and Negative Control Codeword features. The preparation script copies the matrix, checks exact barcode membership against the compressed CSV, aligns cells and adds a numeric dataset named `matrix/cairn_xenium_v1`. It refuses to overwrite existing files.
+
+```sh
+Rscript scripts/prepare-xenium.R cell_feature_matrix.h5 cells.csv.gz section.h5
+```
+
+Upload `section.h5` as a single 10x HDF5 capture. Set QC thresholds for the targeted panel. Bulk RNA defaults may remove most cells. The loader creates a centroid field named `xenium`. For `xenium-qc`, choose `field`, `cell_area` and `nucleus_area`. For neighborhood analysis after labeling, choose the centroid image or metadata columns `x`, `y` and `field`. Coordinates retain Xenium micrometers and areas retain square micrometers. The field label is local to this section. Preserve the run and section identifiers separately.
+
 ## Known gaps
 
-- **Image-based data (Xenium, CosMx, MERFISH)** has no upload type yet. These
-  methods work on such objects in the workbench (for example an uploaded Seurat
-  RDS), but agents cannot start from them until a dataset type and release exist.
+- Xenium molecule positions, boundary polygons, histology and multi-section import still need support. CosMx and MERFISH require prepared objects.
 - The transfer-labels method can use labeled and unlabeled cells in one saved RNA assay. **Two-input methods** are not supported by the job contract yet: label transfer
   or deconvolution from a separate single-cell reference (Seurat anchors, RCTD),
   and integration of a separately processed object.
-- **Not covered:** RNA velocity (needs spliced/unspliced counts), CNV inference,
+- **Not covered:** Dynamical RNA velocity, CNV inference,
   raw TCR/BCR import, ATAC/multiome, and motif pruning of candidate networks. These are candidates for
   the next reviewed methods.
 

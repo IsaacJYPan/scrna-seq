@@ -154,6 +154,14 @@ run_seurat_pipeline_core <- function(p, read_gene_expression, output_path,
         obj[[tags[[kind]]]] <- CreateAssay5Object(counts = counts[, colnames(obj), drop = FALSE])
       }
     }
+    geometry <- attr(layers,"xenium_geometry",exact=TRUE)
+    if (!is.null(geometry)) {
+      if (multi_sample) stop("Use one Xenium section at a time.")
+      geometry <- geometry[colnames(obj),,drop=FALSE]
+      obj <- SeuratObject::AddMetaData(obj,geometry)
+      obj$field <- "xenium"
+      obj[["xenium"]] <- SeuratObject::CreateFOV(geometry[c("x","y")],type="centroids",assay="RNA")
+    }
     obj
   }
   # ---- Load counts ----
@@ -426,9 +434,21 @@ run_seurat_pipeline_core <- function(p, read_gene_expression, output_path,
 read_capture_h5 <- function(filename) {
   layers <- Seurat::Read10X_h5(filename)
   paired <- c("spliced","unspliced")
-  if (!is.list(layers) || !all(c("Gene Expression",paired) %in% names(layers))) return(layers)
   file <- hdf5r::H5File$new(filename,mode="r")
   on.exit(file$close_all())
+  if (file$exists("matrix") && file$exists("matrix/cairn_xenium_v1")) {
+    if (!is.list(layers) || !all(c("Gene Expression","Negative Control Probe","Negative Control Codeword") %in% names(layers)))
+      stop("Expected Xenium gene and control feature types.")
+    cells <- colnames(layers[["Gene Expression"]])
+    dataset <- file[["matrix/cairn_xenium_v1"]]
+    if (!identical(as.integer(dataset$dims),c(length(cells),4L))) stop("Invalid Xenium geometry dimensions.")
+    values <- dataset[,]
+    if (!is.numeric(values) || any(!is.finite(values)) || anyDuplicated(values[,1:2,drop=FALSE]))
+      stop("Invalid Xenium geometry.")
+    dimnames(values) <- list(cells,c("x","y","cell_area","nucleus_area"))
+    attr(layers,"xenium_geometry") <- as.data.frame(values)
+  }
+  if (!is.list(layers) || !all(c("Gene Expression",paired) %in% names(layers))) return(layers)
   kinds <- file[["matrix/features/feature_type"]][]
   genes <- file[["matrix/features/name"]][]
   for (kind in paired) {

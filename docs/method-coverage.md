@@ -47,14 +47,14 @@ Run `npm run test:r-trusted-numerics` from a checkout with R and the trusted dep
 ### Input limitations to address
 
 - The standard spatial ZIP selects one HD bin size of at least 8 µm. Paired resolutions, supplied 2 µm masks and separate references require prepared objects. RCTD and landmark registration also require additional metadata or assays. Treat their numerical checks separately from standard upload support.
-- Xenium cell feature HDF5 control panels work for assigned counts. Per-transcript quality, cell polygons and image coordinates still need an import path.
+- Xenium cell feature HDF5 control panels work for assigned counts. Single-section centroid and area import is available through the preparation script. Per-transcript quality, cell polygons and image coordinates still need an import path.
 - The authors’ [NicheNet resources](https://doi.org/10.5281/zenodo.7074290) returned HTTP 403 from this workspace. NATMI estimates specificity and CellChat compares inferred networks. Neither substitutes for ligand-to-target activity or MultiNicheNet donor modeling.
 - [CopyKAT](https://github.com/navinlabcode/copykat/blob/01924c0999bb660064da8d3e1561615ac6efb76f/R/copykat.R) writes multiple files directly. Review return-value-only alternatives and reference gene-order requirements before packaging. RNA velocity now accepts matched spliced and unspliced feature types in one capture.
 
 ### Open work
 
 - [NicheNet](https://doi.org/10.1038/s41592-019-0667-5) and [MultiNicheNet](https://github.com/saeyslab/multinichenetr) need offline species-specific resources. The comparison workflow below covers descriptive CellChat.
-- Xenium geometry and molecule import, HD 2 µm import and image segmentation, automatic and deformable tissue registration, external reference files and more general covariate models remain open. Verify input contracts before extending these workflows.
+- Xenium polygon and molecule import, HD 2 µm import and image segmentation, automatic and deformable tissue registration, external reference files and more general covariate models remain open. Verify input contracts before extending these workflows.
 - Reassess RNA velocity, CNV, raw repertoire import and motif-pruned regulatory networks against literature and available data types before declaring coverage complete.
 
 ## Continued verification
@@ -368,3 +368,9 @@ On 120 synthetic cells, TGFB1 and the two-subunit TGFBR1/TGFBR2 complex matched 
 [Squidpy](https://doi.org/10.1038/s41592-021-01358-2) and its [centrality implementation](https://github.com/scverse/squidpy/blob/bc94c0c54d0b07d4bc7fcf7d685644e3272d861b/src/squidpy/gr/_nhood.py) summarize graph structure per cell type. Neighborhood enrichment tests label adjacency under permutations. Centrality describes reach, shortest distances and clustering without a test. Use comparable spatial units, sampling and density across fields. Disconnected graphs require separate regions.
 
 Two coincident five-node fields each yielded five independent edges. Degree 1/3, closeness 1/2 and local clustering 1 matched a triangle with a two-node tail. Checked clustering at a bridge and leaf, metadata and image coordinates, disconnected graphs and duplicate positions.
+
+### Xenium single-section geometry · input support
+
+[Janesick et al.](https://doi.org/10.1038/s41467-023-43458-x) and the [Seurat Xenium tutorial](https://github.com/satijalab/seurat/blob/master/vignettes/spatial_vignette_2.Rmd) use spatial context for measured cells. The [local preparation script](../trusted-methods/README.md#xenium-cell-coordinates-and-areas) joins centroids and areas by barcode before upload. Only one section per capture is supported. This is a prerequisite for existing methods and does not add a method.
+
+Verified with synthetic HDF5 and gzipped CSV in reverse order. One of ten cells failed feature filtering. All nine retained coordinates and QC ratios matched their barcodes. Checked original file preservation, malformed dimensions, missing IDs, duplicates and invalid coordinates. Plain HDF5 and paired velocity imports still passed. No human specimen or production image was tested.
