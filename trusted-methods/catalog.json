@@ -13207,6 +13207,124 @@
       "accepts": [
         "seurat-qc-cluster"
       ]
+    },
+    {
+      "key": "trajectory-paga",
+      "version": "1.0.0",
+      "title": "Partition connectivity with PAGA",
+      "summary": "Estimate connectivity between annotated clusters and recover a spanning forest without specifying roots or forcing disconnected states together.",
+      "category": "trajectory",
+      "modalities": [
+        "scrna",
+        "snrna"
+      ],
+      "entry": "methods/trajectory-paga.R",
+      "packages": [
+        "BiocNeighbors",
+        "SeuratObject"
+      ],
+      "provenance": {
+        "kind": "paper-repository",
+        "title": "Scanpy PAGA v1.2 model",
+        "url": "https://github.com/scverse/scanpy/blob/cf8b46dea735c35a629abfaa2e1bab9047281e34/src/scanpy/tools/_paga.py#L177-L211",
+        "upstream": "scanpy tools/_paga.py and PAGA connectivity tree",
+        "reviewedAgainst": "Scanpy 1.11.5 cf8b46dea735c35a629abfaa2e1bab9047281e34",
+        "citation": "Wolf et al. PAGA: graph abstraction reconciles clustering with trajectory inference through a topology preserving map of single cells. Genome Biology, 2019.",
+        "doi": "10.1186/s13059-019-1663-x"
+      },
+      "deviations": [
+        "Build an exact directed Euclidean graph on existing dimensions in R. Count neighbors excluding self. Reject distance ties at the boundary and duplicate points. Require 3 to 200 groups with three or more cells each.",
+        "Use the Scanpy v1.2 null and report all unordered pairs. Compute a forest over positive connections by decreasing score. Tied edge choices can differ from SciPy. Scores are descriptive without temporal direction, pseudotime or lineage proof."
+      ],
+      "parameters": [
+        {
+          "key": "cluster-column",
+          "type": "text",
+          "pattern": "column",
+          "maxLength": 64,
+          "default": "seurat_clusters",
+          "role": "design",
+          "label": "Cluster column"
+        },
+        {
+          "key": "reduction",
+          "type": "choice",
+          "options": [
+            "pca",
+            "integrated.cca",
+            "integrated.rpca",
+            "integrated.harmony"
+          ],
+          "default": "pca",
+          "role": "tuning",
+          "label": "Embedding"
+        },
+        {
+          "key": "dims",
+          "type": "integer",
+          "min": 2,
+          "max": 50,
+          "default": 10,
+          "role": "tuning",
+          "label": "Dimensions used"
+        },
+        {
+          "key": "neighbors",
+          "type": "integer",
+          "min": 3,
+          "max": 100,
+          "default": 14,
+          "role": "design",
+          "label": "Neighbors excluding self"
+        }
+      ],
+      "outputs": {
+        "summary": {
+          "type": "metrics",
+          "label": "Summary"
+        },
+        "edges": {
+          "type": "table",
+          "label": "Cluster connectivity and spanning forest"
+        },
+        "groups": {
+          "type": "table",
+          "label": "Group sizes and connected components"
+        }
+      },
+      "summaryOutput": "summary",
+      "metrics": [
+        {
+          "key": "n_groups",
+          "label": "groups",
+          "kind": "quality"
+        },
+        {
+          "key": "n_components",
+          "label": "components",
+          "kind": "quality"
+        },
+        {
+          "key": "n_links",
+          "label": "positive links",
+          "kind": "quality"
+        }
+      ],
+      "resources": {
+        "cpus": 1,
+        "memoryMiB": 8192,
+        "maxWallSeconds": 3600
+      },
+      "accepts": [
+        "seurat-qc-cluster",
+        "seurat-multisample",
+        "trusted:subset-cells",
+        "trusted:recluster-integrate",
+        "trusted:label-clusters",
+        "trusted:cell-cycle",
+        "trusted:module-score",
+        "trusted:annotate-singler"
+      ]
     }
   ]
 }

@@ -23,7 +23,7 @@ used to choose a trial.
 | `condition-pseudobulk` | Replicate-aware condition DE | `condition.pseudobulk_de.v1` | Accepted result of `seurat-qc-cluster`, `seurat-multisample` (cluster stage or later) | `contrastId` | selectable: `sampleCount`, `testedCellTypeCount`, `testedGeneCount`; inferential (not selectable): `significantResultCount` |
 | `study-workbench` | Multi-condition biological investigation and figures | `explore.summarize.v1` | Accepted result of `seurat-qc-cluster`, `seurat-multisample` (cluster stage or later) | `groupMap`, `conditionName`, `contrastId`, `targetGroup`, `species` | selectable: `nCells` |
 
-## Trusted method library (101)
+## Trusted method library (102)
 
 Each method is one R file and one entry in
 [`trusted-methods/catalog.json`](../trusted-methods/README.md), run in the isolated
@@ -132,3 +132,4 @@ sandbox under job type `trusted.method.v1`.
 | `spatial-spotsweeper` | Local spatial QC with SpotSweeper statistics | `trusted.method.v1` | Accepted result of `spatial-seurat`, `subset-cells`, `recluster-integrate`, `label-clusters`, `module-score`, `annotate-singler`, `spatial-banksy`, `spatial-niches` | `cell-type-column`, `coordinates`, `image`, `field-column`, `x-column`, `y-column`, `neighbors`, `cutoff` | selectable: `n_fields`, `n_flagged`, `n_flat`, `n_mito` |
 | `composition-crumblr` | Precision-weighted composition with crumblr | `trusted.method.v1` | Accepted result of `seurat-qc-cluster`, `seurat-multisample`, `doublets-scdblfinder`, `subset-cells`, `recluster-integrate`, `label-clusters`, `cell-cycle`, `module-score`, `spatial-niches`, `annotate-singler` | `design`, `cluster-column`, `sample-column`, `condition-column`, `donor-column`, `reference`, `test`, `fdr` | selectable: `n_samples`, `n_types`; inferential (not selectable): `n_significant` |
 | `visium-hd-enact` | ENACT area-weighted HD bin assignment | `trusted.method.v1` | Accepted result of `seurat-qc-cluster` | `genes` | selectable: `n_segments`, `n_shared`, `assigned_umi`, `unassigned_umi` |
+| `trajectory-paga` | Partition connectivity with PAGA | `trusted.method.v1` | Accepted result of `seurat-qc-cluster`, `seurat-multisample`, `subset-cells`, `recluster-integrate`, `label-clusters`, `cell-cycle`, `module-score`, `annotate-singler` | `cluster-column`, `neighbors` | selectable: `n_groups`, `n_components`, `n_links` |

@@ -71,6 +71,7 @@ See the [study-design review](../docs/study-designs.md) for assay-specific examp
 | `spatial-spotsweeper` | SpotSweeper | Visium v1 and HD | Local QC flags within each section |
 | `composition-crumblr` | crumblr | sc/snRNA, segmented imaging | Weighted log ratios across independent or paired donors |
 | `visium-hd-enact` | ENACT | Visium HD | Fractional assignment of shared bins |
+| `trajectory-paga` | Scanpy PAGA | sc/snRNA | Cluster connectivity and disconnected components |
 | `sample-mds` | limma plotMDS | sc/snRNA | Sample distances and ordination |
 | `xenium-marker-purity` | Marco Salas et al. benchmark | Xenium | Compare rare joint detections with a matching cellular reference |
 | `donor-dream` | variancePartition dream | scRNA, snRNA | Gene-specific random intercepts for repeated specimens |
