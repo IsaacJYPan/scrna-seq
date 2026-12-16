@@ -62,7 +62,7 @@ Run `npm run test:r-trusted-numerics` from a checkout with R and the trusted dep
 ### Open work
 
 - [NicheNet](https://doi.org/10.1038/s41592-019-0667-5) and [MultiNicheNet](https://github.com/saeyslab/multinichenetr) need offline species-specific resources. Single-ligand NicheNet accepts local priors. Two-population MultiNicheNet group ranking includes expression specificity. Specimen profiles are available. Full-resource validation and broader population panels remain open. The comparison workflow below covers descriptive CellChat.
-- Xenium multi-part polygons, whole-slide HD 2 µm import and image segmentation, deformable tissue registration, direct two-input reference jobs and more general covariate models remain open. Verify input contracts before extending these workflows.
+- Xenium multi-part polygons, whole-slide HD 2 µm import and image segmentation, landmark-free deformable tissue registration, direct two-input reference jobs and more general covariate models remain open. Verify input contracts before extending these workflows.
 - Reassess RNA velocity, CNV, raw repertoire import and motif-pruned regulatory networks against literature and available data types before declaring coverage complete.
 
 ## Continued verification
@@ -574,3 +574,7 @@ The [author sample table](https://github.com/saeyslab/multinichenetr/blob/f1db92
 ### spatial-spanorm · verified locally with SpaNorm 1.4.0
 
 [Salim et al.](https://doi.org/10.1101/2024.05.31.596908) and the [DLPFC vignette](https://github.com/bioc/SpaNorm/blob/3627d0d79e8fe58885854bd7ac9b94922eaff84e/vignettes/SpaNorm.Rmd#L115-L139) address location-dependent library effects. Simple total-count scaling applies a common factor across genes at each location. Inspect both approaches when anatomy tracks depth. On a 400-spot section, the planted domain contrast remained 2.377 log2 units and background expression correlation with simulated depth was −0.210. Raw counts were unchanged, a zero gene was removed and multiple fields were rejected. The small fixture emitted an SVD efficiency warning. The new assay is data-only.
+
+### spatial-tps · verified locally
+
+[Bookstein](https://doi.org/10.1109/34.24792) and [scikit-image](https://github.com/scikit-image/scikit-image/blob/e8a42ba85aaf5fd9322ef9ca51bc21063b22fcae/skimage/transform/_thin_plate_splines.py) support smooth landmark interpolation. Prefer rigid registration for undistorted sections. Compare held-out error and inspect deformation, especially outside the landmark hull. Use two fields with numeric coordinates and a shared ID per anatomical pair. Leave unmarked entries blank. The affine fixture recovered a sixfold area change with held-out RMSE below 1e-9 and flagged the single extrapolation. Nonlinear predictions matched independent SciPy RBFInterpolator values within 1e-8. Folding and duplicate IDs failed. The method changes coordinate metadata only and does not warp images.

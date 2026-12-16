@@ -13458,6 +13458,142 @@
         "trusted:spatial-banksy",
         "trusted:spatial-niches"
       ]
+    },
+    {
+      "key": "spatial-tps",
+      "version": "1.0.0",
+      "title": "Deformable registration with landmark splines",
+      "summary": "Align two sections by interpolating matched anatomical landmarks. Check local area changes, extrapolation and held-out prediction error.",
+      "category": "spatial",
+      "modalities": [
+        "visium",
+        "imaging"
+      ],
+      "entry": "methods/spatial-tps.R",
+      "packages": [
+        "SeuratObject"
+      ],
+      "provenance": {
+        "kind": "paper-repository",
+        "title": "ThinPlateSplineTransform",
+        "url": "https://github.com/scikit-image/scikit-image/blob/e8a42ba85aaf5fd9322ef9ca51bc21063b22fcae/skimage/transform/_thin_plate_splines.py",
+        "upstream": "scikit-image transform/_thin_plate_splines.py",
+        "reviewedAgainst": "scikit-image v0.25.2 e8a42ba85aaf5fd9322ef9ca51bc21063b22fcae",
+        "citation": "Bookstein. Principal warps: thin-plate splines and the decomposition of deformations. IEEE TPAMI, 1989.",
+        "doi": "10.1109/34.24792"
+      },
+      "deviations": [
+        "Use 6 to 80 matched landmarks, one reference and one moving field. Fit an exact planar interpolant in R using isotropically rescaled inputs. Preserve the original image and add registered_x and registered_y metadata.",
+        "Report leave-one-out error, convex-hull extrapolation and local area ratio. Reject nonpositive Jacobian determinants at observed points. This cannot exclude folds between observations. Landmark training error alone does not measure accuracy."
+      ],
+      "parameters": [
+        {
+          "key": "field-column",
+          "label": "Field or section ID",
+          "type": "text",
+          "pattern": "column",
+          "role": "design",
+          "maxLength": 64,
+          "default": "field"
+        },
+        {
+          "key": "x-column",
+          "label": "Horizontal coordinate",
+          "type": "text",
+          "pattern": "column",
+          "role": "design",
+          "maxLength": 64,
+          "default": "x"
+        },
+        {
+          "key": "y-column",
+          "label": "Vertical coordinate",
+          "type": "text",
+          "pattern": "column",
+          "role": "design",
+          "maxLength": 64,
+          "default": "y"
+        },
+        {
+          "key": "landmark-column",
+          "label": "Paired landmark IDs",
+          "type": "text",
+          "pattern": "column",
+          "role": "design",
+          "maxLength": 64,
+          "default": "landmark"
+        },
+        {
+          "key": "reference",
+          "label": "Reference field",
+          "type": "text",
+          "pattern": "labels",
+          "role": "design",
+          "maxLength": 40,
+          "default": "A"
+        },
+        {
+          "key": "moving",
+          "label": "Moving field",
+          "type": "text",
+          "pattern": "labels",
+          "role": "design",
+          "maxLength": 40,
+          "default": "B"
+        }
+      ],
+      "outputs": {
+        "summary": {
+          "type": "metrics",
+          "label": "Summary"
+        },
+        "analysis": {
+          "type": "rds",
+          "label": "Registered coordinates"
+        },
+        "landmarks": {
+          "type": "table",
+          "label": "Landmark residuals"
+        },
+        "distortion": {
+          "type": "table",
+          "label": "Moving point distortion and extrapolation"
+        }
+      },
+      "summaryOutput": "summary",
+      "metrics": [
+        {
+          "key": "n_pairs",
+          "label": "paired landmarks",
+          "kind": "quality"
+        },
+        {
+          "key": "held_rmse",
+          "label": "held-out RMSE",
+          "kind": "quality"
+        },
+        {
+          "key": "n_outside",
+          "label": "points outside landmark hull",
+          "kind": "quality"
+        }
+      ],
+      "resources": {
+        "cpus": 1,
+        "memoryMiB": 16384,
+        "maxWallSeconds": 5400
+      },
+      "accepts": [
+        "spatial-seurat",
+        "trusted:subset-cells",
+        "trusted:recluster-integrate",
+        "trusted:label-clusters",
+        "trusted:module-score",
+        "trusted:annotate-singler",
+        "trusted:spatial-banksy",
+        "trusted:spatial-niches",
+        "trusted:visium-hd-sketch"
+      ]
     }
   ]
 }
