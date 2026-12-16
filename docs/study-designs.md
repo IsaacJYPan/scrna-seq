@@ -18,7 +18,7 @@ This targeted review uses study repositories and author tutorials. It maps examp
 
 | Design | Analysis and checks |
 | --- | --- |
-| One specimen or one specimen per arm | Report QC, markers, maps, fractions and exploratory effects. With no within-arm biological replication, avoid population-level condition tests. |
+| One specimen or one specimen per arm | Report QC, markers, maps, fractions and exploratory effects. Review miQC flags per capture for whole cells with mitochondrial signal. For nuclei use capture-specific QC and avoid assuming a two-component mitochondrial distribution. With no within-arm biological replication, avoid population-level condition tests. |
 | Independent samples in two or more groups | Use composition-permanova for an overall composition test. Use `abundance-propeller` for a two-group test or omnibus ANOVA. Use `pseudobulk-de` for a specified two-group expression contrast. Identify confounding with batch and predeclare contrasts and the multiplicity family. |
 | Two samples per donor, one in each condition | Use composition-permanova with donor blocking for the whole profile and `paired-abundance` below for individual populations. For expression, set the donor column in `pseudobulk-de` and check which pairs survive the cell-count filter in each type. |
 | Three or more groups or complete visits | Use pseudobulk-lrt to test the whole group term within one population. Choose independent replicates with optional batch or one complete set of samples per donor. Inspect dispersion and follow up with prespecified contrasts. |

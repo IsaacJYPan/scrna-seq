@@ -11371,6 +11371,119 @@
       "accepts": [
         "trusted:xenium-morphology"
       ]
+    },
+    {
+      "key": "qc-miqc",
+      "version": "1.0.0",
+      "title": "Probabilistic mitochondrial QC with miQC",
+      "summary": "Flag potentially compromised cells using a two-component regression of mitochondrial percentage on detected genes in each capture.",
+      "category": "qc",
+      "modalities": [
+        "scrna"
+      ],
+      "entry": "methods/qc-miqc.R",
+      "packages": [
+        "miQC",
+        "flexmix",
+        "SingleCellExperiment",
+        "SeuratObject",
+        "Matrix"
+      ],
+      "provenance": {
+        "kind": "vignette",
+        "title": "An introduction to miQC",
+        "url": "https://github.com/bioc/miQC/blob/3ec54291a784a9d26267eceac314ba81ffe86e79/vignettes/miQC.Rmd",
+        "upstream": "miQC vignettes/miQC.Rmd",
+        "reviewedAgainst": "miQC 1.18.0 3ec54291a784a9d26267eceac314ba81ffe86e79",
+        "citation": "Hippen et al. miQC: An adaptive probabilistic framework for quality control of single-cell RNA-sequencing data. PLOS Computational Biology, 2021.",
+        "doi": "10.1371/journal.pcbi.1009290"
+      },
+      "deviations": [
+        "Use raw scRNA counts with MT- or mt- symbols. Fit separate linear mixtures with at least 200 cells per capture. Require a converged fit with two components and expected membership of five or more in each.",
+        "Retain all cells and record flags from filterCells including its boundary rules. Check disease-associated and metabolic populations before exclusion. Avoid nuclei or targeted panels with little mitochondrial signal."
+      ],
+      "parameters": [
+        {
+          "key": "capture-column",
+          "label": "Capture ID (blank for one capture)",
+          "type": "text",
+          "pattern": "column",
+          "role": "design",
+          "maxLength": 64,
+          "default": "orig.ident"
+        },
+        {
+          "key": "cutoff",
+          "type": "number",
+          "min": 0.5,
+          "max": 0.99,
+          "default": 0.75,
+          "role": "design",
+          "label": "Compromised posterior threshold"
+        },
+        {
+          "key": "seed",
+          "type": "integer",
+          "min": 0,
+          "max": 2147483647,
+          "default": 1,
+          "role": "tuning",
+          "label": "Random seed"
+        }
+      ],
+      "outputs": {
+        "summary": {
+          "type": "metrics",
+          "label": "Summary"
+        },
+        "analysis": {
+          "type": "rds",
+          "label": "Flagged observations"
+        },
+        "captures": {
+          "type": "table",
+          "label": "Mixture fit by capture"
+        },
+        "cells": {
+          "type": "table",
+          "label": "Mitochondrial QC and posterior by cell"
+        }
+      },
+      "summaryOutput": "summary",
+      "metrics": [
+        {
+          "key": "n_cells",
+          "label": "cells",
+          "kind": "quality"
+        },
+        {
+          "key": "n_flagged",
+          "label": "flagged cells",
+          "kind": "quality"
+        },
+        {
+          "key": "n_captures",
+          "label": "captures",
+          "kind": "quality"
+        }
+      ],
+      "resources": {
+        "cpus": 1,
+        "memoryMiB": 16384,
+        "maxWallSeconds": 5400
+      },
+      "accepts": [
+        "seurat-qc-cluster",
+        "seurat-multisample",
+        "trusted:subset-cells",
+        "trusted:recluster-integrate",
+        "trusted:label-clusters",
+        "trusted:cell-cycle",
+        "trusted:module-score",
+        "trusted:annotate-singler",
+        "trusted:score-ucell",
+        "trusted:ambient-soupx"
+      ]
     }
   ]
 }

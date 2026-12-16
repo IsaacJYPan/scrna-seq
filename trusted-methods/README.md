@@ -65,6 +65,7 @@ See the [study-design review](../docs/study-designs.md) for assay-specific examp
 | `score-aucell` | AUCell vignette | sc/snRNA | Per-cell signature recovery AUC |
 | `sample-gsva` | GSVA vignette | sc/snRNA | Sample-level GSVA or ssGSEA enrichment |
 | `sample-mds` | limma plotMDS | sc/snRNA | Sample distances and ordination |
+| `qc-miqc` | Hippen et al. miQC | scRNA | Model mitochondrial fraction jointly with detected genes |
 | `xenium-dispersion` | Bento normalized shape dispersion | Xenium | Compare selected RNA positions with uniform cell polygons |
 | `xenium-morphology` | QuPath shape measurements | Xenium | Measure simple cell polygons and flag area discrepancies |
 | `spatial-mclust` | GraphST and STAGATE clustering step | Visium, imaging | Estimate mixture domains and membership uncertainty |
