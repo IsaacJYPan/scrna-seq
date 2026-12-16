@@ -1519,6 +1519,7 @@
       },
       "deviations": [
         "Counts are summed with a sparse indicator matrix instead of scuttle::aggregateAcrossCells; the edgeR steps match pseudoBulkDGE.",
+        "For paired designs require one specimen per donor per condition and use only complete pairs after the cell-count filter. Report insufficiently represented cell types as skipped.",
         "Only two conditions are compared per run; run again for other contrasts.",
         "top-genes keeps the top rows per cell type by FDR; full-results lists every tested gene, with donors_up, donors_down and donors_paired (per-donor direction of the log2 CPM change) when the design is paired. sample-expression gives each sample's log2 CPM (edgeR::cpm, prior count 2) for the top genes."
       ],

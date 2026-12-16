@@ -281,3 +281,9 @@ Recovered simulated changes of +2.03 and −2.08 percentage points per unit with
 ### abundance-propeller · existing workflow verification
 
 Verified the logit two-group and arcsine three-group paths with speckle 0.99.7 from the [author repository](https://github.com/phipsonlab/speckle/tree/3fe9cf41f9c713ad1770510df6db0e1625c3fa09). Both detected the planted shift with FDR below 0.001. Added checks for missing labels, one type, inconsistent conditions and insufficient replicates. Retained full numerical precision for FDR decisions. Rebuild and approve the new digest before use.
+
+### pseudobulk-de · existing edgeR verification
+
+The OSCA sample-level quasi-likelihood workflow now checks complete metadata, integer counts and unique donor-condition samples. After filtering, paired inference uses complete pairs within each cell type. A type found in just one sample is reported as skipped. FDR decisions use unrounded values.
+
+A negative-binomial fixture with 200 genes and 400 cells recovered the planted log2 change of two in both designs (2.00 across seven complete pairs, 2.03 unpaired). All seven donors agreed in direction. Checked sample expression alignment and invalid metadata. An initial nearly constant-mean Poisson simulation triggered an edgeR locfit vertex-space error. Such degenerate inputs can still fail and no alternative smoothing model is substituted.

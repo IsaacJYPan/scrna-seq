@@ -16,17 +16,29 @@ need <- c(params[["cell-type-column"]], params[["sample-column"]], params[["cond
 paired <- nzchar(params[["donor-column"]])
 if (paired) need <- c(need, params[["donor-column"]])
 if (any(!need %in% colnames(meta))) stop("A cell type, sample, condition or donor column is not in the cell metadata.")
+if (anyDuplicated(need) || any(vapply(meta[need], function(x) anyNA(x) || any(!nzchar(trimws(as.character(x)))), logical(1))))
+  stop("Use distinct columns and complete metadata.")
 cell_type <- as.character(meta[[need[[1]]]])
 sample <- as.character(meta[[need[[2]]]])
 condition <- as.character(meta[[need[[3]]]])
 reference <- params[["reference"]]
 test <- params[["test"]]
-if (!all(c(reference, test) %in% condition)) stop("The reference and test conditions must both occur in the condition column.")
+if (identical(reference,test) || !all(c(reference, test) %in% condition)) stop("The reference and test conditions must both occur in the condition column.")
 sample_info <- unique(data.frame(sample = sample, condition = condition, donor = if (paired) as.character(meta[[need[[4]]]]) else NA))
 if (anyDuplicated(sample_info$sample)) stop("A sample appears under more than one condition or donor.")
 
+if (paired && anyDuplicated(sample_info[sample_info$condition %in% c(reference,test),c("donor","condition")]))
+  stop("Use one specimen per donor and condition.")
+
 assay <- intersect(c("RNA", "Spatial", "Xenium"), Assays(analysis))[1]
-counts <- SeuratObject::LayerData(JoinLayers(analysis[[assay]]), layer = "counts")
+if (is.na(assay)) stop("No supported count assay.")
+a <- analysis[[assay]]
+if (inherits(a,"Assay5")) a <- JoinLayers(a,layers="counts")
+counts <- SeuratObject::LayerData(a, layer = "counts")
+if (!setequal(colnames(counts),rownames(meta))) stop("Incomplete cell coverage.")
+counts <- counts[,rownames(meta),drop=FALSE]
+values <- if (inherits(counts,"sparseMatrix")) counts@x else counts
+if (any(!is.finite(values)) || any(values<0) || any(values!=floor(values))) stop("Use raw integer counts.")
 keep_cells <- condition %in% c(reference, test)
 
 results <- list(); tested <- list(); expression <- list()
@@ -34,12 +46,19 @@ for (type in sort(unique(cell_type[keep_cells]))) {
   cells <- which(keep_cells & cell_type == type)
   # aggregateAcrossCells: sum counts per sample within this cell type.
   groups <- factor(sample[cells])
-  indicator <- Matrix::sparse.model.matrix(~ 0 + groups)
+  indicator <- Matrix::sparseMatrix(i=seq_along(groups), j=as.integer(groups), x=1)
   colnames(indicator) <- levels(groups)
   summed <- as.matrix(counts[, cells, drop = FALSE] %*% indicator)
   n_cells <- as.vector(table(groups))
   summed <- summed[, n_cells >= params[["min-cells"]], drop = FALSE]
   info <- sample_info[match(colnames(summed), sample_info$sample), ]
+  n_cells <- n_cells[n_cells >= params[["min-cells"]]]
+  if (paired) {
+    complete <- info$donor %in% names(which(table(info$donor)==2))
+    summed <- summed[,complete,drop=FALSE]
+    info <- info[complete,,drop=FALSE]
+    n_cells <- n_cells[complete]
+  }
   n_ref <- sum(info$condition == reference); n_test <- sum(info$condition == test)
   status <- "tested"
   if (n_ref < params[["min-samples"]] || n_test < params[["min-samples"]]) status <- "too few samples"
@@ -48,16 +67,20 @@ for (type in sort(unique(cell_type[keep_cells]))) {
     design <- if (paired) model.matrix(~ factor(info$donor) + group) else model.matrix(~ group)
     if (qr(design)$rank < ncol(design) || nrow(design) <= ncol(design)) status <- "design not estimable"
   }
+  if (status == "tested" && any(colSums(summed)==0)) status <- "empty library"
   if (status == "tested") {
     y <- edgeR::DGEList(summed)
     keep <- edgeR::filterByExpr(y, group = group)
+    if (sum(keep)<2 || any(colSums(summed[keep,,drop=FALSE])==0)) status <- "insufficient expression"
+  }
+  if (status == "tested") {
     y <- edgeR::calcNormFactors(y[keep, , keep.lib.sizes = FALSE])
     y <- edgeR::estimateDisp(y, design)
     fit <- edgeR::glmQLFit(y, design, robust = TRUE)
     res <- edgeR::topTags(edgeR::glmQLFTest(fit, coef = ncol(design)), n = Inf)$table
     results[[type]] <- data.frame(cell_type = type, gene = rownames(res), logFC = signif(res$logFC, 5),
                                   logCPM = signif(res$logCPM, 5), F = signif(res$F, 5),
-                                  PValue = signif(res$PValue, 5), FDR = signif(res$FDR, 5), row.names = NULL)
+                                  PValue = res$PValue, FDR = res$FDR, row.names = NULL)
     # Per-sample log2 CPM (edgeR::cpm, prior count 2) so each donor's
     # direction can be checked, not only the pooled model.
     lcpm <- edgeR::cpm(y, log = TRUE, prior.count = 2)
@@ -79,9 +102,9 @@ for (type in sort(unique(cell_type[keep_cells]))) {
       cell_type = type,
       gene = rep(top_genes, times = ncol(lcpm)),
       sample = rep(colnames(lcpm), each = length(top_genes)),
-      donor = rep(if (paired) info$donor else NA_character_, each = length(top_genes)),
+      donor = rep(info$donor, each = length(top_genes)),
       condition = rep(info$condition, each = length(top_genes)),
-      cells = rep(n_cells[n_cells >= params[["min-cells"]]], each = length(top_genes)),
+      cells = rep(n_cells, each = length(top_genes)),
       logCPM = signif(as.vector(lcpm[top_genes, , drop = FALSE]), 5),
       row.names = NULL)
   }
