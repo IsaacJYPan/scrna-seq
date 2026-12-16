@@ -43,6 +43,7 @@ Run `npm run test:r-trusted-numerics` from a checkout with R and the trusted dep
 | Through communication-permutation | All 94 approval, worker, inspection, trust and release tests passed against temporary PostgreSQL. |
 | Through xenium-transcripts | All 94 approval, worker, inspection, trust and release tests passed against temporary PostgreSQL with a 30-second timeout. |
 | Through communication-multinichenet | All 94 approval, worker, inspection, trust and release tests passed with PostgreSQL and a 30-second timeout. |
+| Through spatial-tps and registration inputs | All 169 tests across 13 PostgreSQL, worker, trust, runtime, input and release suites passed. Built 104 methods and six combinations. |
 | Through visium-hd-enact | 101 methods and six combined packages built. All 157 tests in 11 suites passed with PostgreSQL. |
 | Through transfer-expression and MultiNicheNet 2.0.0 | All 157 checks in 11 suites passed with local PostgreSQL, including worker, approval, release, runtime, trust, output inspection and Parquet fixtures. |
 | Through donor-influence | At 90 entries all 94 approval, worker, inspection, trust and release tests passed with PostgreSQL and a 30-second timeout. |
@@ -582,3 +583,7 @@ The [author sample table](https://github.com/saeyslab/multinichenetr/blob/f1db92
 ### Registration input checkpoint
 
 [Prepare section metadata](../trusted-methods/README.md#two-section-registration) for an original 10x expression matrix and one coordinate CSV per section. The multi-sample checkpoint accepts reused barcodes across fields and carries landmark identities through merging. Rigid landmark alignment, thin-plate spline registration and unlabeled ICP all recovered a known translation within 1e-8 after two shuffled CSV imports. Missing barcodes, reused landmarks and incomplete section preparation failed. Processing is coordinate-only. No extra method counted.
+
+### donor-variance · verified with variancePartition 1.36.3
+
+[Hoffman and Schadt](https://doi.org/10.1186/s12859-016-1323-z) and the [author tutorial](https://github.com/bioc/variancePartition/blob/c06d832b214f9a753c44565d40844e8c23d7a0d6/vignettes/variancePartition.Rmd#L348-L349) partition variability across sources. Use one population and crossed donor and batch IDs. Unlike dream contrasts this describes heterogeneity without testing a condition effect. In 40 libraries from ten donors across four batches the planted genes had donor fraction 0.988 and batch fraction 0.995 respectively. All 60 rows summed to one. Confounding and within-sample label changes failed. Local version differs from the target image.

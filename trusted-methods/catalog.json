@@ -13597,6 +13597,128 @@
         "trusted:visium-hd-sketch",
         "seurat-multisample"
       ]
+    },
+    {
+      "key": "donor-variance",
+      "version": "1.0.0",
+      "title": "Partition donor and batch variation",
+      "summary": "Estimate the share of gene expression variation attributable to donor, batch and residual effects across repeated specimens in a selected population.",
+      "category": "differential",
+      "modalities": [
+        "scrna",
+        "snrna"
+      ],
+      "entry": "methods/donor-variance.R",
+      "packages": [
+        "variancePartition",
+        "BiocParallel",
+        "edgeR",
+        "SeuratObject",
+        "Matrix"
+      ],
+      "provenance": {
+        "kind": "vignette",
+        "title": "variancePartition variancePartition",
+        "url": "https://github.com/bioc/variancePartition/blob/c06d832b214f9a753c44565d40844e8c23d7a0d6/vignettes/variancePartition.Rmd",
+        "upstream": "variancePartition vignettes/variancePartition.Rmd",
+        "citation": "Hoffman and Schadt. variancePartition: interpreting drivers of variation in complex gene expression studies. BMC Bioinformatics, 2016.",
+        "doi": "10.1186/s12859-016-1323-z",
+        "reviewedAgainst": "variancePartition 1.40.2 (Bioconductor 3.22)"
+      },
+      "deviations": [
+        "Aggregate one selected population per library and fit crossed random donor and batch intercepts on TMM log CPM. Require five donors and three batches, at least two batches per donor and two donors per batch, and connected coverage.",
+        "Report descriptive fractions for up to 10000 genes and 300 libraries. Residual variance includes unmodeled biology. This decomposition cannot establish batch causality or adjust expression."
+      ],
+      "parameters": [
+        {
+          "key": "sample-column",
+          "type": "text",
+          "pattern": "column",
+          "maxLength": 64,
+          "default": "sample_id",
+          "role": "design",
+          "label": "Sample column (replicate)"
+        },
+        {
+          "key": "donor-column",
+          "label": "Donor ID",
+          "type": "text",
+          "pattern": "column",
+          "role": "design",
+          "maxLength": 64,
+          "default": "donor_code"
+        },
+        {
+          "key": "batch-column",
+          "label": "Technical batch",
+          "type": "text",
+          "pattern": "column",
+          "role": "design",
+          "maxLength": 64,
+          "default": "batch"
+        },
+        {
+          "key": "min-cells",
+          "type": "integer",
+          "min": 1,
+          "max": 1000,
+          "default": 10,
+          "role": "design",
+          "label": "Minimum cells per sample"
+        }
+      ],
+      "outputs": {
+        "summary": {
+          "type": "metrics",
+          "label": "Summary"
+        },
+        "results": {
+          "type": "table",
+          "label": "Gene variance fractions"
+        },
+        "samples": {
+          "type": "table",
+          "label": "Library assignments"
+        }
+      },
+      "summaryOutput": "summary",
+      "metrics": [
+        {
+          "key": "n_genes",
+          "label": "genes",
+          "kind": "quality"
+        },
+        {
+          "key": "median_donor",
+          "label": "median donor fraction",
+          "kind": "descriptive"
+        },
+        {
+          "key": "median_batch",
+          "label": "median batch fraction",
+          "kind": "descriptive"
+        },
+        {
+          "key": "n_failed",
+          "label": "unestimated genes",
+          "kind": "quality"
+        }
+      ],
+      "resources": {
+        "cpus": 1,
+        "memoryMiB": 16384,
+        "maxWallSeconds": 5400
+      },
+      "accepts": [
+        "seurat-multisample",
+        "trusted:subset-cells",
+        "trusted:recluster-integrate",
+        "trusted:label-clusters",
+        "trusted:cell-cycle",
+        "trusted:module-score",
+        "trusted:annotate-singler",
+        "trusted:score-ucell"
+      ]
     }
   ]
 }

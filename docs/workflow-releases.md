@@ -23,7 +23,7 @@ used to choose a trial.
 | `condition-pseudobulk` | Replicate-aware condition DE | `condition.pseudobulk_de.v1` | Accepted result of `seurat-qc-cluster`, `seurat-multisample` (cluster stage or later) | `contrastId` | selectable: `sampleCount`, `testedCellTypeCount`, `testedGeneCount`; inferential (not selectable): `significantResultCount` |
 | `study-workbench` | Multi-condition biological investigation and figures | `explore.summarize.v1` | Accepted result of `seurat-qc-cluster`, `seurat-multisample` (cluster stage or later) | `groupMap`, `conditionName`, `contrastId`, `targetGroup`, `species` | selectable: `nCells` |
 
-## Trusted method library (104)
+## Trusted method library (105)
 
 Each method is one R file and one entry in
 [`trusted-methods/catalog.json`](../trusted-methods/README.md), run in the isolated
@@ -135,3 +135,4 @@ sandbox under job type `trusted.method.v1`.
 | `trajectory-paga` | Partition connectivity with PAGA | `trusted.method.v1` | Accepted result of `seurat-qc-cluster`, `seurat-multisample`, `subset-cells`, `recluster-integrate`, `label-clusters`, `cell-cycle`, `module-score`, `annotate-singler` | `cluster-column`, `neighbors` | selectable: `n_groups`, `n_components`, `n_links` |
 | `spatial-spanorm` | Spatial library-size normalization with SpaNorm | `trusted.method.v1` | Accepted result of `spatial-seurat`, `subset-cells`, `recluster-integrate`, `label-clusters`, `module-score`, `annotate-singler`, `spatial-banksy`, `spatial-niches` | `cell-type-column`, `coordinates`, `image`, `field-column`, `x-column`, `y-column` | selectable: `n_spots`, `n_genes`, `n_filtered` |
 | `spatial-tps` | Deformable registration with landmark splines | `trusted.method.v1` | Accepted result of `spatial-seurat`, `subset-cells`, `recluster-integrate`, `label-clusters`, `module-score`, `annotate-singler`, `spatial-banksy`, `spatial-niches`, `visium-hd-sketch`, `seurat-multisample` | `field-column`, `x-column`, `y-column`, `landmark-column`, `reference`, `moving` | selectable: `n_pairs`, `held_rmse`, `n_outside` |
+| `donor-variance` | Partition donor and batch variation | `trusted.method.v1` | Accepted result of `seurat-multisample`, `subset-cells`, `recluster-integrate`, `label-clusters`, `cell-cycle`, `module-score`, `annotate-singler`, `score-ucell` | `sample-column`, `donor-column`, `batch-column`, `min-cells` | selectable: `n_genes`, `median_donor`, `median_batch`, `n_failed` |
