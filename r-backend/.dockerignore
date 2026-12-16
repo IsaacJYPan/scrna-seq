@@ -6,6 +6,7 @@
 !image-packages.R
 !build-demo-artifact.R
 !install-r-packages.sh
+!install-velocity.R
 !plumber.R
 !run.R
 !expert-runner.R
