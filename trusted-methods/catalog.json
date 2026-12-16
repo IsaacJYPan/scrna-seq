@@ -4118,9 +4118,21 @@
         "reviewedAgainst": "satijalab/seurat 51b449b477fd3f63593f6c783daaac8d72a06dc6"
       },
       "deviations": [
-        "Extend per-resolution QC to explicit area and total count checks and detection contrasts for genes common to identical feature universes. No bin matching or statistical inference."
+        "Extend per-resolution QC to explicit area and total count checks and detection contrasts for genes common to identical feature universes. No bin matching or statistical inference.",
+        "For one 8 µm Space Ranger section, select pool and set the fine assay to Spatial. Sum complete zero-based 2 by 2 blocks only. Exclude partial blocks from both resolutions. This matched area differs from an independently filtered 16 µm mask."
       ],
       "parameters": [
+        {
+          "key": "source",
+          "label": "16 µm source (pool complete blocks or use second assay)",
+          "type": "choice",
+          "options": [
+            "assay",
+            "pool"
+          ],
+          "default": "assay",
+          "role": "design"
+        },
         {
           "key": "fine-assay",
           "label": "8 micrometer assay",
@@ -4174,6 +4186,11 @@
           "key": "coarse_bins",
           "label": "16 micrometer bins",
           "kind": "descriptive"
+        },
+        {
+          "key": "excluded_bins",
+          "label": "fine bins excluded from incomplete blocks",
+          "kind": "quality"
         }
       ],
       "resources": {
