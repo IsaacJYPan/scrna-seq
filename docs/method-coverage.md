@@ -38,6 +38,7 @@ Run `npm run test:r-trusted-numerics` from a checkout with R and the trusted dep
 | Through network-genie3 | All 35 numerical fixtures passed in a single rerun. This includes the authors’ RCTD Visium example and the feature-barcode HDF5 reader test. |
 | Through spatial-cross-l | All 93 tests across approval, trust, release and single- and multi-sample worker suites passed with a 30-second test timeout. The default five-second limit previously timed out on bulk approval. |
 | Through integration-fastmnn | All 94 approval, trust, worker, inspection and release tests passed with temporary PostgreSQL and a 30-second test timeout. |
+| Through timecourse-interaction | All 94 tests passed with temporary PostgreSQL, including catalog approval and both Seurat worker suites. |
 | Other numerical checks | LISI, SPARK-X, rigid registration, Xenium controls, cross-L and HD segment aggregation passed individual numerical fixtures. The HD segment fixture also exercises SPARK-X. |
 | Runtime boundary | Numerical tests used local R and the indicated package versions. No production image or approved project execution is implied. Packages and built-in approvals must be refreshed after code changes. |
 
@@ -305,3 +306,7 @@ A paired simulation mapped 732 of 766 tested features and recovered ribosome GO:
 Serial sampling can capture transient immune programs, as in [Arunachalam et al.](https://doi.org/10.1038/s41586-021-03791-x). The two-arm extension here uses [limma joint F tests](https://github.com/bioc/limma/blob/1c4b97114f1fd662b4a4b609cba4ebab72654822/man/toptable.Rd). A donor intercept absorbs baseline differences. Compare with longitudinal-voom for a common linear trend or pseudobulk-lrt for a main group effect. Requires comparable collection times and no unmodeled arm-specific batch changes.
 
 Twelve donors at days 0, 2 and 10 recovered the arm-specific transient log2 change of 2.15. Shared time effects and baseline arm differences were nonsignificant. Reversing arms reversed the coefficient. Missing visits, too few donors and assignment changes failed.
+
+### spatial-niches · existing workflow verification
+
+Seurat BuildNicheAssay separated two regions of 100 cells each using ten neighbors. Checked the neighborhood totals, original assay restoration and rejection of missing labels, excessive neighbor counts and existing niche assignments. Restrict analysis to one field, aligned in centroid order. The niche assay remains available for inspection.

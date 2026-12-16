@@ -1280,7 +1280,7 @@
         "reviewedAgainst": "Seurat 5.x"
       },
       "deviations": [
-        "Niche labels are stored as character values; the vignette leaves them as factors."
+        "Store character niche labels and restore the original default assay. Require a single complete field with distinct, aligned cell centroids."
       ],
       "parameters": [
         {

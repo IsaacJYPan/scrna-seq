@@ -14,10 +14,22 @@ fov <- params[["fov"]]
 if (!nzchar(fov)) fov <- Images(analysis)[1]
 if (is.na(fov) || !fov %in% Images(analysis)) stop("The field of view is not present in this analysis.")
 
+if ("niche" %in% Assays(analysis) || "niches" %in% names(analysis[[]])) stop("Use the original object before niche assignment.")
+original <- DefaultAssay(analysis)
+cells <- Cells(analysis[[fov]])
+if (!setequal(cells,colnames(analysis))) stop("Subset to one complete field of view.")
+coords <- GetTissueCoordinates(analysis[[fov]],which="centroids")
+if (!identical(as.character(coords$cell),cells) || any(!is.finite(as.matrix(coords[,c("x","y")]))) ||
+    anyDuplicated(coords[,c("x","y")])) stop("Need unique aligned cell centroids.")
+types <- as.character(analysis[[group_column,drop=TRUE]])
+if (anyNA(types) || any(!nzchar(trimws(types))) || length(unique(types))<2) stop("Need complete labels and multiple cell types.")
+if (params[["neighbors"]]>=length(cells) || params[["niches"]]>=length(cells)) stop("Too few cells for the requested neighborhood.")
 set.seed(seed)
 analysis <- BuildNicheAssay(object = analysis, fov = fov, group.by = group_column,
                             niches.k = params[["niches"]], neighbors.k = params[["neighbors"]])
+DefaultAssay(analysis) <- original
 analysis$niches <- as.character(analysis$niches)
+if (anyNA(analysis$niches)) stop("Incomplete niche assignments.")
 
 composition <- as.data.frame.matrix(table(analysis[[group_column, drop = TRUE]], analysis$niches))
 composition <- data.frame(cell_type = rownames(composition), composition, check.names = FALSE, row.names = NULL)
