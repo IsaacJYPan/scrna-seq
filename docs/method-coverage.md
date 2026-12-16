@@ -34,6 +34,7 @@ Run `npm run test:r-trusted-numerics` from a checkout with R and the trusted dep
 
 | Scope | Evidence and status |
 | --- | --- |
+| Through communication-roles | 171 checks passed across 13 Vitest suites with temporary PostgreSQL, covering trust, approval, release, inspection, Parquet preparation and workers. |
 | Initial manual batch | Milo, UCell and tradeSeq passed the joint numerical fixture. Counted once. |
 | Through network-genie3 | All 35 numerical fixtures passed in a single rerun. This includes the authors’ RCTD Visium example and the feature-barcode HDF5 reader test. |
 | Through spatial-cross-l | All 93 tests across approval, trust, release and single- and multi-sample worker suites passed with a 30-second test timeout. The default five-second limit previously timed out on bulk approval. |
@@ -631,3 +632,7 @@ Set NICHENET_TEST_LINKS=cellchat alongside the existing NICHENET_TEST_MATRIX and
 ### communication-roles · verified locally with CellChat 2.1.2
 
 The [author workflow](https://github.com/jinworks/CellChat/blob/a0d3b2d231d46c8787177fffeac908270c253747/tutorial/CellChat-vignette.Rmd#L425) and [network implementation](https://github.com/jinworks/CellChat/blob/a0d3b2d231d46c8787177fffeac908270c253747/R/analysis.R#L201-L276) infer population roles within one pathway. The built-in ranks interactions and compare-cellchat contrasts conditions. Here a planted CXCL chain in 120 cells gave directed strengths of 0.6434 and 0.6422, middle-node betweenness 1, endpoint betweenness 0 and PageRank summing to 1. Mixed specimens failed. Permutation screening is nominal and graph position cannot establish mediation.
+
+### programs-nmf · verified locally with RcppML 0.3.7
+
+[Kotliar et al.](https://doi.org/10.7554/eLife.43803) motivate mixed program usage within cells. This [RcppML fit](https://github.com/cran/RcppML/blob/10d0c0f9a7706a18036186d50b21b7600b6e08a3/R/nmf.R) is a single fixed-rank decomposition. For consensus stability use [cNMF](https://github.com/dylkot/cNMF). WGCNA groups correlated genes and UCell scores predefined sets. In 180 cells with two planted programs the estimated usage correlated above 0.99 with truth, mixed cells averaged within 0.05 of half, top 20 genes matched, relative error was 0.1523 and mixed specimens failed. Check other ranks and seeds before interpretation.

@@ -23,7 +23,7 @@ used to choose a trial.
 | `condition-pseudobulk` | Replicate-aware condition DE | `condition.pseudobulk_de.v1` | Accepted result of `seurat-qc-cluster`, `seurat-multisample` (cluster stage or later) | `contrastId` | selectable: `sampleCount`, `testedCellTypeCount`, `testedGeneCount`; inferential (not selectable): `significantResultCount` |
 | `study-workbench` | Multi-condition biological investigation and figures | `explore.summarize.v1` | Accepted result of `seurat-qc-cluster`, `seurat-multisample` (cluster stage or later) | `groupMap`, `conditionName`, `contrastId`, `targetGroup`, `species` | selectable: `nCells` |
 
-## Trusted method library (110)
+## Trusted method library (111)
 
 Each method is one R file and one entry in
 [`trusted-methods/catalog.json`](../trusted-methods/README.md), run in the isolated
@@ -141,3 +141,4 @@ sandbox under job type `trusted.method.v1`.
 | `communication-spatial-cellchat` | Spatial CellChat with a physical range | `trusted.method.v1` | Accepted result of `spatial-seurat`, `subset-cells`, `recluster-integrate`, `label-clusters`, `module-score`, `annotate-singler`, `spatial-banksy`, `spatial-niches`, `seurat-multisample`, `seurat-qc-cluster` | `assay`, `coordinates`, `image`, `field-column`, `x-column`, `y-column`, `cell-type-column`, `species`, `ratio`, `range` | selectable: `n_types`, `n_interactions`, `n_edges` |
 | `transfer-scmap` | Reference annotation with scmap-cluster | `trusted.method.v1` | Accepted result of `seurat-qc-cluster`, `seurat-multisample`, `subset-cells`, `recluster-integrate`, `label-clusters`, `cell-cycle`, `module-score`, `annotate-singler`, `score-ucell` | `role-column`, `label-column`, `threshold` | selectable: `n_features`, `n_query`, `n_assigned` |
 | `communication-roles` | CellChat pathway centrality | `trusted.method.v1` | Accepted result of `seurat-qc-cluster`, `seurat-multisample`, `subset-cells`, `recluster-integrate`, `label-clusters`, `cell-cycle`, `module-score`, `annotate-singler`, `score-ucell` | `cell-type-column`, `species` | selectable: `n_types`, `n_pathways` |
+| `programs-nmf` | Nonnegative expression programs | `trusted.method.v1` | Accepted result of `seurat-qc-cluster`, `seurat-multisample`, `subset-cells`, `recluster-integrate`, `label-clusters`, `cell-cycle`, `module-score`, `annotate-singler`, `score-ucell` | `sample-column`, `rank`, `genes` | selectable: `n_cells`, `n_genes`, `relative_error` |

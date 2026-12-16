@@ -80,6 +80,7 @@ See the [study-design review](../docs/study-designs.md) for assay-specific examp
 | `communication-spatial-cellchat` | CellChat spatial | Visium, imaging | Distance-filtered secreted communication |
 | `transfer-scmap` | scmap-cluster | sc/snRNA | Consensus similarity to reference medians |
 | `communication-roles` | CellChat | sc/snRNA | Pathway centrality |
+| `programs-nmf` | RcppML | sc/snRNA | Overlapping gene programs |
 | `sample-mds` | limma plotMDS | sc/snRNA | Sample distances and ordination |
 | `xenium-marker-purity` | Marco Salas et al. benchmark | Xenium | Compare rare joint detections with a matching cellular reference |
 | `donor-dream` | variancePartition dream | scRNA, snRNA | Gene-specific random intercepts for repeated specimens |

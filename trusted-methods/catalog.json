@@ -14386,6 +14386,122 @@
         "trusted:annotate-singler",
         "trusted:score-ucell"
       ]
+    },
+    {
+      "key": "programs-nmf",
+      "version": "1.0.0",
+      "title": "Nonnegative expression programs",
+      "summary": "Estimate overlapping cell programs and their gene loadings in one specimen.",
+      "category": "scoring",
+      "modalities": [
+        "scrna",
+        "snrna"
+      ],
+      "entry": "methods/programs-nmf.R",
+      "packages": [
+        "RcppML",
+        "Matrix",
+        "SeuratObject"
+      ],
+      "provenance": {
+        "kind": "paper-repository",
+        "title": "RcppML nonnegative matrix factorization",
+        "url": "https://github.com/cran/RcppML/blob/10d0c0f9a7706a18036186d50b21b7600b6e08a3/R/nmf.R",
+        "upstream": "R/nmf.R",
+        "citation": "Kotliar et al. Identifying gene expression programs of cell-type identity and cellular activity with single-cell RNA-Seq. eLife, 2019.",
+        "doi": "10.7554/eLife.43803",
+        "reviewedAgainst": "RcppML 0.3.7"
+      },
+      "deviations": [
+        "Use raw RNA counts for 100 to 5000 cells. Rank genes detected in at least ten cells by normalized variance divided by mean. Scale to unit root mean square deviation from the mean without centering.",
+        "One RcppML fit at fixed rank with a positive seed. Normalize diagonal-weighted usages per cell. Report relative Frobenius error. No cNMF consensus or stability estimate. Repeat with other seeds and ranks."
+      ],
+      "parameters": [
+        {
+          "key": "sample-column",
+          "label": "Specimen ID (blank if already one specimen)",
+          "type": "text",
+          "pattern": "column",
+          "role": "design",
+          "maxLength": 64,
+          "default": ""
+        },
+        {
+          "key": "rank",
+          "type": "integer",
+          "min": 2,
+          "max": 12,
+          "default": 4,
+          "role": "design",
+          "label": "Programs"
+        },
+        {
+          "key": "genes",
+          "type": "integer",
+          "min": 100,
+          "max": 2000,
+          "default": 1000,
+          "role": "design",
+          "label": "Maximum variable genes"
+        },
+        {
+          "key": "seed",
+          "type": "integer",
+          "min": 0,
+          "max": 2147483647,
+          "default": 1,
+          "role": "tuning",
+          "label": "Random seed"
+        }
+      ],
+      "outputs": {
+        "summary": {
+          "type": "metrics",
+          "label": "Summary"
+        },
+        "usage": {
+          "type": "table",
+          "label": "Cell usage fractions"
+        },
+        "loadings": {
+          "type": "table",
+          "label": "Gene loadings"
+        }
+      },
+      "summaryOutput": "summary",
+      "metrics": [
+        {
+          "key": "n_cells",
+          "label": "cells",
+          "kind": "quality"
+        },
+        {
+          "key": "n_genes",
+          "label": "genes",
+          "kind": "quality"
+        },
+        {
+          "key": "relative_error",
+          "label": "relative reconstruction error",
+          "kind": "quality"
+        }
+      ],
+      "resources": {
+        "cpus": 1,
+        "memoryMiB": 8192,
+        "maxWallSeconds": 1800
+      },
+      "accepts": [
+        "seurat-qc-cluster",
+        "seurat-multisample",
+        "trusted:subset-cells",
+        "trusted:recluster-integrate",
+        "trusted:label-clusters",
+        "trusted:cell-cycle",
+        "trusted:module-score",
+        "trusted:annotate-singler",
+        "trusted:score-ucell"
+      ]
     }
   ]
 }
