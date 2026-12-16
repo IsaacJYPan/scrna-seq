@@ -246,3 +246,7 @@ The checked-in catalog reached its previous 60-method limit. The library loader 
 ### sample-mds · verified with limma 3.62.2 and edgeR 4.4.2
 
 [limma](https://doi.org/10.1093/nar/gkv007) and [plotMDS implementation](https://github.com/bioc/limma/blob/1c4b97114f1fd662b4a4b609cba4ebab72654822/R/plotMDS.R). Select one population and aggregate per biological sample. The distance is the root mean square of the largest absolute log2 CPM differences for each pair. The leading genes may differ between comparisons. Inspect sample labels and batch effects alongside the distances, since two axes approximate the full matrix. A distant sample warrants investigation before exclusion. Sample separation does not test a condition effect. The interleaved eight-sample fixture checks an independently calculated distance of 2.76846, planted group separation up to axis sign, figure construction and conflicting sample labels.
+
+### module-score · existing workflow correction and numerical check
+
+The Seurat matched-control fixture scored two opposing five-gene signatures across 100 cells. Both group means favored the planted group. An existing score column was previously overwritten. The method now rejects output and temporary column collisions, missing group labels, insufficient gene coverage and incomplete scores. This correction does not add a method. The database-backed and release suites passed 94 tests through communication-pseudobulk with a 30-second test timeout.
