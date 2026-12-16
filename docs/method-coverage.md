@@ -437,3 +437,9 @@ Executed on 12 synthetic HDF5 captures with 15 planted targets, both with simula
 ### Visium HD matched-area checkpoint
 
 The existing visium-hd-resolution method now accepts one standard 8 µm Space Ranger section. Select pool, set the fine assay to Spatial and retain unfiltered counts when possible. Barcode row and column indices are treated as zero-based. Only complete 2 × 2 blocks contribute to either resolution. Inspect excluded bins for mask loss. This estimand holds area and counts fixed and does not reproduce independently filtered Space Ranger 16 µm bins. Shuffled input conserved all retained UMIs and area, excluded two partial-block bins and increased one gene’s detection by 37.5 percentage points. Mixed resolutions and missing complete blocks failed. Both original two-assay tests and the new cases passed. No extra method counted.
+
+### pseudobulk-quality-weights · verified with limma 3.62.2
+
+[Liu et al.](https://doi.org/10.1093/nar/gkv412) and the [limma example](https://github.com/bioc/limma/blob/1c4b97114f1fd662b4a4b609cba4ebab72654822/man/voomWithQualityWeights.Rd) address heterogeneous library quality. Aggregate one population by independent donor with optional batch and numeric adjustment. Check that quality is not confounded with condition and compare against unweighted analyses. Biological outliers can be downweighted. Use longitudinal-voom for repeated donors and pseudobulk-treat for a minimum effect test. Numeric covariates must be present in metadata.
+
+Among 20 donors the deliberately noisy specimen received the lowest weight (0.019). All 15 planted fourfold effects had FDR below 0.001 with estimates between 1.85 and 2.12 log2. Tests checked contrast reversal, continuous predictors, conflicting labels and confounded batch.

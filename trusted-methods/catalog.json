@@ -10918,6 +10918,170 @@
         "trusted:annotate-singler",
         "trusted:score-ucell"
       ]
+    },
+    {
+      "key": "pseudobulk-quality-weights",
+      "version": "1.0.0",
+      "title": "Donor quality weights with limma-voom",
+      "summary": "Estimate donor and observation precision for independent pseudobulks and test adjusted expression changes.",
+      "category": "differential",
+      "modalities": [
+        "scrna",
+        "snrna"
+      ],
+      "entry": "methods/pseudobulk-quality-weights.R",
+      "packages": [
+        "limma",
+        "edgeR",
+        "SeuratObject",
+        "Matrix",
+        "statmod"
+      ],
+      "provenance": {
+        "kind": "vignette",
+        "title": "limma voomWithQualityWeights",
+        "url": "https://github.com/bioc/limma/blob/1c4b97114f1fd662b4a4b609cba4ebab72654822/man/voomWithQualityWeights.Rd",
+        "upstream": "limma man/voomWithQualityWeights.Rd",
+        "citation": "Liu et al. Why weight? Combining voom with estimates of sample quality improves power in RNA-seq analyses. Nucleic Acids Research, 2015.",
+        "doi": "10.1093/nar/gkv412",
+        "reviewedAgainst": "limma 3.66.0 (Bioconductor 3.22)"
+      },
+      "deviations": [
+        "Select one population. Pool raw RNA by independent donor and apply TMM, fixed span 0.5, sample quality weights and robust empirical Bayes. Retain at least 50 expressed genes and five residual degrees of freedom.",
+        "Test a zero coefficient for two groups or a numeric slope. Optional categorical batch and numeric adjustment. Inspect weights alongside depth and biological heterogeneity. Do not treat downweighting as grounds for exclusion."
+      ],
+      "parameters": [
+        {
+          "key": "design",
+          "label": "Exposure",
+          "type": "choice",
+          "role": "design",
+          "options": [
+            "groups",
+            "continuous"
+          ],
+          "default": "groups"
+        },
+        {
+          "key": "sample-column",
+          "label": "Independent donor ID",
+          "type": "text",
+          "pattern": "column",
+          "role": "design",
+          "maxLength": 64,
+          "default": "donor_code"
+        },
+        {
+          "key": "exposure-column",
+          "label": "Exposure",
+          "type": "text",
+          "pattern": "column",
+          "role": "design",
+          "maxLength": 64,
+          "default": "condition"
+        },
+        {
+          "key": "reference",
+          "type": "text",
+          "pattern": "labels",
+          "maxLength": 60,
+          "default": "control",
+          "role": "design",
+          "label": "Reference condition"
+        },
+        {
+          "key": "test",
+          "type": "text",
+          "pattern": "labels",
+          "maxLength": 60,
+          "default": "treated",
+          "role": "design",
+          "label": "Test condition"
+        },
+        {
+          "key": "batch-column",
+          "label": "Categorical batch (optional)",
+          "type": "text",
+          "pattern": "column",
+          "role": "design",
+          "maxLength": 64,
+          "default": ""
+        },
+        {
+          "key": "covariate-column",
+          "label": "Numeric covariate (optional)",
+          "type": "text",
+          "pattern": "column",
+          "role": "design",
+          "maxLength": 64,
+          "default": ""
+        },
+        {
+          "key": "min-cells",
+          "type": "integer",
+          "min": 1,
+          "max": 1000,
+          "default": 10,
+          "role": "design",
+          "label": "Minimum cells in every sample"
+        },
+        {
+          "key": "fdr",
+          "type": "number",
+          "min": 0.0001,
+          "max": 0.25,
+          "default": 0.05,
+          "role": "design",
+          "label": "FDR threshold for counts"
+        }
+      ],
+      "outputs": {
+        "summary": {
+          "type": "metrics",
+          "label": "Summary"
+        },
+        "results": {
+          "type": "table",
+          "label": "Moderated tests and 95% intervals"
+        },
+        "samples": {
+          "type": "table",
+          "label": "Donor weights and TMM factors"
+        }
+      },
+      "summaryOutput": "summary",
+      "metrics": [
+        {
+          "key": "n_samples",
+          "label": "independent donors",
+          "kind": "quality"
+        },
+        {
+          "key": "n_genes",
+          "label": "genes tested",
+          "kind": "quality"
+        },
+        {
+          "key": "n_significant",
+          "label": "significant tests",
+          "kind": "inferential"
+        }
+      ],
+      "resources": {
+        "cpus": 1,
+        "memoryMiB": 16384,
+        "maxWallSeconds": 5400
+      },
+      "accepts": [
+        "seurat-multisample",
+        "trusted:subset-cells",
+        "trusted:recluster-integrate",
+        "trusted:label-clusters",
+        "trusted:cell-cycle",
+        "trusted:module-score",
+        "trusted:annotate-singler",
+        "trusted:score-ucell"
+      ]
     }
   ]
 }

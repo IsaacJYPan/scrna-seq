@@ -65,6 +65,7 @@ See the [study-design review](../docs/study-designs.md) for assay-specific examp
 | `score-aucell` | AUCell vignette | sc/snRNA | Per-cell signature recovery AUC |
 | `sample-gsva` | GSVA vignette | sc/snRNA | Sample-level GSVA or ssGSEA enrichment |
 | `sample-mds` | limma plotMDS | sc/snRNA | Sample distances and ordination |
+| `pseudobulk-quality-weights` | limma voomWithQualityWeights | scRNA, snRNA | Estimate donor precision and test adjusted effects |
 | `communication-multinichenet` | MultiNicheNet group prioritization, reduced | scRNA, snRNA | Rank signaling changes in one directed population pair across donors |
 | `communication-nichenet` | NicheNet · Browaeys et al. | scRNA, snRNA | Rank single ligands against a receiver response with offline priors |
 | `spatial-icp` | STUtility iterative closest points | Visium, imaging | Align two overlapping sections from tissue coordinates |

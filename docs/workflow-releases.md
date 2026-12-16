@@ -23,7 +23,7 @@ used to choose a trial.
 | `condition-pseudobulk` | Replicate-aware condition DE | `condition.pseudobulk_de.v1` | Accepted result of `seurat-qc-cluster`, `seurat-multisample` (cluster stage or later) | `contrastId` | selectable: `sampleCount`, `testedCellTypeCount`, `testedGeneCount`; inferential (not selectable): `significantResultCount` |
 | `study-workbench` | Multi-condition biological investigation and figures | `explore.summarize.v1` | Accepted result of `seurat-qc-cluster`, `seurat-multisample` (cluster stage or later) | `groupMap`, `conditionName`, `contrastId`, `targetGroup`, `species` | selectable: `nCells` |
 
-## Trusted method library (83)
+## Trusted method library (84)
 
 Each method is one R file and one entry in
 [`trusted-methods/catalog.json`](../trusted-methods/README.md), run in the isolated
@@ -114,3 +114,4 @@ sandbox under job type `trusted.method.v1`.
 | `spatial-icp` | Rigid section alignment by iterative closest points | `trusted.method.v1` | Accepted result of `spatial-seurat`, `subset-cells`, `recluster-integrate`, `label-clusters`, `module-score`, `annotate-singler`, `spatial-banksy`, `spatial-niches`, `visium-hd-sketch` | `field-column`, `x-column`, `y-column`, `reference`, `moving` | selectable: `rmse`, `iterations`, `coverage` |
 | `communication-nichenet` | NicheNet single-ligand activity | `trusted.method.v1` | Accepted result of `seurat-qc-cluster`, `subset-cells`, `recluster-integrate`, `label-clusters`, `cell-cycle`, `module-score`, `annotate-singler`, `score-ucell` | `cell-type-column`, `sender`, `receiver`, `genes`, `min-cells`, `min-fraction` | selectable: `n_ligands`, `n_background`, `n_response`, `n_unmatched` |
 | `communication-multinichenet` | Reduced MultiNicheNet group prioritization | `trusted.method.v1` | Accepted result of `seurat-multisample`, `subset-cells`, `recluster-integrate`, `label-clusters`, `cell-cycle`, `module-score`, `annotate-singler`, `score-ucell` | `design`, `sample-column`, `donor-column`, `condition-column`, `reference`, `test`, `cell-type-column`, `sender`, `receiver`, `min-cells`, `min-fraction`, `fdr`, `logfc` | selectable: `n_samples`, `n_pairs`; inferential (not selectable): `n_targets` |
+| `pseudobulk-quality-weights` | Donor quality weights with limma-voom | `trusted.method.v1` | Accepted result of `seurat-multisample`, `subset-cells`, `recluster-integrate`, `label-clusters`, `cell-cycle`, `module-score`, `annotate-singler`, `score-ucell` | `design`, `sample-column`, `exposure-column`, `reference`, `test`, `batch-column`, `covariate-column`, `min-cells`, `fdr` | selectable: `n_samples`, `n_genes`; inferential (not selectable): `n_significant` |
