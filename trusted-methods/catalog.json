@@ -8497,6 +8497,133 @@
       "accepts": [
         "seurat-qc-cluster"
       ]
+    },
+    {
+      "key": "integration-fastmnn",
+      "version": "1.0.0",
+      "title": "Mutual nearest neighbor integration",
+      "summary": "Align shared cell populations across technical batches and inspect merge diagnostics while preserving RNA counts.",
+      "category": "integration",
+      "modalities": [
+        "scrna",
+        "snrna"
+      ],
+      "entry": "methods/integration-fastmnn.R",
+      "packages": [
+        "batchelor",
+        "scran",
+        "SingleCellExperiment",
+        "S4Vectors",
+        "Matrix",
+        "SeuratObject"
+      ],
+      "provenance": {
+        "kind": "vignette",
+        "title": "batchelor correction.Rmd",
+        "url": "https://github.com/bioc/batchelor/blob/8a9df0dc7b5f0579adfd4ab1d1a529fac93f0a69/vignettes/correction.Rmd.Rmd",
+        "upstream": "batchelor vignettes/correction.Rmd.Rmd",
+        "citation": "Haghverdi et al. Batch effects in single-cell RNA-sequencing data are corrected by matching mutual nearest neighbors. Nature Biotechnology, 2018.",
+        "doi": "10.1038/nbt.4091",
+        "reviewedAgainst": "batchelor 1.26.0 (Bioconductor 3.22)"
+      },
+      "deviations": [
+        "Use multiBatchNorm and blocked scran variance estimates. Merge in first appearance order and save only the mnn reduction and merge diagnostics. Existing graphs and clusters are unchanged.",
+        "Requires overlapping populations and approximately orthogonal technical effects. Provide the biological condition to check confounding. Inspect variance loss and biological conservation before using coordinates. Use original counts for inference."
+      ],
+      "parameters": [
+        {
+          "key": "batch-column",
+          "label": "Technical batch",
+          "type": "text",
+          "pattern": "column",
+          "role": "design",
+          "maxLength": 64,
+          "default": "batch"
+        },
+        {
+          "key": "condition-column",
+          "label": "Biological condition (blank if absent)",
+          "type": "text",
+          "pattern": "column",
+          "role": "design",
+          "maxLength": 64,
+          "default": ""
+        },
+        {
+          "key": "neighbors",
+          "type": "integer",
+          "min": 5,
+          "max": 100,
+          "default": 20,
+          "role": "design",
+          "label": "Neighbors"
+        },
+        {
+          "key": "features",
+          "type": "integer",
+          "min": 100,
+          "max": 5000,
+          "default": 2000,
+          "role": "design",
+          "label": "Maximum variable genes"
+        },
+        {
+          "key": "dims",
+          "type": "integer",
+          "min": 2,
+          "max": 50,
+          "default": 30,
+          "role": "design",
+          "label": "Corrected dimensions"
+        }
+      ],
+      "outputs": {
+        "summary": {
+          "type": "metrics",
+          "label": "Summary"
+        },
+        "analysis": {
+          "type": "rds",
+          "label": "mnn reduction"
+        },
+        "merges": {
+          "type": "table",
+          "label": "Merge diagnostics"
+        }
+      },
+      "summaryOutput": "summary",
+      "metrics": [
+        {
+          "key": "n_batches",
+          "label": "technical batches",
+          "kind": "quality"
+        },
+        {
+          "key": "n_features",
+          "label": "variable genes",
+          "kind": "quality"
+        },
+        {
+          "key": "n_pairs",
+          "label": "matching pairs",
+          "kind": "descriptive"
+        }
+      ],
+      "resources": {
+        "cpus": 1,
+        "memoryMiB": 16384,
+        "maxWallSeconds": 5400
+      },
+      "accepts": [
+        "seurat-multisample",
+        "trusted:subset-cells",
+        "trusted:recluster-integrate",
+        "trusted:label-clusters",
+        "trusted:cell-cycle",
+        "trusted:module-score",
+        "trusted:annotate-singler",
+        "trusted:score-ucell"
+      ]
     }
   ]
 }
