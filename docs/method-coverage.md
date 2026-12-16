@@ -578,3 +578,7 @@ The [author sample table](https://github.com/saeyslab/multinichenetr/blob/f1db92
 ### spatial-tps · verified locally
 
 [Bookstein](https://doi.org/10.1109/34.24792) and [scikit-image](https://github.com/scikit-image/scikit-image/blob/e8a42ba85aaf5fd9322ef9ca51bc21063b22fcae/skimage/transform/_thin_plate_splines.py) support smooth landmark interpolation. Prefer rigid registration for undistorted sections. Compare held-out error and inspect deformation, especially outside the landmark hull. Use two fields with numeric coordinates and a shared ID per anatomical pair. Leave unmarked entries blank. The affine fixture recovered a sixfold area change with held-out RMSE below 1e-9 and flagged the single extrapolation. Nonlinear predictions matched independent SciPy RBFInterpolator values within 1e-8. Folding and duplicate IDs failed. The method changes coordinate metadata only and does not warp images.
+
+### Registration input checkpoint
+
+[Prepare section metadata](../trusted-methods/README.md#two-section-registration) for an original 10x expression matrix and one coordinate CSV per section. The multi-sample checkpoint accepts reused barcodes across fields and carries landmark identities through merging. Rigid landmark alignment, thin-plate spline registration and unlabeled ICP all recovered a known translation within 1e-8 after two shuffled CSV imports. Missing barcodes, reused landmarks and incomplete section preparation failed. Processing is coordinate-only. No extra method counted.

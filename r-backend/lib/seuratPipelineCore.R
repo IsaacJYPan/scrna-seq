@@ -154,6 +154,12 @@ run_seurat_pipeline_core <- function(p, read_gene_expression, output_path,
         obj[[tags[[kind]]]] <- CreateAssay5Object(counts = counts[, colnames(obj), drop = FALSE])
       }
     }
+    section <- attr(layers,"section_fields",exact=TRUE)
+    if (!is.null(section)) {
+      if (!multi_sample) stop("Upload prepared sections in a multi-sample job.")
+      obj <- SeuratObject::AddMetaData(obj,section[colnames(obj),,drop=FALSE])
+      obj$field <- project
+    }
     ref <- attr(layers,"reference_fields",exact=TRUE)
     if (!is.null(ref)) {
       if (multi_sample) stop("Use reference bundles as single captures.")
@@ -213,6 +219,8 @@ run_seurat_pipeline_core <- function(p, read_gene_expression, output_path,
       sample_obj$batch <- if (scalar_string(input$batch)) as.character(input$batch)[1] else NA_character_
       sample_obj
     })
+    sections <- vapply(sample_objects,function(z) "landmark" %in% names(z[[]]),logical(1))
+    if (any(sections) && !all(sections)) stop("Prepare positions for all sections.")
     study_fields <- lapply(sample_objects,function(z)
       intersect(c("time","age","exposure","adjustment","genotype","stratum"),names(z[[]])))
     if (!all(vapply(study_fields,identical,logical(1),study_fields[[1]])))
@@ -486,6 +494,21 @@ read_capture_h5 <- function(filename) {
   paired <- c("spliced","unspliced")
   file <- hdf5r::H5File$new(filename,mode="r")
   on.exit(file$close_all())
+  if (file$exists("matrix") && file$exists("matrix/cairn_section_v1")) {
+    group <- file[["matrix/cairn_section_v1"]]
+    ids <- if (is.list(layers)) colnames(layers[["Gene Expression"]]) else colnames(layers)
+    n <- length(ids)
+    xy <- group[["xy"]]
+    marks <- group[["landmark"]]
+    if (n<2 || n>200000 || anyDuplicated(ids) || !identical(as.integer(xy$dims),c(n,2L)) ||
+        !identical(as.integer(marks$dims),n)) stop("Invalid section dimensions.")
+    xy <- xy[,]
+    marks <- marks[]
+    if (!is.numeric(xy) || any(!is.finite(xy)) || anyDuplicated(xy) || !is.character(marks) ||
+        anyNA(marks) || any(!grepl("^[A-Za-z0-9_.-]{0,64}$",marks)) || anyDuplicated(marks[nzchar(marks)]))
+      stop("Invalid section landmarks or coordinates.")
+    attr(layers,"section_fields") <- data.frame(x=xy[,1],y=xy[,2],landmark=marks,row.names=ids)
+  }
   if (file$exists("matrix") && file$exists("matrix/cairn_reference_v1")) {
     if (is.list(layers)) stop("Use a reference bundle with gene expression only.")
     annot <- file[["matrix/cairn_reference_v1"]]

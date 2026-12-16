@@ -194,6 +194,17 @@ an ad hoc script. The library is meant to grow by one reviewed method at a time.
    `r-backend/Dockerfile` in the trusted-method layer. Methods fail with a
    clear message when a package is missing.
 
+## Two-section registration
+
+For each original 10x HDF5 capture prepare a CSV with `barcode,x,y,landmark`. Supply every barcode exactly once and distinct centroids in matching physical units. Mark the same anatomical points with matching IDs in the two files. Leave remaining landmark entries blank. Keep each section at or below 200,000 points.
+
+```sh
+Rscript scripts/prepare-section.R first.h5 first.csv sectionA.h5
+Rscript scripts/prepare-section.R second.h5 second.csv sectionB.h5
+```
+
+Upload both outputs in a multi-sample run. Name the samples A and B. Keep minCells and minFeatures at zero, disable filtering and stop after QC. Each sample name becomes the field ID. The copies provide coordinates without image registration or segmentation masks. Choose `spatial-register` for rigid landmark alignment (4–200 pairs), `spatial-tps` for smooth deformation (6–80 pairs) or `spatial-icp` for overlapping unlabeled point clouds (20–20,000 per section). Compare held-out landmark error and inspect extrapolation for splines. Use registered_x and registered_y for aligned coordinates. Retain separate field IDs and donor assignments.
+
 ## Xenium cell coordinates and areas
 
 For [Xenium Onboard Analysis Parquet tables](https://www.10xgenomics.com/support/software/xenium-onboard-analysis/latest/analysis/outputs/xoa-output-understanding-outputs), run the relevant conversions from the repository root with Node 24 and npm dependencies installed.

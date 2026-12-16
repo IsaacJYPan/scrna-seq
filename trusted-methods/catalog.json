@@ -7170,7 +7170,8 @@
         "trusted:annotate-singler",
         "trusted:spatial-banksy",
         "trusted:spatial-niches",
-        "trusted:visium-hd-sketch"
+        "trusted:visium-hd-sketch",
+        "seurat-multisample"
       ]
     },
     {
@@ -10563,7 +10564,8 @@
         "trusted:annotate-singler",
         "trusted:spatial-banksy",
         "trusted:spatial-niches",
-        "trusted:visium-hd-sketch"
+        "trusted:visium-hd-sketch",
+        "seurat-multisample"
       ]
     },
     {
@@ -13592,7 +13594,8 @@
         "trusted:annotate-singler",
         "trusted:spatial-banksy",
         "trusted:spatial-niches",
-        "trusted:visium-hd-sketch"
+        "trusted:visium-hd-sketch",
+        "seurat-multisample"
       ]
     }
   ]
