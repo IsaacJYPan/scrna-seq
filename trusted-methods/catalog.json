@@ -11611,6 +11611,151 @@
         "trusted:annotate-singler",
         "trusted:velocity-kinetics"
       ]
+    },
+    {
+      "key": "donor-influence",
+      "version": "1.0.0",
+      "title": "Donor influence with DESeq2 Cook’s distances",
+      "summary": "Inspect gene-specific influence and design leverage for independent donor pseudobulks with a group or numeric exposure.",
+      "category": "qc",
+      "modalities": [
+        "scrna",
+        "snrna"
+      ],
+      "entry": "methods/donor-influence.R",
+      "packages": [
+        "DESeq2",
+        "SeuratObject",
+        "Matrix",
+        "SummarizedExperiment"
+      ],
+      "provenance": {
+        "kind": "vignette",
+        "title": "DESeq2 outlier diagnostics",
+        "url": "https://github.com/bioc/DESeq2/blob/d90821a3153a27b2a6b727df7188ea7a5b8929fd/vignettes/DESeq2.Rmd#L1907-L1959",
+        "upstream": "DESeq2 vignettes/DESeq2.Rmd",
+        "citation": "Love, Huber and Anders. Moderated estimation of fold change and dispersion for RNA-seq data with DESeq2. Genome Biology, 2014.",
+        "doi": "10.1186/s13059-014-0550-8",
+        "reviewedAgainst": "DESeq2 1.50.2 (Bioconductor 3.22)"
+      },
+      "deviations": [
+        "Aggregate one population by independent donor. Fit the complete model with optional replicated batch and disable outlier replacement. Report maximum Cook’s distance by gene and unweighted design leverage by donor.",
+        "Report exceedances of the 99th percentile F reference descriptively. Automatic outlier rules do not extend to continuous predictors. No cell or donor removal, individual P values or effect tests."
+      ],
+      "parameters": [
+        {
+          "key": "design",
+          "label": "Exposure",
+          "type": "choice",
+          "role": "design",
+          "options": [
+            "groups",
+            "continuous"
+          ],
+          "default": "groups"
+        },
+        {
+          "key": "sample-column",
+          "label": "Independent donor ID",
+          "type": "text",
+          "pattern": "column",
+          "role": "design",
+          "maxLength": 64,
+          "default": "donor_code"
+        },
+        {
+          "key": "exposure-column",
+          "label": "Exposure",
+          "type": "text",
+          "pattern": "column",
+          "role": "design",
+          "maxLength": 64,
+          "default": "condition"
+        },
+        {
+          "key": "reference",
+          "type": "text",
+          "pattern": "labels",
+          "maxLength": 60,
+          "default": "control",
+          "role": "design",
+          "label": "Reference condition"
+        },
+        {
+          "key": "test",
+          "type": "text",
+          "pattern": "labels",
+          "maxLength": 60,
+          "default": "treated",
+          "role": "design",
+          "label": "Test condition"
+        },
+        {
+          "key": "batch-column",
+          "label": "Categorical batch (optional)",
+          "type": "text",
+          "pattern": "column",
+          "role": "design",
+          "maxLength": 64,
+          "default": ""
+        },
+        {
+          "key": "min-cells",
+          "type": "integer",
+          "min": 1,
+          "max": 1000,
+          "default": 10,
+          "role": "design",
+          "label": "Minimum cells in every sample"
+        }
+      ],
+      "outputs": {
+        "summary": {
+          "type": "metrics",
+          "label": "Summary"
+        },
+        "samples": {
+          "type": "table",
+          "label": "Influence by donor"
+        },
+        "genes": {
+          "type": "table",
+          "label": "Most influential donor per gene"
+        }
+      },
+      "summaryOutput": "summary",
+      "metrics": [
+        {
+          "key": "n_samples",
+          "label": "independent donors",
+          "kind": "quality"
+        },
+        {
+          "key": "n_genes",
+          "label": "genes examined",
+          "kind": "quality"
+        },
+        {
+          "key": "reference_distance",
+          "label": "F reference distance",
+          "kind": "descriptive"
+        }
+      ],
+      "resources": {
+        "cpus": 1,
+        "memoryMiB": 16384,
+        "maxWallSeconds": 5400
+      },
+      "accepts": [
+        "seurat-multisample",
+        "trusted:subset-cells",
+        "trusted:recluster-integrate",
+        "trusted:label-clusters",
+        "trusted:cell-cycle",
+        "trusted:module-score",
+        "trusted:annotate-singler",
+        "trusted:score-ucell"
+      ]
     }
   ]
 }

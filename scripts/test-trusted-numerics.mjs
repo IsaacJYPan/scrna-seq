@@ -4,6 +4,7 @@ import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 const root = fileURLToPath(new URL('../', import.meta.url));
 const fixtures = [
+  'donor_influence',
   'qc_dropletqc',
   'qc_miqc',
   'xenium_dispersion',
