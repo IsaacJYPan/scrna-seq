@@ -529,3 +529,7 @@ The private scientific image now passes the velocity source copy step. Both loca
 ### integration-asw · verified locally
 
 [Luecken et al.](https://doi.org/10.1038/s41592-021-01336-8) compare integration methods on both goals. The [scIB implementation](https://github.com/theislab/scib/blob/cd67913396b4c0430710b3d90f1d1841f5fa4468/scib/metrics/silhouette.py) uses global distances for labels and within-label distances for batches. kBET instead tests local batch composition. Supply independent labels, balanced coverage and at most 5,000 cells. Exact eight-cell geometry matched hand calculations for both scores (0.9154322 and 0.5333333) within 1e-12 using cluster 2.1.8.1. Complete confounding and one label failed.
+
+### spatial-geary · verified locally
+
+[Squidpy](https://doi.org/10.1038/s41592-021-01358-2) supports [Geary’s C](https://github.com/scverse/squidpy/blob/bc94c0c54d0b07d4bc7fcf7d685644e3272d861b/src/squidpy/gr/_ppatterns.py) alongside Moran’s I. Squared neighbor differences emphasize abrupt changes. Use a prespecified gene and radius in consistent units. The row-standardized grid statistic matched 0.1056 within 1e-12 with permutation p=0.001. FOV and metadata agreed, splitting the grid removed all ten cross-field edges, and absent genes, duplicates and empty graphs failed. Field tests cannot establish donor effects.

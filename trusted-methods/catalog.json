@@ -12384,6 +12384,159 @@
         "trusted:score-ucell",
         "trusted:integration-fastmnn"
       ]
+    },
+    {
+      "key": "spatial-geary",
+      "version": "1.0.0",
+      "title": "Local expression differences with Geary’s C",
+      "summary": "Compare neighboring expression of one measured gene to random labeling separately within each tissue field.",
+      "category": "spatial",
+      "modalities": [
+        "visium",
+        "imaging"
+      ],
+      "entry": "methods/spatial-geary.R",
+      "packages": [
+        "BiocNeighbors",
+        "SeuratObject",
+        "Matrix"
+      ],
+      "provenance": {
+        "kind": "paper-repository",
+        "title": "Squidpy _ppatterns.py",
+        "url": "https://github.com/scverse/squidpy/blob/bc94c0c54d0b07d4bc7fcf7d685644e3272d861b/src/squidpy/gr/_ppatterns.py",
+        "upstream": "src/squidpy/gr/_ppatterns.py",
+        "citation": "Palla et al. Squidpy: a scalable framework for spatial omics analysis. Nature Methods, 2022.",
+        "doi": "10.1038/s41592-021-01358-2",
+        "reviewedAgainst": "scverse/squidpy bc94c0c54d0b07d4bc7fcf7d685644e3272d861b"
+      },
+      "deviations": [
+        "Use log-normalized counts per ten thousand and row-standardized radius weights. Require at least 50 unique noncollinear locations per field without isolates. Cap the product of undirected edges and permutations at 200 million across fields.",
+        "Test two-sided deviations from one with within-field permutations and BH across fields. Small C indicates smooth expression and large C indicates neighbor contrasts. Fields from the same donor cannot provide independent biological replication."
+      ],
+      "parameters": [
+        {
+          "key": "cell-type-column",
+          "type": "text",
+          "pattern": "column",
+          "maxLength": 64,
+          "default": "cell_type",
+          "role": "design",
+          "label": "Cell type column"
+        },
+        {
+          "key": "coordinates",
+          "label": "Coordinate source",
+          "type": "choice",
+          "role": "design",
+          "options": [
+            "image",
+            "metadata"
+          ],
+          "default": "image"
+        },
+        {
+          "key": "image",
+          "label": "Image name (blank for a single image)",
+          "type": "text",
+          "pattern": "column",
+          "role": "design",
+          "maxLength": 64,
+          "default": ""
+        },
+        {
+          "key": "field-column",
+          "label": "Field or section ID",
+          "type": "text",
+          "pattern": "column",
+          "role": "design",
+          "maxLength": 64,
+          "default": "field"
+        },
+        {
+          "key": "x-column",
+          "label": "Horizontal coordinate",
+          "type": "text",
+          "pattern": "column",
+          "role": "design",
+          "maxLength": 64,
+          "default": "x"
+        },
+        {
+          "key": "y-column",
+          "label": "Vertical coordinate",
+          "type": "text",
+          "pattern": "column",
+          "role": "design",
+          "maxLength": 64,
+          "default": "y"
+        },
+        {
+          "key": "gene",
+          "label": "Measured gene",
+          "type": "text",
+          "pattern": "genes",
+          "role": "design",
+          "maxLength": 40,
+          "default": "CXCL12"
+        },
+        {
+          "key": "radius",
+          "type": "number",
+          "min": 0.001,
+          "max": 100000,
+          "default": 100,
+          "role": "design",
+          "label": "Radius in coordinate units"
+        },
+        {
+          "key": "permutations",
+          "type": "integer",
+          "min": 99,
+          "max": 10000,
+          "default": 999,
+          "role": "design",
+          "label": "Permutations"
+        }
+      ],
+      "outputs": {
+        "summary": {
+          "type": "metrics",
+          "label": "Summary"
+        },
+        "fields": {
+          "type": "table",
+          "label": "Geary statistics and permutation tests by field"
+        }
+      },
+      "summaryOutput": "summary",
+      "metrics": [
+        {
+          "key": "n_fields",
+          "label": "fields analyzed",
+          "kind": "descriptive"
+        },
+        {
+          "key": "n_significant",
+          "label": "significant tests",
+          "kind": "inferential"
+        }
+      ],
+      "resources": {
+        "cpus": 1,
+        "memoryMiB": 16384,
+        "maxWallSeconds": 5400
+      },
+      "accepts": [
+        "spatial-seurat",
+        "trusted:subset-cells",
+        "trusted:recluster-integrate",
+        "trusted:label-clusters",
+        "trusted:module-score",
+        "trusted:annotate-singler",
+        "trusted:spatial-banksy",
+        "trusted:spatial-niches"
+      ]
     }
   ]
 }
