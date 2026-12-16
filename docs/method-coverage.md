@@ -266,3 +266,7 @@ velocyto.R 0.6 built locally with a literal warning format and unused Boost link
 [Haghverdi et al.](https://doi.org/10.1038/nbt.4091), [batchelor tutorial](https://github.com/bioc/batchelor/blob/8a9df0dc7b5f0579adfd4ab1d1a529fac93f0a69/vignettes/correction.Rmd) and [Luecken et al. integration benchmark](https://doi.org/10.1038/s41592-021-01336-8). Local mutual-neighbor correction complements Harmony's iterative clustering. Requires shared states. Check mixing and biology separately. Use uncorrected counts for differential tests.
 
 batchelor 1.26.0 returned 332 pairs across 240 simulated cells. Batch-to-type centroid distance ratio fell from 0.61 on log counts to 0.021 on corrected coordinates. This measures the full workflow including feature selection. Cell order and counts were preserved. Single batches and confounded conditions failed. Docker image verification pending.
+
+### cell-cycle · existing workflow verification
+
+The [Seurat regression tutorial](https://satijalab.org/seurat/articles/cell_cycle_vignette) separates phase difference regression from removing both scores. On a synthetic 150-cell RNA object, phase scoring recovered all three planted classes while preserving identities. Both regression modes removed linear correlation with their respective regressors to within 1e-5 and regenerated PCA, UMAP and cluster assignments. A mismatched species setting failed. This adds numerical coverage only.
