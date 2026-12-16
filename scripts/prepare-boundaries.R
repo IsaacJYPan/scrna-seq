@@ -1,4 +1,4 @@
-# Append ordered disjoint cell polygons per barcode after geometry preparation.
+# Append ordered cell polygon rings per barcode after geometry preparation.
 prepare_boundaries <- function(capture,boundaries,output) {
   if (file.exists(output)) stop("Choose a new output path.")
   d <- utils::read.csv(boundaries,colClasses="character",check.names=FALSE,

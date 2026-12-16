@@ -1,4 +1,4 @@
-# QuPath disjoint polygon shape measurements, in calibrated micrometers.
+# QuPath polygon shape measurements, in calibrated micrometers.
 obj <- inputs$analysis
 vertices <- obj@misc$xenium_boundaries
 ids <- obj@misc$xenium_boundary_ids
@@ -50,8 +50,8 @@ ring <- function(xy) {
     area_um2=a,perimeter_um=perimeter,circularity=4*pi*a/perimeter^2,
     solidity=a/area(x[hull],y[hull]))
 }
-# Disjoint outer rings only. Reject edge contacts and containment in either direction.
-separate <- function(a,b) {
+# With disjoint boundaries the first vertex determines containment for the whole ring.
+containment <- function(a,b) {
   a <- rbind(a,a[1,])
   b <- rbind(b,b[1,])
   i <- rep(seq_len(nrow(a)-1),each=nrow(b)-1)
@@ -72,7 +72,7 @@ separate <- function(a,b) {
     x <- p[ix,1]+(q[1,2]-p[ix,2])*(p[ix+1,1]-p[ix,1])/(p[ix+1,2]-p[ix,2])
     sum(x>q[1,1])%%2==1
   }
-  if (inside(a,b) || inside(b,a)) stop("Nested rings and holes are not supported.")
+  c(inside(b,a),inside(a,b))
 }
 measure <- function(id) {
   idx <- groups[[as.character(id)]]
@@ -85,11 +85,21 @@ measure <- function(id) {
   })
   if (length(pieces)>8 || any(lengths(pieces)<6)) stop("Use up to eight valid polygon parts.")
   stats <- t(vapply(pieces,ring,numeric(7)))
-  for (a in 2:length(pieces)) for (b in seq_len(a-1)) separate(pieces[[a]],pieces[[b]])
+  depth <- integer(length(pieces))
+  for (a in 2:length(pieces)) for (b in seq_len(a-1)) {
+    pair <- c(a,b)
+    depth[pair] <- depth[pair]+containment(pieces[[a]],pieces[[b]])
+  }
+  if (any(depth>0) && !identical(params[["fill"]],"even-odd"))
+    stop("Nested rings require explicit even-odd fill.")
+  # Signed areas subtract holes and restore islands. All boundaries contribute length.
+  stats[,4] <- stats[,4]*(-1)^depth
   total <- sum(stats[,4])
+  if (total<=0) stop("Invalid filled area.")
   weights <- stats[,4]/total
   center <- colSums(stats[,1:2]*weights)
   moment <- sum(weights*(stats[,3]+rowSums(sweep(stats[,1:2],2,center)^2)))
+  if (moment<=0) stop("Invalid filled second moment.")
   perimeter <- sum(stats[,5])
   hull <- grDevices::chull(xy)
   out <- c(center,moment,total,perimeter,4*pi*total/perimeter^2,

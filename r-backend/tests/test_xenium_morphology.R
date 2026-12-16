@@ -46,9 +46,9 @@ load_cells <- function(d) {
   invisible(run_seurat_pipeline_core(p,read_capture_h5,checkpoint,single_input=prepared))
   readRDS(checkpoint)$global
 }
-run <- function(a) {
+run <- function(a,fill="disjoint") {
   inputs <- list(analysis=a)
-  params <- list(tolerance=.2)
+  params <- list(tolerance=.2,fill=fill)
   out <- list()
   write_output <- function(name,value) out[[name]] <<- value
   sys.source("trusted-methods/methods/xenium-morphology.R",envir=environment())
@@ -88,3 +88,15 @@ bad_part <- function(offset,scale=1) {
 }
 stopifnot(grepl("touch",bad_part(2)),grepl("cross",bad_part(1)),
           grepl("Nested",bad_part(.5,.25)))
+# Subtract an inner unit square, independent of ring winding or order.
+hole <- transform(extra,vertex_x=61+(vertex_x-65)/2,vertex_y=11+(vertex_y-11)/2)
+for (p in list(hole,hole[nrow(hole):1,])) {
+  donut <- load_cells(rbind(p,parts))
+  stopifnot(inherits(try(run(donut),silent=TRUE),"try-error"))
+  shape <- subset(run(donut,"even-odd")$cells,cell=="cell3")
+  stopifnot(shape$area_um2==3,shape$perimeter_um==12,shape$solidity==.75,
+            abs(shape$moment_um2-5/6)<1e-9)
+}
+island <- transform(hole,part_id="c",vertex_x=61+(vertex_x-61)/2,vertex_y=11+(vertex_y-11)/2)
+shape <- subset(run(load_cells(rbind(parts,hole,island)),"even-odd")$cells,cell=="cell3")
+stopifnot(shape$area_um2==3.25,shape$perimeter_um==14)

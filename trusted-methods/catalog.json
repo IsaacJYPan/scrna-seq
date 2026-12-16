@@ -11232,7 +11232,7 @@
     },
     {
       "key": "xenium-morphology",
-      "version": "1.1.0",
+      "version": "1.2.0",
       "title": "Xenium cell polygon morphology",
       "summary": "Measure area, perimeter, circularity and solidity from ordered cell boundaries and flag differences from reported areas.",
       "category": "qc",
@@ -11253,7 +11253,7 @@
         "doi": "10.1038/s41598-017-17204-5"
       },
       "deviations": [
-        "Prepare ordered micrometer coordinates for at most eight disjoint simple outer rings per cell. Use three to 128 distinct vertices per ring, at most 129 total rows per cell and one million rows overall. Require explicit part IDs for multiple rings. Reject holes, contact and intersections.",
+        "Prepare ordered micrometer coordinates for at most eight simple rings per cell. Use three to 128 distinct vertices per ring, at most 129 total rows per cell and one million rows overall. Require explicit part IDs for multiple rings. Reject contact and intersections. Disjoint rejects nesting. Even-odd alternates holes and islands by containment depth.",
         "Use direct polygon formulas in R. Compare simplified polygon areas to original reported areas as a diagnostic. A discrepancy alone does not establish segmentation error or justify removing cells."
       ],
       "parameters": [
@@ -11265,6 +11265,17 @@
           "default": 0.2,
           "role": "design",
           "label": "Relative area discrepancy for review"
+        },
+        {
+          "key": "fill",
+          "label": "Nested ring handling",
+          "type": "choice",
+          "role": "design",
+          "options": [
+            "disjoint",
+            "even-odd"
+          ],
+          "default": "disjoint"
         }
       ],
       "outputs": {

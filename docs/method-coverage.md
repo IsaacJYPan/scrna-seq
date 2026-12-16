@@ -66,7 +66,7 @@ Run `npm run test:r-trusted-numerics` from a checkout with R and the trusted dep
 ### Open work
 
 - [NicheNet](https://doi.org/10.1038/s41592-019-0667-5) and [MultiNicheNet](https://github.com/saeyslab/multinichenetr) need offline species-specific resources. Single-ligand NicheNet accepts local priors. Two-population MultiNicheNet group ranking includes expression specificity. Specimen profiles are available. Full-resource validation and broader population panels remain open. The comparison workflow below covers descriptive CellChat.
-- Xenium polygons with holes, whole-slide HD 2 µm import and image segmentation, full-resolution deformable image registration, direct two-input reference jobs and more general covariate models remain open. Verify input contracts before extending these workflows.
+- Whole-slide HD 2 µm import and image segmentation, full-resolution deformable image registration, direct two-input reference jobs and more general covariate models remain open. Verify input contracts before extending these workflows.
 - Reassess RNA velocity, CNV, raw repertoire import and motif-pruned regulatory networks against literature and available data types before declaring coverage complete.
 
 ## Continued verification
@@ -650,3 +650,7 @@ On a shuffled 120-point nonlinear warp, the 15th update matched [pycpd](https://
 ### pseudobulk-slopes · verified locally with edgeR 4.4.2
 
 [OSCA](https://bioconductor.org/books/release/OSCA.multisample/multi-sample-comparisons.html) motivates donor-level aggregation. The [QL F-test](https://github.com/bioc/edgeR/blob/af0343acbb3998d2d2bb3e3d259bbee17a2c8a7e/man/glmQLFTest.Rd) targets the difference of slopes for independent donors. Use timecourse-interaction for repeated visits or design-deseq2 for categorical interactions. On 24 donors adjusting for batch and another numeric predictor, planted differences +1 and −1 yielded +0.950 and −0.935 with BH below 0.01, while a shared trend gave −0.014 with BH 0.986. Confounded batch and disjoint ranges failed.
+
+### Xenium morphology 1.2.0 · nested ring support
+
+Use the [even-odd rule](https://www.w3.org/TR/SVG2/painting.html#FillRuleProperty) only with explicit ring IDs and known nesting semantics. Perimeter includes inner boundaries. Signed areas weight centroid and second moment. The end-to-end geometry fixture passed with either orientation of a unit square inside a two-micrometer square (area 3, perimeter 12, moment 5/6), an island restoring 0.25 square micrometers, and default rejection of nesting. Contact and intersection remain invalid. This extends the existing method.
