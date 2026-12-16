@@ -170,6 +170,11 @@ run_seurat_pipeline_core <- function(p, read_gene_expression, output_path,
         stop("Prepared study sample ID must match its multi-sample name.")
       for (key in setdiff(names(fields),"sample_id")) obj[[key]] <- rep(fields[[key]],ncol(obj))
     }
+    cis <- attr(layers,"cis_prior",exact=TRUE)
+    if (!is.null(cis)) {
+      if (multi_sample) stop("Use one capture with an attached target module.")
+      obj@misc$cis_prior <- cis
+    }
     nn <- attr(layers,"nichenet",exact=TRUE)
     if (!is.null(nn)) {
       if (multi_sample && min_cells!=0) stop("Set minCells to zero to compare NicheNet feature sets.")
@@ -589,6 +594,34 @@ read_capture_h5 <- function(filename) {
       fields[[keys[i]]] <- value
     }
     attr(layers,"study_fields") <- fields
+  }
+  if (file$exists("matrix") && file$exists("matrix/cairn_cistarget_v1")) {
+    g <- file[["matrix/cairn_cistarget_v1"]]
+    dims <- g[["ranks"]]$dims
+    if (length(dims)!=2 || dims[1]<100 || dims[1]>20000 || dims[2]<10 || dims[2]>500)
+      stop("Invalid motif ranking dimensions.")
+    read_vector <- function(key,n) {
+      ds <- g[[key]]
+      if (!identical(as.integer(ds$dims),as.integer(n))) stop("Invalid motif metadata dimensions.")
+      ds[]
+    }
+    genes <- read_vector("genes",dims[2])
+    motifs <- read_vector("motifs",dims[1])
+    direct <- read_vector("direct",dims[1])
+    universe <- read_vector("universe",1)
+    hash <- read_vector("sha256",1)
+    ranks <- g[["ranks"]][,]
+    for (ids in list(genes,motifs)) {
+      if (!is.character(ids) || anyNA(ids) || anyDuplicated(ids) ||
+          any(!grepl("^[A-Za-z0-9][A-Za-z0-9_.:+()-]{0,199}$",ids))) stop("Invalid gene or motif IDs.")
+    }
+    if (!is.numeric(direct) || !all(direct %in% 0:1) || sum(direct)<1 ||
+        !is.numeric(universe) || !universe %in% 1000:100000 || !grepl("^[a-f0-9]{64}$",hash) ||
+        !is.numeric(ranks) || any(!is.finite(ranks)) || any(ranks!=floor(ranks) | ranks<0 | ranks>=universe) ||
+        any(apply(ranks,1,anyDuplicated)>0)) stop("Invalid motif ranks or annotations.")
+    dimnames(ranks) <- list(motifs,gsub("[_|]","-",genes))
+    if (anyDuplicated(colnames(ranks))) stop("Ambiguous gene symbols.")
+    attr(layers,"cis_prior") <- list(ranks=ranks,direct=as.logical(direct),universe=universe,hash=hash)
   }
   if (file$exists("matrix") && file$exists("matrix/cairn_nichenet_v1")) {
     prior <- file[["matrix/cairn_nichenet_v1"]]

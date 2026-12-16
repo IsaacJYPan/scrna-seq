@@ -15015,6 +15015,89 @@
       "accepts": [
         "seurat-qc-cluster"
       ]
+    },
+    {
+      "key": "network-cistarget",
+      "version": "1.0.0",
+      "title": "cisTarget motif pruning",
+      "summary": "Test one predeclared module for motif enrichment and retain targets supported by directly annotated motifs.",
+      "category": "scoring",
+      "modalities": [
+        "scrna",
+        "snrna"
+      ],
+      "entry": "methods/network-cistarget.R",
+      "packages": [
+        "SeuratObject"
+      ],
+      "provenance": {
+        "kind": "vignette",
+        "title": "RcisTarget main tutorial",
+        "url": "https://github.com/bioc/SeuratObject/blob/20d91a8eceeffca65179578c181990cb82ef3ac6/vignettes/RcisTarget_MainTutorial.Rmd",
+        "upstream": "RcisTarget_MainTutorial.Rmd and R/priv_calcErn.R",
+        "citation": "Aibar et al. SCENIC: single-cell regulatory network inference and clustering. Nature Methods, 2017.",
+        "doi": "10.1038/nmeth.4463",
+        "reviewedAgainst": "RcisTarget 1.30.0 (Bioconductor 3.22)"
+      },
+      "deviations": [
+        "Attach 10 to 500 measured targets with zero-based full-universe ranks for 100 to 20000 motifs and supply direct motif IDs for one regulator. The target list is fixed before upload. No network fitting or orthology expansion.",
+        "R implementation of the recovery AUC at five percent, standardized across motifs, with exact iCisTarget recovery curves up to rank 5000. NES is not a p-value. Sequence evidence cannot establish binding or regulation."
+      ],
+      "parameters": [
+        {
+          "key": "nes",
+          "type": "number",
+          "min": 1,
+          "max": 10,
+          "default": 3,
+          "role": "design",
+          "label": "Minimum normalized enrichment score"
+        }
+      ],
+      "outputs": {
+        "summary": {
+          "type": "metrics",
+          "label": "Summary"
+        },
+        "motifs": {
+          "type": "table",
+          "label": "Motif enrichment"
+        },
+        "targets": {
+          "type": "table",
+          "label": "Direct leading-edge support"
+        },
+        "database": {
+          "type": "table",
+          "label": "Database identity"
+        }
+      },
+      "summaryOutput": "summary",
+      "metrics": [
+        {
+          "key": "n_motifs",
+          "label": "background motifs",
+          "kind": "quality"
+        },
+        {
+          "key": "n_enriched",
+          "label": "enriched direct motifs",
+          "kind": "descriptive"
+        },
+        {
+          "key": "n_targets",
+          "label": "supported genes",
+          "kind": "descriptive"
+        }
+      ],
+      "resources": {
+        "cpus": 1,
+        "memoryMiB": 8192,
+        "maxWallSeconds": 1800
+      },
+      "accepts": [
+        "seurat-qc-cluster"
+      ]
     }
   ]
 }

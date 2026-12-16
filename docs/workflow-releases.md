@@ -23,7 +23,7 @@ used to choose a trial.
 | `condition-pseudobulk` | Replicate-aware condition DE | `condition.pseudobulk_de.v1` | Accepted result of `seurat-qc-cluster`, `seurat-multisample` (cluster stage or later) | `contrastId` | selectable: `sampleCount`, `testedCellTypeCount`, `testedGeneCount`; inferential (not selectable): `significantResultCount` |
 | `study-workbench` | Multi-condition biological investigation and figures | `explore.summarize.v1` | Accepted result of `seurat-qc-cluster`, `seurat-multisample` (cluster stage or later) | `groupMap`, `conditionName`, `contrastId`, `targetGroup`, `species` | selectable: `nCells` |
 
-## Trusted method library (115)
+## Trusted method library (116)
 
 Each method is one R file and one entry in
 [`trusted-methods/catalog.json`](../trusted-methods/README.md), run in the isolated
@@ -146,3 +146,4 @@ sandbox under job type `trusted.method.v1`.
 | `spatial-cpd` | Nonrigid coherent point drift | `trusted.method.v1` | Accepted result of `spatial-seurat`, `subset-cells`, `recluster-integrate`, `label-clusters`, `module-score`, `annotate-singler`, `spatial-banksy`, `spatial-niches`, `visium-hd-sketch`, `seurat-multisample`, `spatial-icp` | `field-column`, `x-column`, `y-column`, `reference`, `moving`, `width`, `penalty` | selectable: `rmse`, `iterations`, `coverage` |
 | `pseudobulk-slopes` | Compare continuous donor trends with edgeR | `trusted.method.v1` | Accepted result of `seurat-multisample`, `subset-cells`, `recluster-integrate`, `label-clusters`, `cell-cycle`, `module-score`, `annotate-singler`, `score-ucell` | `sample-column`, `exposure-column`, `trait-column`, `reference`, `test`, `batch-column`, `covariate-column`, `min-cells`, `fdr` | selectable: `n_samples`; inferential (not selectable): `n_significant` |
 | `visium-hd-watershed` | Watershed segmentation of registered HD nuclei | `trusted.method.v1` | Accepted result of `seurat-qc-cluster` | `threshold`, `tolerance`, `min-area`, `max-area` | selectable: `n_segments`, `n_assigned`, `n_background` |
+| `network-cistarget` | cisTarget motif pruning | `trusted.method.v1` | Accepted result of `seurat-qc-cluster` | `nes` | selectable: `n_motifs`, `n_enriched`, `n_targets` |

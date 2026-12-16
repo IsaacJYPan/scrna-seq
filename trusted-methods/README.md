@@ -85,6 +85,7 @@ See the [study-design review](../docs/study-designs.md) for assay-specific examp
 | `spatial-cpd` | Coherent point drift | Visium, imaging | Nonrigid point registration |
 | `pseudobulk-slopes` | edgeR | sc/snRNA | Group by continuous trait interaction |
 | `visium-hd-watershed` | EBImage | Visium HD | Registered nuclear segmentation |
+| `network-cistarget` | cisTarget | sc/snRNA | Motif support for a candidate regulon |
 | `sample-mds` | limma plotMDS | sc/snRNA | Sample distances and ordination |
 | `xenium-marker-purity` | Marco Salas et al. benchmark | Xenium | Compare rare joint detections with a matching cellular reference |
 | `donor-dream` | variancePartition dream | scRNA, snRNA | Gene-specific random intercepts for repeated specimens |
@@ -346,3 +347,9 @@ Upload cells.h5 as a single 10x capture or one per sample. Segment identifiers b
 With the local R package png installed, run `Rscript scripts/prepare-hd-region.R filtered.h5 barcodes.csv region.h5 stain.png`. Supply a barcode column without segment_id for a single region of up to 100000 bins. Align the grayscale bright nuclear stain to the array first. The top left pixel starts at the top left edge of the minimum row and column. Rows increase downwards and columns to the right. Crop through the far edges of the maximum row and column, including any gaps. Use a common integer 1 to 20 pixels per bin on both axes and at most four million pixels. Check orientation using known landmarks.
 
 Upload as one capture and keep all bins through QC. Run `visium-hd-watershed`. Review assigned barcodes and nuclear areas against the original stain, especially at image boundaries. Run `visium-hd-segments` 1.1.0 on this output with RNA and radius zero for nuclear counts. A positive radius approximates expansion around nuclei.
+
+### Offline cisTarget motif pruning
+
+For one candidate transcription factor, export its proposed targets from a coexpression analysis such as GENIE3. Save 10 to 500 distinct measured symbols in targets.txt and directly annotated motif IDs for that factor in direct.txt, one identifier per line without headers. Match the species, assembly, motif collection and regulatory window. Obtain the complete [Aerts lab gene ranking database](https://resources.aertslab.org/cistarget/) in Feather v2 format with a motifs index and zero-based ranks. Retain the full motif background. Use the matching direct annotations and record the regulator, database version and target selection rule.
+
+With Python 3.11+, pyarrow, numpy and h5py run `python3 scripts/prepare-cistarget.py capture.h5 genes_vs_motifs.rankings.feather targets.txt direct.txt ready.h5`. The converter selects the module columns, preserves the original universe size and records the ranking file SHA-256. The output requires a new file on a filesystem supporting hard links. Keep all target genes through single-capture QC with minCells zero. Run `network-cistarget` and inspect direct motifs above threshold and targets with positive support. The score depends on the supplied rankings and target list. Cell expression is used for input coverage only. For cell-level activity use retained genes with AUCell.
