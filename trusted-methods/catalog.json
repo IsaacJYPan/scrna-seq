@@ -11484,6 +11484,133 @@
         "trusted:score-ucell",
         "trusted:ambient-soupx"
       ]
+    },
+    {
+      "key": "qc-dropletqc",
+      "version": "1.0.0",
+      "title": "Nuclear fraction and DropletQC damage flags",
+      "summary": "Measure nuclear fraction from matched splicing assays. Optionally model low-depth, high-fraction subpopulations in whole cells.",
+      "category": "qc",
+      "modalities": [
+        "scrna",
+        "snrna"
+      ],
+      "entry": "methods/qc-dropletqc.R",
+      "packages": [
+        "SeuratObject",
+        "Matrix",
+        "mclust"
+      ],
+      "provenance": {
+        "kind": "paper-repository",
+        "title": "DropletQC damage classification",
+        "url": "https://github.com/powellgenomicslab/DropletQC/blob/5d7dadca4dbc2aa471ea6540792469e85f1281e5/R/identify_damaged_cells.R",
+        "upstream": "DropletQC assess_EM and identify_damaged_cells",
+        "reviewedAgainst": "powellgenomicslab/DropletQC 5d7dadca4dbc2aa471ea6540792469e85f1281e5",
+        "citation": "Muskovic and Powell. DropletQC: improved identification of empty droplets and damaged cells in single-cell RNA-seq data. Genome Biology, 2021.",
+        "doi": "10.1186/s13059-021-02547-0"
+      },
+      "deviations": [
+        "Supply aligned spliced and unspliced counts and RNA UMIs from one capture after empty-droplet removal. Use the author tutorial splicing approximation. No BAM processing or ambient droplet calling.",
+        "Use fraction only for nuclei. Whole-cell mode fits one or two equal diagonal covariance components separately by cell type with at least 100 cells. Require the higher nuclear fraction component to also show lower geometric mean RNA depth. Retain all observations."
+      ],
+      "parameters": [
+        {
+          "key": "mode",
+          "type": "choice",
+          "role": "design",
+          "label": "Mode (use fraction for nuclei)",
+          "options": [
+            "fraction",
+            "whole-cell"
+          ],
+          "default": "fraction"
+        },
+        {
+          "key": "cell-type-column",
+          "label": "Cell type (required for whole cells)",
+          "type": "text",
+          "pattern": "column",
+          "role": "design",
+          "maxLength": 64,
+          "default": ""
+        },
+        {
+          "key": "nf-gap",
+          "type": "number",
+          "min": 0.01,
+          "max": 0.9,
+          "default": 0.15,
+          "role": "design",
+          "label": "Minimum nuclear fraction separation"
+        },
+        {
+          "key": "depth-drop",
+          "type": "integer",
+          "min": 1,
+          "max": 99,
+          "default": 50,
+          "role": "design",
+          "label": "Minimum geometric mean depth drop (%)"
+        },
+        {
+          "key": "seed",
+          "type": "integer",
+          "min": 0,
+          "max": 2147483647,
+          "default": 1,
+          "role": "tuning",
+          "label": "Random seed"
+        }
+      ],
+      "outputs": {
+        "summary": {
+          "type": "metrics",
+          "label": "Summary"
+        },
+        "analysis": {
+          "type": "rds",
+          "label": "Flagged observations"
+        },
+        "cells": {
+          "type": "table",
+          "label": "Nuclear fraction and optional flags"
+        },
+        "groups": {
+          "type": "table",
+          "label": "Population summaries"
+        }
+      },
+      "summaryOutput": "summary",
+      "metrics": [
+        {
+          "key": "n_cells",
+          "label": "observations",
+          "kind": "quality"
+        },
+        {
+          "key": "n_modeled",
+          "label": "whole cells modeled",
+          "kind": "quality"
+        },
+        {
+          "key": "median_fraction",
+          "label": "median nuclear fraction",
+          "kind": "descriptive"
+        }
+      ],
+      "resources": {
+        "cpus": 1,
+        "memoryMiB": 16384,
+        "maxWallSeconds": 5400
+      },
+      "accepts": [
+        "seurat-qc-cluster",
+        "trusted:label-clusters",
+        "trusted:subset-cells",
+        "trusted:annotate-singler",
+        "trusted:velocity-kinetics"
+      ]
     }
   ]
 }
