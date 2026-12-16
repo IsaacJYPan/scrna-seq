@@ -699,14 +699,17 @@ read_capture_h5 <- function(filename) {
       attr(layers,"molecules") <- data.frame(index=pts[,1],gene=factor(pts[,2],levels=genes,labels=names),
                                              x=pts[,3],y=pts[,4])
     }
-    if (file$exists("matrix/cairn_boundaries_v1")) {
-      vertices <- file[["matrix/cairn_boundaries_v1"]]
+    multipart <- file$exists("matrix/cairn_boundaries_v2")
+    if (multipart && file$exists("matrix/cairn_boundaries_v1")) stop("Conflicting polygon versions.")
+    if (multipart || file$exists("matrix/cairn_boundaries_v1")) {
+      vertices <- file[[if (multipart) "matrix/cairn_boundaries_v2" else "matrix/cairn_boundaries_v1"]]
       dims <- vertices$dims
-      if (length(dims)!=2 || dims[2]!=3 || dims[1]>1e6 || dims[1]<3*length(cells))
+      if (length(dims)!=2 || dims[2]!=(3+as.integer(multipart)) || dims[1]>1e6 || dims[1]<3*length(cells))
         stop("Invalid Xenium polygon dimensions.")
       v <- vertices[,]
       if (!is.numeric(v) || any(!is.finite(v)) || any(v[,1]!=floor(v[,1]) | v[,1]<1 | v[,1]>length(cells)))
         stop("Invalid Xenium vertices.")
+      if (multipart && any(v[,4]<1 | v[,4]>1e6 | v[,4]!=floor(v[,4]))) stop("Invalid polygon parts.")
       n <- tabulate(v[,1],length(cells))
       if (any(n<3 | n>129)) stop("Check Xenium vertex counts.")
       attr(layers,"boundaries") <- v

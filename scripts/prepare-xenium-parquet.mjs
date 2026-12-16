@@ -18,9 +18,9 @@ const compressors = {
 }
 const decoder = new TextDecoder('utf-8', { fatal: true })
 function field(key, value) {
-  if (key === 'cell_id' || key === 'feature_name') {
+  if (key === 'cell_id' || key === 'feature_name' || key === 'part_id') {
     if (value instanceof Uint8Array) value = decoder.decode(value)
-    if (key === 'cell_id' && (typeof value === 'bigint' || Number.isSafeInteger(value))) value = String(value)
+    if (key !== 'feature_name' && (typeof value === 'bigint' || Number.isSafeInteger(value))) value = String(value)
     if (typeof value === 'string' && value.trim() && !/[\0\r\n]/.test(value))
       return '"' + value.replaceAll('"','""') + '"'
   } else if (key === 'overlaps_nucleus') {
@@ -31,6 +31,8 @@ function field(key, value) {
 
 async function* csv(file, columns) {
   const metadata = await parquetMetadataAsync(file)
+  if (columns.includes('vertex_x') && metadata.schema.some(s => s.name === 'part_id'))
+    columns = [...columns, 'part_id']
   const count = Number(metadata.num_rows)
   if (!Number.isSafeInteger(count) || count < 1) throw new Error('Invalid row count')
   for (const key of columns) {

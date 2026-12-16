@@ -86,7 +86,7 @@ See the [study-design review](../docs/study-designs.md) for assay-specific examp
 | `qc-dropletqc` | DropletQC author workflow | scRNA, snRNA | Nuclear fraction and optional whole-cell damage assessment |
 | `qc-miqc` | Hippen et al. miQC | scRNA | Model mitochondrial fraction jointly with detected genes |
 | `xenium-dispersion` | Bento normalized shape dispersion | Xenium | Compare selected RNA positions with uniform cell polygons |
-| `xenium-morphology` | QuPath shape measurements | Xenium | Measure simple cell polygons and flag area discrepancies |
+| `xenium-morphology` | QuPath shape measurements | Xenium | Measure cell polygons and flag area discrepancies |
 | `spatial-mclust` | GraphST and STAGATE clustering step | Visium, imaging | Estimate mixture domains and membership uncertainty |
 | `pseudobulk-quality-weights` | limma voomWithQualityWeights | scRNA, snRNA | Estimate donor precision and test adjusted effects |
 | `communication-multinichenet` | MultiNicheNet group prioritization, two populations | scRNA, snRNA | Rank signaling changes in one directed population pair across donors |
@@ -222,7 +222,7 @@ node scripts/prepare-xenium-parquet.mjs transcripts transcripts.parquet transcri
 node scripts/prepare-xenium-parquet.mjs cell_boundaries cell_boundaries.parquet cell_boundaries.csv.gz
 ```
 
-These files contain only the fields needed below. The converter preserves row order and unassigned molecules, requires both transcript coordinates and refuses to overwrite an existing file. Keep the originals. The downstream single-polygon and vertex limits still apply.
+These files contain only the fields needed below. The converter preserves row order and unassigned molecules, requires both transcript coordinates and refuses to overwrite an existing file. Keep the originals. The downstream polygon and vertex limits still apply.
 
 For a single section, use R with hdf5r on the original Xenium outputs. The matrix must contain Gene Expression, Negative Control Probe and Negative Control Codeword features. The preparation script copies the matrix, checks exact barcode membership against the compressed CSV, aligns cells and adds a numeric dataset named `matrix/cairn_xenium_v1`. It refuses to overwrite existing files.
 
@@ -234,7 +234,7 @@ For `xenium-transcripts`, append `transcripts.csv.gz` as a fourth argument. Use 
 
 Upload `section.h5` as a single 10x HDF5 capture. Set QC thresholds for the targeted panel. Bulk RNA defaults may remove most cells. The loader creates a centroid field named `xenium`. For `xenium-qc`, choose `field`, `cell_area` and `nucleus_area`. For neighborhood analysis after labeling, choose the centroid image or metadata columns `x`, `y` and `field`. Coordinates retain Xenium micrometers and areas retain square micrometers. The field label is local to this section. Preserve the run and section identifiers separately.
 
-For `xenium-morphology`, run `Rscript scripts/prepare-boundaries.R section.h5 cell_boundaries.csv.gz shapes.h5` after geometry preparation and upload shapes.h5. Keep the native vertex order within each cell and use cell_id, vertex_x and vertex_y in µm. Supply every barcode, one simple polygon per cell with 3 to 128 distinct corners and optional closing vertex. For datasets over one million vertex rows prepare a matched subset of all inputs first. The worker rejects crossing edges and duplicate corners. The default review flag denotes an absolute area difference above 20% of the reported area. Inspect the original mask before excluding any cell.
+For `xenium-morphology`, run `Rscript scripts/prepare-boundaries.R section.h5 cell_boundaries.csv.gz shapes.h5` after geometry preparation and upload shapes.h5. Keep the native vertex order within each cell and use cell_id, vertex_x and vertex_y in µm. Supply every barcode. Each simple outer ring needs 3 to 128 distinct corners with an optional closing vertex. For disconnected cells include an explicit part_id on every vertex, unique per ring within a cell. Use up to eight disjoint parts and 129 total rows per cell including closing vertices. The Parquet adapter retains an existing part_id column. It does not infer parts from vertex order. Holes and touching parts are unsupported. For datasets over one million vertex rows prepare a matched subset of all inputs first. The worker rejects crossing edges and duplicate corners. The default review flag denotes an absolute area difference above 20% of the reported area. Inspect the original mask before excluding any cell.
 
 For `xenium-dispersion`, append a fifth argument `genes.txt` after transcripts.csv.gz in the original prepare-xenium.R command. Use up to 100 exact feature names, one per line, with at most one million assigned Q20 molecules in total. Include x_location and y_location in the transcript table. Add the ordered boundaries to this file as above. Keep all inputs in the same µm frame and use the same segmentation run. Run xenium-morphology, then xenium-dispersion on its saved analysis. The workflow preserves original cell assignments even if a point falls outside the simplified polygon. Review mismatches before interpreting the results.
 
@@ -312,7 +312,7 @@ Upload the prepared file as one capture. Set minCells and minFeatures to zero, d
 
 ## Known gaps
 
-- Whole-section unbounded molecule storage, multi-part polygons, histology and multi-section import still need support. CosMx and MERFISH require prepared objects.
+- Whole-section unbounded molecule storage, polygon holes, histology and joint full-mask import still need support. CosMx and MERFISH require prepared objects.
 - References can be combined locally from raw gene matrices. Direct two-file jobs and integration of separately processed objects remain unsupported.
 - **Not covered:** Dynamical RNA velocity, CNV inference,
   raw repertoire assembly, ATAC/multiome, and motif pruning of candidate networks. These are candidates for

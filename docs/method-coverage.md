@@ -57,14 +57,14 @@ Run `npm run test:r-trusted-numerics` from a checkout with R and the trusted dep
 ### Input limitations to address
 
 - The standard spatial ZIP selects one HD bin size of at least 8 µm. Independently filtered paired resolutions, supplied 2 µm masks and separate references require prepared objects. A matched-area 16 µm comparison can be derived from one 8 µm capture. RCTD and landmark registration also require additional metadata or assays. Treat their numerical checks separately from standard upload support.
-- Xenium cell feature HDF5 control panels work for assigned counts. Single-section centroid and area import is available through the preparation script. Q20 and nuclear overlap summaries are available for matched CSV files. Simple cell polygons are supported. Selected assigned Q20 positions are supported. Full segmentation masks remain open.
+- Xenium cell feature HDF5 control panels work for assigned counts. Single-section centroid and area import is available through the preparation script. Q20 and nuclear overlap summaries are available for matched CSV files. Simple and disjoint multi-part polygons are supported. Selected assigned Q20 positions are supported. Full segmentation masks remain open.
 - The authors’ [NicheNet resources](https://doi.org/10.5281/zenodo.7074290) returned HTTP 403 from this workspace. NATMI estimates specificity and CellChat compares inferred networks. Neither substitutes for ligand-to-target activity or MultiNicheNet donor modeling.
 - [CopyKAT](https://github.com/navinlabcode/copykat/blob/01924c0999bb660064da8d3e1561615ac6efb76f/R/copykat.R) writes multiple files directly. Review return-value-only alternatives and reference gene-order requirements before packaging. RNA velocity now accepts matched spliced and unspliced feature types in one capture.
 
 ### Open work
 
 - [NicheNet](https://doi.org/10.1038/s41592-019-0667-5) and [MultiNicheNet](https://github.com/saeyslab/multinichenetr) need offline species-specific resources. Single-ligand NicheNet accepts local priors. Two-population MultiNicheNet group ranking includes expression specificity. Specimen profiles are available. Full-resource validation and broader population panels remain open. The comparison workflow below covers descriptive CellChat.
-- Xenium multi-part polygons, whole-slide HD 2 µm import and image segmentation, landmark-free deformable tissue registration, direct two-input reference jobs and more general covariate models remain open. Verify input contracts before extending these workflows.
+- Xenium polygons with holes, whole-slide HD 2 µm import and image segmentation, landmark-free deformable tissue registration, direct two-input reference jobs and more general covariate models remain open. Verify input contracts before extending these workflows.
 - Reassess RNA velocity, CNV, raw repertoire import and motif-pruned regulatory networks against literature and available data types before declaring coverage complete.
 
 ## Continued verification
@@ -604,3 +604,7 @@ Extended the [Seurat neighborhood workflow](https://satijalab.org/seurat/article
 ### spatial-spotlight · verified locally with SPOTlight 1.14.0
 
 [Elosua-Bayes et al.](https://doi.org/10.1093/nar/gkab043) and the [kidney vignette](https://github.com/bioc/SPOTlight/blob/fb783eb6f77ff1eac00c5885bd6b79c5ffd1f7bd/vignettes/SPOTlight_kidney.Rmd#L196-L217) use reference markers to initialize nonnegative matrix factorization. RCTD instead fits mixtures with platform correction. This marker-only fit requires sufficient coverage of every reference class. On the shared HDF5 fixture with reordered features, 30 pure spots matched their dominant type. Ten equal mixtures averaged 0.49690, 0.50127 and 0.00183. Weights summed to one and rare or missing reference labels failed. Independent tissue validation remains open.
+
+### xenium-morphology 1.1.0 · disconnected cell outlines
+
+Preserve explicit part_id through Parquet projection, CSV, HDF5 and the worker. Aggregate disjoint outer rings by area, use the parallel-axis theorem for the second moment and a common convex hull for solidity. Two 2 µm squares four micrometers apart gave area 8 µm², perimeter 16 µm, solidity 2/3 and second moment 14/3 µm². Touching, crossing and nested rings failed. Both morphology and downstream dispersion fixtures passed, as did all five Parquet cases. Holes and full segmentation masks remain open. No extra method counted.

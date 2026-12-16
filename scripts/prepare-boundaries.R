@@ -1,4 +1,4 @@
-# Append one ordered, simple cell polygon per barcode after geometry preparation.
+# Append ordered disjoint cell polygons per barcode after geometry preparation.
 prepare_boundaries <- function(capture,boundaries,output) {
   if (file.exists(output)) stop("Choose a new output path.")
   d <- utils::read.csv(boundaries,colClasses="character",check.names=FALSE,
@@ -11,7 +11,7 @@ prepare_boundaries <- function(capture,boundaries,output) {
   on.exit(unlink(temp))
   h <- hdf5r::H5File$new(temp,mode="r+")
   tryCatch({
-    if (!h$exists("matrix/cairn_xenium_v1") || h$exists("matrix/cairn_boundaries_v1"))
+    if (!h$exists("matrix/cairn_xenium_v1") || h$exists("matrix/cairn_boundaries_v1") || h$exists("matrix/cairn_boundaries_v2"))
       stop("Start with Xenium geometry and no previous polygons.")
     ids <- h[["matrix/barcodes"]][]
     if (anyDuplicated(ids) || !setequal(ids,d$cell_id)) stop("Expected all matrix barcodes exactly.")
@@ -19,7 +19,12 @@ prepare_boundaries <- function(capture,boundaries,output) {
     n <- tabulate(index,length(ids))
     xy <- cbind(as.numeric(d$vertex_x),as.numeric(d$vertex_y))
     if (any(n<3 | n>129) || any(!is.finite(xy))) stop("Check polygon sizes and coordinates.")
-    h[["matrix/cairn_boundaries_v1"]] <- cbind(index,xy)
+    if ("part_id" %in% names(d)) {
+      if (anyNA(d$part_id) || any(!grepl("^[A-Za-z0-9_.-]{1,64}$",d$part_id)))
+        stop("Supply complete polygon part IDs.")
+      part <- match(d$part_id,unique(d$part_id))
+      h[["matrix/cairn_boundaries_v2"]] <- cbind(index,xy,part)
+    } else h[["matrix/cairn_boundaries_v1"]] <- cbind(index,xy)
   },finally=h$close_all())
   if (!file.copy(temp,output,overwrite=FALSE)) stop("Choose a new output path.")
 }

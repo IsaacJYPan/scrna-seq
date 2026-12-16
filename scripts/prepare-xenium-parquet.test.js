@@ -42,3 +42,8 @@ it('leaves no output on malformed data',async () => {
   await expect(convert('cells',input,output)).rejects.toThrow(/x_centroid/)
   expect(readdirSync(dir)).toEqual(['in.parquet'])
 })
+it('preserves explicit polygon part IDs without guessing from vertex order',async () => {
+  write({cell_id:['a','a'],vertex_x:[3,2],vertex_y:[2,1],part_id:['01','02']})
+  await convert('cell_boundaries',input,output)
+  expect(read()).toBe('cell_id,vertex_x,vertex_y,part_id\n"a",3,2,"01"\n"a",2,1,"02"\n')
+})

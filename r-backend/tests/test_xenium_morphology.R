@@ -68,3 +68,23 @@ v[i[c(2,3)],] <- v[i[c(3,2)],]
 bad@misc$xenium_boundaries <- v
 stopifnot(grepl("intersecting",tryCatch(run(bad),error=conditionMessage)),
           inherits(try(load_cells(subset(boundary,cell_id!="cell4")),silent=TRUE),"try-error"))
+# A pair of disjoint 2 x 2 squares with centroids four micrometers apart.
+parts <- transform(boundary,part_id="a")
+extra <- transform(subset(parts,cell_id=="cell3"),part_id="b",vertex_x=vertex_x+4)
+b <- load_cells(rbind(parts,extra[nrow(extra):1,]))
+multi <- run(b)$cells
+pair <- subset(multi,cell=="cell3")
+stopifnot(nrow(pair)==1,pair$area_um2==8,pair$perimeter_um==16,
+          abs(pair$center_x-63)<1e-9,abs(pair$center_y-11)<1e-9,
+          abs(pair$solidity-2/3)<1e-9,abs(pair$moment_um2-14/3)<1e-9)
+bad_part <- function(offset,scale=1) {
+  broken <- b
+  vertices <- b@misc$xenium_boundaries
+  idx <- vertices[,4]==2
+  vertices[idx,2] <- 60+offset+scale*(vertices[idx,2]-64)
+  vertices[idx,3] <- 11+scale*(vertices[idx,3]-11)
+  broken@misc$xenium_boundaries <- vertices
+  tryCatch(run(broken),error=conditionMessage)
+}
+stopifnot(grepl("touch",bad_part(2)),grepl("cross",bad_part(1)),
+          grepl("Nested",bad_part(.5,.25)))
