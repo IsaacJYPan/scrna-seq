@@ -43,6 +43,7 @@ Run `npm run test:r-trusted-numerics` from a checkout with R and the trusted dep
 | Through communication-permutation | All 94 approval, worker, inspection, trust and release tests passed against temporary PostgreSQL. |
 | Through xenium-transcripts | All 94 approval, worker, inspection, trust and release tests passed against temporary PostgreSQL with a 30-second timeout. |
 | Through communication-multinichenet | All 94 approval, worker, inspection, trust and release tests passed with PostgreSQL and a 30-second timeout. |
+| Through donor-influence | At 90 entries all 94 approval, worker, inspection, trust and release tests passed with PostgreSQL and a 30-second timeout. |
 | Numerical rerun through communication-permutation | All 69 R fixtures passed together. Subsequent fixtures were run individually. |
 | Other numerical checks | LISI, SPARK-X, rigid registration, Xenium controls, cross-L and HD segment aggregation passed individual numerical fixtures. The HD segment fixture also exercises SPARK-X. |
 | Runtime boundary | Numerical tests used local R and the indicated package versions. No production image or approved project execution is implied. Packages and built-in approvals must be refreshed after code changes. |
@@ -240,7 +241,7 @@ After reviewing barcode calls, run subset-cells on emptydrops_call and keep none
 
 [tradeSeq patternTest](https://github.com/bioc/tradeSeq/blob/7eea99e915958402e5e9f71b3015d43fe52e20e8/vignettes/tradeSeq.Rmd#L170-L187). The branch-patterns workflow starts with an embedding, a justified root and two endpoints. Refit from an original analysis to save unmasked curve times for every cell. Use the masked values for lineage membership displays. The existing association test asks whether one lineage changes over time. The joint pattern test compares two fitted curves, including intermediate differences. Check branch support and comparable progression, and inspect convergence. Inferred paths and cells do not provide independent donor replication. In a 240-cell simulation the two branch markers were excluded by an initial prevalence ranking. The method now tests the entire detection-filtered set or stops above the cap. With all 40 genes, both markers ranked first and second. Tests check actual Slingshot paths, missing curve information, invalid weights and overwrite protection.
 
-The checked-in catalog reached its previous 60-method limit. The library loader now allows up to 90 reviewed methods. Existing per-method validation, digest checks, parameter limits and runtime resource controls remain in place. The boundary test rejects a 91-entry catalog.
+The checked-in catalog reached its previous 60-method limit. The library loader was initially expanded to 90 methods. Existing per-method validation, digest checks, parameter limits and runtime resource controls remain in place. The boundary test rejects a 91-entry catalog.
 
 ### chromosome-expression · verified with org.Hs.eg.db 3.20.0
 
@@ -489,3 +490,9 @@ The fixture recovered 75 low-depth high-fraction cells in population A and flagg
 [DESeq2 outlier guidance](https://github.com/bioc/DESeq2/blob/d90821a3153a27b2a6b727df7188ea7a5b8929fd/vignettes/DESeq2.Rmd#L1907-L1959) motivates checking whether one donor dominates individual genes. Fit independent donors within one selected population without automatic replacement. The 99th percentile F reference summarizes large distances. Interpret it descriptively, especially with continuous exposures. Design leverage uses the unweighted model matrix. Review raw counts and clinical context before a prespecified sensitivity analysis. In contrast, pseudobulk-quality-weights estimates precision across genes and adjusts the model.
 
 The fixture detected donor D5 for all 12 spiked genes among 16 donors, retained the original extreme counts and ranked D5 first in both group and continuous models. Checked F reference, leverage sums, confounded batch and conflicting donor labels.
+
+### network-wgcna · verified with WGCNA 1.73
+
+[WGCNA](https://doi.org/10.1186/1471-2105-9-559) and [blockwiseModules](https://github.com/cran/WGCNA/blob/61a2a7d38d88316d34bc75249cf1849cae33ab2e/man/blockwiseModules.Rd) model co-expression. The [hdWGCNA tutorial](https://github.com/smorabit/hdWGCNA/blob/099a331b2d93e39b349f381905d422bfd11f97b2/vignettes/basic_tutorial.Rmd#L289-L367) discusses signed networks and power selection. Use one cell type, one profile per independent donor and at least 20 donors. This implementation uses TMM log CPM donor pseudobulks instead of metacells. Investigate batch effects before interpreting modules. GENIE3 scores candidate directed edges, while these modules describe undirected association. Report power sensitivity, review module stability and avoid outcome-based feature selection.
+
+Power 8 recovered two of three planted modules among 40 donors. At power 12 all three groups of 50 genes were assigned to distinct modules and absolute eigengene correlations with planted signals exceeded 0.95. Both settings are exercised. The fixture rejects too few donors or expressed genes. The reviewed catalog reached 90 methods with donor-influence, so the catalog ceiling and its rejection test now cover 120 methods and reject 121. Individual method limits and digest checks remain in place.

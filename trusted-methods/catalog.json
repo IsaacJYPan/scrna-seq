@@ -11756,6 +11756,140 @@
         "trusted:annotate-singler",
         "trusted:score-ucell"
       ]
+    },
+    {
+      "key": "network-wgcna",
+      "version": "1.0.0",
+      "title": "Donor co-expression modules with WGCNA",
+      "summary": "Detect signed gene modules and summarize expression by independent donor within one preselected population.",
+      "category": "scoring",
+      "modalities": [
+        "scrna",
+        "snrna"
+      ],
+      "entry": "methods/network-wgcna.R",
+      "packages": [
+        "WGCNA",
+        "edgeR",
+        "SeuratObject",
+        "Matrix"
+      ],
+      "provenance": {
+        "kind": "paper-repository",
+        "title": "WGCNA signed networks and blockwise module detection",
+        "url": "https://github.com/cran/WGCNA/blob/61a2a7d38d88316d34bc75249cf1849cae33ab2e/man/blockwiseModules.Rd",
+        "upstream": "WGCNA blockwiseModules",
+        "reviewedAgainst": "cran/WGCNA 61a2a7d38d88316d34bc75249cf1849cae33ab2e",
+        "citation": "Langfelder and Horvath. WGCNA: an R package for weighted correlation network analysis. BMC Bioinformatics, 2008.",
+        "doi": "10.1186/1471-2105-9-559"
+      },
+      "deviations": [
+        "Aggregate one population by independent donor with at least 20 donors. Apply TMM log CPM and keep variable genes detected at one CPM in half the donors. No batches, repeated visits or phenotypic prefiltering.",
+        "Use a signed Pearson network, signed topological overlap and a single block. Select power in advance. Module 0 is unassigned. Membership is correlation with the module eigengene. No causal edges or trait tests."
+      ],
+      "parameters": [
+        {
+          "key": "donor-column",
+          "type": "text",
+          "pattern": "column",
+          "maxLength": 64,
+          "default": "donor_code",
+          "role": "design",
+          "label": "Donor column"
+        },
+        {
+          "key": "min-cells",
+          "type": "integer",
+          "min": 5,
+          "max": 10000,
+          "default": 20,
+          "role": "design",
+          "label": "Cells per donor"
+        },
+        {
+          "key": "max-genes",
+          "type": "integer",
+          "min": 100,
+          "max": 5000,
+          "default": 2000,
+          "role": "design",
+          "label": "Variable genes"
+        },
+        {
+          "key": "module-size",
+          "type": "integer",
+          "min": 10,
+          "max": 200,
+          "default": 30,
+          "role": "design",
+          "label": "Minimum module size"
+        },
+        {
+          "key": "power",
+          "type": "integer",
+          "min": 1,
+          "max": 30,
+          "default": 12,
+          "role": "design",
+          "label": "Signed soft threshold power"
+        },
+        {
+          "key": "seed",
+          "type": "integer",
+          "min": 0,
+          "max": 2147483647,
+          "default": 1,
+          "role": "tuning",
+          "label": "Random seed"
+        }
+      ],
+      "outputs": {
+        "summary": {
+          "type": "metrics",
+          "label": "Summary"
+        },
+        "genes": {
+          "type": "table",
+          "label": "Module assignment and membership"
+        },
+        "eigengenes": {
+          "type": "table",
+          "label": "Module eigengenes by donor"
+        }
+      },
+      "summaryOutput": "summary",
+      "metrics": [
+        {
+          "key": "n_donors",
+          "label": "independent donors",
+          "kind": "quality"
+        },
+        {
+          "key": "n_modules",
+          "label": "modules",
+          "kind": "descriptive"
+        },
+        {
+          "key": "n_unassigned",
+          "label": "unassigned genes",
+          "kind": "quality"
+        }
+      ],
+      "resources": {
+        "cpus": 1,
+        "memoryMiB": 8192,
+        "maxWallSeconds": 1800
+      },
+      "accepts": [
+        "seurat-multisample",
+        "trusted:subset-cells",
+        "trusted:recluster-integrate",
+        "trusted:label-clusters",
+        "trusted:cell-cycle",
+        "trusted:module-score",
+        "trusted:annotate-singler",
+        "trusted:score-ucell"
+      ]
     }
   ]
 }

@@ -65,6 +65,7 @@ See the [study-design review](../docs/study-designs.md) for assay-specific examp
 | `score-aucell` | AUCell vignette | sc/snRNA | Per-cell signature recovery AUC |
 | `sample-gsva` | GSVA vignette | sc/snRNA | Sample-level GSVA or ssGSEA enrichment |
 | `sample-mds` | limma plotMDS | sc/snRNA | Sample distances and ordination |
+| `network-wgcna` | WGCNA blockwiseModules | scRNA, snRNA | Detect signed modules from independent donor profiles |
 | `donor-influence` | DESeq2 Cook’s distance | scRNA, snRNA | Assess donor influence and leverage before interpretation |
 | `qc-dropletqc` | DropletQC author workflow | scRNA, snRNA | Nuclear fraction and optional whole-cell damage assessment |
 | `qc-miqc` | Hippen et al. miQC | scRNA | Model mitochondrial fraction jointly with detected genes |
