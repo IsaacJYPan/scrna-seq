@@ -1,3 +1,4 @@
+// @vitest-environment node
 import { expect, it, beforeEach, afterEach } from 'vitest'
 import { parquetWriteBuffer } from 'hyparquet-writer'
 import { gunzipSync } from 'node:zlib'
