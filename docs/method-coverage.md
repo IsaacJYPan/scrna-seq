@@ -355,3 +355,9 @@ Verified real fgsea 1.36.2 against offline msigdbr 7.5.1 Hallmark data. Recovere
 ### doublets-scdblfinder · existing workflow verification
 
 scDblFinder 1.24.10 with XGBoost 3.2.1.1 recovered all 40 planted mixed profiles with one false positive across two interleaved captures. An initial positional test incorrectly assumed Seurat had reordered a subset. The fixture now builds an interleaved matrix and scores by barcode. Verified per-capture totals, preserved cell order, missing labels and rerun protection. This test covers random artificial doublets. Homotypic doublets can remain undetected.
+
+### communication-permutation · verified with offline CellChatDB
+
+[CellPhoneDB](https://doi.org/10.1038/s41596-020-0292-x), [Squidpy](https://github.com/scverse/squidpy/blob/bc94c0c54d0b07d4bc7fcf7d685644e3272d861b/src/squidpy/gr/_ligrec.py) and the [LIANA benchmark](https://doi.org/10.1038/s41467-022-30755-0) distinguish cell-label specificity from magnitude. This adaptation uses the offline CellChatDB secreted catalog, not the CellPhoneDB database. Take the lowest subunit mean within each permuted cell type. NATMI uses single-gene products. Use communication-pseudobulk for replicated comparisons. This test assumes exchangeable cells in a single specimen. Use a true specimen column when available. Blank falls back to sample_id.
+
+On 120 synthetic cells, TGFB1 and the two-subunit TGFBR1/TGFBR2 complex matched the hand-calculated limiting-subunit score of 7.076955. With 199 shuffles, P was 0.005 and BH 0.01 across two measured pairs. A silent ligand received P=1. Rejected a missing subunit and pooled samples, including automatic sample_id detection. Permutation count limits resolution. No target prediction or causal interpretation.

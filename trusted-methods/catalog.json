@@ -9440,6 +9440,156 @@
         "trusted:visium-hd-sketch",
         "trusted:visium-hd-segments"
       ]
+    },
+    {
+      "key": "communication-permutation",
+      "version": "1.0.0",
+      "title": "Complex-aware ligand–receptor permutation test",
+      "summary": "Test a sender and receiver pair against shuffled cell labels within one specimen, including multimeric receptors.",
+      "category": "scoring",
+      "modalities": [
+        "scrna",
+        "snrna"
+      ],
+      "entry": "methods/communication-permutation.R",
+      "packages": [
+        "CellChat",
+        "SeuratObject",
+        "Matrix"
+      ],
+      "provenance": {
+        "kind": "paper-repository",
+        "title": "Squidpy ligand–receptor permutation test and CellPhoneDB complex policy",
+        "url": "https://github.com/scverse/squidpy/blob/bc94c0c54d0b07d4bc7fcf7d685644e3272d861b/src/squidpy/gr/_ligrec.py",
+        "upstream": "scverse/squidpy src/squidpy/gr/_ligrec.py",
+        "citation": "Efremova et al. CellPhoneDB: inferring cell-cell communication from combined expression of multi-subunit ligand-receptor complexes. Nature Protocols, 2020.",
+        "doi": "10.1038/s41596-020-0292-x",
+        "reviewedAgainst": "scverse/squidpy bc94c0c54d0b07d4bc7fcf7d685644e3272d861b"
+      },
+      "deviations": [
+        "Adapt the CellPhoneDB statistic with secreted interactions from offline CellChatDB. Score the minimum log-normalized subunit mean in each group anew in every permutation. Exclude incomplete complexes. Omit cofactors.",
+        "Use one specimen and a prespecified sender and receiver. Count ties as exceedances and add one to numerator and denominator. Give low-detection pairs P=1 and apply BH across all complete pairs. This tests label association, with no condition or causal inference."
+      ],
+      "parameters": [
+        {
+          "key": "sample-column",
+          "label": "Specimen column (blank for one capture)",
+          "type": "text",
+          "pattern": "column",
+          "role": "design",
+          "maxLength": 64,
+          "default": ""
+        },
+        {
+          "key": "cell-type-column",
+          "label": "Cell type",
+          "type": "text",
+          "pattern": "column",
+          "role": "design",
+          "maxLength": 64,
+          "default": "cell_type"
+        },
+        {
+          "key": "sender",
+          "label": "Sender label",
+          "type": "text",
+          "pattern": "labels",
+          "role": "design",
+          "maxLength": 40,
+          "default": "A"
+        },
+        {
+          "key": "receiver",
+          "label": "Receiver label",
+          "type": "text",
+          "pattern": "labels",
+          "role": "design",
+          "maxLength": 40,
+          "default": "B"
+        },
+        {
+          "key": "species",
+          "label": "Gene symbol species",
+          "type": "choice",
+          "role": "design",
+          "options": [
+            "human",
+            "mouse"
+          ],
+          "default": "human"
+        },
+        {
+          "key": "min-cells",
+          "type": "integer",
+          "min": 2,
+          "max": 10000,
+          "default": 10,
+          "role": "design",
+          "label": "Minimum cells per type per sample"
+        },
+        {
+          "key": "min-fraction",
+          "type": "number",
+          "min": 0.001,
+          "max": 1,
+          "default": 0.1,
+          "role": "design",
+          "label": "Detection fraction in each partner"
+        },
+        {
+          "key": "permutations",
+          "type": "integer",
+          "min": 99,
+          "max": 10000,
+          "default": 999,
+          "role": "design",
+          "label": "Label permutations"
+        }
+      ],
+      "outputs": {
+        "summary": {
+          "type": "metrics",
+          "label": "Summary"
+        },
+        "results": {
+          "type": "table",
+          "label": "Secreted signaling candidates"
+        }
+      },
+      "summaryOutput": "summary",
+      "metrics": [
+        {
+          "key": "n_pairs",
+          "label": "complete measured pairs",
+          "kind": "quality"
+        },
+        {
+          "key": "n_eligible",
+          "label": "passing detection threshold",
+          "kind": "quality"
+        },
+        {
+          "key": "n_significant",
+          "label": "significant tests",
+          "kind": "inferential"
+        }
+      ],
+      "resources": {
+        "cpus": 1,
+        "memoryMiB": 8192,
+        "maxWallSeconds": 1800
+      },
+      "accepts": [
+        "seurat-qc-cluster",
+        "seurat-multisample",
+        "trusted:subset-cells",
+        "trusted:recluster-integrate",
+        "trusted:label-clusters",
+        "trusted:cell-cycle",
+        "trusted:module-score",
+        "trusted:annotate-singler",
+        "trusted:score-ucell"
+      ]
     }
   ]
 }

@@ -4,6 +4,7 @@ import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 const root = fileURLToPath(new URL('../', import.meta.url));
 const fixtures = [
+  'communication_permutation',
   'doublets_scdblfinder',
   'characterize_groups',
   'spatial_local_moran',
