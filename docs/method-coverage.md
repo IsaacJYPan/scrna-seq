@@ -56,7 +56,7 @@ Run `npm run test:r-trusted-numerics` from a checkout with R and the trusted dep
 ### Open work
 
 - [NicheNet](https://doi.org/10.1038/s41592-019-0667-5) and [MultiNicheNet](https://github.com/saeyslab/multinichenetr) need offline species-specific resources. The comparison workflow below covers descriptive CellChat.
-- Xenium polygon and molecule import, whole-slide HD 2 µm import and image segmentation, automatic and deformable tissue registration, external reference files and more general covariate models remain open. Verify input contracts before extending these workflows.
+- Xenium polygon and molecule import, whole-slide HD 2 µm import and image segmentation, deformable tissue registration, external reference files and more general covariate models remain open. Verify input contracts before extending these workflows.
 - Reassess RNA velocity, CNV, raw repertoire import and motif-pruned regulatory networks against literature and available data types before declaring coverage complete.
 
 ## Continued verification
@@ -414,3 +414,9 @@ In 36 synthetic specimens all eight planted peaks were recovered at zero, the me
 [Anderson](https://doi.org/10.1111/j.1442-9993.2001.01070.pp.x) and the [vegan manual](https://github.com/vegandevs/vegan/blob/29d863aa0995c0d563dabffd55a72d1dffe5044d/man/adonis.Rd) support a global distance-based comparison. Use one relative count vector per specimen with harmonized labels. Pool fields within the sampling unit. Strong dispersion differences or unequal sampling can complicate interpretation. Inspect group distances to medians. Compare with propeller for individual types and sample-diversity for within-sample heterogeneity. For paired specimens, fit donor first and restrict permutations to swaps within donors.
 
 Eight synthetic pairs yielded 255 nonidentity permutations and P = 2/256 for a planted shift. The unrestricted branch yielded P = 0.001 on the same counts as a numerical check. Incomplete pairs, inconsistent specimen labels and identical compositions were rejected.
+
+### spatial-icp · verified with RANN 2.6.2
+
+[STUtility point alignment](https://github.com/jbergenstrahle/STUtility/blob/9a8f421499e58b13340ee386db07b0eba923c88c/R/Rigid_transformation.R) and [ICP](https://doi.org/10.1109/34.121791). Supply two sections in one prepared object with comparably sampled, asymmetric tissue masks and common physical units. Prefer spatial-register when matched landmarks exist. Inspect registered_x and registered_y against anatomical features before use. For a moving row vector p, compute p R + (dx, dy) using the returned matrix. Native coordinates and images are unchanged. Symmetry, tissue loss, differences in scale and deformation can invalidate an apparently close match. No expression or image alignment is performed.
+
+The test recovered all 120 shuffled correspondences after rotation and translation, with RMSE below 1e-9. Adding coordinate noise gave RMSE 0.0146 and 119/120 reference coverage. Duplicate coordinates, collinear points and a single section were rejected.

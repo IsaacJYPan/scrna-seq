@@ -65,6 +65,7 @@ See the [study-design review](../docs/study-designs.md) for assay-specific examp
 | `score-aucell` | AUCell vignette | sc/snRNA | Per-cell signature recovery AUC |
 | `sample-gsva` | GSVA vignette | sc/snRNA | Sample-level GSVA or ssGSEA enrichment |
 | `sample-mds` | limma plotMDS | sc/snRNA | Sample distances and ordination |
+| `spatial-icp` | STUtility iterative closest points | Visium, imaging | Align two overlapping sections from tissue coordinates |
 | `composition-permanova` | vegan adonis2 | scRNA, snRNA, imaging | Test overall composition with independent or paired specimens |
 | `pseudobulk-curvature` | edgeR joint QL test | scRNA, snRNA | Test departures from log-linear trends across independent samples |
 | `xenium-transcripts` | Seurat ReadXenium QV convention | Xenium | Check Q20 retention, assignment and nuclear overlap |

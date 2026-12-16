@@ -10417,6 +10417,134 @@
         "trusted:spatial-niches",
         "trusted:annotate-singler"
       ]
+    },
+    {
+      "key": "spatial-icp",
+      "version": "1.0.0",
+      "title": "Rigid section alignment by iterative closest points",
+      "summary": "Align two similarly sampled sections from their physical coordinates without landmark labels.",
+      "category": "spatial",
+      "modalities": [
+        "visium",
+        "imaging"
+      ],
+      "entry": "methods/spatial-icp.R",
+      "packages": [
+        "RANN",
+        "SeuratObject"
+      ],
+      "provenance": {
+        "kind": "paper-repository",
+        "title": "STUtility rigid point matching",
+        "url": "https://github.com/jbergenstrahle/STUtility/blob/9a8f421499e58b13340ee386db07b0eba923c88c/R/Rigid_transformation.R",
+        "upstream": "STUtility R/Rigid_transformation.R icpmat",
+        "reviewedAgainst": "jbergenstrahle/STUtility 9a8f421499e58b13340ee386db07b0eba923c88c",
+        "citation": "Besl and McKay. A method for registration of 3-D shapes. IEEE Transactions on Pattern Analysis and Machine Intelligence, 1992.",
+        "doi": "10.1109/34.121791"
+      },
+      "deviations": [
+        "Use 20 to 20000 selected 2D tissue points per section in the same units. Initialize from principal axes and eight rotations. Use RANN and a rigid SVD update with no scaling, mirroring or deformation.",
+        "Select by bidirectional nearest-point RMSE. The closest point can be shared by several observations. Check independent landmarks, orientation, tissue overlap and sampling density. Symmetry can yield misleadingly small errors."
+      ],
+      "parameters": [
+        {
+          "key": "field-column",
+          "label": "Field or section ID",
+          "type": "text",
+          "pattern": "column",
+          "role": "design",
+          "maxLength": 64,
+          "default": "field"
+        },
+        {
+          "key": "x-column",
+          "label": "Horizontal coordinate",
+          "type": "text",
+          "pattern": "column",
+          "role": "design",
+          "maxLength": 64,
+          "default": "x"
+        },
+        {
+          "key": "y-column",
+          "label": "Vertical coordinate",
+          "type": "text",
+          "pattern": "column",
+          "role": "design",
+          "maxLength": 64,
+          "default": "y"
+        },
+        {
+          "key": "reference",
+          "label": "Reference field",
+          "type": "text",
+          "pattern": "labels",
+          "role": "design",
+          "maxLength": 40,
+          "default": "A"
+        },
+        {
+          "key": "moving",
+          "label": "Moving field",
+          "type": "text",
+          "pattern": "labels",
+          "role": "design",
+          "maxLength": 40,
+          "default": "B"
+        }
+      ],
+      "outputs": {
+        "summary": {
+          "type": "metrics",
+          "label": "Summary"
+        },
+        "analysis": {
+          "type": "rds",
+          "label": "Registered coordinates"
+        },
+        "transform": {
+          "type": "table",
+          "label": "Row-vector rotation and translation"
+        },
+        "matches": {
+          "type": "table",
+          "label": "Closest reference points"
+        }
+      },
+      "summaryOutput": "summary",
+      "metrics": [
+        {
+          "key": "rmse",
+          "label": "bidirectional RMSE",
+          "kind": "quality"
+        },
+        {
+          "key": "iterations",
+          "label": "iterations",
+          "kind": "quality"
+        },
+        {
+          "key": "coverage",
+          "label": "fraction of reference points selected",
+          "kind": "quality"
+        }
+      ],
+      "resources": {
+        "cpus": 1,
+        "memoryMiB": 16384,
+        "maxWallSeconds": 5400
+      },
+      "accepts": [
+        "spatial-seurat",
+        "trusted:subset-cells",
+        "trusted:recluster-integrate",
+        "trusted:label-clusters",
+        "trusted:module-score",
+        "trusted:annotate-singler",
+        "trusted:spatial-banksy",
+        "trusted:spatial-niches",
+        "trusted:visium-hd-sketch"
+      ]
     }
   ]
 }
