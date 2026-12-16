@@ -156,7 +156,6 @@ run_seurat_pipeline_core <- function(p, read_gene_expression, output_path,
     }
     section <- attr(layers,"section_fields",exact=TRUE)
     if (!is.null(section)) {
-      if (!multi_sample) stop("Upload prepared sections in a multi-sample job.")
       obj <- SeuratObject::AddMetaData(obj,section[colnames(obj),,drop=FALSE])
       obj$field <- project
     }

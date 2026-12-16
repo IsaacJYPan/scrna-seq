@@ -333,3 +333,9 @@ Methods run through the [isolated R runtime](../docs/deployment.md#optional-expe
 Running a library method does **not** need the `expert_r.execute` grant, because
 no caller code runs. Some methods need packages beyond the base image, listed in
 each catalog entry's `packages` field.
+
+### Complete filtered HD sections with existing labels
+
+Run `Rscript scripts/prepare-hd-cells.R filtered_feature_bc_matrix.h5 labels.csv cells.h5` on the square_002um matrix locally with hdf5r and Matrix. Provide barcode and segment_id columns covering **every filtered barcode**, one positive integer per segment (up to nine digits) or 0 for background. Use one library and 2 to 200000 nonempty segments with distinct centroids. Inspect assigned and background UMI totals. This streams counts and sums hard assignments with no expansion. Keep enough RAM for all barcode labels, column pointers and the final sparse segment matrix. For fractional or ambiguous labels use the regional workflow.
+
+Upload cells.h5 as a single 10x capture or one per sample. Segment identifiers become barcodes. Coordinates are unweighted bin centers in array micrometers (x, y and field metadata). Select RNA and metadata coordinates. For spatial methods accepting `trusted:subset-cells`, first select the field or annotated population with subset-cells. Check each method's size limit. No tissue image accompanies these data.

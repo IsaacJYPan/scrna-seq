@@ -66,7 +66,7 @@ Run `npm run test:r-trusted-numerics` from a checkout with R and the trusted dep
 ### Open work
 
 - [NicheNet](https://doi.org/10.1038/s41592-019-0667-5) and [MultiNicheNet](https://github.com/saeyslab/multinichenetr) need offline species-specific resources. Single-ligand NicheNet accepts local priors. Two-population MultiNicheNet group ranking includes expression specificity. Specimen profiles are available. Full-resource validation and broader population panels remain open. The comparison workflow below covers descriptive CellChat.
-- Whole-slide HD 2 µm import and image segmentation, full-resolution deformable image registration, direct two-input reference jobs and more general covariate models remain open. Verify input contracts before extending these workflows.
+- Raw whole-slide HD bin upload and image segmentation, full-resolution deformable image registration, direct two-input reference jobs and more general covariate models remain open. Verify input contracts before extending these workflows.
 - Reassess RNA velocity, CNV, raw repertoire import and motif-pruned regulatory networks against literature and available data types before declaring coverage complete.
 
 ## Continued verification
@@ -654,3 +654,9 @@ On a shuffled 120-point nonlinear warp, the 15th update matched [pycpd](https://
 ### Xenium morphology 1.2.0 · nested ring support
 
 Use the [even-odd rule](https://www.w3.org/TR/SVG2/painting.html#FillRuleProperty) only with explicit ring IDs and known nesting semantics. Perimeter includes inner boundaries. Signed areas weight centroid and second moment. The end-to-end geometry fixture passed with either orientation of a unit square inside a two-micrometer square (area 3, perimeter 12, moment 5/6), an island restoring 0.25 square micrometers, and default rejection of nesting. Contact and intersection remain invalid. This extends the existing method.
+
+### Whole-section HD input checkpoint
+
+[Bin2cell](https://doi.org/10.1093/bioinformatics/btae546) motivates collapsing bins before analysis. The [local converter](../scripts/prepare-hd-cells.R) streams sparse counts for all filtered 2 µm bins with supplied hard labels. It keeps the barcode map and cell totals in memory. The worker accepts validated section coordinates on single captures as well as multi-section jobs. Raw whole-slide bin upload remains outside the server contract.
+
+With shuffled labels and six blocks, 5100 assigned and 1665 background UMIs reconciled exactly, including the loaded coordinates. Missing and duplicated barcodes failed. The multi-section regression passed. A separate sparse simulation of one million bins and 50000 segments returned 500000 entries of two UMIs each. This tests scale on synthetic data only. No additional method counted.

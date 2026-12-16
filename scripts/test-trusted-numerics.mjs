@@ -46,6 +46,7 @@ const fixtures = [
   'xenium_transcripts',
   'expression_cbs',
   "hd_region",
+  "hd_cells",
   'differential_mast',
   'clonotype_expansion',
   'xenium_geometry',
