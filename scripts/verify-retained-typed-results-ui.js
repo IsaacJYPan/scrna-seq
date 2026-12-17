@@ -17,7 +17,9 @@ const sha = bytes => crypto.createHash('sha256').update(bytes).digest('hex');
 
 async function main() {
   const image = process.env.EXPERT_R_SANDBOX_IMAGE;
-  const checkpoint = path.resolve(process.env.RETAINED_PBMC_CHECKPOINT || path.join(root, 'scratch/guided-demo-local-1791760118078/pbmc-template/checkpoint.rds'));
+  // A real PBMC3k demo checkpoint (the guided-demo template's checkpoint.rds); there is no default location.
+  if (!process.env.RETAINED_PBMC_CHECKPOINT) throw new Error('Set RETAINED_PBMC_CHECKPOINT to a prepared PBMC3k demo checkpoint.rds.');
+  const checkpoint = path.resolve(process.env.RETAINED_PBMC_CHECKPOINT);
   const directory = path.join(root, 'playwright/report', 'retained-typed-' + Date.now()); fs.mkdirSync(directory, { recursive: true });
   const port = await freePort(), brokerToken = crypto.randomBytes(32).toString('hex');
   const checks = [], screenshots = [], themes = {}, errors = [], requests = [], assets = {}, responses = [], imageResponses = [], uiMeasurements = {};
