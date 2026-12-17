@@ -2,7 +2,7 @@
 
 | Document field | Value |
 | --- | --- |
-| Status | Proposed design; not a description of implemented agent or HPC support |
+| Status | Design record. Parts are now implemented; [agent-automation.md](agent-automation.md) describes what exists. Requirements below that it does not cover are still proposals. |
 | Repository path | `docs/spec.md` (implementation status: [agent-automation.md](agent-automation.md)) |
 | Audience | Application developers, scientific workflow maintainers, and deployment/HPC operators |
 | Repository baseline | `IsaacJYPan/scrna-seq`, commit `1bbd2c84372857af6ad9282f6ba1fb82d27043d4` |

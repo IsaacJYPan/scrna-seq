@@ -17,7 +17,7 @@ const FIGURE_EDIT_FIELDS = new Set(['title', 'collection', 'tags', 'notes']);
 // Figure metadata associated with a project, readable by members by role.
 // SECURITY: a client may NOT supply file_path / storage key / raw path here, and
 // the API never returns one — figure metadata is decoupled from any file-access
-// surface (there is intentionally no figure download route in this branch).
+// surface (there is intentionally no figure download route).
 // project_id comes from the route; the responsible actor from the session.
 const REJECTED_FIGURE_PATH_FIELDS = [
   'filePath', 'file_path', 'storageKey', 'storage_key', 'storageUri', 'storage_uri',

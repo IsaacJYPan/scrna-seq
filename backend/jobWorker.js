@@ -1035,7 +1035,7 @@ function createJobWorker(options = {}) {
           // Durable, claim-guarded metadata writers for handlers that record output.
           // Both are authorized by the live claim (worker_id + claim_token), so a handler
           // can only write to the job it currently holds. They create NO files and expose
-          // NO paths — metadata only in this branch.
+          // NO paths — metadata only.
           createArtifact: (input) =>
             db.createJobArtifactByWorker(
               jobId,

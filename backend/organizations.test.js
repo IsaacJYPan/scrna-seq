@@ -15,7 +15,7 @@ const { startServer, createUserWithToken, api } = require('./_http-test-utils');
 
 const CONFIGURED = config.hasPostgresConnection();
 
-// There is intentionally no org-member management *route* in this branch, so the
+// There is intentionally no org-member management *route*, so the
 // HTTP tests seed extra org members directly through the DB helper a future
 // org-membership route would call. `addOrgMember`/`addOrgMemberDirect` are thin
 // aliases used throughout the suite.
@@ -150,7 +150,7 @@ describe.skipIf(!CONFIGURED)('projects API', () => {
   it('lets an org admin create a project', async () => {
     const { alice, bob } = await users();
     const org = (await createOrg(alice.token)).data;
-    // Make bob an org admin directly (no org-member route in this branch).
+    // Make bob an org admin directly (no org-member route).
     await addOrgMember(org.id, bob.user.id, 'admin');
     const res = await createProject(bob.token, org.id);
     expect(res.status).toBe(201);

@@ -96,7 +96,6 @@
     "test:desktop:tunnel-ui": "node scripts/verify-desktop-tunnel-ui.js",
     "test:desktop:built-in": "node scripts/fetch-embedded-postgres.js && node scripts/verify-desktop-built-in.js",
     "test:remote-compute-browser": "npm run build && node scripts/verify-remote-compute-ui.js",
-    "test:runtime-monitor-browser": "npm run build && node scripts/verify-remote-compute-ui.js",
     "test:server-data-import-browser": "npm run build && node scripts/verify-server-data-import-ui.js",
     "test:server-import-recovery-browser": "npm run build && node scripts/verify-server-import-recovery-ui.js",
     "test:artifact-versions-browser": "node scripts/verify-artifact-versions-ui.js",

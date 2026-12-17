@@ -87,7 +87,7 @@ describe.skipIf(!CONFIGURED)('job artifacts — worker-facing create helper', ()
     await expect(createJobArtifactByWorker(c.id, 'worker_t', c.claimToken, { ...base, artifactType: 'totally_invalid' }, { now: T0 })).rejects.toThrowError(/Invalid artifactType/);
     await expect(createJobArtifactByWorker(c.id, 'worker_t', c.claimToken, { ...base, storageKind: 'object_storage' }, { now: T0 })).rejects.toThrowError(/Invalid storageKind/);
     await expect(createJobArtifactByWorker(c.id, 'worker_t', c.claimToken, { ...base, status: 'totally_invalid' }, { now: T0 })).rejects.toThrowError(/Invalid status/);
-    // object_storage is intentionally NOT accepted in this branch (no object storage).
+    // object_storage is intentionally NOT accepted (no object storage).
     expect(job).toBeTruthy();
   });
 

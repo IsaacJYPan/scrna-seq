@@ -163,7 +163,7 @@ const LINEAGE_READ_ROLES = ['owner', 'admin', 'analyst', 'viewer'];
 
 const ALLOWED_JOB_TYPES = new Set([
   // Analytical job types are creatable (queued) but have NO registered worker
-  // handler in this branch, so the worker fails them terminally with
+  // handler, so the worker fails them terminally with
   // UNSUPPORTED_JOB_TYPE (see jobWorker.js DEFAULT_HANDLERS) rather than pretending
   // to run them. Dropping them from this set would reject the job at creation and
   // break the "created → worker-unsupported" contract the tests pin down.

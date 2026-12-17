@@ -104,7 +104,7 @@ function organizationProjectRoutes({ db }) {
   });
 
   router.patch('/projects/:id', async (req, res) => {
-    // A project cannot be reparented to another org in this branch.
+    // A project cannot be reparented to another org.
     if (rejectServerControlledFields(req, res, { extra: ['organizationId', 'organization_id'] })) return;
     try {
       // owner/admin only; not-a-member → 404, member without role → 403.

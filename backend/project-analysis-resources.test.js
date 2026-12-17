@@ -819,7 +819,7 @@ describe.skipIf(!CONFIGURED)('project analysis resources — owner-scoped routes
 });
 
 // ── 29. R state proxy / object ownership is UNCHANGED ────────────────────────
-// The most important constraint of this branch: project-scoped metadata
+// The most important constraint here: project-scoped metadata
 // visibility must NOT widen R object/session ownership. A project member can see
 // an object's metadata but does NOT become an owner of its R state.
 describe.skipIf(!CONFIGURED)('project analysis resources — R state/object ownership unchanged', () => {

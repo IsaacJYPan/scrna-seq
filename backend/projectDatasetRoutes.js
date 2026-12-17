@@ -52,7 +52,7 @@ function projectDatasetRoutes({ db, config, durableStorage, serverDataImports, u
   // project the caller cannot access returns 404 (no existence leak); a known
   // member lacking the role returns 403. (`/api/projects` already has express.json
   // + requireAuth mounted above.) NOTE: there are intentionally no dataset
-  // download routes in this branch.
+  // download routes.
 
   // Separate multer instance for dataset uploads so the dataset extension policy is
   // independent of the R-vault upload filter. The declared file_type (validated

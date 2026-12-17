@@ -186,7 +186,7 @@ function projectAnalysisObjectRoutes({ db, checkpointPlacement = null }) {
   // Role-checked, metadata-only lineage reads for project members (any role, incl.
   // viewer, may read). The edge table is the graph source; single-parent
   // parent_object_id / lineage_root_id remain compatibility/fast-path fields. There
-  // is intentionally NO public edge-create route in this branch (edges are created by
+  // is intentionally NO public edge-create route (edges are created by
   // the checkpoint helper / future server-side multi-parent operations). Responses
   // are public-safe (edge/graph metadata only): no storage uri/path, R state key,
   // claim token, or worker internal is ever in the edge or node projections. A
