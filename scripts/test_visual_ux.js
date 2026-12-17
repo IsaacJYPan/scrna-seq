@@ -1078,15 +1078,6 @@ async function prepareVisualPage(context, { logConsole = true, fullPipeline = fa
     await route.fulfill({ status, contentType: 'application/json', headers: corsHeaders, body: JSON.stringify(body) });
   });
 
-  await page.route('**/check-session*', async route => {
-    await route.fulfill({
-      status: 200,
-      contentType: 'application/json',
-      headers: corsHeaders,
-      body: JSON.stringify({ exists: true })
-    });
-  });
-
   await page.route('**/session-id*', async route => {
     await route.fulfill({
       status: 200,
@@ -1114,15 +1105,6 @@ async function prepareVisualPage(context, { logConsole = true, fullPipeline = fa
         n_clusters: 8,
         has_umap: false
       })
-    });
-  });
-
-  await page.route('**/restore-session*', async route => {
-    await route.fulfill({
-      status: 200,
-      contentType: 'application/json',
-      headers: corsHeaders,
-      body: JSON.stringify({ success: true, cells: 2700, session_id: 'mock-session-123', reductions: ['pca', 'umap'] })
     });
   });
 
