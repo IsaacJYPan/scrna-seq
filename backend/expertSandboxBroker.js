@@ -72,7 +72,12 @@ function consoleTail(text, maxChars = 4000) {
   return clean.trim().slice(-maxChars);
 }
 
+const OUT_OF_MEMORY_EXPLANATION = 'The R run ran out of memory. Use a smaller object or fewer cells, or ask the operator to raise the per-run memory limit.';
+
 function ownerScriptFailureExplanation(error, phase) {
+  // R inside the sandbox is killed with status 137 when it exceeds the container's memory limit;
+  // timeouts and cancellations are reported separately as SANDBOX_INTERRUPTED.
+  if (phase === 'execute' && error?.exitCode === 137 && error?.code !== 'SANDBOX_INTERRUPTED') return OUT_OF_MEMORY_EXPLANATION;
   if (phase !== 'execute' || error?.exitCode !== 1) return null;
   if (error?.code === 'SANDBOX_OUTPUT_QUOTA_EXCEEDED') {
     return 'The R script exceeded the per-run output storage limit.';

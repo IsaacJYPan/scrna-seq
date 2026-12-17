@@ -12,6 +12,7 @@ const SAFE_SCRIPT_EXPLANATIONS = new Set([
   'The R script referenced an object or function that is not available.',
   'The R script could not find a selected input file.',
   'The R script stopped with an error. Check input names, columns, and function arguments.',
+  'The R run ran out of memory. Use a smaller object or fewer cells, or ask the operator to raise the per-run memory limit.',
 ]);
 
 function codedError(code, message, { publicSafe = false } = {}) {

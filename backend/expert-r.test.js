@@ -160,6 +160,12 @@ describe('Expert R isolated job contract', () => {
     expect(ownerScriptFailureExplanation({ exitCode: 125, diagnostic: 'daemon rejected' }, 'execute')).toBeNull();
   });
 
+  it('explains a memory kill during execution, but not an interrupted run', () => {
+    expect(ownerScriptFailureExplanation({ exitCode: 137, code: 'SANDBOX_SCRIPT_FAILED' }, 'execute')).toMatch(/ran out of memory/);
+    expect(ownerScriptFailureExplanation({ exitCode: 137, code: 'SANDBOX_INTERRUPTED' }, 'execute')).toBeNull();
+    expect(ownerScriptFailureExplanation({ exitCode: 137 }, 'extract')).toBeNull();
+  });
+
   it('pins a package profile and bounds scripts without pretending to sanitize R code', () => {
     const script = 'write_table(data.frame(x=1), "x.csv")';
     const result = validateExpertRParams({ profileId: EXPERT_R_PROFILE.id, script });
