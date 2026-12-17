@@ -561,7 +561,7 @@ export const TOOLS = [
       remoteInputs: { type: 'array', maxItems: 5, description: 'Cluster sandboxes only: files from the sandbox\'s remote folders to copy in read-only. Read one in R with input_path("<root>/<path>").',
         items: { type: 'object', properties: { root: { type: 'string' }, path: { type: 'string' } }, required: ['root', 'path'], additionalProperties: false } },
       inputArtifacts: { type: 'array', maxItems: 10, items: { type: 'string' },
-        description: 'Stored outputs of earlier runs in this project (artifactId values from inspect_run: full tables as JSON, .rds results, other checkpoints) to copy in read-only. Read one in R with input_path("<artifactId>"); JSON tables load with jsonlite::fromJSON(input_path(id)).' },
+        description: 'Stored outputs of earlier runs in this project (artifactId values from inspect_run: full tables as JSON, .rds results, other checkpoints) to copy in read-only. Read one in R with input_path("<artifactId>"); JSON tables load with jsonlite::fromJSON(input_path(id)). Sandbox run files are not artifacts: pass those in inputFiles.' },
       inputFiles: { type: 'array', maxItems: 10, description: 'Output files of your earlier sandbox runs (draft_ready) to copy in read-only, so one run can build on the last: { runId, file } with file as listed by get_sandbox_run. Read one in R with input_path("<file name without folders>"). Counts toward the 10 inputs shared with inputArtifacts.',
         items: { type: 'object', properties: { runId: { type: 'string' }, file: { type: 'string' } }, required: ['runId', 'file'], additionalProperties: false } },
       requestId: requestIdProp

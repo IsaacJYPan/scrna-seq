@@ -771,7 +771,7 @@ function createSandboxService({ db, withTransaction, provider, getEnvironment, c
       const found = new Set(rows.map((row) => row.id));
       const missing = artifactInputs.filter((id) => !found.has(id));
       if (missing.length) {
-        throw codedError('INPUT_NOT_FOUND', `Not a stored output of this project: ${missing.join(', ')}. Use artifact ids from get_run or inspect_run.`, 404);
+        throw codedError('INPUT_NOT_FOUND', `Not a stored output of this project: ${missing.join(', ')}. Use artifact ids from get_run or inspect_run; for a file from a sandbox run, draft or not, pass inputFiles: [{ runId, file }] from get_sandbox_run.`, 404);
       }
       for (const id of artifactInputs) {
         try { await db.resolveExpertRArtifactInput(id, actor.delegation.projectId); } catch (error) {

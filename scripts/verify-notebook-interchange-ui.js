@@ -86,7 +86,6 @@ async function main({ artifactDirectory } = {}) {
   const outline = target => target.getByRole('navigation', { name: 'Documents and sections', exact: true });
   const importForm = target => target.getByRole('form', { name: 'Import notebook', exact: true });
   const cell = (target, name) => target.getByRole('region', { name, exact: true });
-  const recovery = target => target.getByRole('region', { name: 'Shared source recovery', exact: true });
   async function api(target, url, { method = 'GET', body } = {}) {
     return target.evaluate(async ({ url, method, body }) => {
       const response = await fetch(url, { method, credentials: 'include', headers: { 'Content-Type': 'application/json' },
