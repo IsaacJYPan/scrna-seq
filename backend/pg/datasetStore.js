@@ -172,9 +172,20 @@ function createDatasetStore({
     return getDatasetRow(datasetId, projectId);
   }
 
-  async function markDatasetUploaded(projectId, datasetId, { internalStorageKey, storageUri = null, sha256, fileSizeBytes, storedOnRunnerId = null }) {
-    await query(
-      `UPDATE datasets
+  // Bytes of input files a person has added that this server keeps. Files kept
+  // on a connected computer do not count; removed files an analysis still uses do.
+  const SERVER_DATASET_BYTES_SQL = `SELECT COALESCE(SUM(file_size_bytes), 0)::bigint AS bytes FROM datasets
+     WHERE created_by_user_id = $1 AND upload_status = 'uploaded' AND stored_on_runner_id IS NULL`;
+
+  async function serverDatasetBytesForUser(userId) {
+    const { rows } = await query(SERVER_DATASET_BYTES_SQL, [Number(userId)]);
+    return Number(rows[0].bytes);
+  }
+
+  // With `quota`, the file is recorded only if the person's stored input files
+  // stay within quota.bytes; the check and the update hold one lock per person.
+  async function markDatasetUploaded(projectId, datasetId, { internalStorageKey, storageUri = null, sha256, fileSizeBytes, storedOnRunnerId = null }, quota = null) {
+    const update = `UPDATE datasets
           SET upload_status = 'uploaded',
               internal_storage_key = $1,
               storage_uri = $2,
@@ -182,17 +193,37 @@ function createDatasetStore({
               file_size_bytes = $4,
               stored_on_runner_id = $7,
               updated_at = now()
-        WHERE id = $5 AND project_id = $6`,
-      [
-        internalStorageKey != null ? String(internalStorageKey) : null,
-        storageUri != null ? String(storageUri) : null,
-        sha256 != null ? String(sha256) : null,
-        Number.isFinite(fileSizeBytes) ? fileSizeBytes : null,
-        String(datasetId),
-        String(projectId),
-        storedOnRunnerId ? String(storedOnRunnerId) : null,
-      ]
-    );
+        WHERE id = $5 AND project_id = $6`;
+    const params = [
+      internalStorageKey != null ? String(internalStorageKey) : null,
+      storageUri != null ? String(storageUri) : null,
+      sha256 != null ? String(sha256) : null,
+      Number.isFinite(fileSizeBytes) ? fileSizeBytes : null,
+      String(datasetId),
+      String(projectId),
+      storedOnRunnerId ? String(storedOnRunnerId) : null,
+    ];
+    if (!quota?.bytes || storedOnRunnerId) {
+      await query(update, params);
+      return getDatasetRow(datasetId, projectId);
+    }
+    const pool = await connect();
+    const client = await pool.connect();
+    try {
+      await client.query('BEGIN');
+      await client.query('SELECT pg_advisory_xact_lock(hashtextextended($1, 0))', [`dataset-quota:${Number(quota.userId)}`]);
+      const { rows } = await client.query(SERVER_DATASET_BYTES_SQL, [Number(quota.userId)]);
+      if (Number(rows[0].bytes) + (Number(fileSizeBytes) || 0) > quota.bytes) {
+        throw codedError('DATASET_QUOTA_EXCEEDED', 'Adding this file would go over your storage allowance for input files on this server.');
+      }
+      await client.query(update, params);
+      await client.query('COMMIT');
+    } catch (error) {
+      await client.query('ROLLBACK').catch(() => {});
+      throw error;
+    } finally {
+      client.release();
+    }
     return getDatasetRow(datasetId, projectId);
   }
 
@@ -296,7 +327,7 @@ function createDatasetStore({
   }
 
   return {
-    removeDatasetForProject, rowToDataset, toPublicDataset, getDatasetRow, createDatasetForProject, listDatasetsForProject, getDatasetForProject, verifyDatasetProjectAccess, updateDatasetForProject, markDatasetUploaded, markDatasetUploadFailed, setDatasetValidationResult,
+    removeDatasetForProject, rowToDataset, toPublicDataset, getDatasetRow, createDatasetForProject, listDatasetsForProject, getDatasetForProject, verifyDatasetProjectAccess, updateDatasetForProject, markDatasetUploaded, markDatasetUploadFailed, setDatasetValidationResult, serverDatasetBytesForUser,
   };
 }
 

@@ -436,6 +436,11 @@ function maxUploadBytes() {
   return positiveIntFromEnv(process.env.MAX_UPLOAD_BYTES, 512 * 1024 * 1024);
 }
 
+// Total bytes of input files one person may keep on this server; unset means no limit.
+function datasetQuotaBytesPerUser() {
+  return positiveIntFromEnv(process.env.DATASET_QUOTA_BYTES_PER_USER, null);
+}
+
 function maxUploadFiles() {
   return positiveIntFromEnv(process.env.MAX_UPLOAD_FILES, 10000);
 }
@@ -613,6 +618,9 @@ function validateProductionConfig(options = {}) {
   if (!isValidPositiveIntOverride(process.env.MAX_UPLOAD_BYTES)) {
     errors.push('MAX_UPLOAD_BYTES must be a positive integer when set.');
   }
+  if (!isValidPositiveIntOverride(process.env.DATASET_QUOTA_BYTES_PER_USER)) {
+    errors.push('DATASET_QUOTA_BYTES_PER_USER must be a positive integer when set.');
+  }
   if (!isValidPositiveIntOverride(process.env.MAX_UPLOAD_FILES)) {
     errors.push('MAX_UPLOAD_FILES must be a positive integer when set.');
   }
@@ -754,6 +762,7 @@ module.exports = {
   storageRoot,
   vaultRoot,
   maxUploadBytes,
+  datasetQuotaBytesPerUser,
   maxUploadFiles,
   rProxyTimeoutMs,
   rProxyMaxResponseBytes,

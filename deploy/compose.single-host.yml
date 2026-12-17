@@ -353,6 +353,7 @@ services:
       EXPERT_R_ACCESS_POLICY: ${EXPERT_R_ACCESS_POLICY:-approved-accounts}
       EXPERT_R_SANDBOX_URL: http://127.0.0.1:8090
       EXPERT_R_SANDBOX_TOKEN: ${EXPERT_R_SANDBOX_TOKEN:-disabled}
+      DATASET_QUOTA_BYTES_PER_USER: ${DATASET_QUOTA_BYTES_PER_USER:-}
     volumes:
       - durable-storage:/app/storage-volume
       - legacy-vault:/app/vault-volume

@@ -539,8 +539,10 @@ storage; live interactive operations still use the bounded compatibility proxy.
   encrypted backup media, and an appropriate database/storage security policy.
 - Production registration and legacy private-vault uploads are disabled.
   Project dataset uploads require an owner/admin/analyst role and are bounded per
-  request, but there is not yet a durable per-user byte quota. Use filesystem
-  quotas/capacity alerts and do not admit untrusted users to this topology.
+  request. `DATASET_QUOTA_BYTES_PER_USER` caps the input files each person keeps
+  on the server, across projects; it is unset (no limit) by default. Other saved
+  results have their own limits (see Private R execution). Keep capacity alerts
+  on the storage volume and do not admit untrusted users to this topology.
 
 If those limits do not fit the risk model, do not expose the service to users
 until hostile-code sandboxing, managed secrets, object storage, and a reviewed

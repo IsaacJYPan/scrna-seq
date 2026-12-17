@@ -19,7 +19,7 @@ const KEYS = [
   'SESSION_SECRET', 'SESSION_EPOCH', 'SESSION_TTL_SECONDS', 'COOKIE_SECURE', 'COOKIE_SAMESITE',
   'FRONTEND_ORIGIN', 'FRONTEND_URL', 'R_RUNTIME_MODE', 'R_BACKEND_URL',
   'R_BACKEND_ALLOWED_HOSTS', 'R_API_TOKEN', 'PLUMBER_PORT',
-  'STORAGE_ROOT', 'VAULT_ROOT', 'MAX_UPLOAD_BYTES', 'MAX_UPLOAD_FILES',
+  'STORAGE_ROOT', 'VAULT_ROOT', 'MAX_UPLOAD_BYTES', 'MAX_UPLOAD_FILES', 'DATASET_QUOTA_BYTES_PER_USER',
   'R_PROXY_TIMEOUT_MS', 'R_PROXY_MAX_RESPONSE_BYTES',
   'R_PROXY_RATE_LIMIT_WINDOW_MS', 'R_PROXY_RATE_LIMIT_MAX',
   'R_PROXY_MAX_CONCURRENT', 'PGSSLMODE', 'PG_POOL_MAX',
@@ -238,9 +238,11 @@ describe('production validation gate', () => {
     process.env.FRONTEND_ORIGIN = 'https://app.example.com';
     process.env.MAX_UPLOAD_BYTES = '0';
     process.env.MAX_UPLOAD_FILES = 'many';
+    process.env.DATASET_QUOTA_BYTES_PER_USER = '-5';
     const errors = config.validateProductionConfig();
     expect(errors.join(' ')).toMatch(/MAX_UPLOAD_BYTES/);
     expect(errors.join(' ')).toMatch(/MAX_UPLOAD_FILES/);
+    expect(errors.join(' ')).toMatch(/DATASET_QUOTA_BYTES_PER_USER/);
   });
   it('uses bounded R proxy defaults and rejects malformed production overrides', () => {
     expect(config.rProxyTimeoutMs()).toBe(120000);

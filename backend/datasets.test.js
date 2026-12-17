@@ -401,6 +401,36 @@ describe.skipIf(!CONFIGURED)('datasets API — file upload', () => {
     });
     expect(res.status).toBe(404);
   });
+
+  it('holds each person to the input-file allowance across projects, and counts only stored uploads', async () => {
+    const { alice, bob } = await users();
+    const first = await seedProject(alice.user.id);
+    const second = await seedProject(alice.user.id);
+    await addMember(second.id, 'bob@example.com', 'analyst');
+    const csv = (n) => 'g,c\n' + 'A,1\n'.repeat(n); // 4 + 4n bytes
+    const previous = process.env.DATASET_QUOTA_BYTES_PER_USER;
+    process.env.DATASET_QUOTA_BYTES_PER_USER = '100';
+    try {
+      const add = (project, actor, n) => uploadFile(project.id, actor.token, { content: csv(n), filename: 'counts.csv', fileType: 'count_matrix_csv' });
+      expect((await add(first, alice, 15)).status).toBe(201); // 64 bytes
+      const over = await add(second, alice, 9); // 40 more: 104 > 100, in another project
+      expect(over.status).toBe(413);
+      expect(over.data.code).toBe('DATASET_QUOTA_EXCEEDED');
+      expect(over.data.error).toMatch(/storage allowance/);
+      // A refused file leaves no record behind and does not use up the allowance.
+      expect((await db.listDatasetsForProject(alice.user.id, second.id)).length).toBe(0);
+      expect(await db.serverDatasetBytesForUser(alice.user.id)).toBe(64);
+      expect((await add(second, alice, 8)).status).toBe(201); // exactly 100
+      // The allowance is per person: Bob starts with his own.
+      expect((await add(second, bob, 15)).status).toBe(201);
+      // Without a configured allowance nothing is refused.
+      delete process.env.DATASET_QUOTA_BYTES_PER_USER;
+      expect((await add(first, alice, 50)).status).toBe(201);
+    } finally {
+      if (previous === undefined) delete process.env.DATASET_QUOTA_BYTES_PER_USER;
+      else process.env.DATASET_QUOTA_BYTES_PER_USER = previous;
+    }
+  });
 });
 
 // ── 16–20. datasetId verification on analysis objects & jobs ────────────────

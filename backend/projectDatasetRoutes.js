@@ -81,6 +81,21 @@ function projectDatasetRoutes({ db, config, durableStorage, serverDataImports, u
     next();
   }
 
+  // A per-person allowance for input files this server keeps (unset: none).
+  const QUOTA_MESSAGE = 'Adding this file would go over your storage allowance for input files on this server. Remove files you no longer need, or ask the operator to raise the allowance.';
+  function datasetQuota(userId) {
+    const bytes = config.datasetQuotaBytesPerUser();
+    return bytes ? { userId, bytes } : null;
+  }
+  // Checked before the bytes are copied; markDatasetUploaded checks again under a lock.
+  async function fitsDatasetQuota(quota, sizeBytes) {
+    if (!quota) return true;
+    return (await db.serverDatasetBytesForUser(quota.userId)) + sizeBytes <= quota.bytes;
+  }
+  function sendQuotaExceeded(res) {
+    return res.status(413).json({ error: QUOTA_MESSAGE, code: 'DATASET_QUOTA_EXCEEDED' });
+  }
+
   function cleanupDatasetReqFile(req) {
     if (req.file) cleanupUploadedFiles([req.file]);
   }
@@ -165,7 +180,12 @@ function projectDatasetRoutes({ db, config, durableStorage, serverDataImports, u
     const fileType = body.fileType !== undefined ? body.fileType : body.file_type;
     const meta = coerceDatasetJsonField(body.metadata);
     if (!meta.ok) { cleanupDatasetReqFile(req); return res.status(400).json({ error: 'metadata must be valid JSON.' }); }
+    const quota = datasetQuota(req.user.id);
     try {
+      if (req.file && !(await fitsDatasetQuota(quota, req.file.size))) {
+        cleanupDatasetReqFile(req);
+        return sendQuotaExceeded(res);
+      }
       let dataset = await db.createDatasetForProject(req.user.id, req.params.projectId, {
         fileType,
         originalFilename: body.originalFilename !== undefined
@@ -181,7 +201,7 @@ function projectDatasetRoutes({ db, config, durableStorage, serverDataImports, u
         let stored = null;
         try {
           stored = await storeDatasetFile(req.file, req.params.projectId, dataset.id);
-          dataset = await db.markDatasetUploaded(req.params.projectId, dataset.id, stored);
+          dataset = await db.markDatasetUploaded(req.params.projectId, dataset.id, stored, quota);
           const validation = await validateStoredDataset(durableStorage, dataset);
           if (validation.validationStatus !== 'pending') {
             dataset = await db.setDatasetValidationResult(
@@ -193,12 +213,13 @@ function projectDatasetRoutes({ db, config, durableStorage, serverDataImports, u
             );
           }
         } catch (storageErr) {
-          console.error('[Datasets] Storage failed:', storageErr);
+          if (storageErr?.code !== 'DATASET_QUOTA_EXCEEDED') console.error('[Datasets] Storage failed:', storageErr);
           if (stored && stored.internalStorageKey) {
             try { durableStorage.remove(stored.internalStorageKey); } catch { /* best effort */ }
           }
           await db.markDatasetUploadFailed(req.params.projectId, dataset.id);
           cleanupDatasetReqFile(req);
+          if (storageErr?.code === 'DATASET_QUOTA_EXCEEDED') return sendQuotaExceeded(res);
           return res.status(500).json({ error: 'Dataset file storage failed.' });
         }
       }
@@ -226,15 +247,17 @@ function projectDatasetRoutes({ db, config, durableStorage, serverDataImports, u
     }
     let dataset;
     let stored = null;
+    const quota = datasetQuota(req.user.id);
     try {
       if (opened.sizeBytes > config.maxUploadBytes()) {
         return res.status(413).json({ error: 'That file is larger than this server accepts for input files.' });
       }
+      if (!(await fitsDatasetQuota(quota, opened.sizeBytes))) return sendQuotaExceeded(res);
       dataset = await db.createDatasetForProject(req.user.id, req.params.projectId, { fileType, originalFilename: opened.name, metadata: meta.value });
       stored = await storeDatasetFile({ handle: opened.handle, expectedStat: opened.stat, maxBytes: config.maxUploadBytes(), originalname: opened.name }, req.params.projectId, dataset.id);
       await opened.revalidate?.();
       if (stored.fileSizeBytes !== opened.sizeBytes) throw Object.assign(new Error('changed'), { code: 'SERVER_IMPORT_SOURCE_CHANGED' });
-      dataset = await db.markDatasetUploaded(req.params.projectId, dataset.id, stored);
+      dataset = await db.markDatasetUploaded(req.params.projectId, dataset.id, stored, quota);
       const validation = await validateStoredDataset(durableStorage, dataset);
       if (validation.validationStatus !== 'pending') {
         dataset = await db.setDatasetValidationResult(req.params.projectId, dataset.id, validation.validationStatus, validation.validationErrors, validation.spatial);
@@ -243,6 +266,7 @@ function projectDatasetRoutes({ db, config, durableStorage, serverDataImports, u
     } catch (error) {
       if (stored?.internalStorageKey) { try { durableStorage.remove(stored.internalStorageKey); } catch { /* best effort */ } }
       if (dataset) await db.markDatasetUploadFailed(req.params.projectId, dataset.id).catch(() => {});
+      if (error?.code === 'DATASET_QUOTA_EXCEEDED') return sendQuotaExceeded(res);
       if (error?.code === 'SERVER_IMPORT_SOURCE_CHANGED') return res.status(409).json({ error: 'The source file changed while it was copied. Refresh the folder and choose it again.' });
       if (!dataset) return sendDatasetError(res, error);
       console.error('[Datasets] Server folder copy failed:', error);
