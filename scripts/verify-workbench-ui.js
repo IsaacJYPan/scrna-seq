@@ -104,6 +104,13 @@ async function capture(page, name) {
 async function hoverPlot(page, name, pattern) {
   const plot = page.locator('.js-plotly-plot:visible').first();
   await plot.scrollIntoViewIfNeeded();
+  // The plot can still be re-laying out after a settings change; wait until its position and axes stop moving.
+  let last = null;
+  for (let tries = 0; tries < 30; tries++) {
+    const layout = JSON.stringify([await plot.boundingBox(), await plot.evaluate(el => [el._fullLayout.xaxis.range, el._fullLayout.yaxis.range])]);
+    if (layout === last) break;
+    last = layout; await pause(150);
+  }
   const target = await plot.evaluate(el => {
     const layout = el._fullLayout, rect = el.getBoundingClientRect();
     const trace = el._fullData.find(trace => ['scatter', 'scattergl', 'heatmap'].includes(trace.type) && trace.hoverinfo !== 'skip');
