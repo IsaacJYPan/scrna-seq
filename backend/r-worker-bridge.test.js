@@ -24,7 +24,7 @@ const {
 } = dbmod;
 
 const bridge = require('./rWorkerBridge');
-const { runRBridgeOperation, isAllowedRBridgeOperation, R_BRIDGE_OPERATIONS, createDefaultRCaller, sanitizeRuntimeField } = bridge;
+const { runRBridgeOperation, isAllowedRBridgeOperation, R_BRIDGE_OPERATIONS, R_BRIDGE_ALLOWED_TARGETS, createDefaultRCaller, sanitizeRuntimeField } = bridge;
 
 const worker = require('./jobWorker');
 const { createJobWorker, DEFAULT_HANDLERS, rRuntimeCheckHandler } = worker;
@@ -56,10 +56,16 @@ async function drainR(callR, now = T0, opts = {}) {
 afterAll(async () => { if (!CONFIGURED) return; await dbmod.close(); });
 
 describe.skipIf(!CONFIGURED)('rWorkerBridge — operation allowlist & request derivation', () => {
+  it('the operation and target allowlists are exactly the reviewed sets', () => {
+    // The single place these lists are spelled out: adding an operation or an R
+    // route is a deliberate change to this test.
+    expect(Object.keys(R_BRIDGE_OPERATIONS).sort())
+      .toEqual(['r.cellchat.infer.v1', 'r.checkpoint.hydrate.v1', 'r.checkpoint.load.v1', 'r.checkpoint.save.v1', 'r.condition.pseudobulk_de.v1', 'r.deg.find_markers.v1', 'r.enrichment.gsea.v1', 'r.explore.summarize.v1', 'r.object.inspect', 'r.pbmc.pipeline.v1', 'r.runtime.check', 'r.seurat.multisample.v1', 'r.seurat.pipeline.v1', 'r.spatial.seurat.v1', 'r.workflow.trust']);
+    expect([...R_BRIDGE_ALLOWED_TARGETS].sort())
+      .toEqual(['GET /health', 'GET /object/inspect', 'GET /runtime/workflow-trust', 'POST /object/cellchat-infer', 'POST /object/checkpoint-load', 'POST /object/checkpoint-save', 'POST /object/condition-pseudobulk-de', 'POST /object/deg-find-markers', 'POST /object/enrichment-gsea', 'POST /object/explore-summary', 'POST /object/pbmc-pipeline', 'POST /object/seurat-pipeline', 'POST /object/spatial-seurat-pipeline']);
+  });
+
   it('exposes the r.runtime.check operation (read-only, no object access)', async () => {
-    // The allowlist now also contains r.object.inspect (covered in r-object-inspect.test.js);
-    // r.runtime.check remains exactly as before — read-only /health, no object context.
-    expect(Object.keys(R_BRIDGE_OPERATIONS)).toContain('r.runtime.check');
     const spec = R_BRIDGE_OPERATIONS['r.runtime.check'];
     expect(spec.method).toBe('GET');
     expect(spec.path).toBe('/health');

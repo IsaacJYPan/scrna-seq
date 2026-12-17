@@ -33,7 +33,7 @@ const {
   createUser, getUserByEmail,
   addProjectMemberByEmail,
   createJobForUser, createProjectJob, createProjectAnalysisObject, createAnalysisObjectForUser,
-  getJobForUser, getProjectJob, getProjectAnalysisObject,
+  getProjectJob, getProjectAnalysisObject,
   verifyAnalysisObjectOwner, claimNextJob, cancelProjectJob,
   listProjectArtifacts, listProjectJobArtifacts, getJobArtifactsByJobId,
   listProjectAnalysisObjectChildren, listProjectAnalysisObjectParents,
@@ -51,7 +51,7 @@ const {
 const bridge = require('./rWorkerBridge');
 const {
   runRBridgeOperation, isAllowedRBridgeOperation, isAllowedRBridgeTarget,
-  R_BRIDGE_OPERATIONS, R_BRIDGE_ALLOWED_TARGETS, createDefaultRCaller,
+  R_BRIDGE_OPERATIONS, createDefaultRCaller,
   sanitizePipelineSummary, sanitizeCheckpointInfo,
 } = bridge;
 
@@ -118,8 +118,6 @@ describe.skipIf(!CONFIGURED)('pbmc.pipeline.v1 — inventory & scope', () => {
 
 
   it('registers pbmc.pipeline.v1; generic / checkpoint.noop / r.runtime.check / r.object.inspect unchanged', async () => {
-    expect(Object.keys(DEFAULT_HANDLERS).sort())
-      .toEqual(['cellchat.infer.v1', 'checkpoint.fork.v1', 'checkpoint.load.v1', 'checkpoint.noop', 'checkpoint.save.v1', 'condition.pseudobulk_de.v1', 'deg.find_markers.v1', 'enrichment.gsea.v1', 'expert.r.v1', 'explore.summarize.v1', 'generic', 'pbmc.pipeline.v1', 'r.object.inspect', 'r.runtime.check', 'seurat.multisample.v1', 'seurat.pipeline.v1', 'spatial.seurat.v1', 'trusted.method.v1']);
     expect(DEFAULT_HANDLERS['pbmc.pipeline.v1']).toBe(pbmcPipelineHandler);
     expect(DEFAULT_HANDLERS.generic).toBe(worker.genericNoopHandler);
     expect(DEFAULT_HANDLERS['checkpoint.noop']).toBe(worker.checkpointNoopHandler);
@@ -143,41 +141,6 @@ describe.skipIf(!CONFIGURED)('pbmc.pipeline.v1 — inventory & scope', () => {
     expect(spec.carriesParams).toBe(true);
     expect(spec.mutating).toBe(true);
     expect(spec.readOnly).toBe(false);
-  });
-
-  it('the bridge target set stays exact/closed (includes POST /object/pbmc-pipeline)', async () => {
-    // Includes POST /object/checkpoint-load (checkpoint.load.v1 branch) and POST
-    // /object/deg-find-markers (deg.find_markers.v1 branch), /object/enrichment-gsea,
-    // and the narrow durable CellChat endpoint.
-    expect([...R_BRIDGE_ALLOWED_TARGETS].sort())
-      .toEqual(['GET /health', 'GET /object/inspect', 'GET /runtime/workflow-trust', 'POST /object/cellchat-infer', 'POST /object/checkpoint-load', 'POST /object/checkpoint-save', 'POST /object/condition-pseudobulk-de', 'POST /object/deg-find-markers', 'POST /object/enrichment-gsea', 'POST /object/explore-summary', 'POST /object/pbmc-pipeline', 'POST /object/seurat-pipeline', 'POST /object/spatial-seurat-pipeline']);
-  });
-
-  it('legacy enrichment names and CellChat aliases are NOT registered job types or handlers', async () => {
-    // DEG (deg.find_markers.v1) is now registered by the deg.find_markers.v1 branch; the
-    // legacy plain analytical types stay UNREGISTERED handlers (still fail terminally), and
-    // Legacy pathway enrichment / CellChat aliases remain unintegrated.
-    for (const t of ['deg', 'find_markers', 'enrichment', 'cellchat', 'cellchat.infer',
-      'enrichment.ora.v1']) {
-      expect(DEFAULT_HANDLERS[t]).toBeUndefined();
-    }
-    expect(DEFAULT_HANDLERS['cellchat.infer.v1']).toBe(worker.cellChatInferenceHandler);
-    // Only the reviewed durable CellChat bridge operation is added; legacy aliases remain absent.
-    expect(Object.keys(R_BRIDGE_OPERATIONS).sort())
-      .toEqual(['r.cellchat.infer.v1', 'r.checkpoint.hydrate.v1', 'r.checkpoint.load.v1', 'r.checkpoint.save.v1', 'r.condition.pseudobulk_de.v1', 'r.deg.find_markers.v1', 'r.enrichment.gsea.v1', 'r.explore.summarize.v1', 'r.object.inspect', 'r.pbmc.pipeline.v1', 'r.runtime.check', 'r.seurat.multisample.v1', 'r.seurat.pipeline.v1', 'r.spatial.seurat.v1', 'r.workflow.trust']);
-    for (const op of ['r.enrichment.v1', 'r.cellchat.v1']) {
-      expect(isAllowedRBridgeOperation(op)).toBe(false);
-    }
-  });
-
-  it('an unsupported analytical job type still fails terminally (UNSUPPORTED_JOB_TYPE), no R contact', async () => {
-    const alice = await createUser('alice@example.com', 'password123', 'Alice');
-    const job = await createJobForUser(alice.id, { jobType: 'pca' });
-    const calls = [];
-    const res = await drainPipeline(recordingPipelineCaller(calls));
-    expect(res.status).toBe('unsupported');
-    expect(calls).toHaveLength(0);
-    expect((await getJobForUser(job.id, alice.id)).status).toBe('failed');
   });
 
   it('the bridge / pipeline modules expose NO express route/app/download (no public route)', async () => {

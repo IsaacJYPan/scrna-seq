@@ -178,7 +178,7 @@ describe.skipIf(!CONFIGURED)('job worker — unsupported job types', () => {
   });
 
   it('claims then fails an unregistered job type with UNSUPPORTED_JOB_TYPE', async () => {
-    // `normalize` is a valid DB job type but has NO registered handler in this branch.
+    // `normalize` is a valid DB job type with no registered handler.
     const job = await createJobForUser(alice.id, { jobType: 'normalize' });
     const spy = spyDb(dbmod);
     const w = createJobWorker({ db: spy, now: () => T0, logger: silentLogger() });
@@ -195,11 +195,9 @@ describe.skipIf(!CONFIGURED)('job worker — unsupported job types', () => {
     expect(after.logs.some((l) => /unsupported job type/i.test(l.message))).toBe(true);
   });
 
-  it('default registry contains only reviewed durable worker handlers', () => {
-    // The OTHER analytical job types remain deliberately unregistered (failed as
-    // UNSUPPORTED_JOB_TYPE); only the noop, the metadata-only checkpoint placeholder,
-    // the two metadata-only R bridge operations, and the first real pipeline
-    // (pbmc.pipeline.v1) are runnable in this branch.
+  it('the default registry is exactly the reviewed durable handlers', () => {
+    // The single place this list is spelled out; every other job type fails as
+    // UNSUPPORTED_JOB_TYPE.
     expect(Object.keys(DEFAULT_HANDLERS).sort()).toEqual(['cellchat.infer.v1', 'checkpoint.fork.v1', 'checkpoint.load.v1', 'checkpoint.noop', 'checkpoint.save.v1', 'condition.pseudobulk_de.v1', 'deg.find_markers.v1', 'enrichment.gsea.v1', 'expert.r.v1', 'explore.summarize.v1', 'generic', 'pbmc.pipeline.v1', 'r.object.inspect', 'r.runtime.check', 'seurat.multisample.v1', 'seurat.pipeline.v1', 'spatial.seurat.v1', 'trusted.method.v1']);
   });
 });

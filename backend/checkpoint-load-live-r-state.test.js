@@ -35,7 +35,7 @@ const CONFIGURED = config.hasPostgresConnection();
 const {
   createUser,
   addProjectMemberByEmail,
-  createJobForUser, createProjectJob, createProjectAnalysisObject, createAnalysisObjectForUser,
+  createProjectJob, createProjectAnalysisObject, createAnalysisObjectForUser,
   getProjectJob,
   claimNextJob, cancelProjectJob,
   listProjectJobArtifacts, getJobArtifactsByJobId,
@@ -49,7 +49,7 @@ const {
 const bridge = require('./rWorkerBridge');
 const {
   runRBridgeOperation, isAllowedRBridgeOperation, isAllowedRBridgeTarget,
-  R_BRIDGE_OPERATIONS, R_BRIDGE_ALLOWED_TARGETS, createDefaultRCaller,
+  R_BRIDGE_OPERATIONS, createDefaultRCaller,
   sanitizeLoadSummary,
 } = bridge;
 
@@ -150,8 +150,6 @@ describe.skipIf(!CONFIGURED)('checkpoint.load.v1 — inventory & scope', () => {
 
 
   it('registers checkpoint.load.v1 alongside the existing handlers (existing handlers unchanged)', async () => {
-    expect(Object.keys(DEFAULT_HANDLERS).sort())
-      .toEqual(['cellchat.infer.v1', 'checkpoint.fork.v1', 'checkpoint.load.v1', 'checkpoint.noop', 'checkpoint.save.v1', 'condition.pseudobulk_de.v1', 'deg.find_markers.v1', 'enrichment.gsea.v1', 'expert.r.v1', 'explore.summarize.v1', 'generic', 'pbmc.pipeline.v1', 'r.object.inspect', 'r.runtime.check', 'seurat.multisample.v1', 'seurat.pipeline.v1', 'spatial.seurat.v1', 'trusted.method.v1']);
     expect(DEFAULT_HANDLERS['checkpoint.load.v1']).toBe(checkpointLoadHandler);
     expect(DEFAULT_HANDLERS['pbmc.pipeline.v1']).toBe(worker.pbmcPipelineHandler);
     expect(DEFAULT_HANDLERS['r.object.inspect']).toBe(worker.rObjectInspectHandler);
@@ -172,41 +170,6 @@ describe.skipIf(!CONFIGURED)('checkpoint.load.v1 — inventory & scope', () => {
     expect(spec.carriesCheckpoint).toBe(true);
     expect(spec.mutating).toBe(true);
     expect(spec.readOnly).toBe(false);
-  });
-
-  it('the bridge op/target sets stay exact/closed', async () => {
-    expect(Object.keys(R_BRIDGE_OPERATIONS).sort())
-      .toEqual(['r.cellchat.infer.v1', 'r.checkpoint.hydrate.v1', 'r.checkpoint.load.v1', 'r.checkpoint.save.v1', 'r.condition.pseudobulk_de.v1', 'r.deg.find_markers.v1', 'r.enrichment.gsea.v1', 'r.explore.summarize.v1', 'r.object.inspect', 'r.pbmc.pipeline.v1', 'r.runtime.check', 'r.seurat.multisample.v1', 'r.seurat.pipeline.v1', 'r.spatial.seurat.v1', 'r.workflow.trust']);
-    expect([...R_BRIDGE_ALLOWED_TARGETS].sort())
-      .toEqual(['GET /health', 'GET /object/inspect', 'GET /runtime/workflow-trust', 'POST /object/cellchat-infer', 'POST /object/checkpoint-load', 'POST /object/checkpoint-save', 'POST /object/condition-pseudobulk-de', 'POST /object/deg-find-markers', 'POST /object/enrichment-gsea', 'POST /object/explore-summary', 'POST /object/pbmc-pipeline', 'POST /object/seurat-pipeline', 'POST /object/spatial-seurat-pipeline']);
-  });
-
-  it('keeps legacy enrichment and CellChat aliases unregistered while allowing only the reviewed durable CellChat type', async () => {
-    // The checkpoint.load.v1 branch adds only its own type/op. The legacy plain analytical
-    // types (deg/find_markers/enrichment/cellchat) remain UNREGISTERED handlers. (DEG is
-    // productionized as deg.find_markers.v1 by a SEPARATE branch — see that test file.)
-    for (const t of ['deg', 'find_markers', 'enrichment', 'cellchat', 'cellchat.infer',
-      'enrichment.ora.v1']) {
-      expect(DEFAULT_HANDLERS[t]).toBeUndefined();
-    }
-    expect(DEFAULT_HANDLERS['cellchat.infer.v1']).toBe(worker.cellChatInferenceHandler);
-    expect(isValidJobType('cellchat.infer.v1')).toBe(true);
-    // Legacy aliases remain absent; the new durable type does not broaden the bridge.
-    for (const t of ['enrichment.ora.v1', 'checkpoint.download.v1']) {
-      expect(isValidJobType(t)).toBe(false);
-    }
-    for (const op of ['r.enrichment.v1', 'r.cellchat.v1', 'r.checkpoint.download.v1']) {
-      expect(isAllowedRBridgeOperation(op)).toBe(false);
-    }
-  });
-
-  it('an unsupported job type still fails terminally (UNSUPPORTED_JOB_TYPE), no R contact', async () => {
-    const alice = await createUser('alice@example.com', 'password123', 'Alice');
-    await createJobForUser(alice.id, { jobType: 'pca' });
-    const calls = [];
-    const res = await drain(pipelineThenLoadCaller(calls));
-    expect(res.status).toBe('unsupported');
-    expect(calls).toHaveLength(0);
   });
 });
 
