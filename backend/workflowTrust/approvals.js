@@ -238,4 +238,4 @@ function createApprovalService({ db, withTransaction }) {
   return { ensureCatalog, ensureOpenApprovals, listForHuman, listApprovedForProject, listCatalogForProject, approve, revoke };
 }
 
-module.exports = { createApprovalService, publicRelease };
+module.exports = { createApprovalService };

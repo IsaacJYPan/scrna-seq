@@ -8,13 +8,6 @@ const MAX_CENTRAL_DIRECTORY_BYTES = 4 * 1024 * 1024;
 const MAX_ARCHIVE_ENTRIES = 500;
 const MAX_SELECTED_UNCOMPRESSED_BYTES = 1024 ** 3;
 
-const VISIUM_REQUIRED_FILES = Object.freeze([
-  'filtered_feature_bc_matrix.h5',
-  'spatial/tissue_positions.csv (or spatial/tissue_positions_list.csv)',
-  'spatial/scalefactors_json.json',
-  'spatial/tissue_lowres_image.png',
-]);
-
 function validationError(message) {
   const error = new Error(message);
   error.code = 'DATASET_VALIDATION_FAILED';
@@ -297,7 +290,6 @@ async function validateStoredDataset(provider, dataset) {
 }
 
 module.exports = {
-  VISIUM_REQUIRED_FILES,
   VISIUM_HD_MIN_BIN_UM,
   MAX_HD_POSITIONS_BYTES,
   visiumHdBins,

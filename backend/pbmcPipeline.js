@@ -44,7 +44,6 @@ function allocateCheckpointStorageKey(projectId, jobId) {
 }
 
 module.exports = {
-  PBMC_PIPELINE_PARAM_SPEC,
   PBMC_PIPELINE_PARAM_NAMES,
   validatePbmcPipelineParams,
   allocateCheckpointStorageKey,

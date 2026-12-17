@@ -78,4 +78,4 @@ function validateParamsAgainstSpec(input, paramSpec, paramNames) {
   return { params, defaultsApplied };
 }
 
-module.exports = { isJsonObject, validateParamValue, validateParamsAgainstSpec };
+module.exports = { validateParamsAgainstSpec };

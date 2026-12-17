@@ -511,7 +511,4 @@ function createRunnerStore({ query, connect }) {
 
 module.exports = {
   createRunnerStore,
-  normalizeUserCode,
-  RUNNER_TOKEN_PREFIX,
-  ONLINE_WINDOW_MS,
 };

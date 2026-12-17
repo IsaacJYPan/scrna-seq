@@ -174,7 +174,6 @@ function createWebHealthController(options = {}) {
 
 module.exports = {
   HEALTH_PROBE_PREFIX,
-  HEALTH_PROBE_CONTENT,
   probeWritableDirectory,
   createWebHealthController,
 };

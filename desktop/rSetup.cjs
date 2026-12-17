@@ -233,8 +233,6 @@ function downloadUrl(platform = process.platform) {
 
 module.exports = {
   downloadUrl,
-  writeRScript,
-  REQUIRED_PACKAGES, CRAN_PACKAGES, BIOC_PACKAGES, EXTRA_ANALYSES, EXTRA_PACKAGES, MIN_R_VERSION, unavailableAnalyses,
-  checkScript, installScript, parseCheck, progressLine, checkR, installMissing, compareVersions,
+  writeRScript, EXTRA_ANALYSES, MIN_R_VERSION, unavailableAnalyses, installScript, parseCheck, progressLine, checkR, installMissing, compareVersions,
   rscriptCandidates, findRscript,
 };

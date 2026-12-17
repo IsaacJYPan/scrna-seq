@@ -569,7 +569,5 @@ async function deleteSample(userId, projectId, sampleId) {
 
 module.exports = {
   createCondition, listConditions, deleteCondition, createSample, listSamples, deleteSample, bindSample,
-  listBindings, createContrast, listContrasts, moveContrast, validateReplicates,
-  conditionFromRow, sampleFromRow, bindingFromRow, contrastFromRow,
-  CONDITION_MODEL_UNSUPPORTED_MESSAGE, conditionModelFormula,
+  listBindings, createContrast, listContrasts, moveContrast, validateReplicates, conditionModelFormula,
 };

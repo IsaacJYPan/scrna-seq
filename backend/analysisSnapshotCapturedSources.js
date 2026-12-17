@@ -115,4 +115,4 @@ function createCapturedSnapshotSources(database, artifacts, provider) {
   return { selected, options, verifyEnvironments };
 }
 
-module.exports = { createCapturedSnapshotSources, isCapturedResult, isTypedResult };
+module.exports = { createCapturedSnapshotSources, isTypedResult };

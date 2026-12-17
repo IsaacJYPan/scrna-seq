@@ -194,4 +194,4 @@ function createRunnerDispatcher({
   return { start, stop, scan, activeRunnerIds: () => [...workers.keys()] };
 }
 
-module.exports = { createRunnerDispatcher, RUNNER_JOB_TYPES };
+module.exports = { createRunnerDispatcher };

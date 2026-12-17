@@ -7,7 +7,7 @@ import { AlertTriangle, ClipboardCheck, Eye } from 'lucide-react';
 // the exact output (run, file, row, value) that supports it. Report text cites
 // entries as [F:<id>]; those citations link to the rows here.
 
-export function ledgerAnchor(id) {
+function ledgerAnchor(id) {
   return `ledger-${id}`;
 }
 

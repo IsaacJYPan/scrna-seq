@@ -605,13 +605,10 @@ function createStandaloneWorkerRuntime(options = {}) {
 module.exports = {
   JOB_LANES,
   STANDALONE_WORKER_DEFAULTS,
-  RUNTIME_STATUS_INTERVAL_MS,
-  strictInteger,
   parseAllowedJobTypes,
   parseStandaloneWorkerConfig,
   availableMemoryBytes,
   ensureStorageProbe,
   removeStorageProbe,
-  createHealthServer,
   createStandaloneWorkerRuntime,
 };

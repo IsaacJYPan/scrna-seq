@@ -75,4 +75,4 @@ function pipelineRegistryRoutes({ db, requireAuth }) {
   return router;
 }
 
-module.exports = { pipelineRegistryRoutes, PIPELINE_REGISTRY_BODY_LIMIT };
+module.exports = { pipelineRegistryRoutes };

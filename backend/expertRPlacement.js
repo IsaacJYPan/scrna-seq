@@ -45,4 +45,4 @@ async function expertRPlacement(query, userId, { freeForm = true, env = process.
   };
 }
 
-module.exports = { defaultRunnerFor, expertRPlacement };
+module.exports = { expertRPlacement };

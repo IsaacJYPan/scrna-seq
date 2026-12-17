@@ -315,4 +315,4 @@ function createRetainedWorkflowSnapshotService(database = db) {
   return { get, list, open };
 }
 
-module.exports = { createRetainedWorkflowSnapshotService, authorizedWorkflowSnapshotReferences, snapshotIsReferenced, fingerprint, inspectSource, snapshotPublicationOutputs };
+module.exports = { createRetainedWorkflowSnapshotService, authorizedWorkflowSnapshotReferences, snapshotIsReferenced, fingerprint, snapshotPublicationOutputs };

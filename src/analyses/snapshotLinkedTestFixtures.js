@@ -21,7 +21,7 @@ export function linkedRecipe(changes = {}) {
   return normalizeAnalysisSnapshotPreparation({ ...base, schema: ANALYSIS_SNAPSHOT_PREPARATION_SCHEMA_V2,
     results: [{ kind: 'analysis-reference', reference: linkedReference(), caption: 'Linked measured result', view: { family: 'table', offset: 0, limit: 25 } }], ...changes });
 }
-export function linkedTable(result) {
+function linkedTable(result) {
   const view = result.view || result;
   return { family: 'table', columns: ['sample', 'value'], rows: [['donor α', '3']], offset: view.spec?.offset ?? view.offset ?? 0,
     limit: view.spec?.limit ?? view.limit ?? 25, hasMore: false, scannedRows: (view.spec?.offset ?? view.offset ?? 0) + 1, truncated: false };

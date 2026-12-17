@@ -51,7 +51,7 @@ export function supportsWebGL(browserWindow = typeof window === 'undefined' ? nu
   }
 }
 
-export function hasSvgFallbackTrace(data) {
+function hasSvgFallbackTrace(data) {
   return Array.isArray(data) && data.some((trace) => SVG_TRACE_TYPES[trace?.type]);
 }
 

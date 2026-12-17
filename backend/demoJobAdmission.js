@@ -44,4 +44,4 @@ async function admitDemoJob(pool, owner, jobType, insert, options = {}) {
   }
 }
 
-module.exports = { HEAVY_TYPES, admitDemoJob };
+module.exports = { admitDemoJob };

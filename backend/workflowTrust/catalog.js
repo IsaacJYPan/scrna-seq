@@ -659,6 +659,4 @@ module.exports = {
   releaseByKey,
   buildRelease,
   methodIdentity,
-  describeMethodChanges,
-  recordedMethodDigest
-};
+  describeMethodChanges};

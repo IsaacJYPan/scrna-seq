@@ -49,7 +49,7 @@ const EXPLORE_RECIPE_LABELS = {
   group_composition: 'Cluster makeup of each sample',
 };
 
-export function runDetail(job) {
+function runDetail(job) {
   const params = job?.parameters || {};
   if (job?.jobType === 'explore.summarize.v1') return EXPLORE_RECIPE_LABELS[params.recipe] || null;
   return null;

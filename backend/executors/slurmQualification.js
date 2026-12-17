@@ -244,4 +244,4 @@ async function qualifySlurmTarget({ db, executor, log = () => {}, pollMs, timeou
   return { id, target: config.name, passed, checks };
 }
 
-module.exports = { qualifySlurmTarget, sandboxReadiness, latestQualification, fingerprint, REQUIRED, PROBE_R };
+module.exports = { qualifySlurmTarget, sandboxReadiness, fingerprint, REQUIRED };

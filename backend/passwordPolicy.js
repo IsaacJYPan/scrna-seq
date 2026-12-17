@@ -67,7 +67,6 @@ function publicPasswordPolicy() {
 }
 
 module.exports = {
-  COMMON_PASSWORDS,
   characterLength,
   publicPasswordPolicy,
   validateNewPassword,

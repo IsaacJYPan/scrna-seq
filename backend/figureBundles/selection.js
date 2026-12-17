@@ -293,6 +293,5 @@ function topologicalOrder(nodes, edgePairs) {
 }
 
 module.exports = {
-  STATE_PARTS, OPERATION_EFFECTS, FIGURE_READS,
   operationEffects, figureReads, planSelection, topologicalOrder,
 };

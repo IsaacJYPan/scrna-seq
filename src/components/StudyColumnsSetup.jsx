@@ -9,7 +9,7 @@ import { readWhileBusy } from '../hooks/useObjectInfo';
 const SAMPLE_HINT = /^(sample|sample_id|sampleid|sample_name|orig\.ident|donor|patient|individual|replicate|library|section)$/i;
 // Chosen in the condition select when no column records the condition:
 // each sample is then given its condition by hand.
-export const BY_SAMPLE = '__by_sample__';
+const BY_SAMPLE = '__by_sample__';
 const CONDITION_HINT = /^(condition|treatment|group|status|disease|genotype|stim|stimulation|timepoint|time)$/i;
 
 export function guessColumn(columns, pattern, exclude = '') {

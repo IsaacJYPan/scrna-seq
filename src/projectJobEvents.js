@@ -11,7 +11,7 @@ const MAX_TRACKED_JOBS = 500;
 const lastStatusByJob = new Map();
 const listeners = new Set();
 
-export function isTerminalJobStatus(status) {
+function isTerminalJobStatus(status) {
   return TERMINAL_STATUSES.has(status);
 }
 

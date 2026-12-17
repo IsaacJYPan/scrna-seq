@@ -78,4 +78,4 @@ function sessionInputsFit(inputs, policy) {
   }) && files <= policy.maxInputTotalBytes;
 }
 
-module.exports = { sessionInputsFit, getPrivateRArtifactPolicy, validatePrivateRArtifactPolicy, effectivePrivateRArtifactPolicy, LEGACY_OUTPUT_BYTES };
+module.exports = { sessionInputsFit, getPrivateRArtifactPolicy, validatePrivateRArtifactPolicy, effectivePrivateRArtifactPolicy };

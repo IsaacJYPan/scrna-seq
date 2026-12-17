@@ -348,4 +348,4 @@ function createAgentNotebookService({ db, withTransaction, admission, sandboxes 
   return { readForHuman, readForAgent, addNoteForAgent };
 }
 
-module.exports = { createAgentNotebookService, MAX_NOTE_CHARS };
+module.exports = { createAgentNotebookService };

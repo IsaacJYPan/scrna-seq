@@ -26,20 +26,6 @@ export function usePlotGeometry() {
   return { ref, width, compact: width < 480 };
 }
 
-// Rotation follows label density rather than a fixed angle for every dataset.
-export function categoryTickAngle(labels = [], width = 600) {
-  const values = Array.isArray(labels) ? labels : labels == null ? [] : [labels];
-  const length = Math.max(1, ...values.map(label => String(label).length));
-  return values.length * (length * 7 + 18) > width ? -45 : 0;
-}
-
-export function categoryPlotWidth(genes = [], clusters = []) {
-  const symbols = Array.isArray(genes) ? genes : [genes];
-  const groups = Array.isArray(clusters) ? clusters : [clusters];
-  const labelWidth = Math.min(180, Math.max(0, ...symbols.map(gene => String(gene).length * 7)));
-  return Math.max(240, labelWidth + groups.length * 30 + 110);
-}
-
 const labelPixels = labels => Math.max(0, ...(labels || []).map(label => String(label ?? '').length * 7));
 
 // Size for a grid of categories (heatmap, dot plot): each cell stays roughly

@@ -19,4 +19,4 @@ function apiCompression({ env = process.env } = {}) {
   });
 }
 
-module.exports = { apiCompression, isJsonResponse };
+module.exports = { apiCompression };

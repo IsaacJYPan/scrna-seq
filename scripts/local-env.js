@@ -61,4 +61,4 @@ function localEnvironment(env = process.env, file = ENV_FILE) {
   return { ...values, ...Object.fromEntries(Object.entries(env).filter(([, v]) => v !== undefined && v !== '')) };
 }
 
-module.exports = { ROOT, LOCAL_DIR, ENV_FILE, parseEnv, formatEnv, readLocalEnv, writeLocalEnv, localEnvironment };
+module.exports = { ROOT, ENV_FILE, parseEnv, formatEnv, readLocalEnv, writeLocalEnv, localEnvironment };

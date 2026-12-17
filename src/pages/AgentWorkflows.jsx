@@ -16,7 +16,7 @@ import { visibleInterval } from '../hooks/visibleInterval';
 
 // Notes the agents running a study wrote after its first trial: their
 // reasoning and recommendation, shown beside the trials they judged.
-export function studyNotes(cells, studyRuns) {
+function studyNotes(cells, studyRuns) {
   const agents = new Set(studyRuns.map((r) => r.agent?.principalId).filter(Boolean));
   const start = Math.min(...studyRuns.map((r) => Date.parse(r.createdAt)).filter(Number.isFinite));
   if (!agents.size || !Number.isFinite(start)) return [];
@@ -37,7 +37,7 @@ export function runningFor(startedAt, now = Date.now()) {
 
 // The same study on the current release of its workflow: same inputs, choices,
 // fixed settings, limits and rule. Used after an update supersedes releases.
-export function recreateStudyBody(study, currentRelease) {
+function recreateStudyBody(study, currentRelease) {
   const body = { name: study.name, releaseId: currentRelease.id, maxTrials: study.maxTrials };
   if (study.objective) body.objective = study.objective;
   const input = study.inputs?.[0] || {};
@@ -91,7 +91,7 @@ const ENUM_LABELS = {
 };
 const enumLabel = (param, value) => ENUM_LABELS[param]?.[value] || String(value);
 // Gene lists are typed as 'CD3E, MS4A1' or one per line; the API takes 'CD3E,MS4A1'.
-export const normalizeGeneList = (text) => String(text || '').split(/[\s,;]+/).map((g) => g.trim()).filter(Boolean).join(',');
+const normalizeGeneList = (text) => String(text || '').split(/[\s,;]+/).map((g) => g.trim()).filter(Boolean).join(',');
 const paramLabel = (name, spec) => spec?.label || SEURAT_PARAMETER_LABELS[name] || OTHER_PARAMETER_LABELS[name] || name;
 
 // Human side of approved agent execution (docs/spec.md phase 2): approve exact

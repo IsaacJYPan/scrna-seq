@@ -11,7 +11,7 @@ function groupingName(column) {
   return column.replace(/_/g, ' ');
 }
 
-export function contrastDescription(item) {
+function contrastDescription(item) {
   const comparison = item.testKind === 'overall'
     ? `Overall test across ${item.conditionIds?.length || 3} conditions, reference ${item.denominatorConditionName}`
     : `${item.numeratorConditionName} vs ${item.denominatorConditionName}`;
@@ -607,7 +607,7 @@ const byNumber = (a, b) => String(a).localeCompare(String(b), undefined, { numer
 
 // Why groups were not tested, in terms a person can act on: the cutoff, the
 // samples (or donors) that fell short and how often, and what to change.
-export function SkippedCellTypes({ skipped, details = [], minCells, noneTested = false, byDonor = false }) {
+function SkippedCellTypes({ skipped, details = [], minCells, noneTested = false, byDonor = false }) {
   const unitWord = byDonor ? 'donor' : 'sample';
   const cutoff = Number.isFinite(minCells) ? minCells : 20;
   const fewCells = details.filter((item) => item.reason === 'few_cells');

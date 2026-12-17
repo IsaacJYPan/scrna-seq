@@ -9,7 +9,7 @@ const RAW_QC = { min_features: 0, max_features: 0, mt_threshold: 100, min_counts
 let opening;
 let policyRequest;
 
-export async function demoRequest(path, { method = 'GET', body, objectId } = {}) {
+async function demoRequest(path, { method = 'GET', body, objectId } = {}) {
   const response = await fetch(`${BASE}${path}`, {
     method, credentials: 'include',
     headers: { 'X-Client-ID': CLIENT_ID, 'X-Cairn-CSRF': '1',

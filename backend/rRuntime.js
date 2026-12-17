@@ -342,16 +342,11 @@ async function probeWorkerRReadiness(runtime, options = {}) {
 }
 
 module.exports = {
-  DEFAULT_R_PORT,
-  DEFAULT_R_COMPUTE_PORT,
   resolveRComputeConfig,
   MIN_EXTERNAL_TOKEN_LENGTH,
   STORAGE_PROBE_PREFIX,
   STORAGE_PROBE_CONTENT,
-  R_CHILD_OS_ENV_ALLOWLIST,
-  R_SESSION_LIMIT_ENV_NAMES,
   isLoopbackHost,
-  isPrivateIpLiteral,
   parseRBackendUrl,
   resolveRRuntimeConfig,
   buildRChildEnv,

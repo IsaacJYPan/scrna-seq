@@ -166,7 +166,6 @@ module.exports = {
   discardUnrecordedProjectOutput,
   removeRetryOrphanOutput,
   deriveCheckpointForkResultObjectId,
-  deterministicCompletionOutputKey,
   completionReceiptExpectation,
   bestEffortRemoveCompletionReceipt,
   bestEffortRemoveRecoveryObjects,

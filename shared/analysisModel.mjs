@@ -1,11 +1,11 @@
-export const ANALYSIS_MODEL_VERSION = 1;
-export const ANALYSIS_LIMITS = Object.freeze({ ports: 32, collectionItems: 10000, metadataBytes: 65536 });
+const ANALYSIS_MODEL_VERSION = 1;
+const ANALYSIS_LIMITS = Object.freeze({ ports: 32, collectionItems: 10000, metadataBytes: 65536 });
 
 const encoder = new TextEncoder();
 const reserved = new Set(['__proto__', 'prototype', 'constructor']);
 const own = (value, key) => Object.hasOwn(value, key);
 
-export class AnalysisContractError extends Error {
+class AnalysisContractError extends Error {
   constructor(path, message) {
     super(`${path}: ${message}`);
     this.name = 'AnalysisContractError';
@@ -79,7 +79,7 @@ export function validateArtifactFormat(value, path = 'Format') {
   return contractJSON(value, path);
 }
 
-export function validateArtifactPort(value, path = 'Port') {
+function validateArtifactPort(value, path = 'Port') {
   contractRecord(value, ['type', 'format', 'label', 'cardinality', 'optional', 'minItems', 'maxItems'], path);
   contractPortId(value.type, `${path}.type`);
   if (own(value, 'label')) contractText(value.label, `${path}.label`);

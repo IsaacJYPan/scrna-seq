@@ -92,8 +92,6 @@ async function shutdownWebRuntime(options = {}) {
 }
 
 module.exports = {
-  withTimeout,
   closeHttpServer,
-  stopOwnedRProcess,
   shutdownWebRuntime,
 };

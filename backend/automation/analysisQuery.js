@@ -136,4 +136,4 @@ function createAnalysisQuery({ db }) {
   return { ask, get };
 }
 
-module.exports = { createAnalysisQuery, QUERY_RECIPES, HINTS };
+module.exports = { createAnalysisQuery, HINTS };

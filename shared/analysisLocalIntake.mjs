@@ -1,7 +1,7 @@
 import { normalizeArtifactImportRequest } from './artifactImport.mjs';
 import { ANALYSIS_ATTACHMENT_ID, ANALYSIS_ATTACHMENT_REVISION_ID, normalizeAnalysisAttachmentCreate } from './analysisAttachment.mjs';
 
-export const ANALYSIS_LOCAL_INTAKE_SCHEMA = 'cairn.analysis-local-intake.v1';
+const ANALYSIS_LOCAL_INTAKE_SCHEMA = 'cairn.analysis-local-intake.v1';
 export const ANALYSIS_LOCAL_INTAKE_LIMITS = Object.freeze({ recipes: 2000, page: 30, cursor: 256, canonicalBytes: 65536, fileBytes: 25 * 1024 * 1024 });
 const UUID = /^[a-f0-9]{8}-[a-f0-9]{4}-[1-5][a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/i;
 const inputFields = ['requestId', 'serviceId', 'importRequest', 'attachment'];

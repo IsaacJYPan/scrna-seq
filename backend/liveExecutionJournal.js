@@ -111,4 +111,4 @@ async function recordLiveRExecutionBounded(options, timeoutMs = 2000) {
   } finally { clearTimeout(timer); }
 }
 
-module.exports = { MAX_RECORD_BYTES, MAX_SOURCE_BYTES, journalRecord, recordLiveRExecution, recordLiveRExecutionBounded };
+module.exports = { MAX_SOURCE_BYTES, journalRecord, recordLiveRExecution, recordLiveRExecutionBounded };

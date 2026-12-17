@@ -969,4 +969,4 @@ function createSandboxService({ db, withTransaction, provider, getEnvironment, c
   };
 }
 
-module.exports = { createSandboxService, runState, RUN_CPU_SECONDS };
+module.exports = { createSandboxService, runState };

@@ -89,4 +89,4 @@ async function checkServiceCompatibility(endpoint, { fetchImpl = fetch,
   }
 }
 
-module.exports = { CLIENT_API_VERSION, MAX_DESCRIPTOR_BYTES, validateServiceCompatibility, checkServiceCompatibility };
+module.exports = { validateServiceCompatibility, checkServiceCompatibility };

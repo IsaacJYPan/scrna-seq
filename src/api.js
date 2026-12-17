@@ -205,8 +205,8 @@ localStorage.setItem('client_id', CLIENT_ID);
 // The HttpOnly session cookie set by the backend is the only authentication
 // credential. This key remains exported solely so migration cleanup and tests
 // can remove bearer credentials left by pre-cookie releases.
-export const AUTH_TOKEN_KEY = 'cairn_auth_token';
-export const AUTH_USER_KEY = 'cairn_auth_user';
+const AUTH_TOKEN_KEY = 'cairn_auth_token';
+const AUTH_USER_KEY = 'cairn_auth_user';
 const AUTH_SESSION_KEY_PREFIXES = ['cairn_auth_', 'cairn_session'];
 const SESSION_STORAGE_KEYS = ['client_id'];
 

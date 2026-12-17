@@ -22,7 +22,7 @@ const DEFAULT_CLOSED_GROUPS = ['pipeline-explore', 'pipeline-results'];
 
 // The tissue map only means something for spatial data. Objects saved before
 // modality was recorded are recognised by their spatial assay or source.
-export function isSpatialDataset(object) {
+function isSpatialDataset(object) {
   if (!object) return false;
   const metadata = object.metadata || {};
   if (metadata.modality === 'spatial') return true;

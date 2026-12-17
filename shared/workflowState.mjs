@@ -4,7 +4,7 @@ export function createWorkflowState(root) {
   return { generation: 0, root, results: {}, active: null };
 }
 
-export function workflowInput(state, from) {
+function workflowInput(state, from) {
   if (from === 'input.analysis') return state.root;
   const [step, port] = from.split('.');
   return state.results[step]?.outputs[port] || null;

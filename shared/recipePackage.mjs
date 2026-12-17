@@ -1,14 +1,14 @@
 import { parseWorkflowJSON, validateWorkflowPackage, WORKFLOW_LIMITS } from './workflowPackage.mjs';
 import { validateResultSemantics } from './resultSemantics.mjs';
 import {
-  artifactPortsCompatible, contractDigest, contractError, contractId, contractInteger,
+  artifactPortsCompatible, contractError, contractId, contractInteger,
   contractJSON, contractList, contractPortId, contractRecord, contractText, contractUnique,
   validateArtifactPorts, validateEnvironmentReference, validateOperationMethod, validateSourcePath,
   validateVersionReference,
 } from './analysisModel.mjs';
 
-export const RECIPE_SCHEMA_VERSION = 2;
-export const RECIPE_PARAMETER_TYPES = Object.freeze([
+const RECIPE_SCHEMA_VERSION = 2;
+const RECIPE_PARAMETER_TYPES = Object.freeze([
   'integer', 'number', 'boolean', 'choice', 'text', 'multiselect', 'metadata-column',
   'gene', 'condition', 'sample', 'annotation', 'artifact', 'pair-list', 'formula',
 ]);
@@ -434,9 +434,4 @@ function assessValidatedRecipe(recipe, schemaVersion, capabilities) {
   }
   if (schemaVersion === 2 && (Object.keys(recipe.inputs).length !== 1 || !own(recipe.inputs, 'analysis'))) require(capabilities.rootInputs === true, 'root-inputs', 'The executor does not support arbitrary root inputs.');
   return { valid: true, executable: missing.length === 0, missing };
-}
-
-export function recipeVersionReference(recipe, digest) {
-  const value = normalizeRecipePackage(recipe);
-  return validateVersionReference({ id: value.id, version: value.version, digest: contractDigest(digest, 'Recipe digest') });
 }

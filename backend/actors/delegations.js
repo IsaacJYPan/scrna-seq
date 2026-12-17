@@ -480,7 +480,4 @@ function authorizeAgentOperation(actor, capability, projectId) {
 module.exports = {
   createDelegationStore,
   authorizeAgentOperation,
-  publicDelegation,
-  MAX_ACTIVE_DELEGATIONS_PER_SPONSOR_PROJECT,
-  MAX_ACTIVE_CREDENTIALS_PER_DELEGATION,
 };

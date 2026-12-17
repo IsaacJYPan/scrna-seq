@@ -388,6 +388,5 @@ export async function clearKernelPrivateRecovery(projectId, kernelId, generation
       && !current.records.some(item => item.kind === 'restart' && item.requestId === current.selection.requestId) ? null : current.selection,
     mutationGeneration: crypto.randomUUID(), error: '' }), { accessSensitive: true });
 }
-export const forgetPrivateSessionSubmissions = clearKernelPrivateRecovery;
 export const clearPrivateRecovery = options => clearSubmissionRecovery(options);
 export const clearProjectPrivateRecovery = projectId => clearProjectSubmissionRecovery(projectId);

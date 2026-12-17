@@ -219,7 +219,6 @@ function normalizeRemoteInputs(input, roots) {
   return out;
 }
 
-module.exports = {
-  MAX_ROOTS, MAX_REMOTE_INPUTS, MAX_TEXT_BYTES,
+module.exports = { MAX_TEXT_BYTES,
   normalizeRemoteRoots, normalizeRelativePath, normalizeRemoteInputs, createRemoteFileBrowser, fileKind,
 };

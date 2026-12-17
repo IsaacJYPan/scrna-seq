@@ -103,4 +103,4 @@ async function checkLogin(config, transport, env = process.env) {
 
 function clearLoginCache() { cache.clear(); }
 
-module.exports = { checkLogin, assessLogin, parseProbe, publicKeyBlob, clearLoginCache, PROBE_SH };
+module.exports = { checkLogin, assessLogin, parseProbe, clearLoginCache, PROBE_SH };

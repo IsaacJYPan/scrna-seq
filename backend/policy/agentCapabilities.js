@@ -196,17 +196,10 @@ function publicCatalog() {
 
 module.exports = {
   CAPABILITIES,
-  DELEGATION_POLICY_SCHEMA,
-  DISCLOSURE_PROFILES,
   POLICY_LIMITS,
-  FIXED_POLICY,
   READ_ROLES,
   WRITE_ROLES,
   MANAGE_ROLES,
-  MIN_DELEGATION_SECONDS,
-  MAX_DELEGATION_SECONDS,
-  DEFAULT_DELEGATION_SECONDS,
-  capabilityInfo,
   isDelegable,
   sponsorRolesFor,
   normalizeCapabilities,

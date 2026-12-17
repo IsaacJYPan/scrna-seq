@@ -38,8 +38,6 @@ function readAgentCredential(req) {
 }
 
 module.exports = {
-  AGENT_TOKEN_PREFIX,
-  AGENT_TOKEN_PATTERN,
   generateAgentToken,
   hashAgentToken,
   isWellFormedAgentToken,

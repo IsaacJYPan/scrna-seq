@@ -64,9 +64,3 @@ export function reviewFlags(source, { maxFlags = 40 } = {}) {
   const order = { high: 0, medium: 1, review: 2, low: 3 };
   return flags.sort((a, b) => order[a.severity] - order[b.severity] || a.line - b.line);
 }
-
-export function flagSummary(flags) {
-  const counts = { high: 0, medium: 0, review: 0, low: 0 };
-  for (const flag of flags || []) counts[flag.severity] = (counts[flag.severity] || 0) + 1;
-  return counts;
-}

@@ -231,4 +231,4 @@ function createProposalService({ db, withTransaction }) {
   return { createForAgent, listForAgent, getForAgent, listForHuman, getForHuman, reviewByHuman };
 }
 
-module.exports = { createProposalService, validateProposalInput, publicProposal, PROPOSAL_KINDS, REVIEW_DECISIONS };
+module.exports = { createProposalService };

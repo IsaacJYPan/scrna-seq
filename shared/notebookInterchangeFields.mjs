@@ -39,7 +39,7 @@ export function notebookInterchangeText(value, label = 'Notebook text', maximum 
   }
   return value;
 }
-export function notebookInterchangeRecord(value, label) {
+function notebookInterchangeRecord(value, label) {
   if (!value || typeof value !== 'object' || Array.isArray(value)
       || ![Object.prototype, null].includes(Object.getPrototypeOf(value))) {
     notebookInterchangeError(`${label} must be a plain JSON object.`);
@@ -77,7 +77,7 @@ function charge(value, budget) {
 }
 
 /** Canonical inert JSON only. Metadata keys never become application options. */
-export function normalizeNotebookInterchangeJSON(input, label, budget = createNotebookInterchangeBudget()) {
+function normalizeNotebookInterchangeJSON(input, label, budget = createNotebookInterchangeBudget()) {
   const ancestors = new Set();
   const visit = (value, depth) => {
     budget.nodes++;
@@ -116,7 +116,7 @@ export function normalizeNotebookInterchangeJSON(input, label, budget = createNo
   };
   return visit(input, 0);
 }
-export function normalizeNotebookInterchangeMetadata(value, maximum, label, budget) {
+function normalizeNotebookInterchangeMetadata(value, maximum, label, budget) {
   notebookInterchangeRecord(value, label);
   const result = normalizeNotebookInterchangeJSON(value, label, budget);
   if (notebookInterchangeBytes(JSON.stringify(result)) > maximum) {

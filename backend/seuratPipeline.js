@@ -85,7 +85,6 @@ function assertSupportedSeuratPipelineDataset(dataset) {
 module.exports = {
   SEURAT_PIPELINE_PARAM_SPEC,
   SEURAT_PIPELINE_PARAM_NAMES,
-  SEURAT_PIPELINE_SUPPORTED_DATASET_TYPES,
   validateSeuratPipelineParams,
   allocateSeuratCheckpointStorageKey,
   assertSupportedSeuratPipelineDataset,

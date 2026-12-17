@@ -9,7 +9,6 @@ const { validateSeuratPipelineParams } = require('./seuratPipeline');
 const { isProjectStorageKey, projectStorageFileKey } = require('./storage');
 const { codedError } = require('./codedError');
 
-const SPATIAL_SEURAT_JOB_TYPE = 'spatial.seurat.v1';
 const SPATIAL_SEURAT_DATASET_TYPE = 'visium_zip';
 
 const MAX_SPATIAL_SLICES = 8;
@@ -161,10 +160,7 @@ function allocateSpatialSeuratCheckpointStorageKey(projectId, jobId) {
 }
 
 module.exports = {
-  SPATIAL_SEURAT_JOB_TYPE,
-  SPATIAL_SEURAT_DATASET_TYPE,
   validateSpatialSeuratParams,
-  visiumHdPositionsCsv,
   prepareVisiumHdInputs,
   assertSupportedSpatialSeuratDataset,
   allocateSpatialSeuratCheckpointStorageKey,

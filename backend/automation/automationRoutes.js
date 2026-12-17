@@ -661,4 +661,4 @@ const RUN_NEXT_STEP = Object.freeze({
   quarantined: 'The run finished without a usable result.',
 });
 
-module.exports = { automationRoutes, agentCredentialGuard, followOnsForRun, API_VERSION };
+module.exports = { automationRoutes, agentCredentialGuard, followOnsForRun };

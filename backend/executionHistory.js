@@ -1143,4 +1143,4 @@ function createExecutionHistoryService(db, provider = storage.createLocalStorage
   return { list, get, environment };
 }
 
-module.exports = { createExecutionHistoryService, KINDS, historyError };
+module.exports = { createExecutionHistoryService, KINDS };

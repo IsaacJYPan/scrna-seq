@@ -5,7 +5,7 @@ import remarkGfm from 'remark-gfm';
 // Text written by an agent (notes, run steps, report sections). Render Markdown
 // without raw HTML, keep only links that stay on http(s)/mailto/anchors, and show
 // the GitHub-style tables agents use for results as real tables.
-export function safeAgentUrl(url) {
+function safeAgentUrl(url) {
   return /^(https?:|mailto:|#)/i.test(String(url || '')) ? url : '';
 }
 

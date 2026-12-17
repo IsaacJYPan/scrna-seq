@@ -113,4 +113,4 @@ function diagnosticStage(stderr, nodes) {
 }
 
 module.exports = { MAX_JUMP_HOSTS, jumpSpecifications, createManagedRouteConfiguration,
-  routeDigest, stageDescription, annotateStage, diagnosticStage, commandArgument, configValue };
+  routeDigest, annotateStage, diagnosticStage, commandArgument, configValue };

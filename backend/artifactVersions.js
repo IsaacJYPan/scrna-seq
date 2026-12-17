@@ -683,4 +683,4 @@ function createArtifactVersionService(db, provider = storage.createLocalStorageP
     resolveVerified, prepareFixedTableViews, prepareFixedTypedViews, prepareFixedInertViews, snapshotSourceMetadata, readVerifiedOwnedImage, assertCapacity, reserveProducedCapacity, planProduced, registerProduced };
 }
 
-module.exports = { createArtifactVersionService, VERSION_PATTERN, QUOTA };
+module.exports = { createArtifactVersionService };

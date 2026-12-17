@@ -138,15 +138,9 @@ async function verifyPassword(password, storedHash) {
 }
 
 module.exports = {
-  PBKDF2_ITERATIONS,
-  PASSWORD_HASH_CONCURRENCY,
-  PASSWORD_HASH_MAX_QUEUE,
   GENERIC_CREDENTIAL_ERROR,
-  authenticationBusyError,
   createAdmissionController,
   hashPassword,
   newSalt,
-  passwordAdmission,
-  timingSafeEqualHex,
   verifyPassword
 };

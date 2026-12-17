@@ -233,7 +233,7 @@ function LedgerCell({ cell, index, projectId, api }) {
 
 // The cells, numbered from 1, with a heading wherever the analysis step
 // changes (the full notebook) or without headings (one tab's cells).
-export function AgentNotebookCells({ cells, projectId, api = NO_API, theme, canWrite = false, showTabHeadings = true, onOpenTab }) {
+function AgentNotebookCells({ cells, projectId, api = NO_API, theme, canWrite = false, showTabHeadings = true, onOpenTab }) {
   const rows = [];
   cells.forEach((cell, position) => {
     if (showTabHeadings && (position === 0 || cells[position - 1].tab !== cell.tab)) {
@@ -256,7 +256,7 @@ export function AgentNotebookCells({ cells, projectId, api = NO_API, theme, canW
   return <div className="space-y-3">{rows}</div>;
 }
 
-export function useAgentNotebook(projectId, api = NO_API, active = true) {
+function useAgentNotebook(projectId, api = NO_API, active = true) {
   const [state, setState] = useState({ projectId, loading: true, data: null, error: null });
   const latestRequest = useRef(0);
   const load = useCallback(async () => {

@@ -1,6 +1,5 @@
 import { NOTEBOOK_VERSION_ID, normalizeNotebookContent, normalizeNotebookSave } from './notebookDocument.mjs';
 
-export const NOTEBOOK_DRAFT_SCHEMA = 'cairn.notebook-draft.v1';
 export const NOTEBOOK_DRAFT_LIMITS = Object.freeze({ scrollTop: 10000000, receipts: 128 });
 
 const invalid = message => { throw Object.assign(new Error(message), { code: 'INVALID_NOTEBOOK_DRAFT', status: 400 }); };

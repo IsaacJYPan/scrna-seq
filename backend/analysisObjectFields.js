@@ -48,6 +48,5 @@ function rejectAnalysisObjectStorageFields(body, res) {
 
 module.exports = {
   REJECTED_ANALYSIS_OBJECT_STORAGE_FIELDS,
-  findRejectedAnalysisObjectStorageField,
   rejectAnalysisObjectStorageFields,
 };

@@ -67,4 +67,4 @@ async function verifyDesign(db, plan) {
       code: 'WORKFLOW_DESIGN_CHANGED'
     });
 }
-module.exports = { pinDesign, verifyDesign, CONTRAST_DESIGN_COLUMNS, SAMPLE_DESIGN_COLUMNS };
+module.exports = { pinDesign, verifyDesign };

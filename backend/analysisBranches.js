@@ -599,9 +599,4 @@ module.exports = {
   promoteBranch,
   getCanonical,
   compareBranches,
-  branchFromRow,
-  eventFromRow,
-  reviewFromRow,
-  commentFromRow,
-  canonicalFromRow,
 };

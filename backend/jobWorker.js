@@ -1632,7 +1632,6 @@ module.exports = {
   DEFAULT_HANDLERS,
   UNSUPPORTED_JOB_TYPE,
   JOB_WORKER_DEFAULTS,
-  JOB_WORKER_MIN_LEASE_SECONDS,
   parseJobWorkerConfig,
   parsePositiveIntOrNull,
 };

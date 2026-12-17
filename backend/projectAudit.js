@@ -93,4 +93,4 @@ async function listEvents(userId, projectId, options = {}) {
   return rows.map(fromRow);
 }
 
-module.exports = { ACTIONS, TARGET_TYPES, sanitizeDetails, recordEvent, listEvents, fromRow };
+module.exports = { ACTIONS, sanitizeDetails, recordEvent, listEvents, fromRow };

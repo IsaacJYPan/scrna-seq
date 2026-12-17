@@ -6,7 +6,7 @@ import React from 'react';
 // picks what exists instead of typing a name that fails at run time.
 
 // Settings whose values come from another setting's column.
-export const VALUES_FROM = {
+const VALUES_FROM = {
   reference: 'condition-column',
   test: 'condition-column',
   values: 'column',
@@ -21,7 +21,7 @@ const NEW_COLUMN = new Set(['label-column']);
 
 const inputClass = 'w-full rounded border border-border bg-background px-3 py-2 text-sm font-normal text-text';
 
-export function columnLevels(columns, name) {
+function columnLevels(columns, name) {
   const column = (columns || []).find((c) => c.name === name);
   return column?.kind === 'categorical' ? column.levels || [] : [];
 }

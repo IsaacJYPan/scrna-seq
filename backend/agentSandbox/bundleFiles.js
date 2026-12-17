@@ -158,4 +158,4 @@ async function readBundleFile(provider, bundle, name, { maxBytes = 2 * 1024 * 10
   return { ...kind, name, content };
 }
 
-module.exports = { readBundleFile, fileKind, validFileName, extractFromTarStream };
+module.exports = { readBundleFile, fileKind };

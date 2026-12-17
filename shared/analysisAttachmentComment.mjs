@@ -1,4 +1,3 @@
-export const ANALYSIS_ATTACHMENT_COMMENT_SCHEMA = 'cairn.analysis-attachment-comment.v1';
 export const ANALYSIS_ATTACHMENT_COMMENT_ID = /^rac_[a-f0-9]{24}$/;
 export const ANALYSIS_ATTACHMENT_COMMENT_LIMITS = Object.freeze({ body: 4000, authorDisplayName: 160, page: 30, revision: 200, analysis: 2000 });
 const UUID = /^[a-f0-9]{8}-[a-f0-9]{4}-[1-5][a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/i;

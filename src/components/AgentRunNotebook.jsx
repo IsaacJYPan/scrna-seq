@@ -55,7 +55,7 @@ function CellOutputs({ outputs, fileUrl, readText }) {
 
 // agentRunCells gives each step as a Markdown cell ("## n. Title" plus the
 // step's leading comments) followed by its code cell; show them as one.
-export function stepsFromCells(cells) {
+function stepsFromCells(cells) {
   const steps = [];
   for (const cell of cells) {
     let step = steps.find((entry) => entry.number === cell.step);

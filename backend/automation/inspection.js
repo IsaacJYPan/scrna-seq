@@ -682,6 +682,6 @@ async function readRunTableForHuman(db, actor, projectId, runId, { offset = 0, l
 }
 
 module.exports = {
-  createRunInspection, readRunFigurePngForHuman, readRunTableForHuman, tablePage, bounded, tableCell, tableGroupFilter,
+  createRunInspection, readRunFigurePngForHuman, readRunTableForHuman, bounded, tableCell, tableGroupFilter,
   trustedOutput, jsonTablePage, coverageWarnings,
 };

@@ -171,4 +171,4 @@ async function trustedMethodHandler(ctx) {
   };
 }
 
-module.exports = { trustedMethodHandler, resolveJobMethod, compileMethod, boundedMetrics };
+module.exports = { trustedMethodHandler, compileMethod };

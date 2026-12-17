@@ -334,7 +334,7 @@ async function runtimeDriftStatus(readRuntime, { pinned = configuredRuntime } = 
 }
 
 module.exports = {
-  trustManifest, configuredRuntime, runtimeIdentity, assertRuntime, assertServiceSource,
-  runnerRuntimePin, verifyJobTrust, isAgentJob, runtimeDriftStatus,
+  trustManifest, configuredRuntime, runtimeIdentity, assertRuntime,
+  runnerRuntimePin, verifyJobTrust, runtimeDriftStatus,
   loadDefaultRuntime, recordDefaultRuntime, watchDefaultRuntime,
 };

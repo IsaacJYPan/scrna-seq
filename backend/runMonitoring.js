@@ -266,4 +266,4 @@ function createRunMonitoringService(db, options = {}) {
   return Object.freeze({ list, get });
 }
 
-module.exports = { SCHEMA, LIMITS, createRunMonitoringService, scrubLogText, projectLogs, safeError, projectObservation, policyLimits, summary };
+module.exports = { SCHEMA, LIMITS, createRunMonitoringService, scrubLogText, projectLogs, safeError, projectObservation, summary };

@@ -425,10 +425,6 @@ export async function selectRecoveredRun(projectId, runId, { requestId } = {}) {
   return alterLedger(latest => ({ ...latest, selection }), { accessSensitive: true, record });
 }
 
-export async function clearRecoveredRunSelection(projectId) {
-  return alterLedger(latest => latest.selection?.projectId === projectId ? { ...latest, selection: null } : null);
-}
-
 // Companion ledgers share the authenticated scope, tombstone and short Web Lock.
 // Hooks must be synchronous: no network requests or scientific work inside a lock.
 export const submissionRecoveryCoordination = Object.freeze({

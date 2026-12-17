@@ -277,4 +277,4 @@ if (require.main === module) {
     });
 }
 
-module.exports = { runPublicDemoAcceptance, validateOrigin };
+module.exports = { runPublicDemoAcceptance };

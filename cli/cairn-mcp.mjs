@@ -198,7 +198,7 @@ function tool(name, description, properties, required, build, { readOnly = true,
 // The analysis playbook ships next to this file as a skill, so the same text
 // serves agents over MCP and assistants that load skills from disk.
 const ANALYSIS_GUIDE_PATH = new URL('./skills/cairn-analysis/SKILL.md', import.meta.url);
-export function analysisGuide(readFile = readFileSync) {
+function analysisGuide(readFile = readFileSync) {
   return String(readFile(ANALYSIS_GUIDE_PATH, 'utf8')).replace(/^---\n[\s\S]*?\n---\n+/, '');
 }
 

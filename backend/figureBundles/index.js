@@ -405,6 +405,5 @@ async function buildFigureBundle(userId, projectId, input = {}) {
 }
 
 module.exports = {
-  BUNDLE_SCHEMA, BUNDLE_VERSION, MAX_SELECTION,
-  buildFigureBundle, normalizeSelection, figureScript, assembleScript,
+  buildFigureBundle, normalizeSelection, figureScript,
 };

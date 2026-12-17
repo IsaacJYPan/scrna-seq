@@ -325,6 +325,5 @@ function createProjectRecordsStore({
 }
 
 module.exports = {
-  createProjectRecordsStore,
-  PROVENANCE_WRITE_ROLES, PROVENANCE_READ_ROLES, FIGURE_WRITE_ROLES, FIGURE_READ_ROLES,
+  createProjectRecordsStore, FIGURE_WRITE_ROLES,
 };

@@ -165,8 +165,6 @@ function validateExploratoryAnalysisParams(input) {
 
 module.exports = {
   CONTRAST_RECIPES,
-  SPECIES_RECIPES,
-  EXPLORATORY_ANALYSIS_RECIPES,
   EXPLORATORY_ANALYSIS_PARAM_NAMES,
   validateExploratoryAnalysisParams,
 };

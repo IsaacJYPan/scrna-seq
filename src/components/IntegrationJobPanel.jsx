@@ -18,7 +18,7 @@ export function integrationRunParams(parameters = {}) {
 // Saved versions and other follow-on objects point back, job by job, to the
 // pipeline run that made their analysis. Follow at most a few steps.
 const MAX_ORIGIN_STEPS = 6;
-export async function findPipelineOrigin(api, projectId, objectId) {
+async function findPipelineOrigin(api, projectId, objectId) {
   let current = objectId;
   const seen = new Set();
   for (let step = 0; step < MAX_ORIGIN_STEPS && current && !seen.has(current); step += 1) {
@@ -35,7 +35,7 @@ export async function findPipelineOrigin(api, projectId, objectId) {
 const METHOD_NAMES = { cca: 'Seurat CCA', rpca: 'Seurat RPCA', harmony: 'Harmony' };
 
 // The integration the pipeline run behind this version already used, if any.
-export function existingIntegration(parameters = {}) {
+function existingIntegration(parameters = {}) {
   const method = parameters?.integrationMethod;
   return method && method !== 'none' ? (METHOD_NAMES[method] || method) : null;
 }

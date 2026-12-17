@@ -30,7 +30,7 @@ export function queuedComputeMessage(computeStatus, waitedMs) {
 
 // A run keeps saying "Running" when its computer drops out, because the
 // computer may come back and finish it. Say what to do if it will not.
-export function runningComputeMessage(computeStatus, job) {
+function runningComputeMessage(computeStatus, job) {
   if (!job?.runnerId || computeStatus?.where !== 'runner' || computeStatus.runnerId !== job.runnerId || computeStatus.status !== 'unavailable') return null;
   const computer = computeStatus.runnerName ? `"${computeStatus.runnerName}"` : 'Your computer';
   return `${computer} is offline. If it only lost its connection, this run can still finish. If it was shut down, cancel this run and start it again.`;

@@ -32,10 +32,6 @@ export function agentNotebookTabLabel(id) {
   return AGENT_NOTEBOOK_TABS.find((tab) => tab.id === id)?.label || 'Exploratory analysis';
 }
 
-export function agentNotebookTabOrder(id) {
-  return TAB_ORDER.has(id) ? TAB_ORDER.get(id) : TAB_ORDER.get('explore');
-}
-
 const JOB_TYPE_TABS = Object.freeze({
   'seurat.pipeline.v1': 'cluster',
   'seurat.multisample.v1': 'integrate',

@@ -35,4 +35,4 @@ function runtimeAttestation() {
   return { ...RUNTIME_PROFILE, source };
 }
 
-module.exports = { RUNTIME_PROFILE, useWorkflowRuntimeProfile, runtimeAttestation };
+module.exports = { useWorkflowRuntimeProfile, runtimeAttestation };

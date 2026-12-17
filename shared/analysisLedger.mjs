@@ -17,12 +17,12 @@
 export const LEDGER_SCHEMA = 'cairn.analysis-ledger.v1';
 
 export const LEDGER_KINDS = Object.freeze(['decision', 'annotation', 'finding', 'issue', 'check', 'interpretation', 'prediction']);
-export const PREDICTION_OUTCOME = Object.freeze(['confirmed', 'refuted', 'partly', 'inconclusive']);
-export const CONFIDENCE = Object.freeze(['high', 'medium', 'low']);
+const PREDICTION_OUTCOME = Object.freeze(['confirmed', 'refuted', 'partly', 'inconclusive']);
+const CONFIDENCE = Object.freeze(['high', 'medium', 'low']);
 export const IMPACT = Object.freeze(['high', 'medium', 'low']);
-export const SAMPLE_SUPPORT = Object.freeze(['all', 'most', 'one', 'not_checked', 'not_applicable']);
-export const ISSUE_STATUS = Object.freeze(['open', 'resolved', 'accepted']);
-export const CHECK_STATUS = Object.freeze(['done', 'not_applicable', 'blocked']);
+const SAMPLE_SUPPORT = Object.freeze(['all', 'most', 'one', 'not_checked', 'not_applicable']);
+const ISSUE_STATUS = Object.freeze(['open', 'resolved', 'accepted']);
+const CHECK_STATUS = Object.freeze(['done', 'not_applicable', 'blocked']);
 
 const TABS = Object.freeze(['qc', 'normalize', 'pca', 'integrate', 'cluster', 'umap', 'deg', 'enrichment', 'cellchat', 'explore']);
 
@@ -150,7 +150,7 @@ export function normalizeEvidence(value, field = 'evidence') {
 // entry whose value differs from that cell. Other locators are kept as text
 // and marked unchecked.
 
-export const LOCATOR_GRAMMAR = 'row <column>=<value>[, <column>=<value>...], column <column>';
+const LOCATOR_GRAMMAR = 'row <column>=<value>[, <column>=<value>...], column <column>';
 
 export function parseDelimited(text, delimiter = ',') {
   const rows = [];
@@ -172,7 +172,7 @@ export function parseDelimited(text, delimiter = ',') {
   return rows.filter((r) => r.length > 1 || r[0] !== '');
 }
 
-export function parseTableLocator(locator) {
+function parseTableLocator(locator) {
   const match = /^row\s+(.+?),\s*column\s+(.+)$/i.exec(String(locator || '').trim());
   if (!match) return null;
   const conditions = [];
@@ -356,7 +356,7 @@ export function normalizeLedgerEntry(input, { known = new Set() } = {}) {
 // name, score). The audit asks that each be interpreted somewhere in the
 // ledger, so strong results are not silently passed over.
 
-export const SIGNAL_COLUMNS = Object.freeze(['group', 'contrast', 'kind', 'name', 'score']);
+const SIGNAL_COLUMNS = Object.freeze(['group', 'contrast', 'kind', 'name', 'score']);
 
 export function parseSignals(text, { source } = {}) {
   const rows = parseDelimited(String(text || ''));

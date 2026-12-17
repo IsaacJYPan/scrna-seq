@@ -766,12 +766,7 @@ function createLocalStorageProvider(options = {}) {
   });
 }
 
-function resolveStoragePath(key) {
-  return createLocalStorageProvider().resolveKey(key);
-}
-
 module.exports = {
-  PROJECT_STORAGE_KINDS,
   COMPLETION_RECEIPT_VERSION,
   COMPLETION_RECEIPT_MAX_BYTES,
   COMPLETION_RECEIPT_FILE_NAME,
@@ -785,5 +780,4 @@ module.exports = {
   parseProjectStorageKey,
   isProjectStorageKey,
   createLocalStorageProvider,
-  resolveStoragePath,
 };

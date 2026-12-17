@@ -87,4 +87,4 @@ async function listAutomationEvents(db, projectId, { limit = 100, sponsorUserId 
   return rows.map(publicAuditEvent);
 }
 
-module.exports = { recordAutomationEvent, listAutomationEvents, publicAuditEvent };
+module.exports = { recordAutomationEvent, listAutomationEvents };

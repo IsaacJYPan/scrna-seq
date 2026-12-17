@@ -51,4 +51,4 @@ function requestedPipelineParameters(job) {
   return require('../seuratPipeline').validateSeuratPipelineParams(raw).params;
 }
 
-module.exports = { sameParameterValue, verifiedEffectiveParameters, requestedPipelineParameters };
+module.exports = { verifiedEffectiveParameters, requestedPipelineParameters };

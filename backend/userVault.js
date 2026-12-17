@@ -103,8 +103,5 @@ function createUserVault({ vaultDir }) {
 module.exports = {
   isInsidePath,
   sanitizeVaultSegment,
-  isUnsafeUserPath,
-  toPosixPath,
-  getSafeRelativeSegments,
   createUserVault,
 };

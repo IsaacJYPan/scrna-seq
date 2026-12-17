@@ -1,15 +1,8 @@
-export const RESEARCH_ANALYSIS_SCHEMA = 'cairn.research-analysis.v1';
 export const RESEARCH_ANALYSIS_LIMITS = Object.freeze({ name: 160, description: 8000, references: 50, page: 100 });
 export const RESEARCH_ANALYSIS_ID = /^ra_[a-f0-9]{24}$/;
-export const RESEARCH_ANALYSIS_REFERENCE_KINDS = Object.freeze(['artifact-version', 'analysis-object', 'workflow-snapshot']);
 // A later document service must bind these identifiers to an authorized immutable
 // revision. Reserving a kind is not evidence that its source can be resolved now.
 export const RESERVED_RESEARCH_REFERENCE_KINDS = Object.freeze(['document-version', 'study-design-version']);
-export const RESEARCH_DOCUMENT_REFERENCE_SCHEMA = 'cairn.analysis-document-reference.v1';
-export const RESEARCH_DOCUMENT_REFERENCE_CONTRACT = Object.freeze({
-  schema: RESEARCH_DOCUMENT_REFERENCE_SCHEMA, kind: 'document-version', availability: 'reserved',
-  fields: Object.freeze(['kind', 'documentId', 'versionId', 'sha256']),
-});
 // NB-01 will resolve a documentId and immutable versionId in this analysis and
 // project, verify the exact source checksum, and apply document read access.
 // Until that service exists, validateResearchAnalysisReference rejects the kind.

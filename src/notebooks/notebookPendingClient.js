@@ -10,10 +10,6 @@ export async function notebookRequestHash(scope, payload) {
   return Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(text))),
     byte => byte.toString(16).padStart(2, '0')).join('');
 }
-export const sameNotebookPayload = (action, left, right) => {
-  const normalize = action === 'create' ? normalizeNotebookCreate : normalizeNotebookSave;
-  try { return JSON.stringify(normalize(left)) === JSON.stringify(normalize(right)); } catch { return false; }
-};
 
 export async function validateNotebookPending(result, scope, ownerUserId) {
   const journal = result?.journal;

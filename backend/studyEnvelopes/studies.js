@@ -671,4 +671,4 @@ function createStudyService({ db, withTransaction, approvals }) {
   return { create, listForHuman, getForHuman, close, listForAgent, getForAgent, trialsFor };
 }
 
-module.exports = { createStudyService, publicStudy, selectByRule, checkCombinations, STUDY_ID };
+module.exports = { createStudyService, checkCombinations };

@@ -86,4 +86,4 @@ async function snapshotNativeConfiguration({ directory, nativeConfigFile }) {
     return { filename: combined, directory: ownedDirectory, dispose: () => fs.rm(ownedDirectory, { recursive: true, force: true }) };
   } catch (error) { await fs.rm(ownedDirectory, { recursive: true, force: true }); throw error; }
 }
-module.exports = { snapshotNativeConfiguration, includeWords };
+module.exports = { snapshotNativeConfiguration };

@@ -54,7 +54,7 @@ const columnName = (name) => friendlyColumnName(name) || name;
 const mapName = (name) => MAP_NAMES[name] || name;
 
 /** Plain phrases for what a version changed, from the record its save made. */
-export function describeChanges(changes) {
+function describeChanges(changes) {
   const out = [];
   const { cells, genes, clusters } = changes;
   if (cells) {

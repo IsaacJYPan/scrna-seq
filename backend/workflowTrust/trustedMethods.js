@@ -299,10 +299,7 @@ function singleMethodPackage(method, runtimeProfileId = loadLibrary().runtimePro
 }
 
 module.exports = {
-  METRIC_KINDS,
   JOB_TYPE,
-  TEXT_PATTERNS,
-  METRIC,
   loadLibrary,
   methodByKey,
   releaseParameterSchema,

@@ -298,7 +298,7 @@ async function buildReproducibilityManifest(userId, projectId, input = {}) {
 }
 
 module.exports = {
-  MANIFEST_VERSION, DOWNLOADABLE_ARTIFACT_TYPES, SAFE_MIME_TYPES,
-  authorizeArtifactDownload, buildReproducibilityManifest, objectIsProjectVisible,
+  MANIFEST_VERSION, DOWNLOADABLE_ARTIFACT_TYPES,
+  authorizeArtifactDownload, buildReproducibilityManifest,
   sanitizeManifestMetadata,
 };

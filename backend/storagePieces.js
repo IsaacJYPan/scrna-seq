@@ -337,8 +337,7 @@ async function sweepUnusedPieces(checkpointsFolder, { graceMs = SWEEP_GRACE_MS, 
   return { removed, freedBytes, kept: names.length - removed };
 }
 
-module.exports = {
-  SWEEP_GRACE_MS, sweepUnusedPieces,
+module.exports = { sweepUnusedPieces,
   PIECES_SUFFIX, PIECES_FOLDER, INCOMING_SUFFIX, isPieceList, piecePath, startIncoming, storeIncomingPiece, finishIncoming,
   packFile, restoreFile, readPieceList, checkWhole, packedBytes, packedSize,
 };

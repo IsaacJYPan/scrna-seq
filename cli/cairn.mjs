@@ -60,7 +60,7 @@ Environment:
 Output is JSON on stdout. Exit codes: 0 ok, 2 usage, 3 credential, 4 denied,
 5 not found, 6 conflict or limit, 7 unavailable, 1 other.`;
 
-export class UsageError extends Error {}
+class UsageError extends Error {}
 
 // --figure run_<id>[=caption] or --figure sbr_<id>/<file>[=caption].
 export function parseFigureOption(value) {
@@ -292,7 +292,7 @@ export function buildRequest({ positional, options }, { readFile = (p) => readFi
   throw new UsageError(`Unknown command: ${positional.join(' ')}`);
 }
 
-export function exitCodeFor(status) {
+function exitCodeFor(status) {
   if (status >= 200 && status < 300) return EXIT.OK;
   if (status === 401) return EXIT.AUTH;
   if (status === 403) return EXIT.DENIED;

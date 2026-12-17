@@ -24,7 +24,7 @@ export function snapshotResultOption(changes = {}) {
     source: { artifactId: 'af_' + 'c'.repeat(24), versionId: reference.versionId, sha256: reference.sha256, sizeBytes: 1024,
       name: 'measured.csv', format: { id: 'org.ietf.csv', version: '1' } }, families: ['table'], integrity: 'not-checked', ...changes };
 }
-export function snapshotDocumentOption(changes = {}) {
+function snapshotDocumentOption(changes = {}) {
   return { documentId: 'doc_' + '5'.repeat(24), versionId: 'dv_' + '6'.repeat(24), version: 1, title: 'Supporting saved notebook',
     documentKind: 'notebook', defaultLanguage: 'R', sha256: hash(sourceBytes), contentBytes: byteLength(sourceBytes), actorUserId: 7,
     createdAt: snapshotTime, role: 'supporting-source', producingSource: 'not-established', ...changes };
@@ -66,7 +66,7 @@ export function snapshotRecord(input, { state = 'ready', canPrepare = true, prep
       documents: documents.map(item => ({ documentId: item.documentId, versionId: item.versionId, status: 'available' })) } : null,
     failure: state === 'failed' ? failure || { code: 'ANALYSIS_SNAPSHOT_SOURCE_UNAVAILABLE', message: 'The exact source could not be verified.' } : null };
 }
-export function snapshotSummary(value) {
+function snapshotSummary(value) {
   return { preparationId: value.preparationId, requestId: value.requestId, requestSha256: value.requestSha256, createdAt: value.createdAt, updatedAt: value.updatedAt,
     state: value.state, canResume: value.canResume, canDelete: value.canDelete, snapshotSha256: value.snapshotSha256,
     selection: value.state === 'deleted' ? null : { analysisVersion: value.recipe.analysisVersion,

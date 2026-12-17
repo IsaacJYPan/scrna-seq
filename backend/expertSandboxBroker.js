@@ -1052,5 +1052,5 @@ module.exports = {
   assertExpertRuntimeSecurity,
   assertExpertRuntimeImage,
   discoverExpertRuntimeEnvironment,
-  writeWorkspaceManifest, workspaceRootHash, WORKSPACE_MANIFEST,
+  writeWorkspaceManifest, workspaceRootHash,
 };

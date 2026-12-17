@@ -37,7 +37,7 @@ export function createEmptyWorkspace({
   };
 }
 
-export function mapBackendProject(project) {
+function mapBackendProject(project) {
   return {
     id: project.id,
     organizationId: project.organizationId,
@@ -172,7 +172,7 @@ export function reconcileAnalysisObjectMetadata(currentObjects, refreshedObjects
   });
 }
 
-export function resolveCachedSelection(items, cachedId, { selectFirstWhenUncached = false } = {}) {
+function resolveCachedSelection(items, cachedId, { selectFirstWhenUncached = false } = {}) {
   const ids = new Set(items.map(item => item.id));
   if (cachedId) {
     return {

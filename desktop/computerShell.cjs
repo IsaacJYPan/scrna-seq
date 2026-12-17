@@ -158,4 +158,4 @@ function installComputer({ app, BrowserWindow, Tray, Menu, ipcMain, shell, nativ
   };
 }
 
-module.exports = { installComputer, resourcePaths, COMPUTER_URL };
+module.exports = { installComputer };

@@ -38,7 +38,7 @@ export function splitSectionLead(body) {
 
 // A figure is either an approved-release run's figure (agentRunId) or an
 // output file of a sandbox run.
-export function ReportFigure({ api, projectId, figure }) {
+function ReportFigure({ api, projectId, figure }) {
   if (figure.agentRunId) {
     const url = api.agentRunFigureUrl?.(projectId, figure.agentRunId);
     return (

@@ -354,4 +354,4 @@ function createAgentLedgerService({ db, withTransaction, sandboxes, admission, p
   return { recordForAgent, readForAgent, auditForAgent, ledgersForHuman, auditForReport };
 }
 
-module.exports = { createAgentLedgerService, MAX_ENTRIES_PER_DELEGATION };
+module.exports = { createAgentLedgerService };

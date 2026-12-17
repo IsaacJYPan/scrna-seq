@@ -250,5 +250,3 @@ export function readableSteps(source) {
       };
     });
 }
-
-export const READABLE_R_STYLE_HINT = 'Mark steps with "# ---- Step name ----" lines.';

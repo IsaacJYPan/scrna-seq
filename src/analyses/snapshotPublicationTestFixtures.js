@@ -53,7 +53,7 @@ export function publicationReceipt({ action = 'publish', actorUserId = 7, publis
       acceptedAt: action === 'publish' ? current.publishedAt : current.policy.withdrawnAt,
       acceptedPolicyVersion: action === 'publish' ? 1 : 2, auditEventId: 'aud_' + (action === 'publish' ? 'a' : 'b').repeat(24) }, current };
 }
-export function publicationRequestSummary(receipt) {
+function publicationRequestSummary(receipt) {
   return { requestId: receipt.requestId, requestSha256: receipt.requestSha256, request: structuredClone(receipt.request),
     acceptance: structuredClone(receipt.acceptance), currentPolicy: structuredClone(receipt.current.policy) };
 }

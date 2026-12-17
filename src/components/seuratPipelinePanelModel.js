@@ -55,7 +55,7 @@ export function summaryDisplayEntries(summary, spatial = false) {
 // QC that removes most cells is often fine for one dataset and a sign of
 // thresholds that do not fit another; either way it needs a look before the
 // result is interpreted.
-export const QC_LOSS_WARNING_FRACTION = 0.5;
+const QC_LOSS_WARNING_FRACTION = 0.5;
 export function qcLossWarning(summary, spatial = false, nextStep = 'Check them with Preview QC first, and change them if needed, before reading much into the result.') {
   const before = summary?.preFilterCells;
   const after = summary?.postFilterCells;
@@ -165,7 +165,7 @@ export const DEFAULT_SEURAT_PIPELINE_PARAMS = Object.freeze({
 // Visium spots hold several cells, so they carry far more genes than one
 // cell; a single-cell upper gene cap would drop most of the tissue. Tissue
 // spots also run higher in mitochondrial RNA than dissociated cells.
-export const DEFAULT_SPATIAL_PIPELINE_PARAMS = Object.freeze({
+const DEFAULT_SPATIAL_PIPELINE_PARAMS = Object.freeze({
   ...DEFAULT_SEURAT_PIPELINE_PARAMS,
   maxFeaturesFilter: 50000,
   maxPercentMt: 25,

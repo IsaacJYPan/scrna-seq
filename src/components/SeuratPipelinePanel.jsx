@@ -26,7 +26,7 @@ const GENERIC_RUN_FAILURE_MESSAGE = 'The analysis server stopped while running t
 
 
 // The worker records "Handler failed." when it has no specific, user-safe reason.
-export function runFailureMessage(error) {
+function runFailureMessage(error) {
   const message = safeMessage(error?.message).trim();
   if (!message || /^handler failed\.?$/i.test(message)) return GENERIC_RUN_FAILURE_MESSAGE;
   return message;
@@ -56,7 +56,7 @@ function writePanelDraft(userId, projectId, draft) {
   try { window.localStorage.setItem(draftKey, JSON.stringify(draft)); } catch { /* storage unavailable */ }
 }
 
-export function recordedSampleRows(objects = [], projectId) {
+function recordedSampleRows(objects = [], projectId) {
   const prepared = objects
     .filter(object => object?.projectId === projectId && Array.isArray(object?.metadata?.sampleDesign) && object.metadata.sampleDesign.length)
     .sort((a, b) => String(b.timestamp || b.createdAt || '').localeCompare(String(a.timestamp || a.createdAt || '')))[0];

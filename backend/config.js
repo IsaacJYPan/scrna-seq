@@ -405,12 +405,6 @@ function plumberPort() {
   return positiveIntFromEnv(process.env.PLUMBER_PORT, 8000);
 }
 
-function rBackendUrl() {
-  const explicit = trimmed(process.env.R_BACKEND_URL);
-  if (explicit) return explicit.replace(/\/+$/, '');
-  return `http://127.0.0.1:${plumberPort()}`;
-}
-
 // Where analyses run. server: R on this host. runner: no R on this host; every
 // user connects a compute runner. hybrid: users with a runner use it.
 const COMPUTE_MODES = new Set(['server', 'runner', 'hybrid']);
@@ -739,28 +733,18 @@ function validateProductionConfig(options = {}) {
 module.exports = {
   demoMaxGlobalHeavyJobs,
   positiveIntFromEnv,
-  isValidPositiveIntOverride,
-  nodeEnv,
   isProduction,
   databaseBackend,
   databaseUrl,
   postgresConfig,
   hasPostgresConnection,
-  postgresSslMode,
-  postgresHost,
-  postgresPoolMax,
-  postgresConnectTimeoutMs,
-  postgresIdleTimeoutMs,
   SESSION_COOKIE_NAME,
   LEGACY_SESSION_COOKIE_NAME,
-  PRODUCTION_SESSION_COOKIE_NAME,
   sessionCookieName,
   sessionTtlSeconds,
   sessionEpoch,
   isValidSessionEpoch,
-  hasStrongSessionSecret,
   registrationEnabled,
-  deploymentMode,
   demoMode,
   demoGuestTtlSeconds,
   demoTemplateProjectId,
@@ -768,8 +752,6 @@ module.exports = {
   cookieSameSite,
   validateCookieConfig,
   allowedOrigins,
-  normalizeOrigin,
-  isValidBrowserOrigin,
   isAllowedOrigin,
   webPort,
   webHost,
@@ -777,7 +759,6 @@ module.exports = {
   webShutdownTimeoutMs,
   webDrainDelayMs,
   plumberPort,
-  rBackendUrl,
   rRuntimeMode,
   computeMode,
   hasRApiToken,
@@ -791,7 +772,6 @@ module.exports = {
   rProxyRateLimitMax,
   rProxyStatePollRateLimitMax,
   rProxyMaxConcurrent,
-  supportedRTarget,
   summary,
   validateProductionConfig
 };
