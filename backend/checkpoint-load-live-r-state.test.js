@@ -236,15 +236,12 @@ describe.skipIf(!CONFIGURED)('getLoadableCheckpointForAnalysisObject — selecti
     await expect(getLoadableCheckpointForAnalysisObject(proj.id, obj.id, alice.id)).rejects.toThrowError(/No loadable checkpoint/);
   });
 
-  it('rejects when the only associated artifact is the WRONG type (pipeline_summary) — filtered out', async () => {
-    const { alice, proj, resultObjectId } = await seedLoadableCheckpoint();
-    // The result object DOES have a pipeline_summary artifact (metadata_only) but the
-    // selector only matches artifact_type 'checkpoint' + storage_kind 'local_internal'.
-    // Sanity: removing the real checkpoint would leave only the summary → not loadable.
-    // (We can't delete here, so assert the summary alone is never picked by checking a
-    // fresh object that has ONLY a metadata-only 'checkpoint' artifact below.)
+  it('picks the checkpoint artifact, not the pipeline summary attached to the same result', async () => {
+    const { alice, proj, pjob, checkpointArt, resultObjectId } = await seedLoadableCheckpoint();
+    const summary = (await getJobArtifactsByJobId(pjob.id)).find((a) => a.artifactType === 'pipeline_summary');
+    expect(summary.resultAnalysisObjectId).toBe(resultObjectId);
     const found = await getLoadableCheckpointForAnalysisObject(proj.id, resultObjectId, alice.id);
-    expect(found.checkpointArtifactId).toBeTruthy(); // it picks the checkpoint, not the summary
+    expect(found.checkpointArtifactId).toBe(checkpointArt.id);
   });
 
   it('rejects a metadata-only "checkpoint" artifact (WRONG storage kind) — filtered out', async () => {
