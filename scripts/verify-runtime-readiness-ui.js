@@ -58,9 +58,9 @@ async function main() {
     const readinessButton = page.getByRole('button', { name: 'Check server readiness', exact: true });
     await opener.focus(); await page.keyboard.press('Tab');
     assert(await readinessButton.evaluate(element => element === document.activeElement), 'Tab did not enter the portaled connection controls.');
-    await page.keyboard.press('Shift+Tab'); assert(await opener.evaluate(element => element === document.activeElement), 'Shift+Tab did not return to the connection opener.');
+    await page.keyboard.press('Shift+Tab'); assert(await opener.evaluate(element => element.closest('summary') === document.activeElement), 'Shift+Tab did not return to the connection opener.');
     await page.keyboard.press('Tab'); await page.keyboard.press('Tab');
-    assert(await opener.evaluate(element => !element.closest('details').open && document.activeElement !== element && document.activeElement !== document.body), 'Tab from the final connection action did not close and continue within the application.');
+    assert(await opener.evaluate(element => !element.closest('details').open && document.activeElement !== element.closest('summary') && document.activeElement !== document.body), 'Tab from the final connection action did not close and continue within the application.');
     await opener.click();
     await page.getByRole('button', { name: 'Check server readiness', exact: true }).click();
     const dialog = page.getByRole('dialog', { name: 'Server readiness', exact: true });
@@ -133,7 +133,7 @@ async function main() {
     await dialog.getByRole('button', { name: 'Close server readiness', exact: true }).focus();
     await page.keyboard.press('Shift+Tab'); assert(await dialog.evaluate(element => element.contains(document.activeElement)), 'Keyboard focus escaped the modal.');
     await page.keyboard.press('Escape'); await dialog.waitFor({ state: 'hidden' });
-    assert(await page.getByText('Connection details', { exact: true }).evaluate(element => element === document.activeElement), 'Closing readiness did not restore the connection opener.');
+    assert(await page.getByText('Connection details', { exact: true }).evaluate(element => element.closest('summary') === document.activeElement), 'Closing readiness did not restore the connection opener.');
     check('Light, dark and narrow-screen reports remain readable and scrollable; keyboard focus stays in the panel and returns on dismissal.');
     await page.setViewportSize({ width: 1440, height: 1000 });
     const expand = page.getByRole('button', { name: 'Expand sidebar', exact: true });
