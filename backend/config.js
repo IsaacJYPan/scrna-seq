@@ -96,16 +96,7 @@ function isLoopbackHost(value) {
   return host === 'localhost' || host === '127.0.0.1' || host === '::1';
 }
 
-// ── Database backend selection ──────────────────────────────────────────────
-// The app runtime is Postgres-only. DATABASE_BACKEND is accepted for readable
-// summaries, but any value resolves to Postgres; SQLite is no longer a runtime
-// option.
-function databaseBackend() {
-  const raw = trimmed(process.env.DATABASE_BACKEND).toLowerCase();
-  if (raw === 'postgres' || raw === 'postgresql' || raw === 'pg') return 'postgres';
-  return 'postgres';
-}
-
+// ── Database (Postgres only) ────────────────────────────────────────────────
 function databaseUrl() {
   return trimmed(process.env.DATABASE_URL);
 }
@@ -500,7 +491,6 @@ function summary() {
   try { summaryComputeMode = computeMode(); } catch { summaryComputeMode = 'invalid'; }
   return {
     nodeEnv: nodeEnv(),
-    databaseBackend: databaseBackend(),
     hasDatabaseUrl: !!databaseUrl(),
     hasSessionSecret: !!trimmed(process.env.SESSION_SECRET),
     hasStrongSessionSecret: hasStrongSessionSecret(),
@@ -734,7 +724,6 @@ module.exports = {
   demoMaxGlobalHeavyJobs,
   positiveIntFromEnv,
   isProduction,
-  databaseBackend,
   databaseUrl,
   postgresConfig,
   hasPostgresConnection,

@@ -15,7 +15,7 @@ const VALID_SESSION_EPOCH = '4f8c2a6e1d9b3075c4e8a2f6d1b93570';
 
 const SAVED = {};
 const KEYS = [
-  'NODE_ENV', 'DATABASE_BACKEND', 'DATABASE_URL', 'PGHOST', 'PGDATABASE',
+  'NODE_ENV', 'DATABASE_URL', 'PGHOST', 'PGDATABASE',
   'SESSION_SECRET', 'SESSION_EPOCH', 'SESSION_TTL_SECONDS', 'COOKIE_SECURE', 'COOKIE_SAMESITE',
   'FRONTEND_ORIGIN', 'FRONTEND_URL', 'R_RUNTIME_MODE', 'R_BACKEND_URL',
   'R_BACKEND_ALLOWED_HOSTS', 'R_API_TOKEN', 'PLUMBER_PORT',
@@ -68,20 +68,12 @@ describe('public demo heavy lane admission', () => {
   });
 });
 
-describe('database backend selection', () => {
-  it('defaults to postgres with no config', () => {
-    expect(config.databaseBackend()).toBe('postgres');
+describe('database connection', () => {
+  it('has no connection without DATABASE_URL or PG* variables', () => {
     expect(config.hasPostgresConnection()).toBe(false);
   });
-  it('infers postgres when DATABASE_URL is present', () => {
+  it('connects with DATABASE_URL', () => {
     process.env.DATABASE_URL = 'postgres://u:p@localhost:5432/db';
-    expect(config.databaseBackend()).toBe('postgres');
-    expect(config.hasPostgresConnection()).toBe(true);
-  });
-  it('ignores legacy DATABASE_BACKEND=sqlite even with a URL', () => {
-    process.env.DATABASE_URL = 'postgres://u:p@localhost:5432/db';
-    process.env.DATABASE_BACKEND = 'sqlite';
-    expect(config.databaseBackend()).toBe('postgres');
     expect(config.hasPostgresConnection()).toBe(true);
   });
   it('builds a pg config from PG* vars when no URL is set', () => {

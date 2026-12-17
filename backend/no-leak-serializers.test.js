@@ -9,7 +9,7 @@ const {
   toPublicAnalysisObject,
   toPublicDataset,
   toPublicJobArtifact
-} = require('./database');
+} = require('./pgDatabase');
 
 describe('public serializers no-leak contract', () => {
   it('analysis object projection strips storage URI and object hash', () => {

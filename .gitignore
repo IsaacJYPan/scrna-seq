@@ -67,7 +67,7 @@ vault/
 *.RDS
 *.meta.json
 
-# SQLite database files (results cache, user auth) — user-specific
+# Local SQLite files
 *.sqlite
 *.sqlite-*
 *.sqlite3

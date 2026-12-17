@@ -32,7 +32,7 @@ const { createJobWorker, DEFAULT_HANDLERS, rRuntimeCheckHandler } = worker;
 const { startServer, createUserWithToken, api } = require('./_http-test-utils');
 const { silentLogger } = require('./_test-helpers');
 
-// Deterministic UTC instants in SQLite's canonical 'YYYY-MM-DD HH:MM:SS' format.
+// Deterministic UTC instants.
 const T0 = '2030-01-01 00:00:00';
 const LATER = '2030-01-01 01:00:00'; // well past any 30s lease taken at T0
 

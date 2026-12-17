@@ -1,13 +1,5 @@
 import { describe, it, expect, beforeAll, afterAll, beforeEach } from 'vitest';
 
-// NOTE: the SQLite-era "schema & migration" and "backfill of existing parent
-// links" describes were removed with the Postgres migration — they exercised a
-// legacy .sqlite file being additively upgraded (better-sqlite3 + PRAGMA) and a
-// one-time backfill of parent_object_id into the edges table. The Postgres
-// schema (backend/pg/schema.sql) ships analysis_object_edges from the start, so
-// there is no legacy-file migration/backfill path to test. The edge *behavior*
-// below is the durable contract and is fully retained.
-
 const config = require('./config');
 const dbmod = require('./pgDatabase');
 const {

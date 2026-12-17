@@ -46,13 +46,6 @@ async function waitForBlockedPgQuery(client, queryFragment, timeoutMs = 5000) {
   throw new Error(`Timed out waiting for blocked PostgreSQL query: ${queryFragment}`);
 }
 
-// NOTE: the SQLite-era "schema migration" describe (idempotent additive upgrade of
-// a legacy .sqlite jobs table via better-sqlite3 + PRAGMA table_info) was removed
-// with the Postgres migration. The Postgres schema is defined once in
-// backend/pg/schema.sql and applied by initSchema — there is no legacy-file
-// migration path to exercise. The worker-coordination *behavior* below is the
-// durable contract and is fully retained.
-
 afterAll(async () => {
   if (!CONFIGURED) return;
   await dbmod.close();

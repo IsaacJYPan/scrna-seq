@@ -11,7 +11,6 @@
  *   # or with PGHOST/PGUSER/PGPASSWORD/PGDATABASE set
  *   npm run init:postgres
  *
- * This does NOT migrate existing SQLite dev data.
  * A fresh Postgres database starts empty. Development may use signup;
  * production accounts use the operator-only account-admin flow.
  */
@@ -31,7 +30,7 @@ async function main() {
 
   // Never print credentials — only the non-secret summary.
   const s = config.summary();
-  console.log('[init-postgres] backend=%s hasDatabaseUrl=%s', s.databaseBackend, s.hasDatabaseUrl);
+  console.log('[init-postgres] hasDatabaseUrl=%s', s.hasDatabaseUrl);
 
   try {
     await pg.initSchema({ force: true });

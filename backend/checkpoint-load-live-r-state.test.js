@@ -61,7 +61,7 @@ const serverModule = require('../server.js');
 const { silentLogger, seedProject } = require('./_test-helpers');
 const { deriveRObjectStateKey, isInternalOnlyRProxyPath, R_PROXY_INTERNAL_ONLY_PATHS } = serverModule;
 
-// Deterministic UTC instants in SQLite's 'YYYY-MM-DD HH:MM:SS' format.
+// Deterministic UTC instants.
 const T0 = '2030-01-01 00:00:00';
 
 // A healthy R `/object/pbmc-pipeline` body (used to seed a real checkpoint artifact).

@@ -425,8 +425,3 @@ describe('shutdownJobWorkerAndServer — awaits worker stop, bounded, no leaks',
     expect(exitCode).toBe(0);
   });
 });
-
-// NOTE: the SQLite-era "busy_timeout hardening" test was removed with the
-// Postgres migration — busy_timeout/getPragma are SQLite-only concepts that do
-// not exist in the Postgres runtime (concurrency is handled by the row-level
-// claim/lease contract exercised in jobs-worker-contract.test.js).
