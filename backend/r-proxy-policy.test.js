@@ -57,7 +57,6 @@ const LEGACY_REACHABLE = [
   '/subset',
   '/integrate',
   '/export-figure',
-  '/save-session',
 ];
 
 let server;

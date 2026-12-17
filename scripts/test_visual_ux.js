@@ -1257,15 +1257,6 @@ async function prepareVisualPage(context, { logConsole = true, fullPipeline = fa
     });
   });
 
-  await page.route('**/save-session*', async route => {
-    await route.fulfill({
-      status: 200,
-      contentType: 'application/json',
-      headers: corsHeaders,
-      body: JSON.stringify({ success: true })
-    });
-  });
-
   await page.route('**/export-preview*', async route => {
     await route.fulfill({
       status: 200,

@@ -198,12 +198,10 @@ async function main() {
   const fixtureDir = path.join(WORKSPACE, 'vault', safeEmail, 'state-proxy-smoke');
   const objectAPath = path.join(fixtureDir, 'objectA.rds');
   const objectBPath = path.join(fixtureDir, 'objectB.rds');
-  const sessionPath = path.join(fixtureDir, 'objectA-session.rds');
   createTinyRdsFixtures(objectAPath, objectBPath);
 
   const relObjectA = toPosix(path.relative(WORKSPACE, objectAPath));
   const relObjectB = toPosix(path.relative(WORKSPACE, objectBPath));
-  const relSession = toPosix(path.relative(WORKSPACE, sessionPath));
 
   const server = spawn('node', ['server.js'], {
     cwd: WORKSPACE,
@@ -236,9 +234,8 @@ async function main() {
     // server. These DB-backed ids are what we use as X-Object-ID below.
     const objectA = await createAnalysisObject(token);
     const objectB = await createAnalysisObject(token);
-    const objectC = await createAnalysisObject(token);
     assert(/^ao_[0-9a-f]+$/.test(objectA), 'server issued DB-backed object id A', objectA);
-    assert(objectA !== objectB && objectB !== objectC, 'distinct DB-backed object ids', `${objectA},${objectB},${objectC}`);
+    assert(objectA !== objectB, 'distinct DB-backed object ids', `${objectA},${objectB}`);
 
     const unauth = await request('GET', '/api/r/health');
     assert(unauth.status === 401 || unauth.status === 403, 'unauthenticated /api/r request is rejected', `HTTP ${unauth.status}`);
@@ -301,13 +298,6 @@ async function main() {
     const reductionsA = asArray(stateA.body.reductions);
     assert(stateA.body.has_global_obj === true && stateA.body.n_cells === 12, 'objectA still has its own loaded state after objectB operations', JSON.stringify(stateA.body));
     assert(reductionsA.includes('pca'), 'objectA keeps PCA state after objectB operations', JSON.stringify(stateA.body.reductions));
-
-    const saveA = await request('POST', '/api/r/save-session', { token, objectId: objectA, body: { path: relSession } });
-    assert(saveA.status === 200 && saveA.body.success === true, 'objectA save-session succeeds', JSON.stringify(saveA.body));
-    const restoreC = await request('POST', '/api/r/restore-session', { token, objectId: objectC, body: { path: relSession } });
-    assert(restoreC.status === 200 && restoreC.body.success === true, 'objectC restore-session from objectA succeeds', JSON.stringify(restoreC.body));
-    const stateC = await request('GET', '/api/r/__test/session-state', { token, objectId: objectC });
-    assert(stateC.body.n_cells === 12 && asArray(stateC.body.reductions).includes('pca'), 'restored objectC has objectA cells and PCA state', JSON.stringify(stateC.body));
 
     const defaultLoad = await request('POST', '/api/r/load-rds', { token, body: { path: relObjectA } });
     assert(defaultLoad.status === 200 && !defaultLoad.body.error, 'single-object behavior without X-Object-ID still loads', JSON.stringify(defaultLoad.body));

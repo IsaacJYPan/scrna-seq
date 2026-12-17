@@ -245,7 +245,7 @@ function isInternalOnlyRProxyPath(rawPath) {
 }
 
 const R_PROXY_PRODUCTION_BLOCKED_PATHS = new Set([
-  '/load-rds', '/save-session', '/check-session', '/restore-session', '/delete-session',
+  '/load-rds',
   '/export-figure',
   // These legacy loaders read/convert user vault contents synchronously before
   // the object dimensions are known. Keep them available for explicit local/dev
