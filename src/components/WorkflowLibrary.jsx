@@ -1,3 +1,4 @@
+import MethodBrowser from './MethodBrowser';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Upload } from 'lucide-react';
 import { serializeWorkflow, WORKFLOW_LIMITS } from '../../shared/workflowPackage.mjs';
@@ -63,6 +64,10 @@ export default function WorkflowLibrary({ userEmail, projectId, selectedObject, 
       </label>
     </div>
     <p className="mt-2 text-sm text-textMuted">Workflow files describe a whole analysis: its inputs, steps and settings. Import one to rerun it on your dataset.</p>
+    {!pending && <MethodBrowser onError={setError} onSelect={workflow => {
+      setError('');
+      setPending(inspectRecipePackage(serializeWorkflow(workflow)).package);
+    }} />}
     {error && <p role="alert" className="mt-3 text-danger">{error}</p>}
     {pending && <div className="mt-4 border-t border-border pt-4">
       <p className="font-medium">{pending.name} · {pending.version}</p><p className="text-sm text-textMuted">{pending.description}</p>

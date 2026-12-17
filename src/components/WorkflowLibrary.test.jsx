@@ -130,3 +130,19 @@ it('still opens an installed v1 workflow with its original package shape', async
   await waitFor(() => expect(props.onOpen).toHaveBeenCalledWith({ id: 'working-instance', package: workflow }));
   expect(workflowRequest).toHaveBeenCalledWith('proj_one', 'open', 'POST', { source: serializeWorkflow(workflow), analysisObjectId: 'ao_one' }, expect.any(AbortSignal));
 });
+
+it('filters methods by category and opens the ordinary installation review', async () => {
+  render(<WorkflowLibrary {...props} />);
+  fireEvent.click(screen.getByRole('button', { name: 'Browse methods' }));
+  const category = await screen.findByLabelText('Analysis category');
+  fireEvent.change(category, { target: { value: 'Communication' } });
+  fireEvent.change(screen.getByLabelText('Search methods'), { target: { value: 'cell2location' } });
+  expect(screen.queryByRole('button', { name: /Review .*cell2location/i })).toBeNull();
+  fireEvent.change(category, { target: { value: 'Spatial' } });
+  fireEvent.click(screen.getByRole('button', { name: /Review .*cell2location/i }));
+  const install = await screen.findByRole('button', { name: /Install .*cell2location/i });
+  expect(localStorage.getItem(storageKey)).toBeNull();
+  fireEvent.click(install);
+  expect(JSON.parse(localStorage.getItem(storageKey))[0]).toContain('RegressionModel');
+  expect(workflowRequest).not.toHaveBeenCalled();
+});

@@ -221,7 +221,7 @@ function loadLibrary({ fresh = false } = {}) {
   only(catalog, ['format', 'schemaVersion', 'runtimeProfileId', 'methods'], 'Catalog');
   if (catalog.format !== 'cairn-trusted-methods' || catalog.schemaVersion !== 1) fail('unsupported format.');
   if (!/^[a-z0-9][a-z0-9.-]{2,99}$/.test(catalog.runtimeProfileId || '')) fail('runtimeProfileId is invalid.');
-  if (!Array.isArray(catalog.methods) || catalog.methods.length > 120) fail('methods must be a list of at most 120.');
+  if (!Array.isArray(catalog.methods) || catalog.methods.length > 150) fail('methods must be a list of at most 150.');
   const methods = catalog.methods.map((method) => validateMethod(method, catalog));
   if (new Set(methods.map((m) => m.key)).size !== methods.length) fail('duplicate method keys.');
   cached = Object.freeze({ runtimeProfileId: catalog.runtimeProfileId, methods: Object.freeze(methods) });
@@ -266,36 +266,9 @@ function resolveMethodParameters(method, input) {
   return { method: method.key, methodVersion: method.version, methodSourceSha256: method.sourceSha256, values };
 }
 
-// The workflow-package step for one method. Used to build human packages and
-// to compile the agent job's script with the very same wrapper (workflowRuntime.compileStep).
-function methodStep(method, { id = method.key, label = method.title, from = 'input.analysis' } = {}) {
-  return {
-    id,
-    label,
-    entry: method.entry,
-    inputs: { analysis: { from, type: 'rds' } },
-    parameters: method.parameters.map((p) => {
-      const out = { key: p.key, type: p.type, label: p.label, default: p.default };
-      for (const field of ['min', 'max', 'options', 'maxLength']) if (p[field] !== undefined) out[field] = p[field];
-      return out;
-    }),
-    outputs: Object.fromEntries(Object.entries(method.outputs).map(([name, o]) => [name, { type: o.type, label: o.label }])),
-  };
-}
-
+const { methodStep, singleMethodPackage: makePackage } = require('../../shared/singleMethodPackage.mjs');
 function singleMethodPackage(method, runtimeProfileId = loadLibrary().runtimeProfileId) {
-  return {
-    format: 'cairn-workflow',
-    schemaVersion: 1,
-    id: method.key,
-    name: method.title,
-    version: method.version,
-    description: method.summary.slice(0, 500),
-    runtime: { language: 'r', profileId: runtimeProfileId },
-    files: { [method.entry]: method.source },
-    steps: [methodStep(method, { id: 'run' })],
-    tabs: [{ id: 'run', label: method.title.slice(0, 100), step: 'run', plots: [] }],
-  };
+  return makePackage(method, runtimeProfileId);
 }
 
 module.exports = {

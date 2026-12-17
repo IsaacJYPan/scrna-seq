@@ -630,7 +630,7 @@ read_capture_h5 <- function(filename) {
     if (anyNA(genes) || anyDuplicated(gsub("[_|]","-",genes))) stop("Ambiguous NicheNet genes.")
     dims <- prior[["scores"]]$dims
     edges <- prior[["pairs"]]$dims
-    if (length(dims)!=2 || dims[1]<20 || dims[2]<2 || prod(dims)>1e7 ||
+    if (length(dims)!=2 || dims[1]<20 || dims[2]<2 || prod(dims)>4e7 ||
         length(edges)!=2 || edges[2]!=2 || edges[1]<2 || edges[1]>1e5 ||
         !identical(as.integer(prior[["targets"]]$dims),as.integer(dims[1])) ||
         !identical(as.integer(prior[["ligands"]]$dims),as.integer(dims[2])) ||
@@ -650,7 +650,19 @@ read_capture_h5 <- function(filename) {
         !all(grepl("^[0-9a-f]{64}$",hashes)) || !is.numeric(scores) ||
         any(!is.finite(scores)) || any(scores<0)) stop("Invalid NicheNet resource.")
     dimnames(scores) <- list(targets,ligands)
-    attr(layers,"nichenet") <- list(scores=scores,network=unique(network),sha256=hashes)
+    bundle <- list(scores=scores,network=unique(network),sha256=hashes)
+    if (prior$exists("lr_weights") || prior$exists("weights_sha256")) {
+      if (!identical(as.integer(prior[["lr_weights"]]$dims),as.integer(edges[1])) ||
+          !identical(as.integer(prior[["weights_sha256"]]$dims),1L) || anyDuplicated(network))
+        stop("Invalid weighted NicheNet dimensions.")
+      w <- prior[["lr_weights"]][]
+      hash <- prior[["weights_sha256"]][]
+      if (!is.numeric(w) || any(!is.finite(w)) || any(w<0) ||
+          !is.character(hash) || !grepl("^[a-f0-9]{64}$",hash)) stop("Invalid NicheNet weights.")
+      bundle$weights <- w
+      bundle$weights_sha256 <- hash
+    }
+    attr(layers,"nichenet") <- bundle
   }
   if (file$exists("matrix") && file$exists("matrix/cairn_hd_segments_v1")) {
     cells <- if (is.list(layers)) colnames(layers[["Gene Expression"]]) else colnames(layers)

@@ -1,5 +1,7 @@
 # Trusted method library
 
+Open **Workflow files → Browse methods** to filter the [six categories](../docs/workflow-guide.md), search and review a package before installation. The optional scientific runtime must include the trusted package layer.
+
 Each method here is **one R file** that follows a named upstream tutorial or
 paper repository as closely as the app allows, plus **one entry** in
 [`catalog.json`](catalog.json) describing its parameters, outputs, metrics,
@@ -101,6 +103,9 @@ See the [study-design review](../docs/study-designs.md) for assay-specific examp
 | `xenium-morphology` | QuPath shape measurements | Xenium | Measure cell polygons and flag area discrepancies |
 | `spatial-mclust` | GraphST and STAGATE clustering step | Visium, imaging | Estimate mixture domains and membership uncertainty |
 | `pseudobulk-quality-weights` | limma voomWithQualityWeights | scRNA, snRNA | Estimate donor precision and test adjusted effects |
+| `communication-nichenet-seurat` | NicheNet Seurat wrapper | scRNA, snRNA | Infer a response from two conditions and recover weighted interaction links |
+| `communication-multinichenet-panel` | MultiNicheNet | scRNA, snRNA | Rank signaling across 2–15 populations in replicated or paired designs |
+| `spatial-cell2location` | cell2location | Visium | Fit reference signatures and estimate posterior cell abundances per spot |
 | `communication-multinichenet` | MultiNicheNet group prioritization, two populations | scRNA, snRNA | Rank signaling changes in one directed population pair across donors |
 | `communication-nichenet` | NicheNet · Browaeys et al. | scRNA, snRNA | Rank single ligands against a receiver response with offline priors |
 | `spatial-icp` | STUtility iterative closest points | Visium, imaging | Align two overlapping sections from tissue coordinates |
@@ -279,9 +284,25 @@ Use the [authors’ matching matrix and network](https://github.com/saeyslab/nic
 Rscript scripts/prepare-nichenet.R capture.h5 ligand_target_matrix_nsga2r_final.rds lr_network_human_21122021.rds prepared.h5 ligands.txt
 ```
 
+### Two-condition workflows
+
+To fetch all three published files locally with R and jsonlite, use the following commands. Change human to mouse for mouse data and use the corresponding filenames from the author vignette. The fetch script checks file sizes and MD5 against the Zenodo record before copying files. Verify that you trust the release before preparing any RDS file.
+
+```sh
+Rscript scripts/fetch-nichenet.R human priors
+Rscript scripts/prepare-nichenet.R capture.h5 priors/ligand_target_matrix_nsga2r_final.rds priors/lr_network_human_21122021.rds prepared.h5 - priors/weighted_networks_nsga2r_final.rds
+```
+
+Replace exactly one raw capture with its prepared copy in a multi-sample run. Keep identical measured symbols across samples, set minCells to zero and supply population and condition labels. Use the same species for all inputs. The dash includes all matched ligands. The weighted option requires a unique weight for every retained ligand–receptor edge.
+
+- **NicheNet Seurat** uses the [authors’ wrapper](https://github.com/saeyslab/nichenetr/blob/66f90d5eeafef280b2b2f339b3fd70ffec1781dd/vignettes/seurat_wrapper.Rmd) to find response genes in one receiver across two conditions, using all other populations as candidate senders. Inspect the background, activities and receptor and target links. Pooled cell-level DE is exploratory.
+- **MultiNicheNet panel** runs the [sample-aware workflow](https://github.com/saeyslab/multinichenetr/blob/f1db92cf1ef72fee6edfa570d0bd6055d943a064/vignettes/basic_analysis_steps_MISC.Rmd) in both directions. The weighted file is optional here. Supply sample and donor labels with three or more independent donors per group or three complete pairs. Include 2–15 populations with adequate cells in each sample. A receiver without qualifying response genes can disappear from the rankings. Absence of a score provides no evidence of absent signaling.
+
+### Focused analyses
+
 For a sensitivity analysis with an alternative receptor network, use the installed CellChat 2.1.2 database offline. Run `Rscript scripts/prepare-cellchat-links.R human human-secreted.rds` or choose mouse. Substitute the resulting file for the network argument only. The exporter retains secreted interactions with a single gene at each end, excludes annotated complexes and omits cofactor effects. The species-matched ligand-target matrix is still required. This changes candidate eligibility and cannot reproduce results obtained using the authors’ complete network. Record the database version and printed SHA-256 with the analysis.
 
-Supply one candidate symbol per line, selected independently of the receiver response. Omit the last argument if the matched matrix fits within ten million scores. Use targets as rows, more targets than ligands, and a network with from and to columns. The script copies measured scores and edges into a fresh capture and records the two file fingerprints. Preserve the candidate list, reference release, species and checksums separately. Uploaded fingerprints are user-supplied provenance, not authentication.
+Supply one candidate symbol per line, selected independently of the receiver response. Omit the candidate file to include all matched ligands within the forty million score limit. Use targets as rows, more targets than ligands, and a network with from and to columns. The script copies measured scores and edges into a fresh capture and records the two file fingerprints. Preserve the candidate list, reference release, species and checksums separately. Uploaded fingerprints are user-supplied provenance, not authentication.
 
 Upload prepared.h5 as a single capture, cluster and label populations. In `communication-nichenet`, choose distinct sender and receiver labels and replace the example genes with a prespecified receiver response. Examine overlap and discarded genes. The measured, detected receiver genes in the prior form the background. A high score means the ligand ranks the response genes well. A ligand can rank highly because it shares targets with another ligand. Use independent evidence for validation. Avoid sparse targeted panels.
 
@@ -302,6 +323,12 @@ D01post,7,51,WT
 Run `Rscript scripts/prepare-study.R capture.h5 design.csv D01pre D01pre.h5` locally with hdf5r. Repeat with the corresponding input and ID for each capture. Upload the new HDF5 files together in a multi-sample job. Each copy contains only the selected row. The script accepts numeric time, age, exposure and adjustment and categorical genotype and stratum. Omit unused columns. Use the same fields and units across captures. Values are stored in cell metadata and may appear in exports, so use coded sample IDs and avoid identifying information.
 
 Enter condition, donor and batch through the app. In trusted methods use `sample_id`, `condition`, `donor_code` and `batch` for these fields. Select the extra columns explicitly. For example, choose time for longitudinal-voom, genotype as the modifier in design-deseq2, or age for numeric adjustment in pseudobulk-quality-weights. This preparation step does not modify the built-in condition comparison model.
+
+## cell2location
+
+Use the [reference bundle below](#reference-and-query-preparation) with raw RNA counts for one labeled reference and one spatial query. The [two-stage model](https://doi.org/10.1038/s41587-021-01139-4) fits reference signatures then estimates per-spot abundances. Choose expected cells per spot using tissue histology. Examine both training losses, posterior medians and 5th–95th percentile intervals. Abundance estimates depend on reference completeness and priors. RCTD and SPOTlight provide alternative mixture weights.
+
+The CPU workflow accepts 2–30 reference classes, at least 20 cells per class, up to 10,000 reference cells, 10–20,000 spots and at least 100 shared expressed genes. The dense conversion allows at most 30 million entries. Start with a small region to check time and memory budgets. Large runs may exceed worker limits. No batch correction or GPU selector is exposed.
 
 ## Reference and query preparation
 
