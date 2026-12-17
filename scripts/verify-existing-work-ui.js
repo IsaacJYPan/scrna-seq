@@ -273,7 +273,7 @@ async function main({ artifactDirectory } = {}) {
 
     const beforeHistory = requests.length;
     await work(page).getByRole('button', { name: 'See its runs in Runs & results', exact: true }).click();
-    await page.getByRole('heading', { name: 'Runs & Results', exact: true }).waitFor();
+    await page.getByRole('heading', { name: 'Runs & results', exact: true }).waitFor();
     await until(async () => {
       for (const label of await page.getByText('Small saved Seurat object', { exact: true }).all()) if (await label.isVisible()) return true;
       return false;

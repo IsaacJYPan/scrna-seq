@@ -143,7 +143,7 @@ async function runPublicDemoAcceptance({ origin, artifactDirectory, allowLoopbac
     } else {
       await openSidebarPage(page, 'Runs & Results');
     }
-    await page.getByRole('heading', { name: 'Runs & Results', exact: true })
+    await page.getByRole('heading', { name: 'Runs & results', exact: true })
       .waitFor({ state: 'visible', timeout: 30_000 });
     const attach = page.getByRole('button', { name: 'Restore saved version', exact: true });
     await attach.waitFor({ state: 'visible', timeout: 30_000 });

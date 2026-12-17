@@ -397,7 +397,7 @@ async function attachCheckpoint(page, lane, runDirectory, label) {
   let job = null;
   try {
     await openSidebarPage(page, 'Runs & Results');
-    await page.getByRole('heading', { name: 'Runs & Results', exact: true })
+    await page.getByRole('heading', { name: 'Runs & results', exact: true })
       .waitFor({ state: 'visible', timeout: 30_000 });
     await page.screenshot({ path: path.join(runDirectory, `${label}-runs-and-results.png`), fullPage: false });
     const existingState = await page.evaluate(objectId => (

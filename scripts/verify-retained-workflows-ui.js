@@ -89,12 +89,19 @@ async function main({ artifactDirectory } = {}) {
   }
   async function oneWorker(jobId) {
     let result;
-    try {
-      result = await execute(process.execPath, ['--require', './scripts/enable-job-worker.cjs', 'worker.js', '--once'], {
-        cwd: root, windowsHide: true, timeout: 180000, maxBuffer: 65536,
-        env: { ...workerEnvironment, ENABLE_JOB_WORKER: 'true', JOB_WORKER_HEALTH_PORT: '0', JOB_WORKER_MIN_FREE_MEMORY_MB: '1', JOB_WORKER_STARTUP_TIMEOUT_MS: '30000' },
-      });
-    } catch (failure) { throw new Error('The actual one-shot worker failed (' + String(failure.code || 'worker').replace(/[^A-Za-z0-9_-]/g, '') + '). No scientific success is substituted.'); }
+    // Opening a saved dataset may queue a restore (checkpoint.load.v1) first; a one-shot
+    // worker takes the oldest job, so let it finish those before the job under test.
+    for (let restores = 0; ; restores += 1) {
+      try {
+        result = await execute(process.execPath, ['--require', './scripts/enable-job-worker.cjs', 'worker.js', '--once'], {
+          cwd: root, windowsHide: true, timeout: 180000, maxBuffer: 65536,
+          env: { ...workerEnvironment, ENABLE_JOB_WORKER: 'true', JOB_WORKER_HEALTH_PORT: '0', JOB_WORKER_MIN_FREE_MEMORY_MB: '1', JOB_WORKER_STARTUP_TIMEOUT_MS: '30000' },
+        });
+      } catch (failure) { throw new Error('The actual one-shot worker failed (' + String(failure.code || 'worker').replace(/[^A-Za-z0-9_-]/g, '') + '). No scientific success is substituted.'); }
+      if (restores < 3 && /claimed \S+ \(checkpoint\.load\.v1\)/.test(result.stdout)
+        && (await database.query('SELECT status FROM jobs WHERE id=$1', [jobId])).rows[0]?.status === 'queued') continue;
+      break;
+    }
     const job = (await database.query('SELECT id,job_type,status,result_analysis_object_id,error_json FROM jobs WHERE id=$1', [jobId])).rows[0];
     workers.push({ jobId, status: job?.status, jobType: job?.job_type, workerReportedCompleted: /one-shot result: completed/.test(result.stdout) });
     assert(job?.status === 'completed', 'The real worker did not complete the scientific job: ' + (job?.status || 'missing'));
@@ -124,16 +131,15 @@ async function main({ artifactDirectory } = {}) {
   }
   async function browse(target, name = snapshot.name) {
     await nav(target, 'Analyses');
-    if (!(await existing(target).isVisible())) await target.getByRole('button', { name: 'Browse saved work', exact: true }).click();
     const back = existing(target).getByRole('button', { name: 'All saved work', exact: true });
     const category = existing(target).getByRole('combobox', { name: 'Saved work category', exact: true });
-    await until(async () => await category.isVisible() || await back.isVisible(), 'The saved-work list or detail navigation did not become visible.');
-    if (!(await category.isVisible())) {
-      try { await back.click({ timeout: 1500 }); }
-      catch (failure) { if (!(await category.isVisible())) throw failure; }
-    }
-    await category.waitFor({ state: 'visible' });
-    await category.selectOption('workflows');
+    // The browser may still be closing from an earlier view, and on narrow screens the list and
+    // detail swap places as the layout settles; reopen and return to the list until it stays.
+    await until(async () => {
+      if (!(await existing(target).isVisible())) await target.getByRole('button', { name: 'Browse saved work', exact: true }).click({ timeout: 1500 }).catch(() => {});
+      else if (await back.isVisible()) await back.click({ timeout: 1500 }).catch(() => {});
+      return await category.isVisible() && await category.selectOption('workflows', { timeout: 1500 }).then(() => true, () => false);
+    }, 'The saved-work list did not become visible.');
     await existing(target).getByRole('list', { name: 'Saved work list', exact: true }).getByRole('button', { name: row(name) }).click();
     const inspect = existing(target).getByRole('button', { name: 'Inspect saved version', exact: true }); if (await inspect.isVisible()) await inspect.click();
     await retained(target).getByText('Captured source checksum verified', { exact: true }).waitFor(); return retained(target);
@@ -322,18 +328,18 @@ async function main({ artifactDirectory } = {}) {
 
     await database.query("UPDATE project_members SET role='owner' WHERE project_id=$1 AND user_id=$2", [service.project.id, users.owner.id]);
     const branchPage = await login(users.owner); await selectObject(branchPage); await nav(branchPage, 'Runs & Results');
-    await branchPage.getByRole('heading', { name: 'Runs & Results', exact: true }).waitFor();
+    await branchPage.getByRole('heading', { name: 'Runs & results', exact: true }).waitFor();
     const branchReply = branchPage.waitForResponse(response => response.request().method() === 'POST' && /\/jobs$/.test(new URL(response.url()).pathname) && response.ok());
     await branchPage.getByRole('button', { name: 'Create branch from this version', exact: true }).first().click(); const branchAdmission = await (await branchReply).json();
     const branchJob = branchAdmission.job || branchAdmission;
     const completedBranch = await oneWorker(branchJob.id);
     assert(completedBranch.result_analysis_object_id && completedBranch.result_analysis_object_id !== material.checkpoint.reference.analysisObjectId, 'Actual fork did not create a distinct object.');
-    await branchPage.getByRole('button', { name: 'Open branch', exact: true }).waitFor({ timeout: 30000 }); await capture(branchPage, 'actual-checkpoint-branch-completed');
+    await branchPage.getByRole('button', { name: 'Open branch', exact: true }).first().waitFor({ timeout: 30000 }); await capture(branchPage, 'actual-checkpoint-branch-completed');
     const unchanged = (await api(branchPage, snapshotPath(snapshot))).value.snapshot;
     assert(unchanged.sha256 === snapshot.sha256 && JSON.stringify(unchanged.state) === JSON.stringify(snapshot.state)
       && sha(fs.readFileSync(material.checkpoint.filename)) === material.checkpoint.reference.sha256, 'Execution/open/fork mutated immutable captured source or original checkpoint.');
     assert(workers.length === 3 && workers.every(value => value.status === 'completed') && errors.length === 0
-      && Number((await database.query('SELECT count(*) AS n FROM jobs')).rows[0].n) === 4, 'The workflow acceptance has a missing/extra execution or browser failure.');
+      && Number((await database.query("SELECT count(*) AS n FROM jobs WHERE job_type <> 'checkpoint.load.v1'")).rows[0].n) === 4, 'The workflow acceptance has a missing/extra execution or browser failure.');
     check('A real ProjectHistory branch job runs through genuine Plumber and worker, creates a distinct object and preserves original snapshot/checkpoint bytes.');
     const report = { passed: true, checks, screenshots: captures, profiles, compiledAssets: assets, browserErrors: errors, workers,
       snapshot: { id: snapshot.id, sha256: snapshot.sha256, outputId: output.id, outputSha256: output.sha256 },
