@@ -482,8 +482,9 @@ it.each(['table', 'metrics', 'image'])('merges duplicate linked metadata into on
     label: 'Duplicate generic choice', viewFamily: family === 'image' ? 'image' : null, referenceOnlyReason: family === 'image' ? null : 'unsupported-view' })], Number(request.query.get('analysisVersion')));
   await frame(); const label = family === 'table' ? 'Add linked table excerpt' : family === 'metrics' ? 'Add linked metrics' : 'Add linked figure';
   const button = await screen.findByRole('button', { name: label, exact: true });
-  expect(screen.getAllByRole('list', { name: 'Linked saved references' })[0].children).toHaveLength(1);
-  expect(screen.queryByText('Duplicate generic choice')).not.toBeInTheDocument(); expect(writes()).toHaveLength(0);
+  // The two option lists load separately; wait until the duplicate is merged away.
+  await waitFor(() => expect(screen.queryByText('Duplicate generic choice')).not.toBeInTheDocument());
+  expect(screen.getAllByRole('list', { name: 'Linked saved references' })[0].children).toHaveLength(1); expect(writes()).toHaveLength(0);
   fireEvent.click(button); fireEvent.change(screen.getByRole('textbox', { name: 'Caption for linked finding 1' }), { target: { value: 'Supplied exact typed interpretation' } });
   if (family === 'table') fireEvent.change(screen.getByRole('spinbutton', { name: 'Rows to include for linked finding 1' }), { target: { value: '1' } });
   const original = await submit(); await screen.findByTestId('prepared-result');

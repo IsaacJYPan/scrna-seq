@@ -3,6 +3,7 @@ import fs from 'node:fs/promises';
 import path from 'node:path';
 import net from 'node:net';
 import { once } from 'node:events';
+import { spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import sshConnection from './sshConnection.cjs';
 
@@ -456,7 +457,10 @@ describe('atomic native host trust storage', () => {
   });
 });
 
-describe('owned system OpenSSH process lifetime', () => {
+// These start the real ssh client, so they need OpenSSH on PATH (CI has it).
+const hasOpenSsh = !spawnSync('ssh', ['-V'], { windowsHide: true, timeout: 10000 }).error;
+
+describe.skipIf(!hasOpenSsh)('owned system OpenSSH process lifetime', () => {
   it.each(['cancel', 'timeout'])('closes its native SSH connection after %s', async action => {
     const sockets = new Set();
     const socketErrors = [];
