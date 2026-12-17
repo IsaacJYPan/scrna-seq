@@ -18,7 +18,7 @@ async function verifyDiscussion(env) {
   const commentPath = revision => `${attachmentPath()}/${revision.attachmentId}/revisions/${revision.id}/comments`;
   const receiptPath = input => `${attachmentPath()}/comment-requests/${input.requestId}`;
   const analysisPath = attachmentPath().replace(/\/attachments$/, '');
-  let analysisVersion = 1;
+  let analysisVersion = env.analysisVersion;
   const record = value => { acceptedIds.add(value.comment.id); return value; };
   const latestInput = (actor, revision) => requests.filter(item => item.actor === actor && item.method === 'POST' && item.pathname === commentPath(revision)).at(-1)?.input;
   async function inspect(target, caption, number) {

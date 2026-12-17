@@ -96,7 +96,7 @@ async function main() {
       if (/\/image$/.test(pathname) && response.ok()) { try { const body = await response.body(); imageResponses.push({ path: pathname, sha256: sha(body), sizeBytes: body.length }); } catch { /* Navigation can cancel a body. */ } }
     });
     await page.goto(service.endpoint); await page.getByPlaceholder('researcher@lab.edu').fill(service.account.email); await page.getByLabel('Password', { exact: true }).fill(service.account.password); await page.getByRole('button', { name: /Open workbench/ }).click();
-    await page.getByText('Connection details', { exact: true }).waitFor(); await nav(/^Projects,/); await page.getByRole('button', { name: new RegExp('^' + service.project.name) }).click();
+    await page.getByText('Connection details', { exact: true }).waitFor(); await nav(/^Projects,/); await page.getByRole('button', { name: new RegExp('^' + service.project.name) }).and(page.getByTitle(service.project.name, { exact: true })).click();
     await openInspector(); await select(material.outputs.metrics);
     await viewer().getByText('2638', { exact: true }).waitFor(); await viewer().getByText('13714', { exact: true }).waitFor();
     await viewer().getByText('Diagnostic', { exact: true }).waitFor(); await viewer().getByRole('heading', { name: 'PBMC3k retained dataset summary', exact: true }).waitFor();

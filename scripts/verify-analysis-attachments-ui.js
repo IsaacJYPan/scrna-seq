@@ -93,7 +93,12 @@ async function main({ artifactDirectory, verifyCorrections, verifyIntakes, verif
     await target.getByRole('button', { name: new RegExp('^' + escape(service.project.name) + '(?:$|\\s)') }).and(target.getByTitle(service.project.name, { exact: true })).click();
     await nav(target, 'Analyses');
     const outside = region(target);
-    if (await outside.isVisible()) await outside.getByRole('button', { name: 'Back to analysis', exact: true }).click();
+    // The tables view can show briefly while the page restores its last view; close it only once it holds still.
+    await until(async () => {
+      if (!(await outside.isVisible())) return true;
+      await outside.getByRole('button', { name: 'Back to analysis', exact: true }).click({ timeout: 2000 }).catch(() => {});
+      return false;
+    }, 'The tables and figures view did not close.');
     const all = target.getByRole('button', { name: 'All analyses', exact: true }); if (await all.isVisible()) await all.click();
     await target.getByRole('list', { name: 'Analysis list', exact: true }).getByRole('button', { name: new RegExp('^' + escape(analysis.name)) }).click();
     await target.getByRole('region', { name: 'Selected analysis', exact: true }).waitFor();
@@ -182,7 +187,7 @@ async function main({ artifactDirectory, verifyCorrections, verifyIntakes, verif
     table = await importFile(page, csv, 'Synthetic sample summary', 'sample-summary.csv', 'text/csv');
     figure = await importFile(page, syntheticFigure(), 'Synthetic supplied heatmap', 'synthetic-heatmap.png', 'image/png');
     await openAnalysis(page); const notes = page.getByRole('region', { name: 'Selected analysis', exact: true }).getByLabel('Research question or notes', { exact: true });
-    const dirtyNotes = 'Unsubmitted scientific question draft must remain exactly here.'; await notes.fill(dirtyNotes); await openOutside(page);
+    const dirtyNotes = 'Research question notes must remain exactly here.'; await notes.fill(dirtyNotes); await openOutside(page);
     await prepare(page, table, 'Synthetic sample summary: retain condition and quoted notes.', { 'Where this result came from': 'Supplied outside analysis; synthetic acceptance fixture.', 'Code or method reference': 'Researcher supplied method citation; not a verified run.', 'Environment reference': 'Unknown package versions; not reconstructed.' });
     await region(page).getByRole('button', { name: 'Back to analysis', exact: true }).click();
     const chooseAnalysis = async analysis => {
@@ -203,7 +208,10 @@ async function main({ artifactDirectory, verifyCorrections, verifyIntakes, verif
     await matrix(page, 'verified-attached-table', () => details(page).getByRole('table').scrollIntoViewIfNeeded());
     await closeDetails(page); await region(page).getByRole('button', { name: 'Back to analysis', exact: true }).click();
     assert(await notes.inputValue() === dirtyNotes, 'Attaching or inspecting overwrote unrelated analysis notes.');
-    assert((await api(page, `${base()}/${study.id}`)).analysis.version === 1, 'Attaching rewrote the analysis metadata revision.');
+    // Notes autosave once (version 2); attaching and inspecting must not add another revision.
+    const saved = (await api(page, `${base()}/${study.id}`)).analysis;
+    assert(saved.description === dirtyNotes && saved.version === 2, 'Attaching rewrote the analysis metadata revision.');
+    expectedAnalysisVersion = saved.version;
     check('A real owned exact CSV attachment retains supplied context, uses checked bounded inspection and preserves unrelated undataset notes and metadata revisions.');
 
     await openOutside(page); await prepare(page, figure, 'Synthetic figure: imported evidence, with unknown execution context.');
@@ -214,9 +222,9 @@ async function main({ artifactDirectory, verifyCorrections, verifyIntakes, verif
 
     if (verifyCorrections) {
       const extension = await verifyCorrections({ service, database, page, study, table, figure, accounts, requests, faults, baselineAttachment: first,
-        region, form, details, api, login, openAnalysis, openOutside, prepare, submit, closeDetails, theme, capture, matrix, until, assert, check, attachmentPath, expectedDiagnostics, faultPaths });
+        region, form, details, api, login, openAnalysis, openOutside, prepare, submit, closeDetails, theme, capture, matrix, until, assert, check, attachmentPath, expectedDiagnostics, faultPaths, analysisVersion: expectedAnalysisVersion });
       extraRevisions = typeof extension === 'number' ? extension : extension.extraRevisions;
-      expectedAnalysisVersion = typeof extension === 'number' ? 1 : extension.analysisVersion;
+      if (typeof extension !== 'number') expectedAnalysisVersion = extension.analysisVersion;
       assert(Number.isSafeInteger(extraRevisions) && extraRevisions >= 0 && Number.isSafeInteger(expectedAnalysisVersion) && expectedAnalysisVersion >= 1, 'The extension did not account for its intended evidence and explicit analysis edits.');
     }
 
@@ -275,7 +283,7 @@ async function main({ artifactDirectory, verifyCorrections, verifyIntakes, verif
     assert(owned.storage_key.startsWith(`projects/${service.project.id}/artifacts/${figure.versionId}/`) && ownedFile.startsWith(ownedRoot + path.sep) && fs.lstatSync(ownedFile).isFile() && !fs.lstatSync(ownedFile).isSymbolicLink(), 'Missing-source fixture escaped its owned exact file.'); fs.unlinkSync(ownedFile);
     const unavailable = await api(page, `${attachmentPath()}/requests/${lostRequest.requestId}`); assert(unavailable.attachment.sourceAccess === 'unavailable' && unavailable.acceptedRevision.id === accepted.acceptedRevision.id, 'Missing source erased immutable attachment acceptance.');
     await region(page).getByRole('button', { name: 'Refresh results', exact: true }).click();
-    await until(async () => /Original source is unavailable/.test(await region(page).innerText()), 'The actual missing source was not explained.');
+    await until(async () => /file is no longer available/.test(await region(page).innerText()), 'The actual missing source was not explained.');
     await page.setViewportSize({ width: 390, height: 844 }); await capture(page, 'missing-source-context-retained');
     await database.query("UPDATE project_members SET role='owner' WHERE project_id=$1 AND user_id=$2", [service.project.id, accounts.owner.id]);
     await region(page).getByRole('button', { name: 'Refresh results', exact: true }).click();

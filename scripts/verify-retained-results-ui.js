@@ -44,7 +44,7 @@ async function main() {
     await page.getByRole('button', { name, exact: typeof name === 'string' }).click();
   }
   async function openProject(project) {
-    await nav(/^Projects,/); await page.getByRole('button', { name: prefix(project.name) }).click();
+    await nav(/^Projects,/); await page.getByRole('button', { name: prefix(project.name) }).and(page.getByTitle(project.name, { exact: true })).click();
     await nav('Runs & Results'); await page.getByText('Saved files and imports', { exact: true }).click();
     await inspector().getByRole('heading', { name: 'Saved files', exact: true }).waitFor();
   }

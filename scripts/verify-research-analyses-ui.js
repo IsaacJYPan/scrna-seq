@@ -106,7 +106,7 @@ async function main({ artifactDirectory } = {}) {
   }
   async function openAnalyses(target, project = service.project) {
     await nav(target, /^Projects,/);
-    await target.getByRole('button', { name: regex(project.name) }).click();
+    await target.getByRole('button', { name: regex(project.name) }).and(target.getByTitle(project.name, { exact: true })).click();
     await nav(target, 'Analyses');
     await target.getByRole('heading', { name: 'Analyses', exact: true }).waitFor();
     await list(target).getByRole('combobox').waitFor();

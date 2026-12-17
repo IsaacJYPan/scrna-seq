@@ -70,7 +70,7 @@ async function main({ artifactDirectory } = {}) {
     await target.getByRole('button', { name: typeof name === 'string' ? new RegExp('^' + escape(name) + '(?:$|,)') : name }).click();
   }
   async function selectObject(target, label = 'Small saved Seurat object') {
-    await nav(target, /^Projects,/); await target.getByRole('button', { name: row(service.project.name) }).click();
+    await nav(target, /^Projects,/); await target.getByRole('button', { name: row(service.project.name) }).and(target.getByTitle(service.project.name, { exact: true })).click();
     const object = target.getByRole('group', { name: `Dataset ${label}. Press Enter or Space to select.`, exact: true });
     await object.focus(); await target.keyboard.press('Enter');
   }

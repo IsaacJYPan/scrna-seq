@@ -115,7 +115,7 @@ async function main({ linkedResults = false, typedResults = false, capturedResul
     await target.getByRole('button', { name, exact: typeof name === 'string' }).click();
   }
   async function openAnalysis(target, selectedStudy = study) {
-    await nav(target, /^Projects,/); await target.getByRole('button', { name: new RegExp('^' + escape(service.project.name) + '(?:$|\\s)') }).click();
+    await nav(target, /^Projects,/); await target.getByRole('button', { name: new RegExp('^' + escape(service.project.name) + '(?:$|\\s)') }).and(target.getByTitle(service.project.name, { exact: true })).click();
     await nav(target, 'Analyses');
     if (await panel(target).isVisible()) await panel(target).getByRole('button', { name: /Back to (?:analysis|private preparation)/ }).click();
     if (await prep(target).isVisible()) await prep(target).getByRole('button', { name: 'Back to analysis', exact: true }).click();
