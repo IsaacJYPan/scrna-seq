@@ -92,7 +92,14 @@ async function main({ artifactDirectory } = {}) {
   }
   async function openAnalysis(target, name) {
     if (!(await analyses(target).isVisible())) await selected(target).getByRole('button', { name: 'All analyses', exact: true }).click();
-    await analyses(target).getByRole('button', { name: rowName(name) }).click();
+    const row = analyses(target).getByRole('button', { name: rowName(name) });
+    // A newly created analysis appears once a refresh finishes; refresh again if it is not listed yet.
+    await until(async () => {
+      if (await row.isVisible()) return true;
+      await analyses(target).getByRole('button', { name: 'Refresh analyses', exact: true }).click({ timeout: 1500 }).catch(() => {});
+      return false;
+    }, `Analysis ${name} was not listed.`);
+    await row.click();
     await selected(target).getByLabel('Analysis name', { exact: true }).waitFor();
   }
   async function bring(target) {
@@ -102,7 +109,11 @@ async function main({ artifactDirectory } = {}) {
   }
   async function showList(target) {
     const back = work(target).getByRole('button', { name: 'All saved work', exact: true });
-    if (!(await workList(target).isVisible())) await back.click();
+    await until(async () => {
+      if (await workList(target).isVisible()) return true;
+      if (await back.isVisible()) await back.click({ timeout: 1500 }).catch(() => {});
+      return false;
+    }, 'The saved-work list did not become visible.');
   }
   async function category(target, kind) {
     await showList(target);
@@ -240,7 +251,7 @@ async function main({ artifactDirectory } = {}) {
     const created = await api(page, base(), { method: 'POST', body: { requestId: crypto.randomUUID(), name: 'Unrelated research question', description: 'Saved baseline interpretation.' } });
     assert(created.status === 201, 'The unrelated analysis fixture could not be created.'); const unrelated = created.value.analysis;
     await analyses(page).getByRole('button', { name: 'Refresh analyses', exact: true }).click(); await openAnalysis(page, unrelated.name);
-    const dirtyName = 'Unrelated interpretation draft', dirtyNotes = 'Unsaved notes must survive inspecting and adopting other work.';
+    const dirtyName = 'Unrelated interpretation draft', dirtyNotes = 'Notes must survive inspecting and adopting other work.';
     await selected(page).getByLabel('Analysis name', { exact: true }).fill(dirtyName);
     await selected(page).getByRole('textbox', { name: /^Research question or notes/ }).fill(dirtyNotes);
     const beforeDiscovery = creates().length;
@@ -292,11 +303,12 @@ async function main({ artifactDirectory } = {}) {
     await preview(page).scrollIntoViewIfNeeded(); await capture(page, 'exact-table-inspection-light-1366', 'light');
     const adoptedResult = await adopt(page, 'Continue exact donor manifest');
     assert(adoptedResult.references.length === 1 && JSON.stringify(adoptedResult.references[0].reference) === JSON.stringify(material.ownerCsv.reference), 'Result adoption changed its version/checksum or object kind.');
-    await openAnalysis(page, unrelated.name);
+    // Analysis edits autosave, so the renamed draft is listed under its new name.
+    await openAnalysis(page, dirtyName);
     assert((await selected(page).getByLabel('Analysis name', { exact: true }).inputValue()) === dirtyName
       && (await selected(page).getByRole('textbox', { name: /^Research question or notes/ }).inputValue()) === dirtyNotes, 'Adoption erased another analysis draft.');
-    assert((await api(page, base() + '/' + unrelated.id)).value.analysis.name === unrelated.name, 'Browsing/adoption silently saved another draft.');
-    check('Original object history opens without loading a scientific runtime; exact checkpoint and real CSV adoption retain original references and unrelated unsaved name/notes.');
+    assert((await api(page, base() + '/' + unrelated.id)).value.analysis.name === dirtyName, 'Browsing/adoption lost another analysis draft.');
+    check('Original object history opens without loading a scientific runtime; exact checkpoint and real CSV adoption retain original references and the unrelated analysis name and notes.');
 
     await bring(page); await category(page, 'results'); await choose(page, missingCsv.label);
     const beforeMissing = Number((await database.query('SELECT count(*) AS n FROM research_analyses')).rows[0].n);
