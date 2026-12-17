@@ -6,6 +6,7 @@ const path = require('node:path');
 const http = require('node:http');
 const https = require('node:https');
 const crypto = require('node:crypto');
+const zlib = require('node:zlib');
 const { spawn, execFile } = require('node:child_process');
 const { promisify } = require('node:util');
 const { Client } = require('pg');
@@ -88,6 +89,14 @@ async function createDesktopTunnelServiceFixture({ artifactDirectory,
   let runtimeHealth = { value: { status: 'ok' }, status: 200 };
   let stopped = false;
   const responseFaults = new Set();
+  // The service compresses JSON responses over 2 KB; the held copy is read decoded.
+  function decodedBody(body, encoding) {
+    if (encoding === 'gzip') return zlib.gunzipSync(body);
+    if (encoding === 'deflate') return zlib.inflateSync(body);
+    if (encoding === 'br') return zlib.brotliDecompressSync(body);
+    return body;
+  }
+
   function interceptNextResponse({ method, pathname, mode, maximumBytes = 16 * 1024 }) {
     if (!['GET', 'POST', 'PUT', 'DELETE'].includes(method) || !['drop', 'hold'].includes(mode)
       || typeof pathname !== 'string' || !pathname.startsWith('/api/') || pathname.length > 256 || pathname.includes('?')
@@ -180,7 +189,7 @@ async function createDesktopTunnelServiceFixture({ artifactDirectory,
           response.on('end', async () => {
             const body = Buffer.concat(chunks);
             let value;
-            try { value = JSON.parse(body.toString('utf8')); } catch { value = null; }
+            try { value = JSON.parse(decodedBody(body, response.headers['content-encoding']).toString('utf8')); } catch { value = null; }
             fault.observation = { status: response.statusCode, bytes, value };
             if (fault.mode === 'drop') {
               // Sending the original status and an incomplete JSON prefix

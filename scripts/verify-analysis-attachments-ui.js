@@ -56,7 +56,7 @@ async function main({ artifactDirectory, verifyCorrections, verifyIntakes, verif
       const result = await fetch(pathname, { method, credentials: 'include', headers: { 'Content-Type': 'application/json', 'X-Cairn-Csrf': '1' }, ...(body === undefined ? {} : { body: JSON.stringify(body) }) });
       return { status: result.status, value: await result.json() };
     }, { pathname, method, body });
-    assert(value.status === expected, 'A real attachment API boundary returned an unexpected status.'); return value.value;
+    assert(value.status === expected, `A real attachment API boundary returned an unexpected status: ${method} ${pathname} gave ${value.status}, expected ${expected}.`); return value.value;
   }
   async function login(actor = 'owner') {
     const context = await browser.newContext({ viewport: { width: 1366, height: 768 } });

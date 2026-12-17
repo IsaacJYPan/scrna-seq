@@ -60,7 +60,7 @@ async function verifyPreparations(env) {
   const source = importScriptDocument({ filename: 'supporting-method.R', bytes: Buffer.from(method), cellId: 'supporting_r' });
   const saved = (await api(page, documentPath, { method: 'POST', expected: 201, body: { requestId: crypto.randomUUID(), title: 'Supplied R method', content: source } })).document;
   await panel(page).getByRole('button', { name: 'Back to analysis', exact: true }).click();
-  const dirty = 'Unsubmitted overview notes remain separate from private snapshot preparation.';
+  const dirty = 'Overview notes remain separate from private snapshot preparation.';
   await page.getByRole('textbox', { name: 'Research question or notes', exact: true }).fill(dirty);
   await page.getByRole('button', { name: 'Prepare sharing', exact: true }).click();
   await form(page).getByText('Unsaved overview edits are excluded from this preview.', { exact: true }).waitFor();
@@ -76,7 +76,7 @@ async function verifyPreparations(env) {
   await form(page).getByRole('textbox', { name: 'Summary', exact: true }).fill('Private exact preview with four supplied result formats.');
   await form(page).getByRole('button', { name: 'Return to save changes', exact: true }).click();
   await until(() => page.getByRole('button', { name: 'Save now', exact: true }).evaluate(node => node === document.activeElement), 'Returning to save did not restore the overview save focus.');
-  assert(await page.getByRole('textbox', { name: 'Research question or notes', exact: true }).inputValue() === dirty, 'Preparing discarded the unsaved overview.');
+  assert(await page.getByRole('textbox', { name: 'Research question or notes', exact: true }).inputValue() === dirty, 'Preparing discarded the overview notes.');
   await openAnalysis(page, otherStudy); await page.getByRole('button', { name: 'Prepare sharing', exact: true }).click();
   await form(page).waitFor();
   assert(!(await form(page).getByRole('button', { name: 'Remove finding 1', exact: true }).count()), 'Another analysis inherited this private selection.');
@@ -126,7 +126,10 @@ async function verifyPreparations(env) {
   await matrix(page, 'snapshot-retained-supporting-r-source', () => supporting.scrollIntoViewIfNeeded());
   check('The exact retained R script loads only after an explicit supporting-source action and is inspected as read-only text with a verified saved checksum.');
 
-  const newer = await api(page, analysisPath, { method: 'PATCH', body: { expectedVersion: analysisVersion, description: 'A later saved question is separate from the retained preview.' } });
+  // The overview notes autosave on their own; the preview keeps the version it was prepared from.
+  const autosaved = (await api(page, analysisPath)).analysis;
+  assert(autosaved.description === dirty && autosaved.version > analysisVersion, 'The overview notes were not saved on their own.');
+  const newer = await api(page, analysisPath, { method: 'PATCH', body: { expectedVersion: autosaved.version, description: 'A later saved question is separate from the retained preview.' } });
   const newerSource = structuredClone(source); newerSource.cells[0].source = 'stop("Newer supporting source must not replace the retained version")\n';
   await api(page, `${documentPath}/${saved.id}`, { method: 'PUT', body: { requestId: crypto.randomUUID(), expectedVersion: saved.version, title: saved.title, content: newerSource } });
   await api(page, `${attachmentPath()}/${fixtures[0].attachment.attachmentId}/revisions`, { method: 'POST', expected: 201, body: {
