@@ -128,7 +128,7 @@ async function main({ artifactDirectory, configureServerData, verifyServerImport
   }
   async function openArtifacts(target) {
     await nav(target, /^Projects,/);
-    await target.getByRole('button', { name: new RegExp('^' + escaped(service.project.name) + '(?:$|\\s)') }).click();
+    await target.getByRole('button', { name: new RegExp('^' + escaped(service.project.name) + '(?:$|\\s)') }).and(target.getByTitle(service.project.name, { exact: true })).click();
     await nav(target, 'Runs & Results');
     const summary = target.locator('summary').filter({ hasText: /^Saved files and imports/ });
     await summary.waitFor();

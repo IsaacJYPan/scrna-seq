@@ -78,7 +78,7 @@ async function main({ artifactDirectory } = {}) {
   }
   async function openAnalyses(target) {
     await navigation(target, /^Projects,/);
-    await target.getByRole('button', { name: exact(service.project.name) }).click();
+    await target.getByRole('button', { name: exact(service.project.name) }).and(target.getByTitle(service.project.name, { exact: true })).click();
     await navigation(target, 'Analyses');
     await target.getByRole('heading', { name: 'Analyses', exact: true }).waitFor();
     await waitFor(async () => !(await analysisList(target).getByText('Loading analyses…', { exact: true }).isVisible()), 'Analysis list did not load.');

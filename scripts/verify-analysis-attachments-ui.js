@@ -90,7 +90,7 @@ async function main({ artifactDirectory, verifyCorrections, verifyIntakes, verif
   }
   async function openAnalysis(target, analysis = study) {
     await nav(target, /^Projects,/);
-    await target.getByRole('button', { name: new RegExp('^' + escape(service.project.name) + '(?:$|\\s)') }).click();
+    await target.getByRole('button', { name: new RegExp('^' + escape(service.project.name) + '(?:$|\\s)') }).and(target.getByTitle(service.project.name, { exact: true })).click();
     await nav(target, 'Analyses');
     const outside = region(target);
     if (await outside.isVisible()) await outside.getByRole('button', { name: 'Back to analysis', exact: true }).click();

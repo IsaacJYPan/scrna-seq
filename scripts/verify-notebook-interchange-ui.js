@@ -134,7 +134,7 @@ async function main({ artifactDirectory } = {}) {
   }
   async function openDocuments(target, analysis) {
     await nav(target, /^Projects,/);
-    await target.getByRole('button', { name: row(service.project.name) }).click();
+    await target.getByRole('button', { name: row(service.project.name) }).and(target.getByTitle(service.project.name, { exact: true })).click();
     await nav(target, 'Analyses');
     const overview = target.getByRole('button', { name: 'Back to analysis', exact: true }); if (await overview.isVisible()) await overview.click();
     const list = target.getByRole('region', { name: 'Project analyses', exact: true });
