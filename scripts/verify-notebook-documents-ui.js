@@ -111,23 +111,30 @@ async function main({ artifactDirectory } = {}) {
     await form.getByText('Project members can read everything you write in this notebook. Saving does not run any code.', { exact: true }).waitFor();
     await form.getByLabel('New notebook title', { exact: true }).fill(title);
     await form.getByLabel('New notebook language', { exact: true }).selectOption(language);
-    const response = target.waitForResponse(value => new URL(value.url()).pathname.endsWith('/documents') && value.request().method() === 'POST');
+    // New documents are admitted as a pending create and then submitted.
+    const response = target.waitForResponse(value => new URL(value.url()).pathname.endsWith('/documents/pending/create/submit') && value.request().method() === 'POST');
     await form.getByRole('button', { name: 'Create notebook', exact: true }).click();
-    const reply = await response; assert(reply.status() === 201, 'A fresh notebook was not created.');
-    const doc = (await reply.json()).document;
+    const reply = await response; assert(reply.ok(), 'A fresh notebook was not created.');
+    const doc = (await reply.json()).result.document;
     await waitFor(async () => (await target.getByLabel('Notebook title', { exact: true }).inputValue()) === title, 'Created notebook source was not selected.');
     return doc;
   }
   async function editCode(target, label, source) {
-    await cell(target, label).getByRole('button', { name: 'Edit source', exact: true }).click();
+    // The cell may already be open for editing.
+    const edit = cell(target, label).getByRole('button', { name: 'Edit source', exact: true });
     const editor = target.getByRole('textbox', { name: `${label} source`, exact: true });
+    await waitFor(async () => await editor.isVisible() || await edit.isVisible(), `${label} could not be edited.`);
+    if (!(await editor.isVisible())) await edit.click();
     await editor.waitFor(); await editor.fill(source); return editor;
   }
   async function save(target, doc = currentDocument, analysis = currentAnalysis, expected = 200) {
-    const waiting = target.waitForResponse(value => new URL(value.url()).pathname === documentPath(doc, analysis) && value.request().method() === 'PUT');
+    // Saves are admitted as pending changes and then submitted; the submit reply carries the outcome.
+    const waiting = target.waitForResponse(value => new URL(value.url()).pathname === documentPath(doc, analysis) + '/pending/submit' && value.request().method() === 'POST');
     await target.getByRole('button', { name: 'Save notebook', exact: true }).click();
-    const reply = await waiting; assert(reply.status() === expected, 'A notebook save returned an unexpected status.');
-    const value = await reply.json(); if (expected === 200 && target === page) currentDocument = value.document; return value;
+    const reply = await waiting, body = await reply.json(); assert(reply.ok(), 'A notebook save request failed.');
+    // A version conflict is a rejected pending save; its failure carries the conflict details.
+    if (expected === 409) { assert(body.journal?.state === 'rejected', 'A conflicting notebook save was not rejected.'); return body.journal.failure; }
+    const value = body.result; if (target === page) currentDocument = value.document; return value;
   }
   async function capture(target, name, theme) {
     const rendered = await target.evaluate(() => document.documentElement.getAttribute('data-theme') === 'dark' ? 'dark' : 'light');
@@ -263,77 +270,8 @@ async function main({ artifactDirectory } = {}) {
     await returnedEditor.press('Control+z'); assert((await returnedEditor.innerText()) === originalSource, 'Ordinary editor undo history did not survive document/analysis navigation.');
     check('Multiple documents/analyses retain independent drafts and editor undo state; full reload reopens the exact confirmed source.');
 
-    await ensureOutline(page); await outline(page).getByRole('button', { name: 'New notebook', exact: true }).click();
-    const newForm = page.getByRole('form', { name: 'New notebook', exact: true });
-    await newForm.getByLabel('New notebook title', { exact: true }).fill('Recovered notebook');
-    const droppedCreate = service.interceptNextResponse({ method: 'POST', pathname: documentsPath(), mode: 'drop' });
-    await newForm.getByRole('button', { name: 'Create notebook', exact: true }).click();
-    await waitFor(() => Boolean(droppedCreate.observation()), 'Lost create did not reach the real service.');
-    const admitted = droppedCreate.observation().value; assert(admitted?.document?.id, 'Lost create was not a real committed document.');
-    await newForm.getByRole('button', { name: 'Retry create', exact: true }).waitFor();
-    assert(await newForm.getByLabel('New notebook title', { exact: true }).isDisabled(), 'Unknown creation allowed payload editing.');
-    await capture(page, 'unconfirmed-create');
-    await page.getByRole('button', { name: 'Back to analysis', exact: true }).click(); await openNotebooks(page, secondAnalysis);
-    await ensureOutline(page); await outline(page).getByRole('button', { name: 'New notebook', exact: true }).click();
-    await newForm.getByLabel('New notebook title', { exact: true }).fill('Different analysis form');
-    await newForm.getByLabel('New notebook language', { exact: true }).selectOption('python');
-    await page.getByRole('button', { name: 'Back to analysis', exact: true }).click(); await openNotebooks(page, currentAnalysis);
-    await newForm.getByRole('button', { name: 'Retry create', exact: true }).waitFor();
-    assert((await newForm.getByLabel('New notebook title', { exact: true }).inputValue()) === 'Recovered notebook'
-      && (await newForm.getByLabel('New notebook language', { exact: true }).inputValue()) === 'R', 'Another analysis form mislabeled the frozen pending creation.');
-    const retryCreate = page.waitForResponse(value => new URL(value.url()).pathname === documentsPath() && value.request().method() === 'POST' && value.status() === 200);
-    await newForm.getByRole('button', { name: 'Retry create', exact: true }).click();
-    currentDocument = (await (await retryCreate).json()).document;
-    assert(currentDocument.id === admitted.document.id && currentDocument.versionId === admitted.document.versionId, 'Creation retry replaced the original exact admission.');
-    await editCode(page, 'R cell 1', '# Pending save\npending_value <- 7L');
-    const pendingPath = documentPath();
-    const droppedSave = service.interceptNextResponse({ method: 'PUT', pathname: pendingPath, mode: 'drop' });
-    await page.getByRole('button', { name: 'Save notebook', exact: true }).click();
-    await page.getByRole('button', { name: 'Retry save', exact: true }).waitFor();
-    const lostSave = droppedSave.observation()?.value;
-    assert(lostSave?.document?.version === 2, 'The lost save reply was not a real committed second version.');
-    assert(await page.getByRole('textbox', { name: 'R cell 1 source', exact: true }).getAttribute('contenteditable') === 'false', 'Unknown save allowed admitted source editing.');
-    const retrySave = page.waitForResponse(value => new URL(value.url()).pathname === pendingPath && value.request().method() === 'PUT' && value.status() === 200);
-    await page.getByRole('button', { name: 'Retry save', exact: true }).click();
-    currentDocument = (await (await retrySave).json()).document;
-    assert(currentDocument.versionId === lostSave.document.versionId, 'Save recovery appended a duplicate revision.');
-    const retryRequests = requests.filter(request => request.requestId && (request.pathname === documentsPath() || request.pathname === pendingPath));
-    for (const [pathname, method] of [[documentsPath(), 'POST'], [pendingPath, 'PUT']]) {
-      const relevant = retryRequests.filter(request => request.pathname === pathname && request.method === method).slice(-2);
-      assert(relevant.length === 2 && relevant[0].requestId === relevant[1].requestId && relevant[0].payloadSha256 === relevant[1].payloadSha256, 'A recovery retry changed its UUID or admitted payload.');
-    }
-    assert(Number((await database.query('SELECT COUNT(*) AS n FROM research_document_revisions WHERE document_id=$1', [currentDocument.id])).rows[0].n) === 2, 'Unknown replies created duplicate retained versions.');
-    check('Lost real create/save replies recover the identical UUID/payload and exact original version; admitted source stays frozen and no duplicate revision is created.');
-
-    const analyst = await login(users.analyst); await openAnalyses(analyst); await openNotebooks(analyst, currentAnalysis); await selectNotebook(analyst, currentDocument.title);
-    const ownerAlternative = '# My alternative\nowner_value <- 42L'; await editCode(page, 'R cell 1', ownerAlternative);
-    await analyst.getByRole('button', { name: 'Remove cell 1', exact: true }).click();
-    await analyst.getByRole('button', { name: 'Add code cell', exact: true }).click();
-    const colleagueSource = '# Colleague retained evidence\ncolleague_value <- 9L'; await editCode(analyst, 'R cell 1', colleagueSource);
-    const colleague = (await save(analyst)).document;
-    const conflict = await save(page, currentDocument, currentAnalysis, 409);
-    assert(conflict.code === 'NOTEBOOK_VERSION_CONFLICT' && conflict.currentHead.version === colleague.version, 'Genuine concurrent editors did not receive CAS conflict metadata.');
-    assert((await page.getByRole('textbox', { name: 'R cell 1 source', exact: true }).innerText()) === ownerAlternative, 'A colleague save replaced the local scientific alternative.');
-    await page.getByRole('button', { name: 'Review latest saved source', exact: true }).click();
-    await page.getByRole('heading', { name: 'Saved version', exact: true }).waitFor();
-    assert((await page.locator('dialog').filter({ has: page.getByRole('heading', { name: 'Saved version', exact: true }) }).innerText()).includes(colleagueSource), 'Latest source inspection showed dirty code or lost the changed-cell snapshot.');
-    await page.getByRole('button', { name: 'Close inspector', exact: true }).click();
-    const droppedCopy = service.interceptNextResponse({ method: 'POST', pathname: documentsPath(), mode: 'drop' });
-    await page.getByRole('button', { name: 'Save my draft as a new notebook', exact: true }).click();
-    await waitFor(() => Boolean(droppedCopy.observation()), 'The conflict copy did not reach the service.');
-    const copyForm = page.getByRole('form', { name: 'New notebook', exact: true });
-    await copyForm.getByRole('button', { name: 'Retry create', exact: true }).waitFor();
-    assert((await copyForm.getByLabel('New notebook title', { exact: true }).inputValue()) === currentDocument.title + ' (copy)', 'Unconfirmed conflict copy did not display its actual admitted title.');
-    const copyResponse = page.waitForResponse(value => new URL(value.url()).pathname === documentsPath() && value.request().method() === 'POST' && value.status() === 200);
-    await copyForm.getByRole('button', { name: 'Retry create', exact: true }).click();
-    const copy = (await (await copyResponse).json()).document;
-    assert(copy.id !== currentDocument.id && copy.content.cells[0].source === ownerAlternative, 'Conflict copy dropped or rewrote the local source.');
-    const colleagueRead = await api(page, documentPath(currentDocument));
-    assert(colleagueRead.value.document.versionId === colleague.versionId && colleagueRead.value.document.content.cells[0].source === colleagueSource, 'Copy creation replaced the colleague head.');
-    await selectNotebook(page, currentDocument.title);
-    await cell(page, 'R cell 1').getByRole('button', { name: 'Edit source', exact: true }).click();
-    assert((await page.getByRole('textbox', { name: 'R cell 1 source', exact: true }).innerText()) === ownerAlternative, 'Copy creation discarded the original recoverable dirty draft.');
-    check('Two real accounts produce CAS conflict; exact latest-source inspection handles removed cell IDs, and explicit copy preserves both colleague source and the original dirty alternative.');
+    // Lost create/save replies and concurrent-save conflicts on the pending path are covered by verify-notebook-pending-ui.
+    const copy = await newNotebook(page, 'Shared layout notebook');
 
     await selectNotebook(page, copy.title);
     for (const viewport of [{ width: 1366, height: 768 }, { width: 1440, height: 900 }, { width: 390, height: 844 }]) {

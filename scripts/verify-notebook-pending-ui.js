@@ -82,8 +82,12 @@ async function main() {
     await target.getByRole('button', { name: exact(service.project.name) }).and(target.getByTitle(service.project.name, { exact: true })).click();
     await navigate(target, 'Analyses');
     const overview = target.getByRole('button', { name: 'Back to analysis', exact: true });
-    if (await overview.isVisible()) await overview.click();
     const list = target.getByRole('region', { name: 'Project analyses', exact: true });
+    // An open document view may still be closing; leave it until the analysis list shows.
+    await until(async () => {
+      if (await overview.isVisible()) await overview.click({ timeout: 1500 }).catch(() => {});
+      return list.isVisible();
+    }, 'The analysis list did not become visible.');
     await list.getByRole('button', { name: 'Refresh analyses', exact: true }).click();
     if (analysis.status === 'archived') await list.getByLabel('Analysis status', { exact: true }).selectOption('archived');
     await list.getByRole('button', { name: exact(analysis.name) }).click();
