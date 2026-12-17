@@ -139,11 +139,6 @@ session_entry_access <- function(entry) {
   0
 }
 
-active_session_keys_for_owner <- function(owner) {
-  keys <- ls(envir = active_sessions, all.names = TRUE)
-  keys[vapply(keys, function(key) identical(active_session_owner(key), owner), logical(1))]
-}
-
 active_session_total_bytes <- function(keys = ls(envir = active_sessions, all.names = TRUE)) {
   if (length(keys) == 0) return(0)
   sum(vapply(keys, function(key) session_entry_size(active_sessions[[key]]), numeric(1)))

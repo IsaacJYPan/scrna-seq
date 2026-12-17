@@ -369,9 +369,3 @@ atomic_write_completion_receipt <- function(binding, payload) {
   invisible(destination)
 }
 
-validate_absolute_path <- function(user_path) {
-  if (grepl("(^|[/\\\\])\\.\\.(|[/\\\\]|$)", user_path)) stop("Access denied: path traversal attempt using '..'")
-  is_absolute <- grepl("^(/|[A-Za-z]:[/\\\\]|\\\\\\\\)", user_path)
-  if (!is_absolute) stop("Access denied: path must be absolute")
-  return(user_path)
-}
