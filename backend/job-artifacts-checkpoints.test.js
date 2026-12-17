@@ -4,7 +4,7 @@ const config = require('./config');
 const dbmod = require('./pgDatabase');
 const {
   createUser,
-  createOrganizationForUser, createProjectForUser, addProjectMemberByEmail,
+  addProjectMemberByEmail,
   createJobForUser, createProjectJob, createProjectAnalysisObject, createDatasetForProject,
   getJobForUser, getProjectJob, getProjectAnalysisObject,
   verifyAnalysisObjectOwner,
@@ -19,7 +19,7 @@ const CONFIGURED = config.hasPostgresConnection();
 
 const { startServer, createUserWithToken, api } = require('./_http-test-utils');
 const { createJobWorker } = require('./jobWorker');
-const { silentLogger } = require('./_test-helpers');
+const { silentLogger, seedProject } = require('./_test-helpers');
 
 // Fixed UTC time for job leases and artifact timestamps.
 const T0 = '2030-01-01 00:00:00';
@@ -48,11 +48,6 @@ describe.skipIf(!CONFIGURED)('job artifacts — worker-facing create helper', ()
     alice = await createUser('alice@example.com', 'password123', 'Alice');
   });
 
-
-  async function seedProject(ownerId, name = 'P') {
-    const org = await createOrganizationForUser(ownerId, { name: 'Acme' });
-    return createProjectForUser(ownerId, { organizationId: org.id, name });
-  }
 
   it('generates server-side art_ ids and ignores client-supplied identity/storage fields', async () => {
     const proj = await seedProject(alice.id);
@@ -138,11 +133,6 @@ describe.skipIf(!CONFIGURED)('job checkpoints — result analysis object', () =>
     alice = await createUser('alice@example.com', 'password123', 'Alice');
   });
 
-
-  async function seedProject(ownerId, name = 'P') {
-    const org = await createOrganizationForUser(ownerId, { name: 'Acme' });
-    return createProjectForUser(ownerId, { organizationId: org.id, name });
-  }
 
   it('creates exactly one immutable result object in the job\'s project, linked back', async () => {
     const proj = await seedProject(alice.id);
@@ -237,11 +227,6 @@ describe.skipIf(!CONFIGURED)('job worker — checkpoint.noop handler', () => {
   });
 
 
-  async function seedProject(ownerId, name = 'P') {
-    const org = await createOrganizationForUser(ownerId, { name: 'Acme' });
-    return createProjectForUser(ownerId, { organizationId: org.id, name });
-  }
-
   it('completes the job and records a metadata-only checkpoint + artifact', async () => {
     const proj = await seedProject(alice.id);
     const job = await createProjectJob(alice.id, proj.id, { jobType: 'checkpoint.noop' });
@@ -308,10 +293,6 @@ describe.skipIf(!CONFIGURED)('project artifact routes — authorization & exposu
   beforeEach(async () => { await dbmod.resetSchemaForTests(); });
 
 
-  async function seedProject(ownerUserId, name = 'P') {
-    const org = await createOrganizationForUser(ownerUserId, { name: 'Acme' });
-    return createProjectForUser(ownerUserId, { organizationId: org.id, name });
-  }
   // Create a completed checkpoint.noop job (with one artifact) in `projectId`.
   async function seedArtifact(projectId, ownerId) {
     const job = await createProjectJob(ownerId, projectId, { jobType: 'checkpoint.noop' });
@@ -435,11 +416,6 @@ describe.skipIf(!CONFIGURED)('project artifacts — cross-project & legacy isola
   beforeEach(async () => { await dbmod.resetSchemaForTests(); });
 
 
-  async function seedProject(ownerUserId, name = 'P') {
-    const org = await createOrganizationForUser(ownerUserId, { name: 'Acme' });
-    return createProjectForUser(ownerUserId, { organizationId: org.id, name });
-  }
-
   it('artifacts from project A do not appear in project B routes, even for a two-project member', async () => {
     const alice = await createUserWithToken({ email: 'alice@example.com' });
     const projA = await seedProject(alice.user.id, 'A');
@@ -478,11 +454,6 @@ describe.skipIf(!CONFIGURED)('checkpoints/artifacts — R object/state ownership
   afterAll(() => { if (server) server.close(); });
   beforeEach(async () => { await dbmod.resetSchemaForTests(); });
 
-
-  async function seedProject(ownerUserId, name = 'P') {
-    const org = await createOrganizationForUser(ownerUserId, { name: 'Acme' });
-    return createProjectForUser(ownerUserId, { organizationId: org.id, name });
-  }
 
   it('a co-member who can read a checkpoint result object still cannot use it via /api/r/*', async () => {
     const alice = await createUserWithToken({ email: 'alice@example.com' });

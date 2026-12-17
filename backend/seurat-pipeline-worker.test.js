@@ -4,7 +4,7 @@ const { withEffectiveParameters } = require('./_rPipelineFixture');
 const config = require('./config');
 const dbmod = require('./pgDatabase');
 const {
-  createUser, createOrganizationForUser, createProjectForUser,
+  createUser,
   createDatasetForProject, markDatasetUploaded, createProjectJob, createProjectAnalysisObject, getProjectJob,
   getProjectAnalysisObject, listProjectAnalysisObjectParents, getJobArtifactsByJobId,
   listProjectJobArtifacts, isValidJobType,
@@ -20,7 +20,7 @@ const {
 const worker = require('./jobWorker');
 const { createJobWorker, DEFAULT_HANDLERS, seuratPipelineHandler } = worker;
 const { startServer, createUserWithToken, api } = require('./_http-test-utils');
-const { silentLogger } = require('./_test-helpers');
+const { silentLogger, seedProject } = require('./_test-helpers');
 
 const T0 = '2030-01-01 00:00:00';
 
@@ -28,11 +28,6 @@ let server;
 beforeAll(async () => { if (!CONFIGURED) return; server = await startServer(); });
 afterAll(async () => { if (!CONFIGURED) return; if (server) await new Promise((resolve) => server.close(resolve)); await dbmod.close(); });
 beforeEach(async () => { if (!CONFIGURED) return; await dbmod.resetSchemaForTests(); });
-
-async function seedProject(ownerUserId) {
-  const org = await createOrganizationForUser(ownerUserId, { name: 'Org' });
-  return createProjectForUser(ownerUserId, { organizationId: org.id, name: 'Project' });
-}
 
 async function seedUploadedTenxH5Job(params = {}) {
   const alice = await createUser('alice@example.com', 'password123', 'Alice');

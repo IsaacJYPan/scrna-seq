@@ -3,11 +3,12 @@ import { describe, it, expect, beforeAll, afterAll, beforeEach } from 'vitest';
 const config = require('./config');
 const db = require('./pgDatabase');
 const {
-  createOrganizationForUser, createProjectForUser, addProjectMemberByEmail,
+
   createDatasetForProject, saveProvenance, saveFigure,
   verifyAnalysisObjectOwner
 } = db;
 const { startServer, createUserWithToken, api } = require('./_http-test-utils');
+const { seedProject, addMember } = require('./_test-helpers');
 
 const CONFIGURED = config.hasPostgresConnection();
 
@@ -24,15 +25,6 @@ async function users() {
   const carol = await createUserWithToken({ email: 'carol@example.com', displayName: 'Carol' });
   const dave = await createUserWithToken({ email: 'dave@example.com', displayName: 'Dave' }); // non-member
   return { alice, bob, carol, dave };
-}
-
-async function seedProject(ownerUserId, name = 'Project X') {
-  const org = await createOrganizationForUser(ownerUserId, { name: 'Acme Labs' });
-  return createProjectForUser(ownerUserId, { organizationId: org.id, name });
-}
-
-function addMember(projectId, email, role) {
-  return addProjectMemberByEmail(projectId, email, role, 'owner');
 }
 
 function datasetIn(userId, projectId, fileType = 'seurat_rds') {

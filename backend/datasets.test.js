@@ -4,10 +4,11 @@ const config = require('./config');
 const db = require('./pgDatabase');
 const storage = require('./storage');
 const {
-  createOrganizationForUser, createProjectForUser, addProjectMemberByEmail,
+  createOrganizationForUser, createProjectForUser,
   createDatasetForProject
 } = db;
 const { startServer, createUserWithToken, api } = require('./_http-test-utils');
+const { seedProject, addMember } = require('./_test-helpers');
 
 const CONFIGURED = config.hasPostgresConnection();
 
@@ -28,15 +29,6 @@ async function users() {
 
 // Seed an org + project owned by `ownerUserId`. The owner is seeded as project
 // 'owner'. Returns the project.
-async function seedProject(ownerUserId) {
-  const org = await createOrganizationForUser(ownerUserId, { name: 'Acme Labs' });
-  return createProjectForUser(ownerUserId, { organizationId: org.id, name: 'Project X' });
-}
-
-function addMember(projectId, email, role) {
-  return addProjectMemberByEmail(projectId, email, role, 'owner');
-}
-
 const validBody = (over = {}) => ({ fileType: 'seurat_rds', ...over });
 
 // ── 1. Authentication ──────────────────────────────────────────────────────

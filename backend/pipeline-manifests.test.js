@@ -5,12 +5,13 @@ const db = require('./pgDatabase');
 const {
   createOrganizationForUser,
   createProjectForUser,
-  addProjectMemberByEmail,
+
   setPipelineRegistryPublisherByEmail,
   query,
 } = db;
 const { startServer, createUserWithToken, api } = require('./_http-test-utils');
 const { DEFAULT_PIPELINE_ID, validatePipelineManifest } = require('./pipelineManifests');
+const { addMember } = require('./_test-helpers');
 
 const CONFIGURED = config.hasPostgresConnection();
 const COOKIE_NAME = config.SESSION_COOKIE_NAME;
@@ -40,10 +41,6 @@ async function user(email, displayName = email.split('@')[0]) {
 async function seedProject(ownerUserId, name = 'Project X') {
   const org = await createOrganizationForUser(ownerUserId, { name: `${name} Org` });
   return createProjectForUser(ownerUserId, { organizationId: org.id, name });
-}
-
-function addMember(projectId, email, role) {
-  return addProjectMemberByEmail(projectId, email, role, 'owner');
 }
 
 function manifest(overrides = {}) {

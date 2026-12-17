@@ -4,7 +4,7 @@ const config = require('./config');
 const dbmod = require('./pgDatabase');
 const {
   createUser,
-  createOrganizationForUser, createProjectForUser, addProjectMemberByEmail,
+  addProjectMemberByEmail,
   createProjectJob, createJobForUser, createProjectAnalysisObject,
   getProjectJob, getProjectAnalysisObject,
   claimNextJob,
@@ -20,7 +20,7 @@ const CONFIGURED = config.hasPostgresConnection();
 
 const { startServer, createUserWithToken, api } = require('./_http-test-utils');
 const { createJobWorker } = require('./jobWorker');
-const { silentLogger } = require('./_test-helpers');
+const { silentLogger, seedProject } = require('./_test-helpers');
 
 const T0 = '2030-01-01 00:00:00';
 
@@ -48,11 +48,6 @@ describe.skipIf(!CONFIGURED)('lineage edges — createLineageEdge helper', () =>
     alice = await createUser('alice@example.com', 'password123', 'Alice');
   });
 
-
-  async function seedProject(ownerId, name = 'P') {
-    const org = await createOrganizationForUser(ownerId, { name: 'Acme' });
-    return createProjectForUser(ownerId, { organizationId: org.id, name });
-  }
 
   it('creates a server-generated aoe_ id; client cannot set project/creator/internal fields', async () => {
     const proj = await seedProject(alice.id);
@@ -164,11 +159,6 @@ describe.skipIf(!CONFIGURED)('lineage edges — branching & multi-parent', () =>
   });
 
 
-  async function seedProject(ownerId, name = 'P') {
-    const org = await createOrganizationForUser(ownerId, { name: 'Acme' });
-    return createProjectForUser(ownerId, { organizationId: org.id, name });
-  }
-
   it('two children from the same parent appear as branches', async () => {
     const proj = await seedProject(alice.id);
     const root = await createProjectAnalysisObject(alice.id, proj.id, { objectType: 'seurat' });
@@ -245,11 +235,6 @@ describe.skipIf(!CONFIGURED)('lineage edges — checkpoint integration', () => {
     alice = await createUser('alice@example.com', 'password123', 'Alice');
   });
 
-
-  async function seedProject(ownerId, name = 'P') {
-    const org = await createOrganizationForUser(ownerId, { name: 'Acme' });
-    return createProjectForUser(ownerId, { organizationId: org.id, name });
-  }
 
   it('a successful checkpoint.noop with an input object creates the result object and exactly one checkpoint edge', async () => {
     const proj = await seedProject(alice.id);
@@ -346,10 +331,6 @@ describe.skipIf(!CONFIGURED)('lineage routes — authorization & exposure', () =
   beforeEach(async () => { await dbmod.resetSchemaForTests(); });
 
 
-  async function seedProject(ownerUserId, name = 'P') {
-    const org = await createOrganizationForUser(ownerUserId, { name: 'Acme' });
-    return createProjectForUser(ownerUserId, { organizationId: org.id, name });
-  }
   // parent → child link in a project, returns both ids.
   async function seedLink(projectId, ownerId) {
     const parent = await createProjectAnalysisObject(ownerId, projectId, { objectType: 'seurat', displayName: 'P' });
@@ -509,11 +490,6 @@ describe.skipIf(!CONFIGURED)('lineage edges — R object/state ownership unchang
   afterAll(() => { if (server) server.close(); });
   beforeEach(async () => { await dbmod.resetSchemaForTests(); });
 
-
-  async function seedProject(ownerUserId, name = 'P') {
-    const org = await createOrganizationForUser(ownerUserId, { name: 'Acme' });
-    return createProjectForUser(ownerUserId, { organizationId: org.id, name });
-  }
 
   it('a co-member who can read lineage still cannot use a checkpoint result object via /api/r/*', async () => {
     const alice = await createUserWithToken({ email: 'alice@example.com' });

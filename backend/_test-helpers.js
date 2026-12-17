@@ -13,4 +13,9 @@ async function seedProject(ownerUserId, name = 'P') {
   return db.createProjectForUser(ownerUserId, { organizationId: org.id, name });
 }
 
-module.exports = { silentLogger, seedProject };
+// Adds a member to a project as its owner would.
+function addMember(projectId, email, role) {
+  return require('./pgDatabase').addProjectMemberByEmail(projectId, email, role, 'owner');
+}
+
+module.exports = { silentLogger, seedProject, addMember };

@@ -15,7 +15,7 @@ const dbmod = require('./pgDatabase');
 const CONFIGURED = config.hasPostgresConnection();
 const {
   createUser,
-  createOrganizationForUser, createProjectForUser, addProjectMemberByEmail,
+  addProjectMemberByEmail,
   createJobForUser, createProjectJob, createProjectAnalysisObject, createAnalysisObjectForUser,
   getJobForUser, verifyAnalysisObjectOwner,
   claimNextJob, reapExpiredJobs, setJobScheduling,
@@ -30,7 +30,7 @@ const worker = require('./jobWorker');
 const { createJobWorker, DEFAULT_HANDLERS, rRuntimeCheckHandler } = worker;
 
 const { startServer, createUserWithToken, api } = require('./_http-test-utils');
-const { silentLogger } = require('./_test-helpers');
+const { silentLogger, seedProject } = require('./_test-helpers');
 
 // Deterministic UTC instants.
 const T0 = '2030-01-01 00:00:00';
@@ -398,11 +398,6 @@ describe.skipIf(!CONFIGURED)('r-bridge — artifact public exposure', () => {
   beforeEach(async () => { await dbmod.resetSchemaForTests(); });
 
 
-  async function seedProject(ownerUserId, name = 'P') {
-    const org = await createOrganizationForUser(ownerUserId, { name: 'Acme' });
-    return createProjectForUser(ownerUserId, { organizationId: org.id, name });
-  }
-
   // Drive a project r.runtime.check job to completion with an injected healthy caller.
   async function seedRArtifact(projectId, ownerUserId) {
     const job = await createProjectJob(ownerUserId, projectId, { jobType: 'r.runtime.check' });
@@ -483,11 +478,6 @@ describe.skipIf(!CONFIGURED)('r-bridge — R ownership boundary unchanged', () =
   afterAll(() => { if (server) server.close(); });
   beforeEach(async () => { await dbmod.resetSchemaForTests(); });
 
-
-  async function seedProject(ownerUserId, name = 'P') {
-    const org = await createOrganizationForUser(ownerUserId, { name: 'Acme' });
-    return createProjectForUser(ownerUserId, { organizationId: org.id, name });
-  }
 
   it('r.runtime.check does NOT inspect or mutate any analysis object or create a checkpoint', async () => {
     const alice = await createUser('alice@example.com', 'password123', 'Alice');
