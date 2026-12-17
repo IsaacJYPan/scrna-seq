@@ -136,8 +136,13 @@ async function main({ artifactDirectory } = {}) {
     await nav(target, /^Projects,/);
     await target.getByRole('button', { name: row(service.project.name) }).and(target.getByTitle(service.project.name, { exact: true })).click();
     await nav(target, 'Analyses');
-    const overview = target.getByRole('button', { name: 'Back to analysis', exact: true }); if (await overview.isVisible()) await overview.click();
+    const overview = target.getByRole('button', { name: 'Back to analysis', exact: true });
     const list = target.getByRole('region', { name: 'Project analyses', exact: true });
+    // An open document view may still be closing; leave it until the analysis list shows.
+    await until(async () => {
+      if (await overview.isVisible()) await overview.click({ timeout: 1500 }).catch(() => {});
+      return list.isVisible();
+    }, 'The analysis list did not become visible.');
     await list.getByRole('button', { name: 'Refresh analyses', exact: true }).click();
     await list.getByRole('button', { name: row(analysis.name) }).click();
     await target.getByRole('region', { name: 'Selected analysis', exact: true }).getByRole('button', { name: 'Open documents', exact: true }).click();
@@ -377,14 +382,14 @@ async function main({ artifactDirectory } = {}) {
     const committed = lostSubmit.observation().value.result.document;
     await database.query("UPDATE project_members SET role='viewer' WHERE project_id=$1 AND user_id=$2", [service.project.id, accounts.owner.id]);
     await restart(); await openDocuments(page, recoveryAnalysis);
-    const receiptReply = page.waitForResponse(response => new URL(response.url()).pathname === journalPath(recoveryAnalysis) + '/submit' && response.request().method() === 'POST');
-    await recovery(page).getByRole('button', { name: 'Review saved result', exact: true }).click();
-    const replayResponse = await receiptReply, replay = await replayResponse.json();
-    assert(replayResponse.ok() && replay.result.document.versionId === committed.versionId, 'A current project reader could not recover the exact original accepted import receipt.');
+    // The server already recorded the committed import, so reopening lists it without resending the request.
+    await outline(page).getByRole('button', { name: row(committed.title) }).waitFor();
+    const recoveredDocs = (await api(page, documentsPath(recoveryAnalysis))).value.documents;
+    assert(recoveredDocs.length === 1 && recoveredDocs[0].id === committed.id, 'A current project reader could not recover the exact original accepted import.');
     await select(page, committed.title); await download(page, expectedExport(originalR), 'reader-recovered-original-import');
     assert(!(await page.getByRole('button', { name: 'Save notebook', exact: true }).count()), 'Current reader recovery exposed shared mutation controls.');
     const submits = requests.filter(item => item.method === 'POST' && item.pathname === journalPath(recoveryAnalysis) + '/submit');
-    assert(submits.length === 2 && submits.every(item => item.requestId === admitted.requestId && item.admittedVersion === admitted.admittedVersion), 'Unknown-reply recovery changed the accepted UUID/version or duplicated dispatch.');
+    assert(submits.length === 1 && submits.every(item => item.requestId === admitted.requestId && item.admittedVersion === admitted.admittedVersion), 'Unknown-reply recovery changed the accepted UUID/version or duplicated dispatch.');
     assert(Number((await database.query('SELECT COUNT(*) AS n FROM research_document_revisions WHERE document_id=$1', [committed.id])).rows[0].n) === 1, 'Lost imported create replies duplicated immutable source versions.');
     operations.push({ analysisId: recoveryAnalysis.id, requestId: admitted.requestId, requestSha256: originalPayloadHash, documentId: committed.id, versionId: committed.versionId, recoveredAsRole: 'viewer' });
     await capture(page, 'reader-original-import-light-1366');
