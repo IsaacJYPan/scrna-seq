@@ -1,5 +1,5 @@
 -- ============================================================================
--- Postgres schema for the scRNA-seq Workbench runtime.
+-- Postgres schema for the Cairn runtime.
 --
 -- This preserves the app's server-owned identity, role/scope columns, job
 -- state-machine columns, worker coordination columns, artifact immutability

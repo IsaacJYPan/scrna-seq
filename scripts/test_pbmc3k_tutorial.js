@@ -19,16 +19,6 @@ const fs        = require('fs');
 
 // ── Configuration ─────────────────────────────────────────────────────────────
 
-const RSCRIPT_CANDIDATES = [
-  process.env.RSCRIPT_PATH,
-  'C:\\Program Files\\R\\R-4.5.1\\bin\\Rscript.exe',
-  'C:\\Program Files\\R\\R-4.4.3\\bin\\Rscript.exe',
-  'C:\\Program Files\\R\\R-4.4.0\\bin\\Rscript.exe',
-  '/usr/bin/Rscript',
-  '/usr/local/bin/Rscript',
-  'Rscript',                   // relies on PATH
-].filter(Boolean);
-
 const TEST_PORT    = Number(process.env.TEST_PORT || 18011);
 const WORKSPACE    = path.resolve(__dirname, '..');
 const RUN_R_SCRIPT = path.join(WORKSPACE, 'r-backend', 'run.R');
@@ -142,28 +132,10 @@ async function waitForHealth(maxMs) {
 
 // ── Locate Rscript ────────────────────────────────────────────────────────────
 
+// Same lookup as the server (backend/rPlumberProcess.js): RSCRIPT_PATH, then
+// RSCRIPT, then Rscript on PATH.
 function findRscript() {
-  // Try config.json first (mirrors main.js getConfig())
-  const configPath = path.join(
-    process.env.APPDATA || process.env.HOME || '',
-    'scRNA-seq Workbench', 'config.json'
-  );
-  if (fs.existsSync(configPath)) {
-    try {
-      const cfg = JSON.parse(fs.readFileSync(configPath, 'utf8'));
-      if (cfg.rscriptPath && fs.existsSync(cfg.rscriptPath)) {
-        return cfg.rscriptPath;
-      }
-    } catch { /* ignore */ }
-  }
-
-  for (const candidate of RSCRIPT_CANDIDATES) {
-    try {
-      if (fs.existsSync(candidate)) return candidate;
-    } catch { /* path check failed */ }
-  }
-  // Fall back – let the shell resolve it
-  return 'Rscript';
+  return (process.env.RSCRIPT_PATH || process.env.RSCRIPT || '').trim() || 'Rscript';
 }
 
 // ── Main ──────────────────────────────────────────────────────────────────────

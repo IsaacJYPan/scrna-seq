@@ -3,38 +3,11 @@
 
 const { spawn } = require('child_process');
 const path = require('path');
-const fs = require('fs');
 
-const RSCRIPT_CANDIDATES = [
-  process.env.RSCRIPT_PATH,
-  'C:\\Program Files\\R\\R-4.5.1\\bin\\Rscript.exe',
-  'C:\\Program Files\\R\\R-4.4.3\\bin\\Rscript.exe',
-  'C:\\Program Files\\R\\R-4.4.0\\bin\\Rscript.exe',
-  '/usr/bin/Rscript',
-  '/usr/local/bin/Rscript',
-  'Rscript',
-].filter(Boolean);
-
+// Same lookup as the server (backend/rPlumberProcess.js): RSCRIPT_PATH, then
+// RSCRIPT, then Rscript on PATH.
 function findRscript() {
-  const configPath = path.join(
-    process.env.APPDATA || process.env.HOME || '',
-    'scRNA-seq Workbench', 'config.json'
-  );
-  if (fs.existsSync(configPath)) {
-    try {
-      const cfg = JSON.parse(fs.readFileSync(configPath, 'utf8'));
-      if (cfg.rscriptPath && fs.existsSync(cfg.rscriptPath)) {
-        return cfg.rscriptPath;
-      }
-    } catch {}
-  }
-
-  for (const candidate of RSCRIPT_CANDIDATES) {
-    try {
-      if (fs.existsSync(candidate)) return candidate;
-    } catch {}
-  }
-  return 'Rscript';
+  return (process.env.RSCRIPT_PATH || process.env.RSCRIPT || '').trim() || 'Rscript';
 }
 
 const rscript = findRscript();
