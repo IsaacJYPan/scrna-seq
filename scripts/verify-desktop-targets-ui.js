@@ -146,7 +146,7 @@ async function openSettings(application, page) {
   const opened = application.waitForEvent('window');
   await page.getByRole('button', { name: 'Change server', exact: true }).click();
   const setup = await opened;
-  await setup.getByRole('heading', { name: 'Connect to your server', exact: true }).waitFor();
+  await setup.getByRole('heading', { name: 'Where should Cairn run?', exact: true }).waitFor();
   return setup;
 }
 async function connect(application, setup, { name, origin } = {}) {
@@ -194,7 +194,7 @@ async function runDesktopTargetAcceptance({ artifactDirectory } = {}) {
     assert(migrated.schemaVersion === 1 && migrated.profiles.length === 1 && migrated.profiles[0].endpoint === first.origin,
       'Legacy direct URL settings did not migrate.');
     checks.push('legacy URL opens and migrates to a named local target');
-    await assertTargetIndicator({ page, name: 'Saved server', endpoint: first.origin, rStatus: 'Custom R access required' });
+    await assertTargetIndicator({ page, name: 'Saved server', endpoint: first.origin, rStatus: 'R console: ask a project admin for access' });
     await page.getByRole('button', { name: 'Remember this workspace', exact: true }).click();
     await page.getByText('ServiceA-project', { exact: true }).waitFor();
     const denied = await page.evaluate(async () => {
@@ -231,7 +231,7 @@ async function runDesktopTargetAcceptance({ artifactDirectory } = {}) {
     checks.push('different loopback ports isolate cookies, localStorage, and IndexedDB');
 
     setup = await assertTargetIndicator({ page, name: 'Second workstation', endpoint: second.origin,
-      rStatus: 'Custom R access revoked', application, artifactDirectory: output });
+      rStatus: 'R console: your access was removed', application, artifactDirectory: output });
     assert(first.requests.some(request => request.path === '/api/expert-r/capabilities' && request.cookie.includes('session=ServiceA'))
       && second.requests.some(request => request.path === '/api/expert-r/capabilities' && request.cookie.includes('session=ServiceB')),
     'The React workspace did not request authenticated R capabilities on each service.');
