@@ -48,6 +48,7 @@ async function main({ linkedResults = false, typedResults = false, capturedResul
     await typedProducer?.stop(); producersStopped = true;
   }
   let selectedAnalysisVersion = 1, latestAnalysisVersion = 1;
+  const notes = 'An interpretation in the notes stays outside the published snapshot.';
   const analysisPath = () => `/api/projects/${service.project.id}/analyses/${study.id}`;
   const prepPath = () => analysisPath() + '/snapshot-preparations', publicationPath = () => analysisPath() + '/snapshot-publications';
   const prep = target => target.getByRole('region', { name: 'Private snapshot preparations', exact: true });
@@ -117,8 +118,12 @@ async function main({ linkedResults = false, typedResults = false, capturedResul
   async function openAnalysis(target, selectedStudy = study) {
     await nav(target, /^Projects,/); await target.getByRole('button', { name: new RegExp('^' + escape(service.project.name) + '(?:$|\\s)') }).and(target.getByTitle(service.project.name, { exact: true })).click();
     await nav(target, 'Analyses');
-    if (await panel(target).isVisible()) await panel(target).getByRole('button', { name: /Back to (?:analysis|private preparation)/ }).click();
-    if (await prep(target).isVisible()) await prep(target).getByRole('button', { name: 'Back to analysis', exact: true }).click();
+    // Publications can return to a private preparation first, and either view may still be closing.
+    await until(async () => {
+      if (await panel(target).isVisible()) await panel(target).getByRole('button', { name: /Back to (?:analysis|private preparation)/ }).click({ timeout: 2000 }).catch(() => {});
+      else if (await prep(target).isVisible()) await prep(target).getByRole('button', { name: 'Back to analysis', exact: true }).click({ timeout: 2000 }).catch(() => {});
+      return !(await panel(target).isVisible()) && !(await prep(target).isVisible());
+    }, 'The publication and preparation views did not close.');
     const all = target.getByRole('button', { name: 'All analyses', exact: true }); if (await all.isVisible()) await all.click();
     await target.getByRole('list', { name: 'Analysis list', exact: true }).getByRole('button', { name: new RegExp('^' + escape(selectedStudy.name)) }).click();
     await target.getByRole('region', { name: 'Selected analysis', exact: true }).waitFor();
@@ -225,7 +230,7 @@ async function main({ linkedResults = false, typedResults = false, capturedResul
       }
       check('Two genuine completed R runs reuse exact output identities under later recorded false/zero/settings/seed and a distinct environment job; compute and unrelated root/opaque source files are gone before captured-output preparation.');
     }
-    await openAnalysis(page); await page.getByRole('textbox', { name: 'Research question or notes', exact: true }).fill('An unsaved interpretation stays outside the published snapshot.');
+    await openAnalysis(page); await page.getByRole('textbox', { name: 'Research question or notes', exact: true }).fill(notes);
     await page.getByRole('button', { name: 'Prepare sharing', exact: true }).click();
     const choices = prep(page).getByRole('form', { name: 'Prepare private snapshot', exact: true });
     for (const item of linkedResults ? attached.slice(0, 1) : attached) {
@@ -329,7 +334,7 @@ async function main({ linkedResults = false, typedResults = false, capturedResul
         && originalA.package.prerequisites.items.length === (capturedResults ? 3 : 2) && originalA.package.results.filter(item => item.origin.kind === 'analysis-reference').length === 2
         && !JSON.stringify(originalA.package).includes('PRIVATE_UNSELECTED_SOURCE_LABEL'), 'The exact mixed v2 preparation or safe prerequisite projection changed.');
       await prep(page).getByRole('button', { name: 'Back to analysis', exact: true }).click();
-      await page.getByRole('textbox', { name: 'Research question or notes', exact: true }).fill('An unsaved interpretation stays outside the published snapshot.');
+      await page.getByRole('textbox', { name: 'Research question or notes', exact: true }).fill(notes);
       await page.getByRole('button', { name: 'Prepare sharing', exact: true }).click();
       check('An older exact dataset keeps separate linked captions/windows and safe opaque/restricted link-only prerequisites; the genuine mixed v2 preparation survives a lost accepted reply and real browser restart without retaining prerequisite bytes.');
     }
@@ -339,9 +344,10 @@ async function main({ linkedResults = false, typedResults = false, capturedResul
     await panel(page).getByRole('button', { name: 'Back to private preparation', exact: true }).click();
     await until(() => prep(page).getByRole('button', { name: 'Publish to project', exact: true }).evaluate(node => node === document.activeElement), 'Back from confirmation did not restore the private review action focus.');
     await prep(page).getByRole('button', { name: 'Back to analysis', exact: true }).click();
-    assert(await page.getByRole('textbox', { name: 'Research question or notes', exact: true }).inputValue() === 'An unsaved interpretation stays outside the published snapshot.'
-      && (await database.query('SELECT version FROM research_analyses WHERE id=$1', [study.id])).rows[0].version === latestAnalysisVersion,
-    'Publication navigation discarded or silently saved the independent overview draft.');
+    // The overview notes save on their own as a new analysis version; the preparation keeps its own.
+    assert(await page.getByRole('textbox', { name: 'Research question or notes', exact: true }).inputValue() === notes, 'Publication navigation discarded the overview notes.');
+    await until(async () => (await database.query('SELECT description FROM research_analyses WHERE id=$1', [study.id])).rows[0].description === notes, 'The overview notes were not saved on their own.');
+    latestAnalysisVersion = (await database.query('SELECT version FROM research_analyses WHERE id=$1', [study.id])).rows[0].version;
     await page.getByRole('button', { name: 'Prepare sharing', exact: true }).click(); await prep(page).getByRole('button', { name: 'Publish to project', exact: true }).click();
     await until(() => confirmation.getByRole('button', { name: 'Publish to project', exact: true }).isEnabled(), 'The same acknowledged private snapshot did not reopen for publication.');
     await matrix(page, 'sharing-exact-publication-confirmation', () => confirmation.getByRole('heading').scrollIntoViewIfNeeded());

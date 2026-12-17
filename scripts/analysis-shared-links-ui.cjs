@@ -172,7 +172,7 @@ async function verifySharedLinks(context) {
 
     const imagePath = `${publicationPath}/views/${image.viewId}`;
     const beforeUnavailable = directReads.filter(item => item.page === direct && item.pathname === imagePath).length;
-    const brokenRead = held({ method: 'GET', pathname: imagePath, mode: 'drop' }); faultPaths.add(imagePath);
+    const brokenRead = held({ method: 'GET', pathname: imagePath, mode: 'drop', maximumBytes: 512 * 1024 }); faultPaths.add(imagePath);
     await selectFinding(direct, image); await until(() => brokenRead.observation(), 'The genuine retained image response was not interrupted.');
     const retained = landing(direct).getByRole('region', { name: 'Retained prepared finding', exact: true });
     await retained.getByRole('alert').waitFor(); await direct.waitForTimeout(150);

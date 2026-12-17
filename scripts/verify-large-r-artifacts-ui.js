@@ -96,9 +96,13 @@ async function main() {
       const task = (async () => {
         const contentType = response.headers()['content-type'] || '';
         assert(!/application\/(?:x-r-rds|octet-stream)/i.test(contentType), 'The browser received a full RDS object.');
-        const declaredBytes = Number(response.headers()['content-length']);
-        assert(Number.isSafeInteger(declaredBytes) && declaredBytes >= 0 && declaredBytes <= 256 * 1024,
-          'An artifact response did not declare a bounded metadata/preview length.');
+        // Compressed JSON is sent without a length; the decoded body is bounded below either way.
+        const declared = response.headers()['content-length'];
+        if (declared !== undefined) {
+          const declaredBytes = Number(declared);
+          assert(Number.isSafeInteger(declaredBytes) && declaredBytes >= 0 && declaredBytes <= 256 * 1024,
+            'An artifact response declared an unbounded metadata/preview length.');
+        }
         const data = await response.body();
         browserResponses.push({ pathname, status: response.status(), sizeBytes: data.length });
         assert(data.length <= 256 * 1024, 'A browser artifact response exceeded the bounded metadata/preview envelope.');
