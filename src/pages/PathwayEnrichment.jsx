@@ -30,6 +30,7 @@ function groupName(value) {
 }
 import { EmptyNotice, JobLogs, Metric, StatusBadge, displayRunStatus, formatDate, runStatusTone } from '../components/analysisRunDisplay';
 import { missingAnalysisHelp } from '../runtime/analysisAvailability';
+import RunReadinessNotices from '../components/RunReadinessNotices';
 
 const ENRICHMENT_JOB_TYPE = 'enrichment.gsea.v1';
 const JOB_WRITE_ROLES = new Set(['owner', 'admin', 'analyst']);
@@ -407,39 +408,12 @@ export default function PathwayEnrichment({
           </div>
         )}
 
-        {!isDbBackedObject && (
-          <div className="rounded-lg border border-amber-500/30 bg-amber-500/10 p-4 text-sm text-amber-900 dark:text-amber-200">
-            Select a dataset before starting pathway enrichment.
-          </div>
-        )}
-
-        {isDbBackedObject && !canWriteProject && (
-          <div className="rounded-lg border border-amber-500/30 bg-amber-500/10 p-4 text-sm text-amber-900 dark:text-amber-200">
-            Your project role is read-only. You can inspect saved pathway results, but only an owner, administrator, or analyst can start a new analysis.
-          </div>
-        )}
-
-        {isDbBackedObject && canWriteProject && !ownsPrivateLiveObject && (
-          <div className="rounded-lg border border-amber-500/30 bg-amber-500/10 p-4 text-sm text-amber-900 dark:text-amber-200">
-            This analysis belongs to another member. Use Runs &amp; Results to create a branch from its saved version in your own private analysis workspace.
-            <button onClick={() => setActiveTab?.('history')} className="btn btn-secondary ml-3 text-xs">Open Runs &amp; Results</button>
-          </div>
-        )}
-
-        {isDbBackedObject && canWriteProject && ownsPrivateLiveObject && (!sessionReady || !liveObjectAttached) && (
-          <div className="rounded-lg border border-amber-500/30 bg-amber-500/10 p-4 text-sm text-amber-900 dark:text-amber-200">
-            This dataset is not open in your private analysis workspace yet. {datasetInfo?.source === 'pbmc3k_demo' && datasetInfo?.metadata?.curatedDemo !== true ? 'Return to the workspace to reload the built-in PBMC demo.' : 'Open Runs & Results to open its saved version.'}
-            <button onClick={() => setActiveTab?.(datasetInfo?.source === 'pbmc3k_demo' && datasetInfo?.metadata?.curatedDemo !== true ? 'workspace' : 'history')} className="btn btn-secondary ml-3 text-xs">
-              {datasetInfo?.source === 'pbmc3k_demo' && datasetInfo?.metadata?.curatedDemo !== true ? 'Open workspace' : 'Open Runs & Results'}
-            </button>
-          </div>
-        )}
-
-        {isDbBackedObject && canWriteProject && sessionReady && liveObjectAttached && ownsPrivateLiveObject && !computeReady && (
-          <div className="rounded-lg border border-amber-500/30 bg-amber-500/10 p-4 text-sm text-amber-900 dark:text-amber-200">
-            Analyses cannot run right now. You can still start this one; it waits in line and begins when the server or your computer is back.
-          </div>
-        )}
+        <RunReadinessNotices
+          isDbBackedObject={isDbBackedObject} canWriteProject={canWriteProject} ownsPrivateLiveObject={ownsPrivateLiveObject}
+          workspaceOpen={sessionReady && liveObjectAttached} computeReady={computeReady} datasetInfo={datasetInfo} setActiveTab={setActiveTab}
+          noDatasetText="Select a dataset before starting pathway enrichment."
+          readOnlyText="Your project role is read-only. You can inspect saved pathway results, but only an owner, administrator, or analyst can start a new analysis."
+        />
 
         {isDbBackedObject && !enrichmentAvailable && (
           <div className="rounded-lg border border-amber-500/30 bg-amber-500/10 p-4 text-sm text-amber-900 dark:text-amber-200" role="alert">

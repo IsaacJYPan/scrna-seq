@@ -18,6 +18,7 @@ import useProjectAnalysisJob from '../hooks/useProjectAnalysisJob';
 import ClusterAnnotationPanel from '../components/ClusterAnnotationPanel';
 import { EmptyNotice, JobLogs, StatusBadge, displayRunStatus } from '../components/analysisRunDisplay';
 import { friendlyColumnName } from '../columnLabels';
+import RunReadinessNotices from '../components/RunReadinessNotices';
 
 const DEG_JOB_TYPE = 'deg.find_markers.v1';
 const JOB_WRITE_ROLES = new Set(['owner', 'admin', 'analyst']);
@@ -336,39 +337,20 @@ export default function DifferentialExpression({
           </div>
         )}
 
-        {!isDbBackedObject && (
-          <div className="rounded-lg border border-amber-500/30 bg-amber-500/10 p-4 text-sm text-amber-900 dark:text-amber-200">
-            Select a dataset before running marker analysis.
-          </div>
-        )}
-
-        {isDbBackedObject && !canWriteProject && (
-          <div className="rounded-lg border border-amber-500/30 bg-amber-500/10 p-4 text-sm text-amber-900 dark:text-amber-200">
-            Your project role is read-only. You can inspect saved marker summaries, but only an owner, administrator, or analyst can start a new analysis.
-          </div>
-        )}
-
-        {isDbBackedObject && canWriteProject && !ownsPrivateLiveObject && (
-          <div className="rounded-lg border border-amber-500/30 bg-amber-500/10 p-4 text-sm text-amber-900 dark:text-amber-200">
-            This analysis belongs to another member. Use Runs &amp; Results to create a branch from its saved version in your own private analysis workspace.
-            <button onClick={() => setActiveTab?.('history')} className="btn btn-secondary ml-3 text-xs">Open Runs &amp; Results</button>
-          </div>
-        )}
-
-        {isDbBackedObject && canWriteProject && ownsPrivateLiveObject && (!sessionReady || !liveObjectAttached) && (
-          <div className="rounded-lg border border-amber-500/30 bg-amber-500/10 p-4 text-sm text-amber-900 dark:text-amber-200">
-            Interactive plots need this dataset open in your workspace. Marker analysis can still run from the saved version.
-            <button onClick={() => setActiveTab?.(datasetInfo?.source === 'pbmc3k_demo' ? 'workspace' : 'history')} className="btn btn-secondary ml-3 text-xs">
-              {datasetInfo?.source === 'pbmc3k_demo' ? 'Open workspace' : 'Open Runs & Results'}
-            </button>
-          </div>
-        )}
-
-        {isDbBackedObject && canWriteProject && ownsPrivateLiveObject && !computeReady && (
-          <div className="rounded-lg border border-amber-500/30 bg-amber-500/10 p-4 text-sm text-amber-900 dark:text-amber-200">
-            Analyses cannot run right now. You can still start this one; it waits in line and begins when the server or your computer is back.
-          </div>
-        )}
+        <RunReadinessNotices
+          isDbBackedObject={isDbBackedObject} canWriteProject={canWriteProject} ownsPrivateLiveObject={ownsPrivateLiveObject}
+          workspaceOpen={sessionReady && liveObjectAttached} computeReady={computeReady} computeNeedsWorkspace={false} setActiveTab={setActiveTab}
+          noDatasetText="Select a dataset before running marker analysis."
+          readOnlyText="Your project role is read-only. You can inspect saved marker summaries, but only an owner, administrator, or analyst can start a new analysis."
+          notOpenNotice={(
+            <>
+              Interactive plots need this dataset open in your workspace. Marker analysis can still run from the saved version.
+              <button onClick={() => setActiveTab?.(datasetInfo?.source === 'pbmc3k_demo' ? 'workspace' : 'history')} className="btn btn-secondary ml-3 text-xs">
+                {datasetInfo?.source === 'pbmc3k_demo' ? 'Open workspace' : 'Open Runs & Results'}
+              </button>
+            </>
+          )}
+        />
 
         <section className="rounded-lg border border-border bg-surface/50 p-5">
           {sessionReady && liveObjectAttached && !pipelineState?.cluster && (
