@@ -103,7 +103,12 @@ async function main() {
           assert(Number.isSafeInteger(declaredBytes) && declaredBytes >= 0 && declaredBytes <= 256 * 1024,
             'An artifact response declared an unbounded metadata/preview length.');
         }
-        const data = await response.body();
+        let data;
+        try { data = await response.body(); } catch (error) {
+          // A response still in flight when its page is closed has no body left to measure.
+          if (/has been closed/.test(error.message)) return;
+          throw error;
+        }
         browserResponses.push({ pathname, status: response.status(), sizeBytes: data.length });
         assert(data.length <= 256 * 1024, 'A browser artifact response exceeded the bounded metadata/preview envelope.');
       })().catch(error => { errors.push(error.message); });

@@ -169,7 +169,7 @@ async function main() {
     }, { url, body });
     const base = '/api/server-data/' + project.id;
     await workspace.getByRole('button', { name: /^Runs & Results(?:,|$)/ }).click();
-    await workspace.getByText('Saved files and imports', { exact: true }).click();
+    await workspace.locator('summary').filter({ hasText: /^Saved files and imports/ }).click();
     const artifacts = workspace.getByRole('region', { name: 'Saved files', exact: true });
     const importer = artifacts.getByRole('region', { name: 'Import server data', exact: true });
     await importer.getByRole('button', { name: 'Browse server data', exact: true }).click();

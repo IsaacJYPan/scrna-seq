@@ -45,7 +45,7 @@ async function main() {
   }
   async function openProject(project) {
     await nav(/^Projects,/); await page.getByRole('button', { name: prefix(project.name) }).and(page.getByTitle(project.name, { exact: true })).click();
-    await nav('Runs & Results'); await page.getByText('Saved files and imports', { exact: true }).click();
+    await nav('Runs & Results'); await page.locator('summary').filter({ hasText: /^Saved files and imports/ }).click();
     await inspector().getByRole('heading', { name: 'Saved files', exact: true }).waitFor();
   }
   async function select(name, number = 1) {

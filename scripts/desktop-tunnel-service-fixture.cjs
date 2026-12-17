@@ -286,4 +286,8 @@ async function createDesktopTunnelServiceFixture({ artifactDirectory,
   } catch (error) { await stop(); throw error; }
 }
 
-module.exports = { createDesktopTunnelServiceFixture };
+// The worker's storage probe is owner-only, so an R container sharing STORAGE_ROOT
+// must run as the host user on Linux. Docker Desktop maps ownership itself.
+const storageUser = () => (process.platform === 'linux' ? `${process.getuid()}:${process.getgid()}` : '10001:10001');
+
+module.exports = { createDesktopTunnelServiceFixture, storageUser };

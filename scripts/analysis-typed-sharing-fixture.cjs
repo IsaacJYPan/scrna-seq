@@ -7,6 +7,7 @@ const { execFile } = require('node:child_process');
 const { promisify } = require('node:util');
 const { unusedPort, waitFor } = require('./browser-helpers');
 const { seedSavedMaterial } = require('./verify-research-analyses-ui');
+const { storageUser } = require('./desktop-tunnel-service-fixture.cjs');
 const execute = promisify(execFile), root = path.resolve(__dirname, '..');
 const assert = (value, message) => { if (!value) throw new Error(message); };
 
@@ -23,7 +24,7 @@ function createTypedSharingProducer(image) {
     const port = await unusedPort(); workerEnvironment = env;
     fs.mkdirSync(env.STORAGE_ROOT, { recursive: true }); fs.mkdirSync(env.VAULT_ROOT, { recursive: true });
     await execute('docker', ['run', '-d', '--rm', '--pull', 'never', '--name', container, '--label', 'cairn.review=typed-sharing',
-      '--cap-drop', 'ALL', '--security-opt', 'no-new-privileges', '--read-only', '--user', '10001:10001', '--pids-limit', '256', '--memory', '2g', '--cpus', '1',
+      '--cap-drop', 'ALL', '--security-opt', 'no-new-privileges', '--read-only', '--user', storageUser(), '--pids-limit', '256', '--memory', '2g', '--cpus', '1',
       '--tmpfs', '/tmp:rw,nosuid,nodev,size=256m', '-p', `127.0.0.1:${port}:8000`, '-e', 'PLUMBER_HOST=0.0.0.0', '-e', 'API_TOKEN=' + env.R_API_TOKEN,
       '-e', 'STORAGE_ROOT=/service/storage', '-e', 'VAULT_ROOT=/service/vault', '--mount', `type=bind,source=${env.STORAGE_ROOT},target=/service/storage`,
       '--mount', `type=bind,source=${env.VAULT_ROOT},target=/service/vault`, '--mount', `type=bind,source=${path.join(root, 'r-backend')},target=/app,readonly`,

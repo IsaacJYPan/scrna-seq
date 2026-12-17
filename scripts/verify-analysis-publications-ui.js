@@ -14,6 +14,8 @@ const root = path.resolve(__dirname, '..');
 const assert = (value, message) => { if (!value) throw new Error(message); };
 const sha = bytes => crypto.createHash('sha256').update(bytes).digest('hex');
 const escape = value => value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+// Reopening a saved version in a lost live session queues checkpoint.load.v1; that restores state and is not new science.
+const SCIENCE_JOBS = "SELECT COUNT(*)::int AS n FROM jobs WHERE job_type <> 'checkpoint.load.v1'";
 async function until(test, message, timeout = 30000) {
   const end = Date.now() + timeout;
   while (Date.now() < end) { if (await test()) return; await new Promise(resolve => setTimeout(resolve, 75)); }
@@ -221,7 +223,7 @@ async function main({ linkedResults = false, typedResults = false, capturedResul
     const content = importScriptDocument({ filename: 'synthetic-conditions.R', bytes: Buffer.from(findings.source), cellId: 'conditions_r' });
     const saved = (await api(page, analysisPath() + '/documents', { method: 'POST', status: 201, body: { requestId: crypto.randomUUID(), title: 'Supplied condition method', content } })).document;
     const scientificCount = (await database.query('SELECT COUNT(*)::int AS n FROM private_r_executions')).rows[0].n;
-    const jobCount = (await database.query('SELECT COUNT(*)::int AS n FROM jobs')).rows[0].n;
+    const jobCount = (await database.query(SCIENCE_JOBS)).rows[0].n;
     if (capturedResults) {
       await stopProducers();
       const object = (await database.query('SELECT storage_key FROM workflow_artifacts WHERE id=$1', [typedFindings.outputs.object.id])).rows[0];
@@ -580,7 +582,7 @@ async function main({ linkedResults = false, typedResults = false, capturedResul
     assert(replay.acceptance.publicationId === publicationId && replay.current.policy.state === 'withdrawn' && replay.current.package === null, 'The original publish retry reactivated withdrawn content or lost acceptance.');
     assert((await database.query('SELECT COUNT(*)::int AS n FROM research_analysis_snapshot_publications')).rows[0].n === 1
       && (await database.query('SELECT COUNT(*)::int AS n FROM private_r_executions')).rows[0].n === scientificCount
-      && (await database.query('SELECT COUNT(*)::int AS n FROM jobs')).rows[0].n === jobCount, 'Sharing duplicated publication or ran additional science.');
+      && (await database.query(SCIENCE_JOBS)).rows[0].n === jobCount, 'Sharing duplicated publication or ran additional science.');
     const storage = await page.evaluate(() => Object.values(localStorage).concat(Object.values(sessionStorage)).join('\n'));
     assert(!storage.includes(intent.requestId) && !storage.includes(originalA.requestId) && !storage.includes(findings.source)
       && !storage.includes('PRIVATE_UNSELECTED_CAPTURE_NOTE') && !storage.includes('PRIVATE_CAPTURE_PATH'), 'Scientific source, private recorded values or original sharing intent entered Web Storage.');
@@ -592,7 +594,7 @@ async function main({ linkedResults = false, typedResults = false, capturedResul
       await require('./analysis-inert-sharing-ui.cjs').verifyInertSharing({ service, database, page, accounts, api, importFixture, login, restart,
         openAnalysis, openPublications, openPublic, prep, panel, detail, matrix, intercept, faults, faultPaths, expected, requests, check, until });
       assert((await database.query('SELECT COUNT(*)::int AS n FROM private_r_executions')).rows[0].n === scientificCount
-        && (await database.query('SELECT COUNT(*)::int AS n FROM jobs')).rows[0].n === jobCount, 'Inert source sharing dispatched additional science.');
+        && (await database.query(SCIENCE_JOBS)).rows[0].n === jobCount, 'Inert source sharing dispatched additional science.');
     }
     await Promise.all([...assetReads, ...failureReads]);
     const unexpected = consoleErrors.filter(entry => {

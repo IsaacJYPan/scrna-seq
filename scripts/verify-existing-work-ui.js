@@ -258,7 +258,7 @@ async function main({ artifactDirectory } = {}) {
       && !JSON.stringify(catalogItems).includes(colleagueCheckpoint) && !JSON.stringify(catalogItems).includes('Colleague private checkpoint'), 'The catalog disclosed a colleague private checkpoint.');
     await capture(page, 'colleague-source-restricted-light-1366', 'light');
     await choose(page, unsavedObject.label);
-    assert((await work(page).innerText()).includes('No usable saved version is recorded') && !(await form(page).count())
+    assert((await work(page).innerText()).includes('No saved version of this dataset exists yet') && !(await form(page).count())
       && !(await work(page).getByRole('button', { name: 'Inspect saved version', exact: true }).count()), 'An unsaved object pretended to have reusable source.');
     await capture(page, 'object-without-saved-version-light-1366', 'light');
     await choose(page, 'Small saved Seurat object');

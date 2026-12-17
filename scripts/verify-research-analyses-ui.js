@@ -23,6 +23,7 @@ function ownedPath(storageRoot, key) {
   assert(filename.startsWith(directory + path.sep), 'A fixture file escaped its owned storage.');
   return filename;
 }
+const DATASET_NAME = 'Small saved Seurat object';
 async function seedSavedMaterial(database, service, owner, analyst, image) {
   const projectId = service.project.id;
   const objectId = identity('ao'), jobId = identity('job'), checkpointId = identity('art');
@@ -52,8 +53,8 @@ async function seedSavedMaterial(database, service, owner, analyst, image) {
   }
   const bytes = fs.readFileSync(checkpointPath);
   await database.query(`INSERT INTO analysis_objects(id,owner_user_id,project_id,object_type,display_name,metadata_json)
-    VALUES($1,$2,$3,'seurat','Small saved Seurat object',$4)`,
-  [objectId, owner.id, projectId, { acceptanceFixture: true, synthetic: true, cells: 12, genes: 20 }]);
+    VALUES($1,$2,$3,'seurat',$4,$5)`,
+  [objectId, owner.id, projectId, DATASET_NAME, { acceptanceFixture: true, synthetic: true, cells: 12, genes: 20 }]);
   await database.query(`INSERT INTO jobs(id,owner_user_id,project_id,analysis_object_id,result_analysis_object_id,job_type,status,started_at,completed_at)
     VALUES($1,$2,$3,$4,$4,'checkpoint.noop','completed',NOW(),NOW())`, [jobId, owner.id, projectId, objectId]);
   await database.query(`INSERT INTO job_artifacts(id,project_id,job_id,result_analysis_object_id,created_by_user_id,artifact_type,name,mime_type,storage_kind,storage_uri,checksum_sha256,size_bytes,status,metadata_json)
@@ -72,7 +73,8 @@ async function seedSavedMaterial(database, service, owner, analyst, image) {
   }
   const ownerCsv = await csv(owner.id, 'Donor sample sheet', 'sample,donor,condition\nS1,D1,control\nS2,D2,treated\n');
   const analystCsv = await csv(analyst.id, 'Colleague condition manifest', 'condition,display\ncontrol,Control\ntreated,Treated\n');
-  return { ownerCsv, analystCsv, checkpoint: { label: 'Small Seurat checkpoint',
+  return { ownerCsv, analystCsv, // The picker titles a checkpoint with its dataset name.
+    checkpoint: { label: DATASET_NAME,
     reference: { kind: 'analysis-object', analysisObjectId: objectId, checkpointVersionId: checkpointId, sha256: checksum(bytes) },
     filename: checkpointPath, sizeBytes: bytes.length } };
 }

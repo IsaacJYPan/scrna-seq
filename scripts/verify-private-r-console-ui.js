@@ -222,7 +222,7 @@ async function main() {
       && Number(reattached.next_order) === 2, 'Initial journal inspection changed the exact kernel or replayed a command.');
     assertReadOnly(initialReads, 'Initial existing-session and latest journal/output recovery');
     await output.screenshot({ path: path.join(directory, 'reloaded-existing-journal-output.png') });
-    await consoleUi.getByLabel('R session').screenshot({ path: path.join(directory, 'reloaded-exact-session-identity.png') });
+    await consoleUi.getByLabel('R session', { exact: true }).screenshot({ path: path.join(directory, 'reloaded-exact-session-identity.png') });
     check('Initial reload requires fresh exact-kernel inspection, restores the existing latest journal/table/figure through GET, and never starts or executes R.');
     const editor = consoleUi.getByLabel('R console source');
     const retainedDraft = '# Unexecuted local inspection draft\ncat(private_value + 100L)';
@@ -442,7 +442,7 @@ async function main() {
       && Number(endedKernel.next_order) === 32 && endedCount === 32,
       'Expiry inspection changed the exact generation, replayed retained source, or did not confirm stopped memory.');
     assertReadOnly(expiryReads, 'Authoritative exact-kernel expiry and retained selected source/output');
-    await consoleUi.getByLabel('R session').screenshot({ path: path.join(directory, 'expired-exact-kernel-retained-evidence.png') });
+    await consoleUi.getByLabel('R session', { exact: true }).screenshot({ path: path.join(directory, 'expired-exact-kernel-retained-evidence.png') });
     await output.screenshot({ path: path.join(directory, 'expired-selected-command-evidence.png') });
     check('Authoritative expiry inspection stops the genuine owned kernel, gates execution, preserves exact selected journal evidence, and requires explicit creation of another session.');
     await consoleUi.getByRole('button', { name: 'Start private session', exact: true }).click();
@@ -475,7 +475,7 @@ cat("Loaded cells:", ncol(obj), "features:", nrow(obj))`, 1);
     const savedFigure = output.getByRole('img', { name: 'R figure 1', exact: true });
     await savedFigure.waitFor();
     await savedFigure.screenshot({ path: path.join(directory, 'saved-analysis-r-figure.png') });
-    const identity = consoleUi.getByLabel('R session');
+    const identity = consoleUi.getByLabel('R session', { exact: true });
     assert(!/[a-f0-9]{64}/.test(await identity.innerText()), 'The console shows checksums that researchers do not need.');
     await identity.screenshot({ path: path.join(directory, 'saved-analysis-r-inputs.png') });
     const savedKernel = (await database.query('SELECT * FROM private_r_kernels WHERE analysis_object_id=$1 ORDER BY created_at DESC LIMIT 1', [selectedAnalysis.analysisId])).rows[0];
@@ -603,7 +603,7 @@ cat("Original checkpoint restored:",ncol(obj),"cells; original input rows:",nrow
       'A fresh restart did not restore the original checkpoint and CSV without replaying old analysis cells.');
     await consoleUi.getByRole('button', { name: 'Show what it ran', exact: true }).click();
     await consoleUi.getByRole('button', { name: 'Show Condition counts · v1', exact: true }).click();
-    assert(await tablePreview.getByRole('cell', { name: '6', exact: true }).count() === 2, 'Restart changed the earlier immutable saved table.');
+    await waitFor(async () => await tablePreview.getByRole('cell', { name: '6', exact: true }).count() === 2, 'Restart changed the earlier immutable saved table.');
     await consoleUi.getByRole('button', { name: 'Show Control cells · v1', exact: true }).click();
     await consoleUi.getByRole('button', { name: 'Show Condition plot · v1', exact: true }).click();
     await tablePreview.getByRole('img', { name: 'Saved figure Condition plot', exact: true }).evaluate(element => element.decode());
@@ -653,7 +653,7 @@ cat("Restored original cells:", ncol(restored_obj)); display_table(restored_tabl
     const expandSidebar = page.getByRole('button', { name: 'Expand sidebar', exact: true });
     if (await expandSidebar.isVisible()) await expandSidebar.click();
     await page.getByRole('button', { name: /^Runs & Results(?:,|$)/ }).click();
-    await page.getByText('Saved files and imports', { exact: true }).click();
+    await page.locator('summary').filter({ hasText: /^Saved files and imports/ }).click();
     const inspector = page.getByRole('region', { name: 'Saved files', exact: true });
     await inspector.getByRole('button', { name: /^Condition plot · v1/ }).click();
     await inspector.getByText('Saved checksum verified · preview from this exact version', { exact: true }).waitFor();
