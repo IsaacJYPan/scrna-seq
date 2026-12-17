@@ -104,6 +104,7 @@ See the [study-design review](../docs/study-designs.md) for assay-specific examp
 | `communication-multinichenet` | MultiNicheNet group prioritization, two populations | scRNA, snRNA | Rank signaling changes in one directed population pair across donors |
 | `communication-nichenet` | NicheNet · Browaeys et al. | scRNA, snRNA | Rank single ligands against a receiver response with offline priors |
 | `spatial-icp` | STUtility iterative closest points | Visium, imaging | Align two overlapping sections from tissue coordinates |
+| `composition-dm` | MGLM | sc/snRNA | Joint composition and dispersion across two independent groups |
 | `composition-permanova` | vegan adonis2 | scRNA, snRNA, imaging | Test overall composition with independent or paired specimens |
 | `pseudobulk-curvature` | edgeR joint QL test | scRNA, snRNA | Test departures from log-linear trends across independent samples |
 | `xenium-transcripts` | Seurat ReadXenium QV convention | Xenium | Check Q20 retention, assignment and nuclear overlap |

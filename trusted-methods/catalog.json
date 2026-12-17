@@ -15441,6 +15441,135 @@
         "trusted:annotate-singler",
         "trusted:score-ucell"
       ]
+    },
+    {
+      "key": "composition-dm",
+      "version": "1.0.0",
+      "title": "Dirichlet-multinomial composition test",
+      "summary": "Test whether two independent groups differ in their joint cell-type count distribution, including dispersion.",
+      "category": "differential",
+      "modalities": [
+        "scrna",
+        "snrna",
+        "imaging"
+      ],
+      "entry": "methods/composition-dm.R",
+      "packages": [
+        "MGLM",
+        "SeuratObject"
+      ],
+      "provenance": {
+        "kind": "paper-repository",
+        "title": "MGLM distribution fitting",
+        "url": "https://github.com/cran/MGLM/blob/2d3d14956f2e0beaa6f5d403b20d42723adb1254/vignettes/mglm_vignette.rmd",
+        "upstream": "vignettes/mglm_vignette.rmd",
+        "citation": "Zhang et al. Regression Models for Multivariate Count Data. Journal of Computational and Graphical Statistics, 2017.",
+        "doi": "10.1080/10618600.2016.1154063",
+        "reviewedAgainst": "MGLM 0.2.3"
+      },
+      "deviations": [
+        "One sample per independent donor. Supply donor IDs to check repetition. Use two groups with at least ten donors and twice as many donors as populations per group, 2 to 30 populations and up to 500 samples. Require each population in three donors per group.",
+        "Compare separate and pooled concentration vectors by asymptotic likelihood ratio with one degree of freedom per population. Dispersion alone can produce significance. Group proportions are descriptive. No paired or covariate adjustment."
+      ],
+      "parameters": [
+        {
+          "key": "sample-column",
+          "type": "text",
+          "pattern": "column",
+          "maxLength": 64,
+          "default": "sample_id",
+          "role": "design",
+          "label": "Sample column (replicate)"
+        },
+        {
+          "key": "cluster-column",
+          "type": "text",
+          "pattern": "column",
+          "maxLength": 64,
+          "default": "cell_type",
+          "role": "design",
+          "label": "Cell type or cluster column"
+        },
+        {
+          "key": "condition-column",
+          "type": "text",
+          "pattern": "column",
+          "maxLength": 64,
+          "default": "condition",
+          "role": "design",
+          "label": "Condition column"
+        },
+        {
+          "key": "donor-column",
+          "type": "text",
+          "pattern": "column",
+          "maxLength": 64,
+          "default": "",
+          "role": "design",
+          "label": "Donor column for pairs (blank if independent)"
+        },
+        {
+          "key": "min-cells",
+          "type": "integer",
+          "min": 1,
+          "max": 100000,
+          "default": 10,
+          "role": "design",
+          "label": "Minimum observations per sample"
+        }
+      ],
+      "outputs": {
+        "summary": {
+          "type": "metrics",
+          "label": "Summary"
+        },
+        "samples": {
+          "type": "table",
+          "label": "Specimens and cell counts"
+        },
+        "results": {
+          "type": "table",
+          "label": "Fitted population proportions and dispersion"
+        }
+      },
+      "summaryOutput": "summary",
+      "metrics": [
+        {
+          "key": "n_samples",
+          "label": "specimens",
+          "kind": "quality"
+        },
+        {
+          "key": "df",
+          "label": "degrees of freedom",
+          "kind": "quality"
+        },
+        {
+          "key": "likelihood_ratio",
+          "label": "likelihood ratio statistic",
+          "kind": "inferential"
+        },
+        {
+          "key": "p_value",
+          "label": "global P value",
+          "kind": "inferential"
+        }
+      ],
+      "resources": {
+        "cpus": 1,
+        "memoryMiB": 8192,
+        "maxWallSeconds": 1800
+      },
+      "accepts": [
+        "seurat-multisample",
+        "trusted:subset-cells",
+        "trusted:recluster-integrate",
+        "trusted:label-clusters",
+        "trusted:cell-cycle",
+        "trusted:module-score",
+        "trusted:annotate-singler",
+        "trusted:score-ucell"
+      ]
     }
   ]
 }

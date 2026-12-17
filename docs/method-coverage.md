@@ -687,3 +687,13 @@ Fifty donors with shuffled cells, batch and a numeric adjustment gave natural-lo
 ### replication-metaneighbor · verified locally with MetaNeighbor 1.30.0
 
 [Crow et al.](https://doi.org/10.1038/s41467-018-03282-0) and the [author vignette](https://github.com/bioc/MetaNeighbor/blob/294c0f5571a3bf4444cb0cb23358ee81d2c45535/vignettes/MetaNeighbor.Rmd#L382-L389) assess populations across independently labeled cohorts. scmap predicts individual identities. MetaNeighbor evaluates reciprocal population similarity. In 480 cells with three populations under different names, all three expected pairs were reciprocal with AUROC 1 using 195 shared variable genes. One study was rejected. Treat these as descriptive similarities and avoid training the labels on the same joint graph.
+
+### composition-dm · verified locally with MGLM 0.2.3
+
+[Zhang et al.](https://doi.org/10.1080/10618600.2016.1154063) and the [MGLM tutorial](https://github.com/cran/MGLM/blob/2d3d14956f2e0beaa6f5d403b20d42723adb1254/vignettes/mglm_vignette.rmd#L17-L42) describe fitting multivariate count distributions. [scCODA](https://doi.org/10.1038/s41467-021-27150-6) illustrates Dirichlet-multinomial modeling in single-cell studies. Here a global likelihood ratio compares the entire concentration vector, including dispersion. Use composition-permanova for paired distance tests or composition-crumblr for population-level contrasts. Supply donor IDs to detect repeated observations. Interpret the asymptotic test cautiously for small groups or sparse populations.
+
+With 60 independent donors and 12000 simulated cells, the three-degree-of-freedom statistic of 148.20 agreed with a separate log-gamma likelihood calculation and independently optimized null within 0.001. Matched count distributions gave P above 0.99. Repeated donors, one group and a population missing from one arm failed.
+
+### Stopping checkpoint
+
+Built 120 method packages and six combinations. All 15 focused release and trust tests passed. The earlier numerical rerun completed all 111 selected R scripts through communication-roles. Later workflows passed separate fixtures. The full production image build and outstanding literature gaps remain open. Work stopped at the user's request.
