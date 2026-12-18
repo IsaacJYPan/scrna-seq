@@ -5,7 +5,7 @@ const KNOWN = {
   nCount_RNA: 'RNA counts per cell',
   nFeature_RNA: 'Genes detected per cell',
   'percent.mt': 'Mitochondrial RNA (%)',
-  seurat_clusters: 'Clusters (current)',
+  seurat_clusters: 'Clusters (latest run)',
   sample_id: 'Sample',
   condition: 'Condition',
   donor_code: 'Donor',

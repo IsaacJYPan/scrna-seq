@@ -2732,6 +2732,28 @@ function(res, req) {
   }, error = function(e) { res$status <- 500; list(error = paste("Subset failed:", e$message)) })
 }
 
+# Colour-by choices without repeats: a column that groups cells exactly like
+# the current labels, or like a column already offered, is left out (for
+# example orig.ident beside sample_id, or seurat_clusters while the clusters
+# are still the current labels). Saved choices still validate against all.
+distinct_groupings <- function(meta, columns, current) {
+  preferred <- c("sample_id", "condition", "donor_code", "batch", "seurat_clusters")
+  ordered <- c(intersect(preferred, columns), setdiff(columns, preferred))
+  same <- function(a, b) {
+    a <- as.character(a); b <- as.character(b)
+    length(a) == length(b) && identical(is.na(a), is.na(b)) &&
+      identical(match(a, unique(a)), match(b, unique(b)))
+  }
+  kept <- character(0)
+  for (column in ordered) {
+    values <- meta[[column]]
+    if (same(values, current)) next
+    if (any(vapply(kept, function(other) same(values, meta[[other]]), logical(1)))) next
+    kept <- c(kept, column)
+  }
+  columns[columns %in% kept]
+}
+
 #* Perform Quality Control (percent.mt, filtering)
 #* @post /qc
 #* @parser json
@@ -3710,7 +3732,7 @@ function(res, reduction = "umap", group_by = "", image = "") {
                    nonfinite_points = sum(!finite), n_clusters = length(all_groups),
                    returned_clusters = length(groups), clusters_truncated = length(groups) < length(all_groups),
                    group_by = if (nzchar(group_by)) group_by else NULL,
-                   group_by_options = as.list(head(groupable, 64L)),
+                   group_by_options = as.list(head(distinct_groupings(meta, groupable, Idents(global_obj)), 64L)),
                    trace_data = traces)
     if (!is.null(tissue)) {
       result$images <- as.list(head(Images(global_obj), 16L))

@@ -518,6 +518,24 @@ stopifnot(identical(response$status, 409))
 stopifnot(grepl("Run PCA before Harmony", no_pca$error, fixed = TRUE))
 stopifnot(!"pca" %in% names(global_obj@reductions))
 
+# Colour-by choices drop columns that repeat the current labels or each other.
+group_meta <- data.frame(
+  orig.ident = c("a", "a", "b", "b", "c", "c"),
+  sample_id = c("A", "A", "B", "B", "C", "C"),
+  condition = c("x", "x", "x", "x", "y", "y"),
+  seurat_clusters = c("0", "1", "0", "1", "0", "2"),
+  RNA_snn_res.0.5 = c("0", "1", "0", "1", "0", "2")
+)
+stopifnot(identical(
+  distinct_groupings(group_meta, colnames(group_meta), factor(group_meta$seurat_clusters)),
+  c("sample_id", "condition")
+))
+# Once cell types are the current labels, the clusters are offered again.
+stopifnot(identical(
+  distinct_groupings(group_meta, colnames(group_meta), factor(c("T", "B", "T", "T", "B", "M"))),
+  c("sample_id", "condition", "seurat_clusters")
+))
+
 # QC reports cells kept per sample so a sample that lost most cells shows.
 qc_counts <- matrix(
   c(rep(5, 6), rep(1, 6)), nrow = 2, byrow = TRUE,
