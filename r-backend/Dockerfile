@@ -61,8 +61,10 @@ RUN install-r-packages seurat-cran-dependencies \
 # Ranked pathway enrichment is a production worker operation, so its local GO
 # databases and execution packages are mandatory image dependencies rather than
 # optional packages fetched at request time.
+# BiocParallel 1.44 (Bioconductor 3.22) does not compile against BH 1.93's Boost
+# headers, so BH is pinned to 1.90 and the package install does not update it.
 RUN install-r-packages bioconductor-dependencies \
-    -e "if (!require('BiocManager', quietly = TRUE)) install.packages('BiocManager', repos='https://cloud.r-project.org/'); BiocManager::install(version='3.22', ask=FALSE); BiocManager::install(c('ComplexHeatmap', 'BiocGenerics', 'BiocNeighbors', 'clusterProfiler', 'fgsea', 'AnnotationDbi', 'org.Hs.eg.db', 'org.Mm.eg.db', 'GO.db', 'edgeR', 'limma'), ask=FALSE)"
+    -e "if (!require('BiocManager', quietly = TRUE)) install.packages('BiocManager', repos='https://cloud.r-project.org/'); BiocManager::install(version='3.22', ask=FALSE); install.packages('https://cloud.r-project.org/src/contrib/Archive/BH/BH_1.90.0-1.tar.gz', repos=NULL, type='source'); stopifnot(as.character(packageVersion('BH')) == '1.90.0.1'); BiocManager::install(c('ComplexHeatmap', 'BiocGenerics', 'BiocNeighbors', 'clusterProfiler', 'fgsea', 'AnnotationDbi', 'org.Hs.eg.db', 'org.Mm.eg.db', 'GO.db', 'edgeR', 'limma'), ask=FALSE, update=FALSE)"
 
 # BiocManager may update Matrix after SeuratObject was first compiled as a
 # Seurat dependency. Rebuild SeuratObject against the final Matrix ABI so the
