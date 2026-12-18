@@ -47,29 +47,60 @@ function piecesError(code, message) {
 const sha256 = (bytes) => crypto.createHash('sha256').update(bytes).digest('hex');
 const piecePath = (folder, hash) => path.join(folder, `${hash}.gz`);
 
+// The rolling hash only remembers the last 32 bytes (each step shifts it left
+// by one bit), so the first MIN_PIECE - 32 bytes of a piece can be skipped
+// without changing where pieces are cut.
+const SKIP_TO = MIN_PIECE - 32;
+
+// Where the current piece ends in block[from, end), or -1 if it goes on.
+// A plain function: V8 optimises it far better than a loop inside a generator.
+function findCut(scan, block, from, end) {
+  let { size, rolling } = scan;
+  let i = from;
+  if (size < SKIP_TO) {
+    const skip = Math.min(SKIP_TO - size, end - i);
+    size += skip;
+    i += skip;
+  }
+  for (; i < end; i += 1) {
+    rolling = ((rolling << 1) + GEAR[block[i]]) >>> 0;
+    size += 1;
+    if ((size >= MIN_PIECE && (rolling & CUT_MASK) === 0) || size === MAX_PIECE) {
+      scan.size = 0;
+      scan.rolling = 0;
+      return i + 1;
+    }
+  }
+  scan.size = size;
+  scan.rolling = rolling;
+  return -1;
+}
+
 async function* cutPieces(handle) {
-  const block = Buffer.allocUnsafe(1024 * 1024);
-  const piece = Buffer.allocUnsafe(MAX_PIECE);
+  const block = Buffer.allocUnsafe(4 * 1024 * 1024);
+  let parts = [];
   let size = 0;
-  let rolling = 0;
   let position = 0;
+  const scan = { size: 0, rolling: 0 };
   for (;;) {
     const { bytesRead } = await handle.read(block, 0, block.length, position);
     if (!bytesRead) break;
     position += bytesRead;
-    for (let i = 0; i < bytesRead; i += 1) {
-      const byte = block[i];
-      piece[size] = byte;
-      size += 1;
-      rolling = ((rolling << 1) + GEAR[byte]) >>> 0;
-      if ((size >= MIN_PIECE && (rolling & CUT_MASK) === 0) || size === MAX_PIECE) {
-        yield Buffer.from(piece.subarray(0, size));
-        size = 0;
-        rolling = 0;
-      }
+    let start = 0;
+    for (;;) {
+      const cut = findCut(scan, block, start, bytesRead);
+      if (cut < 0) break;
+      parts.push(block.subarray(start, cut));
+      yield Buffer.concat(parts);
+      parts = [];
+      size = 0;
+      start = cut;
     }
+    size += bytesRead - start;
+    // The block is reused for the next read, so keep a copy of what is left.
+    if (start < bytesRead) parts.push(Buffer.from(block.subarray(start, bytesRead)));
   }
-  if (size) yield Buffer.from(piece.subarray(0, size));
+  if (size) yield Buffer.concat(parts);
 }
 
 // Marks an existing piece as just used, so a sweep that is running at the same

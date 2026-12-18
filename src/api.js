@@ -472,6 +472,25 @@ export function setLiveReloadWaiter(waiter) {
   liveReloadWaiter = typeof waiter === 'function' ? waiter : null;
 }
 
+// The server runs one R request per person at a time and refuses others with
+// 429 "R service is busy" before they reach R, so they are safe to send again.
+// Wait for the earlier one (often an autosave) instead of failing the click.
+const R_BUSY_WAIT_MS = 2 * 60 * 1000;
+export async function fetchWhileRBusy(url, options, { waitMs = R_BUSY_WAIT_MS, sleep } = {}) {
+  const pause = sleep || ((ms) => new Promise((resolve) => setTimeout(resolve, ms)));
+  const deadline = Date.now() + waitMs;
+  for (;;) {
+    const res = await fetch(url, options);
+    if (res.status !== 429 || Date.now() >= deadline || options?.signal?.aborted) return res;
+    let body = null;
+    try { body = await res.clone().json(); } catch { /* not JSON */ }
+    if (!/\bbusy\b/i.test(String(body?.error || ''))) return res;
+    const retryAfter = Number(res.headers.get('retry-after'));
+    await pause(Math.min(5000, Math.max(500, Number.isFinite(retryAfter) && retryAfter > 0 ? retryAfter * 1000 : 1000)));
+    if (options?.signal?.aborted) return res;
+  }
+}
+
 async function rRequest(endpoint, options) {
     try {
       return await withExecutionTarget(async () => {
@@ -480,7 +499,7 @@ async function rRequest(endpoint, options) {
       options.headers['X-Cairn-CSRF'] = '1';
       options.credentials = options.credentials || 'include';
 
-      const res = await fetch(apiUrl(`/api/r${endpoint}`), options);
+      const res = await fetchWhileRBusy(apiUrl(`/api/r${endpoint}`), options);
       const contentType = res.headers.get('content-type');
       let data;
       if (contentType && contentType.includes('application/json')) {

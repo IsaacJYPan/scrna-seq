@@ -2,6 +2,7 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { clearSubmissionRecovery, getSubmissionRecoverySnapshot } from './executions/submissionRecovery';
 import {
   electronAPI,
+  fetchWhileRBusy,
   setLiveReloadWaiter,
   apiUrl,
   buildCellChatInferenceJobPayload,
@@ -1002,5 +1003,33 @@ describe('buildSeuratPipelineJobPayload stage controls', () => {
       params: { stopAfter: 'qc', applyQcFilter: false, minCountsFilter: 500 },
     });
     expect(payload.parameters).toEqual({ stopAfter: 'qc', applyQcFilter: false, minCountsFilter: 500 });
+  });
+});
+
+describe('fetchWhileRBusy', () => {
+  afterEach(() => vi.unstubAllGlobals());
+  const reply = (status, body) => new Response(JSON.stringify(body), {
+    status, headers: { 'content-type': 'application/json', 'retry-after': '1' },
+  });
+
+  it('waits out "R service is busy" and returns the eventual answer', async () => {
+    const fetchMock = vi.fn()
+      .mockResolvedValueOnce(reply(429, { error: 'R service is busy. Please retry shortly.' }))
+      .mockResolvedValueOnce(reply(200, { ok: true }));
+    vi.stubGlobal('fetch', fetchMock);
+    const sleep = vi.fn(async () => {});
+    const res = await fetchWhileRBusy('/api/r/x', { method: 'POST' }, { sleep });
+    expect(res.status).toBe(200);
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+    expect(sleep).toHaveBeenCalledWith(1000);
+  });
+
+  it('does not retry a rate limit, and gives up after its wait', async () => {
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(reply(429, { error: 'R request rate limit exceeded.' })));
+    expect((await fetchWhileRBusy('/api/r/x', {}, { sleep: async () => {} })).status).toBe(429);
+    expect(fetch).toHaveBeenCalledTimes(1);
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(reply(429, { error: 'R service is busy.' })));
+    expect((await fetchWhileRBusy('/api/r/x', {}, { waitMs: 0, sleep: async () => {} })).status).toBe(429);
+    expect(fetch).toHaveBeenCalledTimes(1);
   });
 });

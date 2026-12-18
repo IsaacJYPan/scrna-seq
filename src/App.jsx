@@ -75,7 +75,9 @@ const TissueMap = React.lazy(() => import('./pages/TissueMap'));
 const HeatmapPlot = React.lazy(() => import('./pages/HeatmapPlot'));
 const DotPlot = React.lazy(() => import('./pages/DotPlot'));
 const GeneViewer = React.lazy(() => import('./pages/GeneViewer'));
-const AUTOSAVE_DELAY_MS = 8000;
+const AUTOSAVE_DELAY_MS = 2000;
+// How long a run started during a save waits for the save to finish.
+const CHECKPOINT_SAVE_WAIT_MS = 5 * 60 * 1000;
 const HISTORY_PERSISTENCE_NOTICE = 'The analysis completed, but some history or cached result details could not be saved. Keep the current result and check Runs & Results. Do not rerun it just to repair history.';
 const DifferentialExpression = React.lazy(() => import('./pages/DifferentialExpression'));
 const PathwayEnrichment = React.lazy(() => import('./pages/PathwayEnrichment'));
@@ -997,15 +999,33 @@ export default function App() {
     // The subset object is DB-backed metadata; live R state remains transient.
   }, [activeWsIndex, currentWs, datasetInfo, pipelineState.qcSummary, user]);
 
-  const callApi = useCallback(async (path, options = {}, {
-    
-    operation = '',
-    step = '',
-    parentIds = [],
-    useCache = true,
-    cacheParams = null,
-    onlyIfCached = false,
-  } = {}) => {
+  // Calls that arrive while the analysis is being saved wait here.
+  const checkpointSaveWaitersRef = useRef([]);
+  const latestCallApiRef = useRef(null);
+  const waitForCheckpointSave = useCallback(() => new Promise((resolve) => {
+    const timer = setTimeout(() => {
+      checkpointSaveWaitersRef.current = checkpointSaveWaitersRef.current.filter((entry) => entry !== finish);
+      resolve(false);
+    }, CHECKPOINT_SAVE_WAIT_MS);
+    function finish() { clearTimeout(timer); resolve(true); }
+    checkpointSaveWaitersRef.current.push(finish);
+  }), []);
+  useEffect(() => {
+    if (checkpointSaveBusy) return;
+    const waiting = checkpointSaveWaitersRef.current;
+    checkpointSaveWaitersRef.current = [];
+    waiting.forEach((finish) => finish());
+  }, [checkpointSaveBusy]);
+
+  const callApi = useCallback(async (path, options = {}, callOptions = {}) => {
+    const {
+      operation = '',
+      step = '',
+      parentIds = [],
+      useCache = true,
+      cacheParams = null,
+      onlyIfCached = false,
+    } = callOptions || {};
     // Ignore React SyntheticEvents (which are truthy) passed accidentally via onClick
     const forceOnlyIfCached = typeof onlyIfCached === 'boolean' ? onlyIfCached : false;
     // ── Cache key includes the R session ID so a fresh R process always
@@ -1065,8 +1085,12 @@ export default function App() {
 
     if (forceOnlyIfCached) return null;
 
+    // A save reopens the analysis under a new id. Wait for it, then run with
+    // the reopened analysis instead of refusing the click.
     if (checkpointSaveBusy) {
-      return { error: 'Saving your analysis. Try again in a moment.' };
+      const saved = await waitForCheckpointSave();
+      if (!saved) return { error: 'Saving your analysis is taking longer than usual. Try again in a moment.' };
+      return latestCallApiRef.current(path, options, callOptions);
     }
 
     // Durable project objects are safe to browse without a live R attachment.
@@ -1226,7 +1250,8 @@ export default function App() {
       else console.error(err);
       return { error: publicErrorMessage(err) };
     }
-  }, [checkpointSaveBusy, markPipelineStep, currentWs, updateActiveWorkspace, rSessionId, datasetInfo, workflowContext, pipelineState]);
+  }, [checkpointSaveBusy, waitForCheckpointSave, markPipelineStep, currentWs, updateActiveWorkspace, rSessionId, datasetInfo, workflowContext, pipelineState]);
+  latestCallApiRef.current = callApi;
 
   const openProvenance = async (provId) => {
     const chain = await getProvenanceChain(provId);

@@ -116,6 +116,15 @@ main <- function() {
   stopifnot(!("condition" %in% colnames(runtime$global_obj@meta.data)))
   stopifnot(!is.null(runtime$load_active_session(other_key)))
 
+  # The analysis just saved is reused by checksum, once, and only while recent.
+  runtime$remember_saved_checkpoint("ABC123", object, object)
+  stopifnot(is.null(runtime$take_saved_checkpoint("def456")))
+  stopifnot(identical(runtime$take_saved_checkpoint("abc123")$global, object))
+  stopifnot(is.null(runtime$take_saved_checkpoint("abc123")))
+  runtime$remember_saved_checkpoint("abc123", object, object)
+  runtime$just_saved_checkpoint$at <- Sys.time() - runtime$JUST_SAVED_CHECKPOINT_SECONDS - 1
+  stopifnot(is.null(runtime$take_saved_checkpoint("abc123")), is.null(runtime$just_saved_checkpoint))
+
   # Legacy entries are conservatively unsaved. Missing sessions have no live work.
   runtime$restore_active_session(list(global = object, raw = object))
   stopifnot(isTRUE(inspect(list(), new_response())$has_unsaved_changes))

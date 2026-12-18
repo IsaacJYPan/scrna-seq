@@ -771,17 +771,10 @@ function(req, res) {
     raw_for_bundle <- if (exists("raw_obj") && !is.null(raw_obj)) raw_obj else global_obj
     atomic_save_rds(list(global = global_obj, raw = raw_for_bundle), safe_path)
     size_bytes <- as.numeric(file.info(safe_path)$size)
-    checksum <- tryCatch({
-      if (requireNamespace("digest", quietly = TRUE)) {
-        digest::digest(file = safe_path, algo = "sha256")
-      } else if (requireNamespace("openssl", quietly = TRUE)) {
-        as.character(openssl::sha256(file(safe_path)))
-      } else {
-        NA_character_
-      }
-    }, error = function(e) NA_character_)
+    checksum <- file_sha256(safe_path)
     saved <- isTRUE(file.exists(safe_path)) && !is.na(checksum)
     if (!saved) stop("Checkpoint integrity could not be computed.")
+    remember_saved_checkpoint(checksum, global_obj, raw_for_bundle)
 
     reductions <- tryCatch(names(global_obj@reductions), error = function(e) character(0))
     assays <- tryCatch(Assays(global_obj), error = function(e) character(0))
@@ -940,15 +933,7 @@ function(req, res) {
     raw_for_bundle <- if (exists("raw_obj") && !is.null(raw_obj)) raw_obj else obj
     atomic_save_rds(list(global = obj, raw = raw_for_bundle), safe_path)
     size_bytes <- as.numeric(file.info(safe_path)$size)
-    checksum <- tryCatch({
-      if (requireNamespace("digest", quietly = TRUE)) {
-        digest::digest(file = safe_path, algo = "sha256")
-      } else if (requireNamespace("openssl", quietly = TRUE)) {
-        as.character(openssl::sha256(file(safe_path)))
-      } else {
-        NA_character_
-      }
-    }, error = function(e) NA_character_)
+    checksum <- file_sha256(safe_path)
     saved <- isTRUE(file.exists(safe_path)) && !is.na(checksum)
 
     cluster_counts <- table(obj$seurat_clusters)
@@ -1419,7 +1404,8 @@ function(req, res) {
     safe_path <- resolve_internal_storage_key(storage_key, for_write = TRUE)
     atomic_save_rds(list(global = obj, raw = raw_obj), safe_path)
     size_bytes <- as.numeric(file.info(safe_path)$size)
-    checksum <- digest::digest(file = safe_path, algo = "sha256")
+    checksum <- file_sha256(safe_path)
+    if (is.na(checksum)) stop("Checkpoint integrity could not be computed.")
     cluster_counts <- table(obj$seurat_clusters)
     response_out <- list(
       ok = TRUE,
@@ -1547,47 +1533,44 @@ function(req, res) {
       body, c("checkpoint.load.v1", "checkpoint.fork.v1"),
       "r.checkpoint.load.v1", NULL
     )
-    # Server-provided key confined to internal storage.
-    safe_path <- resolve_internal_storage_key(storage_key)
-    if (!grepl("\\.rds$", safe_path, ignore.case = TRUE)) {
-      stop("Only RDS checkpoints can be loaded.")
-    }
-    if (!file.exists(safe_path)) {
-      if (is.null(expected_checksum) || !nzchar(expected_checksum)) stop("Checkpoint checksum is required.")
-      safe_path <- restore_saved_version(safe_path)
-      on.exit(unlink(safe_path), add = TRUE)
-    }
-
-    # Optional size check (defense-in-depth; the server passes the recorded size).
-    if (!is.null(expected_size) && !is.na(expected_size)) {
-      actual_size <- as.numeric(file.info(safe_path)$size)
-      if (!is.na(actual_size) && actual_size != expected_size) {
-        stop("Checkpoint size mismatch.")
+    # A version this R process saved moments ago is still in memory: reuse it.
+    bundle <- if (!hydration_only) take_saved_checkpoint(expected_checksum) else NULL
+    checksum_verified <- !is.null(bundle)
+    if (is.null(bundle)) {
+      # Server-provided key confined to internal storage.
+      safe_path <- resolve_internal_storage_key(storage_key)
+      if (!grepl("\\.rds$", safe_path, ignore.case = TRUE)) {
+        stop("Only RDS checkpoints can be loaded.")
       }
-    }
+      if (!file.exists(safe_path)) {
+        if (is.null(expected_checksum) || !nzchar(expected_checksum)) stop("Checkpoint checksum is required.")
+        safe_path <- restore_saved_version(safe_path)
+        on.exit(unlink(safe_path), add = TRUE)
+      }
 
-    # Verify the checksum BEFORE deserializing when the server supplied one. RDS load can
-    # execute arbitrary R, so integrity-check the bytes first.
-    checksum_verified <- FALSE
-    if (!is.null(expected_checksum) && nchar(expected_checksum) > 0) {
-      actual_checksum <- tryCatch({
-        if (requireNamespace("digest", quietly = TRUE)) {
-          digest::digest(file = safe_path, algo = "sha256")
-        } else if (requireNamespace("openssl", quietly = TRUE)) {
-          as.character(openssl::sha256(file(safe_path)))
-        } else {
-          NA_character_
+      # Optional size check (defense-in-depth; the server passes the recorded size).
+      if (!is.null(expected_size) && !is.na(expected_size)) {
+        actual_size <- as.numeric(file.info(safe_path)$size)
+        if (!is.na(actual_size) && actual_size != expected_size) {
+          stop("Checkpoint size mismatch.")
         }
-      }, error = function(e) NA_character_)
-      if (is.na(actual_checksum)) stop("Unable to verify checkpoint checksum.")
-      if (!identical(tolower(actual_checksum), tolower(expected_checksum))) {
-        stop("Checkpoint checksum mismatch.")
       }
-      checksum_verified <- TRUE
-    }
 
-    invisible(gc(full=TRUE))
-    bundle <- readRDS(safe_path)
+      # Verify the checksum BEFORE deserializing when the server supplied one. RDS load can
+      # execute arbitrary R, so integrity-check the bytes first.
+      checksum_verified <- FALSE
+      if (!is.null(expected_checksum) && nchar(expected_checksum) > 0) {
+        actual_checksum <- file_sha256(safe_path)
+        if (is.na(actual_checksum)) stop("Unable to verify checkpoint checksum.")
+        if (!identical(tolower(actual_checksum), tolower(expected_checksum))) {
+          stop("Checkpoint checksum mismatch.")
+        }
+        checksum_verified <- TRUE
+      }
+
+      invisible(gc(full=TRUE))
+      bundle <- readRDS(safe_path)
+    }
 
     # Validate bundle shape: the pbmc checkpoint saves list(global=<Seurat>, raw=...).
     # Accept that shape or a bare Seurat object (defensive); reject anything else.
@@ -2096,15 +2079,7 @@ function(req, res) {
     safe_path <- resolve_internal_storage_key(storage_key, for_write = TRUE)
     atomic_write_csv(markers, safe_path)
     size_bytes <- as.numeric(file.info(safe_path)$size)
-    checksum <- tryCatch({
-      if (requireNamespace("digest", quietly = TRUE)) {
-        digest::digest(file = safe_path, algo = "sha256")
-      } else if (requireNamespace("openssl", quietly = TRUE)) {
-        as.character(openssl::sha256(file(safe_path)))
-      } else {
-        NA_character_
-      }
-    }, error = function(e) NA_character_)
+    checksum <- file_sha256(safe_path)
     saved <- isTRUE(file.exists(safe_path)) && !is.na(checksum)
 
     response_out <- list(
@@ -2184,15 +2159,7 @@ function(req, res) {
     safe_path <- resolve_internal_storage_key(storage_key, for_write = TRUE)
     atomic_write_csv(analysis$table, safe_path)
     size_bytes <- as.numeric(file.info(safe_path)$size)
-    checksum <- tryCatch({
-      if (requireNamespace("digest", quietly = TRUE)) {
-        digest::digest(file = safe_path, algo = "sha256")
-      } else if (requireNamespace("openssl", quietly = TRUE)) {
-        as.character(openssl::sha256(file(safe_path)))
-      } else {
-        NA_character_
-      }
-    }, error = function(e) NA_character_)
+    checksum <- file_sha256(safe_path)
     saved <- isTRUE(file.exists(safe_path)) && !is.na(checksum)
     if (!saved) stop("Unable to verify the ranked enrichment result.")
 
@@ -2265,15 +2232,7 @@ function(req, res) {
     safe_path <- resolve_internal_storage_key(storage_key, for_write = TRUE)
     atomic_write_csv(analysis$table, safe_path)
     size_bytes <- as.numeric(file.info(safe_path)$size)
-    checksum <- tryCatch({
-      if (requireNamespace("digest", quietly = TRUE)) {
-        digest::digest(file = safe_path, algo = "sha256")
-      } else if (requireNamespace("openssl", quietly = TRUE)) {
-        as.character(openssl::sha256(file(safe_path)))
-      } else {
-        NA_character_
-      }
-    }, error = function(e) NA_character_)
+    checksum <- file_sha256(safe_path)
     saved <- isTRUE(file.exists(safe_path)) && !is.na(checksum)
     if (!saved) stop("Unable to verify the CellChat result.")
 
@@ -2332,7 +2291,7 @@ function(req, res) {
     safe_path <- resolve_internal_storage_key(storage_key, for_write = TRUE)
     atomic_write_csv(analysis$table, safe_path)
     size_bytes <- as.numeric(file.info(safe_path)$size)
-    checksum <- digest::digest(file = safe_path, algo = "sha256")
+    checksum <- file_sha256(safe_path)
     if (!file.exists(safe_path) || is.na(checksum)) stop("Unable to verify pseudobulk output.")
     response_out <- list(
       ok = TRUE, summary = analysis$summary,

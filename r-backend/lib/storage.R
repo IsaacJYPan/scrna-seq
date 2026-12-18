@@ -81,6 +81,22 @@ resolve_internal_storage_key <- function(storage_key, for_write = FALSE) {
   validate_path(storage_key, "vault")
 }
 
+# SHA-256 of a file, or NA. openssl hashes about four times faster than digest,
+# which matters for multi-gigabyte saved versions.
+file_sha256 <- function(path) {
+  tryCatch({
+    if (requireNamespace("openssl", quietly = TRUE)) {
+      connection <- file(path, open = "rb")
+      on.exit(close(connection), add = TRUE)
+      paste(as.character(openssl::sha256(connection)), collapse = "")
+    } else if (requireNamespace("digest", quietly = TRUE)) {
+      digest::digest(file = path, algo = "sha256")
+    } else {
+      NA_character_
+    }
+  }, error = function(e) NA_character_)
+}
+
 atomic_save_rds <- function(value, destination) {
   temp_path <- paste0(destination, ".partial-", Sys.getpid(), "-", sample.int(1000000000, 1))
   completed <- FALSE

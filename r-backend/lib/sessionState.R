@@ -20,6 +20,29 @@ live_saved_revision <- NULL
 # Fingerprints of the saved version this session continues from (versionChanges.R).
 live_saved_parts <- NULL
 
+# The analysis R just saved, kept for a few minutes by its checksum. Opening that
+# saved version, which follows every save, then reuses it instead of reading the
+# file back (identical bytes, so identical content).
+just_saved_checkpoint <- NULL
+JUST_SAVED_CHECKPOINT_SECONDS <- 300
+
+remember_saved_checkpoint <- function(checksum, global, raw) {
+  just_saved_checkpoint <<- list(checksum = tolower(checksum), global = global, raw = raw, at = Sys.time())
+  invisible(NULL)
+}
+
+take_saved_checkpoint <- function(checksum) {
+  kept <- just_saved_checkpoint
+  if (is.null(kept)) return(NULL)
+  if (as.numeric(difftime(Sys.time(), kept$at, units = "secs")) > JUST_SAVED_CHECKPOINT_SECONDS) {
+    just_saved_checkpoint <<- NULL
+    return(NULL)
+  }
+  if (!is.character(checksum) || length(checksum) != 1L || !identical(tolower(checksum), kept$checksum)) return(NULL)
+  just_saved_checkpoint <<- NULL
+  list(global = kept$global, raw = kept$raw)
+}
+
 live_session_revision_state <- function() {
   list(
     live_revision = live_revision,
