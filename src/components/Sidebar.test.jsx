@@ -1,5 +1,5 @@
 import React from 'react';
-import { fireEvent, render, screen } from '@testing-library/react';
+import { act, fireEvent, render, screen } from '@testing-library/react';
 import { describe, it, expect, vi } from 'vitest';
 import Sidebar from './Sidebar';
 
@@ -297,6 +297,22 @@ describe('Sidebar component', () => {
     fireEvent.click(expandButton);
 
     expect(screen.getByRole('button', { name: /Collapse sidebar/i })).toBeInTheDocument();
+  });
+
+  it('opens again when a window that started narrow becomes wide', () => {
+    const originalInnerWidth = window.innerWidth;
+    const setWidth = value => Object.defineProperty(window, 'innerWidth', { configurable: true, writable: true, value });
+    setWidth(500);
+    try {
+      render(<Sidebar activeTab="workspace" {...baseProps} selectedObjects={[]} />);
+      expect(screen.getByRole('button', { name: /Expand sidebar/i })).toBeInTheDocument();
+      setWidth(1400);
+      act(() => { window.dispatchEvent(new Event('resize')); });
+      expect(screen.getByRole('button', { name: /Collapse sidebar/i })).toBeInTheDocument();
+      expect(document.querySelector('aside')).not.toHaveAttribute('inert');
+    } finally {
+      setWidth(originalInnerWidth);
+    }
   });
 
   it.each([500, 1000])('starts collapsed at a %ipx viewport', (width) => {

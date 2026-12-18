@@ -112,13 +112,18 @@ export default function Sidebar({
   ));
   const isCollapsedRef = useRef(isCollapsed);
   isCollapsedRef.current = isCollapsed;
+  // Whether the sidebar was open on a wide screen before the window narrowed,
+  // so widening again brings it back instead of leaving it hidden.
+  const expandedWhenWideRef = useRef(true);
 
   useEffect(() => {
     const collapseForNarrowViewport = () => {
       const narrow = window.innerWidth < 1024;
       setIsNarrow(narrow);
       setIsPhone(window.innerWidth < 640);
+      if (!narrow && previousNarrowRef.current && expandedWhenWideRef.current) setIsCollapsed(false);
       if (narrow && !previousNarrowRef.current) {
+        expandedWhenWideRef.current = !isCollapsedRef.current;
         const aside = shellRef.current?.querySelector('aside');
         if (!isCollapsedRef.current && aside?.contains(document.activeElement)) {
           focusExpandAfterBreakpointRef.current = true;
