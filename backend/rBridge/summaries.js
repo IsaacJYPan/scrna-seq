@@ -276,7 +276,7 @@ function sanitizePipelineSummary(body) {
   const res =
     typeof s.resolution === 'number' && Number.isFinite(s.resolution) ? s.resolution : null;
   if (res !== null) out.resolution = res;
-  if (['raw', 'qc', 'normalize', 'pca', 'cluster', 'umap'].includes(s.stage)) out.stage = s.stage;
+  if (['raw', 'qc', 'normalize', 'pca', 'cluster', 'umap', 'annotate'].includes(s.stage)) out.stage = s.stage;
 
   const sv = sanitizeRuntimeField(b.seurat_version || (b.versions && b.versions.seurat_version));
   if (sv) out.seuratVersion = sv;

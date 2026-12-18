@@ -32,3 +32,12 @@ describe('what a saved version changed', () => {
     expect(read(undefined)).toBeUndefined();
   });
 });
+
+describe('how far a saved version went', () => {
+  it('keeps known stages, including cell types set as the current labels', () => {
+    const stage = (value) => sanitizePipelineSummary({ summary: { n_cells: 10, stage: value } }).stage;
+    expect(stage('annotate')).toBe('annotate');
+    expect(stage('umap')).toBe('umap');
+    expect(stage('labels')).toBeUndefined();
+  });
+});
