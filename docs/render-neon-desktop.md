@@ -20,8 +20,10 @@ Hosting the app does not move R analysis onto Render.
    exactly `?sslmode=verify-full`.
 3. Run `scripts/init-production-database.js` locally with the administrator URL
    and a newly generated `APP_DATABASE_PASSWORD`, setting `APP_DATABASE_USER`
-   to `cairn_app`. Then create the first Cairn account with
-   `scripts/account-admin.js create --email ... --display-name ... --password-stdin`.
+   to `cairn_app`. Then, with the same administrator URL, create each Cairn
+   account with
+   `scripts/account-admin.js create --email ... --display-name ... --password-stdin`
+   (with the `cairn_app` URL it also needs `DATABASE_SCHEMA_MANAGED_EXTERNALLY=true`).
    Enter secrets locally; keep them out of chat, source control and build logs.
    Keep the migration files with LF line endings on every platform: their
    recorded checksums must match the Linux server. The repository enforces this

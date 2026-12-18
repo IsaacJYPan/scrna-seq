@@ -1309,8 +1309,11 @@ async function start(args) {
     handleTask(config, r, task)
       .then((value) => postResult(config, task.id, { ok: true, value }))
       .catch((error) => {
-        // Said here too, so the person running this computer can see why.
-        console.error(`[runner] ${task.kind} failed: ${(error && error.code) || 'RUNNER_TASK_FAILED'}${error && error.message ? ` (${error.message})` : ''}`);
+        // Said here too, so the person running this computer can see why. A missing
+        // file on a plain read is the server checking for a completion record
+        // before it starts a run, not a failure.
+        const expectedMiss = task.kind === 'storage.read' && error && error.code === 'STORAGE_OBJECT_MISSING';
+        if (!expectedMiss) console.error(`[runner] ${task.kind} failed: ${(error && error.code) || 'RUNNER_TASK_FAILED'}${error && error.message ? ` (${error.message})` : ''}`);
         return postResult(config, task.id, {
         ok: false,
         error: {
