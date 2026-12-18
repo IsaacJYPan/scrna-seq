@@ -317,6 +317,7 @@ Approval shows the upstream tutorial, citation and deviations.
   `expert_r.execute` grant is not required, since no caller code runs. Packages
   outside the base image are installed with
   `--build-arg INSTALL_TRUSTED_METHOD_PACKAGES=true` on the R image.
+  For registry builds with scripts/build-r-images.py, select `--profile private --trusted-methods`. The demo image excludes the optional layer. Changing the option or the velocity installer changes the scientific base cache key.
 
 **Approval.** Project owners and admins approve one exact release digest per
 project under *Agent access → Approved workflows*. Agents cannot approve.

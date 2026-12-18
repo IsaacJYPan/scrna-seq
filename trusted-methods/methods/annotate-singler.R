@@ -20,6 +20,7 @@ ref <- readRDS(reference_path)
 label_field <- if (identical(params[["label-level"]], "fine")) "label.fine" else "label.main"
 
 analysis <- inputs$analysis
+if (params[["label-column"]] %in% c(names(analysis),names(analysis[[]]))) stop("Select an unused output column.")
 assay <- intersect(c("RNA", "Spatial", "Xenium"), Assays(analysis))[1]
 DefaultAssay(analysis) <- assay
 analysis[[assay]] <- JoinLayers(analysis[[assay]])
@@ -34,6 +35,7 @@ if (mode == "cluster") {
   column <- params[["cluster-column"]]
   if (!column %in% colnames(analysis[[]])) stop("The cluster column is not in the cell metadata.")
   clusters <- as.character(analysis[[column, drop = TRUE]])
+  if (anyNA(clusters) || any(!nzchar(trimws(clusters)))) stop("Incomplete cluster labels.")
 }
 
 # --- SingleR book: Introduction -------------------------------------------
@@ -46,7 +48,8 @@ if (mode == "cluster") {
   per <- data.frame(cluster = rownames(pred), label = pred$labels, pruned_label = pred$pruned.labels,
                     delta_next = signif(pred$delta.next, 4))
 } else {
-  labels <- pred$pruned.labels
+  if (!setequal(rownames(pred),colnames(analysis))) stop("Prediction cells do not match the analysis.")
+  labels <- pred$pruned.labels[match(colnames(analysis),rownames(pred))]
   column <- params[["cluster-column"]]
   per <- if (column %in% colnames(analysis[[]])) {
     tab <- as.data.frame(table(cluster = as.character(analysis[[column, drop = TRUE]]), label = ifelse(is.na(labels), "pruned", labels)), stringsAsFactors = FALSE)

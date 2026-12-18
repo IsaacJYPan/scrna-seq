@@ -41,6 +41,8 @@ def main():
     parser.add_argument('--registry', required=True)
     parser.add_argument('--profile', choices=['private', 'demo'], default='demo')
     parser.add_argument('--dataset', choices=['synthetic', 'pbmc3k'], default='synthetic')
+    parser.add_argument('--trusted-methods', action='store_true',
+                        help='Include the optional trusted method packages in a private image')
     parser.add_argument('--tag', default='local-review')
     parser.add_argument('--platform', default='linux/amd64')
     parser.add_argument('--base-revision', default='1')
@@ -48,10 +50,13 @@ def main():
     args = parser.parse_args()
     if not re.fullmatch(r'[a-zA-Z0-9][a-zA-Z0-9.:-]*(?:/[a-zA-Z0-9_.-]+)*', args.registry):
         parser.error('Registry must be a hostname[:port][/namespace], without credentials or URL scheme')
+    if args.trusted_methods and args.profile != 'private':
+        parser.error('Trusted method packages require the private profile')
     args.output.parent.mkdir(parents=True, exist_ok=True)
     if args.dataset == 'pbmc3k' and args.profile != 'demo':
         parser.error('PBMC3k selection is only supported for the demo image')
-    records = {'profile': args.profile, 'dataset': args.dataset, 'platform': args.platform, 'bases': []}
+    records = {'profile': args.profile, 'dataset': args.dataset, 'platform': args.platform, 'bases': [],
+               'trustedMethods': args.trusted_methods}
 
     def base(name, filename, target, content, build_args=()):
         key = hashlib.sha256(content + args.platform.encode() + args.base_revision.encode()).hexdigest()[:20]
@@ -77,8 +82,11 @@ def main():
 
     package_code = (CONTEXT / 'image-packages.R').read_bytes()
     full_source = (CONTEXT / 'Dockerfile').read_text().split('FROM ${R_BASE_IMAGE} AS runtime')[0].encode()
+    installers = b''.join((CONTEXT / name).read_bytes() for name in
+                          ('install-r-packages.sh', 'install-velocity.R'))
+    trusted_arg = 'INSTALL_TRUSTED_METHOD_PACKAGES=' + str(args.trusted_methods).lower()
     scientific = base('cairn-r-base', 'Dockerfile', 'scientific-base',
-                      full_source + package_code + (CONTEXT / 'install-r-packages.sh').read_bytes())
+                      full_source + package_code + installers + trusted_arg.encode(), [trusted_arg])
     filename = 'Dockerfile'
     runtime_arg = 'R_BASE_IMAGE=' + scientific
     if args.profile == 'demo':

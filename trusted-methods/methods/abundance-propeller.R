@@ -12,10 +12,15 @@ if (!requireNamespace("speckle", quietly = TRUE) || !requireNamespace("limma", q
 analysis <- inputs$analysis
 meta <- analysis[[]]
 columns <- c(params[["cluster-column"]], params[["sample-column"]], params[["condition-column"]])
+if (anyDuplicated(columns)) stop("Select distinct type, sample and group columns.")
 if (any(!columns %in% colnames(meta))) stop("A cluster, sample or condition column is not in the cell metadata.")
 clusters <- as.character(meta[[columns[[1]]]])
 samples <- as.character(meta[[columns[[2]]]])
 groups <- as.character(meta[[columns[[3]]]])
+
+if (any(vapply(list(clusters,samples,groups), function(x) anyNA(x) || any(!nzchar(trimws(x))), logical(1))))
+  stop("Cell types, samples and groups must have complete labels.")
+if (length(unique(clusters))<2) stop("Use at least two cell types.")
 
 # Each sample must belong to exactly one condition.
 per_sample <- unique(data.frame(sample = samples, group = groups))
@@ -32,8 +37,6 @@ result <- speckle::propeller(clusters = clusters, sample = samples, group = grou
                              transform = params[["transform"]])
 # -------------------------------------------------------------------------
 result <- data.frame(cluster = rownames(result), result, check.names = FALSE, row.names = NULL)
-numeric_columns <- vapply(result, is.numeric, TRUE)
-result[numeric_columns] <- lapply(result[numeric_columns], function(x) signif(x, 6))
 result <- result[order(result$FDR), ]
 
 proportions <- as.data.frame(prop.table(table(sample = samples, cluster = clusters), margin = 1), stringsAsFactors = FALSE)

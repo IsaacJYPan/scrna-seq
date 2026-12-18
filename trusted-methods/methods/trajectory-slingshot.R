@@ -15,6 +15,8 @@ reduction <- params[["reduction"]]
 if (!reduction %in% Reductions(analysis)) stop("The selected reduction is not present; run clustering or integration first.")
 embedding <- Embeddings(analysis, reduction)[, seq_len(min(params[["dims"]], ncol(Embeddings(analysis, reduction)))), drop = FALSE]
 clusters <- as.character(analysis[[cluster_column, drop = TRUE]])
+if (!identical(rownames(embedding),colnames(analysis)) || any(!is.finite(embedding)) || anyNA(clusters) || any(!nzchar(trimws(clusters)))) stop("Need complete clusters and an aligned embedding.")
+if (any(grepl("^sling(Pseudotime|CurveTime|Weight)_",names(analysis[[]])))) stop("Existing Slingshot metadata. Use the original analysis.")
 start <- params[["start-cluster"]]
 end <- params[["end-clusters"]]
 if (nzchar(start) && !start %in% clusters) stop("The start cluster is not one of the clusters.")
@@ -27,10 +29,12 @@ fit <- slingshot::slingshot(embedding, clusterLabels = clusters,
                             end.clus = end_clusters)
 pseudotime <- slingshot::slingPseudotime(fit)
 weights <- slingshot::slingCurveWeights(fit)
+curve_time <- slingshot::slingPseudotime(fit, na = FALSE)
 # -------------------------------------------------------------------------
 
 lineages <- slingshot::slingLineages(fit)
 for (i in seq_len(ncol(pseudotime))) {
+  analysis[[paste0("slingCurveTime_", i)]] <- curve_time[, i]
   analysis[[paste0("slingPseudotime_", i)]] <- pseudotime[, i]
   analysis[[paste0("slingWeight_", i)]] <- weights[, i]
 }

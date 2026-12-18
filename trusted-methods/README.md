@@ -1,5 +1,7 @@
 # Trusted method library
 
+Open **Workflow files → Browse methods** to filter the [six categories](../docs/workflow-guide.md), search and review a package before installation. The optional scientific runtime must include the trusted package layer.
+
 Each method here is **one R file** that follows a named upstream tutorial or
 paper repository as closely as the app allows, plus **one entry** in
 [`catalog.json`](catalog.json) describing its parameters, outputs, metrics,
@@ -19,28 +21,139 @@ from the caller.
 
 ## Methods
 
+[Method coverage and verification](../docs/method-coverage.md) describes the new methods and their input requirements.
+
+See the [study-design review](../docs/study-designs.md) for assay-specific examples, paired workflow instructions and candidate methods.
+
 | Method | Upstream | Modalities | Typical paper use |
 | --- | --- | --- | --- |
 | `ambient-decontx` | celda decontX vignette | sc/snRNA | Ambient RNA correction, especially nuclei |
 | `doublets-scdblfinder` | scDblFinder vignette | sc/snRNA | Doublet calling before clustering |
+| `doublets-finder` | DoubletFinder repository | sc/snRNA | Artificial nearest-neighbor scores by physical capture |
 | `subset-cells` | Seurat pbmc3k tutorial (`subset`) | all | Drop doublets or low-quality clusters; select a lineage for sub-clustering |
 | `recluster-integrate` | Seurat v5 integration vignette (`IntegrateLayers`) | all | Sample/donor integration (CCA, RPCA, Harmony), re-clustering, UMAP |
+| `cluster-stability` | bluster diagnostics | sc/snRNA | Bootstrap a range of k-means partitions |
 | `cell-cycle` | Seurat cell-cycle vignette | sc/snRNA | Phase scoring and regression |
+| `normalize-scran` | scran workflow | sc/snRNA | Pool-based normalization with automatic or saved groups |
+| `variance-scran` | scran variance modelling | sc/snRNA | Select variable genes with optional donor blocks |
 | `annotate-singler` | SingleR book | all | Reference cell-type annotation (celldex references) |
+| `transfer-labels` | Seurat mapping vignette | sc/snRNA | Reference and query subsets in one saved analysis |
+| `trajectory-branches` | Slingshot and tradeSeq patternTest | sc/snRNA | Two-lineage joint curve tests |
+| `pseudobulk-lrt` | DESeq2 LRT vignette | sc/snRNA | Omnibus independent groups or matched visits |
+| `visium-hd-segments` | Bin2cell | Visium HD | Requires prepared 2 µm bins with segmentation labels |
+| `spatial-cross-l` | Canete et al. cross-L | imaging | Donor randomization for nested fields |
+| `xenium-controls` | Seurat LoadXenium | imaging | Negative probe and codeword counts by cell and field |
+| `spatial-register` | Zeira et al. Procrustes step | Visium and imaging | Two sections with matched landmarks |
+| `spatial-sparkx` | Zhu et al. and SPARK | Visium and imaging | Single-field spatial gene tests |
+| `integration-lisi` | Korsunsky et al. | sc/snRNA | Local batch mixing and type separation |
+| `network-genie3` | Huynh-Thu et al. and GENIE3 | sc/snRNA | Per-target random forest importance |
+| `chromosome-expression` | Tirosh et al. and inferCNV smoothing | sc/snRNA | Human autosomal RNA shifts |
+| `ambient-soupx` | Young and Behjati | sc/snRNA | Ambient correction after EmptyDrops before subsetting |
+| `qc-emptydrops` | Lun et al. and DropletUtils | sc/snRNA | Single raw unfiltered capture only |
+| `multimodal-wnn` | Hao et al. and Seurat | scRNA with protein | Single-capture RNA and ADT weighted clustering |
+| `qc-scuttle` | Lun et al. and scuttle | sc/snRNA | Adaptive within-capture outlier flags |
+| `clonotype-overlap` | Yang et al. and scRepertoire | scRNA | Shared clones from harmonized annotations |
+| `spatial-gradient` | Squidpy var_by_distance | Visium and imaging | Within-field distance to a labeled population |
+| `pathway-camera` | Wu and Smyth | sc/snRNA | Competitive gene set tests on independent or paired samples |
+| `pseudobulk-treat` | McCarthy and Smyth | sc/snRNA | Minimum effect tests with additive adjustment |
+| `demultiplex-hto` | Stoeckius et al. and Seurat | scRNA | Single multiplexed capture with hashtag counts |
+| `communication-natmi` | Hou et al. and LIANA | sc/snRNA | Per-sample single-gene secreted interaction scores |
+| `communication-pseudobulk` | LIANA+ and edgeR | sc/snRNA | Separate sender and receiver tests across donors |
+| `spatial-rctd` | Cable et al. Visium vignette | Visium | Full mixture weights using a labeled assay in the same object |
+| `visium-hd-sketch` | Seurat HD vignette | Visium HD | Cluster sampled bins and project across one resolution |
 | `label-clusters` | Seurat pbmc3k tutorial (`RenameIdents`) | all | Manual annotation from marker genes |
 | `module-score` | Seurat `AddModuleScore` (Tirosh 2016) | all | Signature scores (e.g. exhaustion, IFN response) |
+| `score-ucell` | UCell basic vignette | sc/snRNA | Within-cell rank signatures |
+| `score-aucell` | AUCell vignette | sc/snRNA | Per-cell signature recovery AUC |
+| `sample-gsva` | GSVA vignette | sc/snRNA | Sample-level GSVA or ssGSEA enrichment |
+| `integration-asw` | scIB | sc/snRNA | Biological separation and batch mixing |
+| `spatial-geary` | Squidpy | Visium, imaging | Local expression differences by field |
+| `transfer-expression` | Seurat TransferData | sc/snRNA, single-cell imaging | Held-out expression predictions |
+| `communication-target-correlation` | MultiNicheNet | sc/snRNA | Independent donor associations with receiver targets |
+| `spatial-spotsweeper` | SpotSweeper | Visium v1 and HD | Local QC flags within each section |
+| `composition-crumblr` | crumblr | sc/snRNA, segmented imaging | Weighted log ratios across independent or paired donors |
+| `visium-hd-enact` | ENACT | Visium HD | Fractional assignment of shared bins |
+| `trajectory-paga` | Scanpy PAGA | sc/snRNA | Cluster connectivity and disconnected components |
+| `spatial-spanorm` | SpaNorm | Visium, imaging | Spatially varying library size adjustment |
+| `spatial-tps` | Bookstein thin-plate splines | Visium, imaging | Nonlinear registration with matched landmarks |
+| `donor-variance` | variancePartition | sc/snRNA | Estimate donor and technical variance fractions |
+| `niche-glmm` | diffcyt GLMM | Segmented spatial fields | Conditional niche odds with nested fields |
+| `spatial-spotlight` | SPOTlight | Visium | Marker-seeded spot deconvolution |
+| `communication-spatial-cellchat` | CellChat spatial | Visium, imaging | Distance-filtered secreted communication |
+| `transfer-scmap` | scmap-cluster | sc/snRNA | Consensus similarity to reference medians |
+| `communication-roles` | CellChat | sc/snRNA | Pathway centrality |
+| `programs-nmf` | RcppML | sc/snRNA | Overlapping gene programs |
+| `normalize-adt` | dsb | scRNA + ADT | Filtered CITE-seq background correction |
+| `spatial-cpd` | Coherent point drift | Visium, imaging | Nonrigid point registration |
+| `pseudobulk-slopes` | edgeR | sc/snRNA | Group by continuous trait interaction |
+| `visium-hd-watershed` | EBImage | Visium HD | Registered nuclear segmentation |
+| `network-cistarget` | cisTarget | sc/snRNA | Motif support for a candidate regulon |
+| `clonotype-coverage` | iNEXT | scRNA + V(D)J | Coverage-standardized diversity |
+| `donor-nebula` | NEBULA | sc/snRNA | Continuous donor mixed model |
+| `replication-metaneighbor` | MetaNeighbor | sc/snRNA | Cross-study replicability |
+| `sample-mds` | limma plotMDS | sc/snRNA | Sample distances and ordination |
+| `xenium-marker-purity` | Marco Salas et al. benchmark | Xenium | Compare rare joint detections with a matching cellular reference |
+| `donor-dream` | variancePartition dream | scRNA, snRNA | Gene-specific random intercepts for repeated specimens |
+| `integration-kbet` | Büttner et al. kBET | scRNA, snRNA | Test batch mixing within annotated populations |
+| `network-wgcna` | WGCNA blockwiseModules | scRNA, snRNA | Detect signed modules from independent donor profiles |
+| `donor-influence` | DESeq2 Cook’s distance | scRNA, snRNA | Assess donor influence and leverage before interpretation |
+| `qc-dropletqc` | DropletQC author workflow | scRNA, snRNA | Nuclear fraction and optional whole-cell damage assessment |
+| `qc-miqc` | Hippen et al. miQC | scRNA | Model mitochondrial fraction jointly with detected genes |
+| `xenium-dispersion` | Bento normalized shape dispersion | Xenium | Compare selected RNA positions with uniform cell polygons |
+| `xenium-morphology` | QuPath shape measurements | Xenium | Measure cell polygons and flag area discrepancies |
+| `spatial-mclust` | GraphST and STAGATE clustering step | Visium, imaging | Estimate mixture domains and membership uncertainty |
+| `pseudobulk-quality-weights` | limma voomWithQualityWeights | scRNA, snRNA | Estimate donor precision and test adjusted effects |
+| `communication-nichenet-seurat` | NicheNet Seurat wrapper | scRNA, snRNA | Infer a response from two conditions and recover weighted interaction links |
+| `communication-multinichenet-panel` | MultiNicheNet | scRNA, snRNA | Rank signaling across 2–15 populations in replicated or paired designs |
+| `spatial-cell2location` | cell2location | Visium | Fit reference signatures and estimate posterior cell abundances per spot |
+| `communication-multinichenet` | MultiNicheNet group prioritization, two populations | scRNA, snRNA | Rank signaling changes in one directed population pair across donors |
+| `communication-nichenet` | NicheNet · Browaeys et al. | scRNA, snRNA | Rank single ligands against a receiver response with offline priors |
+| `spatial-icp` | STUtility iterative closest points | Visium, imaging | Align two overlapping sections from tissue coordinates |
+| `composition-dm` | MGLM | sc/snRNA | Joint composition and dispersion across two independent groups |
+| `composition-permanova` | vegan adonis2 | scRNA, snRNA, imaging | Test overall composition with independent or paired specimens |
+| `pseudobulk-curvature` | edgeR joint QL test | scRNA, snRNA | Test departures from log-linear trends across independent samples |
+| `xenium-transcripts` | Seurat ReadXenium QV convention | Xenium | Check Q20 retention, assignment and nuclear overlap |
+| `expression-cbs` | DNAcopy · Olshen et al. | human scRNA, snRNA | Segment pooled chromosome expression ratios within one specimen |
+| `differential-mast` | Finak et al. | sc/snRNA | Independent donor mixed effects on a target panel |
+| `clonotype-expansion` | scRepertoire | scRNA | Per-specimen clonal occupancy and expansion |
+| `spatial-centrality` | Squidpy | Visium, imaging | Cell-type reach and clustering per field |
+| `communication-permutation` | Efremova et al. | sc/snRNA | Within-specimen cell-label permutations for multi-subunit pairs |
+| `spatial-local-moran` | Anselin and Voyager | Visium, imaging | Local autocorrelation within one tissue field |
+| `timecourse-interaction` | Ritchie et al. | sc/snRNA | Two fixed arms and complete repeated visits |
+| `pathway-go-ora` | Ritchie et al. | sc/snRNA | Human symbols and replicated pseudobulks |
+| `pathway-fry` | Wu et al. | sc/snRNA | Self-contained directional and mixed tests |
+| `abundance-trend` | Phipson et al. | sc/snRNA | Continuous predictor across independent samples |
+| `integration-fastmnn` | Haghverdi et al. | sc/snRNA | Overlapping batches with raw counts |
+| `velocity-kinetics` | La Manno et al. | scRNA | Matched spliced and unspliced raw counts |
+| `spatial-ligand-receptor` | LIANA+ bivariate Moran | Visium and imaging | Spatial association of one measured pair |
+| `sample-progeny` | PROGENy vignette | sc/snRNA | Weighted pathway response footprints by sample |
+| `sample-diversity` | vegan diversity examples | sc/snRNA, imaging | Richness, evenness and dominance by sample |
+| `sample-dorothea` | decoupleR TF vignette | sc/snRNA | Signed regulon activity by sample |
 | `gene-figures` | Seurat visualization vignette | all | Dot, violin, feature and UMAP panels |
 | `characterize-groups` | fgsea vignette + MSigDB (msigdbr) | all | Unbiased pathway characterization of every cluster and within-cluster contrast; the signals table feeds the ledger audit |
 | `pseudobulk-de` | OSCA multi-sample DE / edgeR QL | all | Disease vs control DE within each cell type |
+| `design-deseq2` | DESeq2 vignette | sc/snRNA | Single-population contrasts, slopes and interactions |
+| `longitudinal-voom` | limma duplicateCorrelation example | sc/snRNA | Donor-blocked time slopes with optional batch adjustment |
 | `abundance-propeller` | speckle vignette | all | Cell-type composition changes between conditions |
+| `abundance-milo` | miloR demo | sc/snRNA | Expression neighborhood abundance in independent samples |
+| `compare-cellchat` | CellChat comparison tutorial | sc/snRNA | Descriptive secreted interaction changes across two conditions |
+| `paired-abundance` | speckle paired design and limma | sc/snRNA, segmented imaging | Two conditions matched within donor |
 | `trajectory-slingshot` | slingshot vignette | sc/snRNA | Lineages and pseudotime |
+| `diffusion-map` | destiny vignette | sc/snRNA | Nonlinear continuum embedding and spectrum |
+| `trajectory-tradeseq` | tradeSeq vignette | sc/snRNA | Gene association along one Slingshot lineage |
 | `spatial-svg` | Seurat spatial vignette (Moran's I) | Visium, imaging | Spatially variable genes |
+| `visium-hd-resolution` | Seurat Visium HD vignette | Visium HD | Compare 8 and 16 µm assays from the same section |
 | `spatial-banksy` | SeuratWrappers BANKSY vignette | Visium, imaging | Tissue domains / spatially informed clusters |
 | `spatial-niches` | Seurat image-based vignette (`BuildNicheAssay`) | imaging (Xenium, CosMx, MERFISH) | Cellular niches |
+| `niche-abundance` | speckle complex designs | Visium, imaging | Compare field-averaged niche fractions between conditions |
+| `xenium-qc` | Seurat Xenium tutorial | imaging | Review transcript counts and segmentation metadata |
+| `spatial-enrichment` | Squidpy neighborhood enrichment | Visium, imaging | Within-field permutation z-scores |
+| `spatial-cooccurrence` | Squidpy co-occurrence | Visium, imaging | Label association by radius and field |
+| `spatial-ripley` | spatstat Kest | imaging | Translation-corrected spatial clustering curves |
 
 Already built in and agent-runnable: Seurat QC/normalization/clustering for
 10x HDF5 (`seurat-qc-cluster`), several 10x captures with a person-fixed sample
-sheet (`seurat-multisample`), classic Visium (`spatial-seurat`), cluster
+sheet (`seurat-multisample`), Visium and Visium HD (`spatial-seurat`), cluster
 markers (`seurat-markers`), ranked GO enrichment (`pathway-gsea`) and
 single-context CellChat (`cellchat-single-context`). The built-in condition
 comparison is also agent-runnable as `condition-pseudobulk`, on a contrast a
@@ -49,7 +162,7 @@ the same test and a candidate for consolidation. The complete list is generated
 from the catalog in [docs/workflow-releases.md](../docs/workflow-releases.md).
 
 Compositions of methods live in [`workflows.json`](workflows.json): atlas
-cleanup, disease-vs-control atlas, Visium domains, and imaging niches. The builder
+cleanup, disease-vs-control atlas, Visium domains, imaging niches, scran feature selection and two-branch expression patterns. The builder
 refuses a chain that a method's `accepts` list does not declare.
 
 ## The trust model, and the trade-off it makes
@@ -102,16 +215,149 @@ an ad hoc script. The library is meant to grow by one reviewed method at a time.
    `r-backend/Dockerfile` in the trusted-method layer. Methods fail with a
    clear message when a package is missing.
 
+## Section coordinates and registration
+
+For each original 10x HDF5 capture prepare a CSV with `barcode,x,y,landmark`. Supply every barcode exactly once and distinct centroids in matching physical units. Mark the same anatomical points with matching IDs in the two files. Leave remaining landmark entries blank. Keep each section at or below 200,000 points.
+
+```sh
+Rscript scripts/prepare-section.R first.h5 first.csv sectionA.h5
+Rscript scripts/prepare-section.R second.h5 second.csv sectionB.h5
+```
+
+Upload both outputs in a multi-sample run. Name the samples A and B. Keep minCells and minFeatures at zero, disable filtering and stop after QC. Each sample name becomes the field ID. The copies provide coordinates without image registration or segmentation masks. Choose `spatial-register` for rigid landmark alignment (4–200 pairs), `spatial-tps` for smooth deformation (6–80 pairs) or `spatial-icp` for overlapping unlabeled point clouds (20–20,000 per section). Compare held-out landmark error and inspect extrapolation for splines. Use registered_x and registered_y for aligned coordinates. Retain separate field IDs and donor assignments.
+
+For nested field analyses, run the same converter on each independent field with optional `cell_type` and `niches` columns. Supply the same columns throughout. Keep the landmark column blank if unused. Use unique sample names for fields and record the donor_code and condition of every field. With common labels across all sections, run `niche-glmm` directly on the multi-sample result. Use field IDs globally unique to donor and condition.
+
+To discover comparable niches instead, provide `cell_type` and omit `niches`. Run `spatial-niches` in metadata mode on the combined checkpoint. Nearest-neighbor search stays within each field, including the focal cell as in Seurat. A single clustering defines labels across fields. Large fields contribute more cells to the clustering. Inspect each field before selecting the niche-abundance or niche-glmm comparison. Avoid selecting a niche for a confirmatory test from observed condition separation.
+
+## Xenium cell coordinates and areas
+
+For [Xenium Onboard Analysis Parquet tables](https://www.10xgenomics.com/support/software/xenium-onboard-analysis/latest/analysis/outputs/xoa-output-understanding-outputs), run the relevant conversions from the repository root with Node 24 and npm dependencies installed.
+
+```sh
+node scripts/prepare-xenium-parquet.mjs cells cells.parquet cells.csv.gz
+node scripts/prepare-xenium-parquet.mjs transcripts transcripts.parquet transcripts.csv.gz
+node scripts/prepare-xenium-parquet.mjs cell_boundaries cell_boundaries.parquet cell_boundaries.csv.gz
+```
+
+These files contain only the fields needed below. The converter preserves row order and unassigned molecules, requires both transcript coordinates and refuses to overwrite an existing file. Keep the originals. The downstream polygon and vertex limits still apply.
+
+For a single section, use R with hdf5r on the original Xenium outputs. The matrix must contain Gene Expression, Negative Control Probe and Negative Control Codeword features. The preparation script copies the matrix, checks exact barcode membership against the compressed CSV, aligns cells and adds a numeric dataset named `matrix/cairn_xenium_v1`. It refuses to overwrite existing files.
+
+```sh
+Rscript scripts/prepare-xenium.R cell_feature_matrix.h5 cells.csv.gz section.h5
+```
+
+For `xenium-transcripts`, append `transcripts.csv.gz` as a fourth argument. Use the complete, unfiltered table from the same run with feature_name, cell_id (including UNASSIGNED), qv and overlaps_nucleus (0 or 1). Match feature names exactly. Files containing additional feature names require harmonization first. The script streams CSV rows, skips non-gene features and checks each cell’s assigned Q20 total against its matrix column. Only summaries are uploaded. Set minCells and minFeatures to zero, disable filtering and stop after QC. Nuclear overlap fractions are undefined for cells without assigned Q20 calls. Preserve the complete section for the assignment denominator.
+
+Upload `section.h5` as a single 10x HDF5 capture. Set QC thresholds for the targeted panel. Bulk RNA defaults may remove most cells. The loader creates a centroid field named `xenium`. For `xenium-qc`, choose `field`, `cell_area` and `nucleus_area`. For neighborhood analysis after labeling, choose the centroid image or metadata columns `x`, `y` and `field`. Coordinates retain Xenium micrometers and areas retain square micrometers. The field label is local to this section. Preserve the run and section identifiers separately.
+
+For `xenium-morphology`, run `Rscript scripts/prepare-boundaries.R section.h5 cell_boundaries.csv.gz shapes.h5` after geometry preparation and upload shapes.h5. Keep the native vertex order within each cell and use cell_id, vertex_x and vertex_y in µm. Supply every barcode. Each simple outer ring needs 3 to 128 distinct corners with an optional closing vertex. For disconnected cells include an explicit part_id on every vertex, unique per ring within a cell. Use up to eight rings and 129 total rows per cell including closing vertices. The Parquet adapter retains an existing part_id column. It does not infer parts from vertex order. Keep the default disjoint setting to reject nesting. Select even-odd only when nested rings mark holes and islands. Ring orientation is ignored. Touching boundaries are unsupported. For datasets over one million vertex rows prepare a matched subset of all inputs first. The worker rejects crossing edges and duplicate corners. The default review flag denotes an absolute area difference above 20% of the reported area. Inspect the original mask before excluding any cell.
+
+For `xenium-dispersion`, append a fifth argument `genes.txt` after transcripts.csv.gz in the original prepare-xenium.R command. Use up to 100 exact feature names, one per line, with at most one million assigned Q20 molecules in total. Include x_location and y_location in the transcript table. Add the ordered boundaries to this file as above. Keep all inputs in the same µm frame and use the same segmentation run. Run xenium-morphology, then xenium-dispersion on its saved analysis. The workflow preserves original cell assignments even if a point falls outside the simplified polygon. Review mismatches before interpreting the results.
+
+## Paired V(D)J assignments
+
+Run the local preparation script with R, hdf5r and digest once per capture. Use the matching Cell Ranger filtered contig annotations and expression matrix. Barcode names can recur across runs, so verify the source pairing.
+
+```sh
+Rscript scripts/prepare-vdj.R filtered_feature_bc_matrix.h5 filtered_contig_annotations.csv TCR capture.h5
+```
+
+Use TCR for one TRA and one TRB, or BCR for one IGH and one IGK or IGL. Only productive, high-confidence cell contigs contribute. Duplicate annotations count once. Missing and ambiguous pairs stay unassigned. The identifier uses the chain, V and J calls and exact CDR3 nucleotide annotation of each partner. The copy stores stable SHA-256 identifiers, which permit cross-sample linkage and should still be treated as sensitive data.
+
+Upload the prepared HDF5 copies using the single- or multi-sample workflow. Select `paired_clonotype` in `clonotype-expansion` or `clonotype-overlap`. Compare samples using one consistent calling convention. This exact definition can split related B-cell families.
+
+## Labeled Visium HD regions
+
+With R and hdf5r, run `Rscript scripts/prepare-hd-region.R filtered_feature_bc_matrix.h5 labels.csv region.h5` in a local copy of the repository. Use the square_002um matrix and one section. Supply CSV columns `barcode,segment_id` for every selected bin, including zero for background and at least two positive integer labels. Include whole segments and enough surrounding bins for expansion. Omitted bins cannot contribute counts. The extractor reads the barcode list and column pointers for the section and copies at most 100,000 bins and ten million stored entries. Review edge truncation and mask quality before interpreting results.
+
+For `visium-hd-enact`, supply the optional fourth argument `shared.csv`. Mark each bin that intersects multiple cells with segment_id 0 in labels.csv. In shared.csv provide one row per intersection with columns `barcode,segment_id,fraction`. Use a positive integer segment ID also represented by a unique bin. Divide the intersection area by the **full** bin area. Fractions must sum to at most one per bin. Background bins stay at zero without any entries in shared.csv. Bins intersecting one segment get full weight in labels.csv. Use nonoverlapping cell polygons aligned to the same section. Keep every bin through QC. The result contains fractional estimates for selected genes and totals across the measured panel. Do not use these estimates as raw counts.
+
+Upload region.h5 as a single capture, set minCells and minFeatures to zero, disable QC filtering and stop after QC. Run `visium-hd-segments` with assay RNA. Coordinates are array positions scaled to µm and lack image registration. This local path leaves the 8 µm spatial ZIP minimum intact.
+
+## NicheNet offline resources
+
+Use the [authors’ matching matrix and network](https://github.com/saeyslab/nichenetr/blob/66f90d5eeafef280b2b2f339b3fd70ffec1781dd/vignettes/seurat_wrapper.Rmd#L59-L64) for the organism. Obtain both [Zenodo resources](https://doi.org/10.5281/zenodo.7074291) locally and check their published checksums and usage terms. Only deserialize trusted RDS files. The local script requires R, hdf5r and digest. Use a single 10x HDF5 capture with unique gene symbols. For human data, run
+
+```sh
+Rscript scripts/prepare-nichenet.R capture.h5 ligand_target_matrix_nsga2r_final.rds lr_network_human_21122021.rds prepared.h5 ligands.txt
+```
+
+### Two-condition workflows
+
+To fetch all three published files locally with R and jsonlite, use the following commands. Change human to mouse for mouse data and use the corresponding filenames from the author vignette. The fetch script checks file sizes and MD5 against the Zenodo record before copying files. Verify that you trust the release before preparing any RDS file.
+
+```sh
+Rscript scripts/fetch-nichenet.R human priors
+Rscript scripts/prepare-nichenet.R capture.h5 priors/ligand_target_matrix_nsga2r_final.rds priors/lr_network_human_21122021.rds prepared.h5 - priors/weighted_networks_nsga2r_final.rds
+```
+
+Replace exactly one raw capture with its prepared copy in a multi-sample run. Keep identical measured symbols across samples, set minCells to zero and supply population and condition labels. Use the same species for all inputs. The dash includes all matched ligands. The weighted option requires a unique weight for every retained ligand–receptor edge.
+
+- **NicheNet Seurat** uses the [authors’ wrapper](https://github.com/saeyslab/nichenetr/blob/66f90d5eeafef280b2b2f339b3fd70ffec1781dd/vignettes/seurat_wrapper.Rmd) to find response genes in one receiver across two conditions, using all other populations as candidate senders. Inspect the background, activities and receptor and target links. Pooled cell-level DE is exploratory.
+- **MultiNicheNet panel** runs the [sample-aware workflow](https://github.com/saeyslab/multinichenetr/blob/f1db92cf1ef72fee6edfa570d0bd6055d943a064/vignettes/basic_analysis_steps_MISC.Rmd) in both directions. The weighted file is optional here. Supply sample and donor labels with three or more independent donors per group or three complete pairs. Include 2–15 populations with adequate cells in each sample. A receiver without qualifying response genes can disappear from the rankings. Absence of a score provides no evidence of absent signaling.
+
+### Focused analyses
+
+For a sensitivity analysis with an alternative receptor network, use the installed CellChat 2.1.2 database offline. Run `Rscript scripts/prepare-cellchat-links.R human human-secreted.rds` or choose mouse. Substitute the resulting file for the network argument only. The exporter retains secreted interactions with a single gene at each end, excludes annotated complexes and omits cofactor effects. The species-matched ligand-target matrix is still required. This changes candidate eligibility and cannot reproduce results obtained using the authors’ complete network. Record the database version and printed SHA-256 with the analysis.
+
+Supply one candidate symbol per line, selected independently of the receiver response. Omit the candidate file to include all matched ligands within the forty million score limit. Use targets as rows, more targets than ligands, and a network with from and to columns. The script copies measured scores and edges into a fresh capture and records the two file fingerprints. Preserve the candidate list, reference release, species and checksums separately. Uploaded fingerprints are user-supplied provenance, not authentication.
+
+Upload prepared.h5 as a single capture, cluster and label populations. In `communication-nichenet`, choose distinct sender and receiver labels and replace the example genes with a prespecified receiver response. Examine overlap and discarded genes. The measured, detected receiver genes in the prior form the background. A high score means the ligand ranks the response genes well. A ligand can rank highly because it shares targets with another ligand. Use independent evidence for validation. Avoid sparse targeted panels.
+
+For `communication-multinichenet`, prepare **exactly one** of the captures with the shared prior and include it in a multi-sample run. Supply identical measured gene symbols across all captures, set minCells to zero and record sample, condition and donor IDs. Label both populations in every specimen. Use at least three independent donors per condition or three complete pairs. Specify the two conditions in order. Only targets induced in the test condition contribute positive labels. At least three induced targets, ten remaining targets, 20 background genes and three eligible ligands are required.
+
+Version 2 averages ligand and receptor differential expression evidence, scaled ligand activity, joint detection support and two expression specificity terms. Detection must pass in at least half of test specimens. Each specificity term compares the test population’s mean log2(TMM CPM + 1) against the range of that gene across both populations and both conditions. The 0.001 offsets allow priorities slightly above one. The earlier mean is retained in `priority_four`. The specimens table in 2.1 reports mean expression, detection fraction and pseudobulk products with within-pair z scores for the leading 100 interactions (at most 50,000 rows). Join by sample_id to inspect individual donors. The repeated group_priority refers to the whole contrast. Other populations are omitted. Interpret priorities as relative rankings within this analysis. Only receiver gene tests have reported FDRs.
+
+## Sample covariates for multi-sample analysis
+
+Create a CSV with one row per capture. Use the exact sample names entered in the app. The example shows two visits for one donor. Use enough donors for your selected model.
+
+```csv
+sample_id,time,age,genotype
+D01pre,0,51,WT
+D01post,7,51,WT
+```
+
+Run `Rscript scripts/prepare-study.R capture.h5 design.csv D01pre D01pre.h5` locally with hdf5r. Repeat with the corresponding input and ID for each capture. Upload the new HDF5 files together in a multi-sample job. Each copy contains only the selected row. The script accepts numeric time, age, exposure and adjustment and categorical genotype and stratum. Omit unused columns. Use the same fields and units across captures. Values are stored in cell metadata and may appear in exports, so use coded sample IDs and avoid identifying information.
+
+Enter condition, donor and batch through the app. In trusted methods use `sample_id`, `condition`, `donor_code` and `batch` for these fields. Select the extra columns explicitly. For example, choose time for longitudinal-voom, genotype as the modifier in design-deseq2, or age for numeric adjustment in pseudobulk-quality-weights. This preparation step does not modify the built-in condition comparison model.
+
+## cell2location
+
+Use the [reference bundle below](#reference-and-query-preparation) with raw RNA counts for one labeled reference and one spatial query. The [two-stage model](https://doi.org/10.1038/s41587-021-01139-4) fits reference signatures then estimates per-spot abundances. Choose expected cells per spot using tissue histology. Examine both training losses, posterior medians and 5th–95th percentile intervals. Abundance estimates depend on reference completeness and priors. RCTD and SPOTlight provide alternative mixture weights.
+
+The CPU workflow accepts 2–30 reference classes, at least 20 cells per class, up to 10,000 reference cells, 10–20,000 spots and at least 100 shared expressed genes. The dense conversion allows at most 30 million entries. Start with a small region to check time and memory budgets. Large runs may exceed worker limits. No batch correction or GPU selector is exposed.
+
+## Reference and query preparation
+
+For raw 10x HDF5 inputs from the same genome, install Seurat, Matrix and hdf5r locally. Use gene symbols that are unique after Seurat name conversion. Check the reference for doublets, annotation quality and expected populations before combining. Supply a CSV with columns `barcode,cell_type` covering the entire reference exactly once. For RCTD also supply `barcode,x,y` for every query spot from one section in a single coordinate system.
+
+```sh
+Rscript scripts/prepare-reference.R reference.h5 query.h5 labels.csv mapping.h5
+Rscript scripts/prepare-reference.R reference.h5 query.h5 labels.csv projection.h5 - CXCL12
+Rscript scripts/prepare-reference.R reference.h5 spots.h5 labels.csv mixture.h5 positions.csv
+```
+
+For `transfer-expression`, replace CXCL12 with a single reference gene. The dash skips coordinates. The converter removes that gene from the shared panel even if measured in the query, and stores only reference values in metadata. Keep the original query for validation. Select a single-cell query with matching biology and compare predicted values to held-out measured markers before interpreting absent genes. Predictions are exploratory and remain separate from the RNA matrix.
+
+The script creates a new gene-expression matrix from the intersection of gene names. It requires at least 100 shared genes. Review marker coverage, genome annotations and technical compatibility. It prefixes cell IDs with ref- and query- and retains original reference library sizes. Use full count matrices. Other feature types, images and existing metadata are omitted. The resulting upload contains both datasets. Check that both can be shared with the project.
+
+For `spatial-spotlight`, use the mapping command with spots as the query. Coordinates are optional. Supply a reference containing all expected cell types with at least 20 cells each. SPOTlight uses marker-seeded topics. RCTD fits count mixtures with platform correction. Check marker specificity, residuals and missing reference populations before interpreting either method.
+
+Upload the prepared file as one capture. Set minCells and minFeatures to zero, disable QC filtering and stop after QC. Choose the following settings.
+
+- For `xenium-marker-purity`, use a whole-cell single-cell reference and the matching segmented imaging query with mapping.h5. Keep both roles. The method uses all shared supported genes.
+- For `transfer-labels`, use role and cell_type. Keep query cells separate from the labeled reference when summarizing results. Each role requires 100 cells.
+- For `spatial-rctd`, set both assay names to RNA, select reference_depth and keep cell_type, x and y. Use the query- prefix when joining output weights to the original map. This is a table of mixtures without histology.
+
 ## Known gaps
 
-- **Image-based data (Xenium, CosMx, MERFISH)** has no upload type yet. These
-  methods work on such objects in the workbench (for example an uploaded Seurat
-  RDS), but agents cannot start from them until a dataset type and release exist.
-- **Two-input methods** are not supported by the job contract yet: label transfer
-  or deconvolution from a separate single-cell reference (Seurat anchors, RCTD),
-  and integration of a separately processed object.
-- **Not covered:** RNA velocity (needs spliced/unspliced counts), CNV inference,
-  TCR/BCR, ATAC/multiome, and GRN/regulon analysis. These are candidates for
+- Whole-section unbounded molecule storage, polygon holes, histology and joint full-mask import still need support. CosMx and MERFISH require prepared objects.
+- References can be combined locally from raw gene matrices. Direct two-file jobs and integration of separately processed objects remain unsupported.
+- **Not covered:** Dynamical RNA velocity, CNV inference,
+  raw repertoire assembly, ATAC/multiome, and motif pruning of candidate networks. These are candidates for
   the next reviewed methods.
 
 ## Runtime requirements
@@ -120,3 +366,21 @@ Methods run through the [isolated R runtime](../docs/deployment.md#optional-expe
 Running a library method does **not** need the `expert_r.execute` grant, because
 no caller code runs. Some methods need packages beyond the base image, listed in
 each catalog entry's `packages` field.
+
+### Complete filtered HD sections with existing labels
+
+Run `Rscript scripts/prepare-hd-cells.R filtered_feature_bc_matrix.h5 labels.csv cells.h5` on the square_002um matrix locally with hdf5r and Matrix. Provide barcode and segment_id columns covering **every filtered barcode**, one positive integer per segment (up to nine digits) or 0 for background. Use one library and 2 to 200000 nonempty segments with distinct centroids. Inspect assigned and background UMI totals. This streams counts and sums hard assignments with no expansion. Keep enough RAM for all barcode labels, column pointers and the final sparse segment matrix. For fractional or ambiguous labels use the regional workflow.
+
+Upload cells.h5 as a single 10x capture or one per sample. Segment identifiers become barcodes. Coordinates are unweighted bin centers in array micrometers (x, y and field metadata). Select RNA and metadata coordinates. For spatial methods accepting `trusted:subset-cells`, first select the field or annotated population with subset-cells. Check each method's size limit. No tissue image accompanies these data.
+
+### Segment a registered HD nuclear stain
+
+With the local R package png installed, run `Rscript scripts/prepare-hd-region.R filtered.h5 barcodes.csv region.h5 stain.png`. Supply a barcode column without segment_id for a single region of up to 100000 bins. Align the grayscale bright nuclear stain to the array first. The top left pixel starts at the top left edge of the minimum row and column. Rows increase downwards and columns to the right. Crop through the far edges of the maximum row and column, including any gaps. Use a common integer 1 to 20 pixels per bin on both axes and at most four million pixels. Check orientation using known landmarks.
+
+Upload as one capture and keep all bins through QC. Run `visium-hd-watershed`. Review assigned barcodes and nuclear areas against the original stain, especially at image boundaries. Run `visium-hd-segments` 1.1.0 on this output with RNA and radius zero for nuclear counts. A positive radius approximates expansion around nuclei.
+
+### Offline cisTarget motif pruning
+
+For one candidate transcription factor, export its proposed targets from a coexpression analysis such as GENIE3. Save 10 to 500 distinct measured symbols in targets.txt and directly annotated motif IDs for that factor in direct.txt, one identifier per line without headers. Match the species, assembly, motif collection and regulatory window. Obtain the complete [Aerts lab gene ranking database](https://resources.aertslab.org/cistarget/) in Feather v2 format with a motifs index and zero-based ranks. Retain the full motif background. Use the matching direct annotations and record the regulator, database version and target selection rule.
+
+With Python 3.11+, pyarrow, numpy and h5py run `python3 scripts/prepare-cistarget.py capture.h5 genes_vs_motifs.rankings.feather targets.txt direct.txt ready.h5`. The converter selects the module columns, preserves the original universe size and records the ranking file SHA-256. The output requires a new file on a filesystem supporting hard links. Keep all target genes through single-capture QC with minCells zero. Run `network-cistarget` and inspect direct motifs above threshold and targets with positive support. The score depends on the supplied rankings and target list. Cell expression is used for input coverage only. For cell-level activity use retained genes with AUCell.

@@ -106,7 +106,7 @@
     {
       "id": "imaging-niches",
       "name": "Imaging spatial niches",
-      "version": "1.0.0",
+      "version": "1.1.0",
       "description": "Reference annotation, cellular niches, and spatially variable genes for an image-based (Xenium, CosMx, MERFISH) analysis.",
       "steps": [
         {
@@ -124,6 +124,42 @@
           "method": "spatial-svg",
           "label": "Spatial genes",
           "from": "annotate"
+        }
+      ]
+    },
+    {
+      "id": "scran-features",
+      "name": "Pooling normalization and variable genes",
+      "version": "1.0.0",
+      "description": "Estimate RNA size factors and select variable genes in a separate scran assay, optionally blocking variance modelling by donor.",
+      "steps": [
+        {
+          "id": "normalize",
+          "method": "normalize-scran",
+          "label": "Pooling normalization"
+        },
+        {
+          "id": "variance",
+          "method": "variance-scran",
+          "label": "Variable genes"
+        }
+      ]
+    },
+    {
+      "id": "branch-patterns",
+      "name": "Compare two lineage curves",
+      "version": "1.0.0",
+      "description": "Start from a saved embedding with clusters. Set a root and two end clusters to infer branches and compare whole expression patterns.",
+      "steps": [
+        {
+          "id": "curves",
+          "method": "trajectory-slingshot",
+          "label": "Infer lineages"
+        },
+        {
+          "id": "patterns",
+          "method": "trajectory-branches",
+          "label": "Test expression curves"
         }
       ]
     }

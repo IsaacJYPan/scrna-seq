@@ -20,6 +20,17 @@ const sha = (text) => crypto.createHash('sha256').update(text).digest('hex');
 describe('trusted method library', () => {
   const library = trusted.loadLibrary({ fresh: true });
 
+  it('rejects an oversized checked-in library before reading method sources', () => {
+    const catalog = JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'trusted-methods', 'catalog.json'), 'utf8'));
+    catalog.methods = Array(151).fill(catalog.methods[0]);
+    const read = vi.spyOn(fs, 'readFileSync').mockReturnValueOnce(JSON.stringify(catalog));
+    try {
+      expect(() => trusted.loadLibrary({ fresh: true })).toThrow(/at most 150/);
+    } finally {
+      read.mockRestore();
+    }
+  });
+
   it('loads every method with provenance, metrics and existing R source', () => {
     expect(library.methods.length).toBeGreaterThan(0);
     for (const method of library.methods) {
@@ -27,6 +38,15 @@ describe('trusted method library', () => {
       expect(method.metrics.length).toBeGreaterThan(0);
       expect(method.sourceSha256).toBe(sha(fs.readFileSync(path.join(__dirname, '..', 'trusted-methods', method.entry), 'utf8')));
       for (const name of Object.keys(method.outputs)) expect(method.source).toContain(`write_output("${name}"`);
+    }
+  });
+
+  it('declares every literal R parameter lookup in the method form', () => {
+    for (const method of library.methods) {
+      const keys = method.parameters.map(p => p.key);
+      for (const [, key] of method.source.matchAll(/params\s*\[\[\s*["']([^"']+)["']\s*\]\]/g)) {
+        expect(keys, method.key).toContain(key);
+      }
     }
   });
 
@@ -50,10 +70,14 @@ describe('trusted method library', () => {
 
 describe('trusted method releases', () => {
   it('registers one digest-pinned release per method and the Visium pipeline', () => {
-    const keys = currentReleases().map((r) => r.key);
-    expect(keys).toContain('spatial-seurat');
+    // Inspect one catalog snapshot. Each releaseByKey call rebuilds every digest.
+    const releases = currentReleases();
+    const byKey = new Map(releases.map((release) => [release.key, release]));
+    expect(byKey.size).toBe(releases.length);
+    expect(byKey.has('spatial-seurat')).toBe(true);
     for (const method of trusted.loadLibrary().methods) {
-      const release = releaseByKey(method.key);
+      const release = byKey.get(method.key);
+      expect(release.digest).toMatch(/^[0-9a-f]{64}$/);
       expect(release.jobType).toBe('trusted.method.v1');
       expect(release.definition.handler.map((h) => h.path)).toContain(`trusted-methods/${method.entry}`);
       expect(release.definition.method.provenance.citation).toBe(method.provenance.citation);

@@ -49,11 +49,7 @@ resolve_input <- function(relative) {
   path
 }
 read_gene_expression <- function(relative) {
-  mat <- Read10X_h5(filename = resolve_input(relative))
-  if (is.list(mat)) {
-    if ("Gene Expression" %in% names(mat)) mat <- mat[["Gene Expression"]] else mat <- mat[[1]]
-  }
-  mat
+  read_capture_h5(filename = resolve_input(relative))
 }
 
 output_dir <- file.path(run_dir, "output")

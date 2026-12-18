@@ -18,6 +18,9 @@ RUN apt-get update -qq && apt-get install -y --no-install-recommends \
     libfribidi-dev \
     libpng-dev \
     libtiff5-dev \
+    libfftw3-dev \
+    libgsl-dev \
+    libtbb-dev \
     libjpeg-dev \
     patch \
     && rm -rf /var/lib/apt/lists/*
@@ -94,13 +97,37 @@ RUN Rscript -e "required <- c('plumber', 'jsonlite', 'digest', 'Seurat', 'hdf5r'
 # missing fail with a clear message. Build with
 # --build-arg INSTALL_TRUSTED_METHOD_PACKAGES=true to include them.
 ARG INSTALL_TRUSTED_METHOD_PACKAGES=false
+COPY install-velocity.R /tmp/install-velocity.R
 RUN if [ "$INSTALL_TRUSTED_METHOD_PACKAGES" = "true" ]; then \
-      install-r-packages trusted-method-cran -e "install.packages(c('harmony', 'babelgene'), repos='https://cloud.r-project.org/'); install.packages('https://cloud.r-project.org/src/contrib/Archive/msigdbr/msigdbr_7.5.1.tar.gz', repos=NULL, type='source'); stopifnot(as.character(packageVersion('msigdbr')) == '7.5.1')" \
-      && install-r-packages trusted-method-bioconductor -e "BiocManager::install(c('SingleCellExperiment', 'scDblFinder', 'celda', 'speckle', 'slingshot', 'SingleR', 'celldex', 'Banksy'), ask=FALSE, update=FALSE)" \
-      && install-r-packages trusted-method-seurat-wrappers -e "remotes::install_github('satijalab/seurat-wrappers', upgrade='never')" \
+      apt-get update -qq \
+      && apt-get install -y --no-install-recommends libudunits2-dev libgdal-dev libgeos-dev libproj-dev libgit2-dev libgmp-dev libglpk-dev python3-venv libpython3-dev libgl1 libglib2.0-0 libfontconfig1-dev libfribidi-dev libharfbuzz-dev \
+      && python3 -m venv /opt/cell2location \
+      && /opt/cell2location/bin/pip install --no-cache-dir --extra-index-url https://download.pytorch.org/whl/cpu 'torch==2.6.0+cpu' \
+      && /opt/cell2location/bin/pip install --no-cache-dir 'numpy==1.26.4' 'pyro-ppl==1.9.1' 'scvi-tools==1.3.3' 'cell2location==0.1.5' 'anndata==0.12.19' 'pandas==2.3.3' 'scanpy==1.11.5' 'lightning==2.6.6' \
+      && /opt/cell2location/bin/pip check \
+      && install-r-packages trusted-method-cran -e "install.packages(c('reticulate', 'future', 'parallelly', 'doFuture', 'harmony', 'lme4', 'ape', 'RANN', 'mclust', 'flexmix', 'ROCR', 'caTools', 'spatstat.explore', 'spatstat.geom', 'vegan', 'babelgene'), repos='https://cloud.r-project.org/'); install.packages('https://cloud.r-project.org/src/contrib/Archive/msigdbr/msigdbr_7.5.1.tar.gz', repos=NULL, type='source'); stopifnot(as.character(packageVersion('msigdbr')) == '7.5.1')" \
+      && install-r-packages trusted-method-bioconductor -e "BiocManager::install(c('SingleCellExperiment', 'scDblFinder', 'muscat', 'MetaNeighbor', 'EBImage', 'scmap', 'SPOTlight', 'SpaNorm', 'SpatialExperiment', 'SummarizedExperiment', 'crumblr', 'variancePartition', 'WGCNA', 'miQC', 'DNAcopy', 'MAST', 'celda', 'speckle', 'miloR', 'UCell', 'tradeSeq', 'destiny', 'bluster', 'scran', 'scuttle', 'GENIE3', 'DropletUtils', 'DESeq2', 'GSVA', 'progeny', 'decoupleR', 'dorothea', 'statmod', 'AUCell', 'slingshot', 'SingleR', 'celldex', 'pcaMethods', 'batchelor', 'Banksy'), ask=FALSE, update=FALSE)" \
+      && install-r-packages trusted-nichenetr -e "remotes::install_github('saeyslab/nichenetr@66f90d5eeafef280b2b2f339b3fd70ffec1781dd', upgrade='never')" \
+      && install-r-packages trusted-multinichenetr -e "remotes::install_github('saeyslab/multinichenetr@f1db92cf1ef72fee6edfa570d0bd6055d943a064', upgrade='never')" \
+      && RETICULATE_PYTHON=/opt/cell2location/bin/python Rscript -e "stopifnot(reticulate::py_module_available('cell2location.models'), requireNamespace('nichenetr'), requireNamespace('multinichenetr'))" \
+      && install-r-packages trusted-method-rcppml -e "remotes::install_github('cran/RcppML@10d0c0f9a7706a18036186d50b21b7600b6e08a3', upgrade='never')" \
+      && install-r-packages trusted-method-dsb -e "remotes::install_github('cran/dsb@c69aafaa537361762969aae8793dec9ffdaaa987', upgrade='never')" \
+      && install-r-packages trusted-method-inext -e "remotes::install_github('cran/iNEXT@4a545055d54b91bfff3f70e39ad13bb826111685', upgrade='never')" \
+      && install-r-packages trusted-method-mglm -e "remotes::install_github('cran/MGLM@2d3d14956f2e0beaa6f5d403b20d42723adb1254', upgrade='never')" \
+      && install-r-packages trusted-method-nebula -e "remotes::install_github('cran/nebula@47b39a4421a98648a6814766f09eeb38b1c68106', upgrade='never')" \
+      && install-r-packages trusted-method-doubletfinder -e "remotes::install_github('chris-mcginnis-ucsf/DoubletFinder@1b244d8f0d54b4b1cb4365639931bbb16f01e1cd', upgrade='never')" \
+      && install-r-packages trusted-method-soupx -e "remotes::install_github('constantAmateur/SoupX@8d89492306a7e82a79a3c0588b806d5127f2003c', upgrade='never')" \
+      && install-r-packages trusted-method-kbet -e "remotes::install_github('theislab/kBET@afc5f431bcbefd73267acc066a0f2e4eaa10a355', upgrade='never')" \
+      && install-r-packages trusted-method-velocity /tmp/install-velocity.R \
+      && install-r-packages trusted-method-spark -e "remotes::install_github('xzhoulab/SPARK@a8b4bf27b804604dfda53da42992f100b8e4e727', upgrade='never')" \
+      && install-r-packages trusted-method-lisi -e "remotes::install_github('immunogenomics/LISI@a917556310d8d2c66833dcc35aa3d0f4d1b6e0f4', upgrade='never')" \
+      && install-r-packages trusted-method-rctd -e "remotes::install_github('dmcable/spacexr@6be49015228d19aa293c92d615beabe90be56a97', upgrade='never')" \
+      && Rscript -e "stopifnot(all(c('Reference','SpatialRNA','create.RCTD','run.RCTD') %in% getNamespaceExports('spacexr')), all(file.exists(file.path(system.file('extdata','Qmat',package='spacexr',mustWork=TRUE), c(sprintf('Q_mat_%d.rds',1:5),'X_vals.rds')))))" \
+      && install-r-packages trusted-method-seurat-wrappers -e "remotes::install_github('satijalab/seurat-wrappers@8728711e325f6561f4bde164e37953eb8f100e58', upgrade='never')" \
+      && Rscript -e "loc <- AnnotationDbi::select(org.Hs.eg.db::org.Hs.eg.db, keys='TP53', keytype='SYMBOL', columns='CHRLOC'); stopifnot(any(loc[['CHRLOCCHR']]=='17' & is.finite(loc[['CHRLOC']])))" \
       && install-r-packages trusted-method-references -e "dir.create('/opt/cairn/references', recursive=TRUE); for (name in c('HumanPrimaryCellAtlasData', 'BlueprintEncodeData', 'MonacoImmuneData', 'DatabaseImmuneCellExpressionData', 'MouseRNAseqData', 'ImmGenData')) saveRDS(getExportedValue('celldex', name)(), file.path('/opt/cairn/references', paste0(name, '.rds')))" \
       && chmod -R a+rX /opt/cairn/references \
-      && Rscript -e "required <- c('harmony', 'msigdbr', 'SingleCellExperiment', 'scDblFinder', 'celda', 'speckle', 'slingshot', 'SingleR', 'celldex', 'Banksy', 'SeuratWrappers'); missing <- required[!vapply(required, requireNamespace, logical(1), quietly=TRUE)]; if (length(missing)) stop('Missing trusted-method packages: ', paste(missing, collapse=', '))"; \
+      && Rscript -e "required <- c('cluster', 'MGLM', 'nebula', 'iNEXT', 'dsb', 'RcppML', 'kBET', 'harmony', 'lme4', 'ape', 'RANN', 'mclust', 'flexmix', 'ROCR', 'caTools', 'spatstat.explore', 'spatstat.geom', 'vegan', 'msigdbr', 'SingleCellExperiment', 'scDblFinder', 'muscat', 'MetaNeighbor', 'EBImage', 'scmap', 'SPOTlight', 'SpaNorm', 'SpatialExperiment', 'SummarizedExperiment', 'crumblr', 'variancePartition', 'WGCNA', 'miQC', 'DNAcopy', 'MAST', 'celda', 'speckle', 'miloR', 'UCell', 'tradeSeq', 'destiny', 'bluster', 'scran', 'scuttle', 'GENIE3', 'DropletUtils', 'DESeq2', 'GSVA', 'progeny', 'decoupleR', 'dorothea', 'statmod', 'AUCell', 'slingshot', 'SingleR', 'celldex', 'batchelor', 'Banksy', 'DoubletFinder', 'velocyto.R', 'SPARK', 'lisi', 'SoupX', 'spacexr', 'SeuratWrappers'); missing <- required[!vapply(required, requireNamespace, logical(1), quietly=TRUE)]; if (length(missing)) stop('Missing trusted-method packages: ', paste(missing, collapse=', '))"; \
     else \
       echo "Skipping trusted-method packages. Set INSTALL_TRUSTED_METHOD_PACKAGES=true to include them."; \
     fi

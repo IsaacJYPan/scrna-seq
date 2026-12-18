@@ -1,7 +1,7 @@
 # Shared Seurat QC -> normalization -> PCA -> clustering -> UMAP computation.
 # Used by the Plumber worker bridge (r-backend/plumber.R) and by the standalone
 # cluster runner (r-backend/hpc-runner.R) so both execute identical analysis code.
-# `read_gene_expression(input)` returns a counts matrix for one input reference;
+# `read_gene_expression(input)` returns a matrix or a named 10x feature-type list;
 # `save_rds(value, path)` writes the checkpoint at `output_path`.
 # Strict parameter contract, mirroring SEURAT_PIPELINE_PARAM_SPEC in
 # backend/seuratPipeline.js. R is the one place the record must match the
@@ -127,39 +127,135 @@ run_seurat_pipeline_core <- function(p, read_gene_expression, output_path,
   umap_neighbors <- effective$umapNeighbors
   umap_min_dist <- effective$umapMinDist
   used_seed <- effective$seed
+  # Prefer RNA for analysis. Preserve auxiliary tags only for a single
+  # capture, since tags and antibody panels can be reused across captures.
+  read_capture <- function(key, project) {
+    layers <- read_gene_expression(key)
+    rna <- if (!is.list(layers)) layers else if ("Gene Expression" %in% names(layers)) {
+      layers[["Gene Expression"]]
+    } else layers[[1]]
+    obj <- CreateSeuratObject(counts = rna, project = project,
+                              min.cells = min_cells, min.features = min_features)
+    if (!multi_sample && is.list(layers) && "Gene Expression" %in% names(layers)) {
+      tags <- c("Multiplexing Capture" = "HTO", "Antibody Capture" = "ADT",
+                "spliced" = "spliced", "unspliced" = "unspliced",
+                "Negative Control Codeword" = "ControlCodeword",
+                "Negative Control Probe" = "ControlProbe")
+      for (kind in intersect(names(tags), names(layers))) {
+        counts <- layers[[kind]]
+        # Read10X_h5 can drop dimensions and the feature ID for a singleton.
+        if (is.null(dim(counts))) {
+          warning("Skipping a single auxiliary feature without a feature ID.")
+          next
+        }
+        if (anyDuplicated(colnames(counts)) || !setequal(colnames(counts), colnames(rna))) {
+          stop("Feature barcode IDs do not match RNA.")
+        }
+        obj[[tags[[kind]]]] <- CreateAssay5Object(counts = counts[, colnames(obj), drop = FALSE])
+      }
+    }
+    section <- attr(layers,"section_fields",exact=TRUE)
+    if (!is.null(section)) {
+      obj <- SeuratObject::AddMetaData(obj,section[colnames(obj),,drop=FALSE])
+      obj$field <- project
+    }
+    ref <- attr(layers,"reference_fields",exact=TRUE)
+    if (!is.null(ref)) {
+      if (multi_sample) stop("Use reference bundles as single captures.")
+      obj <- SeuratObject::AddMetaData(obj,ref[colnames(obj),,drop=FALSE])
+    }
+    fields <- attr(layers,"study_fields",exact=TRUE)
+    if (!is.null(fields)) {
+      if (!multi_sample || !identical(fields$sample_id,project))
+        stop("Prepared study sample ID must match its multi-sample name.")
+      for (key in setdiff(names(fields),"sample_id")) obj[[key]] <- rep(fields[[key]],ncol(obj))
+    }
+    cis <- attr(layers,"cis_prior",exact=TRUE)
+    if (!is.null(cis)) {
+      if (multi_sample) stop("Use one capture with an attached target module.")
+      obj@misc$cis_prior <- cis
+    }
+    nn <- attr(layers,"nichenet",exact=TRUE)
+    if (!is.null(nn)) {
+      if (multi_sample && min_cells!=0) stop("Set minCells to zero to compare NicheNet feature sets.")
+      obj@misc$nichenet <- nn
+    }
+    hd <- attr(layers,"hd_segments",exact=TRUE)
+    if (!is.null(hd)) {
+      if (multi_sample) stop("Analyze one 2 um region per capture.")
+      obj <- SeuratObject::AddMetaData(obj,hd[colnames(obj),,drop=FALSE])
+      obj@misc$hd_stain <- attr(layers,"hd_stain",exact=TRUE)
+      obj@misc$hd_shared <- attr(layers,"hd_shared",exact=TRUE)
+    }
+    paired_clone <- attr(layers,"paired_clonotype",exact=TRUE)
+    if (!is.null(paired_clone)) obj$paired_clonotype <- unname(paired_clone[colnames(obj)])
+    geometry <- attr(layers,"xenium_geometry",exact=TRUE)
+    if (!is.null(geometry)) {
+      if (multi_sample) stop("Use one Xenium section at a time.")
+      geometry <- geometry[colnames(obj),,drop=FALSE]
+      obj <- SeuratObject::AddMetaData(obj,geometry)
+      if (!is.null(attr(layers,"unassigned",exact=TRUE)))
+        obj@misc$xenium_unassigned <- attr(layers,"unassigned",exact=TRUE)
+      molecules <- attr(layers,"molecules",exact=TRUE)
+      if (!is.null(molecules)) {
+        obj@misc$xenium_molecules <- molecules
+        obj@misc$xenium_molecule_ids <- colnames(rna)
+      }
+      boundaries <- attr(layers,"boundaries",exact=TRUE)
+      if (!is.null(boundaries)) {
+        boundaries[,1] <- match(colnames(rna)[boundaries[,1]],colnames(obj))
+        obj@misc$xenium_boundaries <- boundaries[!is.na(boundaries[,1]),,drop=FALSE]
+        obj@misc$xenium_boundary_ids <- colnames(obj)
+      }
+      obj$field <- "xenium"
+      obj[["xenium"]] <- SeuratObject::CreateFOV(geometry[c("x","y")],type="centroids",assay="RNA")
+    }
+    obj
+  }
   # ---- Load counts ----
   if (multi_sample) {
     sample_objects <- lapply(seq_along(dataset_inputs), function(index) {
       input <- dataset_inputs[[index]]
       sample_name <- sample_names[[index]]
-      sample_obj <- CreateSeuratObject(
-        counts = read_gene_expression(input$storage_key),
-        project = sample_name,
-        min.cells = min_cells,
-        min.features = min_features
-      )
+      sample_obj <- read_capture(input$storage_key, sample_name)
       sample_obj$sample_id <- sample_name
       sample_obj$condition <- condition_names[[index]]
       sample_obj$donor_code <- if (scalar_string(input$donor_code)) as.character(input$donor_code)[1] else NA_character_
       sample_obj$batch <- if (scalar_string(input$batch)) as.character(input$batch)[1] else NA_character_
       sample_obj
     })
+    sections <- vapply(sample_objects,function(z) "landmark" %in% names(z[[]]),logical(1))
+    if (any(sections) && !all(sections)) stop("Prepare positions for all sections.")
+    if (all(sections)) {
+      annotations <- lapply(sample_objects,function(z) intersect(c("cell_type","niches"),names(z[[]])))
+      if (!all(vapply(annotations,identical,logical(1),annotations[[1]])))
+        stop("Use the same annotation columns for every section.")
+    }
+    study_fields <- lapply(sample_objects,function(z)
+      intersect(c("time","age","exposure","adjustment","genotype","stratum"),names(z[[]])))
+    if (!all(vapply(study_fields,identical,logical(1),study_fields[[1]])))
+      stop("Supply the same study fields on all captures.")
+    prepared <- which(vapply(sample_objects,function(z) !is.null(z@misc$nichenet),logical(1)))
+    if (length(prepared)>1) stop("Prepare exactly one capture with the common NicheNet prior.")
+    if (length(prepared) && !all(vapply(sample_objects,function(z)
+        setequal(rownames(z),rownames(sample_objects[[1]])),logical(1))))
+      stop("Use the same measured gene universe in every NicheNet capture.")
     obj <- merge(
       x = sample_objects[[1]],
       y = sample_objects[-1],
       add.cell.ids = sprintf("sample%02d", seq_along(sample_objects)),
       merge.data = FALSE
     )
+    if (length(prepared)) {
+      obj@misc$nichenet <- sample_objects[[prepared]]@misc$nichenet
+      obj@misc$nichenet$multi_sample <- TRUE
+    }
     rm(sample_objects);invisible(gc())
     # Join before retaining the raw snapshot so raw/global can share immutable
     # count storage rather than keeping both split and joined count copies.
     obj<-JoinLayers(obj);invisible(gc())
   } else {
-    obj <- CreateSeuratObject(
-      counts = read_gene_expression(single_input),
-      min.cells = min_cells,
-      min.features = min_features
-    )
+    obj <- read_capture(single_input, "SeuratProject")
   }
   raw_obj <- obj
   warnings <- c()
@@ -399,4 +495,289 @@ run_seurat_pipeline_core <- function(p, read_gene_expression, output_path,
     )
   )
   response_out
+}
+
+# Read10X_h5 makes names unique across all feature types. Recover the
+# original gene names for paired velocity matrices before matching by name.
+read_capture_h5 <- function(filename) {
+  layers <- Seurat::Read10X_h5(filename)
+  paired <- c("spliced","unspliced")
+  file <- hdf5r::H5File$new(filename,mode="r")
+  on.exit(file$close_all())
+  if (file$exists("matrix") && file$exists("matrix/cairn_section_v1")) {
+    group <- file[["matrix/cairn_section_v1"]]
+    ids <- if (is.list(layers)) colnames(layers[["Gene Expression"]]) else colnames(layers)
+    n <- length(ids)
+    xy <- group[["xy"]]
+    marks <- group[["landmark"]]
+    if (n<2 || n>200000 || anyDuplicated(ids) || !identical(as.integer(xy$dims),c(n,2L)) ||
+        !identical(as.integer(marks$dims),n)) stop("Invalid section dimensions.")
+    xy <- xy[,]
+    marks <- marks[]
+    if (!is.numeric(xy) || any(!is.finite(xy)) || anyDuplicated(xy) || !is.character(marks) ||
+        anyNA(marks) || any(!grepl("^[A-Za-z0-9_.-]{0,64}$",marks)) || anyDuplicated(marks[nzchar(marks)]))
+      stop("Invalid section landmarks or coordinates.")
+    section <- data.frame(x=xy[,1],y=xy[,2],landmark=marks,row.names=ids)
+    for (key in c("cell_type","niches")) {
+      if (!group$exists(key)) next
+      values <- group[[key]]
+      if (!identical(as.integer(values$dims),n)) stop("Invalid section annotation dimensions.")
+      values <- values[]
+      if (!is.character(values) || anyNA(values) ||
+          any(!grepl("^[A-Za-z0-9][A-Za-z0-9 ._+-]{0,63}$",values))) stop("Invalid section labels.")
+      section[[key]] <- values
+    }
+    attr(layers,"section_fields") <- section
+  }
+  if (file$exists("matrix") && file$exists("matrix/cairn_reference_v1")) {
+    if (is.list(layers)) stop("Use a reference bundle with gene expression only.")
+    annot <- file[["matrix/cairn_reference_v1"]]
+    labels <- annot[["labels"]]
+    depth <- annot[["depth"]]
+    nr <- as.integer(labels$dims)
+    if (length(nr)!=1 || nr<2 || nr>=ncol(layers) || !identical(as.integer(depth$dims),nr))
+      stop("Invalid reference dimensions.")
+    nq <- ncol(layers)-nr
+    labels <- labels[]
+    depth <- depth[]
+    ids <- colnames(layers)
+    if (!is.character(labels) || anyNA(labels) || length(unique(labels))<2 ||
+        !all(grepl("^[A-Za-z0-9][A-Za-z0-9 ._+-]{0,63}$",labels)) ||
+        !is.numeric(depth) || any(!is.finite(depth)) || any(depth!=floor(depth)) ||
+        any(depth<Matrix::colSums(layers)[seq_len(nr)]) ||
+        !all(startsWith(ids,c(rep("ref-",nr),rep("query-",nq)))))
+      stop("Invalid reference labels, library sizes or roles.")
+    fields <- data.frame(role=rep(c("reference","query"),c(nr,nq)),
+                         cell_type=c(labels,rep(NA_character_,nq)),
+                         reference_depth=c(depth,rep(NA_real_,nq)),row.names=ids)
+    if (annot$exists("projection_gene") || annot$exists("projection_counts")) {
+      symbol <- annot[["projection_gene"]]
+      observed <- annot[["projection_counts"]]
+      if (prod(as.numeric(symbol$dims))!=1 || !identical(as.integer(observed$dims),nr))
+        stop("Invalid projection dimensions.")
+      symbol <- symbol[]
+      observed <- observed[]
+      if (!is.character(symbol) || is.na(symbol) || !grepl("^[A-Za-z0-9][A-Za-z0-9.-]{0,63}$",symbol) ||
+          symbol %in% rownames(layers) || !is.numeric(observed) || any(!is.finite(observed)) ||
+          any(observed<0 | observed!=floor(observed) | observed+Matrix::colSums(layers)[seq_len(nr)]>depth))
+        stop("Invalid held-out reference data.")
+      fields$projection_gene <- symbol
+      fields$projection_counts <- c(observed,rep(NA_real_,nq))
+    }
+    if (annot$exists("xy")) {
+      xy <- annot[["xy"]]
+      if (!identical(as.integer(xy$dims),c(nq,2L))) stop("Invalid query coordinate dimensions.")
+      xy <- xy[,]
+      if (!is.numeric(xy) || any(!is.finite(xy)) || anyDuplicated(xy)) stop("Invalid query coordinates.")
+      fields$x <- c(rep(NA_real_,nr),xy[,1])
+      fields$y <- c(rep(NA_real_,nr),xy[,2])
+    }
+    attr(layers,"reference_fields") <- fields
+  }
+  if (file$exists("matrix") && file$exists("matrix/cairn_study_v1")) {
+    dataset <- file[["matrix/cairn_study_v1"]]
+    if (!identical(as.integer(dataset$dims),7L)) stop("Invalid study metadata dimensions.")
+    values <- dataset[]
+    if (!is.character(values) || anyNA(values) || any(nchar(values)>40) ||
+        !grepl("^[A-Za-z0-9][A-Za-z0-9 ._-]{0,39}$",values[1]) || !any(nzchar(values[-1])))
+      stop("Invalid study metadata.")
+    fields <- list(sample_id=values[1])
+    keys <- c("sample_id","time","age","exposure","adjustment","genotype","stratum")
+    for (i in which(nzchar(values) & seq_along(values)>1)) {
+      if (i<=5) {
+        value <- suppressWarnings(as.numeric(values[i]))
+        if (!is.finite(value)) stop("Invalid numeric study value.")
+      } else {
+        value <- values[i]
+        if (!grepl("^[A-Za-z0-9][A-Za-z0-9_.-]{0,39}$",value)) stop("Invalid study group.")
+      }
+      fields[[keys[i]]] <- value
+    }
+    attr(layers,"study_fields") <- fields
+  }
+  if (file$exists("matrix") && file$exists("matrix/cairn_cistarget_v1")) {
+    g <- file[["matrix/cairn_cistarget_v1"]]
+    dims <- g[["ranks"]]$dims
+    if (length(dims)!=2 || dims[1]<100 || dims[1]>20000 || dims[2]<10 || dims[2]>500)
+      stop("Invalid motif ranking dimensions.")
+    read_vector <- function(key,n) {
+      ds <- g[[key]]
+      if (!identical(as.integer(ds$dims),as.integer(n))) stop("Invalid motif metadata dimensions.")
+      ds[]
+    }
+    genes <- read_vector("genes",dims[2])
+    motifs <- read_vector("motifs",dims[1])
+    direct <- read_vector("direct",dims[1])
+    universe <- read_vector("universe",1)
+    hash <- read_vector("sha256",1)
+    ranks <- g[["ranks"]][,]
+    for (ids in list(genes,motifs)) {
+      if (!is.character(ids) || anyNA(ids) || anyDuplicated(ids) ||
+          any(!grepl("^[A-Za-z0-9][A-Za-z0-9_.:+()-]{0,199}$",ids))) stop("Invalid gene or motif IDs.")
+    }
+    if (!is.numeric(direct) || !all(direct %in% 0:1) || sum(direct)<1 ||
+        !is.numeric(universe) || !universe %in% 1000:100000 || !grepl("^[a-f0-9]{64}$",hash) ||
+        !is.numeric(ranks) || any(!is.finite(ranks)) || any(ranks!=floor(ranks) | ranks<0 | ranks>=universe) ||
+        any(apply(ranks,1,anyDuplicated)>0)) stop("Invalid motif ranks or annotations.")
+    dimnames(ranks) <- list(motifs,gsub("[_|]","-",genes))
+    if (anyDuplicated(colnames(ranks))) stop("Ambiguous gene symbols.")
+    attr(layers,"cis_prior") <- list(ranks=ranks,direct=as.logical(direct),universe=universe,hash=hash)
+  }
+  if (file$exists("matrix") && file$exists("matrix/cairn_nichenet_v1")) {
+    prior <- file[["matrix/cairn_nichenet_v1"]]
+    typ <- file[["matrix/features/feature_type"]][]
+    genes <- file[["matrix/features/name"]][][typ=="Gene Expression"]
+    if (anyNA(genes) || anyDuplicated(gsub("[_|]","-",genes))) stop("Ambiguous NicheNet genes.")
+    dims <- prior[["scores"]]$dims
+    edges <- prior[["pairs"]]$dims
+    if (length(dims)!=2 || dims[1]<20 || dims[2]<2 || prod(dims)>4e7 ||
+        length(edges)!=2 || edges[2]!=2 || edges[1]<2 || edges[1]>1e5 ||
+        !identical(as.integer(prior[["targets"]]$dims),as.integer(dims[1])) ||
+        !identical(as.integer(prior[["ligands"]]$dims),as.integer(dims[2])) ||
+        !identical(as.integer(prior[["sha256"]]$dims),2L)) stop("Invalid NicheNet dimensions.")
+    ids <- function(x) {
+      if (!is.numeric(x) || any(!is.finite(x)) || any(x<1 | x>length(genes) | x!=floor(x)))
+        stop("Invalid gene indices.")
+      gsub("[_|]","-",genes[x])
+    }
+    targets <- ids(prior[["targets"]][])
+    ligands <- ids(prior[["ligands"]][])
+    pairs <- prior[["pairs"]][,]
+    scores <- prior[["scores"]][,]
+    hashes <- prior[["sha256"]][]
+    network <- data.frame(ligand=ids(pairs[,1]),receptor=ids(pairs[,2]))
+    if (anyDuplicated(targets) || anyDuplicated(ligands) || !setequal(network$ligand,ligands) ||
+        !all(grepl("^[0-9a-f]{64}$",hashes)) || !is.numeric(scores) ||
+        any(!is.finite(scores)) || any(scores<0)) stop("Invalid NicheNet resource.")
+    dimnames(scores) <- list(targets,ligands)
+    bundle <- list(scores=scores,network=unique(network),sha256=hashes)
+    if (prior$exists("lr_weights") || prior$exists("weights_sha256")) {
+      if (!identical(as.integer(prior[["lr_weights"]]$dims),as.integer(edges[1])) ||
+          !identical(as.integer(prior[["weights_sha256"]]$dims),1L) || anyDuplicated(network))
+        stop("Invalid weighted NicheNet dimensions.")
+      w <- prior[["lr_weights"]][]
+      hash <- prior[["weights_sha256"]][]
+      if (!is.numeric(w) || any(!is.finite(w)) || any(w<0) ||
+          !is.character(hash) || !grepl("^[a-f0-9]{64}$",hash)) stop("Invalid NicheNet weights.")
+      bundle$weights <- w
+      bundle$weights_sha256 <- hash
+    }
+    attr(layers,"nichenet") <- bundle
+  }
+  if (file$exists("matrix") && file$exists("matrix/cairn_hd_segments_v1")) {
+    cells <- if (is.list(layers)) colnames(layers[["Gene Expression"]]) else colnames(layers)
+    ds <- file[["matrix/cairn_hd_segments_v1"]]
+    if (length(cells)>100000 || !identical(as.integer(ds$dims),length(cells)) ||
+        !all(grepl("^s_002um_[0-9]{5}_[0-9]{5}-[0-9]+$",cells))) stop("Invalid 2 um region.")
+    ids <- ds[]
+    if (!is.numeric(ids) || any(!is.finite(ids)) || any(ids<0 | ids>999999999 | ids!=floor(ids)))
+      stop("Invalid 2 um segment labels.")
+    grid <- data.frame(array_row=as.integer(substr(cells,9,13)),array_col=as.integer(substr(cells,15,19)))
+    if (anyDuplicated(grid)) stop("Duplicate HD bin coordinates.")
+    if (file$exists("matrix/cairn_hd_stain_v1")) {
+      ds <- file[["matrix/cairn_hd_stain_v1"]]
+      if (length(ds$dims)!=2 || prod(ds$dims)>4000000 || any(ids!=0) ||
+          file$exists("matrix/cairn_hd_shared_v1")) stop("Invalid HD stain dimensions or conflicting labels.")
+      pixels <- ds[,]
+      if (!is.numeric(pixels) || any(!is.finite(pixels)) || any(pixels<0 | pixels>1))
+        stop("Use normalized grayscale intensities.")
+      attr(layers,"hd_stain") <- list(image=pixels,barcodes=cells)
+    }
+    if (file$exists("matrix/cairn_hd_shared_v1")) {
+      parts <- file[["matrix/cairn_hd_shared_v1"]]
+      shape <- parts$dims
+      if (length(shape)!=2 || shape[2]!=3 || shape[1]<2 || shape[1]>500000) stop("Invalid HD overlap dimensions.")
+      v <- parts[,]
+      if (!is.numeric(v) || any(!is.finite(v)) || any(v<=0) || any(v[,1:2]!=floor(v[,1:2])) ||
+          any(v[,1]>length(ids)) || any(ids[v[,1]]!=0) || any(!v[,2] %in% ids) ||
+          anyDuplicated(v[,1:2]) || min(table(v[,1]))<2 || any(rowsum(v[,3],v[,1])>1+1e-10))
+        stop("Invalid HD overlap assignments.")
+      attr(layers,"hd_shared") <- data.frame(barcode=cells[v[,1]],segment=v[,2],fraction=v[,3])
+    }
+    attr(layers,"hd_segments") <- data.frame(grid,segment_id=as.integer(ids),section="hd",row.names=cells)
+  }
+  if (file$exists("matrix") && file$exists("matrix/cairn_vdj_v1")) {
+    cells <- if (is.list(layers)) colnames(layers[["Gene Expression"]]) else colnames(layers)
+    ds <- file[["matrix/cairn_vdj_v1"]]
+    if (!length(cells) || !identical(as.integer(ds$dims),length(cells))) stop("Invalid paired clonotype dimensions.")
+    clones <- ds[]
+    if (!is.character(clones) || anyNA(clones) || !all(grepl("^(unassigned|[TB]CR-[a-f0-9]{64})$",clones)))
+      stop("Invalid paired clonotype identifiers.")
+    attr(layers,"paired_clonotype") <- setNames(clones,cells)
+  }
+  if (file$exists("matrix") && file$exists("matrix/cairn_xenium_v1")) {
+    if (!is.list(layers) || !all(c("Gene Expression","Negative Control Probe","Negative Control Codeword") %in% names(layers)))
+      stop("Expected Xenium gene and control feature types.")
+    cells <- colnames(layers[["Gene Expression"]])
+    dataset <- file[["matrix/cairn_xenium_v1"]]
+    if (!identical(as.integer(dataset$dims),c(length(cells),4L))) stop("Invalid Xenium geometry dimensions.")
+    values <- dataset[,]
+    if (!is.numeric(values) || any(!is.finite(values)) || anyDuplicated(values[,1:2,drop=FALSE]))
+      stop("Invalid Xenium geometry.")
+    dimnames(values) <- list(cells,c("x","y","cell_area","nucleus_area"))
+    if (file$exists("matrix/cairn_xenium_q20")) {
+      q <- file[["matrix/cairn_xenium_q20"]]
+      u <- file[["matrix/cairn_xenium_unassigned"]]
+      if (!identical(as.integer(q$dims),c(length(cells),3L)) || !identical(as.integer(u$dims),2L))
+        stop("Invalid Xenium transcript dimensions.")
+      q <- q[,]
+      u <- u[]
+      if (!is.numeric(q) || !is.numeric(u) || any(!is.finite(c(q,u))) ||
+          any(c(q,u)<0 | c(q,u)!=floor(c(q,u))) || u[2]>u[1] ||
+          any(q[,3]>q[,2] | q[,2]>q[,1]) || any(q[,2]!=Matrix::colSums(layers[["Gene Expression"]])))
+        stop("Invalid Xenium transcript summaries.")
+      colnames(q) <- c("gene_calls","gene_q20","nuclear_q20")
+      values <- cbind(values,q)
+      attr(layers,"unassigned") <- c(u,length(cells))
+    }
+    if (file$exists("matrix/cairn_molecules_v1")) {
+      dataset <- file[["matrix/cairn_molecules_v1"]]
+      dims <- dataset$dims
+      if (length(dims)!=2 || dims[2]!=4 || dims[1]>1e6 || dims[1]<3)
+        stop("Invalid Xenium molecule dimensions.")
+      pts <- dataset[,]
+      features <- file[["matrix/features/name"]][]
+      types <- file[["matrix/features/feature_type"]][]
+      if (!is.numeric(pts) || any(!is.finite(pts)) || any(pts[,1:2]!=floor(pts[,1:2])) ||
+          any(pts[,1:2]<1) || any(pts[,1]>length(cells)) || any(pts[,2]>length(features)) ||
+          length(unique(pts[,2]))>100 || !all(types[pts[,2]]=="Gene Expression"))
+        stop("Check assigned Xenium molecules.")
+      genes <- unique(pts[,2])
+      names <- gsub("[_|]","-",features[genes])
+      if (anyDuplicated(names) || !all(names %in% rownames(layers[["Gene Expression"]])))
+        stop("Ambiguous molecule symbols.")
+      for (i in seq_along(genes)) {
+        counts <- tabulate(pts[pts[,2]==genes[i],1],length(cells))
+        if (any(counts!=layers[["Gene Expression"]][names[i],])) stop("Molecule counts disagree with gene totals.")
+      }
+      attr(layers,"molecules") <- data.frame(index=pts[,1],gene=factor(pts[,2],levels=genes,labels=names),
+                                             x=pts[,3],y=pts[,4])
+    }
+    multipart <- file$exists("matrix/cairn_boundaries_v2")
+    if (multipart && file$exists("matrix/cairn_boundaries_v1")) stop("Conflicting polygon versions.")
+    if (multipart || file$exists("matrix/cairn_boundaries_v1")) {
+      vertices <- file[[if (multipart) "matrix/cairn_boundaries_v2" else "matrix/cairn_boundaries_v1"]]
+      dims <- vertices$dims
+      if (length(dims)!=2 || dims[2]!=(3+as.integer(multipart)) || dims[1]>1e6 || dims[1]<3*length(cells))
+        stop("Invalid Xenium polygon dimensions.")
+      v <- vertices[,]
+      if (!is.numeric(v) || any(!is.finite(v)) || any(v[,1]!=floor(v[,1]) | v[,1]<1 | v[,1]>length(cells)))
+        stop("Invalid Xenium vertices.")
+      if (multipart && any(v[,4]<1 | v[,4]>1e6 | v[,4]!=floor(v[,4]))) stop("Invalid polygon parts.")
+      n <- tabulate(v[,1],length(cells))
+      if (any(n<3 | n>129)) stop("Check Xenium vertex counts.")
+      attr(layers,"boundaries") <- v
+    }
+    attr(layers,"xenium_geometry") <- as.data.frame(values)
+  }
+  if (!is.list(layers) || !all(c("Gene Expression",paired) %in% names(layers))) return(layers)
+  kinds <- file[["matrix/features/feature_type"]][]
+  genes <- file[["matrix/features/name"]][]
+  for (kind in paired) {
+    ids <- genes[kinds==kind]
+    if (length(ids)<2 || anyNA(ids) || any(!nzchar(ids)) || anyDuplicated(gsub("[_|]","-",ids)))
+      stop("Velocity assays require unique, nonempty feature names.")
+    rownames(layers[[kind]]) <- ids
+  }
+  layers
 }

@@ -23,22 +23,23 @@ if (any(lengths(present) < params[["min-genes"]])) {
                paste(set_names[lengths(present) < params[["min-genes"]]], collapse = ", ")))
 }
 
-set.seed(seed)
-before <- colnames(analysis[[]])
-analysis <- AddModuleScore(analysis, features = present, name = paste0(set_names, "_score"),
-                           ctrl = params[["control-genes"]], nbin = params[["bins"]], seed = seed)
-# AddModuleScore appends an index (Name_score1, Other_score2); store the
-# plain names the researcher gave.
-added <- setdiff(colnames(analysis[[]]), before)
-score_columns <- paste0(set_names, "_score")
-for (i in seq_along(added)) {
-  analysis[[score_columns[[i]]]] <- analysis[[added[[i]], drop = TRUE]]
-  analysis[[added[[i]]]] <- NULL
-}
-
 group_column <- params[["group-column"]]
 if (!group_column %in% colnames(analysis[[]])) stop("The group column is not in the cell metadata.")
 groups <- as.character(analysis[[group_column, drop = TRUE]])
+if (anyNA(groups) || any(!nzchar(trimws(groups)))) stop("Incomplete group labels.")
+score_columns <- paste0(set_names, "_score")
+temporary <- paste0("cairnModuleTemp",seq_along(set_names))
+if (any(c(score_columns, temporary) %in% colnames(analysis[[]]))) stop("Existing module annotations would be overwritten.")
+set.seed(seed)
+analysis <- AddModuleScore(analysis, features = present, name = "cairnModuleTemp",
+                           ctrl = params[["control-genes"]], nbin = params[["bins"]], seed = seed)
+for (i in seq_along(temporary)) {
+  values <- analysis[[temporary[i], drop = TRUE]]
+  if (length(values)!=ncol(analysis) || any(!is.finite(values))) stop("Incomplete module scores.")
+  analysis[[score_columns[i]]] <- values
+  analysis[[temporary[i]]] <- NULL
+}
+
 means <- do.call(rbind, lapply(score_columns, function(column) {
   values <- analysis[[column, drop = TRUE]]
   data.frame(gene_set = sub("_score$", "", column), group = sort(unique(groups)),

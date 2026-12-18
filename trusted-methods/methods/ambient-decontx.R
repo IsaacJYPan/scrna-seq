@@ -11,9 +11,17 @@ if (!requireNamespace("celda", quietly = TRUE)) stop("celda (decontX) is not ins
 analysis <- inputs$analysis
 assay <- intersect(c("RNA", "Spatial"), Assays(analysis))[1]
 if (is.na(assay)) stop("No RNA or Spatial count assay is present.")
-joined <- JoinLayers(analysis[[assay]])
+if ("decontX_contamination" %in% names(analysis[[]]) ||
+    any(c("decontX",paste0(assay,"_original")) %in% Assays(analysis))) stop("Use the original uncorrected analysis.")
+joined <- analysis[[assay]]
+if (inherits(joined,"Assay5")) joined <- JoinLayers(joined,layers="counts")
 counts <- SeuratObject::LayerData(joined, layer = "counts")
 
+if (!setequal(colnames(counts),colnames(analysis))) stop("Counts must cover every cell.")
+counts <- counts[,colnames(analysis),drop=FALSE]
+values <- if (inherits(counts,"sparseMatrix")) counts@x else counts
+if (any(!is.finite(values)) || any(values<0) || any(values!=floor(values)) || any(Matrix::colSums(counts)==0))
+  stop("Use nonempty raw integer libraries.")
 cluster_column <- params[["cluster-column"]]
 z <- NULL
 if (nzchar(cluster_column)) {
@@ -28,6 +36,13 @@ if (nzchar(batch_column)) {
 }
 
 # --- vignette: Running DecontX -------------------------------------------
+for (labels in list(z,batch)) {
+  if (!is.null(labels) && (anyNA(labels) || any(!nzchar(trimws(labels))))) stop("Incomplete cell metadata.")
+}
+if (!is.null(z)) {
+  by_capture <- if (is.null(batch)) list(z) else split(z,batch)
+  if (any(vapply(by_capture,function(v) length(unique(v))<2,logical(1)))) stop("Each capture needs multiple populations.")
+}
 set.seed(seed)
 result <- celda::decontX(x = counts, z = z, batch = batch, maxIter = params[["max-iterations"]],
                          seed = seed, verbose = FALSE)
@@ -35,6 +50,9 @@ result <- celda::decontX(x = counts, z = z, batch = batch, maxIter = params[["ma
 corrected <- round(result$decontXcounts)
 analysis$decontX_contamination <- as.numeric(result$contamination)
 
+if (!identical(dimnames(corrected),dimnames(counts)) || any(!is.finite(analysis$decontX_contamination)) ||
+    any(analysis$decontX_contamination<0 | analysis$decontX_contamination>1) ||
+    any(Matrix::colSums(corrected)==0)) stop("Invalid corrected counts or contamination estimates.")
 if (identical(params[["apply"]], "replace-counts")) {
   # Keep the original counts as their own assay so the change is reversible.
   analysis[[paste0(assay, "_original")]] <- CreateAssay5Object(counts = counts)
