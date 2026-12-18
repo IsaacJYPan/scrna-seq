@@ -117,6 +117,35 @@ describe('trusted.method.v1 handler', () => {
     const ctx = base();
     await expect(trustedMethodHandler(ctx)).rejects.toMatchObject({ code: 'EXPERT_R_UNAVAILABLE' });
   });
+
+  it('names the exact R environment the container broker serves', async () => {
+    const { environmentFixture } = require('./_r-environment-test-utils');
+    const { manifest } = environmentFixture();
+    manifest.profileId = trusted.loadLibrary().runtimeProfileId;
+    const sent = [];
+    const ctx = {
+      ...base(),
+      getHydrationCheckpoint: vi.fn(async () => ({ analysisObjectId: 'obj_1', internalStorageKey: 'projects/proj_1/checkpoints/x.rds', checksumSha256: 'a'.repeat(64), sizeBytes: 10 })),
+      completeTrustedMethodResult: vi.fn(),
+      getExpertREnvironment: vi.fn(async () => manifest),
+      runExpertSandbox: vi.fn(async (input) => { sent.push(input); throw Object.assign(new Error('stop'), { code: 'STOP' }); }),
+    };
+    await expect(trustedMethodHandler(ctx)).rejects.toMatchObject({ code: 'STOP' });
+    expect(sent[0].environment).toEqual(require('./rEnvironment').summarizeEnvironmentManifest(manifest));
+  });
+
+  it('sends no environment where none can be read', async () => {
+    const sent = [];
+    const ctx = {
+      ...base(),
+      getHydrationCheckpoint: vi.fn(async () => ({ analysisObjectId: 'obj_1', internalStorageKey: 'projects/proj_1/checkpoints/x.rds', checksumSha256: 'a'.repeat(64), sizeBytes: 10 })),
+      completeTrustedMethodResult: vi.fn(),
+      getExpertREnvironment: vi.fn(async () => { throw Object.assign(new Error('down'), { code: 'R_ENVIRONMENT_UNAVAILABLE' }); }),
+      runExpertSandbox: vi.fn(async (input) => { sent.push(input); throw Object.assign(new Error('stop'), { code: 'STOP' }); }),
+    };
+    await expect(trustedMethodHandler(ctx)).rejects.toMatchObject({ code: 'STOP' });
+    expect(sent[0]).not.toHaveProperty('environment');
+  });
 });
 
 describe('trusted workflow packages', () => {

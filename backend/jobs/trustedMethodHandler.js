@@ -19,6 +19,7 @@ const { loadLibrary, methodByKey, resolveMethodParameters, singleMethodPackage }
 const { codedHandlerError } = require('./jobErrors');
 const { coverageFromMetrics } = require('../resourceAdmission/coverage');
 const { sanitizeCellMetadata } = require('../rBridge/summaries');
+const { pinExpertREnvironment } = require('../rEnvironment');
 
 const MAX_TOTAL_OUTPUT_BYTES = 200 * 1024 * 1024;
 const sha256 = (text) => crypto.createHash('sha256').update(text).digest('hex');
@@ -67,6 +68,19 @@ function boundedMetrics(method, metrics) {
   return summary;
 }
 
+// The server's container broker runs a request only when it names the exact R
+// environment the broker serves, as Expert R runs and workflow steps already do.
+// Where none can be read (a compute runner or Slurm, which use their own R), the
+// request goes without one and that target decides.
+async function exactEnvironment(ctx, profileId, script) {
+  const read = typeof ctx.getExpertREnvironment === 'function'
+    ? ctx.getExpertREnvironment
+    : () => require('../expertSandboxClient').getExpertREnvironment();
+  let manifest;
+  try { manifest = await read(); } catch { return null; }
+  return pinExpertREnvironment({ profileId, script }, manifest).environment;
+}
+
 // A failed run keeps R's last console lines in the job log for the project's people.
 async function runLogged(ctx, input) {
   try {
@@ -100,6 +114,7 @@ async function trustedMethodHandler(ctx) {
   const compiled = compileMethod(method, values);
   if (compiled.profileId !== loadLibrary().runtimeProfileId) throw codedHandlerError('EXPERT_R_UNAVAILABLE', 'Runtime profile mismatch.');
   const outputStorageKey = storage.projectStorageFileKey(job.projectId, 'artifacts', job.id, 'trusted-method');
+  const environment = await exactEnvironment(ctx, compiled.profileId, compiled.script);
   await ctx.heartbeat();
   const result = await runLogged(ctx, {
     jobId: job.id,
@@ -112,6 +127,7 @@ async function trustedMethodHandler(ctx) {
     privateInputs: [],
     outputStorageKey,
     workflowOutputs: compiled.outputs,
+    ...(environment ? { environment } : {}),
   });
   const files = Array.isArray(result?.workflowFiles) ? result.workflowFiles : null;
   if (!result || result.saved !== true || result.scriptSha256 !== sha256(compiled.script)
