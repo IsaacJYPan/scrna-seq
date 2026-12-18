@@ -77,6 +77,21 @@ describe('ClusterAnnotationPanel', () => {
     expect(onSave).toHaveBeenCalledTimes(1);
   });
 
+  it('leaves a cluster out instead of naming it', async () => {
+    const callApi = renderPanel({
+      callApi: vi.fn(async (path) => (path.startsWith('/meta-values') ? clusterValues : { mapped_cells: 50, left_out_cells: 5 })),
+    });
+    fireEvent.change(await screen.findByLabelText('Label for cluster 0'), { target: { value: 'T cells' } });
+    fireEvent.change(screen.getByLabelText('Label for cluster 1'), { target: { value: 'B cells' } });
+    fireEvent.click(screen.getByLabelText('Leave out cluster 10'));
+    expect(screen.getByLabelText('Label for cluster 10')).toBeDisabled();
+    fireEvent.click(screen.getByRole('button', { name: 'Apply 2 labels' }));
+    await waitFor(() => expect(callApi).toHaveBeenCalledWith('/add-meta-mapping', expect.anything(), { useCache: false }));
+    const [, options] = callApi.mock.calls.find(([path]) => path === '/add-meta-mapping');
+    expect(JSON.parse(options.body)).toMatchObject({ mapping: { 0: 'T cells', 1: 'B cells' }, exclude: ['10'] });
+    expect(await screen.findByText(/5 cells left out/)).toBeInTheDocument();
+  });
+
   it('shows R validation errors without claiming success', async () => {
     const callApi = vi.fn(async (path) => (path.startsWith('/meta-values') ? clusterValues : { error: 'Add a label for every seurat_clusters value before making it the active identity. Missing: 3' }));
     renderPanel({ callApi });

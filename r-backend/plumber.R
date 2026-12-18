@@ -2522,7 +2522,17 @@ function(res, req) {
     if (set_identity && !grepl("^[A-Za-z][A-Za-z0-9_.-]{0,63}$", new_col)) {
       stop("Choose a column name that starts with a letter and uses only letters, numbers, '.', '_' or '-' (64 characters at most).")
     }
-    list(source_col = source_col, new_col = new_col, mapping = safe_values, set_identity = set_identity)
+    # Values to leave out (for example a low-quality cluster): their cells get
+    # no label in the new column, so analyses by that column skip them.
+    exclude <- if (is.null(body$exclude)) character(0) else vapply(
+      as.list(body$exclude), public_scalar_text, character(1), name = "exclude value"
+    )
+    if (length(exclude) > MAX_PUBLIC_MAPPING_ENTRIES || anyDuplicated(exclude) ||
+        any(exclude %in% safe_names)) {
+      stop("Each value is either labelled or left out, not both.")
+    }
+    list(source_col = source_col, new_col = new_col, mapping = safe_values,
+         set_identity = set_identity, exclude = exclude)
   }, error = identity)
   if (inherits(parsed, "error")) return(public_validation_response(res, parsed))
 
@@ -2532,7 +2542,7 @@ function(res, req) {
 
   if (parsed$set_identity) {
     source_vals <- as.character(global_obj@meta.data[[source_col]])
-    unmapped <- setdiff(unique(source_vals[!is.na(source_vals)]), names(mapping))
+    unmapped <- setdiff(unique(source_vals[!is.na(source_vals)]), c(names(mapping), parsed$exclude))
     if (any(is.na(source_vals)) || length(unmapped) > 0) {
       return(public_validation_response(res, simpleError(paste0(
         "Add a label for every ", source_col, " value before making it the active identity. Missing: ",
@@ -2549,8 +2559,16 @@ function(res, req) {
     identity_levels <- NULL
     if (parsed$set_identity) {
       # Keep the researcher's label order (first appearance in the mapping).
+      # Left-out cells share one identity: Seurat needs every cell to have one.
       identity_levels <- unique(unname(mapping[names(mapping) %in% source_vals]))
-      identities <- factor(mapped_vals, levels = identity_levels)
+      identity_vals <- mapped_vals
+      if (any(source_vals %in% parsed$exclude)) {
+        left_out <- "Left out"
+        while (left_out %in% identity_levels) left_out <- paste0(left_out, " ")
+        identity_vals[source_vals %in% parsed$exclude] <- left_out
+        identity_levels <- c(identity_levels, left_out)
+      }
+      identities <- factor(identity_vals, levels = identity_levels)
       names(identities) <- colnames(global_obj)
       Idents(global_obj) <<- identities
     }
@@ -2558,6 +2576,7 @@ function(res, req) {
     list(
       message = paste0("Successfully added new metadata column: ", new_col),
       mapped_cells = sum(!is.na(mapped_vals)),
+      left_out_cells = sum(source_vals %in% parsed$exclude),
       active_identity = if (parsed$set_identity) new_col else NULL,
       identity_levels = if (is.null(identity_levels)) NULL else as.list(bounded_public_labels(identity_levels)),
       live_state = live_session_revision_state()

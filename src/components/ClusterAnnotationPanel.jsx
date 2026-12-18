@@ -35,18 +35,20 @@ export function topGenesByGroup(markers, perGroup = 5) {
   return byGroup;
 }
 
-export function validateAnnotation({ columnName, labels, clusters }) {
+export function validateAnnotation({ columnName, labels, clusters, leftOut = new Set() }) {
   const name = String(columnName || '').trim();
   if (!COLUMN_NAME_PATTERN.test(name)) {
     return 'Column name must start with a letter and use only letters, numbers, ".", "_" or "-" (64 characters at most).';
   }
   if (PROTECTED_COLUMNS.has(name)) return `"${name}" holds computed values. Choose a new column name, such as cell_type.`;
-  const missing = clusters.filter(cluster => !String(labels[cluster] || '').trim());
-  if (missing.length) return `Label every cluster before applying (${missing.length} remaining).`;
-  const tooLong = clusters.find(cluster => String(labels[cluster]).trim().length > MAX_LABEL_CHARS);
+  const named = clusters.filter(cluster => !leftOut.has(cluster));
+  if (!named.length) return 'Label at least one cluster; every cluster is left out.';
+  const missing = named.filter(cluster => !String(labels[cluster] || '').trim());
+  if (missing.length) return `Label every cluster or leave it out before applying (${missing.length} remaining).`;
+  const tooLong = named.find(cluster => String(labels[cluster]).trim().length > MAX_LABEL_CHARS);
   if (tooLong !== undefined) return `The label for cluster ${tooLong} is longer than ${MAX_LABEL_CHARS} characters.`;
   // eslint-disable-next-line no-control-regex
-  if (clusters.some(cluster => /[\u0000-\u001f\u007f]/.test(String(labels[cluster])))) return 'Labels cannot contain control characters.';
+  if (named.some(cluster => /[\u0000-\u001f\u007f]/.test(String(labels[cluster])))) return 'Labels cannot contain control characters.';
   return null;
 }
 
@@ -75,6 +77,9 @@ export default function ClusterAnnotationPanel({
 }) {
   const [clusters, setClusters] = useState([]);
   const [labels, setLabels] = useState({});
+  // Clusters to leave out, such as low-quality cells: no label, so analyses
+  // by the new column skip them.
+  const [leftOut, setLeftOut] = useState(() => new Set());
   const [columnName, setColumnName] = useState('cell_type');
   const [setIdentity, setSetIdentity] = useState(true);
   const [loading, setLoading] = useState(false);
@@ -125,8 +130,9 @@ export default function ClusterAnnotationPanel({
   // from before a change are left out rather than shown beside the wrong cells.
   const markerHints = useMemo(() => topGenesByGroup(markersOutdated ? null : markers), [markers, markersOutdated]);
   const clusterIds = clusters.map(row => row.value);
-  const validationError = clusters.length ? validateAnnotation({ columnName, labels, clusters: clusterIds }) : null;
-  const distinctLabels = new Set(clusterIds.map(cluster => String(labels[cluster] || '').trim()).filter(Boolean));
+  const validationError = clusters.length ? validateAnnotation({ columnName, labels, clusters: clusterIds, leftOut }) : null;
+  const namedIds = clusterIds.filter(cluster => !leftOut.has(cluster));
+  const distinctLabels = new Set(namedIds.map(cluster => String(labels[cluster] || '').trim()).filter(Boolean));
 
   const apply = async () => {
     if (validationError || applying) return;
@@ -134,7 +140,8 @@ export default function ClusterAnnotationPanel({
     setError(null);
     setApplied(null);
     try {
-      const mapping = Object.fromEntries(clusterIds.map(cluster => [cluster, String(labels[cluster]).trim()]));
+      const mapping = Object.fromEntries(namedIds.map(cluster => [cluster, String(labels[cluster]).trim()]));
+      const exclude = clusterIds.filter(cluster => leftOut.has(cluster));
       const data = await callApi('/add-meta-mapping', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -142,6 +149,7 @@ export default function ClusterAnnotationPanel({
           source_col: SOURCE_COLUMN,
           new_col: columnName.trim(),
           mapping,
+          ...(exclude.length ? { exclude } : {}),
           set_identity: setIdentity,
         }),
       }, { useCache: false });
@@ -149,8 +157,9 @@ export default function ClusterAnnotationPanel({
       setApplied({
         column: columnName.trim(),
         identity: setIdentity,
-        levels: Array.isArray(data?.identity_levels) ? data.identity_levels : [...distinctLabels],
+        levels: [...distinctLabels],
         mappedCells: data?.mapped_cells,
+        leftOutCells: data?.left_out_cells,
       });
     } catch (applyError) {
       setError(publicErrorMessage(applyError, 'Cluster labels could not be applied.'));
@@ -167,7 +176,7 @@ export default function ClusterAnnotationPanel({
             <Tags size={18} className="text-primary" /> Annotate clusters
           </h3>
           <p className="mt-1 max-w-3xl text-sm text-textMuted">
-            Name each cluster from its marker genes. The names are saved as a new label next to the cluster numbers, which stay as they are.
+            Name each cluster from its marker genes. The names are saved as a new label next to the cluster numbers, which stay as they are. Leave out a cluster of low-quality cells or doublets instead of naming it: its cells get no label, so comparisons by this column skip them.
           </p>
         </div>
         <button type="button" className="btn btn-secondary inline-flex items-center gap-2 text-sm" onClick={loadClusters} disabled={loading || !liveObjectAttached}>
@@ -205,6 +214,7 @@ export default function ClusterAnnotationPanel({
                   <th className="p-3">Cells</th>
                   <th className="p-3">Top markers</th>
                   <th className="p-3">Label</th>
+                  <th className="p-3">Leave out</th>
                 </tr>
               </thead>
               <tbody className="block divide-y divide-border/40 bg-surface/70 sm:table-row-group">
@@ -219,10 +229,22 @@ export default function ClusterAnnotationPanel({
                         className="input w-full"
                         aria-label={`Label for cluster ${row.value}`}
                         maxLength={MAX_LABEL_CHARS}
-                        value={labels[row.value] || ''}
-                        placeholder={index === 0 ? 'e.g. CD14+ monocytes' : undefined}
+                        value={leftOut.has(row.value) ? '' : labels[row.value] || ''}
+                        disabled={leftOut.has(row.value)}
+                        placeholder={leftOut.has(row.value) ? 'Left out' : index === 0 ? 'e.g. CD14+ monocytes' : undefined}
                         onChange={event => setLabels(current => ({ ...current, [row.value]: event.target.value }))}
                       />
+                    </td>
+                    <td className="col-span-2 text-xs text-textMuted sm:p-3">
+                      <label className="inline-flex items-center gap-2">
+                        <input type="checkbox" aria-label={`Leave out cluster ${row.value}`} checked={leftOut.has(row.value)}
+                          onChange={event => setLeftOut(current => {
+                            const next = new Set(current);
+                            if (event.target.checked) next.add(row.value); else next.delete(row.value);
+                            return next;
+                          })} />
+                        <span className="sm:hidden">Leave out</span>
+                      </label>
                     </td>
                   </tr>
                 ))}
@@ -270,6 +292,7 @@ export default function ClusterAnnotationPanel({
               </div>
               <p className="text-textMuted">
                 {applied.levels.length} cell type{applied.levels.length === 1 ? '' : 's'}: {applied.levels.join(', ')}.
+                {applied.leftOutCells > 0 && ` ${Number(applied.leftOutCells).toLocaleString()} cells left out.`}
                 {unsavedLiveChanges
                   ? ' Background runs (markers, condition comparisons, CellChat) use the labels once the analysis is saved.'
                   : ' Saved: background runs (markers, condition comparisons, CellChat) will use them.'}

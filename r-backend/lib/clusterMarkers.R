@@ -120,10 +120,14 @@ find_cluster_markers <- function(input_obj, params) {
 cluster_markers_summary <- function(markers, params, assay_use) {
   cluster_col <- markers$cluster
   group_labels <- as.character(sort(unique(cluster_col)))
-  per_group <- lapply(group_labels, function(g) list(group = g, n = as.integer(sum(cluster_col == g))))
-  per_group_preview <- max(1L, min(params$top_n, floor(256 / max(1L, length(group_labels)))))
   pct_1 <- suppressWarnings(as.numeric(markers$pct.1))
   p_adj <- suppressWarnings(as.numeric(markers$p_val_adj))
+  # Counts are of significant markers (adjusted p < 0.05): FindAllMarkers
+  # also returns every gene that only passed its min.pct and fold-change
+  # screens. A test without adjusted p-values counts every returned gene.
+  significant <- if (any(is.finite(p_adj))) is.finite(p_adj) & p_adj < 0.05 else rep(TRUE, nrow(markers))
+  per_group <- lapply(group_labels, function(g) list(group = g, n = as.integer(sum(cluster_col == g & significant))))
+  per_group_preview <- max(1L, min(params$top_n, floor(256 / max(1L, length(group_labels)))))
   common <- is.finite(pct_1) & pct_1 >= 0.25 & (!is.finite(p_adj) | p_adj < 0.05)
   ordered <- markers[order(as.character(markers$cluster), !common, -as.numeric(markers$avg_log2FC)), , drop = FALSE]
   top <- do.call(rbind, lapply(split(ordered, as.character(ordered$cluster)), function(rows) {
@@ -147,7 +151,7 @@ cluster_markers_summary <- function(markers, params, assay_use) {
     assay = assay_use,
     n_groups = length(group_labels),
     groups = as.list(group_labels),
-    n_markers_total = nrow(markers),
+    n_markers_total = as.integer(sum(significant)),
     markers_per_group = per_group,
     top_markers = top_markers
   )

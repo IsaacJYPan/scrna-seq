@@ -690,6 +690,23 @@ stopifnot(identical(as.character(global_obj$cell_type), c("T cells", "T cells", 
 stopifnot(identical(levels(Idents(global_obj)), c("Monocytes", "T cells")))
 stopifnot(identical(unname(as.character(Idents(global_obj))), as.character(global_obj$cell_type)))
 stopifnot(identical(as.character(global_obj$seurat_clusters), c("0", "0", "1", "1", "2", "2")))
+# A left-out cluster gets no label, so analyses by the column skip its cells.
+response <- new_response()
+expect_bad_request(
+  response,
+  add_meta_mapping_endpoint(response, list(body = list(
+    source_col = "seurat_clusters", new_col = "cell_type2", set_identity = TRUE,
+    mapping = list("0" = "T cells", "1" = "B cells"), exclude = list("1")
+  ))),
+  "labelled or left out"
+)
+left_out <- add_meta_mapping_endpoint(new_response(), list(body = list(
+  source_col = "seurat_clusters", new_col = "cell_type2", set_identity = TRUE,
+  mapping = list("0" = "T cells", "1" = "B cells"), exclude = list("2")
+)))
+stopifnot(is.null(left_out$error), identical(left_out$left_out_cells, 2L), identical(left_out$mapped_cells, 4L))
+stopifnot(identical(as.character(global_obj$cell_type2), c("T cells", "T cells", "B cells", "B cells", NA, NA)))
+stopifnot(identical(levels(Idents(global_obj)), c("T cells", "B cells", "Left out")))
 global_obj <- bounds_obj_before_annotation
 
 # Render errors after opening a device must close it and unlink the temp image.

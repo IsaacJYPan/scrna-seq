@@ -519,13 +519,13 @@ export default function DifferentialExpression({
             <div className="space-y-5">
               <div className="grid grid-cols-1 gap-3 md:grid-cols-3">
                 <SummaryMetric label="Groups" value={summary.nGroups ?? summary.groups?.length ?? 'NA'} detail={summary.groups?.length ? 'One tab each below' : 'Not reported'} />
-                <SummaryMetric label="Marker genes" value={Number.isFinite(summary.nMarkersTotal) ? summary.nMarkersTotal.toLocaleString() : 'NA'} detail="Across all groups" />
+                <SummaryMetric label="Marker genes" value={Number.isFinite(summary.nMarkersTotal) ? summary.nMarkersTotal.toLocaleString() : 'NA'} detail="Adjusted p below 0.05, across all groups" />
                 <SummaryMetric label="Grouped by" value={groupByLabel(summary.groupBy || resolvedParams.groupBy)} detail="Each group compared with all other cells" />
               </div>
 
               {Array.isArray(summary.markersPerGroup) && summary.markersPerGroup.length > 0 && (
                 <details className="rounded border border-border bg-black/10 p-4">
-                  <summary className="cursor-pointer text-sm font-bold text-text">Number of marker genes in each group</summary>
+                  <summary className="cursor-pointer text-sm font-bold text-text">Number of significant marker genes in each group</summary>
                   <div className="mt-3 flex flex-wrap gap-2">
                     {summary.markersPerGroup.map(row => (
                       <span key={row.group} className="rounded border border-border bg-surface px-3 py-1 text-xs text-textMuted">
