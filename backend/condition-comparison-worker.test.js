@@ -57,7 +57,7 @@ describe('condition pseudobulk worker contract', () => {
             tested_cell_type_count: 2, tested_gene_count: 1000, significant_result_count: 12,
             skipped_cell_types: [], warnings: [],
             package_versions: { r: '4.5.3', seurat: '5.3.1', edger: '4.8.0', limma: '3.66.0' },
-            top_results: [{ cell_type: 'T', gene: 'IL7R', log_fc: 1.2, p_value: 0.001, fdr: 0.01 }],
+            top_results: [{ cell_type: 'T', gene: 'IL7R', log_fc: 1.2, log_cpm: 5.5, p_value: 0.001, fdr: 0.01 }],
             raw_counts: [[1, 2]], storage_key: 'secret',
           },
           result: { saved: true, checksum_sha256: 'a'.repeat(64), size_bytes: 500, n_rows: 2000 },
@@ -75,7 +75,7 @@ describe('condition pseudobulk worker contract', () => {
       job_type: 'condition.pseudobulk_de.v1', output_storage_key: 'projects/proj_abc/artifacts/job_def/condition-pseudobulk-de.csv',
     });
     expect(descriptor.summary.topResults[0]).toEqual({
-      cellType: 'T', gene: 'IL7R', logFc: 1.2, pValue: 0.001, fdr: 0.01,
+      cellType: 'T', gene: 'IL7R', logFc: 1.2, logCpm: 5.5, pValue: 0.001, fdr: 0.01,
     });
     expect(descriptor.summary.modelFormula).toBe('~ condition');
     expect(descriptor.summary.countAssay).toBe('RNA');

@@ -645,6 +645,7 @@ function sanitizeConditionComparisonSummary(body) {
         cellType: sanitizeRuntimeField(row && row.cell_type, 100),
         gene: sanitizeRuntimeField(row && row.gene, 100),
         logFc: sanitizeStatNumber(row && row.log_fc),
+        logCpm: sanitizeStatNumber(row && row.log_cpm),
         pValue: sanitizeStatNumber(row && row.p_value),
         fdr: sanitizeStatNumber(row && row.fdr),
       }))

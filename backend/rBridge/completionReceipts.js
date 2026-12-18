@@ -545,7 +545,8 @@ function validateReceiptPayloadSchema(jobType, payload) {
       throw codedError('R_COMPLETION_RECEIPT_INVALID', 'Completion receipt is invalid.');
     }
     for (const row of payload.summary.top_results) {
-      assertExactObjectKeys(row, ['cell_type', 'gene', 'log_fc', 'p_value', 'fdr']);
+      // Older runners send the row without log_cpm.
+      assertAllowedObjectKeys(row, ['cell_type', 'gene', 'log_fc', 'log_cpm', 'p_value', 'fdr'], ['cell_type', 'gene', 'log_fc', 'p_value', 'fdr']);
     }
     return;
   }

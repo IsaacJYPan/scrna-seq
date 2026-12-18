@@ -1,3 +1,7 @@
+# Average log2 counts per million below which a gene is listed after the rest
+# in the result preview.
+TOP_RESULT_MIN_LOG_CPM <- 1
+
 normalize_condition_pseudobulk_design <- function(value) {
   samples_value <- if (is.list(value)) value$samples else NULL
   if (is.data.frame(samples_value)) {
@@ -278,11 +282,15 @@ run_condition_pseudobulk_de <- function(input_obj, design) {
   )
   if (nrow(result_table) > 500000L) stop("Pseudobulk result exceeds the supported row limit.")
   significant <- result_table[is.finite(result_table$fdr) & result_table$fdr <= 0.05, , drop = FALSE]
-  top <- head(result_table[order(result_table$fdr, result_table$p_value, na.last = TRUE), , drop = FALSE], 50L)
+  # The preview lists well-expressed genes first: a gene made at a very low
+  # level in one condition and not the other gets a huge fold change and a
+  # small p-value, yet says little. The full table keeps every gene.
+  low_expression <- !is.finite(result_table$log_cpm) | result_table$log_cpm < TOP_RESULT_MIN_LOG_CPM
+  top <- head(result_table[order(low_expression, result_table$fdr, result_table$p_value, na.last = TRUE), , drop = FALSE], 50L)
   top_results <- lapply(seq_len(nrow(top)), function(index) list(
     cell_type = as.character(top$cell_type[[index]]), gene = as.character(top$gene[[index]]),
-    log_fc = as.numeric(top$log_fc[[index]]), p_value = as.numeric(top$p_value[[index]]),
-    fdr = as.numeric(top$fdr[[index]])
+    log_fc = as.numeric(top$log_fc[[index]]), log_cpm = as.numeric(top$log_cpm[[index]]),
+    p_value = as.numeric(top$p_value[[index]]), fdr = as.numeric(top$fdr[[index]])
   ))
   list(
     table = result_table,

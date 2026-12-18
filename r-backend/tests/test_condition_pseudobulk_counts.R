@@ -89,6 +89,11 @@ check(
   identical(as.matrix(selected$counts), as.matrix(LayerData(obj, assay = "RNA", layer = "counts")))
 )
 
+# The preview lists well-expressed genes before very lowly expressed ones.
+top_cpm <- vapply(reference$summary$top_results, function(row) row$log_cpm, numeric(1))
+low <- !is.finite(top_cpm) | top_cpm < TOP_RESULT_MIN_LOG_CPM
+check("top results carry average expression", length(top_cpm) > 0 && all(is.finite(top_cpm)))
+check("well-expressed genes come first in the preview", !any(diff(as.integer(low)) < 0))
 sct_result <- run_condition_pseudobulk_de(sct_obj, design)
 check("SCT-default run reports the RNA count assay", identical(sct_result$summary$count_assay, "RNA"))
 check(

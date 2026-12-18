@@ -711,6 +711,7 @@ export function ContrastResult({ result }) {
                 <th className="py-1 pr-3">Cell group</th>
                 <th className="py-1 pr-3">Gene</th>
                 <th className="py-1 pr-3" title="Positive means higher in the first condition.">log2 fold change</th>
+                <th className="py-1 pr-3" title="Average expression, as log2 counts per million. Below 1 is a very low level.">Expression (log CPM)</th>
                 <th className="py-1 pr-3" title="Raw p-value">p-value</th>
                 <th className="py-1 pr-3" title="False discovery rate: the p-value adjusted for testing many genes. Below 0.05 counts as significant.">Adjusted p</th>
               </tr>
@@ -721,6 +722,7 @@ export function ContrastResult({ result }) {
                   <td className="py-1 pr-3">{row.cellType}</td>
                   <td className="py-1 pr-3 font-semibold">{row.gene}</td>
                   <td className="py-1 pr-3 font-mono">{formatStat(row.logFc)}</td>
+                  <td className="py-1 pr-3 font-mono">{row.logCpm == null ? '—' : formatStat(row.logCpm)}</td>
                   <td className="py-1 pr-3 font-mono">{formatStat(row.pValue)}</td>
                   <td className="py-1 pr-3 font-mono">{formatStat(row.fdr)}</td>
                 </tr>
@@ -730,7 +732,7 @@ export function ContrastResult({ result }) {
         </div>
       )}
       <p className="mt-2 text-xs text-textMuted">
-        Top 15 shown. The full table is in Runs &amp; results.
+        Top 15 shown; genes expressed at a very low level (below 1 log CPM) come after the rest, because a tiny gene can show a huge fold change. The full table is in Runs &amp; results.
       </p>
     </div>
   );
