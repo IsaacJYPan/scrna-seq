@@ -20,6 +20,7 @@ import { useTabParams } from '../hooks/useTabParams';
 import { usePipelineStep } from '../hooks/usePipelineStep';
 import { publicErrorMessage } from '../publicError';
 import PageHeader from '../components/PageHeader';
+import NextStepButton from '../components/NextStepButton';
 
 const QC_METRICS = {
   'percent.mt': { label: 'Mitochondrial RNA', format: '.2f', suffix: '%' },
@@ -431,13 +432,14 @@ export default function QualityControl({ callApi, datasetInfo, currentProvId, op
           <button
             onClick={handleFiltering}
             disabled={!canMutate || filtering || !distributions || Boolean(validationError)}
-            className={`btn ${(result || pipelineState?.qc) ? 'bg-success/20 text-text border border-success hover:bg-success/30' : 'btn-primary'} flex items-center justify-center gap-2`}
+            className={`btn ${(result || pipelineState?.qc) ? 'btn-secondary' : 'btn-primary'} flex items-center justify-center gap-2`}
           >
             {filtering && <span className="animate-spin border-2 border-white border-t-transparent rounded-full w-4 h-4"></span>}
             {!filtering && (result || pipelineState?.qc) && <ShieldCheck size={18} />}
             {!filtering && !result && !pipelineState?.qc && <SlidersHorizontal size={18} />}
             {filtering ? 'Filtering…' : (result || pipelineState?.qc) ? 'Filter again' : 'Filter cells'}
           </button>
+          <NextStepButton step="qc" done={Boolean(pipelineState?.qc) && !filtering} setActiveTab={setActiveTab} />
         </>} />
 
       {canMutate && laterSteps.length > 0 && (

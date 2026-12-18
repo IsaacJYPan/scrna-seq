@@ -1,5 +1,6 @@
 import './analysisUi.css';
 import PageHeader from '../components/PageHeader';
+import NextStepButton from '../components/NextStepButton';
 import React from 'react';
 import { Network, AlertTriangle, FileText, ChevronRight } from 'lucide-react';
 import LiveUnavailable from '../components/LiveUnavailable';
@@ -158,6 +159,7 @@ export default function Clustering({ callApi, datasetInfo, currentProvId: _curre
             {running && <span className="animate-spin border-2 border-white border-t-transparent rounded-full w-4 h-4"></span>}
             {result || hasSavedClusters ? 'Run again' : 'Run clustering'}
           </button>
+          <NextStepButton step="cluster" done={Boolean(result || hasSavedClusters) && !running} setActiveTab={setActiveTab} />
         </>} />
 
       {error && (

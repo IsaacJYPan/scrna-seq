@@ -93,6 +93,7 @@ export default function PipelineManager({
   userId,
   unsavedLiveChanges = false,
   onExpertRSubmitted,
+  pipelineState = null,
 }) {
   const activeProjectId = currentWs?.selectedProjectId || datasetInfo?.projectId || currentWs?.projects?.[0]?.id || null;
   const activeProject = (currentWs?.projects || []).find(project => project.id === activeProjectId) || null;
@@ -303,6 +304,7 @@ export default function PipelineManager({
                 datasetUploadsEnabled={deploymentPolicy.datasetUploadsEnabled !== false}
                 canWriteProject={canWriteProject}
                 userId={userId}
+                pipelineState={pipelineState}
               />
             </TabPanel>}
             <TabPanel idPrefix="pipelines" id="catalog" selected={activeSection}>

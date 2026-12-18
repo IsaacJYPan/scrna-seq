@@ -133,6 +133,7 @@ export function SeuratPipelinePanel({
   datasetUploadsEnabled = true,
   canWriteProject = false,
   userId,
+  pipelineState = null,
 }) {
   const [analysisApproach, setAnalysisApproach] = useState('import');
   React.useEffect(() => {
@@ -1329,7 +1330,7 @@ export function SeuratPipelinePanel({
                   {targetSelector}
                   <button type="button" className="btn btn-secondary text-sm" onClick={() => selectApproach('import')}>Change files</button>
                   <button type="button" onClick={() => launchPipeline({ preview: true })} disabled={!canPreview}
-                    className="btn btn-primary text-sm disabled:opacity-50">Preview QC first</button>
+                    className={`btn ${guidedReady ? 'btn-secondary' : 'btn-primary'} text-sm disabled:opacity-50`}>{guidedReady ? 'Preview QC again' : 'Preview QC first'}</button>
                 </div>
               </div>
             )}
@@ -1362,16 +1363,24 @@ export function SeuratPipelinePanel({
                 ['cluster', 'Cluster', 'Compare groups and adjust resolution.'],
                 ['umap', 'UMAP', 'Review the cell embedding; color it by sample to check for batch effects.'],
                 ['integrate', 'Integration (if needed)', 'If cells separate by sample, correct with Harmony, then re-run Cluster and UMAP.'],
-              ].map(([route, title, description], index) => (
+              ].map(([route, title, description], index, steps) => {
+                const done = route !== 'inspect' && Boolean(pipelineState?.[route]);
+                // The first core step not yet run is the one to do next.
+                const nextRoute = steps.find(([r]) => r !== 'inspect' && r !== 'integrate' && !pipelineState?.[r])?.[0];
+                const isNext = Boolean(pipelineState) && route === nextRoute;
+                return (
                 <li key={route} className="flex flex-wrap items-center justify-between gap-3 p-4">
                   <div className="flex min-w-0 flex-1 items-baseline gap-3">
                     <span className="pipeline-step-number" aria-hidden="true">{index + 1}.</span>
                     <h4 className="font-semibold text-text">{title} <InfoTip label={`About ${title}`}>{description}</InfoTip></h4>
+                    {done && <span className="text-xs font-medium text-success">Done</span>}
+                    {isNext && <span className="text-xs font-medium text-primary">Next</span>}
                   </div>
                   <button type="button" onClick={() => openGuidedStep(route)}
-                    className="btn btn-secondary text-sm" aria-label={`Open ${title}`}>Open</button>
+                    className={`btn ${isNext ? 'btn-primary' : 'btn-secondary'} text-sm`} aria-label={`Open ${title}`}>Open</button>
                 </li>
-              ))}
+                );
+              })}
             </ol>
             )}
           </div>

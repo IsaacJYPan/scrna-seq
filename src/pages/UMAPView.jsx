@@ -1,6 +1,7 @@
 import { GroupInspector, CameraDownload } from './MapTools';
 import DetailsPopover from '../components/DetailsPopover';
 import PageHeader from '../components/PageHeader';
+import NextStepButton from '../components/NextStepButton';
 import { clusterPalette } from '../clusterColors';
 import React, { useState, useCallback, useEffect } from 'react';
 import { Layers, Info, SlidersHorizontal, AlertTriangle, ImageDown, FileText } from 'lucide-react';
@@ -498,6 +499,7 @@ export default function UMAPView({ callApi, datasetInfo, pcaProvId, clusterProvI
               ? 'Run again'
               : `Run ${nComponents}D UMAP`}
           </button>}
+          <NextStepButton step="umap" done={Boolean(pipelineState?.umap) && !running} setActiveTab={setActiveTab} />
         </>} />
 
       {deploymentPolicy?.demoMode && isPbmcTutorial && (

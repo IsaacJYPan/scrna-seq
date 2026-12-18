@@ -3,6 +3,7 @@ import { AlertTriangle, ChevronRight, FileText, SlidersHorizontal, Sparkles } fr
 import { useTabParams } from '../hooks/useTabParams';
 import { usePipelineStep } from '../hooks/usePipelineStep';
 import PageHeader from '../components/PageHeader';
+import NextStepButton from '../components/NextStepButton';
 
 export function savedNormalizationText(saved) {
   const method = saved?.method === 'SCTransform' ? 'SCTransform' : saved?.method === 'LogNormalize' ? 'log normalize' : null;
@@ -86,12 +87,13 @@ export default function Normalization({ callApi, datasetInfo, currentProvId: _cu
           <button
             onClick={() => runNormalization(false)}
             disabled={running || Boolean(validationError)}
-            className="btn btn-primary flex items-center justify-center gap-2"
+            className={`btn ${pipelineState?.normalize ? 'btn-secondary' : 'btn-primary'} flex items-center justify-center gap-2`}
           >
             {running && <span className="animate-spin border-2 border-white border-t-transparent rounded-full w-4 h-4"></span>}
             {running ? 'Normalizing…' : pipelineState?.normalize ? 'Run again' : 'Run normalization'}
           </button>
           )}
+          <NextStepButton step="normalize" done={Boolean(pipelineState?.normalize) && !running} setActiveTab={setActiveTab} />
         </>} />
 
       {error && (
