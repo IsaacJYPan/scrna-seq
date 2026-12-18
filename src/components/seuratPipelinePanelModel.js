@@ -111,9 +111,35 @@ export function spatialSectionsValid(sections) {
     && new Set(sections.map(section => String(section.sampleName).trim().toLowerCase())).size === sections.length;
 }
 
+// What is left to fill in before a multi-sample run can start, or null.
+export function multiSampleNextStep(rows, { max }) {
+  if (rows.length < 2) return 'Add at least one more sample file.';
+  if (rows.length > max) return `Remove samples: a run takes at most ${max}.`;
+  const badName = rows.find(row => !isValidMultiSampleLabel(row.sampleName));
+  if (badName) return 'Sample names must be 1-80 characters: letters, numbers, spaces, periods, underscores or hyphens.';
+  const names = rows.map(row => String(row.sampleName || '').trim().toLocaleLowerCase('en-US'));
+  if (new Set(names).size !== names.length) return 'Give each sample a different name.';
+  const badLabel = rows.find(row => String(row.conditionName || '').trim() && !isValidMultiSampleLabel(row.conditionName))
+    || rows.find(row => !isValidMultiSampleLabel(row.donorCode, { optional: true }) || !isValidMultiSampleLabel(row.batch, { optional: true }));
+  if (badLabel) return 'Conditions, donors and batches must be 1-80 characters: letters, numbers, spaces, periods, underscores or hyphens.';
+  const unassigned = rows.filter(row => !String(row.conditionName || '').trim());
+  if (unassigned.length) {
+    const shown = unassigned.slice(0, 3).map(row => row.sampleName).join(', ');
+    return `Next: choose a condition for ${shown}${unassigned.length > 3 ? ` and ${unassigned.length - 3} more` : ''}.`;
+  }
+  const conditions = new Set(rows.map(row => String(row.conditionName).trim().toLocaleLowerCase('en-US')));
+  if (conditions.size < 2) return 'Assign at least two different conditions.';
+  return null;
+}
+
+// Cell Ranger and GEO names carry the accession and matrix type around the
+// sample's own name (GSM4475049_C52_filtered_feature_bc_matrix.h5 → C52).
 export function defaultSampleName(dataset) {
   const raw = String(dataset?.originalFilename || dataset?.name || 'sample')
     .replace(/\.h5$/i, '')
+    .replace(/^GSM\d+[_-]/i, '')
+    .replace(/^(?:filtered|raw)_(?:feature|gene)_bc_matri(?:x|ces)$/i, 'sample')
+    .replace(/[_.-](?:filtered|raw)_(?:feature|gene)_bc_matri(?:x|ces)(?:_h5)?$/i, '')
     .replace(/[^A-Za-z0-9 ._-]+/g, '_')
     .trim()
     .slice(0, 80);

@@ -15,7 +15,7 @@ import QueuedComputeNote from './QueuedComputeNote';
 import { useSlurmTarget } from '../hooks/useSlurmTarget';
 import {
   datasetReadyForWorkflow, datasetResearchStatus, summaryDisplayEntries, qcLossWarning, CLASSIC_VISIUM_REQUIRED_FILES,
-  MAX_MULTI_SAMPLE_INPUTS, isValidMultiSampleLabel, datasetValidationMessages, defaultSampleName,
+  MAX_MULTI_SAMPLE_INPUTS, isValidMultiSampleLabel, datasetValidationMessages, defaultSampleName, multiSampleNextStep,
   MAX_SPATIAL_SECTIONS, defaultSectionName, spatialSectionsValid,
   safeMessage, isSupportedTenxH5File, isSupportedClassicVisiumZipFile, DEFAULT_SEURAT_PIPELINE_PARAMS, pipelineDefaults, pipelineDefaultsSummary,
   SEURAT_NUMERIC_CONTROLS, rawDatasetObjectName, scrubEmptyParams, runInputLabel, pipelineSettingProblems,
@@ -111,6 +111,14 @@ function StatusPill({ label, tone = 'slate' }) {
 }
 
 const approaches = [['import', 'Import data'], ['guided', 'Inspect step by step'], ['automatic', 'Run whole pipeline']];
+
+const MULTI_SAMPLE_WORKFLOW = Object.freeze({
+  datasetFileType: 'tenx_h5',
+  jobType: 'seurat.multisample.v1',
+  sourceType: 'tenx_h5_multisample_dataset',
+  formatLabel: 'two or more 10x Genomics filtered feature-barcode matrix HDF5 files (.h5)',
+  shortFormatLabel: 'Multi-sample 10x HDF5',
+});
 
 export function SeuratPipelinePanel({
   activeProjectId,
@@ -225,13 +233,7 @@ export function SeuratPipelinePanel({
     sourceType: 'classic_visium_dataset',
     formatLabel: '10x Visium or Visium HD Space Ranger output as a ZIP',
     shortFormatLabel: 'Visium ZIP',
-  } : multiSampleMode ? {
-    datasetFileType: 'tenx_h5',
-    jobType: 'seurat.multisample.v1',
-    sourceType: 'tenx_h5_multisample_dataset',
-    formatLabel: 'two or more 10x Genomics filtered feature-barcode matrix HDF5 files (.h5)',
-    shortFormatLabel: 'Multi-sample 10x HDF5',
-  } : {
+  } : multiSampleMode ? MULTI_SAMPLE_WORKFLOW : {
     datasetFileType: 'tenx_h5',
     jobType: 'seurat.pipeline.v1',
     sourceType: 'tenx_h5_dataset',
@@ -336,6 +338,9 @@ export function SeuratPipelinePanel({
     setActiveTab?.('qc');
   };
 
+  // Files uploaded in this view. A list load that started before an upload
+  // finished (switching mode for a multi-file upload starts one) keeps them.
+  const uploadedHereRef = React.useRef(new Set());
   const loadDatasets = React.useCallback(async () => {
     if (!activeProjectId) {
       setDatasets([]);
@@ -347,10 +352,16 @@ export function SeuratPipelinePanel({
     setDatasetStatus(prev => ({ ...prev, loading: true, error: null }));
     try {
       const rows = await api.listDatasets(activeProjectId, { fileType: workflow.datasetFileType });
-      const next = Array.isArray(rows) ? rows : [];
-      setDatasets(next);
+      const listed = Array.isArray(rows) ? rows : [];
+      let next = listed;
+      setDatasets(prev => {
+        next = [...listed, ...prev.filter(dataset => uploadedHereRef.current.has(dataset.id)
+          && !listed.some(row => row.id === dataset.id))];
+        return next;
+      });
       if (multiSampleMode) {
-        setMultiSampleRows(prev => prev.filter(row => next.some(dataset => dataset.id === row.datasetId)));
+        setMultiSampleRows(prev => prev.filter(row => uploadedHereRef.current.has(row.datasetId)
+          || listed.some(dataset => dataset.id === row.datasetId)));
       } else {
         setSelectedDatasetId(prev => (next.some(dataset => dataset.id === prev && datasetReadyForWorkflow(dataset))
           ? prev : (next.find(datasetReadyForWorkflow)?.id || '')));
@@ -494,8 +505,12 @@ export function SeuratPipelinePanel({
       return;
     }
     if (files.length === 0) return;
-    const selectedFiles = multiSampleMode ? files : files.slice(0, 1);
-    if (multiSampleMode && multiSampleRows.length + selectedFiles.length > MAX_MULTI_SAMPLE_INPUTS) {
+    // Choosing several .h5 files means several samples, whichever mode was showing.
+    const switchToMulti = !spatialMode && !multiSampleMode && files.length > 1;
+    if (switchToMulti) selectWorkflowMode('multisample');
+    const asMulti = multiSampleMode || switchToMulti;
+    const selectedFiles = asMulti ? files : files.slice(0, 1);
+    if (asMulti && (switchToMulti ? 0 : multiSampleRows.length) + selectedFiles.length > MAX_MULTI_SAMPLE_INPUTS) {
       setDatasetStatus({
         loading: false,
         uploading: false,
@@ -525,13 +540,15 @@ export function SeuratPipelinePanel({
     try {
       const knownDatasets = [...datasets];
       for (const file of selectedFiles) {
+        const uploadWorkflow = switchToMulti ? MULTI_SAMPLE_WORKFLOW : workflow;
         const created = await api.uploadDataset(activeProjectId, file, {
-          supportedWorkflow: workflow.jobType,
-          supportedFormat: workflow.formatLabel,
-        }, workflow.datasetFileType);
+          supportedWorkflow: uploadWorkflow.jobType,
+          supportedFormat: uploadWorkflow.formatLabel,
+        }, uploadWorkflow.datasetFileType);
+        uploadedHereRef.current.add(created.id);
         setDatasets(prev => [created, ...prev.filter(dataset => dataset.id !== created.id)]);
         knownDatasets.push(created);
-        if (multiSampleMode) {
+        if (asMulti) {
           setMultiSampleRows(prev => prev.some(row => (
             row.datasetId === created.id
             || (created.sha256 && knownDatasets.find(dataset => dataset.id === row.datasetId)?.sha256 === created.sha256)
@@ -961,12 +978,12 @@ export function SeuratPipelinePanel({
                     ? 'Uploading...'
                     : spatialMode
                       ? 'Upload Visium .zip'
-                      : multiSampleMode ? 'Upload sample .h5 files' : 'Upload 10x .h5'}
+                      : multiSampleMode ? 'Upload sample .h5 files' : 'Upload 10x .h5 files'}
                   <input
                     data-testid="seurat-pipeline-upload"
                     type="file"
                     accept={spatialMode ? '.zip' : '.h5'}
-                    multiple={multiSampleMode}
+                    multiple={!spatialMode}
                     className="sr-only"
                     disabled={datasetStatus.uploading || !canWriteProject}
                     onChange={uploadDataset}
@@ -1193,11 +1210,11 @@ export function SeuratPipelinePanel({
                     </p>
                   ))}
                   {multiSampleRows.length === 0 && (
-                    <p className="mt-2">Upload one .h5 file per sample. Each file then appears in the Input files list, where you tick it and choose its condition. Conditions are set up under Study design.</p>
+                    <p className="mt-2">Upload one .h5 file per sample. Each file then appears in the Input files list, where you name it and choose its condition.</p>
                   )}
                   {multiSampleRows.length > 0 && !multiSampleDesignValid && duplicateMultiSampleFiles.length === 0 && (
-                    <p className="mt-2 text-amber-800 dark:text-amber-200">
-                      Select 2-{MAX_MULTI_SAMPLE_INPUTS} datasets, enter unique sample names, and assign at least two conditions. Labels must be 1-80 characters and use letters, numbers, spaces, periods, underscores, or hyphens.
+                    <p className="mt-2 text-textMuted" role="status">
+                      {multiSampleNextStep(multiSampleRows, { max: MAX_MULTI_SAMPLE_INPUTS })}
                     </p>
                   )}
                   {multiSampleDesignValid && [...multiSampleConditionCounts.values()].some(count => count < 2) && (

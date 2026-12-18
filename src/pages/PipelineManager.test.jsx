@@ -195,7 +195,7 @@ describe('PipelineManager', () => {
     } });
     const ui = within(await screen.findByTestId('seurat-pipeline-panel'));
     fireEvent.click(ui.getByRole('tab', { name: 'Inspect step by step' }));
-    for (const [name, route] of [['Inspect', 'inspect'], ['Quality control', 'qc'], ['Normalize', 'normalize'], ['Integration (optional)', 'integrate'], ['PCA', 'pca'], ['Cluster', 'cluster'], ['UMAP', 'umap']]) {
+    for (const [name, route] of [['Inspect', 'inspect'], ['Quality control', 'qc'], ['Normalize', 'normalize'], ['PCA', 'pca'], ['Cluster', 'cluster'], ['UMAP', 'umap'], ['Integration (if needed)', 'integrate']]) {
       fireEvent.click(ui.getByRole('button', { name: `Open ${name}`, exact: true }));
       expect(props.onSelectAnalysisObject).toHaveBeenLastCalledWith('proj_1', 'ao_abc123');
       expect(props.setActiveTab).toHaveBeenLastCalledWith(route);
@@ -896,7 +896,8 @@ describe('PipelineManager', () => {
       datasetInfo: null,
     });
 
-    fireEvent.click(await screen.findByRole('button', { name: 'Single-cell RNA, several samples' }));
+    // Choosing several files switches to the several-samples mode by itself.
+    expect(await screen.findByRole('button', { name: 'Single-cell RNA, several samples' })).toHaveAttribute('aria-pressed', 'false');
     const files = [
       new File(['h5'], 'control_1.h5'),
       new File(['h5'], 'control_2.h5'),
@@ -907,6 +908,7 @@ describe('PipelineManager', () => {
 
     expect(await screen.findByText('control_1.h5')).toBeInTheDocument();
     expect(await screen.findByText('treated_2.h5')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Single-cell RNA, several samples' })).toHaveAttribute('aria-pressed', 'true');
     fireEvent.change(screen.getByLabelText('Condition for control_1.h5'), { target: { value: 'control' } });
     fireEvent.change(screen.getByLabelText('Condition for control_2.h5'), { target: { value: 'control' } });
     fireEvent.change(screen.getByLabelText('Condition for treated_1.h5'), { target: { value: 'treated' } });
@@ -917,7 +919,7 @@ describe('PipelineManager', () => {
     fireEvent.click(screen.getByRole('checkbox', { name: 'Also record donor and batch' }));
     fireEvent.change(screen.getByLabelText('Donor code for control_1.h5'), { target: { value: 'donor/1' } });
     expect(screen.queryByRole('button', { name: 'Continue step by step' })).toBeNull();
-    expect(screen.getByText(/Labels must be 1-80 characters/i)).toBeInTheDocument();
+    expect(screen.getByText(/donors and batches must be 1-80 characters/i)).toBeInTheDocument();
     fireEvent.change(screen.getByLabelText('Donor code for control_1.h5'), { target: { value: 'donor_1' } });
     fireEvent.click(screen.getByRole('tab', { name: 'Run whole pipeline' }));
     const launch = screen.getByRole('button', { name: 'Run pipeline' });
