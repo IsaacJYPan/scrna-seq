@@ -45,7 +45,7 @@ function derivedAnalysisDisplayName(sourceName, kind, createdAt) {
 // (its time is in the history). The one setting names carry, the clustering
 // resolution, follows the live analysis.
 // The part after " · " in a generated name says how far the analysis went.
-const GENERATED_STAGE = /\s+\u00b7\s+(?:raw cells|QC preview|QC filtered|normalized|PCA|(?:spatial )?clusters \([^)]*\))$/i;
+const GENERATED_STAGE = /\s+\u00b7\s+(?:raw cells|QC preview|QC filtered|normalized|PCA|(?:spatial )?(?:clusters|cell types) \([^)]*\))$/i;
 const STAGE_LABELS = { raw: 'raw cells', qc: 'QC filtered', normalize: 'normalized', pca: 'PCA' };
 
 function savedVersionDisplayName(sourceName, { resolution, stage, cells } = {}) {
@@ -53,10 +53,16 @@ function savedVersionDisplayName(sourceName, { resolution, stage, cells } = {}) 
   // Re-running an earlier step (QC again, say) drops later results, so a
   // generated name follows the steps the saved data has actually been through.
   const label = STAGE_LABELS[stage];
+  // Clusters named as cell types (set as the current identities) show as
+  // "cell types"; going back to cluster numbers shows "clusters" again.
+  const grouping = stage === 'annotate' ? 'cell types' : 'clusters';
   if (label && GENERATED_STAGE.test(name)) name = name.replace(GENERATED_STAGE, ` \u00b7 ${label}`);
-  else if ((stage === 'cluster' || stage === 'umap') && GENERATED_STAGE.test(name) && !/clusters \(/i.test(name)
-    && typeof resolution === 'number' && Number.isFinite(resolution)) {
-    name = name.replace(GENERATED_STAGE, ` \u00b7 clusters (resolution ${resolution})`);
+  else if (['cluster', 'umap', 'annotate'].includes(stage) && GENERATED_STAGE.test(name)) {
+    if (/(?:clusters|cell types) \(/i.test(name)) {
+      name = name.replace(/\b(?:clusters|cell types) \(([^)]*)\)$/i, `${grouping} ($1)`);
+    } else if (typeof resolution === 'number' && Number.isFinite(resolution)) {
+      name = name.replace(GENERATED_STAGE, ` \u00b7 ${grouping} (resolution ${resolution})`);
+    }
   }
   if (typeof resolution === 'number' && Number.isFinite(resolution)) {
     const value = String(Math.round(resolution * 1000) / 1000);
@@ -64,7 +70,7 @@ function savedVersionDisplayName(sourceName, { resolution, stage, cells } = {}) 
   }
   // The count follows the saved data (removing cells changes it). Other run
   // settings are left out: a step run since then may have used different ones.
-  name = name.replace(/( \u00b7 (?:spatial )?clusters \()([^)]*)\)$/, (match, start, details) => {
+  name = name.replace(/( \u00b7 (?:spatial )?(?:clusters|cell types) \()([^)]*)\)$/, (match, start, details) => {
     const kept = details.split(/, (?!\d{3}\b)/)
       .filter((part) => !/^(?:[\d,]+ (?:cells|spots|variable genes|PCs)|SCTransform)$/.test(part));
     const unit = start.includes('spatial') ? 'spots' : 'cells';

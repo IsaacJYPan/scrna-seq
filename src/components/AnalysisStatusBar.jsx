@@ -11,7 +11,18 @@ const PHASE_LABEL = {
   pending: 'Still saving…', completed: 'All changes saved', error: 'Changes not saved',
 };
 
-export default function AnalysisStatusBar({ datasetInfo, unsavedLiveChanges, checkpointSaveState, checkpointSaveBusy, onSave, onOpenHistory, reopening = false }) {
+// The part after " · " in a generated version name says how far the analysis
+// went. Until a step's changes are saved, show the stage the live analysis is at.
+const GENERATED_STAGE = /\s+\u00b7\s+(?:uploaded files|raw cells|QC preview|QC filtered|normalized|PCA|integrated|(?:spatial )?(?:clusters|cell types) \([^)]*\))$/i;
+const LIVE_STAGE = { qc: 'QC filtered', normalize: 'normalized', pca: 'PCA', integrate: 'integrated', cluster: 'clusters', umap: 'clusters' };
+
+export function liveDisplayName(name, { unsaved, step }) {
+  const stage = unsaved ? LIVE_STAGE[step] : null;
+  if (!stage || !name || !GENERATED_STAGE.test(name)) return name;
+  return name.replace(GENERATED_STAGE, ` \u00b7 ${stage} (saving)`);
+}
+
+export default function AnalysisStatusBar({ datasetInfo, unsavedLiveChanges, lastLiveStep = null, checkpointSaveState, checkpointSaveBusy, onSave, onOpenHistory, reopening = false }) {
   if (!datasetInfo) return null;
   const phase = checkpointSaveState.phase;
   const liveAttached = datasetInfo.liveState === 'attached';
@@ -25,11 +36,14 @@ export default function AnalysisStatusBar({ datasetInfo, unsavedLiveChanges, che
   const empty = datasetInfo.hasSavedVersion === false && !liveAttached && !rawInput;
   const status = rawInput ? 'Uploaded files, not analyzed yet' : empty ? 'No data yet' : opening ? 'Opening your latest version…' : savedButNotOpened ? 'Saved; opening failed' : PHASE_LABEL[phase] || (unsavedLiveChanges ? 'Changes will save in a moment' : liveAttached ? 'All changes saved' : 'Viewing a saved version');
   const attention = phase === 'error' || phase === 'pending';
+  const shownName = liveDisplayName(datasetInfo.displayName || datasetInfo.name, {
+    unsaved: unsavedLiveChanges && liveAttached, step: lastLiveStep,
+  });
   return <section aria-label="Analysis status" className={`min-w-0 lg:w-[36%] lg:max-w-sm lg:border-l border-border px-3 py-1 flex items-center justify-between gap-2 ${attention ? 'bg-amber-500/10' : 'bg-surface'}`}>
     <div className="min-w-0 flex-1">
       <p role="status" className="truncate text-xs font-medium text-text" title={status}>{status}</p>
       <div className="flex min-w-0 items-center gap-2">
-        <p className="truncate text-xs text-textMuted" title={datasetInfo.displayName || datasetInfo.name}>{datasetInfo.displayName || datasetInfo.name || 'Selected analysis'}</p>
+        <p className="truncate text-xs text-textMuted" title={shownName}>{shownName || 'Selected analysis'}</p>
         <AiAuthorshipBadge authorship={datasetInfo.aiAuthorship} className="shrink-0" />
       </div>
     </div>

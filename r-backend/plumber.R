@@ -791,7 +791,11 @@ function(req, res) {
     }, error = function(e) NULL)
     # How far the analysis has gone, so the saved version is named for it.
     stage <- tryCatch({
-      if ("umap" %in% reductions && length(cluster_counts) > 0) "umap"
+      labelled <- length(cluster_counts) > 0 && !identical(
+        as.character(Idents(global_obj)), as.character(global_obj$seurat_clusters)
+      )
+      if (labelled) "annotate"
+      else if ("umap" %in% reductions && length(cluster_counts) > 0) "umap"
       else if ("pca" %in% reductions && length(cluster_counts) > 0) "cluster"
       else if ("pca" %in% reductions) "pca"
       else if (length(VariableFeatures(global_obj)) > 0) "normalize"

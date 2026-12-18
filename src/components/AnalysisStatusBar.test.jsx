@@ -1,7 +1,7 @@
 import React from 'react';
 import { fireEvent, render, screen } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
-import AnalysisStatusBar from './AnalysisStatusBar';
+import AnalysisStatusBar, { liveDisplayName } from './AnalysisStatusBar';
 
 const base = {
   datasetInfo: { id: 'analysis_1', name: 'PBMC', liveState: 'attached' },
@@ -63,5 +63,14 @@ describe('Analysis status', () => {
     render(<AnalysisStatusBar {...base} datasetInfo={{ id: 'ao_1', name: 'PBMC', liveState: 'detached', hasSavedVersion: false }} />);
     expect(screen.getByRole('status')).toHaveTextContent('No data yet');
     expect(screen.queryByRole('button', { name: /open dataset/i })).not.toBeInTheDocument();
+  });
+});
+
+describe('live analysis name', () => {
+  it('names the stage the live analysis reached until the save renames the version', () => {
+    expect(liveDisplayName('4 samples · QC preview', { unsaved: true, step: 'qc' })).toBe('4 samples · QC filtered (saving)');
+    expect(liveDisplayName('4 samples · normalized', { unsaved: true, step: 'pca' })).toBe('4 samples · PCA (saving)');
+    expect(liveDisplayName('4 samples · normalized', { unsaved: false, step: 'pca' })).toBe('4 samples · normalized');
+    expect(liveDisplayName('My analysis', { unsaved: true, step: 'pca' })).toBe('My analysis');
   });
 });

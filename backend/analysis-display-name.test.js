@@ -47,6 +47,11 @@ describe('analysis display names', () => {
     expect(savedVersionDisplayName('a.h5 · clusters (resolution 0.8, 1,112 cells)', { stage: 'qc', cells: 900 })).toBe('a.h5 · QC filtered');
     expect(savedVersionDisplayName('A · spatial clusters (resolution 0.8, 2,695 spots)', { stage: 'umap', resolution: 0.8, cells: 2600 }))
       .toBe('A · spatial clusters (resolution 0.8, 2,600 spots)');
+    // Cluster names set as the current identities show as cell types, and back.
+    expect(savedVersionDisplayName('a.h5 · clusters (resolution 0.8, 1,112 cells)', { stage: 'annotate', resolution: 0.8, cells: 1112 }))
+      .toBe('a.h5 · cell types (resolution 0.8, 1,112 cells)');
+    expect(savedVersionDisplayName('a.h5 · cell types (resolution 0.8, 1,112 cells)', { stage: 'umap', resolution: 0.8, cells: 1112 }))
+      .toBe('a.h5 · clusters (resolution 0.8, 1,112 cells)');
     // A name the person chose is left alone.
     expect(savedVersionDisplayName('My T cells', { stage: 'qc' })).toBe('My T cells');
   });

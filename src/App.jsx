@@ -863,6 +863,9 @@ export default function App() {
   /**
    * Mark a pipeline step as complete and invalidate downstream steps if re-running.
    */
+  // The step last run in the live analysis, so the header can name what the
+  // analysis holds before the autosave gives the version its new name.
+  const [lastLiveStep, setLastLiveStep] = useState(null);
   const markPipelineStep = useCallback((step, extraState = {}) => {
     setPipelineState(prev => {
       const next = { ...prev, [step]: true, ...extraState };
@@ -1210,6 +1213,7 @@ export default function App() {
             extraState.qcSummary = data.result;
           }
           markPipelineStep(step, extraState);
+          setLastLiveStep(step);
           setUnsavedLiveChanges(serverUnsaved ?? true);
           setCheckpointSaveState({ phase: 'idle', message: '', durableSaved: false });
           // QC: update workspace object cell count to post-filter value
@@ -1844,7 +1848,7 @@ export default function App() {
         <h1 className="sr-only">{APP_NAME} Workbench — {TAB_TITLES[activeTab] || 'Current view'}</h1>
         <div className="flex shrink-0 flex-col border-b border-border bg-surface lg:flex-row">
           <ExecutionTargetIndicator deploymentPolicy={deploymentPolicy} userId={user?.id} pageLabel={activeTab === 'compute' ? 'Compute' : activeTab === 'account' ? 'Account' : ''} projectId={activeProjectIdForPipeline} projectName={currentWs?.projects?.find(project => project.id === activeProjectIdForPipeline)?.name || ''} onOpenProjects={returnToWorkspace} onOpenCompute={() => setActiveTab('compute')} />
-          <AnalysisStatusBar datasetInfo={datasetInfo} unsavedLiveChanges={unsavedLiveChanges}
+          <AnalysisStatusBar datasetInfo={datasetInfo} unsavedLiveChanges={unsavedLiveChanges} lastLiveStep={lastLiveStep}
             checkpointSaveState={checkpointSaveState} checkpointSaveBusy={checkpointSaveBusy}
             onSave={() => void handleSaveLiveAnalysis()} onOpenHistory={() => setActiveTab('history')}
             reopening={liveReopening} />
