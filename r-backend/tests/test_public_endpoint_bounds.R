@@ -518,6 +518,29 @@ stopifnot(identical(response$status, 409))
 stopifnot(grepl("Run PCA before Harmony", no_pca$error, fixed = TRUE))
 stopifnot(!"pca" %in% names(global_obj@reductions))
 
+# QC reports cells kept per sample so a sample that lost most cells shows.
+qc_counts <- matrix(
+  c(rep(5, 6), rep(1, 6)), nrow = 2, byrow = TRUE,
+  dimnames = list(c("G1", "MT-CO1"), paste0("Q", 1:6))
+)
+raw_obj <- NULL
+global_obj <- suppressMessages(CreateSeuratObject(counts = qc_counts, min.cells = 0, min.features = 0))
+global_obj$sample_id <- c("s1", "s1", "s1", "s2", "s2", "s2")
+global_obj$percent.mt <- c(1, 1, 1, 1, 50, 50)
+qc_result <- qc_endpoint(new_response(), list(body = list(
+  mt_threshold = 10, min_features = 0, max_features = 0, min_counts = 0
+)))
+kept <- qc_result$result$per_sample
+stopifnot(identical(vapply(kept, `[[`, "", "name"), c("s1", "s2")))
+stopifnot(identical(vapply(kept, `[[`, 0, "before"), c(3, 3)))
+stopifnot(identical(vapply(kept, `[[`, 0, "after"), c(3, 1)))
+global_obj <- suppressMessages(CreateSeuratObject(
+  counts = cellchat_counts, min.cells = 0, min.features = 0
+))
+global_obj$seurat_clusters <- factor(c(
+  "Alpha", private_group_label, "Alpha", private_group_label
+))
+
 for (invalid_group_by in list(
   "private_metadata_column",
   c("seurat_clusters", "private_metadata_column")

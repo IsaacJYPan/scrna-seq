@@ -45,19 +45,19 @@ describe('QualityControl', () => {
     render(<QualityControl {...baseProps({ callApi, objectId: 'qc_preview', pipelineState: { qc: true } })} />);
     const cutoff = await screen.findByLabelText('Most mitochondrial RNA (%)');
     fireEvent.change(cutoff, { target: { value: '5' } });
-    expect(await screen.findByText('Current cells passing 1 / 2 (50.0%)')).toBeVisible();
+    expect(await screen.findByText('1 of 2 cells pass (50.0%)')).toBeVisible();
     expect(screen.getByText('Cells in dataset')).toBeVisible();
     fireEvent.change(cutoff, { target: { value: '8' } });
-    expect(screen.getByText('Current cells passing 2 / 2 (100.0%)')).toBeVisible();
+    expect(screen.getByText('2 of 2 cells pass (100.0%)')).toBeVisible();
     fireEvent.change(cutoff, { target: { value: '' } });
-    expect(screen.queryByText(/Current cells passing/)).toBeNull();
+    expect(screen.queryByText(/cells pass \(/)).toBeNull();
   });
 
   it('keeps a sampled preview separate from the saved number', async () => {
     const callApi = vi.fn(async () => ({ percent_mt: [1], nFeature_RNA: [900], nCount_RNA: [2000], sampled: true, n_cells: 9000 }));
     const pipelineState = { qc: true, qcSummary: { post_filter_cells: 7200 } };
     render(<QualityControl {...baseProps({ callApi, objectId: 'qc_sample', pipelineState })} />);
-    expect(await screen.findByText('Sample passing 1 / 1 (100.0%)')).toBeVisible();
+    expect(await screen.findByText('1 of a 1-cell preview pass (100.0%)')).toBeVisible();
     expect(screen.getByText('Cells kept at last filter')).toBeVisible();
   });
 
@@ -218,12 +218,15 @@ describe('QualityControl', () => {
     const callApi = vi.fn(async () => ({ percent_mt: [4.1], nFeature_RNA: [1500], nCount_RNA: [4700] }));
     render(<QualityControl {...baseProps({
       callApi,
-      pipelineState: { qc: true, qcSummary: { post_filter_cells: 2300, removed_mt: 100, removed_features: 200, removed_counts: 50, median_mt: 4.2, message: 'Filtering complete.' } },
+      pipelineState: { qc: true, qcSummary: { pre_filter_cells: 2600, post_filter_cells: 2300, removed_mt: 100, removed_features: 200, removed_counts: 50, median_mt: 4.2, message: 'Filtering complete.', per_sample: [{ name: 'A', before: 1300, after: 1250 }, { name: 'B', before: 1300, after: 1050 }, { name: 'C', before: 200, after: 40 }] } },
     })} />);
 
     expect(await screen.findByText('Filtering done')).toBeInTheDocument();
     expect(screen.getByText('2,300')).toBeInTheDocument();
-    expect(screen.getByText(/Removed 100 for high mitochondrial RNA · 200 for too few or too many genes · 50 for too few RNA counts/)).toBeInTheDocument();
+    // The reasons overlap, so the total comes from the cell counts, not their sum.
+    expect(screen.getByText(/Removed 300 cells\. Failed high mitochondrial RNA: 100 · too few or too many genes: 200 · too few RNA counts: 50 \(a cell can fail more than one\)/)).toBeInTheDocument();
+    // A sample that kept far fewer cells than the others is flagged and shown.
+    expect(screen.getByRole('cell', { name: 'C (much lower than the others)' })).toBeVisible();
     expect(screen.queryByText(/nFeature_RNA lower bound/)).not.toBeInTheDocument();
     expect(screen.getByText(/Keep cells strictly between gene limits/)).toBeVisible();
   });

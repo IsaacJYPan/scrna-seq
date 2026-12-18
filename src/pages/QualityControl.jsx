@@ -61,6 +61,40 @@ function qcUnavailableMessage(rawError, { datasetInfo, sessionReady } = {}) {
   return publicErrorMessage(message, 'QC distribution data is unavailable for the selected analysis.');
 }
 
+// Cells kept in each sample at the last filter; a sample that kept much less
+// than the others is flagged, since it can drive later comparisons.
+export function QcKeptBySample({ rows }) {
+  const shares = rows.map(row => (row.before > 0 ? row.after / row.before : 0));
+  const sorted = [...shares].sort((x, y) => x - y);
+  const typical = sorted[Math.floor(sorted.length / 2)];
+  return (
+    <details className="mt-1 text-xs" open={shares.some(share => share < typical / 2)}>
+      <summary className="cursor-pointer text-textMuted">Cells kept in each sample</summary>
+      <table className="mt-1 w-full max-w-md">
+        <thead><tr className="text-left text-textMuted">
+          <th className="py-0.5 pr-3 font-medium">Sample</th>
+          <th className="py-0.5 pr-3 text-right font-medium">Before</th>
+          <th className="py-0.5 pr-3 text-right font-medium">Kept</th>
+          <th className="py-0.5 text-right font-medium">Share</th>
+        </tr></thead>
+        <tbody>
+          {rows.map((row, i) => {
+            const low = shares[i] < typical / 2;
+            return (
+              <tr key={row.name} className={low ? 'text-danger' : 'text-text'}>
+                <td className="py-0.5 pr-3">{row.name}{low && ' (much lower than the others)'}</td>
+                <td className="py-0.5 pr-3 text-right font-mono">{Number(row.before).toLocaleString()}</td>
+                <td className="py-0.5 pr-3 text-right font-mono">{Number(row.after).toLocaleString()}</td>
+                <td className="py-0.5 text-right font-mono">{Math.round(shares[i] * 100)}%</td>
+              </tr>
+            );
+          })}
+        </tbody>
+      </table>
+    </details>
+  );
+}
+
 export default function QualityControl({ callApi, datasetInfo, currentProvId, openProvenance, pipelineState, theme, rSessionId, userEmail, userId, objectId, sessionReady, currentWs, liveUnavailable, liveReopening, uploadedOnly, setActiveTab }) {
   const [activePlot, setActivePlot] = useState('mt');
   const projectId = datasetInfo?.projectId || currentWs?.selectedProjectId || null;
@@ -289,7 +323,7 @@ export default function QualityControl({ callApi, datasetInfo, currentProvId, op
     ],
     global: [
       { label: 'Total cells', value: distributions.n_cells?.toLocaleString() || '—' },
-      { label: sampled ? 'Passing in sample' : 'Passing', value: passing?.toLocaleString() ?? '—' }
+      { label: sampled ? 'Passing in preview' : 'Passing', value: passing?.toLocaleString() ?? '—' }
     ]
   } : null;
 
@@ -421,7 +455,9 @@ export default function QualityControl({ callApi, datasetInfo, currentProvId, op
       {/* Header */}
       <PageHeader title="Quality control" className="mb-3" actions={<>
           {passing != null && <span role="status" className="text-sm font-medium text-text">
-            {sampled ? 'Sample passing' : 'Current cells passing'} {passing.toLocaleString()} / {previewSize.toLocaleString()} ({(passing * 100 / previewSize).toFixed(1)}%)
+            {sampled
+              ? `${passing.toLocaleString()} of a ${previewSize.toLocaleString()}-cell preview pass (${(passing * 100 / previewSize).toFixed(1)}%)`
+              : `${passing.toLocaleString()} of ${previewSize.toLocaleString()} cells pass (${(passing * 100 / previewSize).toFixed(1)}%)`}
           </span>}
           {result && (
             <button
@@ -468,10 +504,12 @@ export default function QualityControl({ callApi, datasetInfo, currentProvId, op
         const summary = result?.result || pipelineState?.qcSummary;
         const count = summary?.post_filter_cells ?? distributions?.n_cells;
         const removed = [
-          ['for high mitochondrial RNA', summary?.removed_mt],
-          ['for too few or too many genes', summary?.removed_features],
-          ['for too few RNA counts', summary?.removed_counts],
+          ['high mitochondrial RNA', summary?.removed_mt],
+          ['too few or too many genes', summary?.removed_features],
+          ['too few RNA counts', summary?.removed_counts],
         ].filter(([, value]) => Number.isFinite(Number(value)) && Number(value) > 0);
+        const removedTotal = Number(summary?.pre_filter_cells) - Number(summary?.post_filter_cells);
+        const perSampleKept = Array.isArray(summary?.per_sample) ? summary.per_sample : [];
         const medians = [
           ['mitochondrial RNA', summary?.median_mt != null ? `${summary.median_mt}%` : stats?.mt[0].value],
           ['genes detected', stats?.features[0].value],
@@ -495,9 +533,14 @@ export default function QualityControl({ callApi, datasetInfo, currentProvId, op
             {(medians.length > 0 || removed.length > 0) && (
               <div className="mt-1 flex flex-wrap gap-x-4 gap-y-1 text-xs text-textMuted">
                 {medians.length > 0 && <span>Typical cell: {medians.map(([label, value]) => `${label} ${value}`).join(' · ')}</span>}
-                {removed.length > 0 && <span className="text-danger">Removed {removed.map(([label, value]) => `${Number(value).toLocaleString()} ${label}`).join(' · ')}</span>}
+                {removed.length > 0 && <span className="text-danger">
+                  {Number.isFinite(removedTotal) ? `Removed ${removedTotal.toLocaleString()} cells. ` : 'Removed: '}
+                  Failed {removed.map(([label, value]) => `${label}: ${Number(value).toLocaleString()}`).join(' · ')}
+                  {removed.length > 1 && ' (a cell can fail more than one)'}
+                </span>}
               </div>
             )}
+            {perSampleKept.length > 1 && <QcKeptBySample rows={perSampleKept} />}
             {(() => {
               const warning = qcLossWarning({
                 preFilterCells: Number(summary?.pre_filter_cells),

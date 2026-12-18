@@ -2816,18 +2816,32 @@ function(res, req) {
   })
   
   cells_after <- ncol(global_obj)
-  
+  # Cells kept in each sample, so a sample that lost most of its cells shows.
+  per_sample <- NULL
+  if ("sample_id" %in% colnames(target_base@meta.data)) {
+    sample_all <- as.character(target_base$sample_id)
+    sample_names <- sort(unique(sample_all[!is.na(sample_all)]))
+    if (length(sample_names) >= 2L && length(sample_names) <= 200L) {
+      per_sample <- lapply(sample_names, function(name) {
+        in_sample <- !is.na(sample_all) & sample_all == name
+        list(name = name, before = sum(in_sample), after = sum(in_sample & keep_cells))
+      })
+    }
+  }
+  qc_summary <- list(
+    message = "QC metrics calculated and cells filtered.",
+    pre_filter_cells = ncol(target_base),
+    post_filter_cells = cells_after,
+    removed_mt = removed_mt_count,
+    removed_features = removed_feature_count,
+    removed_counts = removed_count_count,
+    removed_doublets = 0,
+    median_mt = round(median(global_obj$percent.mt), 2)
+  )
+  if (!is.null(per_sample)) qc_summary$per_sample <- per_sample
+
   make_provenance(
-    result = list(
-      message = "QC metrics calculated and cells filtered.",
-      pre_filter_cells = ncol(target_base),
-      post_filter_cells = cells_after,
-      removed_mt = removed_mt_count,
-      removed_features = removed_feature_count,
-      removed_counts = removed_count_count,
-      removed_doublets = 0,
-      median_mt = round(median(global_obj$percent.mt), 2)
-    ),
+    result = qc_summary,
     # The filter reads percent.mt, so the recorded code must compute it the
     # same way this handler does when the loaded object lacks it.
     script_text = paste0(
@@ -2840,16 +2854,7 @@ function(res, req) {
       min_features = feat_min, 
       max_features = feat_max, 
       min_counts = count_min,
-      summary = list(
-        message = "QC metrics calculated and cells filtered.",
-        pre_filter_cells = ncol(target_base),
-        post_filter_cells = cells_after,
-        removed_mt = removed_mt_count,
-        removed_features = removed_feature_count,
-        removed_counts = removed_count_count,
-        removed_doublets = 0,
-        median_mt = round(median(global_obj$percent.mt), 2)
-      )
+      summary = qc_summary
     )
   )
 }
