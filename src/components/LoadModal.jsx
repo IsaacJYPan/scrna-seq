@@ -351,7 +351,7 @@ export default function LoadModal({
       icon: <Upload size={22} className="text-blue-400" />,
       title: 'Upload 10x .h5 files',
       common: true,
-      desc: 'One or more filtered_feature_bc_matrix.h5 files from Cell Ranger. Cairn runs the standard Seurat steps on them.',
+      desc: 'Add Cell Ranger files now. Choose analysis steps after import.',
       action: onOpenPipelineManager,
     },
     {

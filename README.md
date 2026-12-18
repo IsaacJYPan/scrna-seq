@@ -38,6 +38,28 @@ A Slurm cluster can run the heavy steps over SSH:
 [local_setup.md](local_setup.md) has the full walkthrough, including the cluster's R
 image for agent scripts; a Claude Code session on your computer can follow it.
 
+## Import and review 10x data
+
+In **Projects → Add dataset → Upload 10x .h5 files**, select your files and
+enter sample labels if needed. Importing files does not launch an analysis.
+Choose **Continue step by step → Preview QC first** to inspect the counts
+without applying cell or gene cutoffs. Open the result and review the QC
+plots before choosing filters and continuing with normalization.
+
+To repeat the built-in workflow from the original files, open **Run whole
+pipeline**. **Export pipeline (.R)** saves the current 10x settings and
+sample labels with the Seurat code from QC through UMAP. It excludes
+subsequent interactive changes and spatial workflows. In a fresh directory
+with Seurat v5, hdf5r, jsonlite, digest and any selected integration package
+installed, supply the original paths in the order listed in the script.
+
+```
+Rscript analysis.R path/to/sample1.h5 path/to/sample2.h5
+```
+
+For a single sample, pass just one path. Compare the resulting
+`summary.json` and `checkpoint.rds` with the app run.
+
 ## Analysis tools
 
 - Seurat preprocessing for single-sample and multi-sample 10x data, plus Space

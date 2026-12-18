@@ -2,10 +2,11 @@ import SeuratPipelineSettings from './SeuratPipelineSettings';
 import { guessDonors } from './guessDonors';
 import { applySampleSheet, sampleSheetTemplate } from '../sampleSheet';
 import React, { useState } from 'react';
-import { Ban, FileUp, Zap, Loader2, RefreshCw, Archive, FolderOpen, Laptop, Lock } from 'lucide-react';
+import { Ban, FileUp, Zap, Loader2, RefreshCw, Archive, FolderOpen, Laptop } from 'lucide-react';
 import ServerDataFilePicker from './ServerDataFilePicker';
 import ComputerFilePicker from './ComputerFilePicker';
 import useComputeRunner from '../runtime/useComputeRunner';
+import { downloadSeuratScript } from '../pipelines/seuratScript';
 import InfoTip from './InfoTip';
 import { mapBackendAnalysisObject } from '../backendWorkspaceModel';
 import { publicErrorMessage } from '../publicError';
@@ -79,9 +80,11 @@ function sampleSetObjectName(rows) {
 
 // Integration needs several samples and LogNormalize; never send it otherwise.
 export function runParams(params, { preview = false, multiSample = false, spatial = false } = {}) {
-  const next = preview ? { ...params, stopAfter: 'qc', applyQcFilter: false } : { ...params };
+  // Initial object creation otherwise removes cells before the QC plots.
+  if (preview) return { stopAfter: 'qc', applyQcFilter: false, minCells: 0, minFeatures: 0 };
+  const next = { ...params };
   if (!spatial || next.binSizeUm == null || next.binSizeUm === '') delete next.binSizeUm;
-  if (!multiSample || next.normalizationMethod !== 'LogNormalize' || !next.integrationMethod || next.integrationMethod === 'none' || preview) {
+  if (!multiSample || next.normalizationMethod !== 'LogNormalize' || !next.integrationMethod || next.integrationMethod === 'none') {
     delete next.integrationMethod;
     delete next.integrationBatch;
   }
@@ -107,6 +110,8 @@ function StatusPill({ label, tone = 'slate' }) {
   );
 }
 
+const approaches = [['import', 'Import data'], ['guided', 'Inspect step by step'], ['automatic', 'Run whole pipeline']];
+
 export function SeuratPipelinePanel({
   activeProjectId,
   selectedObject,
@@ -115,12 +120,16 @@ export function SeuratPipelinePanel({
   onSelectAnalysisObject,
   setActiveTab,
   onAddDataset,
+  importRequest,
   refreshToken = 0,
   datasetUploadsEnabled = true,
   canWriteProject = false,
   userId,
 }) {
-  const [analysisApproach, setAnalysisApproach] = useState('automatic');
+  const [analysisApproach, setAnalysisApproach] = useState('import');
+  React.useEffect(() => {
+    if (importRequest) setAnalysisApproach('import');
+  }, [importRequest]);
   const approachId = React.useId();
   const [workflowMode, setWorkflowMode] = useState(() => readPanelDraft(userId, activeProjectId)?.workflowMode || 'scrna');
   const [datasets, setDatasets] = useState([]);
@@ -189,7 +198,6 @@ export function SeuratPipelinePanel({
     if (!settingsKey || settingsLoadedFor.current !== settingsKey) return;
     try { window.localStorage.setItem(settingsKey, JSON.stringify(params)); } catch { /* storage unavailable */ }
   }, [settingsKey, params]);
-  // Settings start folded behind a summary so a first run is upload, then run.
   const [settingsOpen, setSettingsOpen] = useState(false);
   const spatialMode = workflowMode === 'spatial';
   const modeDefaults = pipelineDefaults(spatialMode);
@@ -311,9 +319,11 @@ export function SeuratPipelinePanel({
   const changeApproachWithKeys = event => {
     if (!['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'Home', 'End'].includes(event.key)) return;
     event.preventDefault();
-    const next = event.key === 'Home' ? 'automatic' : event.key === 'End' ? 'guided' : analysisApproach === 'automatic' ? 'guided' : 'automatic';
-    setAnalysisApproach(next);
-    document.getElementById(`${approachId}-${next}-tab`)?.focus();
+    const index = approaches.findIndex(([mode]) => mode === analysisApproach);
+    const delta = ['ArrowRight', 'ArrowDown'].includes(event.key) ? 1 : -1;
+    const [next] = event.key === 'Home' ? approaches[0] : event.key === 'End' ? approaches.at(-1)
+      : approaches[(index + delta + approaches.length) % approaches.length];
+    selectApproach(next);
   };
   const openGuidedStep = route => {
     if (!guidedReady) return;
@@ -662,7 +672,7 @@ export function SeuratPipelinePanel({
         ...(multiSampleMode ? { samples: multiSampleRows } : {}),
         ...(severalSections ? { sections: spatialSections.map(section => ({ ...section, sampleName: section.sampleName.trim() })) } : {}),
         analysisObjectId: input.id,
-        params: scrubEmptyParams(runParams(params, { preview, multiSample: multiSampleMode || severalSections, spatial: spatialMode })),
+        params: preview ? runParams(params, { preview }) : fullParams,
         ...(!spatialMode && runTarget === 'slurm' ? { executionTarget: 'slurm' } : {}),
       });
       setJob(created);
@@ -756,11 +766,27 @@ export function SeuratPipelinePanel({
   // Min and max detected genes are flagged together when they conflict; that is one mistake, not two.
   const settingProblemCount = Object.keys(settingProblems).length
     - (settingProblems.minFeaturesFilter && settingProblems.maxFeaturesFilter ? 1 : 0);
-  const canLaunch = canWriteProject && !!activeProjectId && !!selectedDatasetId && !jobStatus.launching && !runInFlight
-    && settingProblemCount === 0
-    && activeDatasetReady
+  const inputReady = !!selectedDatasetId && !datasetStatus.uploading && !datasetStatus.loading && activeDatasetReady
     && (!severalSections || spatialSectionsValid(spatialSections))
-    && (!multiSampleMode || (activeDatasetReady && multiSampleDesignValid));
+    && (!multiSampleMode || multiSampleDesignValid);
+  const canPreview = canWriteProject && !!activeProjectId && inputReady && !jobStatus.launching && !runInFlight;
+  const canLaunch = canPreview && settingProblemCount === 0;
+  const fullParams = scrubEmptyParams(runParams(params, { multiSample: multiSampleMode || severalSections, spatial: spatialMode }));
+  const inputLabel = multiSampleMode ? sampleSetObjectName(multiSampleRows)
+    : severalSections ? `${spatialSections.length} sections` : activeDataset?.originalFilename || activeDataset?.id;
+  const targetSelector = slurmTarget && !spatialMode && (
+    <label className="mt-4 block space-y-1 text-xs font-bold text-textMuted">Run on
+      <select aria-label="Run on" value={runTarget} onChange={(event) => setRunTarget(event.target.value)}
+        className="w-full max-w-xs rounded border border-border bg-background px-3 py-2 text-sm font-normal text-text">
+        <option value="local">This installation</option>
+        <option value="slurm">Slurm cluster{slurmTarget.partition ? ` (${slurmTarget.partition})` : ''}</option>
+      </select>
+    </label>
+  );
+  const selectApproach = mode => {
+    setAnalysisApproach(mode);
+    document.getElementById(`${approachId}-${mode}-tab`)?.focus();
+  };
 
   const selectWorkflowMode = (nextMode) => {
     if (nextMode === workflowMode) return;
@@ -862,7 +888,7 @@ export function SeuratPipelinePanel({
       {/* A mode choice inside the page's Seurat tab: segmented, so it does not
           read as a second row of page tabs. */}
       <div className="segmented" role="tablist" aria-label="Analysis approach">
-        {[['automatic', 'Run whole pipeline'], ['guided', 'Inspect step by step']].map(([mode, label]) => (
+        {approaches.map(([mode, label]) => (
           <button key={mode} type="button" role="tab" id={`${approachId}-${mode}-tab`}
             aria-controls={`${approachId}-${mode}-panel`} aria-selected={analysisApproach === mode}
             tabIndex={analysisApproach === mode ? 0 : -1} onKeyDown={changeApproachWithKeys}
@@ -883,9 +909,8 @@ export function SeuratPipelinePanel({
               This project is read-only for your role. You can review workflow settings and results, but only an owner, administrator, or analyst can upload data or start a run.
             </div>
           )}
-          <div role="tabpanel" id={`${approachId}-automatic-panel`} aria-labelledby={`${approachId}-automatic-tab`}
-            hidden={analysisApproach !== 'automatic'} className="space-y-4">
-            <p className="text-sm text-textMuted">Add your files, then run every step from quality control to UMAP in one job. Open the result when it finishes.</p>
+          <div role="tabpanel" id={`${approachId}-import-panel`} aria-labelledby={`${approachId}-import-tab`}
+            hidden={analysisApproach !== 'import'} className="space-y-4">
             <div className="flex flex-wrap items-center justify-between gap-3">
               <div className="flex flex-wrap items-center gap-3"><span className="text-sm text-textMuted" aria-hidden="true">Data type</span><div className="segmented" role="group" aria-label="Data type">
             <button
@@ -1038,7 +1063,7 @@ export function SeuratPipelinePanel({
                   )}
                   {multiSampleMode && multiSampleRows.length > 0 && (
                     <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-textMuted">
-                      <span>Give each sample a condition. Samples with the same condition are replicates.</span>
+                      <span>Give each sample a condition. <InfoTip label="About sample labels">Samples with the same condition are grouped as replicates. Each cell carries its sample, condition, donor and batch labels.</InfoTip></span>
                       <label className="inline-flex items-center gap-2">
                         <input type="checkbox" checked={showExtraSampleFields} disabled={showExtraSampleFields && !extraSampleFieldsOpen}
                           onChange={event => setExtraSampleFieldsOpen(event.target.checked)} />
@@ -1156,27 +1181,6 @@ export function SeuratPipelinePanel({
               )}
             </div>
 
-            <div className="overflow-hidden rounded border border-border bg-surface">
-              <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border px-4 py-3 sm:px-5">
-                <div>
-                  <h4 className="font-semibold text-text">Pipeline settings</h4>
-                  {/* Same text whatever is changed, so editing a field never moves the form under the pointer. */}
-                  <p className="mt-0.5 text-xs text-textMuted">{pipelineDefaultsSummary(spatialMode)}</p>
-                </div>
-                <div className="flex items-center gap-2">
-                  <button type="button" className="btn btn-secondary text-xs" aria-expanded={settingsOpen} onClick={() => setSettingsOpen(open => !open)}>
-                    {settingsOpen ? 'Hide settings' : 'Change settings'}
-                  </button>
-                  {/* After the toggle, so Hide settings never moves when the first setting changes. */}
-                  {changedSettingCount === 0
-                    ? <span className="text-xs text-textMuted">Using default settings</span>
-                    : <button type="button" className="btn btn-secondary text-xs" onClick={() => setParams({ ...modeDefaults })}>
-                      {`Reset ${changedSettingCount} change${changedSettingCount === 1 ? '' : 's'}`}
-                    </button>}
-                </div>
-              </div>
-              {settingsOpen && <SeuratPipelineSettings params={params} setParams={setParams} controls={SEURAT_NUMERIC_CONTROLS} problems={settingProblems} multiSample={multiSampleMode || severalSections} spatial={spatialMode} />}
-              <div className="border-t border-border p-4 sm:p-5">
               {multiSampleMode && (
                 <div className="mt-3 rounded border border-primary/20 bg-primary/5 px-3 py-3 text-xs text-textMuted" role="status">
                   <p className="font-bold text-text">Samples and conditions</p>
@@ -1206,7 +1210,6 @@ export function SeuratPipelinePanel({
                       Each condition has at least two samples, so conditions can be compared across samples.
                     </p>
                   )}
-                  <p className="mt-2" title="Cell columns: sample_id, condition, donor_code, batch">Every cell is labeled with its sample, condition, donor and batch.</p>
                 </div>
               )}
               {spatialMode && activeDataset && !activeDatasetReady && (
@@ -1225,15 +1228,40 @@ export function SeuratPipelinePanel({
                   ))}
                 </div>
               )}
-              {slurmTarget && !spatialMode && (
-                <label className="mt-4 block space-y-1 text-xs font-bold text-textMuted">Run on
-                  <select aria-label="Run on" value={runTarget} onChange={(event) => setRunTarget(event.target.value)}
-                    className="w-full max-w-xs rounded border border-border bg-background px-3 py-2 text-sm font-normal text-text">
-                    <option value="local">This installation</option>
-                    <option value="slurm">Slurm cluster{slurmTarget.partition ? ` (${slurmTarget.partition})` : ''}</option>
-                  </select>
-                </label>
-              )}
+            {inputReady && (
+              <button type="button" className="btn btn-primary text-sm"
+                onClick={() => selectApproach(spatialMode ? 'automatic' : 'guided')}>
+                {spatialMode ? 'Review spatial pipeline' : 'Continue step by step'}
+              </button>
+            )}
+          </div>
+
+          <div role="tabpanel" id={`${approachId}-automatic-panel`} aria-labelledby={`${approachId}-automatic-tab`}
+            hidden={analysisApproach !== 'automatic'} className="space-y-4">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <span className="break-all text-sm">{inputReady ? <>Input · {inputLabel}</> : 'Select valid input files in Import data.'}</span>
+              <button type="button" className="btn btn-secondary text-sm" onClick={() => selectApproach('import')}>Choose files</button>
+            </div>
+            <div className="rounded border border-border bg-surface">
+              <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border px-4 py-3 sm:px-5">
+                <div>
+                  <h4 className="font-semibold text-text">Pipeline settings <InfoTip label="Pipeline defaults">{pipelineDefaultsSummary(spatialMode)}</InfoTip></h4>
+                </div>
+                <div className="flex items-center gap-2">
+                  <button type="button" className="btn btn-secondary text-xs" aria-expanded={settingsOpen} onClick={() => setSettingsOpen(open => !open)}>
+                    {settingsOpen ? 'Hide settings' : 'Change settings'}
+                  </button>
+                  {/* After the toggle, so Hide settings never moves when the first setting changes. */}
+                  {changedSettingCount === 0
+                    ? <span className="text-xs text-textMuted">Using default settings</span>
+                    : <button type="button" className="btn btn-secondary text-xs" onClick={() => setParams({ ...modeDefaults })}>
+                      {`Reset ${changedSettingCount} change${changedSettingCount === 1 ? '' : 's'}`}
+                    </button>}
+                </div>
+              </div>
+              {settingsOpen && <SeuratPipelineSettings params={params} setParams={setParams} controls={SEURAT_NUMERIC_CONTROLS} problems={settingProblems} multiSample={multiSampleMode || severalSections} spatial={spatialMode} />}
+              <div className="border-t border-border p-4 sm:p-5">
+              {targetSelector}
               <div className="mt-4 flex flex-wrap items-center gap-2">
               <button
                 onClick={() => launchPipeline()}
@@ -1244,11 +1272,13 @@ export function SeuratPipelinePanel({
                 Run pipeline
               </button>
               {!spatialMode && (
-                <button type="button" onClick={() => launchPipeline({ preview: true })} disabled={!canLaunch}
-                  title="Stop after quality control, without filtering, to see this dataset's distributions first"
-                  className="btn btn-secondary text-sm disabled:opacity-50">
-                  Preview QC first
-                </button>
+                <>
+                  <button type="button" className="btn btn-secondary text-sm" disabled={!inputReady || settingProblemCount > 0}
+                    onClick={() => downloadSeuratScript(fullParams, multiSampleMode ? selectedMultiDatasets : [activeDataset], multiSampleMode ? multiSampleRows : [])}>
+                    Export pipeline (.R)
+                  </button>
+                  <InfoTip label="About R export" align="right">Includes the current settings and sample labels for QC through UMAP. Supply your original .h5 files when running the script. Later interactive edits are excluded.</InfoTip>
+                </>
               )}
               {spatialMode && <span className="text-xs text-textMuted">A QC preview is not available for spatial data yet. Check the QC plots in the finished run.</span>}
               </div>
@@ -1266,35 +1296,37 @@ export function SeuratPipelinePanel({
               {runInFlight && (
                 <p className="mt-2 text-xs text-textMuted">A run is already {job.status === 'queued' ? 'waiting' : 'running'}. Start another once it finishes.</p>
               )}
-              {!multiSampleMode && !severalSections && activeDataset && !activeDatasetReady && (
-                <p className="mt-2 text-sm text-danger">The selected file did not pass its check, so it cannot be analysed. Choose another file, or upload a new copy.</p>
-              )}
-              {!datasetStatus.loading && datasets.length === 0 && canWriteProject && (
-                <p className="mt-2 text-sm text-textMuted">{datasetUploadsEnabled ? 'Add an input file above to run.' : 'Choose a server folder above to run.'}</p>
-              )}
-              {!multiSampleMode && !severalSections && !activeDataset && datasets.length > 0 && (
-                <p className="mt-2 text-sm text-textMuted">Choose a file above to run.</p>
-              )}
-              {!spatialMode && <p className="mt-2 text-xs text-textMuted">Not sure about the thresholds? Preview QC runs only the quality-control step and keeps every cell. When it finishes, open the result to see its distributions on Quality control.</p>}
               </div>
             </div>
           </div>
 
           <div role="tabpanel" id={`${approachId}-guided-panel`} aria-labelledby={`${approachId}-guided-tab`}
             hidden={analysisApproach !== 'guided'} className="space-y-4">
-            <p className="max-w-3xl text-sm leading-relaxed text-textMuted">Run and review one step at a time. Use each result to choose the settings for the next step.</p>
+            {analysisApproach === 'guided' && inputReady && !spatialMode && (
+              <div className="flex flex-wrap items-center justify-between gap-3 rounded border border-border px-4 py-3">
+                <div className="min-w-0">
+                  <p className="text-xs text-textMuted">Start from input files <InfoTip label="About QC preview">Calculate QC metrics without filtering cells or genes. Open the result to choose thresholds before normalization.</InfoTip></p>
+                  <p className="mt-1 break-all font-semibold text-text">{inputLabel}</p>
+                </div>
+                <div className="flex flex-wrap gap-2">
+                  {targetSelector}
+                  <button type="button" className="btn btn-secondary text-sm" onClick={() => selectApproach('import')}>Change files</button>
+                  <button type="button" onClick={() => launchPipeline({ preview: true })} disabled={!canPreview}
+                    className="btn btn-primary text-sm disabled:opacity-50">Preview QC first</button>
+                </div>
+              </div>
+            )}
+            {(guidedReady || !inputReady || spatialMode) && (
             <div className="flex flex-wrap items-center justify-between gap-3 rounded border border-border bg-background/40 px-4 py-3">
               <div className="min-w-0">
                 <p className="text-xs text-textMuted">Dataset to inspect</p>
                 <p className="mt-1 break-words font-semibold text-text">{selectedObject?.displayName || selectedObject?.name || 'No dataset selected'}</p>
-                {!guidedReady && <p className="mt-1 text-sm text-textMuted">{selectedObject?.objectType === 'matrix'
-                  ? 'These files have not been analyzed yet. Run the whole pipeline on them first, then inspect the result here one step at a time.'
-                  : projectHasDatasets
-                    ? 'Choose a dataset on the Projects page to inspect it one step at a time.'
-                    : 'This project has no datasets yet. Add one, then inspect it here one step at a time. To start from .h5 files instead, use Run whole pipeline.'}</p>}
+                {!guidedReady && <p className="mt-1 text-sm text-textMuted">{spatialMode && inputReady
+                  ? 'For Visium files, run the spatial pipeline first.'
+                  : projectHasDatasets ? 'Open a saved dataset or select files in Import data.'
+                    : 'This project has no datasets yet.'}</p>}
               </div>
               <div className="flex flex-wrap gap-2">
-                {!guidedReady && selectedObject?.objectType === 'matrix' && <button type="button" onClick={() => setAnalysisApproach('automatic')} className="btn btn-primary text-sm">Run whole pipeline</button>}
                 {!guidedReady && !projectHasDatasets && canWriteProject && onAddDataset
                   ? <button type="button" onClick={onAddDataset} className="btn btn-primary text-sm">Add dataset</button>
                   : <button type="button" onClick={() => setActiveTab?.('workspace')} className="btn btn-secondary text-sm">
@@ -1302,7 +1334,8 @@ export function SeuratPipelinePanel({
                   </button>}
               </div>
             </div>
-            {!guidedReady && <p className="text-sm text-textMuted">The steps below unlock once a dataset is chosen.</p>}
+            )}
+            {guidedReady && (
             <ol className="divide-y divide-border rounded border border-border bg-background/40">
               {[
                 ['inspect', 'Inspect', 'Check the input data and metadata.'],
@@ -1313,17 +1346,17 @@ export function SeuratPipelinePanel({
                 ['cluster', 'Cluster', 'Compare groups and adjust resolution.'],
                 ['umap', 'UMAP', 'Review the cell embedding.'],
               ].map(([route, title, description], index) => (
-                <li key={route} className={`flex flex-wrap items-center justify-between gap-3 p-4 ${guidedReady ? '' : 'opacity-75'}`}>
+                <li key={route} className="flex flex-wrap items-center justify-between gap-3 p-4">
                   <div className="flex min-w-0 flex-1 items-baseline gap-3">
                     <span className="pipeline-step-number" aria-hidden="true">{index + 1}.</span>
-                    <div><h4 className="font-semibold text-text">{title}</h4><p className="mt-1 text-xs leading-relaxed text-textMuted">{description}</p></div>
+                    <h4 className="font-semibold text-text">{title} <InfoTip label={`About ${title}`}>{description}</InfoTip></h4>
                   </div>
-                  {guidedReady && <button type="button" onClick={() => openGuidedStep(route)}
-                    className="btn btn-secondary text-sm" aria-label={`Open ${title}`}>Open</button>}
-                  {!guidedReady && <span className="inline-flex items-center gap-1 text-xs text-textMuted"><Lock size={13} aria-hidden="true" />Needs a dataset</span>}
+                  <button type="button" onClick={() => openGuidedStep(route)}
+                    className="btn btn-secondary text-sm" aria-label={`Open ${title}`}>Open</button>
                 </li>
               ))}
             </ol>
+            )}
           </div>
 
           {hasRunActivity && <div ref={runRegionRef} className="grid grid-cols-1 gap-4 lg:grid-cols-2 scroll-mt-4" aria-label="Pipeline run">

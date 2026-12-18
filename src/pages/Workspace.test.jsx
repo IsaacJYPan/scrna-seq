@@ -190,7 +190,7 @@ describe('Workspace backend-backed project/object UI', () => {
     window.electronAPI.listDatasets = vi.fn(async () => [{ id: 'ds_1', fileType: 'tenx_h5', originalFilename: 'pbmc_1k_v3.h5' }]);
     const { props } = renderWorkspace({ currentWs: { ...baseWorkspace, projects: [{ id: 'proj_1', name: 'PBMC', role: 'owner' }], selectedProjectId: 'proj_1' } });
     expect(await screen.findByText('pbmc_1k_v3.h5')).toBeInTheDocument();
-    fireEvent.click(screen.getByRole('button', { name: 'Run Seurat workflow' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Review input files' }));
     expect(props.setActiveTab).toHaveBeenCalledWith('pipeline-manager');
   });
 

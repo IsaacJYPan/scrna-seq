@@ -279,6 +279,7 @@ export default function App() {
   }, [activeTab]);
   const returnToWorkspace = useCallback(() => setActiveTab('workspace'), []);
   // Other pages ask Projects to open its Add dataset dialog by bumping this.
+  const [importRequest, setImportRequest] = useState(0);
   const [addDatasetRequest, setAddDatasetRequest] = useState(0);
   const requestAddDataset = useCallback(() => { setAddDatasetRequest((count) => count + 1); setActiveTab('workspace'); }, []);
   const [activeWorkflow, setActiveWorkflow] = useState(null);
@@ -1693,6 +1694,10 @@ export default function App() {
             setActiveWsIndex={setActiveWsIndex}
             setActiveTab={setActiveTab}
             addDatasetRequest={addDatasetRequest}
+            onImportFiles={() => {
+              setImportRequest(count => count + 1);
+              setActiveTab('pipeline-manager');
+            }}
             backendModelStatus={backendModelStatus}
             onSelectProject={handleSelectProject}
             onCreateProject={handleCreateProject}
@@ -1720,6 +1725,7 @@ export default function App() {
         </TabContent></ErrorBoundary>
         <ErrorBoundary key="pipeline-manager" onReturn={returnToWorkspace}><TabContent id="pipeline-manager" activeTab={activeTab}>
           <PipelineManager
+            importRequest={importRequest}
             {...props}
             activePipeline={activePipeline}
             onPipelineSelectionChanged={handlePipelineSelectionChanged}

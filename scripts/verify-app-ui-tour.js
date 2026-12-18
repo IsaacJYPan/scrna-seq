@@ -581,6 +581,7 @@ async function pipelineLayoutTour(browser, theme, width) {
   const submissions = [];
   page.on('request', request => { if (request.method() === 'POST' && new URL(request.url()).pathname.endsWith('/jobs')) submissions.push(request.postDataJSON()); });
   const ui = page.getByTestId('seurat-pipeline-panel');
+  const importTab = ui.getByRole('tab', { name: 'Import data', exact: true });
   const automatic = ui.getByRole('tab', { name: 'Run whole pipeline', exact: true });
   const guided = ui.getByRole('tab', { name: 'Inspect step by step', exact: true });
   const shot = name => capture(page, `${label}-${name}`);
@@ -599,6 +600,9 @@ async function pipelineLayoutTour(browser, theme, width) {
     await page.goto(origin, { waitUntil: 'networkidle' });
     await navigate(page, 'pipeline-manager'); await scrollBody(page, false);
     await ui.getByText('control_1.h5', { exact: true }).waitFor();
+    await shot('import');
+    await click(automatic);
+    await click(ui.getByRole('button', { name: 'Change settings' }));
     await pause(1000); await shot('complete-run');
     check(`${label}: empty run cards removed`, await ui.getByRole('heading', { name: 'Run status' }).count() === 0);
     check(`${label}: six ordered step groups`, await ui.locator('.pipeline-step-row').count() === 6);
@@ -619,7 +623,7 @@ async function pipelineLayoutTour(browser, theme, width) {
     if (width < 600) check(`${label}: UMAP wraps when space is limited`, geometry.find(row => row.title === 'UMAP').lines > 1, geometry);
     await click(guided);
     check(`${label}: unopened analysis requires workspace selection`, (await ui.getByRole('button', { name: 'Open Quality control' }).count()) === 0);
-    await click(ui.getByRole('button', { name: 'Choose / open analysis' }));
+    await navigate(page, 'workspace');
     await click(page.getByRole('button', { name: 'Add dataset', exact: true }).first());
     await click(page.getByRole('button', { name: /Try PBMC 3k/ }));
     await page.getByText('PBMC3k · prepared real data', { exact: true }).first().waitFor();
@@ -637,10 +641,10 @@ async function pipelineLayoutTour(browser, theme, width) {
     }
     check(`${label}: inspection navigation submits no jobs`, submissions.length === 0, submissions);
     await guided.focus(); await page.keyboard.press('Home');
-    check(`${label}: Home selects and focuses complete-run tab`, await automatic.evaluate(el => el === document.activeElement && el.getAttribute('aria-selected') === 'true'));
+    check(`${label}: Home selects and focuses import tab`, await importTab.evaluate(el => el === document.activeElement && el.getAttribute('aria-selected') === 'true'));
     await page.keyboard.press('ArrowRight');
     check(`${label}: arrows select and focus inspection tab`, await guided.evaluate(el => el === document.activeElement && el.getAttribute('aria-selected') === 'true'));
-    await page.keyboard.press('ArrowLeft'); await page.keyboard.press('Tab');
+    await page.keyboard.press('ArrowRight'); await page.keyboard.press('Tab');
     check(`${label}: Tab enters the active panel`, await page.evaluate(() => document.activeElement.closest('[role="tabpanel"]')?.getAttribute('hidden') === null));
     const resolution = ui.getByLabel('Resolution', { exact: true });
     await resolution.fill(''); await resolution.pressSequentially('0.65', { delay: 90 });
@@ -683,16 +687,22 @@ async function pipelineLayoutTour(browser, theme, width) {
     await page.emulateMedia({ reducedMotion: 'reduce' });
     check(`${label}: approach respects reduced motion`, await guided.evaluate(el => getComputedStyle(el).transitionDuration.split(',').every(value => parseFloat(value) <= 0.001)));
     await page.emulateMedia({ reducedMotion: 'no-preference' });
+    await click(importTab);
     await click(ui.getByRole('button', { name: 'Single-cell RNA, several samples', exact: true }));
     for (const dataset of datasets) await click(ui.getByRole('checkbox', { name: new RegExp(dataset.originalFilename.replace('.', '\\.')) }));
     for (const dataset of datasets) await ui.getByLabel(`Condition for ${dataset.originalFilename}`).fill(dataset.originalFilename.startsWith('control') ? 'control' : 'treated');
+    await click(automatic);
     check(`${label}: multi-condition design enables one run`, await ui.getByRole('button', { name: 'Run pipeline', exact: true }).isEnabled());
+    await click(importTab);
     await shot('multiple-conditions'); await audit('multiple conditions');
     await click(ui.getByRole('button', { name: 'Spatial transcriptomics (Visium)', exact: true }));
-    check(`${label}: spatial selection preserves unsupported-format guidance`, await ui.getByText(/Visium HD and Xenium are not accepted/).isVisible());
+    await click(ui.getByRole('button', { name: 'Accepted input files' }));
+    check(`${label}: spatial selection preserves unsupported-format guidance`, await ui.getByText(/Xenium is not accepted/).isVisible());
+    await page.keyboard.press('Escape');
     await shot('spatial');
     await click(ui.getByRole('button', { name: 'Single-cell RNA, one sample', exact: true }));
     await ui.getByText('control_1.h5', { exact: true }).waitFor();
+    await click(automatic);
     await click(ui.getByRole('button', { name: 'Run pipeline', exact: true }));
     await ui.getByRole('heading', { name: 'Run status', exact: true }).waitFor();
     check(`${label}: complete run submits exactly one job`, submissions.length === 1 && submissions[0].jobType === 'seurat.pipeline.v1', submissions);

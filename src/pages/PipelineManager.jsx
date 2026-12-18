@@ -84,6 +84,7 @@ export default function PipelineManager({
   onSelectAnalysisObject,
   setActiveTab,
   onAddDataset,
+  importRequest,
   activePipeline,
   onPipelineSelectionChanged,
   onOpenWorkflow,
@@ -105,6 +106,10 @@ export default function PipelineManager({
   const [error, setError] = useState(null);
   const [registryWarning, setRegistryWarning] = useState(null);
   const [section, setSection] = useState('run');
+
+  useEffect(() => {
+    if (importRequest) setSection('run');
+  }, [importRequest]);
 
   const mountedRef = useRef(true);
   const projectRef = useRef(activeProjectId);
@@ -245,7 +250,7 @@ export default function PipelineManager({
 
   const hasSeuratPanel = manifest.id === DEFAULT_PIPELINE_ID;
   const sectionTabs = [
-    ...(hasSeuratPanel ? [{ id: 'run', label: 'Run analysis' }] : []),
+    ...(hasSeuratPanel ? [{ id: 'run', label: 'Data & analysis' }] : []),
     { id: 'catalog', label: 'Choose a pipeline' },
     { id: 'imported', label: 'Imported pipelines' },
   ];
@@ -286,6 +291,7 @@ export default function PipelineManager({
             {hasSeuratPanel && <TabPanel idPrefix="pipelines" id="run" selected={activeSection}>
               <SeuratPipelinePanel
                 key={`seurat:${activeProjectId}`}
+                importRequest={importRequest}
                 refreshToken={refreshToken}
                 activeProjectId={activeProjectId}
                 selectedObject={selectedObject}
