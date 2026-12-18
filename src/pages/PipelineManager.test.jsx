@@ -124,6 +124,7 @@ describe('PipelineManager', () => {
     expect(await screen.findByText(/project is read-only for your role/i)).toBeInTheDocument();
     expect(screen.getByText(/uploads are disabled for your role/i)).toBeInTheDocument();
     expect(screen.queryByTestId('seurat-pipeline-upload')).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('tab', { name: 'Run whole pipeline' }));
     expect(screen.getByRole('button', { name: 'Run pipeline' })).toBeDisabled();
     expect(window.electronAPI.uploadDataset).not.toHaveBeenCalled();
     expect(window.electronAPI.createSeuratPipelineJob).not.toHaveBeenCalled();
@@ -134,6 +135,7 @@ describe('PipelineManager', () => {
     const panel = await screen.findByTestId('seurat-pipeline-panel');
     const ui = within(panel);
     expect(ui.queryByRole('heading', { name: 'Run status' })).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('tab', { name: 'Run whole pipeline' }));
     expect(ui.getByText(/Defaults: keep cells with 200–6,000 genes/)).toBeInTheDocument();
     expect(ui.queryByLabelText('Resolution')).not.toBeInTheDocument();
     fireEvent.click(ui.getByRole('button', { name: 'Change settings' }));
@@ -162,18 +164,18 @@ describe('PipelineManager', () => {
   it('supports keyboard approach selection and requires an opened analysis for inspection', async () => {
     const { props } = renderPipelineManager();
     const ui = within(await screen.findByTestId('seurat-pipeline-panel'));
-    const automatic = ui.getByRole('tab', { name: 'Run whole pipeline' });
+    const importTab = ui.getByRole('tab', { name: 'Import data' });
     const guided = ui.getByRole('tab', { name: 'Inspect step by step' });
-    automatic.focus();
-    fireEvent.keyDown(automatic, { key: 'ArrowRight' });
+    importTab.focus();
+    fireEvent.keyDown(importTab, { key: 'ArrowRight' });
     expect(guided).toHaveAttribute('aria-selected', 'true');
     expect(guided).toHaveFocus();
     expect(ui.queryByRole('button', { name: 'Open Quality control' })).toBeNull();
     fireEvent.click(ui.getByRole('button', { name: 'Choose a dataset' }));
     expect(props.setActiveTab).toHaveBeenCalledWith('workspace');
     fireEvent.keyDown(guided, { key: 'Home' });
-    expect(automatic).toHaveFocus();
-    expect(automatic).toHaveAttribute('aria-selected', 'true');
+    expect(importTab).toHaveFocus();
+    expect(importTab).toHaveAttribute('aria-selected', 'true');
     expect(window.electronAPI.createProjectJob).not.toHaveBeenCalled();
   });
 
@@ -208,6 +210,7 @@ describe('PipelineManager', () => {
     renderPipelineManager({ currentWs: { ...currentWs, objects: [object] } });
     const ui = within(await screen.findByTestId('seurat-pipeline-panel'));
     await ui.findByText('PBMC.h5');
+    fireEvent.click(screen.getByRole('tab', { name: 'Run whole pipeline' }));
     fireEvent.click(ui.getByRole('button', { name: 'Change settings' }));
     fireEvent.change(ui.getByLabelText('Principal components (PCs)'), { target: { value: '0' } });
     expect(ui.getByText('Use a number from 2 to 100.')).toBeInTheDocument();
@@ -225,6 +228,7 @@ describe('PipelineManager', () => {
     renderPipelineManager({ currentWs: { ...currentWs, objects: [object] } });
     const ui = within(await screen.findByTestId('seurat-pipeline-panel'));
     await ui.findByText('PBMC.h5');
+    fireEvent.click(screen.getByRole('tab', { name: 'Run whole pipeline' }));
     fireEvent.click(ui.getByRole('button', { name: 'Change settings' }));
     fireEvent.change(ui.getByLabelText('Resolution'), { target: { value: '0.65' } });
     fireEvent.change(ui.getByLabelText('Principal components (PCs)'), { target: { value: '35' } });
@@ -250,10 +254,14 @@ describe('PipelineManager', () => {
     renderPipelineManager({ currentWs: { ...currentWs, objects: [object] } });
     const ui = within(await screen.findByTestId('seurat-pipeline-panel'));
     await ui.findByText('PBMC.h5');
+    expect(ui.getByRole('tab', { name: 'Import data' })).toHaveAttribute('aria-selected', 'true');
+    expect(ui.queryByRole('heading', { name: /Pipeline settings/ })).toBeNull();
+    fireEvent.click(ui.getByRole('button', { name: 'Continue step by step' }));
+    expect(window.electronAPI.createSeuratPipelineJob).not.toHaveBeenCalled();
     fireEvent.click(ui.getByRole('button', { name: 'Preview QC first' }));
     await waitFor(() => expect(window.electronAPI.createSeuratPipelineJob).toHaveBeenCalledTimes(1));
     expect(window.electronAPI.createSeuratPipelineJob.mock.calls[0][1].params)
-      .toEqual(expect.objectContaining({ stopAfter: 'qc', applyQcFilter: false }));
+      .toEqual(expect.objectContaining({ stopAfter: 'qc', applyQcFilter: false, minCells: 0, minFeatures: 0 }));
   });
 
   it('uses the workspace-selected project for user-project pipeline selection', async () => {
@@ -347,7 +355,7 @@ describe('PipelineManager', () => {
       }}
     />);
 
-    await waitFor(() => expect(screen.getByRole('tab', { name: 'Run analysis' })).toHaveAttribute('aria-selected', 'true'));
+    await waitFor(() => expect(screen.getByRole('tab', { name: 'Data & analysis' })).toHaveAttribute('aria-selected', 'true'));
   });
 
   it('does not let a late response from the previous project replace the current project registry', async () => {
@@ -543,6 +551,7 @@ describe('PipelineManager', () => {
       'visium_zip'
     );
 
+    fireEvent.click(screen.getByRole('tab', { name: 'Run whole pipeline' }));
     fireEvent.click(screen.getByRole('button', { name: 'Run pipeline' }));
     await waitFor(() => {
       expect(window.electronAPI.createProjectAnalysisObject).toHaveBeenCalledWith(
@@ -586,6 +595,7 @@ describe('PipelineManager', () => {
 
     renderPipelineManager({ currentWs: { ...currentWs, objects: [], selectedObjectIds: [] }, datasetInfo: null });
     fireEvent.click(await screen.findByRole('button', { name: /Spatial transcriptomics/i }));
+    fireEvent.click(screen.getByRole('tab', { name: 'Run whole pipeline' }));
     const run = await screen.findByRole('button', { name: 'Run pipeline' });
     await waitFor(() => expect(run).toBeEnabled());
     fireEvent.click(run);
@@ -615,6 +625,7 @@ describe('PipelineManager', () => {
     expect(await screen.findByText('Run status')).toBeInTheDocument();
     expect(window.electronAPI.listProjectJobs).toHaveBeenCalledWith('proj_1', expect.objectContaining({ datasetId: 'ds_waiting1' }));
     expect(window.electronAPI.getProjectJob).toHaveBeenCalledWith('proj_1', 'job_wait');
+    fireEvent.click(screen.getByRole('tab', { name: 'Run whole pipeline' }));
     expect(await screen.findByText(/A run is already waiting/)).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Run pipeline' })).toBeDisabled();
 
@@ -771,6 +782,7 @@ describe('PipelineManager', () => {
       'tenx_h5'
     );
 
+    fireEvent.click(screen.getByRole('tab', { name: 'Run whole pipeline' }));
     fireEvent.click(screen.getByRole('button', { name: 'Run pipeline' }));
 
     await waitFor(() => {
@@ -901,13 +913,14 @@ describe('PipelineManager', () => {
     fireEvent.change(screen.getByLabelText('Condition for treated_2.h5'), { target: { value: 'treated' } });
 
     expect(screen.getByText(/Each condition has at least two samples/i)).toBeInTheDocument();
-    const launch = screen.getByRole('button', { name: 'Run pipeline' });
     expect(screen.queryByLabelText('Donor code for control_1.h5')).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole('checkbox', { name: 'Also record donor and batch' }));
     fireEvent.change(screen.getByLabelText('Donor code for control_1.h5'), { target: { value: 'donor/1' } });
-    expect(launch).toBeDisabled();
+    expect(screen.queryByRole('button', { name: 'Continue step by step' })).toBeNull();
     expect(screen.getByText(/Labels must be 1-80 characters/i)).toBeInTheDocument();
     fireEvent.change(screen.getByLabelText('Donor code for control_1.h5'), { target: { value: 'donor_1' } });
+    fireEvent.click(screen.getByRole('tab', { name: 'Run whole pipeline' }));
+    const launch = screen.getByRole('button', { name: 'Run pipeline' });
     expect(launch).toBeEnabled();
     fireEvent.click(launch);
 
@@ -966,6 +979,7 @@ describe('PipelineManager', () => {
     const boxes = screen.getAllByRole('checkbox', { name: /a\.h5/ });
     fireEvent.click(boxes.find(box => !box.checked));
     expect(await screen.findByText(/identical contents: a\.h5, a\.h5/)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('tab', { name: 'Run whole pipeline' }));
     expect(screen.getByRole('button', { name: 'Run pipeline' })).toBeDisabled();
   });
 });

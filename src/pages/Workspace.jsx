@@ -45,6 +45,7 @@ export default function Workspace({
   resetPipelineAfterSubset: _resetPipelineAfterSubset,
   setActiveTab,
   addDatasetRequest = 0,
+  onImportFiles = () => setActiveTab?.('pipeline-manager'),
   userEmail: _userEmail,
   userId,
   backendModelStatus,
@@ -614,14 +615,14 @@ export default function Workspace({
                 <div className="flex flex-wrap items-center justify-between gap-3">
                   <p className="text-sm text-textMuted">
                     {pendingUploads.length > 0
-                      ? <>Uploaded but not analyzed yet: <span className="font-medium text-text">{pendingUploads.map(row => row.originalFilename || row.id).join(', ')}</span>. Run the Seurat workflow on {pendingUploads.length === 1 ? 'it' : 'them'} to create a dataset you can open.</>
+                      ? <>Uploaded but not analyzed yet: <span className="font-medium text-text">{pendingUploads.map(row => row.originalFilename || row.id).join(', ')}</span>. Start with a QC preview to inspect the data.</>
                       : canWriteProject
                         ? 'No datasets yet. Choose Add dataset to upload Cell Ranger .h5 files.'
                         : 'No datasets yet. Your project role is read-only; an owner, administrator, or analyst can add one.'}
                   </p>
                   <div className="flex flex-wrap gap-2">
                     {pendingUploads.length > 0 && canWriteProject && setActiveTab && (
-                      <button onClick={() => setActiveTab('pipeline-manager')} className="btn btn-primary">Run Seurat workflow</button>
+                      <button onClick={onImportFiles} className="btn btn-primary">Review input files</button>
                     )}
                     <button
                       onClick={() => setShowLoadModal(true)}
@@ -872,7 +873,7 @@ export default function Workspace({
           legacyLocalImportsEnabled={deploymentPolicy.legacyLocalImportsEnabled === true}
           onOpenPipelineManager={() => {
             setShowLoadModal(false);
-            setActiveTab?.('pipeline-manager');
+            onImportFiles();
           }}
         />
       )}
