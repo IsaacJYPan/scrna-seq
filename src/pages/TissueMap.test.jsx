@@ -83,7 +83,7 @@ describe('TissueMap', () => {
     fireEvent.change(screen.getByLabelText('Show a gene'), { target: { value: 'gene2' } });
     fireEvent.click(screen.getByRole('button', { name: 'Show' }));
     expect(await screen.findByText(/Showing Gene2 expression, on one colour scale for all sections/)).toBeInTheDocument();
-    expect(callApi.mock.calls.at(-1)[0]).toBe('/feature-values?gene=Gene2&reduction=spatial&image=s1_Left');
+    expect(callApi.mock.calls.map(([url]) => url)).toContain('/feature-values?gene=Gene2&reduction=spatial&image=s1_Left');
     expect(screen.queryByText('Cluster 0')).not.toBeInTheDocument();
     const [traces] = plotRenderSpy.mock.calls.at(-1);
     expect(traces[0].marker.color).toEqual([0, 2.5]);
@@ -110,7 +110,8 @@ describe('TissueMap', () => {
     fireEvent.click(screen.getByRole('button', { name: 'GENE024' }));
     expect(await screen.findByText(/Showing GENE024 expression/)).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'GENE024' })).toHaveAttribute('aria-pressed', 'true');
-    expect(callApi.mock.calls.at(-1)[0]).toBe('/feature-values?gene=GENE024&reduction=spatial');
+    // The tissue image may be requested after it, so look for the call, not the last one.
+    expect(callApi.mock.calls.map(([url]) => url)).toContain('/feature-values?gene=GENE024&reduction=spatial');
   });
 
   it('draws which clusters neighbour each other on the tissue', async () => {
