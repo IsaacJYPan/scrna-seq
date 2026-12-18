@@ -21,7 +21,7 @@ const VIEWS = {
   installing: (s) => ({ badge: ['Installing', 'busy'], message: 'Installing R packages. You can keep working meanwhile.', progress: s.progress || 'Working…' }),
   'needs-pairing': (s) => ({ badge: ['Not connected', 'warn'], message: s.message || `Connect this computer to ${host(s.server)} to run your analyses here. Your data stays on this computer.`,
     actions: [['Connect this computer', 'pair']] }),
-  pairing: (s) => ({ badge: ['Connecting', 'busy'], message: 'Click Connect in the main window to approve this computer.',
+  pairing: (s) => ({ badge: ['Connecting', 'busy'], message: 'Finishing in the main window. Sign in there if it asks.',
     pairCode: s.pairCode, actions: [['Cancel', 'cancel-pair', 'secondary']] }),
   starting: (s) => ({ badge: ['Starting', 'busy'], progress: s.message || 'Starting R…' }),
   online: (s) => (s.unavailable?.length

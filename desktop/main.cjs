@@ -392,6 +392,10 @@ app.whenReady().then(async () => {
   };
   computer = installComputer({ app, BrowserWindow, Tray, Menu, ipcMain, shell, nativeImage, Notification,
     getMainWindow: () => (mainWindow && mainWindow !== setupWindow ? mainWindow : null), openApp });
+  ipcMain.handle('desktop:pending-pair-code', event => {
+    const entry = assertTrustedFrame(event);
+    return entry.profile ? computer.runner.pendingPairCode(entry.profile.endpoint) : null;
+  });
   ipcMain.handle('desktop:get-server-url', event => {
     const entry = assertTrustedFrame(event);
     return entry.profile?.endpoint || serverUrl;

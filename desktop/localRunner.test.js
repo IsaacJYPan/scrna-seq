@@ -104,11 +104,13 @@ describe('local runner setup flow', () => {
   it('pairs through the app window and starts once approved', async () => {
     const check = async () => ({ version: '4.5.1', missing: [], tooOld: false });
     let home;
+    let offered;
     const ctx = setup({
       check,
       spawnScript: (args, proc) => {
         if (args[1] === 'pair') {
           say(proc, { event: 'pair-code', userCode: 'ABCD1234', url: 'https://lab.example.org/?pair=ABCD1234' });
+          offered = [ctx.runner.pendingPairCode('https://lab.example.org/'), ctx.runner.pendingPairCode('https://other.example.org')];
           fs.writeFileSync(path.join(home, 'runner.json'), JSON.stringify({ server: 'https://lab.example.org', runnerToken: 't' }));
           say(proc, { event: 'paired', name: 'laptop' });
           proc.emit('exit', 0);
@@ -125,6 +127,10 @@ describe('local runner setup flow', () => {
     await ctx.runner.pair();
     await tick();
     expect(ctx.opened).toEqual(['https://lab.example.org/?pair=ABCD1234']);
+    // Only the app window signed in to the same server is told the code, and
+    // only while it is waiting.
+    expect(offered).toEqual(['ABCD1234', null]);
+    expect(ctx.runner.pendingPairCode('https://lab.example.org')).toBeNull();
     expect(ctx.runner.status()).toMatchObject({ phase: 'online', name: 'laptop' });
     expect(ctx.calls.map((args) => args[1])).toEqual(['pair', 'start']);
     expect(ctx.calls[0]).toContain('--events');

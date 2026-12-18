@@ -78,9 +78,10 @@ The [Windows and Mac apps](desktop.md) include the runner. It needs R 4.3 or lat
 2. Choose **This computer…** from the app menu. The window checks R and lists
    any missing R packages; **Install packages** installs them (5 to 20
    minutes). If R is missing, **Download R** opens the R download page.
-3. Click **Connect this computer**. The app opens **Compute** with the code
-   filled in; click **Connect**. The computer becomes the default for new
-   analyses and shows **Online** a few seconds later.
+3. Click **Connect this computer**. The app opens **Compute** in its main
+   window and connects the computer there, without a code to type; sign in
+   first if it asks. The computer becomes the default for new analyses and
+   shows **Online** a few seconds later.
 
 While the runner is online, closing the main window keeps the app in the
 notification area so queued analyses keep running; quit from the tray icon.
@@ -234,7 +235,10 @@ shared, and a file that changes while it is copied is refused.
 
 - Pairing uses a device code: the runner never sees the user's password, and the
   user approves the runner while signed in. Codes expire after 10 minutes and
-  can be used once.
+  can be used once. The desktop app approves its own runner's code in its
+  signed-in main window without a click; a code that arrives any other way,
+  including a pairing link opened in the app, waits for the user to click
+  **Connect**.
 - The runner receives a runner token (stored hashed on the server) and a
   per-runner R API token shared with its local Plumber process. Both are
   written to `runner.json` with owner-only permissions.

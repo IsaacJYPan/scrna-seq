@@ -34,5 +34,6 @@ contextBridge.exposeInMainWorld('desktopShell', Object.freeze({
     ipcRenderer.on('desktop:target-status', handler);
     return () => ipcRenderer.removeListener('desktop:target-status', handler);
   },
+  pendingPairCode: () => ipcRenderer.invoke('desktop:pending-pair-code'),
   openExternal: (url) => ipcRenderer.invoke('desktop:open-external', url),
 }));

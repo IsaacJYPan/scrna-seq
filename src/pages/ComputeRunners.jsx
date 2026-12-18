@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { APP_NAME } from '../brand';
 import { CheckCircle2, Cpu, Laptop, Loader2, Server, Trash2 } from 'lucide-react';
 import { apiUrl } from '../api';
@@ -70,10 +70,10 @@ export default function ComputeRunners({ isActive }) {
     return visibleInterval(load, 10000);
   }, [isActive, load]);
 
-  const approve = async (event) => {
-    event.preventDefault();
+  const approve = async (event, codeToApprove = code) => {
+    event?.preventDefault();
     setPairing({ phase: 'saving', message: 'Connecting…' });
-    const result = await request('/api/runners/pair', { method: 'POST', body: JSON.stringify({ code, name: name.trim() || undefined }) });
+    const result = await request('/api/runners/pair', { method: 'POST', body: JSON.stringify({ code: codeToApprove, name: name.trim() || undefined }) });
     if (!result.ok) {
       setPairing({ phase: 'error', message: result.error });
       return;
@@ -112,8 +112,26 @@ export default function ComputeRunners({ isActive }) {
     notifyChanged();
   };
 
+  // In the desktop app, the code its own runner is waiting on is approved
+  // without a click: the app says so, not the address, so a pairing link
+  // opened from anywhere else still asks first.
+  const [ownComputer, setOwnComputer] = useState(false);
+  const askedDesktop = useRef(false);
+  useEffect(() => {
+    const ask = window.desktopShell?.pendingPairCode;
+    if (!initialPairCode || state.phase !== 'ready' || askedDesktop.current || typeof ask !== 'function') return;
+    askedDesktop.current = true;
+    const bare = (value) => String(value || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
+    Promise.resolve(ask()).then((own) => {
+      if (!own || bare(own) !== bare(initialPairCode)) return;
+      setOwnComputer(true);
+      approve(undefined, initialPairCode);
+    }).catch(() => {});
+  });
+
   // The desktop app and the runner open this page with ?pair=CODE.
   const pendingCode = Boolean(initialPairCode) && pairing.phase !== 'success';
+  const connectingOwn = ownComputer && pendingCode && pairing.phase !== 'error';
   const inDesktopApp = typeof window !== 'undefined' && Boolean(window.desktopShell);
   const codeLength = code.replace(/[^A-Z0-9]/g, '').length;
   const codeForm = (
@@ -233,8 +251,8 @@ export default function ComputeRunners({ isActive }) {
         </section>
 
         <section className="rounded-xl border border-border bg-surface p-5 shadow-sm lg:p-6">
-          <h3 className="font-semibold text-text">{pendingCode ? 'Approve this computer' : 'Connect a computer'}</h3>
-          {pendingCode ? (
+          <h3 className="font-semibold text-text">{connectingOwn ? 'Connecting this computer' : pendingCode ? 'Approve this computer' : 'Connect a computer'}</h3>
+          {connectingOwn ? null : pendingCode ? (
             <p className="mt-1 text-sm leading-6 text-textMuted">Check that the code matches the one on the computer, then click Connect.</p>
           ) : (
             <p className="mt-1 text-sm leading-6 text-textMuted">
@@ -257,7 +275,7 @@ export default function ComputeRunners({ isActive }) {
               {codeForm}
             </details>
           )}
-          {pendingCode && codeForm}
+          {pendingCode && !connectingOwn && codeForm}
           {pairing.message && (
             <p role="status" className={`mt-3 flex items-center gap-2 text-sm ${pairing.phase === 'error' ? 'text-danger' : pairing.phase === 'success' ? 'text-success' : 'text-textMuted'}`}>
               {pairing.phase === 'success' && <CheckCircle2 size={16} />}

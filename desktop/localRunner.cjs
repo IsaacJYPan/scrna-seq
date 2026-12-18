@@ -178,6 +178,14 @@ function createLocalRunner({
       message: lastError?.code === 'PAIR_EXPIRED' ? 'The connection code expired. Try again.' : 'This computer could not be connected. Try again.' });
   }
 
+  // The code this computer's own runner is waiting on, so the app window signed
+  // in to the same server can approve it without the code being typed. A code
+  // in a link someone opened is never approved this way.
+  function pendingPairCode(server) {
+    if (state.phase !== 'pairing' || !state.pairCode) return null;
+    try { return new URL(state.server).origin === new URL(server).origin ? state.pairCode : null; } catch { return null; }
+  }
+
   function cancelPairing() {
     if (childKind === 'pair') stopChild();
     set({ phase: 'needs-pairing', pairCode: null, message: null });
@@ -246,7 +254,7 @@ function createLocalRunner({
   }
 
   return {
-    status: snapshot, setServer, check, start, stop, pair, cancelPairing, install, dispose, unconfinedR, setUnconfinedR,
+    status: snapshot, setServer, check, start, stop, pair, pendingPairCode, cancelPairing, install, dispose, unconfinedR, setUnconfinedR,
     isRunning: () => childKind === 'start',
     recentLog: () => logLines.slice(-60).join('\n'),
     logPath: () => path.join(homeDir, 'runner.log'),

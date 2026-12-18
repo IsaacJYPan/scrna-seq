@@ -5,7 +5,7 @@ import ComputeRunners from './ComputeRunners';
 
 const json = (data, status = 200) => ({ ok: status < 400, status, json: async () => data });
 
-afterEach(() => { vi.unstubAllGlobals(); window.history.replaceState(null, '', '/'); });
+afterEach(() => { vi.unstubAllGlobals(); delete window.desktopShell; window.history.replaceState(null, '', '/'); });
 
 it('keeps the command-line steps folded away and points to the desktop app', async () => {
   vi.stubGlobal('fetch', vi.fn(async () => json({ runners: [], computeMode: 'hybrid' })));
@@ -30,6 +30,32 @@ it('asks to approve a code the desktop app opened, and makes that computer the d
   fireEvent.click(screen.getByRole('button', { name: 'Connect' }));
   await waitFor(() => expect(screen.getByText(/Connected "laptop"/)).toBeInTheDocument());
   expect(calls).toContainEqual([expect.stringContaining('/api/runners/default'), 'PUT']);
+});
+
+it('connects the desktop app\'s own computer without a click, but asks first for any other code', async () => {
+  const posted = [];
+  vi.stubGlobal('fetch', vi.fn(async (url, options = {}) => {
+    if (String(url).endsWith('/api/runners/pair')) {
+      posted.push(JSON.parse(options.body).code);
+      return json({ runner: { id: 'runner_x', name: 'laptop', isDefault: true } }, 201);
+    }
+    return json({ runners: [], computeMode: 'runner' });
+  }));
+  window.desktopShell = { pendingPairCode: vi.fn(async () => 'ABCD1234') };
+
+  window.history.replaceState(null, '', '/?pair=ABCD-1234');
+  const own = render(<ComputeRunners isActive />);
+  expect(await screen.findByText(/Connected "laptop"/)).toBeInTheDocument();
+  expect(posted).toEqual(['ABCD-1234']);
+  own.unmount();
+
+  // A link carrying some other runner's code waits for the person to approve it.
+  window.history.replaceState(null, '', '/?pair=WXYZ-9876');
+  render(<ComputeRunners isActive />);
+  expect(await screen.findByText('Approve this computer')).toBeInTheDocument();
+  await waitFor(() => expect(window.desktopShell.pendingPairCode).toHaveBeenCalledTimes(2));
+  expect(screen.getByRole('button', { name: 'Connect' })).toBeEnabled();
+  expect(posted).toEqual(['ABCD-1234']);
 });
 
 it('says when a computer was connected again', async () => {
