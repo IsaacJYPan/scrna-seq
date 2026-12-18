@@ -92,7 +92,7 @@ export default function QualityControl({ callApi, datasetInfo, currentProvId, op
   // A queued pipeline records the thresholds it filtered with. Start from those
   // rather than generic defaults, unless the person has already edited them.
   const recordedThresholds = pipelineState?.qcThresholds || null;
-  const laterSteps = [['normalize', 'Normalize'], ['integrate', 'Integration'], ['pca', 'PCA'], ['cluster', 'Cluster'], ['umap', 'UMAP'], ['annotate', 'Annotation']]
+  const laterSteps = [['normalize', 'Normalize'], ['pca', 'PCA'], ['cluster', 'Cluster'], ['umap', 'UMAP'], ['integrate', 'Integration (if needed)'], ['annotate', 'Annotation']]
     .filter(([key]) => pipelineState?.[key]).map(([, label]) => label);
   const recordedKey = recordedThresholds ? `${objectId}:${JSON.stringify(recordedThresholds)}` : '';
   useEffect(() => {

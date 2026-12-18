@@ -148,10 +148,18 @@ describe('production R proxy exact allowlist', () => {
     for (const [method, path] of [
       ['GET', '/load-local-10x'], ['GET', '/load-h5ad'], ['POST', '/load-multi-10x'],
       ['GET', '/csv-columns'], ['GET', '/add-metadata'], ['POST', '/subset'],
-      ['GET', '/integrate'],
+      ['POST', '/integrate'],
     ]) {
       expect(isAllowedProductionRProxyRequest(method, path, { NODE_ENV: 'production' })).toBe(false);
     }
+  });
+
+  it('allows live Harmony integration in production but keeps CCA a queued job', () => {
+    const production = { NODE_ENV: 'production' };
+    expect(isAllowedProductionRProxyRequest('GET', '/integrate', production, {})).toBe(true);
+    expect(isAllowedProductionRProxyRequest('GET', '/integrate', production, { method: 'harmony' })).toBe(true);
+    expect(isAllowedProductionRProxyRequest('GET', '/integrate', production, { method: 'cca' })).toBe(false);
+    expect(isAllowedProductionRProxyRequest('GET', '/integrate', production, { method: ['harmony', 'cca'] })).toBe(false);
   });
 });
 
@@ -218,7 +226,7 @@ describe.skipIf(!CONFIGURED)('R proxy HTTP policy', () => {
       ['POST', '/normalize'], ['GET', '/Normalize'],
       ['GET', '/load-local-10x'], ['GET', '/load-h5ad'], ['POST', '/load-multi-10x'],
       ['GET', '/csv-columns'], ['GET', '/add-metadata'], ['POST', '/subset'],
-      ['GET', '/integrate'],
+      ['GET', '/integrate?method=cca'],
     ]) {
       const res = await api(server, `/api/r${path}`, {
         method,

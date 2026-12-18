@@ -1,5 +1,7 @@
 import { useState, useEffect, useRef, useCallback } from 'react';
 
+const TAB_PARAMS_EVENT = 'cairn-tab-params';
+
 function paramsKey(step, email, objectId) {
   return email && objectId
     ? `cairn_params_${step}_${email.replace(/[^a-zA-Z0-9]/g, '_')}_${objectId}`
@@ -77,15 +79,32 @@ export function useTabParams(step, email, objectId, defaults) {
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [storageKey]);
 
-  // Persist on every change
+  // Persist on every change, and tell other pages reading the same settings
+  // (pages stay mounted, so Cluster must see a component count chosen on PCA).
   useEffect(() => {
     if (!storageKey) return;
+    const serialized = JSON.stringify(params);
     try {
-      localStorage.setItem(storageKey, JSON.stringify(params));
+      if (localStorage.getItem(storageKey) === serialized) return;
+      localStorage.setItem(storageKey, serialized);
     } catch {
-      // quota exceeded — fail silently
+      return; // quota exceeded — fail silently
     }
+    window.dispatchEvent(new CustomEvent(TAB_PARAMS_EVENT, { detail: { storageKey, serialized } }));
   }, [storageKey, params]);
+
+  useEffect(() => {
+    if (!storageKey) return undefined;
+    const onChange = (event) => {
+      if (event.detail?.storageKey !== storageKey) return;
+      setParams((current) => {
+        if (JSON.stringify(current) === event.detail.serialized) return current;
+        try { return { ...current, ...JSON.parse(event.detail.serialized) }; } catch { return current; }
+      });
+    };
+    window.addEventListener(TAB_PARAMS_EVENT, onChange);
+    return () => window.removeEventListener(TAB_PARAMS_EVENT, onChange);
+  }, [storageKey]);
 
   // Convenience updater: setParam('key', value)
   const setParam = useCallback((key, value) => {

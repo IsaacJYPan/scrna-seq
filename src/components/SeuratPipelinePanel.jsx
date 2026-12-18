@@ -1341,10 +1341,10 @@ export function SeuratPipelinePanel({
                 ['inspect', 'Inspect', 'Check the input data and metadata.'],
                 ['qc', 'Quality control', 'Review distributions and choose cell filters.'],
                 ['normalize', 'Normalize', 'Choose a method and variable genes.'],
-                ['integrate', 'Integration (optional)', 'Combine samples when integration is needed.'],
-                ['pca', 'PCA', 'Review principal components before choosing dimensions.'],
+                ['pca', 'PCA', 'Review principal components and choose how many to use.'],
                 ['cluster', 'Cluster', 'Compare groups and adjust resolution.'],
-                ['umap', 'UMAP', 'Review the cell embedding.'],
+                ['umap', 'UMAP', 'Review the cell embedding; color it by sample to check for batch effects.'],
+                ['integrate', 'Integration (if needed)', 'If cells separate by sample, correct with Harmony, then re-run Cluster and UMAP.'],
               ].map(([route, title, description], index) => (
                 <li key={route} className="flex flex-wrap items-center justify-between gap-3 p-4">
                   <div className="flex min-w-0 flex-1 items-baseline gap-3">

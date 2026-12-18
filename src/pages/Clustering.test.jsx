@@ -41,3 +41,12 @@ it('shows an existing clustering from the analysis without running it again', as
   // Only a cached lookup may touch /cluster; nothing is recomputed.
   expect(callApi.mock.calls.filter(([endpoint, , context]) => endpoint.startsWith('/cluster') && context?.onlyIfCached !== true)).toEqual([]);
 });
+it('clusters on the components chosen on the PCA page unless changed here', async () => {
+  localStorage.setItem('cairn_params_pca_cluster_test_local_ao_cluster', JSON.stringify({ npcs: 50, dims: 11 }));
+  const callApi = vi.fn(async () => ({ result: { n_clusters: 1, cluster_names: ['0'], cluster_sizes: [100] }, provenance: { id: 'c' } }));
+  render(<Clustering {...props} callApi={callApi} />);
+  expect(screen.getByLabelText('Principal components used')).toHaveValue(11);
+  fireEvent.click(screen.getByRole('button', { name: 'Run clustering' }));
+  await waitFor(() => expect(callApi).toHaveBeenCalledOnce());
+  expect(callApi.mock.calls[0][0]).toContain('dims=11&');
+});

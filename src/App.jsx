@@ -103,7 +103,8 @@ const AccountSecurity = React.lazy(() => import('./pages/AccountSecurity'));
 const ComputeRunners = React.lazy(() => import('./pages/ComputeRunners'));
 
 // Pipeline step ordering — used for downstream invalidation
-const PIPELINE_ORDER = ['qc', 'normalize', 'integrate', 'pca', 'cluster', 'umap'];
+// Order of dependence: Harmony corrects PCA, then Cluster and UMAP use it.
+const PIPELINE_ORDER = ['qc', 'normalize', 'pca', 'integrate', 'cluster', 'umap'];
 
 // Human-readable name per tab, used for a visually-hidden <h1> so every
 // authenticated view has a level-1 heading (pages render their own <h2>). This

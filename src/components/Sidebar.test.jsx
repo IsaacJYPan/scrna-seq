@@ -187,7 +187,7 @@ describe('Sidebar component', () => {
     expect(project).toHaveAttribute('aria-expanded', 'true');
   });
 
-  it('opens integration as a background job under the production policy', () => {
+  it('opens live integration under the production policy', () => {
     const setActiveTab = vi.fn();
     render(
       <Sidebar
@@ -199,7 +199,7 @@ describe('Sidebar component', () => {
       />
     );
 
-    const integration = screen.getByRole('button', { name: /Integration, Runs as a background job/i });
+    const integration = screen.getByRole('button', { name: /^Integration\b/i });
     expect(integration).not.toHaveAttribute('aria-disabled', 'true');
     fireEvent.click(integration);
     expect(setActiveTab).toHaveBeenCalledWith('integrate');

@@ -6,6 +6,7 @@ import LiveUnavailable from '../components/LiveUnavailable';
 import ResolutionSweep from '../components/ResolutionSweep';
 import Plot, { getPlotHoverStyle } from '../components/Plot';
 import { useTabParams } from '../hooks/useTabParams';
+import { effectivePcaDims } from '../pipelines/pcaDims';
 import { usePipelineStep } from '../hooks/usePipelineStep';
 import { isTransientComputeBusy } from '../publicError';
 
@@ -16,13 +17,19 @@ export default function Clustering({ callApi, datasetInfo, currentProvId: _curre
   const [params, setParam] = useTabParams('cluster', userEmail, objectId, {
     algorithm: 1,
     resolution: isPbmcTutorial ? 0.5 : 0.8,
-    dims: isPbmcTutorial ? 10 : 15,
+    // Empty: use the components chosen on the PCA page.
+    dimsOverride: '',
     kParam: 20,
     nStart: 10
   });
-  const { algorithm, resolution, dims, kParam, nStart } = params;
+  const { algorithm, resolution, dimsOverride, kParam, nStart } = params;
+  const [pcaParams] = useTabParams('pca', userEmail, objectId, { npcs: 50, dims: '' });
+  const pcaDims = effectivePcaDims({ pcaDims: pcaParams.dims, fallback: isPbmcTutorial ? 10 : 15 });
+  const dims = dimsOverride === '' || dimsOverride == null ? pcaDims : dimsOverride;
+  const [dimsText, setDimsText] = React.useState(String(dims));
+  React.useEffect(() => setDimsText(String(dims)), [dims]);
   const integerWithin = (value, min, max) => value !== '' && Number.isInteger(Number(value)) && Number(value) >= min && Number(value) <= max;
-  const parameterError = !integerWithin(dims, 5, 50) ? 'Principal components used (Advanced options) must be a whole number from 5 to 50.'
+  const parameterError = !integerWithin(dimsText, 5, 50) ? 'Principal components used (Advanced options) must be a whole number from 5 to 50.'
     : !integerWithin(kParam, 5, 100) ? 'Neighbors per cell (Advanced options) must be a whole number from 5 to 100.'
     : !integerWithin(nStart, 1, 100) ? 'Number of starts (Advanced options) must be a whole number from 1 to 100.' : null;
 
@@ -205,11 +212,21 @@ export default function Clustering({ callApi, datasetInfo, currentProvId: _curre
               <label htmlFor="cluster-dims" className="block text-xs text-textMuted mb-1.5 font-medium">Principal components used</label>
               <input
                 id="cluster-dims"
-                type="number" value={dims} min={5} max={50}
-                onChange={e => setParam('dims', e.target.value === '' ? '' : Number(e.target.value))}
+                type="number" value={dimsText} min={5} max={50}
+                onChange={e => {
+                  setDimsText(e.target.value);
+                  if (integerWithin(e.target.value, 5, 50)) {
+                    const next = Number(e.target.value);
+                    setParam('dimsOverride', next === pcaDims ? '' : next);
+                  }
+                }}
                 className="w-full bg-surface border border-border rounded p-2.5 text-sm text-text focus:outline-none focus:border-primary"
               />
-              <p className="text-xs text-textMuted mt-1">How many PCA components to compare cells on (see the PCA page)</p>
+              <p className="text-xs text-textMuted mt-1">
+                {dimsOverride === '' || dimsOverride == null
+                  ? 'The number chosen on the PCA page.'
+                  : <>Changed from the PCA page&apos;s {pcaDims}. <button type="button" className="underline" onClick={() => setParam('dimsOverride', '')}>Use {pcaDims}</button></>}
+              </p>
             </div>
             <div>
               <label htmlFor="cluster-k" className="block text-xs text-textMuted mb-1.5 font-medium">Neighbors per cell</label>

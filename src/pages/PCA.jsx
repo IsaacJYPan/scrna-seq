@@ -7,11 +7,12 @@ import Plot, { getPlotHoverStyle } from '../components/Plot';
 import { useTabParams } from '../hooks/useTabParams';
 import { usePipelineStep } from '../hooks/usePipelineStep';
 import { useRestoredReduction } from '../hooks/useRestoredReduction';
+import { PCA_DIMS_MAX, PCA_DIMS_MIN, suggestPcaDims, validPcaDims } from '../pipelines/pcaDims';
 
 export default function PCA({ callApi, datasetInfo, currentProvId: _currentProvId, normProvId, openProvenance, pipelineState, rSessionId, sessionReady, userEmail, objectId, activeProjectSeed, theme, liveUnavailable, liveReopening, uploadedOnly, setActiveTab }) {
   const isPbmcTutorial = datasetInfo?.source === 'pbmc3k_demo' || datasetInfo?.metadata?.sourceType === 'pbmc3k_demo';
   const pcaSeed = activeProjectSeed || (isPbmcTutorial ? 42 : '');
-  const [params, setParam] = useTabParams('pca', userEmail, objectId, { npcs: 50 });
+  const [params, setParam] = useTabParams('pca', userEmail, objectId, { npcs: 50, dims: '' });
   const npcs = params.npcs;
   const setNpcs = (v) => setParam('npcs', v);
   // Separate local state for the input so every keystroke doesn't change ipcContext/endpoint
@@ -51,6 +52,16 @@ export default function PCA({ callApi, datasetInfo, currentProvId: _currentProvI
       }
     }
   });
+  // Carry the elbow suggestion forward until the user picks a number, so
+  // Cluster, UMAP and Harmony start from it.
+  const resultStdevs = result?.result?.stdevs;
+  const [dimsInput, setDimsInput] = React.useState(String(params.dims ?? ''));
+  React.useEffect(() => setDimsInput(String(params.dims ?? '')), [params.dims]);
+  React.useEffect(() => {
+    if (params.dims !== '') return;
+    const suggestion = suggestPcaDims(resultStdevs || []);
+    if (suggestion) setParam('dims', suggestion);
+  }, [resultStdevs, params.dims, setParam]);
   const runPCA = () => {
     if (pcaValidationError) return;
     const requestedNpcs = parsedNpcs;
@@ -93,6 +104,9 @@ export default function PCA({ callApi, datasetInfo, currentProvId: _currentProvI
 
   const stdevs = result?.result?.stdevs || [];
   const loadings = result?.result?.gene_loadings || {};
+  const suggestedDims = suggestPcaDims(stdevs);
+  const chosenDims = validPcaDims(params.dims);
+  const shownDims = chosenDims ?? suggestedDims;
 
   const elbowData = [{
     type: 'scattergl',
@@ -103,6 +117,10 @@ export default function PCA({ callApi, datasetInfo, currentProvId: _currentProvI
     line: { color: '#6366f1', width: 2 },
     hovertemplate: '<b>Principal component %{x}</b><br>Standard deviation: %{y:.2f}<extra></extra>'
   }];
+  const dimsMarker = shownDims && stdevs.length ? [{
+    type: 'line', xref: 'x', yref: 'paper', x0: shownDims + 0.5, x1: shownDims + 0.5, y0: 0, y1: 1,
+    line: { color: '#f59e0b', width: 2, dash: 'dash' },
+  }] : [];
 
   const isDark = theme === 'dark';
   const plotText = isDark ? '#94a3b8' : '#475569';
@@ -115,8 +133,9 @@ export default function PCA({ callApi, datasetInfo, currentProvId: _currentProvI
     hoverlabel: getPlotHoverStyle(theme),
     xaxis: { title: { text: 'Component' }, automargin: true, gridcolor: plotGrid, zeroline: false },
     yaxis: { title: { text: 'Variation explained (standard deviation)' }, automargin: true, gridcolor: plotGrid, zeroline: false },
-    showlegend: false
+    showlegend: false,
   };
+  const elbowLayoutWithChoice = { ...elbowLayout, shapes: dimsMarker };
 
   const viewTabs = [
     { id: 'elbow', label: 'Variation per component' },
@@ -232,7 +251,7 @@ export default function PCA({ callApi, datasetInfo, currentProvId: _currentProvI
                 <Plot
                   preferSvg
                   data={elbowData}
-                  layout={elbowLayout}
+                  layout={elbowLayoutWithChoice}
                   config={{ displayModeBar: false, responsive: true }}
                   className="w-full h-full"
                   useResizeHandler
@@ -243,6 +262,39 @@ export default function PCA({ callApi, datasetInfo, currentProvId: _currentProvI
               </p>
             </div>
           )}
+
+          <div className="card p-3 sm:p-6 border-l-4 border-l-amber-500">
+            <label htmlFor="pca-dims" className="block font-semibold text-text mb-1">Components to use</label>
+            <p className="text-xs text-textMuted mb-3">
+              Cluster, UMAP and Harmony integration use the first this many components.
+              {suggestedDims ? ` The curve flattens around ${suggestedDims} (dashed line).` : ''}
+            </p>
+            <div className="flex flex-wrap items-center gap-3">
+              <input
+                id="pca-dims"
+                type="number" min={PCA_DIMS_MIN} max={Math.min(PCA_DIMS_MAX, stdevs.length || PCA_DIMS_MAX)} step={1}
+                value={dimsInput}
+                onChange={e => {
+                  setDimsInput(e.target.value);
+                  const valid = validPcaDims(e.target.value);
+                  if (valid !== null) setParam('dims', valid);
+                }}
+                aria-invalid={validPcaDims(dimsInput) === null}
+                className="w-24 bg-surface border border-border rounded p-2.5 text-sm text-text focus:outline-none focus:border-primary"
+              />
+              {chosenDims !== null && suggestedDims && chosenDims !== suggestedDims && (
+                <button type="button" className="text-xs text-primary underline" onClick={() => setParam('dims', suggestedDims)}>
+                  Use the suggestion ({suggestedDims})
+                </button>
+              )}
+              {setActiveTab && (
+                <button type="button" className="btn btn-primary text-sm ml-auto" onClick={() => setActiveTab('cluster')}>Next: Cluster</button>
+              )}
+            </div>
+            {dimsInput !== '' && validPcaDims(dimsInput) === null && (
+              <p role="alert" className="text-xs text-danger mt-2">Use a whole number from {PCA_DIMS_MIN} to {PCA_DIMS_MAX}.</p>
+            )}
+          </div>
 
           {activeView === 'embedding' && (
             <div className="card p-3 sm:p-6">

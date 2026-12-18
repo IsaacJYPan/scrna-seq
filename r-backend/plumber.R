@@ -2985,7 +2985,7 @@ function(res, method = "LogNormalize", scale_factor = 10000, nfeatures = 2000,
 
 #* Batch integration using Harmony or Seurat CCA
 #* @get /integrate
-function(res, method = "harmony", batch_col = "orig.ident", seed = "") {
+function(res, method = "harmony", batch_col = "orig.ident", seed = "", dims = "") {
   if (is.null(global_obj)) return(list(error = "No object loaded. Please run Normalization first."))
   admission <- tryCatch(
     public_compute_admission(global_obj, "Batch integration"),
@@ -3026,27 +3026,23 @@ function(res, method = "harmony", batch_col = "orig.ident", seed = "") {
   batch_col <- parsed$batch_col
   batch_vals <- parsed$batch_vals
   used_seed <- parsed$seed
-  pca_features <- character()
-  pca_components <- 50L
-  if (method == "harmony" && !"pca" %in% names(global_obj@reductions)) {
-    pca_features <- head(
-      intersect(as.character(VariableFeatures(global_obj)), rownames(global_obj)),
-      MAX_PUBLIC_PCA_FEATURES
-    )
-    pca_components <- min(50L, length(pca_features) - 1L, admission$n_cells - 1L)
-    if (length(pca_features) < 2L || pca_components < 2L) {
-      res$status <- 400
-      return(list(error = "Harmony integration requires normalized variable features and at least 3 cells."))
+  if (method == "harmony") {
+    # Harmony corrects the PCA the user already chose; it never computes its own.
+    if (!"pca" %in% names(global_obj@reductions)) {
+      res$status <- 409
+      return(list(error = "Run PCA before Harmony integration: Harmony corrects your PCA embedding."))
     }
-    dense_admission <- tryCatch(
-      public_dense_allocation_admission(
-        admission, length(pca_features), "Harmony PCA preparation"
-      ),
-      error = identity
-    )
-    if (inherits(dense_admission, "error")) {
-      return(public_compute_admission_response(res, dense_admission))
-    }
+    available_pcs <- ncol(Embeddings(global_obj, "pca"))
+    harmony_dims <- tryCatch({
+      if (is.null(dims) || identical(dims, "") || length(dims) == 0L) available_pcs else {
+        value <- suppressWarnings(as.integer(public_scalar_text(dims, "dims")))
+        if (is.na(value) || value < 2L || value > available_pcs) {
+          stop(paste0("dims must be between 2 and ", available_pcs, "."))
+        }
+        value
+      }
+    }, error = identity)
+    if (inherits(harmony_dims, "error")) return(public_validation_response(res, harmony_dims))
   } else if (method == "cca") {
     integration_feature_count <- min(2000L, admission$n_features)
     dense_admission <- tryCatch(
@@ -3071,31 +3067,18 @@ function(res, method = "harmony", batch_col = "orig.ident", seed = "") {
       }
       library(harmony)
 
-      # Ensure PCA exists; compute it if missing
-      if (!"pca" %in% names(global_obj@reductions)) {
-        cat("[Integrate] PCA not found — running ScaleData + RunPCA before Harmony...\n")
-        mark_live_session_changed()
-        global_obj <<- ScaleData(global_obj, features = pca_features, verbose = FALSE)
-        set.seed(used_seed)
-        mark_live_session_changed()
-        global_obj <<- RunPCA(global_obj, features = pca_features,
-                               npcs = pca_components, seed.use = used_seed, verbose = FALSE)
-      }
-
       cat("[Integrate] Running Harmony on batch column '", batch_col, "'...\n")
       set.seed(used_seed)
       mark_live_session_changed()
       global_obj <<- RunHarmony(global_obj, group.by.vars = batch_col, reduction = "pca",
+                                 dims.use = seq_len(harmony_dims),
                                  reduction.save = "harmony", verbose = FALSE)
 
       script_text <- paste0(
         "library(harmony)\n",
-        "# Ensure PCA is computed\n",
-        "obj <- ScaleData(obj, features = rownames(obj))\n",
-        "obj <- RunPCA(obj, features = VariableFeatures(obj), npcs = 50, seed.use = ", used_seed, ")\n",
-        "# Run Harmony integration\n",
+        "# Harmony corrects the existing PCA embedding\n",
         "set.seed(", used_seed, ")\n",
-        "obj <- RunHarmony(obj, group.by.vars = '", batch_col, "', reduction = 'pca', reduction.save = 'harmony')\n"
+        "obj <- RunHarmony(obj, group.by.vars = '", batch_col, "', reduction = 'pca', dims.use = 1:", harmony_dims, ", reduction.save = 'harmony')\n"
       )
 
       make_provenance(
@@ -3111,7 +3094,7 @@ function(res, method = "harmony", batch_col = "orig.ident", seed = "") {
         script_text   = script_text,
         operation     = "integrate",
         packages_used = c("Seurat", "harmony"),
-        parameters    = list(method = "harmony", batch_col = batch_col, seed = used_seed)
+        parameters    = list(method = "harmony", batch_col = batch_col, dims = harmony_dims, seed = used_seed)
       )
 
     } else if (method == "cca") {

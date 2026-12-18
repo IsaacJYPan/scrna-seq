@@ -510,6 +510,14 @@ global_obj$seurat_clusters <- factor(c(
 ))
 Idents(global_obj) <- factor(c("Identity A", "Identity B", "Identity A", "Identity B"))
 
+# Harmony corrects the user's PCA; without one it refuses instead of computing its own.
+global_obj$batch <- c("b1", "b2", "b1", "b2")
+response <- new_response()
+no_pca <- integrate_endpoint(response, method = "harmony", batch_col = "batch")
+stopifnot(identical(response$status, 409))
+stopifnot(grepl("Run PCA before Harmony", no_pca$error, fixed = TRUE))
+stopifnot(!"pca" %in% names(global_obj@reductions))
+
 for (invalid_group_by in list(
   "private_metadata_column",
   c("seurat_clusters", "private_metadata_column")

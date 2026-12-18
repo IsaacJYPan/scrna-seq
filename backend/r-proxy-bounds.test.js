@@ -68,7 +68,7 @@ describe('bounded authenticated R proxy policy', () => {
     for (const path of [
       '/export-figure', '/export-figure/', '//export-figure', '%2Fexport-figure',
       '/load-local-10x', '/load-h5ad', '/load-multi-10x',
-      '/csv-columns', '/add-metadata', '/subset', '/integrate',
+      '/csv-columns', '/add-metadata', '/subset',
     ]) {
       expect(isProductionBlockedRProxyPath(path, { NODE_ENV: 'production' })).toBe(true);
       expect(isProductionBlockedRProxyPath(path, { NODE_ENV: 'development' })).toBe(false);

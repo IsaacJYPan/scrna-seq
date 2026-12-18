@@ -34,24 +34,39 @@ const METHOD_INFO = {
   },
 };
 
-// Live integration runs inside the shared R session, where a long run cannot
-// be stopped; where the installation turns that off, integrate as a job.
+// Harmony corrects the user's own PCA inside the live session, so it runs live
+// everywhere. Anchor integration (CCA/RPCA) rebuilds the whole object; unless
+// the installation allows live mutation tools it runs as a background job.
 export default function BatchIntegration(props) {
-  if (props.deploymentPolicy && props.deploymentPolicy.legacyLiveMutationToolsEnabled !== true) {
-    return <IntegrationJobPanel {...props} />;
+  const [anchorJob, setAnchorJob] = useState(false);
+  const liveAnchors = props.deploymentPolicy?.legacyLiveMutationToolsEnabled === true;
+  if (anchorJob && !liveAnchors) {
+    return (
+      <div className="page-scroll flex flex-col custom-scrollbar">
+        <button type="button" className="self-start text-xs text-primary underline mb-3" onClick={() => setAnchorJob(false)}>
+          Back to Harmony integration
+        </button>
+        <IntegrationJobPanel {...props} />
+      </div>
+    );
   }
-  return <LiveBatchIntegration {...props} />;
+  return <LiveBatchIntegration {...props} liveAnchors={liveAnchors} onChooseAnchorJob={() => setAnchorJob(true)} />;
 }
 
 function LiveBatchIntegration({
-  onAddLabels, callApi, datasetInfo, pipelineState, normProvId, integrateProvId: _integrateProvId,
-  openProvenance, rSessionId, sessionReady, userEmail, objectId, activeProjectSeed
+  onAddLabels, callApi, datasetInfo, pipelineState, pcaProvId, integrateProvId: _integrateProvId,
+  openProvenance, rSessionId, sessionReady, userEmail, objectId, activeProjectSeed,
+  liveAnchors = true, onChooseAnchorJob, setActiveTab,
 }) {
   const [params, setParam] = useTabParams('integrate', userEmail, objectId, {
     method: 'harmony',
     batchCol: '',
   });
-  const { method, batchCol } = params;
+  const [pcaParams] = useTabParams('pca', userEmail, objectId, { dims: '' });
+  const method = liveAnchors ? params.method : 'harmony';
+  const { batchCol } = params;
+  const pcaDims = Number.parseInt(pcaParams.dims, 10);
+  const dimsQuery = method === 'harmony' && Number.isInteger(pcaDims) && pcaDims >= 2 ? `&dims=${pcaDims}` : '';
 
   // Available metadata columns from the object
   const [metaCols, setMetaCols] = useState([]);
@@ -61,15 +76,15 @@ function LiveBatchIntegration({
 
   const { running, result, error, runStep, hasHydrated, setHasHydrated } = usePipelineStep({
     callApi,
-    endpoint: `/integrate?method=${method}&batch_col=${encodeURIComponent(batchCol)}&seed=${activeProjectSeed || ''}`,
+    endpoint: `/integrate?method=${method}&batch_col=${encodeURIComponent(batchCol)}&seed=${activeProjectSeed || ''}${dimsQuery}`,
     ipcContext: {
       operation: 'integrate',
       step: 'integrate',
-      parentIds: normProvId ? [normProvId] : [],
+      parentIds: pcaProvId ? [pcaProvId] : [],
       useCache: true,
-      cacheParams: { type: 'integrate', method, batch_col: batchCol, seed: activeProjectSeed || 'random' },
+      cacheParams: { type: 'integrate', method, batch_col: batchCol, dims: dimsQuery ? pcaDims : 'all', seed: activeProjectSeed || 'random' },
     },
-    readyToHydrate: !!(datasetInfo && pipelineState?.normalize && batchCol),
+    readyToHydrate: !!(datasetInfo && pipelineState?.pca && batchCol),
     sessionReady,
     rSessionId,
     autoHydrate: false, // manual only — integration is optional
@@ -124,11 +139,11 @@ function LiveBatchIntegration({
 
   // Hydrate cached result on mount
   useEffect(() => {
-    if (datasetInfo && pipelineState?.normalize && batchCol && !result && !running && !hasHydrated && sessionReady) {
+    if (datasetInfo && pipelineState?.pca && batchCol && !result && !running && !hasHydrated && sessionReady) {
       setHasHydrated(true);
       runStep(true); // cache-only probe
     }
-  }, [datasetInfo, pipelineState?.normalize, batchCol, result, running, hasHydrated, sessionReady, runStep, setHasHydrated]);
+  }, [datasetInfo, pipelineState?.pca, batchCol, result, running, hasHydrated, sessionReady, runStep, setHasHydrated]);
 
   // ── Guard: no data ──────────────────────────────────────────────
   if (!datasetInfo) {
@@ -143,14 +158,22 @@ function LiveBatchIntegration({
     );
   }
 
-  // ── Guard: normalization required ───────────────────────────────
-  if (!pipelineState?.normalize) {
+  // ── Guard: PCA required ─────────────────────────────────────────
+  // Harmony corrects the PCA you chose. Whether integration is needed at all
+  // shows up later, on UMAP colored by sample.
+  if (!pipelineState?.pca) {
     return (
       <div className="h-full flex items-center justify-center p-8 bg-background">
         <div className="text-center max-w-sm">
           <AlertTriangle size={48} className="mx-auto text-amber-500 mb-4" />
-          <h2 className="text-xl font-bold text-white mb-2">Normalization Required</h2>
-          <p className="text-textMuted text-sm">Complete the Normalization step before running batch integration.</p>
+          <h2 className="text-xl font-bold text-white mb-2">Run PCA first</h2>
+          <p className="text-textMuted text-sm">
+            Harmony corrects your PCA embedding. Run PCA, Cluster and UMAP first, then color the UMAP by
+            sample: integrate only if cells separate by sample rather than by cell type.
+          </p>
+          {setActiveTab && (
+            <button type="button" className="btn btn-primary mt-4" onClick={() => setActiveTab('pca')}>Go to PCA</button>
+          )}
         </div>
       </div>
     );
@@ -212,7 +235,7 @@ function LiveBatchIntegration({
               {Object.entries(METHOD_INFO).map(([key, info]) => (
                 <button
                   key={key}
-                  onClick={() => setParam('method', key)}
+                  onClick={() => (key === 'cca' && !liveAnchors ? onChooseAnchorJob?.() : setParam('method', key))}
                   className={`w-full text-left p-3 rounded-lg border transition-all ${
                     method === key
                       ? `${info.borderColor} ${info.bgColor} shadow-md`
@@ -228,6 +251,9 @@ function LiveBatchIntegration({
                     )}
                   </div>
                   <p className="text-xs text-slate-400 leading-relaxed">{info.description}</p>
+                  {key === 'cca' && !liveAnchors && (
+                    <p className="text-xs text-slate-400 mt-1">Runs as a background job (Seurat RPCA) and saves a new version.</p>
+                  )}
                 </button>
               ))}
             </div>
@@ -406,16 +432,14 @@ function LiveBatchIntegration({
               <div className="card p-4 bg-black/10 border border-border/50">
                 <h4 className="text-xs font-medium text-slate-400 mb-3">Next Steps</h4>
                 <div className="space-y-2">
-                  {[
-                    { step: 'PCA', desc: method === 'harmony' ? 'Harmony uses integrated embeddings; run PCA anyway for consistency' : 'PCA was already re-run on the integrated assay' },
-                    { step: 'Clustering', desc: `Will automatically use the ${method === 'harmony' ? 'harmony' : 'pca (integrated)'} reduction` },
-                    { step: 'UMAP / DimPlot', desc: `Colored by batch to verify integration, then by cluster` },
-                  ].map(({ step, desc }) => (
-                    <div key={step} className="flex items-start gap-2">
-                      <span className="text-primary text-xs font-bold mt-0.5 w-20 flex-shrink-0">{step}</span>
-                      <span className="text-xs text-slate-400">{desc}</span>
-                    </div>
-                  ))}
+                  <p className="text-xs text-slate-400">
+                    Your clusters and UMAP still use the uncorrected embedding. Re-run Cluster, then UMAP: both use
+                    the {method === 'harmony' ? 'Harmony' : 'integrated PCA'} embedding automatically. Then color the UMAP by
+                    sample to check the samples now mix.
+                  </p>
+                  {setActiveTab && (
+                    <button type="button" className="btn btn-primary text-xs" onClick={() => setActiveTab('cluster')}>Re-run Cluster</button>
+                  )}
                 </div>
               </div>
             </div>
@@ -441,7 +465,7 @@ function LiveBatchIntegration({
                 <div className="space-y-2 text-left w-full max-w-sm">
                   <div className="flex items-center gap-2 text-xs text-slate-400">
                     <CheckCircle2 size={12} className="text-success" />
-                    Normalization complete
+                    PCA complete{method === 'harmony' && dimsQuery ? ` (correcting the first ${pcaDims} components you chose)` : ''}
                   </div>
                   <div className="flex items-center gap-2 text-xs text-slate-400">
                     <CheckCircle2 size={12} className="text-success" />

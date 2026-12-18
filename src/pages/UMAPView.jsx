@@ -7,6 +7,7 @@ import { Layers, Info, SlidersHorizontal, AlertTriangle, ImageDown, FileText } f
 import LiveUnavailable from '../components/LiveUnavailable';
 import Plot, { getPlotHoverStyle, supportsWebGL } from '../components/Plot';
 import { useTabParams } from '../hooks/useTabParams';
+import { effectivePcaDims } from '../pipelines/pcaDims';
 import { usePipelineStep } from '../hooks/usePipelineStep';
 import FigureSavePanel from '../components/FigureSavePanel';
 import { isTransientComputeBusy } from '../publicError';
@@ -143,9 +144,16 @@ export default function UMAPView({ callApi, datasetInfo, pcaProvId, clusterProvI
   const canUse3D = React.useMemo(() => supportsWebGL(), []);
   const nComponents = canUse3D ? storedNComponents : 2;
   // dims defaults to the PC count used for clustering (from pipelineState)
-  const [clusterParams] = useTabParams('cluster', userEmail, objectId, { dims: isPbmcTutorial ? 10 : 15 });
-  const [dims, setDims] = useState(clusterParams.dims);
-  const [dimsInput, setDimsInput] = useState(String(clusterParams.dims));
+  const [pcaParams] = useTabParams('pca', userEmail, objectId, { npcs: 50, dims: '' });
+  const [clusterParams] = useTabParams('cluster', userEmail, objectId, { dimsOverride: '' });
+  const defaultDims = effectivePcaDims({
+    override: clusterParams.dimsOverride,
+    pcaDims: pcaParams.dims,
+    fallback: isPbmcTutorial ? 10 : 15,
+  });
+  const [dims, setDims] = useState(defaultDims);
+  const [dimsInput, setDimsInput] = useState(String(defaultDims));
+  useEffect(() => setDims(defaultDims), [defaultDims]);
   const parsedNNeighbors = Number(nNeighborsInput);
   const parsedMinDist = Number(minDistInput);
   const parsedDims = Number(dimsInput);

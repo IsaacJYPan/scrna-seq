@@ -375,14 +375,9 @@ export default function Sidebar({
           {pipelineSections.map(section => (
             <NavSection key={section.id} id={section.id} label={researcherLabel(section.label)} active={groupActive(section.items)} open={!closedGroups.has(section.id) || groupActive(section.items)} onToggle={() => toggleGroup(section.id, groupActive(section.items))}>
               {section.items.map(item => {
-                // Without live mutation tools, integration runs as a background job.
-                const jobIntegration = deploymentPolicy.legacyLiveMutationToolsEnabled !== true
-                  && item.id === 'integrate';
                 const blockedExpertR = (deploymentPolicy.demoMode === true || deploymentPolicy.expertRStatus?.state === 'demo-disabled')
                   && item.id === 'expert-r';
-                const visibleItem = jobIntegration
-                  ? { ...item, status: 'Runs as a background job' }
-                  : blockedExpertR
+                const visibleItem = blockedExpertR
                     ? { ...item, status: 'Not configured' }
                     : item;
                 return (

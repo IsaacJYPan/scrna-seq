@@ -257,14 +257,14 @@ const R_PROXY_PRODUCTION_BLOCKED_PATHS = new Set([
   // can duplicate a large Seurat object and write an unmanaged client-selected
   // vault file. Retain them for explicit local development only until reviewed
   // queued equivalents own their input/output and resource limits.
-  '/csv-columns', '/add-metadata', '/subset', '/integrate',
+  '/csv-columns', '/add-metadata', '/subset',
 ]);
 
 const R_PROXY_PRODUCTION_ALLOWLIST = Object.freeze({
   GET: new Set([
     '/health', '/session-id', '/qc-distributions', '/load-data',
     '/object-info', '/pipeline-state', '/reduction-results', '/tissue-image', '/meta-values', '/cellchat-group-map',
-    '/normalize', '/pca', '/cluster', '/umap',
+    '/normalize', '/pca', '/integrate', '/cluster', '/umap',
     '/genes', '/gene-expression', '/feature-values', '/heatmap', '/dot-plot', '/validate',
   ]),
   POST: new Set([
@@ -278,10 +278,17 @@ function isProductionBlockedRProxyPath(rawPath, env = process.env) {
     R_PROXY_PRODUCTION_BLOCKED_PATHS.has(normalizeRProxyPath(rawPath));
 }
 
-function isAllowedProductionRProxyRequest(method, rawPath, env = process.env) {
+function isAllowedProductionRProxyRequest(method, rawPath, env = process.env, query = {}) {
   if (env.NODE_ENV !== 'production') return true;
   const allowed = R_PROXY_PRODUCTION_ALLOWLIST[String(method || '').toUpperCase()];
-  return !!allowed && allowed.has(normalizeRProxyPath(rawPath));
+  if (!allowed || !allowed.has(normalizeRProxyPath(rawPath))) return false;
+  // Live integration is Harmony on the user's existing PCA: bounded like PCA.
+  // CCA splits and rebuilds the whole object, so it stays a queued job.
+  if (normalizeRProxyPath(rawPath) === '/integrate') {
+    const requested = query?.method;
+    return requested === undefined || requested === 'harmony';
+  }
+  return true;
 }
 
 const {
@@ -829,7 +836,7 @@ app.use('/api/r', (req, res, next) => {
     return res.status(404).json({ error: 'Not found' });
   }
   if (isProductionBlockedRProxyPath(req.path)
-      || !isAllowedProductionRProxyRequest(req.method, req.path)) {
+      || !isAllowedProductionRProxyRequest(req.method, req.path, process.env, req.query)) {
     return res.status(404).json({ error: 'Not found' });
   }
   next();

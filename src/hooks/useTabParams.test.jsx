@@ -21,6 +21,13 @@ describe('useTabParams', () => {
     expect(result.current[1]).toBe(initialUpdater);
   });
 
+  it('shows a change made on one page to other mounted pages reading the same settings', () => {
+    const pca = renderHook(() => useTabParams('pca', 'owner@example.com', 'ao_one', { dims: '' }));
+    const cluster = renderHook(() => useTabParams('pca', 'owner@example.com', 'ao_one', { dims: '' }));
+    act(() => pca.result.current[1]('dims', 12));
+    expect(cluster.result.current[0].dims).toBe(12);
+  });
+
   it('reloads persisted values when the analysis scope changes', async () => {
     localStorage.setItem(
       'cairn_params_qc_owner_example_com_ao_two',

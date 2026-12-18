@@ -313,10 +313,11 @@ export const DEFAULT_SEURAT_PIPELINE = validatePipelineManifest({
     { id: 'inspect', label: 'Inspect', moduleKey: 'inspectObject' },
     { id: 'qc', label: 'Quality Control', moduleKey: 'seuratQc' },
     { id: 'normalize', label: 'Normalize', moduleKey: 'seuratNormalize' },
-    { id: 'integrate', label: 'Integration', moduleKey: 'seuratIntegration', optional: true },
     { id: 'pca', label: 'PCA', moduleKey: 'seuratPca' },
     { id: 'cluster', label: 'Cluster', moduleKey: 'seuratCluster' },
     { id: 'umap', label: 'UMAP', moduleKey: 'seuratUmap' },
+    // Listed after UMAP: UMAP colored by sample is what shows whether it is needed.
+    { id: 'integrate', label: 'Integration', moduleKey: 'seuratIntegration', optional: true },
     { id: 'featureplot', label: 'Feature Plot', moduleKey: 'featurePlot' },
     { id: 'tissue', label: 'Tissue Map', moduleKey: 'tissueMap' },
     { id: 'geneviewer', label: 'Gene Expression', moduleKey: 'geneExpression' },
