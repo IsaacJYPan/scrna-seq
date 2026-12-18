@@ -62,3 +62,24 @@ To run analyses locally while connected to a lab HTTPS server, use
 The server tracks projects and runs. A saved version stored only on a runner
 needs that runner online. To make the version available elsewhere, use
 **Copy to server** while its runner is online, if lab policy allows it.
+
+## Update or remove Cairn
+
+Cairn does not update itself. Connected to a hosted server, the pages come
+from that server, so most changes arrive when the server is updated. The app
+itself, with its runner and R service, changes only when you install a newer
+build.
+
+To update, quit Cairn from its tray or menu bar icon (closing the window can
+leave it running analyses), then install the newer build over the old one:
+on Windows run the new installer; on a Mac drag the new Cairn to Applications
+and replace the old one. Your settings, local projects and this computer's
+connection are kept.
+
+To remove Cairn, first turn off **Start when I sign in to this computer** in
+**This computer** and quit it. Then uninstall it from **Settings → Apps** on
+Windows, or move Cairn from Applications to the Trash on a Mac. Removing the
+app keeps its data folder (`%APPDATA%\Cairn` on Windows,
+`~/Library/Application Support/Cairn` on a Mac); delete that folder too to
+remove local projects and this computer's connection. If it was connected to
+a server, also choose **Disconnect** for it on that server's **Compute** page.
