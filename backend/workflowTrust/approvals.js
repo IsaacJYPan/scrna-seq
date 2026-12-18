@@ -139,41 +139,47 @@ function createApprovalService({ db, withTransaction }) {
     }
     return withTransaction(async (client) => {
       await db.requireProjectRole(actor.userId, projectId, MANAGE_ROLES);
-      const { rows: current } = await client.query(
-        `SELECT status FROM workflow_releases WHERE id = $1 FOR SHARE`, [release.id]);
-      if (current[0]?.status !== 'current') throw codedError('RELEASE_CHANGED', 'This release is no longer current.', 409);
-      const { rows: existing } = await client.query(
-        'SELECT * FROM workflow_approvals WHERE project_id = $1 AND release_id = $2 AND revoked_at IS NULL',
-        [String(projectId), release.id]
-      );
-      if (existing[0]) return publicRelease(release, existing[0]);
-      const id = `wfa_${crypto.randomBytes(12).toString('hex')}`;
-      // Re-approving an updated release continues the earlier decision when
-      // the settings and inputs studies were built on are unchanged, so open
-      // studies move to it; otherwise they must be recreated.
-      const { rows: earlier } = await client.query(
-        `SELECT wa.id, wa.origin_approval_id, wr.definition_json FROM workflow_approvals wa
-           JOIN workflow_releases wr ON wr.id = wa.release_id
-          WHERE wa.project_id = $1 AND wr.release_key = $2 AND wr.id <> $3 AND wa.revoked_at IS NULL
-          ORDER BY wa.created_at DESC LIMIT 1`,
-        [String(projectId), release.key, release.id]
-      );
-      const continues = earlier[0] && ['parameterSchema', 'inputs'].every((field) =>
-        canonicalJson(earlier[0].definition_json?.[field] ?? null) === canonicalJson(release.definition[field] ?? null));
-      const { rows } = await client.query(
-        `INSERT INTO workflow_approvals
-           (id, project_id, release_id, release_digest, approved_by_user_id, note, carried_from_approval_id, origin_approval_id)
-         VALUES ($1, $2, $3, $4, $5, $6, $7, $8) RETURNING *`,
-        [id, String(projectId), release.id, release.digest, actor.userId, note,
-          continues ? earlier[0].id : null, continues ? earlier[0].origin_approval_id || earlier[0].id : id]
-      );
-      await recordAutomationEvent(client, {
-        projectId, actor, action: 'workflow.approved', decision: 'allowed', targetType: 'workflow_release', targetId: release.id,
-        // The audit must not read as if the owner approved each one by hand.
-        reasonCode: automatic ? 'OPEN_DEVELOPMENT_MODE' : null,
-      });
-      return publicRelease(release, rows[0]);
+      return approveIn(client, actor, projectId, release, note, automatic);
     });
+  }
+
+  // Records one approval inside the caller's transaction, after the caller
+  // has checked the approver's role.
+  async function approveIn(client, actor, projectId, release, note, automatic) {
+    const { rows: current } = await client.query(
+      `SELECT status FROM workflow_releases WHERE id = $1 FOR SHARE`, [release.id]);
+    if (current[0]?.status !== 'current') throw codedError('RELEASE_CHANGED', 'This release is no longer current.', 409);
+    const { rows: existing } = await client.query(
+      'SELECT * FROM workflow_approvals WHERE project_id = $1 AND release_id = $2 AND revoked_at IS NULL',
+      [String(projectId), release.id]
+    );
+    if (existing[0]) return publicRelease(release, existing[0]);
+    const id = `wfa_${crypto.randomBytes(12).toString('hex')}`;
+    // Re-approving an updated release continues the earlier decision when
+    // the settings and inputs studies were built on are unchanged, so open
+    // studies move to it; otherwise they must be recreated.
+    const { rows: earlier } = await client.query(
+      `SELECT wa.id, wa.origin_approval_id, wr.definition_json FROM workflow_approvals wa
+         JOIN workflow_releases wr ON wr.id = wa.release_id
+        WHERE wa.project_id = $1 AND wr.release_key = $2 AND wr.id <> $3 AND wa.revoked_at IS NULL
+        ORDER BY wa.created_at DESC LIMIT 1`,
+      [String(projectId), release.key, release.id]
+    );
+    const continues = earlier[0] && ['parameterSchema', 'inputs'].every((field) =>
+      canonicalJson(earlier[0].definition_json?.[field] ?? null) === canonicalJson(release.definition[field] ?? null));
+    const { rows } = await client.query(
+      `INSERT INTO workflow_approvals
+         (id, project_id, release_id, release_digest, approved_by_user_id, note, carried_from_approval_id, origin_approval_id)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8) RETURNING *`,
+      [id, String(projectId), release.id, release.digest, actor.userId, note,
+        continues ? earlier[0].id : null, continues ? earlier[0].origin_approval_id || earlier[0].id : id]
+    );
+    await recordAutomationEvent(client, {
+      projectId, actor, action: 'workflow.approved', decision: 'allowed', targetType: 'workflow_release', targetId: release.id,
+      // The audit must not read as if the owner approved each one by hand.
+      reasonCode: automatic ? 'OPEN_DEVELOPMENT_MODE' : null,
+    });
+    return publicRelease(release, rows[0]);
   }
 
   async function revoke(actor, projectId, approvalId) {
@@ -218,9 +224,13 @@ function createApprovalService({ db, withTransaction }) {
            UNION ALL SELECT created_by_user_id FROM projects WHERE id = $1 LIMIT 1`, [key]);
         if (!rows[0]) return;
         const owner = { kind: 'human', userId: Number(rows[0].user_id) };
-        for (const release of missing) {
-          await approve(owner, key, release.id, { note: 'Approved automatically in open development mode.' }, { automatic: true });
-        }
+        // One transaction for them all: a new catalog adds a hundred or more.
+        await withTransaction(async (client) => {
+          await db.requireProjectRole(owner.userId, key, MANAGE_ROLES);
+          for (const release of missing) {
+            await approveIn(client, owner, key, release, 'Approved automatically in open development mode.', true);
+          }
+        });
       })().finally(() => opening.delete(key)));
     }
     return opening.get(key);
