@@ -282,42 +282,53 @@ function(req, res) {
   )
 }
 
-#* Get real QC distribution data from the loaded Seurat object
+# Subsetting sets raw_obj to the subset. Re-filtering and previewing must
+# both start there, even after the active object has been filtered.
+qc_input <- function() {
+  if (!is.null(raw_obj)) raw_obj else global_obj
+}
+
+qc_with_mt <- function(obj) {
+  if (!"percent.mt" %in% colnames(obj@meta.data)) {
+    obj[["percent.mt"]] <- PercentageFeatureSet(obj, pattern = "^[Mm][Tt]-")
+  }
+  obj
+}
+
+#* Preview the population used by the next filter without changing the session.
 #* @get /qc-distributions
-function(res) {
+function(res, population = "input") {
   if (is.null(global_obj)) return(list(error = "No object loaded. Load data first."))
+  # The guided demo also displays distributions for the cells already kept.
+  base <- if (identical(population, "current")) global_obj else qc_input()
   admission <- tryCatch(
-    public_compute_admission(global_obj, "QC distributions"),
+    public_compute_admission(base, "QC distributions"),
     error = identity
   )
   if (inherits(admission, "error")) {
     return(public_compute_admission_response(res, admission))
   }
-  
+
   tryCatch({
-    # Compute percent.mt if not already present
-    if (!"percent.mt" %in% colnames(global_obj@meta.data)) {
-      mark_live_session_changed()
-      global_obj[["percent.mt"]] <<- PercentageFeatureSet(global_obj, pattern = "^[Mm][Tt]-")
-    }
-    
-    mt_vals <- as.numeric(global_obj$percent.mt)
-    feature_vals <- as.numeric(global_obj$nFeature_RNA)
-    count_vals <- as.numeric(global_obj$nCount_RNA)
+    base <- qc_with_mt(base)
+    mt_vals <- as.numeric(base$percent.mt)
+    feature_vals <- as.numeric(base$nFeature_RNA)
+    count_vals <- as.numeric(base$nCount_RNA)
     total_cells <- length(mt_vals)
     sample_idx <- bounded_sample_indices(total_cells)
     
     # A multi-sample object also reports each value's sample, so QC can be
     # split by sample (bounded to 48 samples, the study limit).
-    samples <- if ("sample_id" %in% colnames(global_obj@meta.data)) as.character(global_obj$sample_id) else NULL
+    samples <- if ("sample_id" %in% colnames(base@meta.data)) as.character(base$sample_id) else NULL
     split_ok <- !is.null(samples) && !anyNA(samples) && length(unique(samples)) >= 2L && length(unique(samples)) <= 48L
     c(
       list(
         # I() keeps these as JSON arrays even for a single cell.
-        percent_mt = I(round(mt_vals[sample_idx], 3)),
+        percent_mt = I(mt_vals[sample_idx]),
         nFeature_RNA = I(feature_vals[sample_idx]),
         nCount_RNA = I(count_vals[sample_idx]),
         n_cells = total_cells,
+        current_cells = ncol(global_obj),
         n_values = length(sample_idx),
         sampled = total_cells > length(sample_idx)
       ),
@@ -2781,7 +2792,7 @@ function(res, req) {
   if (is.null(global_obj)) return(list(error = "No object loaded"))
 
   # Use raw_obj as the base if available, otherwise fallback to global_obj
-  target_base <- if (!is.null(raw_obj)) raw_obj else global_obj
+  target_base <- qc_input()
   admission <- tryCatch(
     public_compute_admission(target_base, "Quality control"),
     error = identity
@@ -2816,11 +2827,8 @@ function(res, req) {
   feat_max <- parsed$feat_max
   count_min <- parsed$count_min
 
-  # Ensure percent.mt exists in baseline
-  if (!"percent.mt" %in% colnames(target_base@meta.data)) {
-    target_base[["percent.mt"]] <- PercentageFeatureSet(target_base, pattern = "^[Mm][Tt]-")
-  }
-  
+  target_base <- qc_with_mt(target_base)
+
   # Calculate removal reasons for the summary cards
   raw_mt       <- target_base$percent.mt
   raw_features <- target_base$nFeature_RNA

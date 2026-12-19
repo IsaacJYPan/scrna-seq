@@ -545,6 +545,7 @@ raw_obj <- NULL
 global_obj <- suppressMessages(CreateSeuratObject(counts = qc_counts, min.cells = 0, min.features = 0))
 global_obj$sample_id <- c("s1", "s1", "s1", "s2", "s2", "s2")
 global_obj$percent.mt <- c(1, 1, 1, 1, 50, 50)
+raw_obj <- global_obj
 qc_result <- qc_endpoint(new_response(), list(body = list(
   mt_threshold = 10, min_features = 0, max_features = 0, min_counts = 0
 )))
@@ -552,6 +553,17 @@ kept <- qc_result$result$per_sample
 stopifnot(identical(vapply(kept, `[[`, "", "name"), c("s1", "s2")))
 stopifnot(identical(vapply(kept, `[[`, 0, "before"), c(3, 3)))
 stopifnot(identical(vapply(kept, `[[`, 0, "after"), c(3, 1)))
+preview <- qc_distributions_endpoint(new_response())
+stopifnot(qc_distributions_endpoint(new_response(), population = "current")$n_cells == 4)
+stopifnot(preview$n_cells == 6, preview$current_cells == 4,
+          sum(preview$percent_mt < 10) == 4, sum(preview$percent_mt < 60) == 6,
+          ncol(global_obj) == 4, length(preview$sample_id) == 6)
+relaxed <- qc_endpoint(new_response(), list(body = list(
+  mt_threshold = 60, min_features = 0, max_features = 0, min_counts = 0
+)))
+stopifnot(relaxed$result$post_filter_cells == 6)
+raw_obj <- NULL
+stopifnot(qc_distributions_endpoint(new_response())$n_cells == 6)
 global_obj <- suppressMessages(CreateSeuratObject(
   counts = cellchat_counts, min.cells = 0, min.features = 0
 ))

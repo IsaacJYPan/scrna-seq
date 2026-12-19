@@ -1,5 +1,5 @@
 import LiveUnavailable from '../components/LiveUnavailable';
-import { AlertTriangle, ChevronRight, FileText, SlidersHorizontal, Sparkles } from 'lucide-react';
+import { AlertTriangle, ChevronRight, FileText, Sparkles } from 'lucide-react';
 import { useTabParams } from '../hooks/useTabParams';
 import { usePipelineStep } from '../hooks/usePipelineStep';
 import PageHeader from '../components/PageHeader';
@@ -27,7 +27,7 @@ export default function Normalization({ callApi, datasetInfo, currentProvId: _cu
       : null;
   const endpoint = `/normalize?method=${method}&scale_factor=${scaleFactor}&nfeatures=${nFeatures}${varsToRegress ? `&vars_to_regress=${encodeURIComponent(varsToRegress)}` : ''}`;
 
-  const { running, result, error, setResult, runStep: runNormalization } = usePipelineStep({
+  const { running, result, error, runStep: runNormalization } = usePipelineStep({
     callApi,
     endpoint,
     ipcContext: {
@@ -78,21 +78,14 @@ export default function Normalization({ callApi, datasetInfo, currentProvId: _cu
               onClick={() => openProvenance(result.provenance.id)}
             ><FileText size={15} /> View recorded analysis</button>
           )}
-          {result ? (
-            // Finished: offer the settings again rather than a faded "done" button.
-            <button onClick={() => setResult(null)} disabled={running} className="btn btn-secondary flex items-center justify-center gap-2">
-              <SlidersHorizontal size={16} /> Change settings and run again
-            </button>
-          ) : (
           <button
             onClick={() => runNormalization(false)}
             disabled={running || Boolean(validationError)}
             className={`btn ${pipelineState?.normalize ? 'btn-secondary' : 'btn-primary'} flex items-center justify-center gap-2`}
           >
             {running && <span className="animate-spin border-2 border-white border-t-transparent rounded-full w-4 h-4"></span>}
-            {running ? 'Normalizing…' : pipelineState?.normalize ? 'Run again' : 'Run normalization'}
+            {running ? 'Normalizing…' : result || pipelineState?.normalize ? 'Run again' : 'Run normalization'}
           </button>
-          )}
           <NextStepButton step="normalize" done={Boolean(pipelineState?.normalize) && !running} setActiveTab={setActiveTab} />
         </>} />
 
@@ -117,69 +110,67 @@ export default function Normalization({ callApi, datasetInfo, currentProvId: _cu
       )}
 
       {/* Parameters */}
-      {!result && (
-        <div className="card p-6 mb-8 border-l-4 border-l-primary">
-          <h3 className="font-bold flex items-center gap-2 text-text mb-5">
-            Settings
-          </h3>
-          <div className="grid grid-cols-1 gap-6 md:grid-cols-3">
+      <fieldset disabled={running} className="card p-6 mb-6 border-l-4 border-l-primary">
+        <h3 className="font-bold flex items-center gap-2 text-text mb-5">
+          {result ? 'Settings for next run' : 'Settings'}
+        </h3>
+        <div className="grid grid-cols-1 gap-6 md:grid-cols-2">
+          <div>
+            <label htmlFor="norm-method" className="block text-xs text-textMuted mb-1.5 font-medium">Method</label>
+            <select
+              id="norm-method"
+              value={method}
+              onChange={e => setParam('method', e.target.value)}
+              className="w-full bg-surface border border-border rounded p-2.5 text-sm text-text focus:outline-none focus:border-primary"
+            >
+              <option value="LogNormalize">Log normalize (standard)</option>
+              <option value="SCTransform">SCTransform</option>
+            </select>
+            {method === 'SCTransform' && <p className="text-xs text-textMuted mt-1">Slower, but useful when sequencing depth varies widely.</p>}
+          </div>
+          <div>
+            <label htmlFor="norm-n-features" className="block text-xs text-textMuted mb-1.5 font-medium" title="Highly variable features (nfeatures)">Genes that vary most</label>
+            <input
+              id="norm-n-features"
+              type="number" min="1" max="100000" step="1" value={nFeatures} aria-invalid={Boolean(validationError)}
+              onChange={e => setParam('nFeatures', e.target.value === '' ? '' : parseInt(e.target.value) || 0)}
+              className="w-full bg-surface border border-border rounded p-2.5 text-sm text-text focus:outline-none focus:border-primary"
+            />
+          </div>
+        </div>
+
+        <details className="mt-6 border-t border-border/50 pt-4 group">
+          <summary className="text-sm font-bold flex items-center gap-2 cursor-pointer text-textMuted hover:text-text transition-colors list-none">
+            <ChevronRight size={14} className="text-primary group-open:rotate-90 transition-transform" aria-hidden="true" />
+            <span>Advanced options</span>
+          </summary>
+          <div className="mt-4 p-4 bg-black/10 rounded-lg border border-border/50 grid grid-cols-1 gap-6 md:grid-cols-2">
             <div>
-              <label htmlFor="norm-method" className="block text-xs text-textMuted mb-1.5 font-medium">Method</label>
-              <select
-                id="norm-method"
-                value={method}
-                onChange={e => setParam('method', e.target.value)}
-                className="w-full bg-surface border border-border rounded p-2.5 text-sm text-text focus:outline-none focus:border-primary"
-              >
-                <option value="LogNormalize">Log normalize (standard)</option>
-                <option value="SCTransform">SCTransform</option>
-              </select>
-              {method === 'SCTransform' && <p className="text-xs text-textMuted mt-1">Slower, but useful when sequencing depth varies widely.</p>}
+              <label htmlFor="norm-scale-factor" className="block text-xs text-textMuted mb-1.5 font-medium">Scale factor</label>
+              <input
+                id="norm-scale-factor"
+                type="number" min="1" step="1" value={scaleFactor} aria-invalid={Boolean(validationError)}
+                onChange={e => setParam('scaleFactor', e.target.value === '' ? '' : parseInt(e.target.value) || 0)}
+                disabled={method === 'SCTransform'}
+                className="w-full bg-surface border border-border rounded p-2.5 text-sm text-text focus:outline-none focus:border-primary disabled:opacity-40"
+              />
+              <p className="text-xs text-textMuted mt-1">{method === 'SCTransform' ? 'Not used with SCTransform.' : 'Each cell is scaled to this many counts before taking the log. 10,000 is standard.'}</p>
             </div>
             <div>
-              <label htmlFor="norm-n-features" className="block text-xs text-textMuted mb-1.5 font-medium" title="Highly variable features (nfeatures)">Genes that vary most</label>
+              <label htmlFor="norm-regress" className="block text-xs text-textMuted mb-1.5 font-medium" title="vars.to.regress">Remove the effect of</label>
               <input
-                id="norm-n-features"
-                type="number" min="1" max="100000" step="1" value={nFeatures} aria-invalid={Boolean(validationError)}
-                onChange={e => setParam('nFeatures', e.target.value === '' ? '' : parseInt(e.target.value) || 0)}
+                id="norm-regress"
+                type="text"
+                value={params.varsToRegress || ''}
+                onChange={e => setParam('varsToRegress', e.target.value)}
+                placeholder="for example percent.mt"
                 className="w-full bg-surface border border-border rounded p-2.5 text-sm text-text focus:outline-none focus:border-primary"
               />
+              <p className="text-xs text-textMuted mt-1">Cell columns, separated by commas, whose influence should be removed. Usually left empty.</p>
             </div>
           </div>
-
-          <details className="mt-6 border-t border-border/50 pt-4 group">
-            <summary className="text-sm font-bold flex items-center gap-2 cursor-pointer text-textMuted hover:text-text transition-colors list-none">
-              <ChevronRight size={14} className="text-primary group-open:rotate-90 transition-transform" aria-hidden="true" />
-              <span>Advanced options</span>
-            </summary>
-            <div className="mt-4 p-4 bg-black/10 rounded-lg border border-border/50 grid grid-cols-1 gap-6 md:grid-cols-2">
-              <div>
-                <label htmlFor="norm-scale-factor" className="block text-xs text-textMuted mb-1.5 font-medium">Scale factor</label>
-                <input
-                  id="norm-scale-factor"
-                  type="number" min="1" step="1" value={scaleFactor} aria-invalid={Boolean(validationError)}
-                  onChange={e => setParam('scaleFactor', e.target.value === '' ? '' : parseInt(e.target.value) || 0)}
-                  disabled={method === 'SCTransform'}
-                  className="w-full bg-surface border border-border rounded p-2.5 text-sm text-text focus:outline-none focus:border-primary disabled:opacity-40"
-                />
-                <p className="text-xs text-textMuted mt-1">{method === 'SCTransform' ? 'Not used with SCTransform.' : 'Each cell is scaled to this many counts before taking the log. 10,000 is standard.'}</p>
-              </div>
-              <div>
-                <label htmlFor="norm-regress" className="block text-xs text-textMuted mb-1.5 font-medium" title="vars.to.regress">Remove the effect of</label>
-                <input
-                  id="norm-regress"
-                  type="text" 
-                  value={params.varsToRegress || ''}
-                  onChange={e => setParam('varsToRegress', e.target.value)}
-                  placeholder="for example percent.mt"
-                  className="w-full bg-surface border border-border rounded p-2.5 text-sm text-text focus:outline-none focus:border-primary"
-                />
-                <p className="text-xs text-textMuted mt-1">Cell columns, separated by commas, whose influence should be removed. Usually left empty.</p>
-              </div>
-            </div>
-          </details>
-        </div>
-      )}
+        </details>
+      </fieldset>
 
       {running && (
         <div className="flex flex-col items-center justify-center h-64 space-y-4">
@@ -198,20 +189,20 @@ export default function Normalization({ callApi, datasetInfo, currentProvId: _cu
             <div className="w-8 h-8 rounded-full bg-success/20 flex items-center justify-center text-success">
               <Sparkles size={16} />
             </div>
-            <h3 className="font-semibold text-lg text-text">Normalization done</h3>
+            <h3 className="font-semibold text-lg text-text">Last normalization</h3>
           </div>
           <div className="grid grid-cols-1 gap-4 font-mono text-sm sm:grid-cols-3">
             <div className="p-4 bg-black/5 dark:bg-black/20 border border-border/50 rounded text-center shadow-inner">
               <div className="text-xs text-textMuted mb-1">Method</div>
-              <div className="text-primary font-bold">{result.result?.method || method}</div>
+              <div className="text-primary font-bold">{result.result?.method ?? '—'}</div>
             </div>
             <div className="p-4 bg-black/5 dark:bg-black/20 border border-border/50 rounded text-center shadow-inner">
               <div className="text-xs text-textMuted mb-1">Scale factor</div>
-              <div className="text-text font-bold">{result.result?.scale_factor?.toLocaleString() || scaleFactor}</div>
+              <div className="text-text font-bold">{result.result?.method === 'SCTransform' ? 'Not used' : result.result?.scale_factor?.toLocaleString() ?? '—'}</div>
             </div>
             <div className="p-4 bg-black/5 dark:bg-black/20 border border-border/50 rounded text-center shadow-inner">
               <div className="text-xs text-textMuted mb-1">Genes that vary most</div>
-              <div className="text-success font-bold">{result.result?.n_variable_features?.toLocaleString() || nFeatures}</div>
+              <div className="text-success font-bold">{result.result?.n_variable_features?.toLocaleString() ?? '—'}</div>
             </div>
           </div>
           <p className="text-xs text-textMuted mt-4 italic">{result.result?.message}</p>

@@ -50,3 +50,15 @@ it('clusters on the components chosen on the PCA page unless changed here', asyn
   await waitFor(() => expect(callApi).toHaveBeenCalledOnce());
   expect(callApi.mock.calls[0][0]).toContain('dims=11&');
 });
+
+it('offers a read-only comparison before the first clustering', async () => {
+  const callApi = vi.fn(async () => ({ resolutions: [], cells: 100 }));
+  render(<Clustering {...props} callApi={callApi} />);
+  expect(screen.getByLabelText('Method')).toBeVisible();
+  expect(screen.getByLabelText('Principal components used')).toBeVisible();
+  fireEvent.click(screen.getByRole('button', { name: 'Compare resolutions' }));
+  expect(callApi).not.toHaveBeenCalled();
+  fireEvent.click(screen.getByRole('button', { name: 'Compare' }));
+  await waitFor(() => expect(callApi.mock.calls[0][0]).toMatch(/^\/cluster-sweep\?/));
+  expect(callApi).toHaveBeenCalledTimes(1);
+});

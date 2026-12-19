@@ -43,6 +43,18 @@ describe('PCA restored results', () => {
     expect(input.callApi).toHaveBeenCalledTimes(1);
   });
 
+  it('keeps the plot while editing the component count and reruns on request', async () => {
+    const input = props();
+    render(<PCA {...input} />);
+    await screen.findByText(/Showing the saved PCA/);
+    fireEvent.change(screen.getByLabelText('Number of components'), { target: { value: '25' } });
+    expect(screen.getByTestId('pca-plot')).toBeVisible();
+    expect(screen.getByText(/Pending changes/)).toBeVisible();
+    expect(input.callApi).toHaveBeenCalledTimes(1);
+    fireEvent.click(screen.getByRole('button', { name: 'Run again' }));
+    await waitFor(() => expect(input.callApi.mock.calls[1][0]).toContain('/pca?npcs=25'));
+  });
+
   it('keeps missing PCA explicit and runs only after the researcher requests it', async () => {
     const callApi = vi.fn(async path => path.startsWith('/reduction-results')
       ? { result: { exists: false } }

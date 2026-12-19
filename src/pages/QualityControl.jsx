@@ -63,19 +63,22 @@ function qcUnavailableMessage(rawError, { datasetInfo, sessionReady } = {}) {
 
 // Cells kept in each sample at the last filter; a sample that kept much less
 // than the others is flagged, since it can drive later comparisons.
-export function QcKeptBySample({ rows }) {
+export function QcKeptBySample({ rows, preview = false, sampled = false }) {
   const shares = rows.map(row => (row.before > 0 ? row.after / row.before : 0));
   const sorted = [...shares].sort((x, y) => x - y);
   const typical = sorted[Math.floor(sorted.length / 2)];
   return (
-    <details className="mt-1 text-xs" open={shares.some(share => share < typical / 2)}>
-      <summary className="cursor-pointer text-textMuted">Cells kept in each sample</summary>
-      <table className="mt-1 w-full max-w-md">
+    <details className="mt-1 text-xs" open={(preview && rows.length <= 6) || shares.some(share => share < typical / 2)}>
+      <summary className="cursor-pointer text-textMuted">
+        {preview ? 'Proposed retention by sample' : 'Cells kept in each sample'}
+        {sampled && ' · Preview cells only'}
+      </summary>
+      <table aria-label={preview ? 'Proposed retention by sample' : 'Last filter by sample'} className="mt-2 w-full max-w-xl">
         <thead><tr className="text-left text-textMuted">
           <th className="py-0.5 pr-3 font-medium">Sample</th>
           <th className="py-0.5 pr-3 text-right font-medium">Before</th>
-          <th className="py-0.5 pr-3 text-right font-medium">Kept</th>
-          <th className="py-0.5 text-right font-medium">Share</th>
+          <th className="py-0.5 pr-3 text-right font-medium">{preview ? 'Would keep' : 'Kept'}</th>
+          <th className="py-0.5 text-right font-medium">Retained</th>
         </tr></thead>
         <tbody>
           {rows.map((row, i) => {
@@ -302,8 +305,16 @@ export default function QualityControl({ callApi, datasetInfo, currentProvId, op
   const failsMt = value => value >= mtCutoffNum;
   const failsGenes = value => value <= minFeatNum || value >= maxFeatNum;
   const failsCounts = value => value <= minCountsNum;
-  const passing = validationError || !completeRows ? null : mtValues.reduce((total, mt, i) =>
-    total + Number(!failsMt(mt) && !failsGenes(featureValues[i]) && !failsCounts(countValues[i])), 0);
+  const proposed = sampleNames.map(name => ({ name, before: 0, after: 0 }));
+  const passing = validationError || !completeRows ? null : mtValues.reduce((total, mt, i) => {
+    const keep = Number(!failsMt(mt) && !failsGenes(featureValues[i]) && !failsCounts(countValues[i]));
+    if (sampleIds) {
+      const row = proposed[sampleIndex.get(sampleIds[i])];
+      row.before += 1;
+      row.after += keep;
+    }
+    return total + keep;
+  }, 0);
   const sampled = distributions?.sampled || previewSize !== Number(distributions?.n_cells);
   const stats = distributions ? {
     mt: [
@@ -502,7 +513,7 @@ export default function QualityControl({ callApi, datasetInfo, currentProvId, op
       {/* Summary Statistics Card */}
       {(result || pipelineState?.qcSummary || pipelineState?.qc) && (() => {
         const summary = result?.result || pipelineState?.qcSummary;
-        const count = summary?.post_filter_cells ?? distributions?.n_cells;
+        const count = summary?.post_filter_cells ?? distributions?.current_cells ?? distributions?.n_cells;
         const removed = [
           ['high mitochondrial RNA', summary?.removed_mt],
           ['too few or too many genes', summary?.removed_features],
@@ -510,11 +521,7 @@ export default function QualityControl({ callApi, datasetInfo, currentProvId, op
         ].filter(([, value]) => Number.isFinite(Number(value)) && Number(value) > 0);
         const removedTotal = Number(summary?.pre_filter_cells) - Number(summary?.post_filter_cells);
         const perSampleKept = Array.isArray(summary?.per_sample) ? summary.per_sample : [];
-        const medians = [
-          ['mitochondrial RNA', summary?.median_mt != null ? `${summary.median_mt}%` : stats?.mt[0].value],
-          ['genes detected', stats?.features[0].value],
-          ['RNA counts', stats?.counts[0].value],
-        ].filter(([, value]) => value != null);
+        const medianMt = summary?.median_mt;
         return (
           <div className={`card px-4 py-2 mb-3 border-t-4 ${result ? 'border-t-success' : 'border-t-primary/50'}`}>
             <div className="flex flex-wrap items-center gap-x-5 gap-y-2">
@@ -530,9 +537,9 @@ export default function QualityControl({ callApi, datasetInfo, currentProvId, op
               )}
               {Number.isFinite(distributions?.n_features) && <span className="text-xs text-textMuted">{distributions.n_features.toLocaleString()} genes measured</span>}
             </div>
-            {(medians.length > 0 || removed.length > 0) && (
+            {(medianMt != null || removed.length > 0) && (
               <div className="mt-1 flex flex-wrap gap-x-4 gap-y-1 text-xs text-textMuted">
-                {medians.length > 0 && <span>Typical cell: {medians.map(([label, value]) => `${label} ${value}`).join(' · ')}</span>}
+                {medianMt != null && <span>Median mitochondrial RNA after filtering: {medianMt}%</span>}
                 {removed.length > 0 && <span className="text-danger">
                   {Number.isFinite(removedTotal) ? `Removed ${removedTotal.toLocaleString()} cells. ` : 'Removed: '}
                   Failed {removed.map(([label, value]) => `${label}: ${Number(value).toLocaleString()}`).join(' · ')}
@@ -571,7 +578,7 @@ export default function QualityControl({ callApi, datasetInfo, currentProvId, op
           </h3>
           <p className="text-xs text-textMuted">Keep cells strictly between gene limits, below the mitochondrial limit and above the count limit.</p>
         </div>
-        <div className="grid grid-cols-1 gap-6 md:grid-cols-2 xl:grid-cols-4">
+        <div className="grid grid-cols-1 gap-6 md:grid-cols-2 lg:grid-cols-4">
           <div>
             <label htmlFor="qc-mt" className="block text-xs text-textMuted mb-1.5 font-medium">Most mitochondrial RNA (%)</label>
             <input id="qc-mt" type="number" min="0.1" max="100" step="0.5" value={mtCutoff} aria-invalid={Boolean(validationError)}
@@ -599,6 +606,17 @@ export default function QualityControl({ callApi, datasetInfo, currentProvId, op
         </div>
         {validationError && <p className="mt-4 text-sm text-danger" role="alert">{validationError}</p>}
 
+        {passing != null && (
+          <div className="mt-4 border-t border-border pt-3 text-sm">
+            <div className="flex flex-wrap items-center gap-x-5 gap-y-1 text-textMuted">
+              <span>Before filtering <strong className="text-text">{distributions.n_cells?.toLocaleString()}</strong></span>
+              {sampled
+                ? <span>Preview based on {previewSize.toLocaleString()} cells</span>
+                : <span>Would keep <strong className="text-primary">{passing.toLocaleString()}</strong></span>}
+            </div>
+            {proposed.length > 1 && <QcKeptBySample rows={proposed} preview sampled={sampled} />}
+          </div>
+        )}
       </fieldset>
 
       {/* Tabbed Plot Viewer */}
@@ -787,7 +805,7 @@ export default function QualityControl({ callApi, datasetInfo, currentProvId, op
                   {sampleStats && (
                     <div>
                       <h4 className="mt-2 mb-1 text-xs font-semibold text-text">By sample</h4>
-                      <table className="w-full text-xs">
+                      <table aria-label="Selected measure by sample" className="w-full text-xs">
                         <thead>
                           <tr className="text-left text-textMuted">
                             <th className="py-1 pr-2 font-medium">Sample</th>

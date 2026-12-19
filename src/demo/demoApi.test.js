@@ -20,7 +20,7 @@ function mockAPI() {
     }
     if (url.includes('/jobs/job_')) return respond({ status: 'completed', resultAnalysisObjectId: 'ao_saved' });
     if (url.endsWith('/object-info')) return respond({ n_cells: 2638, n_features: 13714 });
-    if (url.endsWith('/qc-distributions')) return respond(metrics);
+    if (url.endsWith('/qc-distributions') || url.endsWith('/qc-distributions?population=current')) return respond(metrics);
     if (url.endsWith('/qc')) return respond({ result: { post_filter_cells: 2638 } });
     if (url.includes('/normalize?')) return respond({ result: { n_variable_features: 1500 } });
     if (url.includes('/pca?')) return respond({ result: { npcs: 20, stdevs: [12, 8, 5] } });
@@ -51,7 +51,7 @@ describe('count-based isolated demo workflow', () => {
     const load = fetch.mock.calls.find(([url, options]) => url.endsWith('/jobs') && options.method === 'POST');
     expect(JSON.parse(load[1].body).analysisObjectId).toBe('ao_1');
     expect(fetch.mock.calls.filter(([url]) => /\/r\//.test(url)).map(([url]) => url.split('/api/r/')[1])).toEqual([
-      'qc', 'normalize?method=LogNormalize&scale_factor=10000&nfeatures=1500', 'pca?npcs=20&seed=42', 'object-info', 'qc-distributions',
+      'qc', 'normalize?method=LogNormalize&scale_factor=10000&nfeatures=1500', 'pca?npcs=20&seed=42', 'object-info', 'qc-distributions?population=current',
     ]);
     expect(next.context.stage).toBe('pca'); expect(next.context.currentObjectId).toBe('ao_saved'); expect(next.pca.stdevs).toEqual([12, 8, 5]);
     expect(next.map).toBeNull(); expect(context.currentObjectId).toBe('ao_2');

@@ -1,5 +1,5 @@
 import React from 'react';
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { fireEvent, render, screen, within, waitFor } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 const { plotSpy } = vi.hoisted(() => ({ plotSpy: vi.fn() }));
@@ -191,6 +191,21 @@ describe('QualityControl', () => {
     expect(plot.data[0].hovertemplate).toBe('RNA counts: %{x:,.0f}<br>Mitochondrial RNA: %{y:.2f}%<extra></extra>');
   });
 
+  it('combines all cutoffs per sample before filtering and labels sampled counts', async () => {
+    const callApi = vi.fn(async () => ({
+      percent_mt: [1, 20, 1, 1], nFeature_RNA: [200, 100, 500, 600], nCount_RNA: [500, 800, 700, 600],
+      sample_id: ['A', 'A', 'B', 'B'], n_cells: 6000, sampled: true,
+    }));
+    render(<QualityControl {...baseProps({ callApi, objectId: 'qc_combined' })} />);
+    const table = within(await screen.findByRole('table', { name: 'Proposed retention by sample' }));
+    expect(screen.getByText(/Preview cells only/)).toBeVisible();
+    expect(table.getByRole('row', { name: /^A / })).toHaveTextContent('0%');
+    expect(table.getByRole('row', { name: /^B / })).toHaveTextContent('100%');
+    fireEvent.change(screen.getByLabelText('Fewest RNA counts'), { target: { value: '600' } });
+    expect(table.getByRole('row', { name: /^B / })).toHaveTextContent('50%');
+    expect(callApi).toHaveBeenCalledTimes(1);
+  });
+
   it('splits the QC violins by sample when the object has samples', async () => {
     const callApi = vi.fn(async () => ({
       percent_mt: [1, 2, 3, 12], nFeature_RNA: [300, 400, 500, 600], nCount_RNA: [900, 800, 700, 600],
@@ -209,8 +224,8 @@ describe('QualityControl', () => {
     expect(plot.layout.xaxis.ticktext).toEqual(['ctrl_2', 'ctrl_10']);
     expect(plot.layout.shapes[0].x1).toBe(1.5);
     // A 5% cutoff removes one of ctrl_10's two cells.
-    expect(screen.getByRole('columnheader', { name: 'Sample' })).toBeInTheDocument();
-    const row = screen.getByRole('cell', { name: 'ctrl_10' }).closest('tr');
+    const table = within(screen.getByRole('table', { name: 'Selected measure by sample' }));
+    const row = table.getByRole('cell', { name: 'ctrl_10' }).closest('tr');
     expect(row).toHaveTextContent('50%');
   });
 

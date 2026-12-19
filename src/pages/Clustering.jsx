@@ -27,10 +27,11 @@ export default function Clustering({ callApi, datasetInfo, currentProvId: _curre
   const [pcaParams] = useTabParams('pca', userEmail, objectId, { npcs: 50, dims: '' });
   const pcaDims = effectivePcaDims({ pcaDims: pcaParams.dims, fallback: isPbmcTutorial ? 10 : 15 });
   const dims = dimsOverride === '' || dimsOverride == null ? pcaDims : dimsOverride;
+  const [showComparison, setShowComparison] = React.useState(false);
   const [dimsText, setDimsText] = React.useState(String(dims));
   React.useEffect(() => setDimsText(String(dims)), [dims]);
   const integerWithin = (value, min, max) => value !== '' && Number.isInteger(Number(value)) && Number(value) >= min && Number(value) <= max;
-  const parameterError = !integerWithin(dimsText, 5, 50) ? 'Principal components used (Advanced options) must be a whole number from 5 to 50.'
+  const parameterError = !integerWithin(dimsText, 5, 50) ? 'Principal components used must be a whole number from 5 to 50.'
     : !integerWithin(kParam, 5, 100) ? 'Neighbors per cell (Advanced options) must be a whole number from 5 to 100.'
     : !integerWithin(nStart, 1, 100) ? 'Number of starts (Advanced options) must be a whole number from 1 to 100.' : null;
 
@@ -151,6 +152,11 @@ export default function Clustering({ callApi, datasetInfo, currentProvId: _curre
               onClick={() => openProvenance(result.provenance.id)}
             ><FileText size={15} /> View recorded analysis</button>
           )}
+          <button type="button" className="btn btn-secondary" disabled={running}
+            aria-expanded={showComparison} aria-controls="resolution-comparison"
+            onClick={() => setShowComparison(open => !open)}>
+            {showComparison ? 'Hide comparison' : 'Compare resolutions'}
+          </button>
           <button
             onClick={() => runClustering()}
             disabled={running || Boolean(parameterError)}
@@ -188,7 +194,39 @@ export default function Clustering({ callApi, datasetInfo, currentProvId: _curre
               />
               <output htmlFor="cluster-res" className="text-sm font-mono text-text font-bold">{resolution}</output>
             </div>
-            <p className="text-xs text-textMuted mt-1">Higher splits cells into more, smaller clusters. Most datasets look sensible between 0.4 and 1.2.</p>
+            <p className="text-xs text-textMuted mt-1">Higher values usually produce more clusters.</p>
+          </div>
+          <div>
+            <label htmlFor="cluster-dims" className="block text-xs text-textMuted mb-1.5 font-medium">Principal components used</label>
+            <input
+              id="cluster-dims"
+              type="number" value={dimsText} min={5} max={50}
+              onChange={e => {
+                setDimsText(e.target.value);
+                if (integerWithin(e.target.value, 5, 50)) {
+                  const next = Number(e.target.value);
+                  setParam('dimsOverride', next === pcaDims ? '' : next);
+                }
+              }}
+              className="w-full bg-surface border border-border rounded p-2.5 text-sm text-text focus:outline-none focus:border-primary"
+            />
+            <p className="text-xs text-textMuted mt-1">
+              {dimsOverride === '' || dimsOverride == null
+                ? 'The number chosen on the PCA page.'
+                : <>Changed from the PCA page&apos;s {pcaDims}. <button type="button" className="underline" onClick={() => setParam('dimsOverride', '')}>Use {pcaDims}</button></>}
+            </p>
+          </div>
+          <div>
+            <label htmlFor="cluster-algo" className="block text-xs text-textMuted mb-1.5 font-medium">Method</label>
+            <select
+              id="cluster-algo"
+              value={algorithm}
+              onChange={e => setParam('algorithm', parseInt(e.target.value))}
+              className="w-full bg-surface border border-border rounded p-2.5 text-sm text-text focus:outline-none focus:border-primary"
+            >
+              <option value={4}>Leiden</option>
+              <option value={1}>Louvain</option>
+            </select>
           </div>
         </div>
 
@@ -197,39 +235,6 @@ export default function Clustering({ callApi, datasetInfo, currentProvId: _curre
             <ChevronRight size={14} className="text-primary group-open:rotate-90 transition-transform" /> Advanced options
           </summary>
           <div className="mt-4 p-4 bg-black/10 rounded-lg border border-border/50 analysis-advanced-grid">
-            <div>
-              <label htmlFor="cluster-algo" className="block text-xs text-textMuted mb-1.5 font-medium">Method</label>
-              <select
-                id="cluster-algo"
-                value={algorithm}
-                onChange={e => setParam('algorithm', parseInt(e.target.value))}
-                className="w-full bg-surface border border-border rounded p-2.5 text-sm text-text focus:outline-none focus:border-primary"
-              >
-                <option value={4}>Leiden</option>
-                <option value={1}>Louvain</option>
-              </select>
-              <p className="text-xs text-textMuted mt-1">Louvain is the standard choice; Leiden gives slightly more connected clusters.</p>
-            </div>
-            <div>
-              <label htmlFor="cluster-dims" className="block text-xs text-textMuted mb-1.5 font-medium">Principal components used</label>
-              <input
-                id="cluster-dims"
-                type="number" value={dimsText} min={5} max={50}
-                onChange={e => {
-                  setDimsText(e.target.value);
-                  if (integerWithin(e.target.value, 5, 50)) {
-                    const next = Number(e.target.value);
-                    setParam('dimsOverride', next === pcaDims ? '' : next);
-                  }
-                }}
-                className="w-full bg-surface border border-border rounded p-2.5 text-sm text-text focus:outline-none focus:border-primary"
-              />
-              <p className="text-xs text-textMuted mt-1">
-                {dimsOverride === '' || dimsOverride == null
-                  ? 'The number chosen on the PCA page.'
-                  : <>Changed from the PCA page&apos;s {pcaDims}. <button type="button" className="underline" onClick={() => setParam('dimsOverride', '')}>Use {pcaDims}</button></>}
-              </p>
-            </div>
             <div>
               <label htmlFor="cluster-k" className="block text-xs text-textMuted mb-1.5 font-medium">Neighbors per cell</label>
               <input
@@ -254,6 +259,24 @@ export default function Clustering({ callApi, datasetInfo, currentProvId: _curre
         </details>
       </div>
 
+      {showComparison && !running && (
+        <div id="resolution-comparison" className="mb-6">
+          <ResolutionSweep
+            key={[dims, kParam, algorithm, nStart].join(':')}
+            disabled={Boolean(parameterError)}
+            callApi={callApi}
+            dims={dims}
+            kParam={kParam}
+            algorithm={algorithm}
+            nStart={nStart}
+            onUseResolution={(value) => {
+              setParam('resolution', value);
+              setShowComparison(false);
+              document.getElementById('cluster-res')?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+            }}
+          />
+        </div>
+      )}
       {running && (
         <div className="flex flex-col items-center justify-center h-48 space-y-4">
           <div className="flex gap-2">
@@ -345,21 +368,6 @@ export default function Clustering({ callApi, datasetInfo, currentProvId: _curre
         </div>
       )}
 
-      {(result || (hasSavedClusters && saved.status === 'ready')) && !running && (
-        <div className="mt-8">
-          <ResolutionSweep
-            callApi={callApi}
-            dims={dims}
-            kParam={kParam}
-            algorithm={algorithm}
-            nStart={nStart}
-            onUseResolution={(value) => {
-              setParam('resolution', value);
-              document.getElementById('cluster-res')?.scrollIntoView({ behavior: 'smooth', block: 'center' });
-            }}
-          />
-        </div>
-      )}
     </div>
   );
 }

@@ -109,7 +109,7 @@ async function loadCheckpoint(context, objectId = context.currentObjectId, progr
 }
 async function readCurrent(context, currentQC) {
   const info = await demoRequest('/api/r/object-info', { objectId: context.currentObjectId });
-  const qc = currentQC || await demoRequest('/api/r/qc-distributions', { objectId: context.currentObjectId });
+  const qc = currentQC || await demoRequest('/api/r/qc-distributions?population=current', { objectId: context.currentObjectId });
   return { context, info, qc, baseline: context.baseline, pca: context.pca || null, map: context.map || null };
 }
 async function persist(context, nextState, progress, workingObjectId = context.currentObjectId) {

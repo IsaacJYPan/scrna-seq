@@ -1,5 +1,4 @@
 import React, { useState } from 'react';
-import { ChevronRight } from 'lucide-react';
 import { DEFAULT_SWEEP_RESOLUTIONS, describeSweepChanges, parseResolutionList } from './resolutionSweepModel';
 import { readWhileBusy } from '../hooks/useObjectInfo';
 
@@ -22,13 +21,13 @@ function SizeBar({ clusters, total }) {
 
 // Clusters a copy of the data at several resolutions so they can be compared
 // before choosing one. Nothing here changes the saved clustering.
-export default function ResolutionSweep({ callApi, dims, kParam, algorithm, nStart, onUseResolution }) {
+export default function ResolutionSweep({ callApi, dims, kParam, algorithm, nStart, disabled, onUseResolution }) {
   const [text, setText] = useState(DEFAULT_SWEEP_RESOLUTIONS);
   const [state, setState] = useState({ status: 'idle', sweep: null, error: '' });
   const parsed = parseResolutionList(text);
 
   const compare = async () => {
-    if (parsed.error) return;
+    if (disabled || parsed.error) return;
     setState({ status: 'running', sweep: null, error: '' });
     try {
       const query = new URLSearchParams({
@@ -50,26 +49,23 @@ export default function ResolutionSweep({ callApi, dims, kParam, algorithm, nSta
   const total = Number(state.sweep?.cells) || 0;
 
   return (
-    <details className="card p-4 sm:p-6 group">
-      <summary className="flex cursor-pointer list-none items-center gap-2 font-semibold text-text">
-        <ChevronRight size={14} className="text-primary transition-transform group-open:rotate-90" aria-hidden="true" />
-        Compare resolutions
-      </summary>
-      <p className="mt-3 text-sm text-textMuted">
-        Cluster at several resolutions side by side to see which groups stay together and which split as the
-        resolution rises. A split that holds across resolutions and has its own marker genes is worth a closer look.
-        Your saved clustering is not changed.
-      </p>
+    <section className="card p-4 sm:p-6" aria-label="Resolution comparison">
+      <h3 className="font-semibold text-text">Compare resolutions</h3>
+      <p className="mt-2 text-sm text-textMuted">Compare cluster sizes and splits without changing the saved clustering.</p>
       <div className="mt-4 flex flex-wrap items-end gap-3">
         <label className="min-w-[16rem] flex-1 text-sm">
           <span className="mb-1.5 block text-xs font-medium text-textMuted">Resolutions</span>
           <input
+            disabled={state.status === 'running'}
             value={text}
-            onChange={event => setText(event.target.value)}
+            onChange={event => {
+              setText(event.target.value);
+              setState({ status: 'idle', sweep: null, error: '' });
+            }}
             className="w-full rounded border border-border bg-surface p-2.5 text-sm text-text focus:border-primary focus:outline-none"
           />
         </label>
-        <button type="button" className="btn btn-secondary" disabled={Boolean(parsed.error) || state.status === 'running'} onClick={compare}>
+        <button type="button" className="btn btn-secondary" disabled={disabled || Boolean(parsed.error) || state.status === 'running'} onClick={compare}>
           {state.status === 'running' ? 'Comparing…' : 'Compare'}
         </button>
       </div>
@@ -127,6 +123,6 @@ export default function ResolutionSweep({ callApi, dims, kParam, algorithm, nSta
           <p className="text-xs text-textMuted">Cluster numbers are assigned separately at each resolution, so the same number can mean different cells.</p>
         </div>
       )}
-    </details>
+    </section>
   );
 }

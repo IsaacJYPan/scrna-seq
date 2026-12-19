@@ -58,7 +58,12 @@ export default function PCA({ callApi, datasetInfo, currentProvId: _currentProvI
   const [dimsInput, setDimsInput] = React.useState(String(params.dims ?? ''));
   React.useEffect(() => setDimsInput(String(params.dims ?? '')), [params.dims]);
   React.useEffect(() => {
-    if (params.dims !== '') return;
+    if (params.dims !== '') {
+      if (resultStdevs?.length >= PCA_DIMS_MIN && Number(params.dims) > resultStdevs.length) {
+        setParam('dims', resultStdevs.length);
+      }
+      return;
+    }
     const suggestion = suggestPcaDims(resultStdevs || []);
     if (suggestion) setParam('dims', suggestion);
   }, [resultStdevs, params.dims, setParam]);
@@ -105,6 +110,8 @@ export default function PCA({ callApi, datasetInfo, currentProvId: _currentProvI
   const stdevs = result?.result?.stdevs || [];
   const loadings = result?.result?.gene_loadings || {};
   const suggestedDims = suggestPcaDims(stdevs);
+  const available = Math.min(PCA_DIMS_MAX, stdevs.length || PCA_DIMS_MAX);
+  const validChoice = validPcaDims(dimsInput) !== null && Number(dimsInput) <= available;
   const chosenDims = validPcaDims(params.dims);
   const shownDims = chosenDims ?? suggestedDims;
 
@@ -192,12 +199,9 @@ export default function PCA({ callApi, datasetInfo, currentProvId: _currentProvI
       </details>}
 
       {/* Parameters */}
-      {!result && !running && (
-        <div className="card p-3 sm:p-6 mb-8 border-l-4 border-l-primary">
-          <h3 className="font-bold flex items-center gap-2 text-text mb-5">
-            Settings
-          </h3>
-          <div className="max-w-xs">
+      {!running && (
+        <div className="card p-4 mb-4 border-l-4 border-l-primary flex-row flex-wrap items-center gap-4">
+          <div className="w-44">
             <label htmlFor="pca-npcs" className="block text-xs text-textMuted mb-1.5 font-medium">Number of components</label>
             <input
               id="pca-npcs"
@@ -211,8 +215,12 @@ export default function PCA({ callApi, datasetInfo, currentProvId: _currentProvI
               className="w-full bg-surface border border-border rounded p-2.5 text-sm text-text focus:outline-none focus:border-primary"
               aria-invalid={Boolean(pcaValidationError)}
             />
-            <p className="text-xs text-textMuted mt-1">50 is standard. Afterwards, the chart shows how many are worth using for clustering.</p>
           </div>
+          <p className="text-sm text-textMuted">
+            {result ? <>Current PCA · <strong className="text-text">{stdevs.length} components</strong>
+              {parsedNpcs !== Number(result.result.npcs ?? stdevs.length) && ' · Pending changes'}
+            </> : 'Choose how many to compute. Select how many to use after inspecting the plot.'}
+          </p>
         </div>
       )}
 
@@ -229,7 +237,6 @@ export default function PCA({ callApi, datasetInfo, currentProvId: _currentProvI
 
       {result && (
         <div className="space-y-6">
-          <p className="text-sm text-textMuted">{stdevs.length} components</p>
 
           {/* View tabs */}
           <div className="flex flex-wrap bg-black/5 dark:bg-slate-800 rounded-lg p-1 border border-border w-fit max-w-full">
@@ -272,14 +279,14 @@ export default function PCA({ callApi, datasetInfo, currentProvId: _currentProvI
             <div className="flex flex-wrap items-center gap-3">
               <input
                 id="pca-dims"
-                type="number" min={PCA_DIMS_MIN} max={Math.min(PCA_DIMS_MAX, stdevs.length || PCA_DIMS_MAX)} step={1}
+                type="number" min={PCA_DIMS_MIN} max={available} step={1}
                 value={dimsInput}
                 onChange={e => {
                   setDimsInput(e.target.value);
                   const valid = validPcaDims(e.target.value);
-                  if (valid !== null) setParam('dims', valid);
+                  if (valid !== null && valid <= available) setParam('dims', valid);
                 }}
-                aria-invalid={validPcaDims(dimsInput) === null}
+                aria-invalid={!validChoice}
                 className="w-24 bg-surface border border-border rounded p-2.5 text-sm text-text focus:outline-none focus:border-primary"
               />
               {chosenDims !== null && suggestedDims && chosenDims !== suggestedDims && (
@@ -288,11 +295,11 @@ export default function PCA({ callApi, datasetInfo, currentProvId: _currentProvI
                 </button>
               )}
               {setActiveTab && (
-                <button type="button" className="btn btn-primary text-sm ml-auto" onClick={() => setActiveTab('cluster')}>Next: Cluster</button>
+                <button type="button" disabled={!validChoice || running} className="btn btn-primary text-sm ml-auto" onClick={() => setActiveTab('cluster')}>Next: Cluster</button>
               )}
             </div>
-            {dimsInput !== '' && validPcaDims(dimsInput) === null && (
-              <p role="alert" className="text-xs text-danger mt-2">Use a whole number from {PCA_DIMS_MIN} to {PCA_DIMS_MAX}.</p>
+            {dimsInput !== '' && !validChoice && (
+              <p role="alert" className="text-xs text-danger mt-2">Use a whole number from {PCA_DIMS_MIN} to {available}.</p>
             )}
           </div>
 
