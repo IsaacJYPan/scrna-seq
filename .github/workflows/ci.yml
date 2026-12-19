@@ -330,6 +330,9 @@ jobs:
       - name: Verify comparing clustering resolutions
         run: npm run test:r-cluster-sweep
 
+      - name: Verify the spatial QC preview stops before normalization
+        run: npm run test:r-spatial-qc-preview
+
       - name: Run DEG Find-Markers Smoke Test
         run: npm run test:deg-markers
 

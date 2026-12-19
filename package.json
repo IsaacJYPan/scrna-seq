@@ -70,6 +70,7 @@
     "test:r-standard-figure-genes": "Rscript r-backend/tests/test_standard_figure_genes.R",
     "test:r-cluster-markers": "Rscript r-backend/tests/test_cluster_markers.R",
     "test:r-cluster-sweep": "Rscript r-backend/tests/test_cluster_sweep.R",
+    "test:r-spatial-qc-preview": "Rscript r-backend/tests/test_spatial_qc_preview.R",
     "test:r-pipeline-parameters": "Rscript r-backend/tests/test_pipeline_parameters.R",
     "test:backup-restore": "vitest run backend/backup-restore.test.js --environment node --fileParallelism=false",
     "test:backup-restore:real": "node scripts/verify-backup-restore-drill.js",
