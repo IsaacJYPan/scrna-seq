@@ -56,7 +56,7 @@ export default function WorkbenchOverview({
     } else if (selectedObject?.objectType === 'matrix') {
       // Uploaded files that no pipeline has processed yet: they are not a
       // failed load, they are waiting for a run.
-      nextAction = 'These files have not been analyzed yet. Run a pipeline on them from Pipelines.';
+      nextAction = 'Preview QC in Pipelines to choose filters, or run the full pipeline.';
       actionLabel = 'Open Pipelines';
       action = () => setActiveTab('pipeline-manager');
     } else if (selectedObject?.hasSavedVersion === false) {

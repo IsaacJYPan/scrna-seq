@@ -43,7 +43,7 @@ describe('QualityControl', () => {
   it('previews edits without presenting the dataset size as a saved result', async () => {
     const callApi = vi.fn(async () => ({ percent_mt: [1, 5], nFeature_RNA: [900, 850], nCount_RNA: [2000, 1500], n_cells: 2 }));
     render(<QualityControl {...baseProps({ callApi, objectId: 'qc_preview', pipelineState: { qc: true } })} />);
-    const cutoff = await screen.findByLabelText('Most mitochondrial RNA (%)');
+    const cutoff = await screen.findByLabelText('Max mitochondrial RNA (%)');
     fireEvent.change(cutoff, { target: { value: '5' } });
     expect(await screen.findByText('1 of 2 cells pass (50.0%)')).toBeVisible();
     expect(screen.getByText('Cells in dataset')).toBeVisible();
@@ -70,24 +70,24 @@ describe('QualityControl', () => {
     localStorage.clear();
     const qcThresholds = { mtCutoff: 10, minFeatures: 200, maxFeatures: 6000, minCounts: 0 };
     render(<QualityControl {...baseProps({ objectId: 'ao_recorded', pipelineState: { qc: true, qcThresholds } })} />);
-    await waitFor(() => expect(screen.getByLabelText('Most genes')).toHaveValue(6000));
-    expect(screen.getByLabelText('Most mitochondrial RNA (%)')).toHaveValue(10);
+    await waitFor(() => expect(screen.getByLabelText('Max genes')).toHaveValue(6000));
+    expect(screen.getByLabelText('Max mitochondrial RNA (%)')).toHaveValue(10);
     expect(screen.getByText(/filtered at: mitochondrial RNA ≤ 10% · genes 200–6000/)).toBeInTheDocument();
   });
 
   it('starts from the same thresholds as the pipeline form', async () => {
     localStorage.clear();
     render(<QualityControl {...baseProps({ objectId: 'ao_defaults' })} />);
-    expect(await screen.findByLabelText('Most genes')).toHaveValue(6000);
-    expect(screen.getByLabelText('Fewest genes')).toHaveValue(200);
-    expect(screen.getByLabelText('Most mitochondrial RNA (%)')).toHaveValue(20);
+    expect(await screen.findByLabelText('Max genes')).toHaveValue(6000);
+    expect(screen.getByLabelText('Min genes')).toHaveValue(200);
+    expect(screen.getByLabelText('Max mitochondrial RNA (%)')).toHaveValue(20);
   });
 
   it('keeps the tutorial limits for the PBMC 3k tutorial', async () => {
     localStorage.clear();
     render(<QualityControl {...baseProps({ objectId: 'ao_tutorial', datasetInfo: { ...datasetInfo, source: 'pbmc3k_demo' } })} />);
-    expect(await screen.findByLabelText('Most genes')).toHaveValue(2500);
-    expect(screen.getByLabelText('Most mitochondrial RNA (%)')).toHaveValue(5);
+    expect(await screen.findByLabelText('Max genes')).toHaveValue(2500);
+    expect(screen.getByLabelText('Max mitochondrial RNA (%)')).toHaveValue(5);
   });
 
   // Regression: a filter that keeps one cell returned bare numbers, not lists,
@@ -147,9 +147,9 @@ describe('QualityControl', () => {
     const callApi = vi.fn(async () => ({ percent_mt: [1], nFeature_RNA: [100], nCount_RNA: [200] }));
     render(<QualityControl {...baseProps({ callApi })} />);
     await screen.findByText('Quality control');
-    fireEvent.change(screen.getByLabelText('Fewest genes'), { target: { value: '6000' } });
-    fireEvent.change(screen.getByLabelText('Most genes'), { target: { value: '5000' } });
-    expect(screen.getByText(/Most genes must be/i)).toBeInTheDocument();
+    fireEvent.change(screen.getByLabelText('Min genes'), { target: { value: '6000' } });
+    fireEvent.change(screen.getByLabelText('Max genes'), { target: { value: '5000' } });
+    expect(screen.getByText(/Max genes must be/i)).toBeInTheDocument();
     expect(screen.getByRole('button', { name: /^Filter cells$/i })).toBeDisabled();
     expect(callApi).toHaveBeenCalledTimes(1);
   });
@@ -163,7 +163,7 @@ describe('QualityControl', () => {
 
     expect(await screen.findByText(/Read-only project view/i)).toBeInTheDocument();
     expect(screen.getByRole('button', { name: /^Filter cells$/i })).toBeDisabled();
-    expect(screen.getByLabelText('Most mitochondrial RNA (%)')).toBeDisabled();
+    expect(screen.getByLabelText('Max mitochondrial RNA (%)')).toBeDisabled();
     expect(screen.getByText(/Detailed distributions and plots stay private/i)).toBeInTheDocument();
     expect(screen.queryByText(/QC distribution data is unavailable/i)).not.toBeInTheDocument();
     expect(callApi).not.toHaveBeenCalled();
@@ -201,7 +201,7 @@ describe('QualityControl', () => {
     expect(screen.getByText(/Preview cells only/)).toBeVisible();
     expect(table.getByRole('row', { name: /^A / })).toHaveTextContent('0%');
     expect(table.getByRole('row', { name: /^B / })).toHaveTextContent('100%');
-    fireEvent.change(screen.getByLabelText('Fewest RNA counts'), { target: { value: '600' } });
+    fireEvent.change(screen.getByLabelText('Min RNA counts'), { target: { value: '600' } });
     expect(table.getByRole('row', { name: /^B / })).toHaveTextContent('50%');
     expect(callApi).toHaveBeenCalledTimes(1);
   });
@@ -214,7 +214,7 @@ describe('QualityControl', () => {
     localStorage.clear();
     render(<QualityControl {...baseProps({ callApi, theme: 'light', objectId: 'ao_samples' })} />);
     await screen.findByTestId('plot-stub');
-    fireEvent.change(screen.getByLabelText('Most mitochondrial RNA (%)'), { target: { value: '5' } });
+    fireEvent.change(screen.getByLabelText('Max mitochondrial RNA (%)'), { target: { value: '5' } });
     expect(plotSpy.mock.calls.at(-1)[0].data).toHaveLength(2);
     fireEvent.click(await screen.findByLabelText('Split by sample (2)'));
     const plot = plotSpy.mock.calls.at(-1)[0];

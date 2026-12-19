@@ -110,7 +110,7 @@ function StatusPill({ label, tone = 'slate' }) {
   );
 }
 
-const approaches = [['import', 'Import data'], ['guided', 'Inspect step by step'], ['automatic', 'Run whole pipeline']];
+const approaches = [['import', 'Import data'], ['guided', 'Step-by-step analysis'], ['automatic', 'Run whole pipeline']];
 
 const MULTI_SAMPLE_WORKFLOW = Object.freeze({
   datasetFileType: 'tenx_h5',

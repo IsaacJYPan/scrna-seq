@@ -690,7 +690,7 @@ export default function StudyDesign({ isActive = true, currentWs, datasetInfo, u
         ) : (
           <p className="panel text-sm text-textMuted">
             {uploadedOnly
-              ? 'These files have not been analyzed yet. Run them through a pipeline, then pick condition and sample columns here.'
+              ? 'Open a QC preview or a saved analysis to choose sample and condition columns.'
               : 'Open this saved version from Runs & results to pick its condition and sample columns here.'}
           </p>
         ))}

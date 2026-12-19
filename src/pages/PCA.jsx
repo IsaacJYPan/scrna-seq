@@ -145,7 +145,7 @@ export default function PCA({ callApi, datasetInfo, currentProvId: _currentProvI
   const elbowLayoutWithChoice = { ...elbowLayout, shapes: dimsMarker };
 
   const viewTabs = [
-    { id: 'elbow', label: 'Variation per component' },
+    { id: 'elbow', label: 'Elbow plot' },
     { id: 'loadings', label: 'Top genes' },
     ...(result?.result?.trace_data?.length ? [{ id: 'embedding', label: 'Cells on components 1 and 2' }] : [])
   ];
@@ -265,15 +265,15 @@ export default function PCA({ callApi, datasetInfo, currentProvId: _currentProvI
                 />
               </div>
               <p className="text-xs text-textMuted mt-3 italic">
-                Look for where the curve flattens (the "elbow"). Components after that point mostly capture noise, so clustering usually uses the ones before it.
+                Use the bend in the curve as a starting point. Check the top genes before choosing PCs.
               </p>
             </div>
           )}
 
           <div className="card p-3 sm:p-6 border-l-4 border-l-amber-500">
-            <label htmlFor="pca-dims" className="block font-semibold text-text mb-1">Components to use</label>
+            <label htmlFor="pca-dims" className="block font-semibold text-text mb-1">PCs for downstream analysis</label>
             <p className="text-xs text-textMuted mb-3">
-              Cluster, UMAP and Harmony integration use the first this many components.
+              Applies to clustering, UMAP and Harmony.
               {suggestedDims ? ` The curve flattens around ${suggestedDims} (dashed line).` : ''}
             </p>
             <div className="flex flex-wrap items-center gap-3">

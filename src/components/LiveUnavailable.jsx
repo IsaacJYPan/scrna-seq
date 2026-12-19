@@ -32,7 +32,7 @@ export default function LiveUnavailable({ reopening = false, uploadedOnly = fals
         <div className="text-center max-w-sm">
           <FileUp size={40} className="mx-auto mb-4 text-textMuted" aria-hidden="true" />
           <h2 className="text-xl font-bold text-text mb-2">Not analyzed yet</h2>
-          <p className="text-textMuted">These are uploaded files. Run them through a pipeline first, then open the result here.</p>
+          <p className="text-textMuted">Start with a QC preview or run the full pipeline in Pipelines.</p>
           {onOpenTab && <button type="button" className="btn btn-primary mt-4 text-sm" onClick={() => onOpenTab('pipeline-manager')}>Open Pipelines</button>}
         </div>
       </div>

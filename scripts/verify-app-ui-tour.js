@@ -536,7 +536,7 @@ async function walkthrough(browser) {
       }else if(destination==='qc'){
         for(const name of ['Mitochondrial RNA','RNA counts','Compare two measures','Summary table'])await subview(label+' · '+name,name);
       }else if(destination==='pca'){
-        for(const name of ['Variation per component','Top genes'])await subview(label+' · '+name,name);
+        for(const name of ['Elbow plot','Top genes'])await subview(label+' · '+name,name);
       }else if(destination==='umap'){
         await chapter(label+' · Cell hover');const point=page.locator('.js-plotly-plot:visible .scatterlayer .point').first();
         await point.scrollIntoViewIfNeeded();const pointBox=await point.boundingBox();assert.ok(pointBox);
@@ -583,7 +583,7 @@ async function pipelineLayoutTour(browser, theme, width) {
   const ui = page.getByTestId('seurat-pipeline-panel');
   const importTab = ui.getByRole('tab', { name: 'Import data', exact: true });
   const automatic = ui.getByRole('tab', { name: 'Run whole pipeline', exact: true });
-  const guided = ui.getByRole('tab', { name: 'Inspect step by step', exact: true });
+  const guided = ui.getByRole('tab', { name: 'Step-by-step analysis', exact: true });
   const shot = name => capture(page, `${label}-${name}`);
   const audit = async name => {
     const result = await new AxeBuilder({ page }).include('[data-testid="seurat-pipeline-panel"]').withTags(['wcag2a', 'wcag2aa']).analyze();

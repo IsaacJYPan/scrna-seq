@@ -153,8 +153,8 @@ describe('PipelineManager', () => {
     expect(ui.queryByLabelText('Scale factor')).not.toBeInTheDocument();
     fireEvent.change(ui.getByRole('combobox', { name: 'Normalization', exact: true }), { target: { value: 'LogNormalize' } });
     expect(ui.getByLabelText('Scale factor')).toHaveValue(12000);
-    fireEvent.click(ui.getByRole('tab', { name: 'Inspect step by step' }));
-    expect(ui.getByRole('tabpanel', { name: 'Inspect step by step' })).toBeVisible();
+    fireEvent.click(ui.getByRole('tab', { name: 'Step-by-step analysis' }));
+    expect(ui.getByRole('tabpanel', { name: 'Step-by-step analysis' })).toBeVisible();
     expect(ui.queryByRole('button', { name: 'Run pipeline' })).not.toBeInTheDocument();
     fireEvent.click(ui.getByRole('tab', { name: 'Run whole pipeline' }));
     expect(ui.getByLabelText('Resolution')).toHaveValue('0.65');
@@ -165,7 +165,7 @@ describe('PipelineManager', () => {
     const { props } = renderPipelineManager();
     const ui = within(await screen.findByTestId('seurat-pipeline-panel'));
     const importTab = ui.getByRole('tab', { name: 'Import data' });
-    const guided = ui.getByRole('tab', { name: 'Inspect step by step' });
+    const guided = ui.getByRole('tab', { name: 'Step-by-step analysis' });
     importTab.focus();
     fireEvent.keyDown(importTab, { key: 'ArrowRight' });
     expect(guided).toHaveAttribute('aria-selected', 'true');
@@ -183,7 +183,7 @@ describe('PipelineManager', () => {
     const onAddDataset = vi.fn();
     renderPipelineManager({ currentWs: { ...currentWs, objects: [] }, datasetInfo: null, onAddDataset });
     const ui = within(await screen.findByTestId('seurat-pipeline-panel'));
-    fireEvent.click(ui.getByRole('tab', { name: 'Inspect step by step' }));
+    fireEvent.click(ui.getByRole('tab', { name: 'Step-by-step analysis' }));
     expect(ui.getByText(/This project has no datasets yet/)).toBeInTheDocument();
     fireEvent.click(ui.getByRole('button', { name: 'Add dataset' }));
     expect(onAddDataset).toHaveBeenCalled();
@@ -194,7 +194,7 @@ describe('PipelineManager', () => {
       ...currentWs, objects: [{ ...currentWs.objects[0], liveState: 'attached' }],
     } });
     const ui = within(await screen.findByTestId('seurat-pipeline-panel'));
-    fireEvent.click(ui.getByRole('tab', { name: 'Inspect step by step' }));
+    fireEvent.click(ui.getByRole('tab', { name: 'Step-by-step analysis' }));
     for (const [name, route] of [['Inspect', 'inspect'], ['Quality control', 'qc'], ['Normalize', 'normalize'], ['PCA', 'pca'], ['Cluster', 'cluster'], ['UMAP', 'umap'], ['Integration (if needed)', 'integrate']]) {
       fireEvent.click(ui.getByRole('button', { name: `Open ${name}`, exact: true }));
       expect(props.onSelectAnalysisObject).toHaveBeenLastCalledWith('proj_1', 'ao_abc123');

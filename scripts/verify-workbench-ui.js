@@ -347,7 +347,7 @@ async function extraInteractions(browser) {
       .some(el => el._fullData?.some(trace => trace.type === 'scatter' && trace.x?.length)));
     await capture(page, 'umap-supported-lower-settings');
     await navigate(page, 'qc');
-    const cutoff = page.getByLabel('Most mitochondrial RNA (%)', { exact: true });
+    const cutoff = page.getByLabel('Max mitochondrial RNA (%)', { exact: true });
     await cutoff.fill('8');
     check('Filter preview changes before applying', await page.getByText(/Current cells passing 2,439/).isVisible());
     await capture(page, 'filter-preview');

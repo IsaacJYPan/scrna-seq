@@ -207,13 +207,13 @@ export default function QualityControl({ callApi, datasetInfo, currentProvId, op
   const maxFeatNum = Number(maxFeatures);
   const minCountsNum = Number(minCounts);
   const validationError = !Number.isFinite(mtCutoffNum) || mtCutoffNum <= 0 || mtCutoffNum > 100
-    ? 'Most mitochondrial RNA must be greater than 0 and no more than 100.'
+    ? 'Max mitochondrial RNA must be greater than 0 and no more than 100.'
     : String(minFeatures).trim() === '' || !Number.isInteger(minFeatNum) || minFeatNum < 0
-      ? 'Fewest genes must be a whole number of 0 or more.'
+      ? 'Min genes must be a whole number of 0 or more.'
       : !Number.isInteger(maxFeatNum) || maxFeatNum <= minFeatNum
-        ? 'Most genes must be a whole number greater than Fewest genes.'
+        ? 'Max genes must be a whole number greater than Min genes.'
         : String(minCounts).trim() === '' || !Number.isInteger(minCountsNum) || minCountsNum < 0
-          ? 'Fewest RNA counts must be a whole number of 0 or more.'
+          ? 'Min RNA counts must be a whole number of 0 or more.'
           : null;
 
   const endpoint = '/qc';
@@ -580,25 +580,25 @@ export default function QualityControl({ callApi, datasetInfo, currentProvId, op
         </div>
         <div className="grid grid-cols-1 gap-6 md:grid-cols-2 lg:grid-cols-4">
           <div>
-            <label htmlFor="qc-mt" className="block text-xs text-textMuted mb-1.5 font-medium">Most mitochondrial RNA (%)</label>
+            <label htmlFor="qc-mt" className="block text-xs text-textMuted mb-1.5 font-medium">Max mitochondrial RNA (%)</label>
             <input id="qc-mt" type="number" min="0.1" max="100" step="0.5" value={mtCutoff} aria-invalid={Boolean(validationError)}
               onChange={e => setParam('mtCutoff', e.target.value)}
               className="w-full bg-surface border border-border rounded p-2.5 text-sm text-text focus:outline-none focus:border-primary transition-colors" />
           </div>
           <div>
-            <label htmlFor="qc-minf" className="block text-xs text-textMuted mb-1.5 font-medium">Fewest genes</label>
+            <label htmlFor="qc-minf" className="block text-xs text-textMuted mb-1.5 font-medium">Min genes</label>
             <input id="qc-minf" type="number" min="0" step="1" value={minFeatures} aria-invalid={Boolean(validationError)}
               onChange={e => setParam('minFeatures', e.target.value)}
               className="w-full bg-surface border border-border rounded p-2.5 text-sm text-text focus:outline-none focus:border-primary transition-colors" />
           </div>
           <div>
-            <label htmlFor="qc-maxf" className="block text-xs text-textMuted mb-1.5 font-medium">Most genes</label>
+            <label htmlFor="qc-maxf" className="block text-xs text-textMuted mb-1.5 font-medium">Max genes</label>
             <input id="qc-maxf" type="number" min="1" step="1" value={maxFeatures} aria-invalid={Boolean(validationError)}
               onChange={e => setParam('maxFeatures', e.target.value)}
               className="w-full bg-surface border border-border rounded p-2.5 text-sm text-text focus:outline-none focus:border-primary transition-colors" />
           </div>
           <div>
-            <label htmlFor="qc-minc" className="block text-xs text-textMuted mb-1.5 font-medium">Fewest RNA counts</label>
+            <label htmlFor="qc-minc" className="block text-xs text-textMuted mb-1.5 font-medium">Min RNA counts</label>
             <input id="qc-minc" type="number" min="0" step="1" value={minCounts} aria-invalid={Boolean(validationError)}
               onChange={e => setParam('minCounts', e.target.value)}
               className="w-full bg-surface border border-border rounded p-2.5 text-sm text-text focus:outline-none focus:border-primary transition-colors" />
