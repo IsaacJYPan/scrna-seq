@@ -1,6 +1,6 @@
 import React from 'react';
 import DetailsPopover from './DetailsPopover';
-import { Info } from 'lucide-react';
+import { GitBranch, Info } from 'lucide-react';
 import AiAuthorshipBadge from './AiAuthorshipBadge';
 
 // Changes save automatically a few seconds after the analysis goes quiet, so
@@ -22,7 +22,7 @@ export function liveDisplayName(name, { unsaved, step }) {
   return name.replace(GENERATED_STAGE, ` \u00b7 ${stage} (saving)`);
 }
 
-export default function AnalysisStatusBar({ datasetInfo, unsavedLiveChanges, lastLiveStep = null, checkpointSaveState, checkpointSaveBusy, onSave, onOpenHistory, reopening = false }) {
+export default function AnalysisStatusBar({ datasetInfo, unsavedLiveChanges, lastLiveStep = null, checkpointSaveState, checkpointSaveBusy, onSave, onOpenHistory, onOpenBranches, reopening = false }) {
   if (!datasetInfo) return null;
   const phase = checkpointSaveState.phase;
   const liveAttached = datasetInfo.liveState === 'attached';
@@ -48,9 +48,15 @@ export default function AnalysisStatusBar({ datasetInfo, unsavedLiveChanges, las
       </div>
     </div>
     <div className="shrink-0 flex items-center gap-2">
+      {onOpenBranches && !rawInput && !empty && !opening && !attention && !unsavedLiveChanges && !checkpointSaveBusy && datasetInfo.hasSavedVersion !== false && (
+        <button type="button" onClick={onOpenBranches} title="Branch or compare saved analyses"
+          className="inline-flex items-center gap-1 rounded px-2 py-1 text-xs font-medium text-primary hover:bg-primary/10">
+          <GitBranch size={14} aria-hidden="true" /> Branches
+        </button>
+      )}
       <DetailsPopover summaryClassName="inline-flex list-none min-h-8 min-w-8 cursor-pointer items-center justify-center rounded text-textMuted hover:bg-primary/10 focus-visible:ring-2 focus-visible:ring-primary" label={<><Info size={16} aria-hidden="true" /><span className="sr-only">Status details</span></>}>
         {phase !== 'idle' && <p className="mb-3" role={phase === 'error' ? 'alert' : undefined}>{checkpointSaveState.message}</p>}
-        <p>{empty ? 'Loading this dataset did not finish, so there is nothing saved to open. Add it again with Add dataset on Projects, or remove it from its menu there.' : rawInput ? 'Run a pipeline on these files from Pipelines. The result becomes a dataset you can explore, and your work then saves automatically.' : liveAttached ? 'Your work saves automatically a few seconds after each step finishes. Each save is kept in the history, so you can go back to any earlier point.' : 'This saved version is available for review. Open it from Runs & Results to continue analysis.'}</p>
+        <p>{empty ? 'Loading this dataset did not finish, so there is nothing saved to open. Add it again with Add dataset on Projects, or remove it from its menu there.' : rawInput ? 'In Pipelines, preview QC or run the full pipeline.' : liveAttached ? 'Your work saves automatically a few seconds after each step finishes. Each save is kept in the history, so you can go back to any earlier point.' : 'This saved version is available for review. Open it from Runs & Results to continue analysis.'}</p>
         <button type="button" data-close-popover className="btn btn-secondary mt-3" onClick={onOpenHistory}>View history</button>
       </DetailsPopover>
       {phase === 'error' && !savedButNotOpened && unsavedLiveChanges

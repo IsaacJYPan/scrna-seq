@@ -20,7 +20,11 @@ describe('AnalysisBranches', () => {
       requestAnalysisBranchReview: vi.fn(async () => ({ id: 'rev_abc123' })),
       decideAnalysisBranchReview: vi.fn(async () => ({ id: 'rev_abc123', status: 'approved' })),
       promoteAnalysisBranch: vi.fn(async () => ({ analysisObjectId: 'ao_abc123' })),
-      compareAnalysisBranches: vi.fn(async () => ({ relation: 'shared_lineage' })),
+      compareAnalysisBranches: vi.fn(async () => ({
+        relation: 'shared_lineage',
+        left: { summary: { resolvedParameters: { params: { clusterResolution: 0.4, internalStorageKey: 'hidden-key' } } } },
+        right: { summary: { resolvedParameters: { clusterResolution: 0.9 } } },
+      })),
       downloadReproducibilityManifest: vi.fn(async () => ({ filename: 'manifest.json' })),
       downloadMethodsText: vi.fn(async () => ({ filename: 'methods.md' })),
       listProjectAuditEvents: vi.fn(async () => [{
@@ -142,6 +146,11 @@ describe('AnalysisBranches', () => {
     expect(await screen.findByText('Shared lineage')).toBeInTheDocument();
     expect(screen.getByText('First saved version:')).toBeInTheDocument();
     expect(screen.getByText('Second saved version:')).toBeInTheDocument();
+    expect(screen.getByRole('table', { name: 'Recorded pipeline settings' })).toHaveTextContent('Resolution0.40.9');
+    expect(container.textContent).not.toContain('hidden-key');
+    fireEvent.change(screen.getByLabelText('Right branch'), { target: { value: privateBranch.id } });
+    expect(screen.queryByText('Shared lineage')).toBeNull();
+    expect(screen.getByRole('button', { name: /compare recorded history/i })).toBeDisabled();
 
     const text = container.textContent || '';
     expect(text).not.toMatch(/ao_abc123|ao_def456|br_left123|br_right123|rev_open123|Member 42|differentialExpression|canonical|new head|shared_lineage/i);

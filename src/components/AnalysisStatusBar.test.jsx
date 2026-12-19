@@ -74,3 +74,12 @@ describe('live analysis name', () => {
     expect(liveDisplayName('My analysis', { unsaved: true, step: 'pca' })).toBe('My analysis');
   });
 });
+
+it('opens branches from a saved version and hides the shortcut during edits', () => {
+  const onOpenBranches = vi.fn();
+  const view = render(<AnalysisStatusBar {...base} onOpenBranches={onOpenBranches} />);
+  fireEvent.click(screen.getByRole('button', { name: 'Branches' }));
+  expect(onOpenBranches).toHaveBeenCalledOnce();
+  view.rerender(<AnalysisStatusBar {...base} onOpenBranches={onOpenBranches} unsavedLiveChanges />);
+  expect(screen.queryByRole('button', { name: 'Branches' })).toBeNull();
+});

@@ -1851,6 +1851,8 @@ export default function App() {
           <AnalysisStatusBar datasetInfo={datasetInfo} unsavedLiveChanges={unsavedLiveChanges} lastLiveStep={lastLiveStep}
             checkpointSaveState={checkpointSaveState} checkpointSaveBusy={checkpointSaveBusy}
             onSave={() => void handleSaveLiveAnalysis()} onOpenHistory={() => setActiveTab('history')}
+            onOpenBranches={!deploymentPolicy?.demoMode && !ownedByOther && FIGURE_WRITE_ROLES.includes(activeFigureProject?.role)
+              ? () => setActiveTab('branches') : undefined}
             reopening={liveReopening} />
         </div>
         <SubmissionRecoveryNotice userId={user?.id} projectId={activeProjectIdForPipeline} onOpen={() => setActiveTab('history')} />

@@ -16,10 +16,47 @@ function savedAnalysisLabel(object) {
 
 function analysisMethodLabel(summary) {
   const type = String(summary?.producingJobType || '');
-  if (/seurat\.pipeline/i.test(type)) return 'Preprocessing workflow';
+  if (/seurat/i.test(type)) return 'Preprocessing workflow';
   if (/deg|condition/i.test(type)) return 'Condition comparison';
   if (/enrichment/i.test(type)) return 'Pathway enrichment';
   return 'Recorded analysis step';
+}
+
+// Only compare recorded scientific settings. Job parameters can also contain
+// storage references and identifiers that do not belong in this table.
+const comparisonFields = [
+  ['normalizationMethod', 'Normalization'], ['variableFeatures', 'Variable genes'],
+  ['pcaDims', 'PCs computed'], ['clusterDims', 'PCs for clustering'],
+  ['clusterResolution', 'Resolution'], ['umapDims', 'PCs for UMAP'],
+  ['umapNeighbors', 'UMAP neighbors'], ['umapMinDist', 'UMAP minimum distance'],
+  ['minFeaturesFilter', 'Min genes'], ['maxFeaturesFilter', 'Max genes'], ['maxPercentMt', 'Max mitochondrial RNA (%)'],
+];
+
+function recordedSetting(summary, key) {
+  const recorded = summary?.resolvedParameters;
+  const params = recorded?.params ?? recorded;
+  if (params?.applyQcFilter === false && ['minFeaturesFilter', 'maxFeaturesFilter', 'maxPercentMt'].includes(key)) return 'Off';
+  const value = params?.[key];
+  if (key === 'normalizationMethod') return ['LogNormalize', 'SCTransform'].includes(value) ? value : null;
+  return Number.isFinite(value) ? value : null;
+}
+
+function BranchSettings({ comparison, leftName, rightName }) {
+  const rows = comparisonFields.map(([key, label]) => [label,
+    recordedSetting(comparison.left?.summary, key), recordedSetting(comparison.right?.summary, key),
+  ]).filter(([, a, b]) => a !== null || b !== null);
+  if (!rows.length) return <p>No pipeline settings recorded for these versions.</p>;
+  return <div className="overflow-x-auto">
+    <table className="mt-3 w-full text-left text-sm">
+      <caption className="sr-only">Recorded pipeline settings</caption>
+      <thead><tr><th>Setting</th><th className="break-all">{leftName}</th><th className="break-all">{rightName}</th></tr></thead>
+      <tbody>{rows.map(([label, a, b]) => (
+        <tr key={label} className={a !== b ? 'bg-primary/5 font-semibold text-text' : ''}>
+          <th className="py-1 font-inherit">{label}</th><td>{a ?? 'Unrecorded'}</td><td>{b ?? 'Unrecorded'}</td>
+        </tr>
+      ))}</tbody>
+    </table>
+  </div>;
 }
 
 function reviewStatusLabel(status) {
@@ -64,7 +101,8 @@ export default function AnalysisBranches({ currentWs, datasetInfo, userId, setAc
     [currentWs?.objects, projectId]
   );
   const ownedObjects = useMemo(
-    () => objects.filter((object) => Number(object.ownerUserId) === Number(userId)),
+    () => objects.filter((object) => Number(object.ownerUserId) === Number(userId)
+      && object.objectType !== 'matrix' && object.hasSavedVersion !== false),
     [objects, userId]
   );
   const [branches, setBranches] = useState([]);
@@ -125,6 +163,12 @@ export default function AnalysisBranches({ currentWs, datasetInfo, userId, setAc
     setBaseObjectId(selectedIsOwned ? datasetInfo.id : (ownedObjects[0]?.id || ''));
   }, [datasetInfo?.id, ownedObjects]);
 
+  useEffect(() => {
+    setLeftBranchId('');
+    setRightBranchId('');
+    setComparison(null);
+  }, [projectId]);
+
   const mutate = async (key, action) => {
     setBusy(key);
     setError('');
@@ -140,7 +184,7 @@ export default function AnalysisBranches({ currentWs, datasetInfo, userId, setAc
 
   const create = async (event) => {
     event.preventDefault();
-    if (!name.trim() || !baseObjectId) return;
+    if (!name.trim() || !ownedObjects.some(object => object.id === baseObjectId)) return;
     await mutate('create', async () => {
       await window.electronAPI.createAnalysisBranch(projectId, {
         name: name.trim(), description: description.trim(), baseAnalysisObjectId: baseObjectId,
@@ -176,6 +220,41 @@ export default function AnalysisBranches({ currentWs, datasetInfo, userId, setAc
         <PageHeader title="Analysis Branches" icon={GitBranch} description="Try alternative analyses from a saved dataset version without changing the original." titleAction={<RefreshButton onClick={refresh} disabled={loading || !!busy} loading={loading} />} />
 
         {error && <div className="rounded-lg border border-danger/30 bg-danger/10 p-3 text-sm text-danger">{error}</div>}
+
+        {branches.length >= 2 && (
+          <section className="rounded-xl border border-border bg-surface p-4 space-y-3">
+            <h3 className="font-bold text-text">Compare branches</h3>
+            <div className="flex flex-wrap items-end gap-3">
+              {[
+                ['Left branch', leftBranchId, setLeftBranchId],
+                ['Right branch', rightBranchId, setRightBranchId],
+              ].map(([label, selected, select]) => (
+                <label key={label} className="min-w-0 flex-1 basis-48 text-sm">{label}
+                  <select className="input mt-1 w-full" aria-label={label} value={selected} disabled={!!busy}
+                    onChange={event => { select(event.target.value); setComparison(null); }}>
+                    <option value="">Select a branch</option>
+                    {branches.map(branch => <option key={branch.id} value={branch.id}>{branch.name}</option>)}
+                  </select>
+                </label>
+              ))}
+              <button className="btn btn-secondary" disabled={!leftBranchId || !rightBranchId || leftBranchId === rightBranchId || !!busy}
+                onClick={() => mutate('compare', async () => {
+                  setComparison(null);
+                  setComparison(await window.electronAPI.compareAnalysisBranches(projectId, leftBranchId, rightBranchId));
+                })}>Compare recorded history</button>
+            </div>
+            {comparison && (
+              <div className="space-y-2 text-sm text-textMuted">
+                <div>Relationship: <span className="font-bold text-text">{comparisonRelationshipLabel(comparison.relation)}</span></div>
+                <div>First saved version: <span>{analysisMethodLabel(comparison.left?.summary)}</span></div>
+                <div>Second saved version: <span>{analysisMethodLabel(comparison.right?.summary)}</span></div>
+                <BranchSettings comparison={comparison}
+                  leftName={branches.find(branch => branch.id === leftBranchId)?.name}
+                  rightName={branches.find(branch => branch.id === rightBranchId)?.name} />
+              </div>
+            )}
+          </section>
+        )}
 
         <div className="grid grid-cols-1 lg:grid-cols-[minmax(0,1fr)_320px] gap-5">
           <section className="space-y-3">
@@ -310,7 +389,7 @@ export default function AnalysisBranches({ currentWs, datasetInfo, userId, setAc
                 <option value="">Choose a saved dataset version</option>
                 {latestVersions(ownedObjects, [baseObjectId, datasetInfo?.id]).map((object) => <option key={object.id} value={object.id} title={savedAnalysisLabel(object)}>{savedAnalysisLabel(object)}</option>)}
               </select></label>
-              {ownedObjects.length === 0 && <p className="text-xs text-textMuted">Branches start from a saved dataset version, and you have none yet. Run a pipeline under Pipelines, or load a dataset under Projects, first.</p>}
+              {ownedObjects.length === 0 && <p className="text-xs text-textMuted">Open a dataset and save a version before creating a branch.</p>}
               <button className="btn btn-primary w-full" disabled={!name.trim() || !baseObjectId || !!busy}>{busy === 'create' ? 'Creating…' : 'Create private branch'}</button>
               {objects.some((object) => Number(object.ownerUserId) !== Number(userId)) && (
                 <div className="rounded-lg border border-primary/25 bg-primary/5 p-3 text-xs text-textMuted">
@@ -364,22 +443,6 @@ export default function AnalysisBranches({ currentWs, datasetInfo, userId, setAc
                   </div>
                 ))}
               </div>
-            )}
-
-            {branches.length >= 2 && (
-            <div className="rounded-xl border border-border bg-surface p-4 space-y-3">
-              <h3 className="font-bold text-text flex items-center gap-2">Compare branches</h3>
-              <label className="block space-y-1 text-sm"><span>Left branch</span><select aria-label="Left branch" className="input w-full" value={leftBranchId} onChange={(event) => setLeftBranchId(event.target.value)}><option value="">Select a branch</option>{branches.map((branch) => <option key={branch.id} value={branch.id} title={branch.name}>{branch.name}</option>)}</select></label>
-              <label className="block space-y-1 text-sm"><span>Right branch</span><select aria-label="Right branch" className="input w-full" value={rightBranchId} onChange={(event) => setRightBranchId(event.target.value)}><option value="">Select a branch</option>{branches.map((branch) => <option key={branch.id} value={branch.id} title={branch.name}>{branch.name}</option>)}</select></label>
-              <button className="btn btn-secondary w-full" disabled={!leftBranchId || !rightBranchId || !!busy} onClick={() => mutate('compare', async () => setComparison(await window.electronAPI.compareAnalysisBranches(projectId, leftBranchId, rightBranchId)))}>Compare recorded history</button>
-              {comparison && (
-                <div className="rounded-lg bg-background border border-border p-3 text-xs text-textMuted space-y-1">
-                  <div>Relationship: <span className="font-bold text-text">{comparisonRelationshipLabel(comparison.relation)}</span></div>
-                  <div>First saved version: <span className="text-text">{analysisMethodLabel(comparison.left?.summary)}</span></div>
-                  <div>Second saved version: <span className="text-text">{analysisMethodLabel(comparison.right?.summary)}</span></div>
-                </div>
-              )}
-            </div>
             )}
 
             <div className="rounded-xl border border-border bg-surface p-4 space-y-3">
