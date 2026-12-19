@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { Microscope, AlertTriangle, CheckCircle, Eye, EyeOff, Sun, Moon } from 'lucide-react';
-import { APP_NAME, APP_TAGLINE } from '../brand';
+import { APP_NAME } from '../brand';
 import auth from '../auth';
 import passwordPolicy from '../../shared/passwordPolicyContract.json';
 import { buildPublicExampleUrl } from '../examples/publicExampleRoute';
@@ -140,7 +140,6 @@ export default function Login({ onLogin, notice = '', theme = 'light', setTheme,
             <span className="nav-rail-mark flex h-8 w-8 shrink-0 items-center justify-center"><Microscope size={18} strokeWidth={1.75} aria-hidden="true" /></span>
             <h1 className="login-wordmark">{APP_NAME}</h1>
           </div>
-          <p className="mt-2 text-sm text-textMuted">{APP_TAGLINE}</p>
         </div>
 
         <div className="p-6 sm:p-7">

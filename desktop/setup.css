@@ -1,4 +1,8 @@
-:root { color-scheme: light; font-family: "Public Sans", "Segoe UI", system-ui, sans-serif; color: #16191d; background: #f3f4f6; }
+/* The app's own typeface (OFL, from @fontsource/public-sans) and base size, so
+   these windows match the pages the server serves. */
+@font-face { font-family: "Public Sans"; font-style: normal; font-weight: 400; font-display: swap; src: url("fonts/public-sans-latin-400-normal.woff2") format("woff2"); }
+@font-face { font-family: "Public Sans"; font-style: normal; font-weight: 600; font-display: swap; src: url("fonts/public-sans-latin-600-normal.woff2") format("woff2"); }
+:root { color-scheme: light; font-family: "Public Sans", ui-sans-serif, system-ui, sans-serif; font-size: 14px; color: #16191d; background: #f3f4f6; }
 * { box-sizing: border-box; }
 body { min-height: 100vh; margin: 0; display: grid; place-items: center; padding: 32px; background: #f3f4f6; }
 .setup-card { width: min(100%, 620px); padding: 32px; border: 1px solid #d4d7dd; border-radius: 4px; background: #ffffff; }
@@ -6,13 +10,13 @@ body { min-height: 100vh; margin: 0; display: grid; place-items: center; padding
 .mark svg { width: 27px; height: 27px; fill: none; stroke: currentColor; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }
 .mark circle { fill: currentColor; stroke: none; }
 .mark + h1 { margin-top: 24px; }
-h1 { margin: 0; font-weight: 600; letter-spacing: -.01em; font-size: 32px; line-height: 1.1; }
+h1 { margin: 0; font-weight: 600; letter-spacing: -.01em; font-size: 24px; line-height: 1.2; }
 .lede { margin: 16px 0 28px; color: #555c66; line-height: 1.5; }
 form { display: grid; gap: 10px; }
 label { font-size: 14px; font-weight: 600; }
-input, select { width: 100%; min-height: 46px; border: 1px solid #8b929b; border-radius: 3px; padding: 0 13px; color: #16191d; background: #fff; font: inherit; }
+input, select { width: 100%; min-height: 38px; border: 1px solid #8b929b; border-radius: 3px; padding: 0 13px; color: #16191d; background: #fff; font: inherit; }
 input:focus, select:focus { outline: 3px solid rgba(29, 95, 209, .25); outline-offset: 1px; border-color: #1d5fd1; }
-button { min-height: 44px; margin-top: 10px; border: 0; border-radius: 3px; background: #1d5fd1; color: #fff; cursor: pointer; font: inherit; font-weight: 600; }
+button { min-height: 36px; margin-top: 10px; border: 0; border-radius: 3px; background: #1d5fd1; color: #fff; cursor: pointer; font: inherit; font-weight: 600; }
 button:hover { background: #174fae; }
 button:focus-visible { outline: 3px solid rgba(29, 95, 209, .35); outline-offset: 2px; }
 button:disabled { cursor: wait; opacity: .7; }
@@ -37,7 +41,7 @@ button.secondary:hover { background: #e1e4e8; }
 .more-options summary:focus-visible, .ssh-advanced summary:focus-visible { outline: 3px solid rgba(29, 95, 209, .35); outline-offset: 3px; border-radius: 3px; }
 .advanced-content { display: grid; gap: 10px; padding-top: 14px; }
 .advanced-content .hint { margin: 0; }
-.host-verification h2 { margin: 0 0 12px; font-size: 18px; }
+.host-verification h2 { margin: 0 0 12px; font-size: 16px; }
 .host-verification p { font-size: 13px; line-height: 1.5; }
 .checkbox-label, .fingerprint-label { display: flex; gap: 10px; align-items: flex-start; margin-top: 14px; line-height: 1.5; }
 .checkbox-label input, .fingerprint-label input { width: 18px; min-height: 18px; flex-shrink: 0; margin-top: 2px; }
@@ -46,7 +50,7 @@ button.secondary:hover { background: #e1e4e8; }
 .optional { color: #555c66; font-weight: 400; }
 .save-only { justify-self: start; padding: 0 16px; }
 .choice { display: grid; gap: 6px; margin: 24px 0 0; }
-.choice h2 { margin: 0; font-size: 18px; }
+.choice h2 { margin: 0; font-size: 16px; }
 .choice p { margin: 0; color: #555c66; line-height: 1.5; }
 .choice .actions button { margin-top: 8px; }
 .progress { color: #1d4a99 !important; font-size: 14px; }

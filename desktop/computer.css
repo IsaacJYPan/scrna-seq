@@ -1,7 +1,7 @@
 body { padding: 24px; }
 .computer-card { width: min(100%, 520px); padding: 28px; }
 .computer-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; }
-.computer-head h1 { font-size: 24px; }
+.computer-head h1 { font-size: 20px; }
 .subtle { margin: 6px 0 0; color: #555c66; font-size: 14px; }
 .badge { flex-shrink: 0; padding: 4px 10px; border-radius: 999px; font-size: 13px; font-weight: 600; background: #eceef2; color: #3d434b; }
 .badge.ok { background: #e3f4ea; color: #17633b; }

@@ -5,4 +5,3 @@
 import brand from '../shared/brand.json';
 
 export const APP_NAME = brand.name;
-export const APP_TAGLINE = brand.tagline;
