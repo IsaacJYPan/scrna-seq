@@ -9,16 +9,17 @@ import { sentenceCase } from '../sentenceCase';
 import { workflowTabAvailability } from '../../shared/workflowState.mjs';
 import { APP_NAME } from '../brand';
 
-const WORKFLOW_IDS = ['study-design', 'pipeline-manager', 'history', 'branches', 'expert-r'];
-const DATASET_IDS = ['lineage', 'publication', 'validation'];
+const PROJECT_IDS = ['study-design', 'pipeline-manager'];
+const ADVANCED_IDS = ['expert-r', 'agent-notebook'];
+const RESULT_IDS = ['history', 'branches', 'lineage', 'publication', 'validation'];
 const SETTINGS_IDS = ['team', 'agents'];
 
 const PRIMARY_DESTINATION_IDS = new Set([
   'workspace', 'analyses', 'pipeline-manager', 'branches', 'study-design', 'expert-r',
-  'team', 'history', 'lineage', 'publication', 'validation',
+  'team', 'agent-notebook', 'agents', 'history', 'lineage', 'publication', 'validation',
 ]);
 
-const DEFAULT_CLOSED_GROUPS = ['pipeline-explore', 'pipeline-results'];
+const DEFAULT_CLOSED_GROUPS = ['pipeline-explore', 'pipeline-results', 'advanced'];
 
 // The tissue map only means something for spatial data. Objects saved before
 // modality was recorded are recognised by their spatial assay or source.
@@ -33,7 +34,6 @@ function isSpatialDataset(object) {
 
 function researcherLabel(value) {
   if (value === 'Expert R') return 'R console';
-  if (/seurat/i.test(String(value || ''))) return 'Standard scRNA-seq workflow';
   return value;
 }
 
@@ -98,7 +98,7 @@ export default function Sidebar({
   const navigationScrollRef = useRef(null);
   const previousNarrowRef = useRef(window.innerWidth < 1024);
   const focusExpandAfterBreakpointRef = useRef(false);
-  // Explore and Results start folded so the workflow steps lead; a group
+  // Explore, Analyze and Advanced start folded so the workflow steps lead; a group
   // holding the current page always opens.
   const [closedGroups, setClosedGroups] = useState(() => new Set(DEFAULT_CLOSED_GROUPS));
   const [isPhone, setIsPhone] = useState(() => window.innerWidth < 640);
@@ -214,8 +214,9 @@ export default function Sidebar({
 
   // A group opened because it holds the current page stays open after the
   // person moves on, so the list does not fold under the pointer.
-  const activeGroupId = WORKFLOW_IDS.includes(activeTab) ? 'project'
-    : DATASET_IDS.includes(activeTab) ? 'data'
+  const activeGroupId = PROJECT_IDS.includes(activeTab) ? 'project'
+    : ADVANCED_IDS.includes(activeTab) ? 'advanced'
+    : RESULT_IDS.includes(activeTab) ? 'results'
       : SETTINGS_IDS.includes(activeTab) ? 'settings'
         : pipelineSections.find(section => groupActive(section.items))?.id;
   useEffect(() => {
@@ -367,15 +368,9 @@ export default function Sidebar({
           <NavButton {...navProps} item={{ id: 'analyses', label: 'Analyses', icon: FileText }} disabled={!hasProject} />
         </div>
         <div ref={navigationScrollRef} className="min-h-0 flex-1 overflow-y-auto px-2 py-2 space-y-3 custom-scrollbar" style={{ scrollbarGutter: 'stable' }}>
-          {/* Ordered the way the research happens: design the study, run the
-              pipeline, review what it produced. */}
-          <NavSection id="project" label="Workflow" active={WORKFLOW_IDS.includes(activeTab)} open={!closedGroups.has('project') || WORKFLOW_IDS.includes(activeTab)} onToggle={() => toggleGroup('project', WORKFLOW_IDS.includes(activeTab))}>
+          <NavSection id="project" label="Project" active={PROJECT_IDS.includes(activeTab)} open={!closedGroups.has('project') || PROJECT_IDS.includes(activeTab)} onToggle={() => toggleGroup('project', PROJECT_IDS.includes(activeTab))}>
             <NavButton {...navProps} item={{ id: 'study-design', label: 'Study Design', icon: TestTubes, status: hasProject ? 'Samples & contrasts' : 'Select project' }} disabled={!hasProject} />
             <NavButton {...navProps} item={{ id: 'pipeline-manager', label: 'Pipelines', icon: Workflow, status: hasProject ? 'Project selection' : 'Select project' }} disabled={!hasProject} />
-            <NavButton {...navProps} item={{ id: 'history', label: 'Runs & Results', icon: History }} disabled={!hasProject} />
-            <NavButton {...navProps} item={{ id: 'agent-notebook', label: 'Agent activity', icon: NotebookPen, status: deploymentPolicy.demoMode ? 'Unavailable in public demo' : hasProject ? 'Agent work by step' : 'Select project' }} disabled={!hasProject || deploymentPolicy.demoMode === true} />
-            <NavButton {...navProps} item={{ id: 'branches', label: 'Analysis Branches', icon: GitBranch, status: hasProject ? 'Private drafts & review' : 'Select project' }} disabled={!hasProject} />
-            <NavButton {...navProps} item={{ id: 'expert-r', label: 'R console', icon: SquareTerminal, status: deploymentPolicy.expertREnabled ? 'Available' : deploymentPolicy.demoMode ? 'Unavailable in public demo' : 'R setup & availability' }} disabled={!hasProject || deploymentPolicy.demoMode === true || deploymentPolicy.expertRStatus?.state === 'demo-disabled'} />
           </NavSection>
           {pipelineSections.map(section => (
             <NavSection key={section.id} id={section.id} label={researcherLabel(section.label)} active={groupActive(section.items)} open={!closedGroups.has(section.id) || groupActive(section.items)} onToggle={() => toggleGroup(section.id, groupActive(section.items))}>
@@ -398,14 +393,19 @@ export default function Sidebar({
             </NavSection>
           ))}
 
-          {/* Dataset tools only appear once there is a dataset to use them on,
-              instead of sitting greyed out. */}
-          {hasData && <NavSection id="data" label="Selected dataset" active={DATASET_IDS.includes(activeTab)} open={!closedGroups.has('data') || DATASET_IDS.includes(activeTab)} onToggle={() => toggleGroup('data', DATASET_IDS.includes(activeTab))}>
-            <NavButton {...navProps} item={{ id: 'lineage', label: 'Lineage', icon: Network, status: 'Analysis lineage' }} />
-            <NavButton {...navProps} item={{ id: 'publication', label: 'Figure Gallery', icon: Images, status: 'Saved figures' }} />
-            <NavButton {...navProps} item={{ id: 'validation', label: 'Validation', icon: ListChecks }} />
-          </NavSection>}
-
+          <NavSection id="results" label="Results" active={RESULT_IDS.includes(activeTab)} open={!closedGroups.has('results') || RESULT_IDS.includes(activeTab)} onToggle={() => toggleGroup('results', RESULT_IDS.includes(activeTab))}>
+            <NavButton {...navProps} item={{ id: 'history', label: 'Runs & Results', icon: History }} disabled={!hasProject} />
+            <NavButton {...navProps} item={{ id: 'branches', label: 'Analysis Branches', icon: GitBranch, status: hasProject ? 'Private drafts & review' : 'Select project' }} disabled={!hasProject} />
+            {hasData && <>
+              <NavButton {...navProps} item={{ id: 'lineage', label: 'Lineage', icon: Network, status: 'Analysis lineage' }} />
+              <NavButton {...navProps} item={{ id: 'publication', label: 'Figure Gallery', icon: Images, status: 'Saved figures' }} />
+              <NavButton {...navProps} item={{ id: 'validation', label: 'Validation', icon: ListChecks }} />
+            </>}
+          </NavSection>
+          <NavSection id="advanced" label="Advanced" active={ADVANCED_IDS.includes(activeTab)} open={!closedGroups.has('advanced') || ADVANCED_IDS.includes(activeTab)} onToggle={() => toggleGroup('advanced', ADVANCED_IDS.includes(activeTab))}>
+            <NavButton {...navProps} item={{ id: 'agent-notebook', label: 'Agent activity', icon: NotebookPen, status: deploymentPolicy.demoMode ? 'Unavailable in public demo' : hasProject ? 'Agent work by step' : 'Select project' }} disabled={!hasProject || deploymentPolicy.demoMode === true} />
+            <NavButton {...navProps} item={{ id: 'expert-r', label: 'R console', icon: SquareTerminal, status: deploymentPolicy.expertREnabled ? 'Available' : deploymentPolicy.demoMode ? 'Unavailable in public demo' : 'R setup & availability' }} disabled={!hasProject || deploymentPolicy.demoMode === true || deploymentPolicy.expertRStatus?.state === 'demo-disabled'} />
+          </NavSection>
           <NavSection id="settings" label="Project settings" active={SETTINGS_IDS.includes(activeTab)} open={!closedGroups.has('settings') || SETTINGS_IDS.includes(activeTab)} onToggle={() => toggleGroup('settings', SETTINGS_IDS.includes(activeTab))}>
             <NavButton {...navProps} item={{ id: 'team', label: 'Collaborators', icon: Users, status: hasProject ? 'Project access' : 'Select project' }} disabled={!hasProject} />
             <NavButton {...navProps} item={{ id: 'agents', label: 'Agent access', icon: Bot, status: deploymentPolicy.demoMode ? 'Unavailable in public demo' : hasProject ? 'Delegated AI agents' : 'Select project' }} disabled={!hasProject || deploymentPolicy.demoMode === true} />

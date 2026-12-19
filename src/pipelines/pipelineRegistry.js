@@ -61,9 +61,9 @@ export function buildPipelineSidebarSections(manifest, pipelineState = {}) {
   });
 
   return [
-    { id: 'pipeline-main', label: safeManifest.name, items: mainTabs.map(toItem) },
+    { id: 'pipeline-main', label: safeManifest.builtin ? 'Process' : safeManifest.name, items: mainTabs.map(toItem) },
     { id: 'pipeline-explore', label: 'Explore', items: exploreTabs.map(toItem) },
-    { id: 'pipeline-results', label: 'Results', items: outputTabs.map(toItem) },
+    { id: 'pipeline-results', label: 'Analyze', items: outputTabs.map(toItem) },
   ].filter(section => section.items.length > 0);
 }
 

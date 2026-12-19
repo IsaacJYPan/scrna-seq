@@ -84,7 +84,7 @@ describe('Sidebar component', () => {
       />
     );
 
-    for (const name of ['Explore', 'Results']) fireEvent.click(screen.getByRole('button', { name, exact: true }));
+    for (const name of ['Explore', 'Analyze']) fireEvent.click(screen.getByRole('button', { name, exact: true }));
     expect(screen.getByRole('button', { name: /Pathway Enrichment/i })).not.toBeDisabled();
     expect(screen.getByRole('button', { name: /^Cell communication$/i })).not.toBeDisabled();
     expect(screen.queryByRole('button', { name: /Custom Script/i })).not.toBeInTheDocument();
@@ -134,8 +134,8 @@ describe('Sidebar component', () => {
     expect(screen.getByRole('button', { name: /Pipelines, Project selection/i })).not.toBeDisabled();
     expect(screen.getByRole('button', { name: /Collaborators, Project access/i })).not.toBeDisabled();
     expect(screen.queryByText(/Demo only/i)).not.toBeInTheDocument();
-    expect(screen.getByText(/Standard scRNA-seq workflow/i)).toBeInTheDocument();
-    for (const name of ['Explore', 'Results']) fireEvent.click(screen.getByRole('button', { name, exact: true }));
+    expect(screen.getByText('Process')).toBeInTheDocument();
+    for (const name of ['Explore', 'Analyze']) fireEvent.click(screen.getByRole('button', { name, exact: true }));
     expect(screen.getByRole('button', { name: /Marker genes/i })).not.toBeDisabled();
     expect(screen.getByRole('button', { name: /Runs & Results/i })).not.toBeDisabled();
     expect(screen.queryByRole('button', { name: /Diagnostics/i })).not.toBeInTheDocument();
@@ -158,7 +158,7 @@ describe('Sidebar component', () => {
     expect(history).toHaveLength(1);
     expect(history[0]).not.toBeDisabled();
     expect(history[0]).toHaveAttribute('data-destination', 'history');
-    expect(container.querySelector('#navigation-group-project')).toContainElement(history[0]);
+    expect(container.querySelector('#navigation-group-results')).toContainElement(history[0]);
     fireEvent.click(history[0]);
     expect(setActiveTab).toHaveBeenCalledWith('history');
     if (activeWorkflow) expect(screen.getByRole('button', { name: 'Cell counts', exact: true })).toBeVisible();
@@ -173,10 +173,10 @@ describe('Sidebar component', () => {
     expect(setActiveTab).not.toHaveBeenCalled();
   });
 
-  it('reopens the project group when Runs & Results becomes the current page', () => {
+  it('reopens the results group when Runs & Results becomes the current page', () => {
     const props = { ...baseProps, workspaces: [{ ...mockWorkspaces[0], selectedProjectId: 'proj_1' }], selectedObjects: [] };
     const view = render(<Sidebar {...props} activeTab="workspace" />);
-    const project = screen.getByRole('button', { name: 'Workflow', exact: true });
+    const project = screen.getByRole('button', { name: 'Results', exact: true });
     fireEvent.click(project);
     expect(project).toHaveAttribute('aria-expanded', 'false');
     view.rerender(<Sidebar {...props} activeTab="history" />);
@@ -224,6 +224,7 @@ describe('Sidebar component', () => {
       />
     );
 
+    fireEvent.click(screen.getByRole('button', { name: 'Advanced' }));
     const advancedAnalysisButtons = screen.getAllByRole('button', { name: /R console/i });
     expect(advancedAnalysisButtons).toHaveLength(1);
     advancedAnalysisButtons.forEach(button => expect(button).not.toBeDisabled());
@@ -236,6 +237,7 @@ describe('Sidebar component', () => {
       selectedObjects={[]}
       deploymentPolicy={{ demoMode: true, expertREnabled: false }}
     />);
+    fireEvent.click(screen.getByRole('button', { name: 'Advanced' }));
     expect(screen.getByRole('button', { name: /R console/i })).toBeDisabled();
   });
 

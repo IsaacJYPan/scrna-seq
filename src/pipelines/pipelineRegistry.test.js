@@ -115,7 +115,7 @@ describe('pipelineRegistry', () => {
     const definition = getDefaultPipelineManifest();
     const sections = buildPipelineSidebarSections(definition, { qc: true });
 
-    expect(sections[0].label).toBe('Default Seurat scRNA-seq Pipeline');
+    expect(sections[0].label).toBe('Process');
     expect(sections.flatMap(section => section.items).map(item => item.label)).toContain('Quality Control');
     expect(sections.flatMap(section => section.items).find(item => item.id === 'qc')?.done).toBe(true);
     expect(sections.flatMap(section => section.items).some(item => item.icon)).toBe(false);
@@ -220,7 +220,7 @@ describe('pipelineRegistry', () => {
       tabs: [{ id: 'inspect', label: 'Inspect', moduleKey: 'inspectObject', endpoint: '/unsafe' }],
     });
 
-    expect(sections[0].label).toBe('Default Seurat scRNA-seq Pipeline');
+    expect(sections[0].label).toBe('Process');
     expect(sections.flatMap(section => section.items).map(item => item.id)).toContain('deg');
   });
 });
