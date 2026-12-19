@@ -22,7 +22,7 @@ describe('AnalysisBranches', () => {
       promoteAnalysisBranch: vi.fn(async () => ({ analysisObjectId: 'ao_abc123' })),
       compareAnalysisBranches: vi.fn(async () => ({
         relation: 'shared_lineage',
-        left: { summary: { resolvedParameters: { params: { clusterResolution: 0.4, internalStorageKey: 'hidden-key' } } } },
+        left: { summary: { resolvedParameters: { params: { clusterResolution: 0.4, stopAfter: 'cluster', umapNeighbors: 30, internalStorageKey: 'hidden-key' } } } },
         right: { summary: { resolvedParameters: { clusterResolution: 0.9 } } },
       })),
       downloadReproducibilityManifest: vi.fn(async () => ({ filename: 'manifest.json' })),
@@ -148,6 +148,7 @@ describe('AnalysisBranches', () => {
     expect(screen.getByText('Second saved version:')).toBeInTheDocument();
     expect(screen.getByRole('table', { name: 'Recorded pipeline settings' })).toHaveTextContent('Resolution0.40.9');
     expect(container.textContent).not.toContain('hidden-key');
+    expect(screen.queryByText('UMAP neighbors')).toBeNull();
     fireEvent.change(screen.getByLabelText('Right branch'), { target: { value: privateBranch.id } });
     expect(screen.queryByText('Shared lineage')).toBeNull();
     expect(screen.getByRole('button', { name: /compare recorded history/i })).toBeDisabled();

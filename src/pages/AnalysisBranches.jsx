@@ -25,16 +25,21 @@ function analysisMethodLabel(summary) {
 // Only compare recorded scientific settings. Job parameters can also contain
 // storage references and identifiers that do not belong in this table.
 const comparisonFields = [
-  ['normalizationMethod', 'Normalization'], ['variableFeatures', 'Variable genes'],
-  ['pcaDims', 'PCs computed'], ['clusterDims', 'PCs for clustering'],
-  ['clusterResolution', 'Resolution'], ['umapDims', 'PCs for UMAP'],
-  ['umapNeighbors', 'UMAP neighbors'], ['umapMinDist', 'UMAP minimum distance'],
+  ['normalizationMethod', 'Normalization', 'normalize'], ['variableFeatures', 'Variable genes', 'normalize'],
+  ['pcaDims', 'Requested PCs', 'pca'], ['clusterDims', 'PCs for clustering', 'cluster'],
+  ['clusterResolution', 'Resolution', 'cluster'], ['umapDims', 'PCs for UMAP', 'umap'],
+  ['umapNeighbors', 'UMAP neighbors', 'umap'], ['umapMinDist', 'UMAP minimum distance', 'umap'],
   ['minFeaturesFilter', 'Min genes'], ['maxFeaturesFilter', 'Max genes'], ['maxPercentMt', 'Max mitochondrial RNA (%)'],
 ];
 
-function recordedSetting(summary, key) {
+const stages = ['qc', 'normalize', 'pca', 'cluster', 'umap'];
+
+function recordedSetting(summary, key, stage = 'qc') {
   const recorded = summary?.resolvedParameters;
   const params = recorded?.params ?? recorded;
+  // A QC-only job may store defaults for steps it never performed.
+  const stop = stages.indexOf(params?.stopAfter);
+  if (stop >= 0 && stop < stages.indexOf(stage)) return null;
   if (params?.applyQcFilter === false && ['minFeaturesFilter', 'maxFeaturesFilter', 'maxPercentMt'].includes(key)) return 'Off';
   const value = params?.[key];
   if (key === 'normalizationMethod') return ['LogNormalize', 'SCTransform'].includes(value) ? value : null;
@@ -42,8 +47,8 @@ function recordedSetting(summary, key) {
 }
 
 function BranchSettings({ comparison, leftName, rightName }) {
-  const rows = comparisonFields.map(([key, label]) => [label,
-    recordedSetting(comparison.left?.summary, key), recordedSetting(comparison.right?.summary, key),
+  const rows = comparisonFields.map(([key, label, stage]) => [label,
+    recordedSetting(comparison.left?.summary, key, stage), recordedSetting(comparison.right?.summary, key, stage),
   ]).filter(([, a, b]) => a !== null || b !== null);
   if (!rows.length) return <p>No pipeline settings recorded for these versions.</p>;
   return <div className="overflow-x-auto">
@@ -136,6 +141,12 @@ export default function AnalysisBranches({ currentWs, datasetInfo, userId, setAc
           : Promise.resolve([]),
       ]);
       setBranches(Array.isArray(nextBranches) ? nextBranches : []);
+      setComparison(previous => {
+        if (!previous) return null;
+        const changed = [previous.left, previous.right].some(side => side?.branchId
+          && nextBranches?.find(branch => branch.id === side.branchId)?.version !== side.version);
+        return changed ? null : previous;
+      });
       setReviews(Array.isArray(nextReviews) ? nextReviews : []);
       setFinalProjectAnalysis(nextFinalProjectAnalysis || null);
       setAuditEvents(Array.isArray(nextAudit) ? nextAudit : []);
