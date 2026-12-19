@@ -348,7 +348,15 @@ async function checkValidationRecovery(page) {
     const current = await page.evaluate(() => document.documentElement.getAttribute('data-theme') || 'light');
     if (current !== theme) {
       const toggle = page.getByRole('button', { name: `Switch to ${theme} mode`, exact: true });
-      if (!await toggle.isVisible()) await page.getByRole('button', { name: 'Expand sidebar', exact: true }).click();
+      // Widening the window reopens the sidebar on its own, so its state can
+      // change under us: open it only while the expand button is still there.
+      const expand = page.getByRole('button', { name: 'Expand sidebar', exact: true });
+      const deadline = Date.now() + 10000;
+      while (!await toggle.isVisible()) {
+        if (Date.now() > deadline) throw new Error(`Theme toggle for ${theme} mode never became visible`);
+        if (await expand.isVisible()) await expand.click({ timeout: 2000 }).catch(() => {});
+        else await sleep(100);
+      }
       await toggle.click();
       if (page.viewportSize().width < 640) await page.keyboard.press('Escape');
     }
