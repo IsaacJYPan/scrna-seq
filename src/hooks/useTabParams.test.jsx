@@ -28,6 +28,24 @@ describe('useTabParams', () => {
     expect(cluster.result.current[0].dims).toBe(12);
   });
 
+  it('settles when pages reading the same settings list different defaults', () => {
+    const errors = [];
+    const original = console.error;
+    console.error = (...args) => { errors.push(args.join(' ')); };
+    try {
+      const pca = renderHook(() => useTabParams('pca', 'owner@example.com', 'ao_one', { npcs: 50, dims: '' }));
+      const integration = renderHook(() => useTabParams('pca', 'owner@example.com', 'ao_one', { dims: '' }));
+      act(() => pca.result.current[1]('dims', 12));
+      expect(integration.result.current[0].dims).toBe(12);
+      expect(pca.result.current[0]).toEqual({ npcs: 50, dims: 12 });
+      expect(JSON.parse(localStorage.getItem('cairn_params_pca_owner_example_com_ao_one')))
+        .toEqual({ npcs: 50, dims: 12 });
+    } finally {
+      console.error = original;
+    }
+    expect(errors.filter((line) => line.includes('Maximum update depth'))).toEqual([]);
+  });
+
   it('reloads persisted values when the analysis scope changes', async () => {
     localStorage.setItem(
       'cairn_params_qc_owner_example_com_ao_two',

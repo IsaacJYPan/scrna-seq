@@ -2,6 +2,30 @@ import { useState, useEffect, useRef, useCallback } from 'react';
 
 const TAB_PARAMS_EVENT = 'cairn-tab-params';
 
+// Same settings, whatever order the fields are in. Pages reading the same
+// step's settings can list different defaults, so their objects can hold the
+// same values with keys in a different order.
+function sameSettings(a, b) {
+  if (a === b) return true;
+  if (!a || !b || typeof a !== 'object' || typeof b !== 'object') return false;
+  const keys = Object.keys(a);
+  if (keys.length !== Object.keys(b).length) return false;
+  return keys.every((key) => Object.prototype.hasOwnProperty.call(b, key)
+    && JSON.stringify(a[key]) === JSON.stringify(b[key]));
+}
+
+// Every field this page holds is already stored with the same value. A page
+// listing fewer defaults must not overwrite fields another page stored.
+function alreadyStored(params, stored) {
+  if (!stored || typeof stored !== 'object' || !params || typeof params !== 'object') return false;
+  return Object.keys(params).every((key) => Object.prototype.hasOwnProperty.call(stored, key)
+    && JSON.stringify(params[key]) === JSON.stringify(stored[key]));
+}
+
+function parseSettings(serialized) {
+  try { return JSON.parse(serialized); } catch { return undefined; }
+}
+
 function paramsKey(step, email, objectId) {
   return email && objectId
     ? `cairn_params_${step}_${email.replace(/[^a-zA-Z0-9]/g, '_')}_${objectId}`
@@ -85,7 +109,8 @@ export function useTabParams(step, email, objectId, defaults) {
     if (!storageKey) return;
     const serialized = JSON.stringify(params);
     try {
-      if (localStorage.getItem(storageKey) === serialized) return;
+      const stored = localStorage.getItem(storageKey);
+      if (stored === serialized || alreadyStored(params, parseSettings(stored))) return;
       localStorage.setItem(storageKey, serialized);
     } catch {
       return; // quota exceeded — fail silently
@@ -97,9 +122,11 @@ export function useTabParams(step, email, objectId, defaults) {
     if (!storageKey) return undefined;
     const onChange = (event) => {
       if (event.detail?.storageKey !== storageKey) return;
+      const incoming = parseSettings(event.detail.serialized);
+      if (!incoming || typeof incoming !== 'object') return;
       setParams((current) => {
-        if (JSON.stringify(current) === event.detail.serialized) return current;
-        try { return { ...current, ...JSON.parse(event.detail.serialized) }; } catch { return current; }
+        const next = { ...current, ...incoming };
+        return sameSettings(next, current) ? current : next;
       });
     };
     window.addEventListener(TAB_PARAMS_EVENT, onChange);
