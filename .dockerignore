@@ -53,6 +53,8 @@ npm-debug.log*
 docs
 deploy
 r-backend
+# The web build embeds this script in the downloadable pipeline (src/pipelines/seuratScript.js).
+!r-backend/lib/seuratPipelineCore.R
 *.md
 
 **/*.test.js
