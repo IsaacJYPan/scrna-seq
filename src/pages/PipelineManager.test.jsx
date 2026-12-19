@@ -2,7 +2,7 @@ import React from 'react';
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import PipelineManager from './PipelineManager';
-import { summaryDisplayEntries } from '../components/SeuratPipelinePanel';
+import { runParams, summaryDisplayEntries } from '../components/SeuratPipelinePanel';
 import { DEFAULT_PIPELINE_ID, getDefaultPipelineManifest } from '../pipelines/pipelineRegistry';
 
 const currentWs = {
@@ -503,6 +503,38 @@ describe('PipelineManager', () => {
 
     expect(await screen.findByText(/Unsupported for this pipeline/i)).toBeInTheDocument();
     expect(window.electronAPI.uploadDataset).not.toHaveBeenCalled();
+  });
+
+  it('previews Visium sections without downstream settings and opens filters from the result', async () => {
+    expect(runParams({ binSizeUm: 8, clusterResolution: '' }, { preview: true, spatial: true })).toEqual({
+      stopAfter: 'qc', applyQcFilter: false, minCells: 0, minFeatures: 0, binSizeUm: 8,
+    });
+    window.electronAPI.listDatasets.mockResolvedValue([{
+      id: 'ds_a', fileType: 'visium_zip', originalFilename: 'tissue.zip',
+      uploadStatus: 'uploaded', validationStatus: 'valid',
+    }]);
+    const input = { id: 'ao_input', projectId: 'proj_1', datasetId: 'ds_a', objectType: 'matrix' };
+    window.electronAPI.createProjectAnalysisObject.mockResolvedValue(input);
+    const job = { id: 'job_preview', status: 'completed', jobType: 'spatial.seurat.v1',
+      datasetId: 'ds_a', analysisObjectId: input.id, resultAnalysisObjectId: 'ao_qc' };
+    window.electronAPI.createSpatialSeuratPipelineJob.mockResolvedValue(job);
+    window.electronAPI.getProjectJob.mockResolvedValue(job);
+    window.electronAPI.listProjectJobArtifacts.mockResolvedValue([{
+      artifactType: 'pipeline_summary', metadata: { summary: { completedStage: 'qc', percentMtAvailable: false,
+        diagnostics: { sampleQc: [{ sample: 'Slice A', cells: 320, genes: { median: 987 } }] } } },
+    }]);
+    renderPipelineManager({ currentWs: { ...currentWs, objects: [], selectedObjectIds: [] }, datasetInfo: null });
+    fireEvent.click(await screen.findByRole('button', { name: /Spatial transcriptomics/i }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Continue step by step' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Preview spatial QC' }));
+    expect(await screen.findByRole('table', { name: 'Slice A · 320 spots' })).toHaveTextContent('987');
+    expect(screen.getByText(/Mitochondrial RNA is unavailable/)).toBeVisible();
+    expect(window.electronAPI.createSpatialSeuratPipelineJob.mock.calls[0][1].params)
+      .toEqual({ stopAfter: 'qc', applyQcFilter: false, minCells: 0, minFeatures: 0 });
+    expect(screen.queryByRole('button', { name: 'Continue to marker analysis' })).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Review spatial filters' }));
+    expect(screen.getByRole('group', { name: 'Quality control' })).toBeVisible();
+    expect(window.electronAPI.createSpatialSeuratPipelineJob).toHaveBeenCalledTimes(1);
   });
 
   it('uploads a classic Visium bundle and launches the spatial Seurat workflow', async () => {

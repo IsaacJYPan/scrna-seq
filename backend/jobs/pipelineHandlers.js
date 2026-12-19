@@ -67,6 +67,10 @@ function seuratResultDisplayName(dataset, params = {}, samples = null, summary =
 
 // Named after the input so results from different sections can be told apart.
 function spatialResultDisplayName(dataset, samples = null, params = null, summary = null) {
+  if (summary?.completedStage === 'qc') {
+    const input = samples?.length ? `${samples.length} sections` : dataset?.originalFilename || 'Visium';
+    return `${input} · spatial QC preview`;
+  }
   if (Array.isArray(samples) && samples.length) return `Spatial Seurat result (${samples.length} sections)`;
   const file = typeof dataset?.originalFilename === 'string' ? dataset.originalFilename.trim().replace(/\.zip$/i, '') : '';
   const details = params?.clusterResolution !== undefined

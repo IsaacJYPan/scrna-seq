@@ -283,15 +283,6 @@ run_seurat_pipeline_core <- function(p, read_gene_expression, output_path,
     obj[["percent.mt"]] <- 0
   }
 
-  qc_distribution <- function(values) {
-    values <- as.numeric(values)
-    values <- values[is.finite(values)]
-    if (!length(values)) return(NULL)
-    as.list(setNames(
-      as.numeric(quantile(values, c(0, .25, .5, .75, 1), names = FALSE)),
-      c("min", "q25", "median", "q75", "max")
-    ))
-  }
   qc_before <- lapply(obj@meta.data[, c("nCount_RNA", "nFeature_RNA", "percent.mt"), drop = FALSE], qc_distribution)
   sample_qc <- if (multi_sample) lapply(split(obj[[]], obj$sample_id), function(m) list(
     sample = as.character(m$sample_id[1]),
@@ -780,4 +771,26 @@ read_capture_h5 <- function(filename) {
     rownames(layers[[kind]]) <- ids
   }
   layers
+}
+
+qc_distribution <- function(values) {
+  values <- as.numeric(values)
+  values <- values[is.finite(values)]
+  if (!length(values)) return(NULL)
+  as.list(setNames(
+    as.numeric(quantile(values, c(0, .25, .5, .75, 1), names = FALSE)),
+    c("min", "q25", "median", "q75", "max")
+  ))
+}
+
+# Reuse the bounded per-sample diagnostic format for tissue sections.
+spatial_qc_sections <- function(metadata, mt_available) {
+  section <- if ("sample" %in% names(metadata)) as.character(metadata$sample) else rep("Section 1", nrow(metadata))
+  unname(lapply(unique(section), function(name) {
+    idx <- which(section == name)
+    list(sample = name, cells = length(idx),
+         counts = qc_distribution(metadata$nCount_Spatial[idx]),
+         genes = qc_distribution(metadata$nFeature_Spatial[idx]),
+         mitochondrial = if (mt_available) qc_distribution(metadata$percent.mt[idx]) else NULL)
+  }))
 }

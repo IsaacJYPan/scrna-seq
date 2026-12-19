@@ -1346,6 +1346,34 @@ function(req, res) {
       obj <- subset(obj, cells = colnames(obj)[keep])
     }
     post_filter_cells <- ncol(obj)
+    # Both paths publish the same checkpoint and receipt contract.
+    finish_spatial <- function(summary) {
+      safe_path <- resolve_internal_storage_key(storage_key, for_write = TRUE)
+      atomic_save_rds(list(global = obj, raw = raw_obj), safe_path)
+      size_bytes <- as.numeric(file.info(safe_path)$size)
+      checksum <- file_sha256(safe_path)
+      if (is.na(checksum)) stop("Checkpoint integrity could not be computed.")
+      response_out <- list(
+        ok = TRUE,
+        summary = summary,
+        warnings = as.list(warnings),
+        effective_parameters = effective,
+        checkpoint = list(saved = TRUE, checksum_sha256 = checksum, size_bytes = size_bytes),
+        versions = list(seurat_version = as.character(utils::packageVersion("Seurat")),
+                        r_version = as.character(getRversion()))
+      )
+      atomic_write_completion_receipt(receipt_binding, response_out)
+      response_out
+    }
+    if (identical(effective$stopAfter, "qc")) {
+      return(finish_spatial(list(
+        completed_stage = "qc", n_cells = ncol(obj), n_features = nrow(obj),
+        pre_filter_cells = pre_filter_cells, post_filter_cells = post_filter_cells,
+        percent_mt_available = mt_ok, n_mt_features = as.integer(mt_feature_count),
+        n_sections = length(sections), images = as.list(Images(obj)),
+        diagnostics = list(sample_qc = spatial_qc_sections(obj[[]], mt_ok))
+      )))
+    }
     norm_method <- effective$normalizationMethod
     nfeatures <- effective$variableFeatures
     used_seed <- effective$seed
@@ -1416,15 +1444,8 @@ function(req, res) {
     top_spatial <- if (is.null(spatial_genes)) list() else
       lapply(seq_len(min(20L, nrow(spatial_genes))), function(i)
         list(gene = spatial_genes$gene[i], morans_i = round(spatial_genes$moran_i[i], 4)))
-    safe_path <- resolve_internal_storage_key(storage_key, for_write = TRUE)
-    atomic_save_rds(list(global = obj, raw = raw_obj), safe_path)
-    size_bytes <- as.numeric(file.info(safe_path)$size)
-    checksum <- file_sha256(safe_path)
-    if (is.na(checksum)) stop("Checkpoint integrity could not be computed.")
     cluster_counts <- table(obj$seurat_clusters)
-    response_out <- list(
-      ok = TRUE,
-      summary = list(
+    finish_spatial(list(
         n_cells = ncol(obj), n_features = nrow(obj),
         pre_filter_cells = pre_filter_cells, post_filter_cells = post_filter_cells,
         percent_mt_available = mt_ok, n_mt_features = as.integer(mt_feature_count), n_variable_features = length(VariableFeatures(obj)),
@@ -1437,15 +1458,7 @@ function(req, res) {
         neighbouring_clusters = top_neighbours,
         integration = if (length(sections) >= 2L) list(method = integration, batch = "sample",
                                                        n_batches = length(sections), reduction = graph_reduction) else NULL
-      ),
-      warnings = as.list(warnings),
-      effective_parameters = effective,
-      checkpoint = list(saved = TRUE, checksum_sha256 = checksum, size_bytes = size_bytes),
-      versions = list(seurat_version = as.character(utils::packageVersion("Seurat")),
-                      r_version = as.character(getRversion()))
-    )
-    atomic_write_completion_receipt(receipt_binding, response_out)
-    response_out
+      ))
   }, error = function(e) {
     res$status <- 500
     code <- classify_seurat_pipeline_error(e)

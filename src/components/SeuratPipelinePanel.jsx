@@ -81,7 +81,10 @@ function sampleSetObjectName(rows) {
 // Integration needs several samples and LogNormalize; never send it otherwise.
 export function runParams(params, { preview = false, multiSample = false, spatial = false } = {}) {
   // Initial object creation otherwise removes cells before the QC plots.
-  if (preview) return { stopAfter: 'qc', applyQcFilter: false, minCells: 0, minFeatures: 0 };
+  if (preview) return {
+    stopAfter: 'qc', applyQcFilter: false, minCells: 0, minFeatures: 0,
+    ...(spatial && params.binSizeUm ? { binSizeUm: params.binSizeUm } : {}),
+  };
   const next = { ...params };
   if (!spatial || next.binSizeUm == null || next.binSizeUm === '') delete next.binSizeUm;
   if (!multiSample || next.normalizationMethod !== 'LogNormalize' || !next.integrationMethod || next.integrationMethod === 'none') {
@@ -94,6 +97,39 @@ export function runParams(params, { preview = false, multiSample = false, spatia
     if (next.integrationMethod && next.integrationMethod !== 'harmony') delete next.integrationMethod;
   }
   return next;
+}
+
+function SpatialQcPreview({ summary, onReview }) {
+  const sections = summary.diagnostics?.sampleQc || [];
+  return (
+    <section className="mt-4 space-y-3 text-sm" aria-label="Spot distributions">
+      {sections.map((section, index) => (
+        <div key={index} className="overflow-x-auto">
+          <table className="w-full text-right text-xs tabular-nums">
+            <caption className="mb-2 text-left font-semibold text-text">
+              {section.sample || `Section ${index + 1}`} · {section.cells?.toLocaleString()} spots
+            </caption>
+            <thead><tr className="text-textMuted">
+              <th className="text-left">Per spot</th><th>Min</th><th>25%</th><th>Median</th><th>75%</th><th>Max</th>
+            </tr></thead>
+            <tbody>
+              {[['genes', 'Genes'], ['counts', 'RNA counts'], ['mitochondrial', 'MT RNA (%)']].map(([key, label]) => (
+                <tr className="border-t border-border" key={key}>
+                  <th className="py-1 text-left font-medium">{label}</th>
+                  {['min', 'q25', 'median', 'q75', 'max'].map(stat => (
+                    <td key={stat} className="pl-2">{section[key]?.[stat]?.toLocaleString(undefined, { maximumFractionDigits: 2 }) ?? '—'}</td>
+                  ))}
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      ))}
+      {!sections.length && <p>Section distributions are unavailable for this run.</p>}
+      {summary.percentMtAvailable === false && <p>Mitochondrial RNA is unavailable. Set its limit to 100% to skip that cutoff.</p>}
+      <button type="button" className="btn btn-primary text-sm" onClick={onReview}>Review spatial filters</button>
+    </section>
+  );
 }
 
 function StatusPill({ label, tone = 'slate' }) {
@@ -316,7 +352,7 @@ export function SeuratPipelinePanel({
     ? publicErrorMessage(loadJob.error, 'Opening this saved version needs attention.')
     : null;
   const canContinueToDeg = Boolean(resultObjectId && checkpointAttached);
-  const qcPreviewRun = (job?.parameters?.params?.stopAfter || job?.parameters?.stopAfter) === 'qc';
+  const qcPreviewRun = safeSummary?.completedStage === 'qc' || (job?.parameters?.params?.stopAfter || job?.parameters?.stopAfter) === 'qc';
   const guidedReady = selectedObject?.projectId === activeProjectId && selectedObject?.liveState === 'attached';
   const hasRunActivity = Boolean(job || loadJob || jobStatus.launching || jobStatus.error || loadStatus.error);
   const changeApproachWithKeys = event => {
@@ -690,7 +726,7 @@ export function SeuratPipelinePanel({
         ...(multiSampleMode ? { samples: multiSampleRows } : {}),
         ...(severalSections ? { sections: spatialSections.map(section => ({ ...section, sampleName: section.sampleName.trim() })) } : {}),
         analysisObjectId: input.id,
-        params: preview ? runParams(params, { preview }) : fullParams,
+        params: preview ? runParams(params, { preview, spatial: spatialMode }) : fullParams,
         ...(!spatialMode && runTarget === 'slurm' ? { executionTarget: 'slurm' } : {}),
       });
       setJob(created);
@@ -805,6 +841,11 @@ export function SeuratPipelinePanel({
     setAnalysisApproach(mode);
     document.getElementById(`${approachId}-${mode}-tab`)?.focus();
   };
+
+  const previewSpatial = (
+    <button type="button" className="btn btn-secondary text-sm" disabled={!canPreview}
+      onClick={() => launchPipeline({ preview: true })}>Preview spatial QC</button>
+  );
 
   const selectWorkflowMode = (nextMode) => {
     if (nextMode === workflowMode) return;
@@ -1247,9 +1288,8 @@ export function SeuratPipelinePanel({
                 </div>
               )}
             {inputReady && (
-              <button type="button" className="btn btn-primary text-sm"
-                onClick={() => selectApproach(spatialMode ? 'automatic' : 'guided')}>
-                {spatialMode ? 'Review spatial pipeline' : 'Continue step by step'}
+              <button type="button" className="btn btn-primary text-sm" onClick={() => selectApproach('guided')}>
+                Continue step by step
               </button>
             )}
           </div>
@@ -1298,7 +1338,7 @@ export function SeuratPipelinePanel({
                   <InfoTip label="About R export" align="right">Includes the current settings and sample labels for QC through UMAP. Supply your original .h5 files when running the script. Later interactive edits are excluded.</InfoTip>
                 </>
               )}
-              {spatialMode && <span className="text-xs text-textMuted">A QC preview is not available for spatial data yet. Check the QC plots in the finished run.</span>}
+              {spatialMode && previewSpatial}
               </div>
               {settingProblemCount > 0 && (
                 <p className="mt-2 text-sm text-danger">{settingProblemCount === 1 ? 'One setting needs' : `${settingProblemCount} settings need`} fixing before this can run. {settingsOpen
@@ -1320,28 +1360,26 @@ export function SeuratPipelinePanel({
 
           <div role="tabpanel" id={`${approachId}-guided-panel`} aria-labelledby={`${approachId}-guided-tab`}
             hidden={analysisApproach !== 'guided'} className="space-y-4">
-            {analysisApproach === 'guided' && inputReady && !spatialMode && (
+            {analysisApproach === 'guided' && inputReady && (
               <div className="flex flex-wrap items-center justify-between gap-3 rounded border border-border px-4 py-3">
                 <div className="min-w-0">
-                  <p className="text-xs text-textMuted">Start from input files <InfoTip label="About QC preview">Calculate QC metrics without filtering cells or genes. Open the result to choose thresholds before normalization.</InfoTip></p>
+                  <p className="text-xs text-textMuted">Start from input files <InfoTip label="About QC preview"> {spatialMode ? 'Review spot distributions for each section before choosing filters.' : 'Calculate QC metrics without filtering cells or genes. Open the result to choose thresholds before normalization.'}</InfoTip></p>
                   <p className="mt-1 break-all font-semibold text-text">{inputLabel}</p>
                 </div>
                 <div className="flex flex-wrap gap-2">
                   {targetSelector}
                   <button type="button" className="btn btn-secondary text-sm" onClick={() => selectApproach('import')}>Change files</button>
-                  <button type="button" onClick={() => launchPipeline({ preview: true })} disabled={!canPreview}
-                    className={`btn ${guidedReady ? 'btn-secondary' : 'btn-primary'} text-sm disabled:opacity-50`}>{guidedReady ? 'Preview QC again' : 'Preview QC first'}</button>
+                  {spatialMode ? previewSpatial : <button type="button" onClick={() => launchPipeline({ preview: true })} disabled={!canPreview}
+                    className={`btn ${guidedReady ? 'btn-secondary' : 'btn-primary'} text-sm disabled:opacity-50`}>{guidedReady ? 'Preview QC again' : 'Preview QC first'}</button>}
                 </div>
               </div>
             )}
-            {(guidedReady || !inputReady || spatialMode) && (
+            {(guidedReady || !inputReady) && (
             <div className="flex flex-wrap items-center justify-between gap-3 rounded border border-border bg-background/40 px-4 py-3">
               <div className="min-w-0">
                 <p className="text-xs text-textMuted">Dataset to inspect</p>
                 <p className="mt-1 break-words font-semibold text-text">{selectedObject?.displayName || selectedObject?.name || 'No dataset selected'}</p>
-                {!guidedReady && <p className="mt-1 text-sm text-textMuted">{spatialMode && inputReady
-                  ? 'For Visium files, run the spatial pipeline first.'
-                  : projectHasDatasets ? 'Open a saved dataset or select files in Import data.'
+                {!guidedReady && <p className="mt-1 text-sm text-textMuted">{projectHasDatasets ? 'Open a saved dataset or select files in Import data.'
                     : 'This project has no datasets yet.'}</p>}
               </div>
               <div className="flex flex-wrap gap-2">
@@ -1410,7 +1448,7 @@ export function SeuratPipelinePanel({
               ) : (
                 <div className="space-y-3 text-sm">
                   <div className="flex flex-wrap items-center gap-2">
-                    <span className="font-bold text-text">{spatialMode ? 'Spatial Seurat preprocessing' : multiSampleMode ? 'Multi-condition Seurat preparation' : qcPreviewRun ? 'QC preview (no filtering)' : 'Seurat preprocessing'}</span>
+                    <span className="font-bold text-text">{qcPreviewRun ? (spatialMode ? 'Spatial QC preview' : 'QC preview (no filtering)') : spatialMode ? 'Spatial Seurat preprocessing' : multiSampleMode ? 'Multi-condition Seurat preparation' : 'Seurat preprocessing'}</span>
                     <StatusPill label={displayRunStatus(job.status)} tone={job.status === 'completed' ? 'green' : job.status === 'failed' ? 'amber' : 'blue'} />
                   </div>
                   <div className="text-xs text-textMuted">Created: {formatDate(job.createdAt)}</div>
@@ -1452,7 +1490,13 @@ export function SeuratPipelinePanel({
                 </p>
               )}
               {/* While the run is still working there is nothing to continue with yet. */}
-              {(resultObjectId || runEnded || loadJob?.id) ? (<>
+              {spatialMode && qcPreviewRun && safeSummary && !runEnded ? (
+                <SpatialQcPreview summary={safeSummary} onReview={() => {
+                  setSettingsOpen(true);
+                  selectApproach('automatic');
+                  document.getElementById(`${approachId}-automatic-tab`)?.scrollIntoView?.({ block: 'start' });
+                }} />
+              ) : (resultObjectId || runEnded || loadJob?.id) ? (<>
               <div className="mt-3 space-y-2 text-xs text-textMuted">
                 <p>Result: <span className="text-text">{resultObject?.displayName || resultObject?.name || (resultObjectId ? 'Dataset is ready' : runEnded ? 'None' : 'Not available yet')}</span></p>
                 <p>Saved version: <span className="text-text">{checkpointArtifact ? (loadCompleted ? 'Open in your workspace' : 'Available') : runEnded ? 'None, the run did not finish' : 'Not available yet'}</span></p>

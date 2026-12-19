@@ -7,10 +7,20 @@ const { sanitizePipelineSummary, sanitizeCellMetadata } = require('./rBridge/sum
 const { renderMethodsText, REFERENCES } = require('./methodsText');
 const { validateWorkflowOutput } = require('./workflowOutputs');
 const { validateSeuratPipelineParams } = require('./seuratPipeline');
-const { seuratResultDisplayName } = require('./jobs/pipelineHandlers');
+const { spatialResultDisplayName, seuratResultDisplayName } = require('./jobs/pipelineHandlers');
 const storage = require('./storage');
 
 describe('sample integration in the multi-sample pipeline', () => {
+  it('keeps spatial QC distributions without reporting clusters', () => {
+    const summary = sanitizePipelineSummary({ summary: {
+      completed_stage: 'qc', n_sections: 1, n_cells: 110,
+      diagnostics: { sample_qc: [{ sample: 'Section 1', cells: 110, genes: { median: 410 }, mitochondrial: null }] },
+    } });
+    expect(summary.diagnostics.sampleQc[0]).toMatchObject({ sample: 'Section 1', cells: 110, genes: { median: 410 } });
+    expect(summary.nClusters).toBeUndefined();
+    expect(spatialResultDisplayName({ originalFilename: 'left.zip' }, null, {}, summary)).toBe('left.zip · spatial QC preview');
+  });
+
   it('keeps spatial sections and the spatially variable genes in a run summary', () => {
     const out = sanitizePipelineSummary({ summary: {
       n_sections: 2, images: ['s1_A', 's2_B'],
