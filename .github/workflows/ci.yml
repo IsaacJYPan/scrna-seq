@@ -201,10 +201,13 @@ jobs:
         with:
           use-public-rspm: true
 
+      # BiocParallel does not compile against BH 1.93's Boost headers, so BH is
+      # pinned to 1.90 here as in r-backend/Dockerfile.
       - name: Setup R dependencies
         uses: r-lib/actions/setup-r-dependencies@f9a764fea8d5c63df6ef9a5c7795bf7deb5d7e05 # v2.14.0
         with:
           packages: |
+            url::https://cloud.r-project.org/src/contrib/Archive/BH/BH_1.90.0-1.tar.gz
             any::Seurat
             any::plumber
             any::ggplot2
